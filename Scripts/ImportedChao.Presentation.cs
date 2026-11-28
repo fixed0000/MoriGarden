@@ -39,6 +39,7 @@ public partial class ImportedChao
     private bool headInitialized,poseInitialized,heldExternally;
     private ChaoPoseKind previousPose;
     private readonly Dictionary<Node3D,Transform3D> blendedLimbs=new();
+    private float steadyWalk;
     private readonly Dictionary<Node3D,Vector3> eyeScales=new();
     private readonly Dictionary<Node3D,StandardMaterial3D> lineMaterials=new();
     private float individualPhase,individualPace=1;
@@ -164,6 +165,10 @@ public partial class ImportedChao
     {
         bool upright=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction;
         bool wasUpright=previousPose is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction;
+        // Blending eases pose changes. In steady walking the step cycle is authored every frame and
+        // a filter would drag planted feet forward, so it only covers the first moments of a walk.
+        steadyWalk=PoseKind==ChaoPoseKind.Walk && previousPose==ChaoPoseKind.Walk ? steadyWalk+dt : 0;
+        if(steadyWalk>.2f)upright=false;
         foreach(string name in new[]{"PaddleL","PaddleR","FootL","FootR"})
         {
             if(FindChild(name,true,false) is not Node3D limb)continue;

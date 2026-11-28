@@ -60,7 +60,8 @@ public partial class GardenGame
             if(moriLeisure.Active || pet.History.Events.Count!=0)throw new Exception("Critical need did not cancel cleanly");
             Fixture();friend.Position=ChaoLeisure.Routes[1][0]+Vector3.Back;moriLeisure.BeginRoute(1);
             var frozen=friend.Position;
-            for(int n=0;n<35 && moriLeisure.Active;n++){friend.Position=frozen;moriLeisure.Step(friend,friendArt,pet,chaoMotion,.1f,true);}
+            // 3.1: a blocked walk now gets two bounded replans (about 7.5 s) before the safe cancel.
+            for(int n=0;n<120 && moriLeisure.Active;n++){friend.Position=frozen;moriLeisure.Step(friend,friendArt,pet,chaoMotion,.1f,true);}
             if(moriLeisure.Active || moriLeisure.LastFailureReason!="Leisure route blocked" || pet.History.Events.Count!=0)throw new Exception("Blocked route credited experience");
             Fixture();friend.Position=ChaoLeisure.SkySpots[0];moriLeisure.BeginSky(friend.Position);
             moriLeisure.Step(friend,friendArt,pet,chaoMotion,.01f,true);moriLeisure.Step(friend,friendArt,pet,chaoMotion,24,true);

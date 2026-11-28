@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Mori;
+
+// --gait-check: measures how far the planted foot (or paw, for crawlers) slides over the
+// floor while the model walks at a constant speed, compares the old time-driven gait with
+// the distance-driven one, and captures side-view frames. Standalone scene, no saves.
+public partial class ChaoAnimationReview
+{
+    private bool gaitCheck;
+
+    private ImportedChao GaitModel(PetState pet,string color)
+    {
+        if (art!=null) { actor.RemoveChild(art); art.Free(); }
+        actor.Position=Vector3.Zero; actor.Rotation=Vector3.Zero;
+        art=(ImportedChao)GardenEgg.BuildChaoArt(actor,pet,color);
+        ImportedChao.ApplyDevelopment(art,pet);
+        ImportedChao.BindPresentation(art,pet,false,"gait-check-"+color);
+        art.Visible=true;
+        return art;
+    }
+
+    // Ratio of contact-point slide to body travel: 0 means perfectly planted.
+    private float GaitSlip(PetState pet,string color,float speed,bool sprint,Func<float,float>? oldPhase)
+    {
+        var model=GaitModel(pet,color);
+        bool crawler=pet.Run<50;
+        var limbs=(crawler ? new[]{"PaddleL","PaddleR","FootL","FootR"} : new[]{"FootL","FootR"})
+            .Select(n=>(Node3D)model.FindChild(n,true,false)).Where(n=>n!=null).ToArray();
+        var vertices=limbs.ToDictionary(l=>l,l=>
+        {
+            var meshes=new List<MeshInstance3D>();if (l is MeshInstance3D own) meshes.Add(own);
+            meshes.AddRange(l.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>());
+            return meshes.Select(m=>(m,m.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array())).ToArray();
+        });
+        Vector3 Lowest(Node3D limb)
+        {
+            var best=new Vector3(0,float.MaxValue,0);
+            foreach (var (mesh,points) in vertices[limb]) foreach (var v in points) { var w=mesh.GlobalTransform*v; if (w.Y<best.Y) best=w; }
+            return best;
+        }
+        const float dt=1f/60;
+        float slip=0,travel=0;Node3D? previousLimb=null;Vector3 previousPoint=default;
+        for (int f=0;f<60*6;f++)
+        {
+            actor.Position+=Vector3.Back*speed*dt;
+            float t=f*dt;
+            if (oldPhase!=null) ImportedChao.MovePose(model,oldPhase(t),true,false,false,sprint,false,false,authoredPhase:true);
+            else ImportedChao.MovePose(model,0,true,false,false,sprint,false,false);
+            model._PhysicsProcess(dt);
+            if (f<60) continue;
+            Node3D? contact=null;Vector3 point=default;
+            foreach (var limb in limbs) { var p=Lowest(limb); if (contact==null || p.Y<point.Y) { contact=limb; point=p; } }
+            travel+=speed*dt;
+            if (contact==null || point.Y>.015f) { previousLimb=null; continue; }
+            if (contact==previousLimb) { var d=point-previousPoint; d.Y=0; slip+=d.Length(); }
+            previousLimb=contact;previousPoint=point;
+        }
+        return travel>0 ? slip/travel : 0;
+    }
+
+    private async void RunGaitCheck()
+    {
+        try
+        {
+            if (OS.GetEnvironment("MORI_CRAWL") is {Length:>0} crawlTuning) { await CaptureCrawlPose(crawlTuning); return; }
+            string directory=ProjectSettings.GlobalizePath("res://artifacts/gait-check");Directory.CreateDirectory(directory);
+            var walker=new PetState{Run=600,Energy=100};var crawler=new PetState{Run=0,Energy=100};
+            var results=new Dictionary<string,object>();
+            float Old(float v,float t)=>t*Mathf.Clamp(v*9,4,19);
+            void Compare(string name,PetState pet,float[] speeds,bool sprint,bool hasOld)
+            {
+                var now=speeds.Select(v=>(v,GaitSlip(pet,"Blue",v,sprint,null))).ToArray();
+                var old=hasOld ? speeds.Select(v=>GaitSlip(pet,"Blue",v,sprint,t=>Old(v,t))).ToArray() : null;
+                results[name]=new{speeds,oldTimeDrivenSlip=old?.Select(x=>MathF.Round(x,3)),distanceDrivenSlip=now.Select(x=>MathF.Round(x.Item2,3))};
+                GD.Print($"GAIT {name}: old {(old==null ? "n/a" : string.Join(" ",old.Select(x=>x.ToString("0.000"))))} -> now {string.Join(" ",now.Select(x=>x.Item2.ToString("0.000")))} at {string.Join(" ",speeds)} m/s");
+            }
+            Compare("walk",walker,new[]{.6f,1.0f,1.5f},false,true);
+            Compare("sprint",walker,new[]{3.3f},true,true);
+            Compare("crawl",crawler,new[]{.25f,.4f,.55f},false,false);
+            // Side-view frames over one stride for a visual check.
+            foreach (var (name,pet,speed) in new[]{("walk",walker,1.0f),("crawl",crawler,.4f)})
+            {
+                var model=GaitModel(pet,"Blue");
+                for (int f=0;f<150;f++)
+                {
+                    actor.Position+=Vector3.Back*speed/60;ImportedChao.MovePose(model,0,true,false,false,false,false,false);model._PhysicsProcess(1f/60);
+                    camera.Position=actor.Position+new Vector3(1.05f,.28f,0);camera.HOffset=0;camera.LookAt(actor.Position+Vector3.Up*.17f);
+                    if (f>=110 && f%5==0)
+                    {
+                        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                        GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"{name}-{f:000}.png"));
+                    }
+                }
+            }
+            File.WriteAllText(Path.Combine(directory,"gait-check.json"),JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));
+            GD.Print("GAIT_CHECK_OK: no saves opened");GetTree().Quit();
+        }
+        catch (Exception error) { GD.PushError("GAIT_CHECK_FAILED: "+error);GetTree().Quit(1); }
+    }
+
+    // MORI_CRAWL="pitch,chin,height,pawReach": capture the crawl from the reference angles.
+    private async Task CaptureCrawlPose(string tuning)
+    {
+        var v=tuning.Split(',').Select(x=>float.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        ImportedChao.CrawlPitch=v[0];ImportedChao.CrawlChin=v[1];ImportedChao.CrawlHeight=v[2];if(v.Length>3)ImportedChao.CrawlPawReach=v[3];if(v.Length>4)ImportedChao.CrawlFootTuck=v[4];
+        string directory=ProjectSettings.GlobalizePath("res://artifacts/crawl-pose");Directory.CreateDirectory(directory);
+        var model=GaitModel(new PetState{Run=0,Energy=100},"Blue");
+        int shot=0;
+        for (int f=0;f<160;f++)
+        {
+            actor.Position+=Vector3.Back*.4f/60;ImportedChao.MovePose(model,0,true,false,false,false,false,false);model._PhysicsProcess(1f/60);
+            var view=f<120 ? new Vector3(1.5f,.40f,1.25f) : new Vector3(1.9f,.22f,0);
+            camera.Position=actor.Position+view;camera.HOffset=0;camera.LookAt(actor.Position+Vector3.Up*.10f);
+            if (f is 100 or 110 or 140 or 150)
+            {
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"pose-{shot++}.png"));
+            }
+        }
+        GD.Print("CRAWL_POSE_OK "+tuning);GetTree().Quit();
+    }
+}

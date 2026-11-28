@@ -35,7 +35,7 @@ public partial class ChaoAnimationReview : Node3D
     {
         PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Off;
         GetWindow().Title="Chao Animation Review — MoriGarden";
-        capture=OS.GetCmdlineUserArgs().Contains("--animation-capture");checkRig=OS.GetCmdlineUserArgs().Contains("--animation-check");
+        capture=OS.GetCmdlineUserArgs().Contains("--animation-capture");checkRig=OS.GetCmdlineUserArgs().Contains("--animation-check");gaitCheck=OS.GetCmdlineUserArgs().Contains("--gait-check");
         AddChild(new WorldEnvironment{Environment=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new("263a3c"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.7f}});
         AddChild(new DirectionalLight3D{RotationDegrees=new(-35,-30,0),LightEnergy=.8f,ShadowEnabled=true});
         GardenArt.Shape(this,new PlaneMesh{Size=new(8,8)},new(0,-.003f,0),Vector3.One,new("a1a79a"));ZoneArt.Solid(this,new(0,-.10f,0),new(8,.2f,8));
@@ -77,6 +77,7 @@ public partial class ChaoAnimationReview : Node3D
     public override void _Process(double delta)
     {
         if(art==null || status==null)return;
+        if(gaitCheck){if(++checkTicks==3)RunGaitCheck();return;}
         if(capture)
         {
             playing=false;

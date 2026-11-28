@@ -1,0 +1,246 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Mori;
+
+public partial class GardenGame
+{
+    private void UpdatePetSession(float dt)
+    {
+        if (!petSession) return;
+        bool active=pettedResident?.BeingPetted ?? moriTouch.Active;
+        if (!active) { petSession=false; pettingTime=0; pettedResident=null; return; }
+        petHoldElapsed+=dt;
+        var at=pettedResident?.Position ?? friend.Position;
+        bool held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(at)<1.8f;
+        if (pettedResident!=null) pettedResident.ContinuePetting(held); else moriTouch.Held=held;
+        pettingTime=.95f-Mathf.PosMod(petHoldElapsed,.90f);
+    }
+
+    private void PetFriend()
+    {
+        if (petSession) return;
+        bool eatingGift=eatTime>0 && heldFruit!=null;
+        GardenEgg? mealResident=eatingGift ? offeredResident : null;
+        bool ateMori=eatingGift && mealResident==null;
+        if (eatingGift)
+        {
+            var body=(CharacterBody3D?)mealResident ?? friend;
+            if (player.Position.DistanceTo(body.Position)>1.65f || GardenArt.IsPondWater(body.Position)) return;
+            heldFruit!.Place(body.Position+body.Basis.Z*.55f+Vector3.Up*.18f);
+            heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
+        }
+        if (!ateMori && zone==GardenZone.Garden && !carrying && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null)
+        {
+            var resident=mealResident ?? world.GetChildren().OfType<GardenEgg>().Where(egg=>egg.CanPet &&
+                !(GardenSocialUses(egg)) && egg.Position.DistanceTo(player.Position)<1.65f)
+                .OrderBy(egg=>egg.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
+            if (resident!=null && (!CanPetMori() || resident==mealResident || resident.Position.DistanceSquaredTo(player.Position)<friend.Position.DistanceSquaredTo(player.Position)))
+            {
+                Face(resident.Position); resident.Pet(eatingGift); pettedResident=resident;
+                petSession=true; petHoldElapsed=0; pettingTime=.95f;
+                Notify(eatingGift ? $"{resident.Chao?.Name} did not want its meal interrupted." : $"{resident.Chao?.Name} enjoyed being petted."); Save(); return;
+            }
+        }
+        if (!CanPetMori() && !ateMori) return;
+        bool eating=moriInterests.InterruptMeal(friend,friendArt) || ateMori;
+        if (moriLeisure.WatchingSky) moriRising.Begin(friendArt);
+        moriLeisure.Cancel(friendArt);
+        Face(friend.Position); petSession=true; pettedResident=null; petHoldElapsed=0; pettingTime=.95f;
+        wanderTarget=friend.Position; wanderTime=0; callTime=0; swimmingTrip=false;
+        moriTouch.Begin(pet,friendArt,eating); petCooldown=12;
+        Notify(eating ? "Mori did not want his meal interrupted." : "Mori enjoyed being petted. Care +1."); Save();
+    }
+
+    private TrainingAnimal? NearbyAnimal() => zone == GardenZone.Garden
+        ? world.GetChildren().OfType<TrainingAnimal>().Where(animal =>
+            animal.Available && FlatDistance(player.Position,animal.Position)<1.65f)
+            .OrderBy(animal=>player.Position.DistanceSquaredTo(animal.Position)).FirstOrDefault()
+        : null;
+
+    private void PopulateEggs()
+    {
+        if (testMode && zone==GardenZone.Garden)
+            for (int i=0;i<3;i++)
+                world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
+        if (zone!=GardenZone.Garden) return;
+        foreach (var egg in pet.GardenEggs)
+            world.AddChild(new GardenEgg { Data=egg,Position=GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)),BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship });
+    }
+
+    private GardenEgg? NearbyEgg() => zone!=GardenZone.Garden ? null :
+        world.GetChildren().OfType<GardenEgg>().Where(egg=>egg!=machineResident && !egg.InFlight && !courtship.IsPaired(egg) &&
+            player.Position.DistanceTo(egg.Position)<1.25f).OrderBy(egg=>player.Position.DistanceSquaredTo(egg.Position)).FirstOrDefault();
+
+    private static Vector3 MachineRest => ZoneArt.ChaoMachine+Vector3.Up*.22f;
+
+    private void UpdateMachineLoad(float dt)
+    {
+        if (zone!=GardenZone.Garden) return;
+        var hatch=world.GetNodeOrNull<Node3D>("MachineHatch");
+        if (hatch==null) return;
+        if (machineLoad<=0 && !machineOpen && !machineOpening && !pickingItem &&
+            (carrying && pet.CanAct && pickupTime>=PickupDuration || heldEgg?.Chao!=null) &&
+            player.Position.Y>=.09f && player.Position.Y<.27f &&
+            FlatDistance(player.Position,ZoneArt.MachineStep)<.53f)
+        {
+            machineLoad=.90f;
+            machineThrowStarted=false;
+            Face(ZoneArt.ChaoMachine);
+        }
+        if (machineLoad<=0)
+        {
+            hatch.Rotation=new(Mathf.MoveToward(hatch.Rotation.X,machineOpen || machineOpening ? 1.68f : 0,dt*6),0,0);
+            if (machineOpening && Mathf.IsEqualApprox(hatch.Rotation.X,1.68f))
+            {
+                machineOpening=false;
+                machineOpen=true;
+                machinePanel.Show();
+                machineChime.Play();
+            }
+            return;
+        }
+        Face(ZoneArt.ChaoMachine);
+        machineLoad=Math.Max(0,machineLoad-dt);
+        hatch.Rotation=new(Mathf.MoveToward(hatch.Rotation.X,1.68f,dt*5),0,0);
+        if (machineLoad>.52f) return;
+        if (!machineThrowStarted)
+        {
+            machineThrowStarted=true;
+            machineTossStart=heldEgg?.Position ?? friend.Position;
+        }
+        float t=1-machineLoad/.52f;
+        Vector3 at=machineTossStart.Lerp(MachineRest,t)+Vector3.Up*(Mathf.Sin(t*Mathf.Pi)*.34f);
+        if (heldEgg!=null) heldEgg.Position=at;
+        else friend.Position=at;
+        if (machineLoad>0) return;
+        if (heldEgg?.Chao is PetState resident)
+        {
+            var actor=heldEgg;
+            heldEgg=null;
+            actor.Park(MachineRest);
+            OpenMachine(resident,actor);
+        }
+        else if (carrying && pet.CanAct)
+        {
+            carrying=false;
+            friend.Position=MachineRest;
+            OpenMachine(pet,null);
+        }
+    }
+
+    private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && !carrying &&
+        heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null &&
+        FlatDistance(player.Position,ZoneArt.MachineStep)<1.45f;
+
+    private void OpenMachine(PetState? chao,GardenEgg? resident)
+    {
+        machinePet=chao; machineResident=resident; machineOpening=true;
+        machineTitle.Text=$"CHAO MACHINE · {chao?.Name ?? "No Chao"}";
+        renameInput.Text=chao?.Name ?? "";
+        renameButton.Disabled=renameApply.Disabled=chao==null;
+        renameInput.Hide(); renameApply.Hide();
+    }
+
+    private void RenameChao(string requested)
+    {
+        if (machinePet==null) return;
+        string name=requested.Trim();
+        if (name.Length==0) return;
+        machinePet.Name=name.Length>18 ? name[..18] : name;
+        Save();
+        Notify($"Name saved: {machinePet.Name}");
+        CloseMachine();
+    }
+
+    private void CloseMachine()
+    {
+        machineOpen=machineOpening=false;
+        if (machineResident!=null) machineResident.Park(ZoneArt.ChaoMachine+Vector3.Back*2.50f);
+        else if (machinePet==pet) { friend.Position=ZoneArt.ChaoMachine+Vector3.Back*2.50f; wanderTime=0; }
+        machineResident=null; machinePet=null;
+        machinePanel.Hide();
+        Save();
+    }
+
+    private void UpdateEggs(float dt)
+    {
+        recentCardTime=Math.Max(0,recentCardTime-dt);
+        if (zone!=GardenZone.Garden) return;
+        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+        {
+            if (egg==machineResident) continue;
+            if ((GardenSocialUses(egg)))
+            { egg.Chao?.Tick(dt,false); egg.PrepareActivityFrame(dt); continue; }
+            if (egg==heldEgg)
+            {
+                egg.Hold(CarryPoint(HandPosition()-Vector3.Up*(egg.Data.Hatched ? .14f : .19f)),
+                    !egg.Data.Hatched && Held(Key.X),dt);
+                egg.Rotation=player.Rotation; egg.PrepareActivityFrame(dt);
+                continue;
+            }
+            bool wasHatched=egg.Data.Hatched;
+            if (!egg.Advance(dt,FruitSlots(),world.GetNodeOrNull<ToyCar>("ToyCar"),FruitCarrier,
+                world.GetNodeOrNull<ToyCar>("Rattle"),world.GetNodeOrNull<ToyCar>("Flute"),CanInGarden,world.GetChildren().OfType<ToyCar>())) continue;
+            if (!wasHatched && egg.Data.Hatched)
+            {
+                recentHatch=egg;
+                recentCardTime=8;
+                Notify("The shell cracked. A new Chao hatched!");
+            }
+            Save();
+        }
+    }
+
+    private IReadOnlyList<ChaoIntroductions.Candidate> BallParticipants()
+    {
+        var result=new List<ChaoIntroductions.Candidate>();
+        if (friend.Visible && !carrying && !moriInFlight && !sleeping) result.Add(new("main",friend,friendArt,pet));
+        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+            if (egg!=heldEgg && egg.Data.Hatched && egg.Chao is {} state)
+                result.Add(new(egg.Data.Id,egg,egg.Art,state));
+        return result;
+    }
+
+    private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates() => SocialCandidates(false);
+    private void PauseForSocial(ChaoIntroductions.Candidate candidate)
+    {
+        AdapterFor(candidate.Actor).ReserveSocial();
+        if(candidate.Actor is GardenEgg egg) egg.PauseForSocial();
+        else { moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); ImportedChao.ClearActionPause(friendArt); }
+    }
+    private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates(bool forPlay,bool respectCoordinator=true,bool includeCasual=false)
+    {
+        var candidates=new List<ChaoIntroductions.Candidate>();
+        if (racing || machineOpen || machineOpening || machineLoad>0) return candidates;
+        bool mainFree=(includeCasual || !casualSocial.Uses(friend)) && !moriRising.Active && !moriTouch.Active && !ImportedChao.Pausing(friendArt) && !ballGame.Uses(friend) && !musicGroup.Uses(friend) && !introductions.Uses(friend) && friend.Visible && pet.CanAct && !carrying && !sleeping && !moriInFlight &&
+            !moriDistress.Busy && !moriRest.Requested && !moriIslandNap.IsVisiting && !moriPillar.Active &&
+            (!moriInterests.Busy || forPlay && moriInterests.CanPauseForSocial) &&
+            (!moriLeisure.Active || forPlay && moriLeisure.CanPauseForSocial) && !moriFruitReaction.Busy && !swimmingTrip && !chaoMotion.Airborne &&
+            !chaoMotion.Recovering && !chaoMotion.LeavingPond && !chaoMotion.OnCliffRoute && callTime<=0 &&
+            pettingTime<=0 && releasePose<=0 && !GardenArt.IsPondWater(friend.Position) &&
+            (offeredResident!=null || (offerTime<=0 && thinkTime<=0 && eatTime<=0));
+        if (mainFree && CanSocializeHere(friend))
+            candidates.Add(new("main",friend,friendArt,pet));
+        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+            if ((includeCasual || !casualSocial.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && egg!=machineResident && egg!=offeredResident && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
+                candidates.Add(new(egg.Data.Id,egg,egg.Art,egg.Chao!));
+        return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
+    }
+
+    private bool CanSocializeHere(CharacterBody3D actor) =>
+        !courtship.IsBlooming(actor) && !courtship.IsPaired(actor) && CanInGarden?.IsUsing(actor)!=true &&
+        !world.GetChildren().OfType<ToyCar>().Any(toy=>toy.PlayedBy(actor)) &&
+        actor.MoveAndCollide(Vector3.Down*.14f,testOnly:true) is { } floor && floor.GetNormal().Y>.65f;
+
+    private void PairChao(CharacterBody3D a,CharacterBody3D b)
+    {
+        string Id(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Data.Id : "main";
+        var link=pet.SocialLink(Id(a),Id(b),create:true);
+        if (link==null) return;
+        link.Partner=true;
+        link.Score=Math.Max(link.Score,55);
+    }
+}

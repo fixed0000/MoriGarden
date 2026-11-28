@@ -91,6 +91,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.roster = roster
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
+        self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
         if self.selected not in roster and not self.editor_dirty():
             self.selected = next(iter(roster), None)
@@ -113,6 +114,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_idle_gestures()
             self.refresh_voice()
             self.refresh_casual_social()
+            self.refresh_navigation()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
                 if not self.editor_dirty():
@@ -282,6 +284,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.casual_label.pack(anchor="w", fill="x")
         casual.bind("<Configure>", lambda e: self.casual_label.configure(wraplength=max(240,e.width-12)))
         self.refresh_casual_social()
+        navigation = ttk.Frame(sections, padding=6)
+        sections.add(navigation, text="Navigation")
+        self.navigation_text = tk.StringVar()
+        self.navigation_label = ttk.Label(navigation, textvariable=self.navigation_text, wraplength=440, justify="left")
+        self.navigation_label.pack(anchor="w", fill="x")
+        navigation.bind("<Configure>", lambda e: self.navigation_label.configure(wraplength=max(240,e.width-12)))
+        self.refresh_navigation()
         section_choice.configure(values=[sections.tab(t, "text") for t in sections.tabs()])
         section_choice.current(0)
         section_choice.bind("<<ComboboxSelected>>", lambda _e: sections.select(section_choice.current()))
@@ -321,6 +330,30 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                   "PairCooldownRemaining": "Pair cooldown (s)", "ActorCooldownRemaining": "Actor cooldown (s)", "LastCancellationReason": "Last cancellation reason",
                   "SuccessfulEncounters": "Successful encounters (executor)", "CancelledEncounters": "Cancelled encounters (executor)"}
         self.casual_text.set("Casual social encounters — read-only\n"+"\n".join(f"{label}: {data.get(key, 'Unavailable')}" for key,label in labels.items()))
+
+    def refresh_navigation(self):
+        if not hasattr(self, "navigation_text"):
+            return
+        data = getattr(self, "navigation_rows", {}).get(self.selected)
+        if not data:
+            self.navigation_text.set("Navigation — read-only\nUnavailable: no current garden navigation snapshot.")
+            return
+        wander = data.get("wander") or {}
+        leisure = data.get("leisure") or {}
+        lines = [f"Chao ID: {self.selected}", f"Current activity: {data.get('activity', 'Unavailable')}",
+                 f"Navigation owner: {data.get('owner', 'Unavailable')}"]
+        labels = {"target": "Current target", "waypoint": "Current waypoint", "remainingWaypoints": "Remaining waypoints",
+                  "detour": "Current detour", "detourSide": "Detour side", "blockedTime": "BlockedTime (s)", "stallTime": "Navigation stall (s)",
+                  "replans": "Replans for this goal", "lastFailure": "Last navigation failure", "lastPick": "Last goal choice",
+                  "reached": "Reached destinations", "safeCancels": "Safe cancellations", "totalReplans": "Total replans"}
+        lines.append("Wander")
+        lines += [f"  {label}: {wander.get(key, 'Unavailable')}" for key, label in labels.items()]
+        leisure_labels = {"active": "Active", "destination": "Destination", "waypoint": "Current waypoint", "remainingWaypoints": "Remaining waypoints",
+                          "detour": "Current detour", "stallTime": "Navigation stall (s)", "replans": "Replans for this waypoint",
+                          "completed": "Completed routes", "safeCancels": "Safe cancellations", "lastFailure": "Last navigation failure", "outcome": "Last outcome"}
+        lines.append("Leisure route")
+        lines += [f"  {label}: {leisure.get(key, 'Unavailable')}" for key, label in leisure_labels.items()]
+        self.navigation_text.set("Navigation — read-only\n" + "\n".join(lines))
 
     def refresh_voice(self):
         if not hasattr(self, "voice_text"):

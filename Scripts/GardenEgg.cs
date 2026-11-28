@@ -25,6 +25,12 @@ public partial class GardenEgg : CharacterBody3D
     private readonly ChaoLeisure leisure=new();
     internal ChaoLeisure LeisureExecutor=>leisure;
     private Vector3 wanderTarget;
+    internal Vector3 WanderGoal=>wanderTarget;
+    internal ChaoMotion Motion=>motion;
+    internal bool CalledByPlayer=>callRemaining>0;
+    // Test hook: hand ordinary Wander a specific goal, as the regular goal picker would.
+    internal void SetWanderGoal(Vector3 goal,float seconds){wanderTarget=goal;roam=seconds;}
+    internal ChaoWander Wander=>wander;
     private bool reserved;
     private readonly ChaoRest rest=new();
     private readonly IslandNap islandNap=new();
@@ -49,6 +55,7 @@ public partial class GardenEgg : CharacterBody3D
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
     }
     private bool held;
+    private float heldTime;
     internal bool IsCarried => held;
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
@@ -119,6 +126,7 @@ public partial class GardenEgg : CharacterBody3D
         }
         if (shaking) ShakeTime+=dt;
         Position=at;
+        if (Data.Hatched) { heldTime+=dt; ImportedChao.HeldPose(visual,heldTime); }
         visual.Position=Vector3.Zero;
         visual.Rotation=new(0,0,shaking ? Mathf.Sin(ShakeTime*38)*.25f : 0);
     }
@@ -337,11 +345,15 @@ public partial class GardenEgg : CharacterBody3D
         roam-=dt;
         if (roam<=0 || (!inWater && !motion.LeavingPond && motion.BlockedTime>.75f))
         {
-            wanderTarget=ChaoWander.PickGoal(this,Position,4.7f);
+            if (roam>0) wander.ReportBlocked();
+            var pick=wander.Pick(this,Position,4.7f);
+            wanderTarget=pick.Goal;
             motion.ClearBlocked();
-            roam=4.6f+GD.Randf()*2;
+            // No safe goal: stand briefly, then look again; never fake movement.
+            roam=pick.Found ? 4.6f+GD.Randf()*2 : 1.5f+GD.Randf();
         }
-        Vector3 target=called ? callTarget : wanderTarget;
+        bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
+        Vector3 target=called ? callTarget : ordinaryWalk ? wander.Next(this,wanderTarget) : wanderTarget;
         if (cliff is Vector3 rockTarget) target=rockTarget;
         target=motion.RouteOffUpperPlatform(Position,target);
         Vector3 offset=target-Position; offset.Y=0;
@@ -357,6 +369,7 @@ public partial class GardenEgg : CharacterBody3D
             offset=ChaoMotion.AvoidNeighbors(this,offset);
         }
         bool moving=motion.Step(this,offset,state,false,inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
+        if (ordinaryWalk && wander.Track(this,target,!offset.IsZeroApprox(),dt)==WanderStatus.Failed) roam=0;
         inWater=motion.IsSwimmingAt(Position);
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.Flying);
