@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Mori;
+
+internal enum GardenObservationKind { Tree, Pond, LookAround }
+internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look);
+
+// A short branch of ChaoLeisure, using the same navigation and motion, not a second AI.
+internal sealed class ChaoGardenObservation
+{
+    private Node3D? world;
+    private string area="";
+    private Random random=new(2791);
+    private bool bound;
+    private double now,nextAllowed,cacheUntil,lastCompletedAt;
+    private ulong recentSource;
+    private GardenObservationKind? recentKind;
+    private Vector3 cachedAt;
+    private GardenObservationTarget[] cached=Array.Empty<GardenObservationTarget>();
+    private GardenObservationTarget? target;
+    private readonly ChaoWander route=new();
+    private float elapsed,watch,duration,gait,verify;
+    internal bool Active=>target!=null;
+    internal bool Watching=>Active && Phase=="Observe";
+    internal string Phase {get;private set;}="Inactive";
+    internal GardenObservationKind? Kind=>target?.Kind;
+    internal Vector3? Goal=>target?.Goal;
+    internal int Completed {get;private set;}
+    internal int Cancelled {get;private set;}
+    internal string LastReason {get;private set;}="None";
+    internal double CooldownRemaining=>Math.Max(0,nextAllowed-now);
+    internal void Bind(Node3D? scene,string areaId,string stableId,double seconds)
+    {
+        if(!bound){int seed=2791;foreach(char c in stableId)seed=unchecked(seed*31+c);random=new(seed);bound=true;nextAllowed=seconds+10+random.NextDouble()*20;}
+        if(world!=scene){cached=Array.Empty<GardenObservationTarget>();cacheUntil=0;world=scene;}
+        if(seconds<now){nextAllowed=seconds+15;cacheUntil=0;}
+        area=areaId;now=seconds;
+    }
+    private bool Ready=>world!=null && GodotObject.IsInstanceValid(world) && area=="garden" && now>=nextAllowed;
+    private static bool Valid(Node3D node)=>GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
+    private static float Flat(Vector3 p)=>new Vector2(p.X,p.Z).Length();
+    private static bool Visible(CharacterBody3D actor,Node3D source,Vector3 focus,Vector3? from=null)
+    {
+        var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create((from ?? actor.GlobalPosition)+Vector3.Up*.32f,focus,1));
+        return hit.Count==0 || hit["collider"].AsGodotObject() is Node n && (n==source || source.IsAncestorOf(n));
+    }
+    private static bool Safe(CharacterBody3D actor,Vector3 point,out Vector3 floor)
+    {
+        floor=default;
+        foreach(var offset in new[]{Vector3.Zero,Vector3.Left*.3f,Vector3.Right*.3f,Vector3.Forward*.3f,Vector3.Back*.3f})
+        {
+            var probe=ChaoGroundNavigation.CheckPoint(actor,point+offset,NavigationContext.Garden,actor.Position.Y);
+            if(!probe.Ok)return false;if(offset==Vector3.Zero)floor=probe.Floor;
+        }
+        return true;
+    }
+    private static bool Reachable(CharacterBody3D actor,Vector3 goal)=>ChaoGroundNavigation.CheckSegment(actor,actor.Position,goal,NavigationContext.Garden)==GroundRejection.None ||
+        ChaoGroundNavigation.FindDetour(actor,actor.Position,goal,NavigationContext.Garden)!=null;
+    internal IReadOnlyList<GardenObservationTarget> Targets(CharacterBody3D actor)
+    {
+        if(!Ready)return Array.Empty<GardenObservationTarget>();
+        if(now<cacheUntil && actor.Position.DistanceTo(cachedAt)<1)return cached;
+        cacheUntil=now+4;cachedAt=actor.Position;var found=new List<GardenObservationTarget>();
+        void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look)
+        {
+            if(kind==GardenObservationKind.Pond && !GardenArt.IsPondWater(look))return;
+            if(recentKind==kind && recentSource==source.GetInstanceId() && now-lastCompletedAt<180)return;
+            if(Flat(goal-actor.Position)>5.5f || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
+            found.Add(new(kind,source,floor,look));
+        }
+        foreach(var tree in world!.GetChildren().OfType<FruitTree>().Where(t=>!t.IsFeeder && !t.IsBranchSlot && Flat(t.Position-actor.Position)<5.5f).OrderBy(t=>t.Position.DistanceSquaredTo(actor.Position)).Take(3))
+        {
+            var offset=actor.Position-tree.Position;offset.Y=0;if(offset.LengthSquared()<.01f)continue;
+            if(actor.Basis.Z.Dot(-offset.Normalized())<-.3f)continue;
+            Add(GardenObservationKind.Tree,tree,tree.Position+offset.Normalized()*(1.4f*tree.Scale.X),tree.Position+Vector3.Up*.7f);
+        }
+        if(world.FindChild("PondGrassRim",true,false) is Node3D pond)
+        {
+            var radial=actor.Position-GardenArt.Pond;radial.Y=0;
+            if(radial.Length()>GardenArt.PondRadius && radial.Length()<GardenArt.PondRadius+6)
+                foreach(float angle in new[]{0f,.32f,-.32f})
+                {
+                    var direction=radial.Normalized().Rotated(Vector3.Up,angle);
+                    Add(GardenObservationKind.Pond,pond,GardenArt.Pond+direction*(GardenArt.PondRadius+1.2f),GardenArt.Pond+direction*(GardenArt.PondRadius-1)+Vector3.Down*.03f);
+                }
+        }
+        Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
+        cached=found.ToArray();return cached;
+    }
+    internal bool TryBegin(CharacterBody3D actor,Node3D art,PetState state,GardenObservationKind? specific=null)
+    {
+        if(Active || !Ready || ChaoObservationPolicy.Probability(state)<=0)return false;
+        var options=Targets(actor).Where(t=>specific==null || t.Kind==specific).ToArray();
+        if(options.Length==0)return false;
+        var choice=options[random.Next(options.Length)];
+        if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out _) || !Reachable(actor,choice.Goal))return false;
+        target=choice;elapsed=watch=gait=verify=0;duration=ChaoObservationPolicy.Duration(state,random.NextDouble());Phase="Notice";LastReason="None";
+        state.Mood.React(ChaoEmotion.Curious,.22f,Math.Min(12,duration+3),"garden-observation",20);return true;
+    }
+    internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)=>Ready && random.NextDouble()<ChaoObservationPolicy.Probability(state) && TryBegin(actor,art,state);
+    // Returns false only once the branch has ended; completion does not credit memory or habits.
+    internal bool Step(CharacterBody3D actor,Node3D art,PetState state,ChaoMotion motion,float dt)
+    {
+        if(target==null)return false;
+        elapsed+=dt;verify-=dt;
+        if(!Valid(target.Source) || elapsed>30 || state.Fullness<=20 || state.Energy<=20 || motion.Airborne || motion.IsSwimmingAt(actor.Position))
+        {Cancel(art,"Unavailable target or urgent physical state");return false;}
+        if(verify<=0)
+        {
+            verify=.8f;
+            if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,NavigationContext.Garden,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,target.Look))
+            {Cancel(art,"Observation no longer safe or visible");return false;}
+        }
+        if(Phase=="Notice" && elapsed>=.65f)Phase="Approach";
+        if(Phase=="Approach" && Flat(target.Goal-actor.Position)<.22f)Phase="Observe";
+        if(Phase=="Approach")
+        {
+            var aim=route.Next(actor,target.Goal);var toward=aim-actor.Position;toward.Y=0;toward=ChaoMotion.AvoidNeighbors(actor,route.Steer(actor,toward,dt));
+            bool moved=motion.Step(actor,toward,state,false,false,dt,false,out _);gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
+            ImportedChao.MovePose(art,gait,moved,false,false,false,false,false);
+            if(route.Track(actor,aim,!toward.IsZeroApprox(),dt)==WanderStatus.Failed){Cancel(art,"Observation approach blocked");return false;}
+        }
+        else
+        {
+            var towardLook=target.Look-actor.Position;towardLook.Y=0;
+            if(towardLook.LengthSquared()>.01f)actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(towardLook.X,towardLook.Z),1-Mathf.Exp(-4*dt)),0);
+            motion.Step(actor,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
+            if(Phase=="Observe")watch+=dt;
+        }
+        var focus=target.Look;
+        if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*1.1f)*(target.Kind==GardenObservationKind.LookAround ? 1.2f : .28f));
+        ImportedChao.Attend(art,focus,55);
+        if(watch>=duration)
+        {
+            Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;
+            nextAllowed=now+75+random.NextDouble()*40;End(art);LastReason="Succeeded";return false;
+        }
+        return true;
+    }
+    internal void Cancel(Node3D art,string reason="Interrupted")
+    {if(!Active)return;Cancelled++;nextAllowed=Math.Max(nextAllowed,now+45);LastReason=reason;End(art);}
+    private void End(Node3D art){target=null;route.ClearRoute();cacheUntil=0;cached=Array.Empty<GardenObservationTarget>();Phase="Inactive";if(Valid(art))ImportedChao.MovePose(art,0,false,false,false,false,false,false);}
+}

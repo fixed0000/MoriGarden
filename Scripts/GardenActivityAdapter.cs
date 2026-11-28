@@ -51,7 +51,7 @@ internal sealed class GardenActivityAdapter
     {
         pet=state;context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
-        leisure.BindContext(state,scene.AreaId,stableId);
+        leisure.BindContext(state,scene.AreaId,stableId,scene.World,scene.GardenSeconds);
         if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !scene.MainGarden))leisure.Cancel(art());
         pet.GardenActivity=Coordinator;Coordinator.Advance(dt);asleep=sleeping;extra=extraLeisure;social=shared;
         if(controlled){context.Claims.Release(actor);Coordinator.Suspend("Player interaction or call");started=false;return;}
