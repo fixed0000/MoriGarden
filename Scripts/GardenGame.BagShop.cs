@@ -17,6 +17,20 @@ public partial class GardenGame
         Save();
     }
 
+    private void LayInheritedEgg(Vector3 position,CharacterBody3D first,CharacterBody3D second,string firstColor,string secondColor)
+    {
+        if(pet.GardenEggs.Count>=12)return;
+        ChaoParent Parent(CharacterBody3D actor,string color)=>actor==friend ? new("main",pet,color) :
+            actor is GardenEgg {Chao:{} state} egg ? new(egg.Data.Id,state,color) : throw new ArgumentException("Missing parent state");
+        var child=ChaoGenetics.Create(Parent(first,firstColor),Parent(second,secondColor),Random.Shared);
+        child.X=position.X;child.Y=position.Y;child.Z=position.Z;
+        child.Slot=GardenChaoSlots.Capture(pet).First(s=>s.Id==null).Index;
+        while(pet.GardenEggs.Any(e=>e.Id==child.Id))child.Id=Guid.NewGuid().ToString("N");
+        pet.GardenEggs.Add(child);
+        world.AddChild(new GardenEgg{Data=child,Position=position,BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship});
+        Notify($"A {child.Color.ToLowerInvariant()} egg appeared!");Save();
+    }
+
     private void EnsureGardenTrees()
     {
         pet.GardenTrees ??= GardenArt.TreePositions.Select(position=>

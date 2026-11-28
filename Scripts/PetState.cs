@@ -335,6 +335,8 @@ public sealed class GardenEggState
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? Slot { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ParentIds { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Color { get; set; } = "White";
     public float X { get; set; }

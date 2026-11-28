@@ -2,6 +2,7 @@
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
     <Compile Include="../Scripts/ChaoNavigationRuntime.cs" Link="ChaoNavigationRuntime.cs" />
+    <Compile Include="../Scripts/ChaoGenetics.cs" Link="ChaoGenetics.cs" />
     <Compile Include="../Scripts/ChaoSocialActivityChoice.cs" Link="ChaoSocialActivityChoice.cs" />
     <Compile Include="../Scripts/ChaoWanderPause.cs" Link="ChaoWanderPause.cs" />
     <Compile Include="../Scripts/ChaoObservationPolicy.cs" Link="ChaoObservationPolicy.cs" />

@@ -47,6 +47,8 @@ internal static class SaveIntegrity
         {
             if(string.IsNullOrWhiteSpace(egg.Id) || !ids.Add(egg.Id) || egg.Hatched && egg.Chao==null)
                 throw new ArgumentException("Incomplete Chao roster. Saving was stopped to protect existing pets.");
+            if(egg.ParentIds is {} parents && (parents.Length!=2 || parents.Any(id=>!DiscoveryMemory.ValidId(id) || id==egg.Id) || parents[0]==parents[1] || egg.Chao==null))
+                throw new ArgumentException("Invalid saved lineage. Existing Chao were kept.");
             if(egg.Chao!=null)Validate(egg.Chao,depth+1);
         }
     }

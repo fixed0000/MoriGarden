@@ -14,6 +14,8 @@ if(Array.IndexOf(args,"--social-reactions-check")>=0){SocialReactionChecks.Run(C
 if(Array.IndexOf(args,"--garden-observation-check")>=0){ObservationChecks.Run(Check);Console.WriteLine($"GARDEN_OBSERVATION_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--life-cycle-check")>=0){LifeCycleChecks.Run(Check);Console.WriteLine($"LIFE_CYCLE_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--individuality-check")>=0){IndividualityChecks.Run(Check);Console.WriteLine($"INDIVIDUALITY_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
+GeneticsChecks.Run(Check);
 IndividualityChecks.Run(Check);
 LifeCycleChecks.Run(Check);
 ObservationChecks.Run(Check);

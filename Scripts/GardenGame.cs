@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--genetics-check",
         "--individuality-check",
         "--life-cycle-check",
         "--garden-observation-check",
@@ -354,7 +355,7 @@ public partial class GardenGame : Node3D
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             socialReactions.Advance((float)delta,pet,FreeSocialReaction);
-            courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao);
+            courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao,LayInheritedEgg);
         }
         UpdateMachineLoad((float)delta);
         foreach (var tree in world.GetChildren().OfType<FruitTree>())
