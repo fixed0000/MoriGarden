@@ -240,6 +240,8 @@ public partial class GardenGame
         }
 
         bool ordinaryWalk=!following && !swimmingTrip && cliff==null && !chaoMotion.LeavingPond && !chaoMotion.Airborne && !inWater;
+        if(GardenActivitiesEnabled && ordinaryWalk && MainActivity.Allows(ChaoActivity.Wander) && moriWanderPause.Step(pet,"main",FlatDistance(target,friend.Position)<.35f,pet.GardenSeconds))
+        {chaoMotion.Step(friend,Vector3.Zero,pet,false,false,dt,false,out _);ImportedChao.MovePose(friendArt,chaoGait,false,false,false,false,false,false);return;}
         // Plan toward the point actually walked to (KeepInGarden keeps it off trees, feeder and pond).
         if(ordinaryWalk)target=moriWander.Next(friend,KeepInGarden(SocialWanderGoal(friend,friendArt,pet,"main",target,moriWander)));
         if(zone==GardenZone.Garden)target=chaoMotion.RouteOffUpperPlatform(friend.Position,target);

@@ -22,6 +22,7 @@ public partial class GardenEgg : CharacterBody3D
     private readonly ChaoInterests interests=new();
     private readonly ChaoPillarVisit pillar=new();
     private readonly ChaoWander wander=new();
+    private readonly ChaoWanderPause wanderPause=new();
     private readonly ChaoLeisure leisure=new();
     internal ChaoLeisure LeisureExecutor=>leisure;
     private Vector3 wanderTarget;
@@ -369,6 +370,9 @@ public partial class GardenEgg : CharacterBody3D
             roam=pick.Found ? 4.6f+GD.Randf()*2 : 1.5f+GD.Randf();
         }
         bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
+        if(ordinaryWalk && ActivityAdapter.Allows(ChaoActivity.Wander) && GetTree().CurrentScene is GardenGame pauseGame &&
+            wanderPause.Step(state,Data.Id,new Vector2(Position.X-wanderTarget.X,Position.Z-wanderTarget.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
+        {motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
         var ordinaryGoal=ordinaryWalk && GetTree().CurrentScene is GardenGame game ? game.SocialWanderGoal(this,visual,state,Data.Id,wanderTarget,wander) : wanderTarget;
         Vector3 target=called ? callTarget : ordinaryWalk ? wander.Next(this,ordinaryGoal) : wanderTarget;
         if (cliff is Vector3 rockTarget) target=rockTarget;

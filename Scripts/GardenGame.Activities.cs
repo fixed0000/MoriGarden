@@ -10,6 +10,8 @@ public partial class GardenGame
     private readonly ChaoCasualSocial casualSocial=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
+    private readonly ChaoWanderPause moriWanderPause=new();
+    internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
     internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
@@ -103,10 +105,8 @@ public partial class GardenGame
             try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);return true;}
             catch{sharedRest.Cancel();AdapterFor(actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
         }
-        if(rests.Count>0 && self.Pet.SocialSelection.RandomFor(self.Id).NextDouble()<.3 && StartRest())return true;
         var greetings=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true)).ToList();
         var walks=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
-        bool walkFirst=walks.Count>0 && ChaoCompanionWalkPolicy.PreferWalk(self.Pet.SocialSelection.RandomFor(self.Id),greetings.Count>0);
         bool StartWalk()
         {
             walks.RemoveAll(c=>!InvitationAvailable(self,c));if(walks.Count==0)return false;
@@ -123,10 +123,9 @@ public partial class GardenGame
             }
             catch{companionWalk.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
         }
-        if(walkFirst && StartWalk())return true;
-        greetings.RemoveAll(c=>!InvitationAvailable(self,c));
-        if(greetings.Count>0)
+        bool StartGreeting()
         {
+            greetings.RemoveAll(c=>!InvitationAvailable(self,c));if(greetings.Count==0)return false;
             string? chosen=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,greetings.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"CasualGreeting");
             var peer=greetings.FirstOrDefault(c=>c.Id==chosen);
             var permission=peer==null ? null : RequestSocial(self,peer);
@@ -135,7 +134,14 @@ public partial class GardenGame
                 try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);casualStarts++;return true;}
                 catch{casualSocial.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
             }
+            return false;
         }
-        return !walkFirst && StartWalk() || rests.Count>0 && StartRest();
+        var available=new System.Collections.Generic.List<ChaoSocialActivityKind>();
+        if(greetings.Count>0)available.Add(ChaoSocialActivityKind.Greeting);
+        if(walks.Count>0)available.Add(ChaoSocialActivityKind.Walk);
+        if(rests.Count>0)available.Add(ChaoSocialActivityKind.Rest);
+        foreach(var kind in ChaoSocialActivityChoice.Order(self.Pet,available,self.Pet.SocialSelection.RandomFor(self.Id)))
+            if(kind switch{ChaoSocialActivityKind.Greeting=>StartGreeting(),ChaoSocialActivityKind.Walk=>StartWalk(),_=>StartRest()})return true;
+        return false;
     }
 }
