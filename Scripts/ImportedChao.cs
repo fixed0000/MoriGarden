@@ -33,6 +33,25 @@ public partial class ImportedChao : Node3D
     internal static bool IsCrawling(Node3D art) => art is ImportedChao model && model.wasCrawling;
     private float poseHeading,turnGait;
     internal static void StandForAction(Node3D art) { if (art is ImportedChao model) model.wasCrawling=false; }
+    // Held in the player's arms (SADX/SA2B style): upright body, level head, legs hanging
+    // and paws slightly out. Clears any crawl/lying choreography left on the head and limbs.
+    internal static void HeldPose(Node3D art,float time)
+    {
+        if (art is not ImportedChao model) return;
+        StandForAction(art);
+        MovePose(art,0,false,false,false,false,false,false);
+        Pose(art,ChaoPoseKind.Interaction);
+        model.alignSoles=false;
+        art.Position=Vector3.Zero;
+        float sway=Mathf.Sin(time*2.2f);
+        foreach (var (suffix,side) in new[]{("L",-1),("R",1)})
+        {
+            if (art.FindChild("Foot"+suffix,true,false) is Node3D foot)
+                foot.Rotation=new(.32f+side*sway*.10f,0,side*.06f);
+            if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw)
+                paw.Rotation=new(-.35f,0,side*(.38f+sway*.05f));
+        }
+    }
     public static void ApplyDevelopment(Node3D art,PetState state)
     {
         if (art is not ImportedChao model) return;

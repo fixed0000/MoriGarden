@@ -106,6 +106,7 @@ public partial class GardenGame
             Vector3 hands=HandPosition()-Vector3.Up*(pet.IsEgg ? .20f : .15f);
             friend.Position = PickupPoint(hands);
             friend.Rotation = player.Rotation;
+            if (!pet.IsEgg) ImportedChao.HeldPose(friendArt,time);
             friendArt.Position = Vector3.Zero;
             if (pet.IsEgg && Held(Key.X))
             {

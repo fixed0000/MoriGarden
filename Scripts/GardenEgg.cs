@@ -55,6 +55,7 @@ public partial class GardenEgg : CharacterBody3D
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
     }
     private bool held;
+    private float heldTime;
     internal bool IsCarried => held;
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
@@ -125,6 +126,7 @@ public partial class GardenEgg : CharacterBody3D
         }
         if (shaking) ShakeTime+=dt;
         Position=at;
+        if (Data.Hatched) { heldTime+=dt; ImportedChao.HeldPose(visual,heldTime); }
         visual.Position=Vector3.Zero;
         visual.Rotation=new(0,0,shaking ? Mathf.Sin(ShakeTime*38)*.25f : 0);
     }
