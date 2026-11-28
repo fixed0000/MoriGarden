@@ -24,7 +24,7 @@ Canonical area is `garden`, obtained from `WorldTravel.AreaId(zone)`, never Hist
 |---|---|
 | garden/leisure/route-0 | (12,0,12), (29,0,12), (46,0,12), (64,0,12) |
 | garden/leisure/route-1 | (-15,0,14), (-25,0,14), (-35,0,14), (-45,0,14) |
-| garden/leisure/route-2 | (36,0,5), (36,0,17), (36,0,29), (36,0,41) |
+| garden/leisure/route-2 | (36,0,5), (36,0,17), (36,0,29), (36,0,36) |
 | garden/leisure/route-3 | (-10,0,25), (-22,0,30), (-34,0,35), (-46,0,40) |
 | garden/leisure/sky-0 | (0,0,12) |
 | garden/leisure/sky-1 | (11,0,10) |

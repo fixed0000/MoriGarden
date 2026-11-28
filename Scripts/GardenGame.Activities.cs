@@ -17,10 +17,28 @@ public partial class GardenGame
         var coordinator=AdapterFor(c.Actor).Coordinator;
         return continuing || coordinator.CanJoinSocial || initiator && coordinator.SelectedActivity==ChaoActivity.Socialize && coordinator.CurrentExecutor=="pending start";
     }
+    // Read-only navigation snapshot per Chao for the editor; never saved.
+    private System.Collections.Generic.Dictionary<string,object> NavigationDiagnostics
+    {
+        get
+        {
+            var rows=new System.Collections.Generic.Dictionary<string,object>
+            {
+                ["main"]=new{owner=moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+                    wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic()}
+            };
+            foreach(var egg in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null))
+                rows[egg.Data.Id]=new{owner=egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+                    wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic()};
+            return rows;
+        }
+    }
     private System.Collections.Generic.Dictionary<string,CasualSocialDiagnostic> CasualSocialDiagnostics=>
         pet.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>e.Id).Prepend("main").ToDictionary(id=>id,id=>casualSocial.Diagnostic(id));
     internal bool GardenWateringUses(CharacterBody3D actor)=>CanInGarden?.IsUsing(actor)==true;
-    private bool GardenActivitiesEnabled=>zone is GardenZone.Garden or GardenZone.CoastalCove;
+    // Navigation scenarios measure plain Wander, so they can hold the coordinator off.
+    private bool navigationWanderOnly;
+    private bool GardenActivitiesEnabled=>!navigationWanderOnly && zone is GardenZone.Garden or GardenZone.CoastalCove;
     private void RebindGardenExecutors(string id,PetState updated)
     {
         if(!GardenActivitiesEnabled)return;

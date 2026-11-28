@@ -25,6 +25,7 @@ PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);
 ChaoMemoryDiagnosticChecks.Run(Check);
 ChaoCasualSocialChecks.Run(Check);
+ChaoGroundNavigationChecks.Run(Check);
 StatDevelopmentChecks.Run(Check);
 SaveRecoveryChecks.Run(Check);
 var pet = new PetState { Fullness = 90, Energy = 90 };

@@ -159,9 +159,14 @@ internal sealed class ChaoMotion
 
     public bool IsSwimmingAt(Vector3 at) => GardenPond && !airborne && GardenArt.IsPondWater(at);
 
+    // Read-only runtime telemetry for navigation diagnostics; never saved.
+    internal Vector3 LastRequest { get; private set; }
+    internal int StepCount { get; private set; }
+
     public bool Step(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,
         bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false)
     {
+        LastRequest=direction; StepCount++;
         if (!airborne && !water && FlatLawn(body)) SnapLawn(body);
         if (!airborne && !water && cliffLeg<0 && direction.LengthSquared()>.04f)
         {
