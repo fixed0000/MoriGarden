@@ -22,7 +22,7 @@ public partial class ImportedChao
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
         art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
-        MovePose(art,gait,moving,water,racer.Pet.Swim>=100,racer.BoostRemaining>0 || racer.Speed>3.5f,air,air);
+        MovePose(art,gait,moving,water,racer.Pet.Swim>=100,racer.BoostRemaining>0 || racer.Speed>3.5f,air,air,authoredPhase:true);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*14);
         if(stage==RaceObstaclePhase.FailedFlight){art.alignSoles=false;art.Rotation=new(.45f,0,Mathf.Sin(time*7)*.06f);Express(art,ChaoExpression.Surprised);}
         if(stage==RaceObstaclePhase.Prepare || racer.Action==RaceAction.Ready)

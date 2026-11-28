@@ -25,6 +25,9 @@ public partial class GardenGame
             var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).ToArray();
             for(int i=0;i<residents.Length;i++)residents[i].Position=new(2.4f+i*1.4f,0,10);
             AdvanceChaoMemories(.02f);
+            // The demo pets replace the scene's default crawler: apply their development (Run) to the
+            // existing models before measuring, as MoveFriend/GardenEgg do every frame in the game.
+            ImportedChao.ApplyDevelopment(friendArt,pet);foreach(var e in residents)ImportedChao.ApplyDevelopment(e.Art,e.Chao!);
             var models=new[]{(ImportedChao)friendArt}.Concat(residents.Select(e=>(ImportedChao)e.Art)).ToArray();
             var eyes=models[0].FindChildren("*_Eye","MeshInstance3D",true,false).OfType<Node3D>().ToDictionary(n=>n,n=>n.Position);
             void Tick(ImportedChao model,ChaoExpression expression,int count=80)

@@ -35,7 +35,7 @@ public partial class ImportedChao
                 return;
             }
         }
-        MovePose(art,fighter.Travelled*13,fighter.Action==KarateAction.Approach,false,false,false,false,false);
+        MovePose(art,fighter.Travelled*13,fighter.Action==KarateAction.Approach,false,false,false,false,false,authoredPhase:true);
         if(art is ImportedChao model)model.alignSoles=false;
         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(fighter.CheerReaction>0 ? "!" : null,fighter.CheerReaction>0);
         StandForAction(art);Pose(art,ChaoPoseKind.Grip);Attend(art,target+Vector3.Up*.25f,90);

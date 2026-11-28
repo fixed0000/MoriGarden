@@ -436,17 +436,58 @@ public partial class ImportedChao : Node3D
         CloseEyes(art,t>.7f);
     }
 
-    public static void Gait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false)
+    // Ground steps follow the distance actually travelled. Each foot (or crawling limb)
+    // spends half the cycle planted, moving back linearly by 2×stride while the body moves
+    // forward the same distance, then lifts and swings forward: planted feet do not skate.
+    internal const float WalkStride=.045f, SprintStride=.065f;
+    // Crawling keeps its earlier calm rhythm (about 4 rad/s at a 0.4 m/s crawl) instead of a
+    // planted cycle, which made the paws patter far faster than in SADX/SA2.
+    internal const float CrawlPhasePerMetre=11;
+    // Crawl posture (SA2 reference: on hands and knees, head low in front, eyes level).
+    // Tuned against SA2 garden footage with ChaoAnimationReview (MORI_CRAWL capture).
+    internal static float CrawlPitch=62, CrawlChin=-55, CrawlHeight=0, CrawlPawReach=-1.9f, CrawlFootTuck=-1.1f;
+    private float stridePhase,strideMovedAt=-10;
+    private Vector3 strideLast;
+    private bool strideKnown;
+    private float Stride(bool sprinting) => (sprinting ? SprintStride : WalkStride)*individualPace;
+    private float DistancePhase(Node3D actor,bool sprinting,bool crawling)
     {
-        if(art is ImportedChao tempo && tempo.personality!=null && !swimming && !tempo.crawls)phase=phase*1.65f*tempo.individualPace+tempo.individualPhase;
+        var at=actor.GlobalPosition;at.Y=0;
+        float travelled=strideKnown ? at.DistanceTo(strideLast) : 0;
+        strideLast=at;strideKnown=true;
+        if (travelled>.5f) travelled=0; // placement or teleport, not a step
+        if (travelled>1e-5f) strideMovedAt=presentationClock;
+        stridePhase+=travelled*(crawling ? CrawlPhasePerMetre/individualPace : Mathf.Pi/(2*Stride(sprinting)));
+        return stridePhase+individualPhase;
+    }
+    // Planted half: from +stride to −stride linearly; swing half: back to +stride with a lift.
+    private static (float Forward,float Lift) StepCycle(float phase,float stride,float lift)
+    {
+        float local=Mathf.PosMod(phase,Mathf.Tau);
+        if (local<Mathf.Pi) return (stride*(1-2*local/Mathf.Pi),0);
+        float swing=(local-Mathf.Pi)/Mathf.Pi;
+        return (-stride*Mathf.Cos(swing*Mathf.Pi),lift*Mathf.Sin(swing*Mathf.Pi));
+    }
+
+    public static void Gait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
+    {
+        if(!distancePhase && art is ImportedChao tempo && tempo.personality!=null && !swimming && !tempo.crawls)phase=phase*1.65f*tempo.individualPace+tempo.individualPhase;
         if (art is ImportedChao gripModel) foreach(var arm in gripModel.instrumentArms.Values) arm.Hide();
-        float swing=moving ? Mathf.Sin(phase*(struggling ? 2.3f : 1)) : 0;
+        // In the planted-step cycle the left foot is forward at phase 0, so the right arm leads then.
+        float swing=moving ? (distancePhase && !swimming ? Mathf.Cos(phase) : Mathf.Sin(phase*(struggling ? 2.3f : 1))) : 0;
         for(int side=-1;side<=1;side+=2)
         {
             string suffix=side<0 ? "L" : "R";
             if (art is ImportedChao model && art.FindChild("Foot"+suffix,true,false) is Node3D foot)
             {
                 if (!model.feet.TryGetValue(foot,out var rest)) model.feet[foot]=rest=foot.Position;
+                if (distancePhase && moving && !swimming)
+                {
+                    var (forward,lift)=StepCycle(phase+(side<0 ? 0 : Mathf.Pi),model.Stride(sprinting),sprinting ? .045f : .032f);
+                    foot.Rotation=new(lift*(sprinting ? 7f : 9f),0,0); // toes drop a little while the foot is lifted
+                    foot.Position=rest+new Vector3(0,lift,forward);
+                    goto Paddle;
+                }
                 float stride=side*swing;
                 float angle=stride*(swimming ? (struggling ? 1.05f : .55f) : sprinting ? .92f : .70f);
                 float heelClearance=swimming || stride<=0 ? 0 : Mathf.Abs(Mathf.Sin(angle))*.077f;
@@ -454,6 +495,7 @@ public partial class ImportedChao : Node3D
                 foot.Position=rest+(swimming ? Vector3.Up*(struggling ? stride*.019f : 0) :
                     new Vector3(0,heelClearance+Mathf.Max(0,stride)*.025f,stride*(sprinting ? .043f : .032f)));
             }
+            Paddle:
             if (art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
             {
                 if (art is ImportedChao imported)
@@ -470,8 +512,21 @@ public partial class ImportedChao : Node3D
         }
     }
 
-    public static void MovePose(Node3D art,float phase,bool moving,bool water,bool swims,bool sprinting,bool airborne,bool flying)
+    public static void MovePose(Node3D art,float phase,bool moving,bool water,bool swims,bool sprinting,bool airborne,bool flying,bool authoredPhase=false)
     {
+        var shownBody=art.Transform;
+        var shownHead=(art.FindChild("HeadPivot",true,false) as Node3D)?.Quaternion;
+        bool distanceGait=false;
+        if (!water && !airborne && !authoredPhase && art is ImportedChao strider && art.GetParent() is Node3D walker)
+        {
+            float travelledPhase=strider.DistancePhase(walker,sprinting,strider.crawls && (moving || strider.wasCrawling));
+            if (moving)
+            {
+                // Asked to walk but not travelling (blocked, waiting): stand rather than tread in place.
+                moving=strider.presentationClock-strider.strideMovedAt<.2f;
+                phase=travelledPhase;distanceGait=true;
+            }
+        }
         Pose(art,water ? ChaoPoseKind.Water : airborne ? ChaoPoseKind.Air : moving ? ChaoPoseKind.Walk : ChaoPoseKind.Idle);
         bool turning=false;
         if (art is ImportedChao turningModel && art.GetParent() is Node3D actor)
@@ -492,7 +547,7 @@ public partial class ImportedChao : Node3D
         float pitch=water ? (swims ? 85 : 12+Mathf.Sin(phase*2.6f)*11) : sprinting ? 30 : airborne ? 20 : 0;
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
             head.RotationDegrees=new(water ? -pitch+12 : 0,0,0);
-        Gait(art,phase,moving || water || turning,water,sprinting,struggling);
+        Gait(art,phase,moving || water || turning,water,sprinting,struggling,distanceGait);
         if (flying)
             foreach (var (suffix,side) in new[]{("L",-1),("R",1)})
                 if (art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
@@ -503,19 +558,24 @@ public partial class ImportedChao : Node3D
         if (art is ImportedChao crawler)
         {
             bool crawl=crawler.crawls && (moving || crawler.wasCrawling) && !water && !airborne;
+            // Standing up from a crawl has its own rising animation (ChaoRising); getting down is eased here.
+            if (crawl && !crawler.wasCrawling) crawler.crawlShift=CrawlShiftTime;
+            if (!crawl) crawler.crawlShift=0;
             crawler.wasCrawling=crawl;
             if (crawl)
             {
                 Pose(art,ChaoPoseKind.Crawl);
                 crawler.alignSoles=false;
+                // The established crawl look (wide paw strokes, body rocking) at a calm cadence;
+                // the phase follows the distance travelled so every executor crawls at one tempo.
                 float stroke=moving ? Mathf.Sin(phase) : 0;
-                art.RotationDegrees=new(84,stroke*3.5f,stroke*4);
-                art.Position=new(stroke*.012f,.11f+(moving ? Mathf.Abs(stroke)*.005f : 0),0);
-                if (art.FindChild("HeadPivot",true,false) is Node3D chin) chin.RotationDegrees=new(-74,stroke*4,0);
+                art.RotationDegrees=new(CrawlPitch,stroke*3.5f,stroke*4);
+                art.Position=new(stroke*.012f,CrawlHeight+(moving ? Mathf.Abs(stroke)*.005f : 0),0);
+                if (art.FindChild("HeadPivot",true,false) is Node3D chin) chin.RotationDegrees=new(CrawlChin,stroke*4,0);
                 foreach(int side in new[]{-1,1})
                     if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
                     {
-                        paw.Rotation=new(-1.05f+side*stroke*.68f,side*.22f,side*.26f);
+                        paw.Rotation=new(CrawlPawReach+side*stroke*.68f,side*.22f,side*.26f);
                         paw.Position+=new Vector3(side*.015f,side*stroke*.026f,.025f);
                         GroundRestLimb(paw,art,.9f);
                     }
@@ -523,12 +583,27 @@ public partial class ImportedChao : Node3D
                     if (art.FindChild("Foot"+side,true,false) is Node3D foot)
                     {
                         if (crawler.feet.TryGetValue(foot,out var rest)) foot.Position=rest+new Vector3(stroke*.014f,0,0);
-                        foot.Rotation=new(0,stroke*.07f,stroke*.045f);
+                        foot.Rotation=new(CrawlFootTuck,stroke*.07f,stroke*.045f);
                         GroundRestLimb(foot,art,.9f);
                     }
             }
+            // Getting down on all fours eases the body and head
+            // over CrawlShiftTime instead of snapping between 0° and 84°.
+            if (crawler.crawlShift>0)
+            {
+                float step=crawler.presentationClock-crawler.crawlShiftClock;
+                float dt=step>0 && step<.1f ? step : 1f/60;
+                crawler.crawlShiftClock=crawler.presentationClock;
+                crawler.crawlShift=Mathf.Max(0,crawler.crawlShift-dt);
+                float follow=1-Mathf.Exp(-12*dt);
+                art.Transform=shownBody.InterpolateWith(art.Transform,follow);
+                if (shownHead is Quaternion head0 && art.FindChild("HeadPivot",true,false) is Node3D headNode)
+                    headNode.Quaternion=head0.Normalized().Slerp(headNode.Quaternion.Normalized(),follow).Normalized();
+            }
         }
     }
+    private const float CrawlShiftTime=.35f;
+    private float crawlShift,crawlShiftClock;
 
     public static void ClimbPose(Node3D art,float elapsed)
     {
