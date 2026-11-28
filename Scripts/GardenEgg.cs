@@ -258,7 +258,9 @@ public partial class GardenEgg : CharacterBody3D
     {
         if (!Data.Hatched || Data.Chao is not {} state) return;
         ImportedChao.ApplyDevelopment(visual,state);
+        bool wasEgg=state.IsEgg;
         if (!state.AdvanceLife(dt)) return;
+        if(wasEgg && !state.IsEgg && GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
         interests.Cancel(this,visual);
         visual.QueueFree();
         if (nameLabel!=null) nameLabel.GetParent().QueueFree();
@@ -392,9 +394,10 @@ public partial class GardenEgg : CharacterBody3D
 
     private void Hatch()
     {
+        if(Data.Hatched)return;
         Data.Hatched=true;
         Data.Chao?.Hatch();
-        ShellBurst(this,Pigment(Data.Color));
+        if(GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
         visual.QueueFree();
         MakeHatchling();
     }
@@ -402,6 +405,11 @@ public partial class GardenEgg : CharacterBody3D
     public static void DrawShell(Node3D parent,Color color,Vector3 size,float height)
     {
         var shell=GardenArt.Ball(parent,new(0,height,0),size,Godot.Colors.White);
+        shell.MaterialOverride=ShellMaterial(color);
+    }
+
+    internal static ShaderMaterial ShellMaterial(Color color)
+    {
         var material=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
             uniform vec4 shell_color : source_color;
@@ -415,7 +423,7 @@ public partial class GardenEgg : CharacterBody3D
             }
             """ } };
         material.SetShaderParameter("shell_color",color);
-        shell.MaterialOverride=material;
+        return material;
     }
 
     public void Park(Vector3 at)

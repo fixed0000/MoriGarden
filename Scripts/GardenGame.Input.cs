@@ -92,7 +92,7 @@ public partial class GardenGame
             if (racing) { Cheer(); return; }
             if (zone==GardenZone.Garden)
             {
-                introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel();
+                introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel(); sharedRest.Cancel();
                 foreach(var resident in world.GetChildren().OfType<GardenEgg>()) resident.Call(player.Position);
             }
             if (!friend.Visible || carrying || !pet.CanAct || offerTime>0 || eatTime>0) return;

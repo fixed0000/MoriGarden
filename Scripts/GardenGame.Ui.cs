@@ -304,7 +304,7 @@ public partial class GardenGame
         petZonePosition=petZone==GardenZone.Garden ? GardenArt.RelocateFromRear(new(location.MoriX,location.MoriY,location.MoriZ)) : new(location.MoriX,location.MoriY,location.MoriZ);
         bool noExpeditionTeam=(GardenZone)location.Zone==GardenZone.Expedition && ExpeditionRoster.Available(pet).Count==0;
         SwitchZone(noExpeditionTeam ? GardenZone.Lobby : (GardenZone)location.Zone,restoring:true);
-        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced");
+        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced"); sharedRest.Cancel(friend, "Visual model replaced");
         friendArt.QueueFree();
         friendArt=BuildLifeArt();
         var at=noExpeditionTeam ? new Vector3(-8,0,9) : new Vector3(location.PlayerX,location.PlayerY,location.PlayerZ);

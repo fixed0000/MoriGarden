@@ -253,7 +253,7 @@ public partial class GardenGame
                 if (progress>=.5f) moriDistress.PutDown();
                 if (releasePose==0 && !mainEggCracked && pet.CanAct && zone==GardenZone.Garden)
                     courtship.PutDown(friend);
-                if (releasePose==0 && mainEggCracked && pet.Hatch()) { GardenEgg.ShellBurst(friend,GardenEgg.Pigment("White")); OnLifeChanged(); }
+                if (releasePose==0 && mainEggCracked) HatchMori();
             }
             if (releaseObject!=null && progress>=.5f)
             {

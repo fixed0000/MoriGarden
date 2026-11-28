@@ -86,9 +86,8 @@ public partial class GardenGame
                     Save();
                 }
             });
-            if(hatchImpact && pet.Hatch())
+            if(hatchImpact && HatchMori())
             {
-                GardenEgg.ShellBurst(friend,GardenEgg.Pigment("White"));OnLifeChanged();
                 tossedMori=false;moriInFlight=true;throwVelocity=ThrowMotion.HatchImpulse(hatchNormal);Save();return;
             }
             friendArt.Rotation = moriInFlight ? new(.22f,0,Mathf.Sin(time*13)*.30f) : Vector3.Zero;
@@ -96,7 +95,7 @@ public partial class GardenGame
             {
                 tossedMori=false;
                 wanderTarget=friend.Position; wanderTime=3;
-                if (mainEggCracked && pet.Hatch()) { GardenEgg.ShellBurst(friend,GardenEgg.Pigment("White")); OnLifeChanged(); }
+                if (mainEggCracked) HatchMori();
             }
             return;
         }

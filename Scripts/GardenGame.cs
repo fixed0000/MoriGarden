@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--shared-rest-shells-check",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",
@@ -233,6 +234,7 @@ public partial class GardenGame : Node3D
         EnsureGardenTrees();
         world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         PopulateEggs();
+        RestoreEggShells();
         player = new CharacterBody3D { Position = new(0,0,5), Rotation = new(0,Mathf.Pi,0), CollisionLayer = 2 };
         PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Off;
         player.PhysicsInterpolationMode=PhysicsInterpolationModeEnum.On;
@@ -318,8 +320,8 @@ public partial class GardenGame : Node3D
         CheckPortals();
         UpdateTrainingAnimals(dt);
         if (racing) UpdateRace(dt);
-        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove) && !pet.IsEgg && pet.AdvanceLife(dt))
-            OnLifeChanged();
+        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove) && !pet.IsEgg)
+            AdvanceMoriLife(dt);
         if (saveTimer >= 20) Save();
         UpdateUi();
     }
@@ -350,6 +352,7 @@ public partial class GardenGame : Node3D
             introductions.Advance((float)delta,pet,SocialCandidates,Save,allowStart:false);
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao);
         }
         UpdateMachineLoad((float)delta);
@@ -388,7 +391,7 @@ public partial class GardenGame : Node3D
     private void OnLifeChanged()
     {
         moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced");
+        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced"); sharedRest.Cancel(friend, "Visual model replaced");
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
         sleeping = false;

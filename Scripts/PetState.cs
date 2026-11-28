@@ -55,6 +55,7 @@ public sealed partial class PetState
     public System.Collections.Generic.Dictionary<string,int> SpecialFruitBag { get; set; } = new();
     public System.Collections.Generic.Dictionary<string,int> SeedBag { get; set; } = new();
     public System.Collections.Generic.List<GardenTreeState>? GardenTrees { get; set; }
+    public System.Collections.Generic.List<GardenEggShellState> GardenEggShells { get; set; } = new();
     public int BagHeartFruit { get; set; }
     public float CourtshipReadiness { get; set; }
     public float BloomRemaining { get; set; }
@@ -305,6 +306,7 @@ public sealed partial class PetState
         foreach (var value in CharacterRelationships.Values)
             if (!float.IsFinite(value) || value is < -100 or > 100)
                 throw new ArgumentException("Unsupported character relationship");
+        GardenEggShellState.Validate(GardenEggShells);
         GardenEggs ??= new();
         if (GardenEggs.Count>12 || GardenEggs.Exists(egg=>egg==null || !float.IsFinite(egg.X) || !float.IsFinite(egg.Y) || !float.IsFinite(egg.Z)))
             throw new ArgumentException("Unsupported garden egg data");

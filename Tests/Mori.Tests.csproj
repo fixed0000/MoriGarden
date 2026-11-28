@@ -50,6 +50,7 @@
     <Compile Include="../Scripts/KarateContact.cs" Link="KarateContact.cs" />
     <Compile Include="../Scripts/ChaoKarate.cs" Link="ChaoKarate.cs" />
     <Compile Include="../Scripts/ChaoCompanionWalkPolicy.cs" Link="ChaoCompanionWalkPolicy.cs" />
+    <Compile Include="../Scripts/GardenEggShellState.cs" Link="GardenEggShellState.cs" />
     <Compile Include="../Scripts/GardenChaoSlots.cs" Link="GardenChaoSlots.cs" />
     <Compile Include="../Scripts/ChaoWalkingPace.cs" Link="ChaoWalkingPace.cs" />
   </ItemGroup>

@@ -9,6 +9,8 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--shared-rest-shells-check")>=0){SharedRestShellChecks.Run(Check);Console.WriteLine($"SHARED_REST_SHELL_PURE_OK {checks}");return;}
+SharedRestShellChecks.Run(Check);
 EditorFixChecks.Run(Check);
 ActivitySelectionChecks.Run(Check);
 PersonalityDecisionChecks.Run(Check);

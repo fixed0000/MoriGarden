@@ -81,7 +81,7 @@ public partial class GardenGame
             if(!state.CanAct)return;
             state.History.Visit(area,title,expeditionTeam?.Members.Where(m=>m.Pet.State!=state).Select(m=>m.Pet.Id).ToArray());
             ImportedChao.BindPresentation(art,state,held,id);
-            if(art is ImportedChao model && model.PoseKind is ChaoPoseKind.Rest or ChaoPoseKind.Sleep)
+            if(!sharedRest.Uses(actor) && art is ImportedChao model && model.PoseKind is ChaoPoseKind.Rest or ChaoPoseKind.Sleep)
             {
                 quietRest[art]=quietRest.GetValueOrDefault(art)+dt;
                 if(quietRest[art]>20)state.History.Record(ChaoMemoryKind.Pleasant,"quiet-rest",area,$"Enjoyed a quiet rest in {title}.",.6f,.5f,place:new(actor.Position.X,actor.Position.Y,actor.Position.Z));

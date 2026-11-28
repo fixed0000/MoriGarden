@@ -44,7 +44,7 @@ public partial class GardenGame
         if (!restoring && previous==GardenZone.Garden)
             foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
-        introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel();
+        introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel(); sharedRest.Cancel();
         CloseRelationships();
         courtship.Clear();
         moriPillar.Cancel();
@@ -84,6 +84,7 @@ public partial class GardenGame
                         slot.RestoreGrowth(state.Growth,state.GroundPosition,state.Bites);
         ConfigureStadium();
         PopulateEggs();
+        RestoreEggShells();
         player.Position = zone == GardenZone.Garden
             ? ZoneArt.GardenLobbyGate + new Vector3(0,0,3)
             : zone==GardenZone.CoastalCove ? new(0,0,-14) : previous==GardenZone.CoastalCove && zone==GardenZone.Lobby ? ZoneArt.PlazaCoastalGate+Vector3.Back*3 : new(0,0,-7);
