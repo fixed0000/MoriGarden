@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--memory-diagnostics-check",
@@ -347,6 +348,7 @@ public partial class GardenGame : Node3D
         {
             introductions.Advance((float)delta,pet,SocialCandidates,Save,allowStart:false);
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao);
         }
         UpdateMachineLoad((float)delta);
@@ -385,7 +387,7 @@ public partial class GardenGame : Node3D
     private void OnLifeChanged()
     {
         moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-        casualSocial.Cancel(friend, "Visual model replaced");
+        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced");
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
         sleeping = false;

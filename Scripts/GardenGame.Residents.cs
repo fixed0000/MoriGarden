@@ -215,7 +215,7 @@ public partial class GardenGame
     {
         var candidates=new List<ChaoIntroductions.Candidate>();
         if (racing || machineOpen || machineOpening || machineLoad>0) return candidates;
-        bool mainFree=(includeCasual || !casualSocial.Uses(friend)) && !moriRising.Active && !moriTouch.Active && !ImportedChao.Pausing(friendArt) && !ballGame.Uses(friend) && !musicGroup.Uses(friend) && !introductions.Uses(friend) && friend.Visible && pet.CanAct && !carrying && !sleeping && !moriInFlight &&
+        bool mainFree=(includeCasual || !casualSocial.Uses(friend) && !companionWalk.Uses(friend)) && !moriRising.Active && !moriTouch.Active && !ImportedChao.Pausing(friendArt) && !ballGame.Uses(friend) && !musicGroup.Uses(friend) && !introductions.Uses(friend) && friend.Visible && pet.CanAct && !carrying && !sleeping && !moriInFlight &&
             !moriDistress.Busy && !moriRest.Requested && !moriIslandNap.IsVisiting && !moriPillar.Active &&
             (!moriInterests.Busy || forPlay && moriInterests.CanPauseForSocial) &&
             (!moriLeisure.Active || forPlay && moriLeisure.CanPauseForSocial) && !moriFruitReaction.Busy && !swimmingTrip && !chaoMotion.Airborne &&
@@ -225,7 +225,7 @@ public partial class GardenGame
         if (mainFree && CanSocializeHere(friend))
             candidates.Add(new("main",friend,friendArt,pet));
         foreach (var egg in world.GetChildren().OfType<GardenEgg>())
-            if ((includeCasual || !casualSocial.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && egg!=machineResident && egg!=offeredResident && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
+            if ((includeCasual || !casualSocial.Uses(egg) && !companionWalk.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && egg!=machineResident && egg!=offeredResident && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
                 candidates.Add(new(egg.Data.Id,egg,egg.Art,egg.Chao!));
         return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
     }

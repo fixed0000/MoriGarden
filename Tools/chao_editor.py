@@ -90,6 +90,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.statistics_rows = {chao["id"]: chao.get("statistics", {}) for chao in snapshot.get("chao", [])}
         self.roster = roster
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
+        self.walk_rows = {chao["id"]: chao.get("companionWalk") for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
@@ -114,6 +115,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_idle_gestures()
             self.refresh_voice()
             self.refresh_casual_social()
+            self.refresh_companion_walk()
             self.refresh_navigation()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
@@ -284,6 +286,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.casual_label.pack(anchor="w", fill="x")
         casual.bind("<Configure>", lambda e: self.casual_label.configure(wraplength=max(240,e.width-12)))
         self.refresh_casual_social()
+        walks = ttk.Frame(sections, padding=6)
+        sections.add(walks, text="Companion walk")
+        self.walk_text = tk.StringVar()
+        walk_label = ttk.Label(walks, textvariable=self.walk_text, wraplength=440, justify="left")
+        walk_label.pack(anchor="w", fill="x")
+        walks.bind("<Configure>", lambda e: walk_label.configure(wraplength=max(240,e.width-12)))
+        self.refresh_companion_walk()
         navigation = ttk.Frame(sections, padding=6)
         sections.add(navigation, text="Navigation")
         self.navigation_text = tk.StringVar()
@@ -317,6 +326,15 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         for entry in data.get("entries", []):
             last = entry.get("lastCreditSeconds")
             table.insert("", "end", values=(entry["group"], entry["id"], f"{entry['effectiveBias']:+.3f}", entry["experienceCount"], "—" if last is None else f"{last:.1f}", "Yes" if entry["fixedFavorite"] else ""))
+
+    def refresh_companion_walk(self):
+        if not hasattr(self, "walk_text"):
+            return
+        data = getattr(self, "walk_rows", {}).get(self.selected)
+        if not data:
+            self.walk_text.set("Companion walk — read-only\nUnavailable: no current runtime snapshot.")
+            return
+        self.walk_text.set("Companion walk — read-only\n" + "\n".join(f"{key}: {value:.2f}" if isinstance(value, float) else f"{key}: {value}" for key, value in data.items()))
 
     def refresh_casual_social(self):
         if not hasattr(self, "casual_text"):

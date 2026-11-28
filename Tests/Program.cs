@@ -25,6 +25,7 @@ PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);
 ChaoMemoryDiagnosticChecks.Run(Check);
 ChaoCasualSocialChecks.Run(Check);
+ChaoCompanionWalkChecks.Run(Check);
 ChaoGroundNavigationChecks.Run(Check);
 StatDevelopmentChecks.Run(Check);
 SaveRecoveryChecks.Run(Check);

@@ -27,7 +27,8 @@ public partial class GardenGame
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 pet=SaveStore.Load(input,out _);fixtureTime+=400;pet.GardenSeconds=fixtureTime;
                 foreach(var s in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
-                {s.Energy=80;s.Fullness=80;s.Fun=80;s.SocialNeed=90;s.Joy=65;s.Run=180;}
+                // Isolate greeting acquisition: eligible for 1.8A (>=35), not the longer 1.8B walk (>=40).
+                {s.Energy=39;s.Fullness=80;s.Fun=80;s.SocialNeed=90;s.Joy=65;s.Run=180;}
                 mainActivity=null;carrying=false;callTime=0;petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
                 player.Position=new(40,0,30);friend.Position=new(20,0,14);friend.Visible=true;chaoMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

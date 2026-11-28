@@ -34,7 +34,7 @@ internal sealed class ChaoEditorBridge
         if(!rhythmOffsets.TryGetValue(id,out double offset))rhythmOffsets[id]=offset=GardenRhythmContext.OffsetFor(id);
         return world with{StableChaoId=id,PersonalPhaseOffset=offset};
     }
-    public PetState? Poll(Dictionary<string,PetState> roster,bool canEdit,GardenRhythmContext? worldRhythm=null,IReadOnlyDictionary<string,ChaoExpressionDiagnostic>? expressions=null,IReadOnlyDictionary<string,CasualSocialDiagnostic>? casual=null,IReadOnlyDictionary<string,object>? navigation=null)
+    public PetState? Poll(Dictionary<string,PetState> roster,bool canEdit,GardenRhythmContext? worldRhythm=null,IReadOnlyDictionary<string,ChaoExpressionDiagnostic>? expressions=null,IReadOnlyDictionary<string,CasualSocialDiagnostic>? casual=null,IReadOnlyDictionary<string,object>? navigation=null,IReadOnlyDictionary<string,CompanionWalkDiagnostic>? walks=null)
     {
         foreach(var pet in roster.Values){pet.EnsureStatistics();pet.EnsurePersonality();}
         Directory.CreateDirectory(directory);
@@ -140,6 +140,7 @@ internal sealed class ChaoEditorBridge
             learnedEditor=ChaoLearnedEditor.Capture(entry.Value),
             memoryDiagnostics=ChaoMemoryDiagnostics.Capture(entry.Value,entry.Key,roster),
             casualSocial=casual?.GetValueOrDefault(entry.Key),
+            companionWalk=walks?.GetValueOrDefault(entry.Key),
             navigation=navigation?.GetValueOrDefault(entry.Key),
             learnedPreferences=entry.Value.LearnedPreferenceDiagnostics(),
             activityHabits=entry.Value.ActivityHabitDiagnostics(),

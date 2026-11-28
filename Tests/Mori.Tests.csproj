@@ -49,5 +49,6 @@
     <Compile Include="../Scripts/SportMotion.cs" Link="SportMotion.cs" />
     <Compile Include="../Scripts/KarateContact.cs" Link="KarateContact.cs" />
     <Compile Include="../Scripts/ChaoKarate.cs" Link="ChaoKarate.cs" />
+    <Compile Include="../Scripts/ChaoCompanionWalkPolicy.cs" Link="ChaoCompanionWalkPolicy.cs" />
   </ItemGroup>
 </Project>

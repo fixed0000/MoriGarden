@@ -75,7 +75,7 @@ public partial class GardenGame
                 CharacterBody3D receiver=candidate!=null ? candidate : friend;
                 chaoGreeting.Begin(candidate?.Art ?? friendArt); preparingGift=true; offerLean=0;
                 foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(receiver);
-                casualSocial.Cancel(receiver); ballGame.Cancel(receiver); musicGroup.Cancel(receiver); CanInGarden?.Cancel(receiver);
+                casualSocial.Cancel(receiver); companionWalk.Cancel(receiver); ballGame.Cancel(receiver); musicGroup.Cancel(receiver); CanInGarden?.Cancel(receiver);
 
                 if (candidate!=null) candidate.ReserveForOffer();
                 else
@@ -244,7 +244,7 @@ public partial class GardenGame
 
     private bool UsingItem(CharacterBody3D actor) =>
         world.GetChildren().OfType<ToyCar>().Any(toy=>toy.PlayedBy(actor)) ||
-        CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) ||
+        CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) ||
         (actor==friend ? moriInterests.HasMeal : actor is GardenEgg egg && egg.HasMeal);
 
     private static Vector3 RejectImpulse(CharacterBody3D chao) =>
