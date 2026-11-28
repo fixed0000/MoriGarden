@@ -64,7 +64,7 @@ public partial class GardenGame
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || moriInFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
         var pickup=NearestPickup();
         bool throwItem=MovementAxes().LengthSquared()>0 ||
-            ((carrying && pet.CanAct || heldEgg?.Chao!=null) && IsPlayerAirborne());
+            ((carrying && pet.CanAct || heldEgg is {Data.Hatched:true,Chao:not null}) && IsPlayerAirborne());
         if (heldEgg!=null)
         {
             ReleaseObject(heldEgg.Position,throwItem,impulse=>

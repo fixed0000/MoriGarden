@@ -9,6 +9,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+EditorFixChecks.Run(Check);
 ActivitySelectionChecks.Run(Check);
 PersonalityDecisionChecks.Run(Check);
 LearnedPreferenceChecks.Run(Check);

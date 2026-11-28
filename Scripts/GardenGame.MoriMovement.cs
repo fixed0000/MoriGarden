@@ -70,8 +70,11 @@ public partial class GardenGame
                 }
                 return;
             }
+            bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
             moriInFlight = !ThrowMotion.Step(friend,ref throwVelocity,dt,hit=>
             {
+                if(pet.IsEgg && EggImpact.Breaks(tossedMori,-throwVelocity.Dot(hit.GetNormal())))
+                {mainEggCracked=hatchImpact=true;hatchNormal=hit.GetNormal();return;}
                 if (hit.GetCollider() is not GodotObject body || !body.HasMeta("stone")) return;
                 if (pet.IsEgg) mainEggCracked=true;
                 else if (upsetTime<10)
@@ -83,6 +86,11 @@ public partial class GardenGame
                     Save();
                 }
             });
+            if(hatchImpact && pet.Hatch())
+            {
+                GardenEgg.ShellBurst(friend,GardenEgg.Pigment("White"));OnLifeChanged();
+                tossedMori=false;moriInFlight=true;throwVelocity=ThrowMotion.HatchImpulse(hatchNormal);Save();return;
+            }
             friendArt.Rotation = moriInFlight ? new(.22f,0,Mathf.Sin(time*13)*.30f) : Vector3.Zero;
             if (!moriInFlight)
             {

@@ -269,7 +269,7 @@ internal sealed class ChaoMotion
         float stopDistance=rampApproach ? .065f : .16f;
         Vector3 forward=direction.Normalized();
         float pace=water ? (struggling ? .30f+pet.SwimAbility*.001f : .65f+pet.SwimAbility*.0019f)
-            : pet.Run<50 ? .38f+pet.RunAbility*.003f : (running ? 2.2f : .95f)+pet.RunAbility*.0042f;
+            : ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,running);
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);
         Sprinting=!water && pet.RunAbility>=650 && speed>=3.15f && distance>.32f;

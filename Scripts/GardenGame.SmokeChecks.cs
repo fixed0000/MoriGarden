@@ -1803,6 +1803,7 @@ public partial class GardenGame
     private bool RunCheckModeFrame(double delta)
     {
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--memory-diagnostics-check")){RunMemoryDiagnosticChecks();return true;}

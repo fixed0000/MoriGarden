@@ -17,8 +17,8 @@ public partial class GardenGame
             {
                 var roster=new Dictionary<string,PetState> { ["main"]=pet };
                 foreach (var egg in pet.GardenEggs)
-                    if (egg.Hatched && egg.Chao!=null) roster.TryAdd(egg.Id,egg.Chao);
-                var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !moriInFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics);
+                    if (egg.Chao!=null) roster.TryAdd(egg.Id,egg.Chao);
+                var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !moriInFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics,zone==GardenZone.Garden);
                 if (edited!=null)
                 {
                     if (editor.EditedTarget!="main")
@@ -46,6 +46,8 @@ public partial class GardenGame
                         }
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);
+                    if(editor.CreatedId is {} createdId && pet.GardenEggs.Find(e=>e.Id==createdId) is {} created)
+                        world.AddChild(new GardenEgg{Data=created,Position=new(created.X,created.Y,created.Z),BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship});
                     expeditionTeam?.RefreshStates(pet);
                     SiteMission?.RefreshOwner(pet);
                     Save();

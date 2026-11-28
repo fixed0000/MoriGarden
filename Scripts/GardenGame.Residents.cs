@@ -82,7 +82,7 @@ public partial class GardenGame
         var hatch=world.GetNodeOrNull<Node3D>("MachineHatch");
         if (hatch==null) return;
         if (machineLoad<=0 && !machineOpen && !machineOpening && !pickingItem &&
-            (carrying && pet.CanAct && pickupTime>=PickupDuration || heldEgg?.Chao!=null) &&
+            (carrying && pet.CanAct && pickupTime>=PickupDuration || heldEgg is {Data.Hatched:true,Chao:not null}) &&
             player.Position.Y>=.09f && player.Position.Y<.27f &&
             FlatDistance(player.Position,ZoneArt.MachineStep)<.53f)
         {

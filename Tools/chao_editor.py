@@ -50,6 +50,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         scroll.pack(side="right", fill="y")
         self.list.pack(side="left", fill="both", expand=True)
         self.list.bind("<<ListboxSelect>>", self.select_chao)
+        self.list.bind("<Button-3>", self.slot_menu)
+        self.new_menu = tk.Menu(window, tearoff=False)
+        self.new_menu.add_command(label="New Chao", command=lambda: self.create_chao("chao"))
+        self.new_menu.add_command(label="New Egg", command=lambda: self.create_chao("egg"))
         self.tabs = ttk.Notebook(content)
         self.tabs.pack(fill="both", expand=True)
         self.tabs.enable_traversal()
@@ -73,10 +77,19 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def update_roster(self, snapshot):
         roster = {chao["id"]: chao["parameters"] for chao in snapshot.get("chao", [])}
         names = [(key, values["Name"]) for key, values in roster.items()]
-        if names != [(key, values["Name"]) for key, values in self.roster.items()]:
+        self.slot_rows = {row["Index"]: row for row in snapshot.get("slots", [])}
+        self.slot_can_create = snapshot.get("canCreate", False)
+        if self.slot_rows:
+            names = [("main", roster["main"]["Name"])] if "main" in roster else []
+            names += [(row["Id"] or f"empty:{index}", f"Slot {index+1:02d} · {row['Name']}") for index,row in sorted(self.slot_rows.items())]
+            present = {key for key,_ in names}
+            names += [(key, values["Name"]) for key,values in roster.items() if key not in present]
+        if names != getattr(self, "list_names", []):
             self.list.delete(0, "end")
             for _, name in names:
                 self.list.insert("end", name)
+        self.list_names = names
+        self.list_ids = [key for key,_ in names]
         # Canonical personality is carried by the game; the editor sends only patches.
         self.place_rows = {chao["id"]: chao.get("placePreferences", {}) for chao in snapshot.get("chao", [])}
         self.social_rows = {chao["id"]: chao.get("socialPreferences", {}) for chao in snapshot.get("chao", [])}
@@ -94,10 +107,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
-        if self.selected not in roster and not self.editor_dirty():
+        if self.selected not in self.list_ids and not self.editor_dirty():
             self.selected = next(iter(roster), None)
-        if self.selected in roster:
-            index = list(roster).index(self.selected)
+        if self.selected in self.list_ids:
+            index = self.list_ids.index(self.selected)
             if self.list.curselection() != (index,):
                 self.list.selection_clear(0, "end")
                 self.list.selection_set(index)
@@ -110,6 +123,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             snapshot = self.read()
             previous = self.selected
             self.update_roster(snapshot)
+            button = getattr(self, "create_button", None)
+            if button is not None and button.winfo_exists():
+                button.configure(state="normal" if self.slot_can_create and self.pending is None else "disabled")
             self.refresh_daily_rhythm()
             self.refresh_expression()
             self.refresh_idle_gestures()
@@ -132,16 +148,16 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if self.pending is not None:
             self.list.selection_clear(0, "end")
             if self.selected in self.roster:
-                self.list.selection_set(list(self.roster).index(self.selected))
+                self.list.selection_set(self.list_ids.index(self.selected))
             self.status.set("Wait for the current request before switching Chao.")
             return
         if selection and self.pending is None:
-            target = list(self.roster)[selection[0]]
+            target = self.list_ids[selection[0]]
             if target == self.selected:
                 return
             if target != self.selected and not self.guard_editor_navigation():
                 self.list.selection_clear(0, "end")
-                self.list.selection_set(list(self.roster).index(self.selected))
+                self.list.selection_set(self.list_ids.index(self.selected))
                 return
             self.selected = target
             self.reload(force=True)
@@ -157,6 +173,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             return
         if self.selected is None:
             self.status.set("Waiting for the Chao list from Mori.")
+            return
+        if self.selected not in self.roster:
+            self.show_empty_slot(snapshot)
             return
         self.snapshot = dict(session=snapshot["session"], target=self.selected,
                              parameters=self.roster[self.selected], statistics=self.statistics_rows.get(self.selected, {}),
@@ -228,6 +247,78 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.build_memory()
         self.tabs.select(tab_index)
         self.status.set("Edit the values you want to change. Applies to the running game.")
+
+    def selected_empty_slot(self):
+        if not isinstance(self.selected, str) or not self.selected.startswith("empty:"):
+            return None
+        index = int(self.selected.split(":", 1)[1])
+        row = getattr(self, "slot_rows", {}).get(index)
+        return index if row is not None and row.get("Id") is None else None
+
+    def show_empty_slot(self, snapshot):
+        for widget in self.tabs.winfo_children():
+            widget.destroy()
+        self.variables.clear()
+        self.stat_variables.clear()
+        self.snapshot = dict(session=snapshot["session"], target=self.selected, parameters={}, statistics={}, relationships=[])
+        page = ttk.Frame(self.tabs, padding=20)
+        self.tabs.add(page, text="Slot")
+        index = self.selected_empty_slot()
+        self.subject.set(f"Empty slot {index+1:02d}" if index is not None else "Unhatched egg")
+        ttk.Label(page, text="Empty garden slot" if index is not None else "This egg has not hatched yet.").pack(anchor="w")
+        if index is not None:
+            self.create_button = ttk.Button(page, text="Create Chao", command=lambda: self.create_chao("chao"),
+                       state="normal" if self.slot_can_create and self.pending is None else "disabled")
+            self.create_button.pack(anchor="w", pady=16)
+        self.status.set("Right-click a free slot for New Chao / New Egg." if index is not None else "This occupied egg slot cannot be overwritten.")
+
+    def slot_menu(self, event):
+        index = self.list.nearest(event.y)
+        if index < 0 or index >= len(self.list_ids) or self.pending is not None:
+            return
+        bounds = self.list.bbox(index)
+        if bounds is None or not bounds[1] <= event.y < bounds[1] + bounds[3]:
+            return
+        self.list.selection_clear(0, "end")
+        self.list.selection_set(index)
+        self.select_chao(None)
+        allowed = self.selected_empty_slot() is not None and self.slot_can_create and self.pending is None
+        for entry in (0, 1):
+            self.new_menu.entryconfigure(entry, state="normal" if allowed else "disabled")
+        try:
+            self.new_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.new_menu.grab_release()
+
+    def create_chao(self, kind):
+        if self.pending is not None:
+            return
+        slot = self.selected_empty_slot()
+        if slot is None or not self.slot_can_create or kind not in ("chao", "egg"):
+            self.status.set("Select an available empty garden slot.")
+            return
+        try:
+            current = self.read()
+            if not current.get("canCreate") or not any(r["Index"] == slot and r["Id"] is None for r in current.get("slots", [])):
+                raise ValueError("Selected slot is no longer available.")
+            if current["session"] != self.snapshot["session"]:
+                raise ValueError("Game restarted. Read from game first.")
+            request_id = uuid4().hex
+            request = dict(session=current["session"], id=request_id, create=dict(slot=slot, kind=kind))
+            command = self.directory / "chao-editor-request.json"
+            temporary = command.with_suffix(".tmp")
+            temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
+            temporary.replace(command)
+            self.pending = request_id
+            self.pending_create = True
+            if getattr(self, "create_button", None) is not None and self.create_button.winfo_exists():
+                self.create_button.configure(state="disabled")
+            self.pending_sections = set()
+            self.pending_other_draft = None
+            self.status.set("Waiting for the game to create this slot…")
+            self.window.after(400, lambda: self.check(16))
+        except (OSError, ValueError) as error:
+            self.status.set(str(error))
 
     def build_learned_preferences(self):
         page = ttk.Frame(self.tabs, padding=12)
@@ -624,6 +715,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.relation_score.set(relation[1])
 
     def apply(self, personality_only=False, learned_only=False, drafts_only=False):
+        if self.selected not in self.roster:
+            self.status.set("Select a Chao before editing.")
+            return
         if self.snapshot is None or self.pending is not None:
             return
         if self.snapshot["target"] != getattr(self, "selected", self.snapshot["target"]):
@@ -703,6 +797,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             snapshot = self.read()
             if snapshot["session"] != self.snapshot["session"]:
                 self.pending = None
+                self.pending_create = False
                 self.sync_personality_snapshot(snapshot)
                 self.sync_learned_snapshot(snapshot)
                 self.status.set("The game restarted. Draft retained. Read from game before applying.")
@@ -710,6 +805,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             if snapshot["lastRequest"] == self.pending:
                 self.pending = None
                 if snapshot["status"] == "Applied":
+                    if getattr(self, "pending_create", False):
+                        self.pending_create = False
+                        self.selected = snapshot.get("createdId") or self.selected
                     sent = getattr(self, "pending_sections", {"personality"})
                     self.sync_personality_snapshot(snapshot, confirmed="personality" in sent)
                     self.sync_learned_snapshot(snapshot, confirmed="learnedAdjustments" in sent)
@@ -717,6 +815,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                     if getattr(self, "pending_other_draft", None) is not None:
                         self.restore_unrelated_draft(self.pending_other_draft)
                 else:
+                    self.pending_create = False
                     self.refresh_personality_controls()
                     self.refresh_learned_controls()
                 self.status.set(snapshot["status"])
@@ -727,6 +826,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.window.after(400, lambda: self.check(attempts - 1))
         else:
             self.pending = None
+            self.pending_create = False
             self.refresh_personality_controls()
             self.refresh_learned_controls()
             self.status.set("No reply. Check that Mori is still open.")

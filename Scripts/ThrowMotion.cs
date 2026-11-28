@@ -4,6 +4,7 @@ namespace Mori;
 
 internal static class ThrowMotion
 {
+    internal static Vector3 HatchImpulse(Vector3 normal)=>Vector3.Up*2+new Vector3(normal.X,0,normal.Z)*.6f;
     public static bool Step(CharacterBody3D body, ref Vector3 velocity, float dt,
         System.Action<KinematicCollision3D>? onImpact = null)
     {

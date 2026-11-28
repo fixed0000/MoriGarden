@@ -27,6 +27,7 @@ internal sealed class ChaoEditorBridge
     public ChaoEditorBridge(string directory) => this.directory=directory;
 
     public string EditedTarget { get; private set; } = "main";
+    public string? CreatedId {get;private set;}
 
     private GardenRhythmContext? RhythmFor(string id,GardenRhythmContext? world)
     {
@@ -34,7 +35,7 @@ internal sealed class ChaoEditorBridge
         if(!rhythmOffsets.TryGetValue(id,out double offset))rhythmOffsets[id]=offset=GardenRhythmContext.OffsetFor(id);
         return world with{StableChaoId=id,PersonalPhaseOffset=offset};
     }
-    public PetState? Poll(Dictionary<string,PetState> roster,bool canEdit,GardenRhythmContext? worldRhythm=null,IReadOnlyDictionary<string,ChaoExpressionDiagnostic>? expressions=null,IReadOnlyDictionary<string,CasualSocialDiagnostic>? casual=null,IReadOnlyDictionary<string,object>? navigation=null,IReadOnlyDictionary<string,CompanionWalkDiagnostic>? walks=null)
+    public PetState? Poll(Dictionary<string,PetState> roster,bool canEdit,GardenRhythmContext? worldRhythm=null,IReadOnlyDictionary<string,ChaoExpressionDiagnostic>? expressions=null,IReadOnlyDictionary<string,CasualSocialDiagnostic>? casual=null,IReadOnlyDictionary<string,object>? navigation=null,IReadOnlyDictionary<string,CompanionWalkDiagnostic>? walks=null,bool canCreate=true)
     {
         foreach(var pet in roster.Values){pet.EnsureStatistics();pet.EnsurePersonality();}
         Directory.CreateDirectory(directory);
@@ -48,10 +49,24 @@ internal sealed class ChaoEditorBridge
                 string id=request["id"]?.GetValue<string>() ?? "";
                 if (request["session"]?.GetValue<string>()==session && id.Length>0 && id!=lastRequest)
                 {
+                    CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "create")))
                         throw new ArgumentException("Unknown editor request section.");
+                    if(request.ContainsKey("create"))
+                    {
+                        if(!canEdit || !canCreate)throw new ArgumentException("Return to a free garden before creating a Chao.");
+                        if(request.Any(p=>p.Key is not ("session" or "id" or "create")) || request["create"] is not JsonObject create ||
+                            create.Any(p=>p.Key is not ("slot" or "kind")))throw new ArgumentException("Creation cannot be mixed with other edits.");
+                        int slot=create["slot"]?.GetValue<int>() ?? -1;string kind=create["kind"]?.GetValue<string>() ?? "";
+                        var entry=GardenChaoSlots.Create(roster["main"],slot,kind);
+                        var root=roster["main"];
+                        var next=JsonSerializer.Deserialize<PetState>(JsonSerializer.Serialize(root))!;
+                        next.GardenEggs=new(root.GardenEggs){entry};next.GardenTrees=root.GardenTrees;next.KeepCurrentRuntimeFrom(root);SaveIntegrity.Validate(next);
+                        updated=next;EditedTarget="main";CreatedId=entry.Id;roster["main"]=next;roster[entry.Id]=entry.Chao!;status="Applied";
+                        Publish();return updated;
+                    }
                     string target=request["target"]?.GetValue<string>() ?? "main";
                     if (!roster.TryGetValue(target,out var current))
                         status="This Chao is no longer in the garden.";
@@ -158,7 +173,8 @@ internal sealed class ChaoEditorBridge
                     score=link?.ScoreFrom(entry.Key) ?? 0, status=link?.StatusFrom(entry.Key) ?? "Stranger" };
             }).ToArray() }).ToArray();
         string path=Path.Combine(directory,"chao-editor-state.json");
-        string snapshotJson=JsonSerializer.Serialize(new { session,status,lastRequest,publication=++publication,profileDirectory=Path.GetFullPath(directory),chao });
+        var slots=GardenChaoSlots.Capture(ownerState);
+        string snapshotJson=JsonSerializer.Serialize(new { session,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),chao });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.

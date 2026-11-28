@@ -308,6 +308,7 @@ public sealed partial class PetState
         GardenEggs ??= new();
         if (GardenEggs.Count>12 || GardenEggs.Exists(egg=>egg==null || !float.IsFinite(egg.X) || !float.IsFinite(egg.Y) || !float.IsFinite(egg.Z)))
             throw new ArgumentException("Unsupported garden egg data");
+        GardenChaoSlots.Capture(this);
         foreach (var egg in GardenEggs)
             if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();}
         EnsureStatisticsTree();
@@ -326,6 +327,8 @@ public sealed partial class PetState
 
 public sealed class GardenEggState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Slot { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Color { get; set; } = "White";
     public float X { get; set; }

@@ -138,7 +138,7 @@ public partial class GardenEgg : CharacterBody3D
         InFlight=true;
         motion.Reset();
         tossed=thrown;
-        if (thrown && Data.Chao!=null)
+        if (thrown && Data.Hatched && Data.Chao!=null)
         {
             distress.BeginThrow();
             Data.Chao.ChangeRelationship(-1.25f);
@@ -220,13 +220,22 @@ public partial class GardenEgg : CharacterBody3D
             return true;
         }
         bool changed=false;
-        if (!ThrowMotion.Step(this,ref velocity,dt,hit=>
+        bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
+        bool settled=ThrowMotion.Step(this,ref velocity,dt,hit=>
         {
+            if(!Data.Hatched && EggImpact.Breaks(tossed,-velocity.Dot(hit.GetNormal())))
+            {Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();return;}
             if (hit.GetCollider() is not GodotObject body || !body.HasMeta("stone")) return;
             if (!Data.Hatched) Cracked=true;
             else if (Data.Chao!=null && upset<10)
             { upset=12; Data.Chao.Joy=Mathf.Max(0,Data.Chao.Joy-8); Data.Chao.ObserveEvent(ChaoStateEvent.UnpleasantContact,"rock-bump"); changed=true; }
-        }))
+        });
+        if(hatchImpact)
+        {
+            Hatch();tossed=false;velocity=ThrowMotion.HatchImpulse(hatchNormal);InFlight=true;
+            Data.X=Position.X;Data.Y=Position.Y;Data.Z=Position.Z;return true;
+        }
+        if (!settled)
         {
             if (Data.Hatched) visual.Rotation=new(.25f,0,Mathf.Sin(roam*21)*.21f);
             roam+=dt;
@@ -384,6 +393,7 @@ public partial class GardenEgg : CharacterBody3D
     private void Hatch()
     {
         Data.Hatched=true;
+        Data.Chao?.Hatch();
         ShellBurst(this,Pigment(Data.Color));
         visual.QueueFree();
         MakeHatchling();
