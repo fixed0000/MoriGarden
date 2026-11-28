@@ -13,6 +13,7 @@ internal sealed class ChaoCasualSocial
     private bool risePrepared;
     private int sounds;
     private float gait;
+    private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private string availability="Inactive";
     internal bool Active=>Runtime.Active;
     internal int AuthoredSignals=>sounds;
@@ -44,19 +45,19 @@ internal sealed class ChaoCasualSocial
         for(int i=0;i<=8;i++)if(!Floor(actor,actor.Position.Lerp(goal,i/8f),actor.Position.Y))return false;
         return actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(actor.Position+Vector3.Up*.22f,goal+Vector3.Up*.22f,1)).Count==0;
     }
-    internal bool CanStart(PetState root,ChaoIntroductions.Candidate x,ChaoIntroductions.Candidate y,bool readyA,bool readyB)
+    internal bool CanStart(PetState root,ChaoIntroductions.Candidate x,ChaoIntroductions.Candidate y,bool readyA,bool readyB,bool allowReconciliation=false)
     {
         Runtime.Clock(root.GardenSeconds);
         if(!Valid(x) || !Valid(y)){availability="Missing participant";return false;}
-        availability=Runtime.Eligibility(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y);
+        availability=Runtime.Eligibility(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation);
         if(availability!="Available")return false;
         if(!Visible(x.Actor,y.Actor) || !SafeSegment(x.Actor,y.Actor.Position,y.Actor)){availability="Blocked, wet or unsupported direct approach";return false;}
         return true;
     }
-    internal bool TryStart(PetState root,ChaoIntroductions.Candidate x,ChaoIntroductions.Candidate y,bool readyA,bool readyB)
+    internal bool TryStart(PetState root,ChaoIntroductions.Candidate x,ChaoIntroductions.Candidate y,bool readyA,bool readyB,Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? onCompleted=null,bool allowReconciliation=false)
     {
-        if(!CanStart(root,x,y,readyA,readyB) || !Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y))return false;
-        a=x;b=y;sounds=0;gait=0;risePrepared=false;return true;
+        if(!CanStart(root,x,y,readyA,readyB,allowReconciliation) || !Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation))return false;
+        a=x;b=y;completed=onCompleted;sounds=0;gait=0;risePrepared=false;return true;
     }
     internal void Advance(float dt,PetState root,Func<ChaoIntroductions.Candidate,bool> ready)
     {
@@ -101,7 +102,9 @@ internal sealed class ChaoCasualSocial
             if(sounds==0){ChaoSounds.Play(a.Art,"voice");sounds++;}
             if(sounds==1 && Runtime.PhaseSeconds>=1){ChaoSounds.Play(b.Art,"voice");sounds++;}
         }
+        int successes=Runtime.Successful;
         Runtime.Advance(dt,Flat(a.Actor.Position,b.Actor.Position),!rising);
+        if(Runtime.Successful>successes)completed?.Invoke(a,b);
         if(!Active)Cleanup();
     }
     internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or world transition")
@@ -111,7 +114,7 @@ internal sealed class ChaoCasualSocial
         riseA.Cancel();riseB.Cancel();
         foreach(var c in new[]{a,b})if(c!=null && Valid(c))
         {ImportedChao.ClearActionPause(c.Art);ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);}
-        a=b=null;
+        a=b=null;completed=null;
         availability=Runtime.Phase==CasualSocialPhase.Finish ? "Inactive; completed" : "Inactive; "+Runtime.LastCancellationReason;
     }
     private static void Face(ChaoIntroductions.Candidate c,Vector3 toward,float dt)

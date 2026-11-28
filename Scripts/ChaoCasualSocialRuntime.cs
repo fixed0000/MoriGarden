@@ -37,14 +37,14 @@ internal sealed class ChaoCasualSocialRuntime
     }
     internal double PairRemaining(string first,string second)=>Math.Max(0,pairs.GetValueOrDefault(PairKey(first,second))-Now);
     internal double ActorRemaining(string id)=>Math.Max(0,actors.GetValueOrDefault(id)-Now);
-    internal string Eligibility(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height)
+    internal string Eligibility(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height,bool allowReconciliation=false)
     {
         if(Active)return "Another casual encounter owns this executor";
         if(first==second || !DiscoveryMemory.ValidId(first) || !DiscoveryMemory.ValidId(second))return "Invalid pair";
         if(!readyA || !readyB || !x.CanAct || !y.CanAct)return "Protected or unavailable participant";
         var relation=root.SocialLink(first,second,create:false);
         if(relation is not {Met:true,Introduced:true})return "First introduction required";
-        if(relation.ScoreFrom(first)<0 || relation.ScoreFrom(second)<0)return "Negative directional relationship";
+        if((relation.ScoreFrom(first)<0 || relation.ScoreFrom(second)<0) && !(allowReconciliation && ChaoSocialReactions.ReconciliationPair(root,first,second)))return "Negative directional relationship";
         if(x.Energy<35 || y.Energy<35)return "Energy below 35";
         if(x.SocialNeed<25 || y.SocialNeed<15)return "SocialNeed below initiator/recipient threshold";
         if(new[]{x,y}.Any(p=>p.Needs.Evaluate().Priorities.Any(n=>n.Need is ChaoNeed.Hunger or ChaoNeed.Fatigue && n.Level==NeedUrgency.Critical)))return "Critical food or rest need";
@@ -53,9 +53,9 @@ internal sealed class ChaoCasualSocialRuntime
         if(PairRemaining(first,second)>0 || ActorRemaining(first)>0 || ActorRemaining(second)>0)return "Casual greeting cooldown";
         return "Available";
     }
-    internal bool Begin(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height)
+    internal bool Begin(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height,bool allowReconciliation=false)
     {
-        if(Eligibility(root,first,x,readyA,second,y,readyB,distance,height)!="Available")return false;
+        if(Eligibility(root,first,x,readyA,second,y,readyB,distance,height,allowReconciliation)!="Available")return false;
         A=first;B=second;a=x;b=y;Active=true;Phase=CasualSocialPhase.Notice;Elapsed=PhaseSeconds=0;return true;
     }
     internal void Rebind(string id,PetState state){if(Active){if(id==A)a=state;if(id==B)b=state;}}

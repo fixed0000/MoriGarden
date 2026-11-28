@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Mori;
+
+internal enum SocialResponse { Accept, Friendly, Refusal }
+internal sealed record SocialReception(SocialResponse Response,float Probability,int Relationship,float MemoryBias,string Reason);
+internal sealed class SocialContactPermission(bool reconciliation,int generation,string sender,string receiver)
+{
+    internal readonly string Sender=sender,Receiver=receiver;
+    internal readonly bool Reconciliation=reconciliation;
+    internal readonly int Generation=generation;
+    internal bool Consumed;
+}
+
+// Runtime consent and bounded retry policy. SocialLinks remains the sole relationship model.
+internal sealed class ChaoSocialReactions
+{
+    internal const int ReconciliationFloor=-35;
+    private readonly Dictionary<string,double> pairs=new(StringComparer.Ordinal),recipients=new(StringComparer.Ordinal);
+    private int generation;
+    internal double Now {get;private set;}
+    internal bool RecipientResponded {get;private set;}
+    internal bool CanReceive(string id)=>!recipients.ContainsKey(id);
+    internal SocialReception? LastReception {get;private set;}
+    internal void Clock(double now)
+    {
+        if(!double.IsFinite(now) || now<0 || now==Now)return;
+        if(now<Now){pairs.Clear();recipients.Clear();generation++;}Now=now;
+        foreach(var key in pairs.Where(x=>x.Value<=Now).Select(x=>x.Key).ToArray())pairs.Remove(key);
+        foreach(var key in recipients.Where(x=>x.Value<=Now).Select(x=>x.Key).ToArray())recipients.Remove(key);
+    }
+    internal static bool KnownPair(PetState root,string a,string b)=>a!=b && root.SocialLink(a,b,false) is {Met:true,Introduced:true};
+    internal static bool ReconciliationPair(PetState root,string a,string b)
+    {
+        var link=root.SocialLink(a,b,false);
+        return KnownPair(root,a,b) && link!.ScoreFrom(a)>=ReconciliationFloor && link.ScoreFrom(b)>=ReconciliationFloor &&
+            (link.ScoreFrom(a)<0 || link.ScoreFrom(b)<0);
+    }
+    internal bool CanInvite(PetState root,string a,string b)
+    {
+        var link=root.SocialLink(a,b,false);
+        return KnownPair(root,a,b) && link!.ScoreFrom(a)>=ReconciliationFloor && link.ScoreFrom(b)>=ReconciliationFloor &&
+            !pairs.ContainsKey(ChaoCasualSocialRuntime.PairKey(a,b)) && !recipients.ContainsKey(b);
+    }
+    // Pure receiver-side willingness. Probing availability never draws randomness or changes relationships.
+    internal static SocialReception Evaluate(PetState root,string sender,string receiver,PetState state,bool free)
+    {
+        var score=ChaoSocialPartnerScorer.Evaluate(root,receiver,state,sender);
+        SocialReception No(string reason)=>new(SocialResponse.Refusal,0,score.Relationship,score.PartnerBias,reason);
+        if(!free || !state.CanAct || state.Mood.Sleeping)return No("Protected or unavailable");
+        if(!KnownPair(root,sender,receiver))return No("Not acquainted");
+        var link=root.SocialLink(sender,receiver,false)!;
+        if(link.ScoreFrom(sender)<ReconciliationFloor || score.Relationship<ReconciliationFloor)return No("Strong negative relationship");
+        if(state.Energy<50 || ChaoCompanionWalkPolicy.Critical(state))return No("Needs food or rest");
+        if(state.SocialNeed<20 || (state.Personality?.Solitude ?? 0)>=60 && state.SocialNeed<55)return No("Prefers time alone");
+        var mood=state.Mood.Snapshot;
+        if(mood.DominantEmotion is ChaoEmotion.Afraid or ChaoEmotion.Frustrated && mood.EmotionIntensity>=.5f)return No("Not in a social mood");
+        float probability=Math.Clamp(.60f+.0018f*state.SocialNeed+.10f*(state.Energy-50)/50+
+            .10f*mood.Valence-.16f*(state.Personality?.Solitude ?? 0)/100+.08f*(state.Personality?.Kindness ?? 0)/100+
+            .0025f*score.Relationship+.30f*score.PartnerBias,.12f,.96f);
+        bool friendly=score.Relationship>=30 || score.Relationship>=0 && score.PartnerBias>=.12f;
+        return new(friendly ? SocialResponse.Friendly : SocialResponse.Accept,probability,score.Relationship,score.PartnerBias,friendly ? "Recognized a welcome companion" : "Willing to join");
+    }
+    internal SocialContactPermission? Invite(PetState root,string sender,PetState from,string receiver,PetState to,bool freeSender,bool freeReceiver,Random senderRandom,Random receiverRandom)
+    {
+        Clock(root.GardenSeconds);RecipientResponded=false;
+        if(!CanInvite(root,sender,receiver)){LastReception=new(SocialResponse.Refusal,0,0,0,"Invitation cooldown or unsuitable pair");return null;}
+        bool reconcile=ReconciliationPair(root,sender,receiver);
+        pairs[ChaoCasualSocialRuntime.PairKey(sender,receiver)]=Now+(reconcile ? 300 : 30);Trim();
+        var initiator=Evaluate(root,receiver,sender,from,freeSender);
+        if(initiator.Response==SocialResponse.Refusal){LastReception=initiator;return null;}
+        if(reconcile && senderRandom.NextDouble()>=.15*initiator.Probability)
+        {LastReception=new(SocialResponse.Refusal,0,0,0,"Cautious initiator chose not to ask");return null;}
+        recipients[receiver]=Now+12;Trim();RecipientResponded=true;
+        var answer=Evaluate(root,sender,receiver,to,freeReceiver);
+        if(answer.Response==SocialResponse.Refusal){LastReception=answer;return null;}
+        if(receiverRandom.NextDouble()>=answer.Probability)
+        {LastReception=answer with{Response=SocialResponse.Refusal,Reason="Recipient declined this invitation"};return null;}
+        LastReception=answer;return new(reconcile,generation,sender,receiver);
+    }
+    internal bool Complete(SocialContactPermission permission,PetState root,string a,string b)
+    {
+        if(permission.Consumed || permission.Generation!=generation || !(permission.Sender==a && permission.Receiver==b || permission.Sender==b && permission.Receiver==a))return false;
+        permission.Consumed=true;
+        if(!permission.Reconciliation || !ReconciliationPair(root,a,b))return false;
+        var link=root.SocialLink(a,b,false)!;
+        // Read each direction before writing either. A positive direction is not rewarded twice.
+        int x=link.ScoreFrom(a),y=link.ScoreFrom(b);
+        if(x<0)link.SetScoreFrom(a,x+1);
+        if(y<0)link.SetScoreFrom(b,y+1);
+        return true;
+    }
+    internal static float AvoidanceProbability(PetState root,string id,PetState state,string peer)
+    {
+        var score=ChaoSocialPartnerScorer.Evaluate(root,id,state,peer);
+        if(!KnownPair(root,id,peer) || score.Relationship>=0 || score.Relationship> -10 && score.PartnerBias>=-.1f)return 0;
+        return Math.Clamp(.22f-.003f*score.Relationship+.12f*(state.Personality?.Solitude ?? 0)/100-
+            .08f*(state.Personality?.Kindness ?? 0)/100-.15f*score.PartnerBias,.12f,.70f);
+    }
+    private void Trim()
+    {
+        while(pairs.Count>128)pairs.Remove(pairs.MinBy(x=>x.Value).Key);
+        while(recipients.Count>64)recipients.Remove(recipients.MinBy(x=>x.Value).Key);
+    }
+}

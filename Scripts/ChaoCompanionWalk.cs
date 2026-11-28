@@ -15,6 +15,7 @@ internal sealed class ChaoCompanionWalk
         internal Walker(ChaoIntroductions.Candidate chao,ChaoMotion motion){Chao=chao;Motion=motion;}
     }
     private Walker? leader,companion;
+    private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private readonly ChaoCompanionWalkPolicy policy=new();
     private Vector3 goal,followGoal,heading;
     private float elapsed,lag,followClock,pause,goalClock,side=1;
@@ -39,7 +40,7 @@ internal sealed class ChaoCompanionWalk
             ChaoGroundNavigation.CheckPoint(a.Actor,a.Actor.Position,NavigationContext.Garden,a.Actor.Position.Y).Ok &&
             ChaoGroundNavigation.CheckPoint(b.Actor,b.Actor.Position,NavigationContext.Garden,b.Actor.Position.Y).Ok;
     }
-    internal bool TryStart(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,ChaoMotion motionA,ChaoMotion motionB,bool readyA,bool readyB,Vector3? checkDestination=null)
+    internal bool TryStart(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,ChaoMotion motionA,ChaoMotion motionB,bool readyA,bool readyB,Vector3? checkDestination=null,Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? onCompleted=null)
     {
         if(!CanStart(root,a,b,readyA,readyB))return false;
         var first=new Walker(a,motionA);var second=new Walker(b,motionB);
@@ -53,7 +54,7 @@ internal sealed class ChaoCompanionWalk
             first.Route.ClearRoute();pick=new(probe.Floor,true,"isolated checked destination");
         }
         if(!pick.Found)return false;
-        leader=first;companion=second;goal=pick.Goal;heading=goal-a.Actor.Position;heading.Y=0;heading=heading.Normalized();
+        leader=first;companion=second;completed=onCompleted;goal=pick.Goal;heading=goal-a.Actor.Position;heading.Y=0;heading=heading.Normalized();
         side=Mathf.Sign((b.Actor.Position-a.Actor.Position).Dot(heading.Cross(Vector3.Up)));if(side==0)side=1;
         elapsed=lag=followClock=pause=goalClock=0;legs=1;pausedOnce=atGoal=false;Phase="Walking";
         if(!UpdateFollowGoal()){Cancel(reason:"No safe companion position");return false;}
@@ -130,7 +131,7 @@ internal sealed class ChaoCompanionWalk
     private static void Stand(Walker w,float dt)
     {w.Motion.Step(w.Chao.Actor,Vector3.Zero,w.Chao.Pet,false,false,dt,false,out _);ImportedChao.MovePose(w.Chao.Art,w.Gait,false,false,false,false,false,false);}
     private void Finish()
-    {policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet);Completed++;Phase="Finished";Cleanup();}
+    {policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet);Completed++;completed?.Invoke(leader.Chao,companion.Chao);Phase="Finished";Cleanup();}
     internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or zone transition")
     {
         if(!Active || actor!=null && !Uses(actor))return;
@@ -140,7 +141,7 @@ internal sealed class ChaoCompanionWalk
     {
         foreach(var w in new[]{leader,companion})if(w!=null)
         {w.Route.ClearRoute();if(Valid(w.Chao))ImportedChao.MovePose(w.Chao.Art,w.Gait,false,false,false,false,false,false);}
-        leader=companion=null;
+        leader=companion=null;completed=null;
     }
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {

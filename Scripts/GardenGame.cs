@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--social-reactions-check",
         "--shared-rest-shells-check",
         "--editor-fixes-check",
         "--companion-walk-check",
@@ -353,6 +354,7 @@ public partial class GardenGame : Node3D
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            socialReactions.Advance((float)delta,pet,FreeSocialReaction);
             courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao);
         }
         UpdateMachineLoad((float)delta);

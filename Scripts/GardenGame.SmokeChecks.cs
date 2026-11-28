@@ -1802,6 +1802,7 @@ public partial class GardenGame
     // Command-line check/review modes own the frame when present; true means the regular garden frame is skipped.
     private bool RunCheckModeFrame(double delta)
     {
+        if(OS.GetCmdlineUserArgs().Contains("--social-reactions-check")){RunSocialReactionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}

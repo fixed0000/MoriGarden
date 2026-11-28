@@ -10,6 +10,8 @@ void Check(bool condition, string label)
     Console.WriteLine("PASS " + label); checks++;
 }
 if(Array.IndexOf(args,"--shared-rest-shells-check")>=0){SharedRestShellChecks.Run(Check);Console.WriteLine($"SHARED_REST_SHELL_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--social-reactions-check")>=0){SocialReactionChecks.Run(Check);Console.WriteLine($"SOCIAL_REACTIONS_PURE_OK {checks}");return;}
+SocialReactionChecks.Run(Check);
 SharedRestShellChecks.Run(Check);
 EditorFixChecks.Run(Check);
 ActivitySelectionChecks.Run(Check);

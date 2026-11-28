@@ -364,7 +364,8 @@ public partial class GardenEgg : CharacterBody3D
             roam=pick.Found ? 4.6f+GD.Randf()*2 : 1.5f+GD.Randf();
         }
         bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
-        Vector3 target=called ? callTarget : ordinaryWalk ? wander.Next(this,wanderTarget) : wanderTarget;
+        var ordinaryGoal=ordinaryWalk && GetTree().CurrentScene is GardenGame game ? game.SocialWanderGoal(this,visual,state,Data.Id,wanderTarget,wander) : wanderTarget;
+        Vector3 target=called ? callTarget : ordinaryWalk ? wander.Next(this,ordinaryGoal) : wanderTarget;
         if (cliff is Vector3 rockTarget) target=rockTarget;
         target=motion.RouteOffUpperPlatform(Position,target);
         Vector3 offset=target-Position; offset.Y=0;

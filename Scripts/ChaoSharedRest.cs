@@ -15,6 +15,7 @@ internal sealed class ChaoSharedRest
         internal readonly Vector3 Goal=goal;
         internal float Gait;
     }
+    private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private readonly ChaoCompanionWalkPolicy cooldown=new();
     private Guest? first,second;
     private float approach,rest,duration;
@@ -34,7 +35,7 @@ internal sealed class ChaoSharedRest
         return !Active && readyA && readyB && Valid(a) && Valid(b) && Math.Abs(a.Actor.Position.Y-b.Actor.Position.Y)<.2f &&
             cooldown.Available(root,a.Id,a.Pet,b.Id,b.Pet,Flat(a.Actor.Position-b.Actor.Position));
     }
-    internal bool TryStart(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,ChaoMotion ma,ChaoMotion mb,bool readyA,bool readyB)
+    internal bool TryStart(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,ChaoMotion ma,ChaoMotion mb,bool readyA,bool readyB,Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? onCompleted=null)
     {
         if(!CanStart(root,a,b,readyA,readyB))return false;
         var across=b.Actor.Position-a.Actor.Position;across.Y=0;across=across.Normalized();
@@ -46,7 +47,7 @@ internal sealed class ChaoSharedRest
             var pa=ChaoGroundNavigation.CheckPoint(a.Actor,c-across*.7f,NavigationContext.Garden,a.Actor.Position.Y);
             var pb=ChaoGroundNavigation.CheckPoint(b.Actor,c+across*.7f,NavigationContext.Garden,b.Actor.Position.Y);
             if(!pa.Ok || !pb.Ok || Math.Abs(pa.Floor.Y-pb.Floor.Y)>.15f || !Route(a,pa.Floor) || !Route(b,pb.Floor) || !Footprint(a,pa.Floor,across) || !Footprint(b,pb.Floor,across))continue;
-            first=new(a,ma,pa.Floor);second=new(b,mb,pb.Floor);facing=across.Cross(Vector3.Up);approach=rest=0;voiced=false;
+            first=new(a,ma,pa.Floor);second=new(b,mb,pb.Floor);completed=onCompleted;facing=across.Cross(Vector3.Up);approach=rest=0;voiced=false;
             duration=10+(float)a.Pet.SocialSelection.RandomFor(a.Id).NextDouble()*15;Phase="Approaching";return true;
         }
         return false;
@@ -83,7 +84,7 @@ internal sealed class ChaoSharedRest
         if(Phase=="Rising")
         {
             first!.Rising.Step(first.Chao.Art,dt);second!.Rising.Step(second.Chao.Art,dt);
-            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet);Completed++;Cleanup();}
+            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet);Completed++;completed?.Invoke(first.Chao,second.Chao);Cleanup();}
             return;
         }
         rest+=dt;
@@ -106,7 +107,7 @@ internal sealed class ChaoSharedRest
     {
         foreach(var g in new[]{first,second})if(g!=null)
         {g.Route.ClearRoute();g.Rising.Cancel();if(Valid(g.Chao))ImportedChao.MovePose(g.Chao.Art,g.Gait,false,false,false,false,false,false);}
-        first=second=null;Phase="Inactive";
+        first=second=null;completed=null;Phase="Inactive";
     }
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {

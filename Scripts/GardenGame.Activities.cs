@@ -10,6 +10,7 @@ public partial class GardenGame
     private readonly ChaoCasualSocial casualSocial=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
+    private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
     internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
     internal void CancelCasualSocial(CharacterBody3D actor,string reason){casualSocial.Cancel(actor,reason);companionWalk.Cancel(actor,reason); sharedRest.Cancel(actor,reason);}
@@ -58,16 +59,16 @@ public partial class GardenGame
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),world.GetChildren().OfType<ToyCar>(),activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;
-    private bool SocialLeaseable(ChaoIntroductions.Candidate c)=>AdapterFor(c.Actor).Coordinator.CanJoinSocial;
+    private bool SocialLeaseable(ChaoIntroductions.Candidate c)=>AdapterFor(c.Actor).Coordinator.CanJoinSocial && socialReactions.Policy.CanReceive(c.Id);
     private int SocialActivityTargets(CharacterBody3D actor)
     {
         if(zone!=GardenZone.Garden)return 0;
         var raw=SocialCandidates(true,false);var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return 0;
         var peers=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c)).ToArray();
         int count=peers.Count(c=>introductions.CanStart(pet,self,c));
-        count+=peers.Count(c=>casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
-        count+=peers.Count(c=>companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
-        count+=peers.Count(c=>sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
+        count+=peers.Count(c=>InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true));
+        count+=peers.Count(c=>InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
+        count+=peers.Count(c=>InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
         var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
         count+=musicGroup.JoinTargetCount(pet,self,BallParticipants(),props);
         if(self.Pet.Sociability>50 && props.Any(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)))
@@ -90,43 +91,48 @@ public partial class GardenGame
         }
         var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
         if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){PauseForSocial(self);musicJoinStarts++;return true;}
-        var rests=raw.Where(c=>c.Actor!=actor && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
+        var rests=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool StartRest()
         {
+            rests.RemoveAll(c=>!InvitationAvailable(self,c));if(rests.Count==0)return false;
             string? id=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,rests.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"SharedRest");
             var peer=rests.FirstOrDefault(c=>c.Id==id);if(peer==null)return false;
             ChaoMotion Motion(CharacterBody3D body)=>body is GardenEgg egg ? egg.Motion : chaoMotion;
-            if(!sharedRest.TryStart(pet,self,peer,Motion(actor),Motion(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer)))return false;
-            try{PauseForSocial(self);PauseForSocial(peer);return true;}
+            var permission=RequestSocial(self,peer);if(permission==null)return false;
+            if(!sharedRest.TryStart(pet,self,peer,Motion(actor),Motion(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
+            try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);return true;}
             catch{sharedRest.Cancel();AdapterFor(actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
         }
         if(rests.Count>0 && self.Pet.SocialSelection.RandomFor(self.Id).NextDouble()<.3 && StartRest())return true;
-        var greetings=raw.Where(c=>c.Actor!=actor && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
-        var walks=raw.Where(c=>c.Actor!=actor && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
+        var greetings=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true)).ToList();
+        var walks=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool walkFirst=walks.Count>0 && ChaoCompanionWalkPolicy.PreferWalk(self.Pet.SocialSelection.RandomFor(self.Id),greetings.Count>0);
         bool StartWalk()
         {
-            if(walks.Count==0)return false;
+            walks.RemoveAll(c=>!InvitationAvailable(self,c));if(walks.Count==0)return false;
             string? id=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,walks.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"CompanionWalk");
             var peer=walks.FirstOrDefault(c=>c.Id==id);if(peer==null)return false;
             ChaoMotion MotionFor(CharacterBody3D body)=>body is GardenEgg egg ? egg.Motion : chaoMotion;
-            if(!companionWalk.TryStart(pet,self,peer,MotionFor(self.Actor),MotionFor(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer)))return false;
+            var permission=RequestSocial(self,peer);if(permission==null)return false;
+            if(!companionWalk.TryStart(pet,self,peer,MotionFor(self.Actor),MotionFor(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),onCompleted:(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
             try
             {
-                PauseForSocial(self);PauseForSocial(peer);
+                PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);
                 foreach(var c in new[]{self,peer}){if(c.Actor is GardenEgg resident)resident.Wander.ClearRoute();else moriWander.ClearRoute();}
                 return true;
             }
             catch{companionWalk.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
         }
         if(walkFirst && StartWalk())return true;
+        greetings.RemoveAll(c=>!InvitationAvailable(self,c));
         if(greetings.Count>0)
         {
             string? chosen=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,greetings.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"CasualGreeting");
             var peer=greetings.FirstOrDefault(c=>c.Id==chosen);
-            if(peer!=null && casualSocial.TryStart(pet,self,peer,CasualReady(self,initiator:true),CasualReady(peer)))
+            var permission=peer==null ? null : RequestSocial(self,peer);
+            if(peer!=null && permission!=null && casualSocial.TryStart(pet,self,peer,CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b),allowReconciliation:permission.Reconciliation))
             {
-                try{PauseForSocial(self);PauseForSocial(peer);casualStarts++;return true;}
+                try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);casualStarts++;return true;}
                 catch{casualSocial.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
             }
         }
