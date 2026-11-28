@@ -30,9 +30,12 @@ public partial class GardenGame
     }
     private void AdvanceMoriLife(float dt)
     {
-        bool wasEgg=pet.IsEgg;
+        if(pet.IsEgg && (carrying || moriInFlight || releasePose>0 && loweringMori))return;
+        bool wasEgg=pet.IsEgg,wasCocoon=pet.InCocoon;string previousForm=pet.Form;
         if(!pet.AdvanceLife(dt))return;
         if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,"White",true);
+        if(!wasEgg && !wasCocoon && pet.CanAct && pet.Form!="seed" && previousForm==pet.Form)
+        {ImportedChao.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
         OnLifeChanged();
     }
     private bool HatchMori()

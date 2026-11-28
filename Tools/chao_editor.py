@@ -96,6 +96,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.voice_rows = {chao["id"]: chao.get("voice") for chao in snapshot.get("chao", [])}
         self.gesture_rows = {chao["id"]: chao.get("idleGestures") for chao in snapshot.get("chao", [])}
         self.expression_rows = {chao["id"]: chao.get("expression") for chao in snapshot.get("chao", [])}
+        self.life_rows = {chao["id"]: chao.get("lifeCycle") for chao in snapshot.get("chao", [])}
         self.rhythm_rows = {chao["id"]: chao.get("dailyRhythm", {}) for chao in snapshot.get("chao", [])}
         self.habit_rows = {chao["id"]: chao.get("activityHabits", {}) for chao in snapshot.get("chao", [])}
         self.learned_rows = {chao["id"]: chao.get("learnedPreferences", {}) for chao in snapshot.get("chao", [])}
@@ -127,6 +128,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             if button is not None and button.winfo_exists():
                 button.configure(state="normal" if self.slot_can_create and self.pending is None else "disabled")
             self.refresh_daily_rhythm()
+            self.refresh_life_cycle()
             self.refresh_expression()
             self.refresh_idle_gestures()
             self.refresh_voice()
@@ -240,6 +242,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                     control = ttk.Entry(fields, textvariable=var, width=15)
             control.grid(row=row, column=column + 1, sticky="w", padx=(10, 24), pady=4)
             self.variables[name] = var
+        self.life_text = tk.StringVar()
+        ttk.Label(pages["Life"], textvariable=self.life_text, wraplength=620).grid(row=(counts["Life"]+1)//2+1, column=0, columnspan=4, sticky="w", pady=10)
+        self.refresh_life_cycle()
         self.build_statistics(pages["Stats"])
         self.build_personality()
         self.build_relationships()
@@ -507,6 +512,17 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             f"Blink: {data['BlinkAmount']:.3f}\nProtected animation: {data['ProtectedAnimation']}\n" +
             f"Mood suppression: {data['SuppressionReason'] or 'None'}\n\n" +
             "Visual state belongs to the active model; it is not saved or editable.")
+
+    def refresh_life_cycle(self):
+        if not hasattr(self, "life_text"):
+            return
+        data = getattr(self, "life_rows", {}).get(self.selected)
+        if not data:
+            self.life_text.set("Life diagnostics unavailable")
+            return
+        self.life_text.set(f"Stage: {data['stage']} · Age: {data['ageYears']} years ({data['ageSeconds']:.1f} active seconds)\n"
+                           f"Adult time: {data['adultSeconds']:.1f}s · Second evolution: {data['secondEvolutionProgress']*100:.1f}%\n"
+                           "Read-only diagnostics. Aging does not remove or reincarnate Chao.")
 
     def build_daily_rhythm(self, panel):
         self.rhythm_text = tk.StringVar()

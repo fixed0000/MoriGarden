@@ -256,15 +256,20 @@ public partial class GardenEgg : CharacterBody3D
 
     public void AdvanceGrowth(float dt)
     {
-        if (!Data.Hatched || Data.Chao is not {} state) return;
+        if(!Data.Hatched)
+        {
+            if(held || InFlight)return;
+            Data.Chao ??= CreateNewborn(true);
+            if(Data.Chao.AdvanceLife(dt))Hatch();
+            return;
+        }
+        if(Data.Chao is not {} state)return;
         ImportedChao.ApplyDevelopment(visual,state);
-        bool wasEgg=state.IsEgg;
-        if (!state.AdvanceLife(dt)) return;
+        bool wasEgg=state.IsEgg,wasCocoon=state.InCocoon;string form=state.Form;
+        if(!state.AdvanceLife(dt))return;
+        if(!wasEgg && !wasCocoon && state.CanAct && state.Form!="seed" && form==state.Form){ImportedChao.ApplyDevelopment(visual,state);return;}
         if(wasEgg && !state.IsEgg && GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
-        interests.Cancel(this,visual);
-        visual.QueueFree();
-        if (nameLabel!=null) nameLabel.GetParent().QueueFree();
-        MakeHatchling();
+        RefreshArt();
     }
 
     private bool AdvanceChao(float dt,IEnumerable<FruitTree>? fruitSlots,ToyCar? toy,Vector3? fruitCarrier,ToyCar? rattle,ToyCar? flute,WateringCan? wateringCan,IEnumerable<ToyCar>? extraToys)
@@ -457,7 +462,10 @@ public partial class GardenEgg : CharacterBody3D
 
     public void RefreshArt()
     {
-        if(GetTree().CurrentScene is GardenGame game)game.CancelCasualSocial(this,"Visual model replaced");
+        interests.Cancel(this,visual);leisure.Cancel(visual);rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();rising.Cancel();touch.Cancel();
+        fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
+
+        if(GetTree().CurrentScene is GardenGame game)game.CancelLifeActivities(this);
         RemoveChild(visual);
         visual.QueueFree();
         if (nameLabel!=null)
@@ -469,22 +477,29 @@ public partial class GardenEgg : CharacterBody3D
         MakeHatchling();
     }
 
-    private void MakeHatchling()
+    private PetState CreateNewborn(bool egg)
     {
-        bool newborn=Data.Chao==null;
-        Data.Chao ??= new PetState { Name=Data.Color+" Chao",GardenEggs=new(),
+        var state=new PetState { Name=Data.Color+" Chao",GardenEggs=new(),IsEgg=egg,EggSeconds=egg ? 28 : 0,
             LikesToyCars=Data.Color is "Red" or "Yellow" or "White" or "Black",
             Sociability=(int)GD.RandRange(15,90),ActivityPreference=(int)GD.RandRange(1,5),
             Clumsy=GD.Randf()<.2f,Dexterous=GD.Randf()<.2f };
-        if(newborn){Data.Chao.InitializeFreshStatistics();Data.Chao.InitializeFreshPersonality();}
+        state.InitializeFreshStatistics();state.InitializeFreshPersonality();return state;
+    }
+
+    private void MakeHatchling()
+    {
+        Data.Chao ??= CreateNewborn(false);
         visual=BuildChaoArt(this,Data.Chao,Data.Color);
         nameLabel=GardenArt.Sign(this,Data.Chao.Name,new(0,.63f,0),GardenArt.Cream);
     }
 
     internal static Node3D BuildChaoArt(Node3D parent,PetState state,string color)
     {
+        if(state.IsEgg)
+        {var eggArt=new Node3D();parent.AddChild(eggArt);DrawShell(eggArt,Pigment(color),new(.31f,.43f,.31f),.215f);return eggArt;}
         var art=state.CanAct ? ImportedChao.Build(parent,state.Form) : GardenArt.LifeShell(parent,state.IsEgg);
-        if(color=="Default") return art;
+        if(color=="Default"){ImportedChao.ApplyDevelopment(art,state);return art;}
+        ImportedChao.ApplyDevelopment(art,state);
         var bodyPaint=GardenArt.Material(Pigment(color));
         if (color=="Black")
         {

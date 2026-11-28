@@ -146,6 +146,7 @@ internal sealed class ChaoEditorBridge
         {
         var ownerState=roster["main"];
         var chao=roster.Select(entry=>new { id=entry.Key,
+            lifeCycle=new{stage=entry.Value.LifeStage,ageSeconds=entry.Value.AgeSeconds,ageYears=entry.Value.AgeYears,adultSeconds=entry.Value.AdultSeconds,secondEvolutionProgress=entry.Value.SecondEvolutionProgress},
             parameters=fields.ToDictionary(field=>field.Name,field=>field.GetValue(entry.Value)),
             statistics=entry.Value.Statistics,
             personalitySchemaVersion=entry.Value.PersonalitySchemaVersion,

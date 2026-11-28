@@ -348,7 +348,7 @@ public partial class GardenGame
         details.Visible=!StadiumBlocking && (carrying || showStats || heldEgg?.Chao!=null || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
         controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause";
-        formLabel.Text=$"{inspected.Name} · {inspected.LifeStage}";
+        formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
         stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
         if (relationshipSubject!=null) RefreshRelationshipDetail();
         favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";

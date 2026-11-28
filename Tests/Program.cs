@@ -12,6 +12,8 @@ void Check(bool condition, string label)
 if(Array.IndexOf(args,"--shared-rest-shells-check")>=0){SharedRestShellChecks.Run(Check);Console.WriteLine($"SHARED_REST_SHELL_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--social-reactions-check")>=0){SocialReactionChecks.Run(Check);Console.WriteLine($"SOCIAL_REACTIONS_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--garden-observation-check")>=0){ObservationChecks.Run(Check);Console.WriteLine($"GARDEN_OBSERVATION_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--life-cycle-check")>=0){LifeCycleChecks.Run(Check);Console.WriteLine($"LIFE_CYCLE_PURE_OK {checks}");return;}
+LifeCycleChecks.Run(Check);
 ObservationChecks.Run(Check);
 SocialReactionChecks.Run(Check);
 SharedRestShellChecks.Run(Check);

@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--life-cycle-check",
         "--garden-observation-check",
         "--social-reactions-check",
         "--shared-rest-shells-check",
@@ -298,11 +299,7 @@ public partial class GardenGame : Node3D
         if (transition >= 0) { AdvanceTransition(dt); return; }
         if (zone is GardenZone.Garden or GardenZone.CoastalCove)
         {
-            pet.GardenSeconds+=dt;
-            if (friend.Visible && !pet.IsEgg) pet.AgeSeconds+=dt;
-            foreach (var egg in pet.GardenEggs)
-                if (zone==GardenZone.Garden && egg.Hatched && egg.Chao is { IsEgg:false } chao) chao.AgeSeconds+=dt;
-            foreach (var resident in world.GetChildren().OfType<GardenEgg>()) resident.AdvanceGrowth(dt);
+            AdvanceGardenAges(dt);
         }
         portalCooldown = Math.Max(0, portalCooldown - dt);
         time += dt; saveTimer += dt; messageTime -= dt;
@@ -322,7 +319,7 @@ public partial class GardenGame : Node3D
         CheckPortals();
         UpdateTrainingAnimals(dt);
         if (racing) UpdateRace(dt);
-        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove) && !pet.IsEgg)
+        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove))
             AdvanceMoriLife(dt);
         if (saveTimer >= 20) Save();
         UpdateUi();
@@ -382,8 +379,11 @@ public partial class GardenGame : Node3D
         return new(body,fixedBody,lying ? .28f : .17f,offset);
     }
 
-    private Node3D BuildLifeArt() => pet.CanAct
-        ? GardenArt.Creature(friend,false,pet.Form) : GardenArt.LifeShell(friend,pet.IsEgg);
+    private Node3D BuildLifeArt()
+    {
+        var art=pet.CanAct ? GardenArt.Creature(friend,false,pet.Form) : GardenArt.LifeShell(friend,pet.IsEgg);
+        ImportedChao.ApplyDevelopment(art,pet);return art;
+    }
 
     private static string FormName(string form) => form switch
     {
@@ -393,8 +393,10 @@ public partial class GardenGame : Node3D
 
     private void OnLifeChanged()
     {
-        moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-        casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced"); sharedRest.Cancel(friend, "Visual model replaced");
+        CancelLifeActivities(friend);
+        moriInterests.Cancel(friend,friendArt);moriLeisure.Cancel(friendArt);moriRest.Cancel();moriIslandNap.Cancel(friendArt);
+        moriPillar.Cancel();moriRising.Cancel();moriTouch.Cancel();moriFruitReaction.Interrupt(friendArt);moriDistress.Reset();chaoMotion.Reset();
+        pettingTime=napRemaining=0;petSession=false;
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
         sleeping = false;

@@ -98,7 +98,7 @@ public sealed partial class PetState
     public const float FullSecondEvolutionSeconds=14.5f*60*60;
     public float AdultSeconds { get; set; }
     public float EvolutionFoodSeconds { get; set; }
-    public float SecondEvolutionProgress => Math.Clamp((AdultSeconds+EvolutionFoodSeconds)/SecondEvolutionSeconds,0,1.2f);
+    public float SecondEvolutionProgress => IsEgg || Form=="seed" ? 0 : Math.Clamp((AdultSeconds+EvolutionFoodSeconds)/SecondEvolutionSeconds,0,1.2f);
     public string? RecentAnimalSkill { get; set; }
 
     public bool InCocoon => CocoonSeconds > 0;
@@ -117,6 +117,8 @@ public sealed partial class PetState
 
     public bool AdvanceLife(float seconds)
     {
+        if(!float.IsFinite(seconds) || seconds<0)throw new ArgumentException("Invalid life interval");
+        if(seconds==0)return false;
         if (IsEgg)
         {
             EggSeconds = Math.Max(0,EggSeconds-seconds);
@@ -168,6 +170,7 @@ public sealed partial class PetState
 
     public void FeedBite(bool last,string kind="Garden Fruit")
     {
+        if(!CanAct)return;
         EvolutionFoodSeconds+=Form=="seed" ? 52.5f : 54f;
         Fullness=Math.Min(100,Fullness+6);
         TrainProgress("Stamina",FruitTraining.Progress(kind,last));
@@ -206,7 +209,7 @@ public sealed partial class PetState
 
     public bool Evolve()
     {
-        if (Form != "seed" || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
+        if (IsEgg || InCocoon || Form != "seed" || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
         EnsureStatistics();
         Form = RecentAnimalSkill switch
         {
@@ -216,6 +219,7 @@ public sealed partial class PetState
             "Power" => "stone",
             _ => Agility > Care ? "comet" : "bloom"
         };
+        AdultSeconds=0;EvolutionFoodSeconds=0;
         Statistics!.Promote(Form switch { "tide"=>"Swim","comet"=>"Fly","swift"=>"Run","stone"=>"Power",_=>"Stamina" });
         return true;
     }
