@@ -67,6 +67,13 @@ internal sealed class StadiumView
         if(race.Countdown>0){var start=StadiumRaceArt.V(race.Course.Anchors[0]);Camera(camera,Root.ToGlobal(start+new Vector3(1.8f,1.2f,4.3f)),Root.ToGlobal(start+Vector3.Up*.25f),dt);return;}
         var surface=race.Course.Sample(racerAt.Distance).Surface;
         var cameraOffset=surface==RaceSurface.Fly ? new Vector3(4.3f,3.5f,-4.8f) : surface==RaceSurface.Power ? new Vector3(3.5f,2.1f,-3.8f) : new Vector3(2.6f,1.9f,-3.4f);
+        if(surface==RaceSurface.Fly)
+        {
+            // A Chao that dropped short of the far stump is watched from the side and above, so the stump it
+            // just left is never between the camera and the athlete; the climb up the far stump keeps the usual view.
+            var route=race.Course.Sample(racerAt.Distance);var section=route.Section;float top=Mathf.Max(race.Course.Anchors[section].Y,race.Course.Anchors[section+1].Y);
+            if(racerAt.Pet.FlyAbility<450 && route.Fraction<.78f && at.Y<top-.3f)cameraOffset=new(5.0f,Mathf.Max(2.5f,top+1.6f-at.Y),-1.2f);
+        }
         if(race.Time<5){float orbit=Mathf.Clamp((race.Time-3)/2,0,1)*Mathf.Pi;cameraOffset=new(4*Mathf.Sin(orbit),1.9f,4*Mathf.Cos(orbit));}
         var ahead=StadiumRaceArt.V(race.Course.Position(Mathf.Min(race.Course.Length,racerAt.Distance+1.2f),0,racerAt.Pet));
         var look=at.Lerp(ahead,.28f)+Vector3.Up*.3f;

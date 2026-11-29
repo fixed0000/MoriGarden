@@ -37,6 +37,37 @@ internal static class StadiumMotionChecks
         var valley=new RaceCourse(SportsCatalog.Find("race-stump-valley-1")!);float start=valley.Lengths.Take(2).Sum();
         bool wall=true;for(int lane=0;lane<8;lane++){var pos=valley.Position(start+valley.Lengths[2]*.85f,(lane-3.5f)*.55f,new(){Fly=30});float radius=Vector2.Distance(new(pos.X,pos.Z),new(valley.Anchors[3].X,valley.Anchors[3].Z));wall&=radius>3.16f && radius<3.22f;}
         check(wall,"Every fallback lane follows the stump's curved physical front face");
+        // 4.1: no racer passes through a stump, and lanes never snap sideways at a section join.
+        bool solid=true;float worst=0;string where="";
+        foreach(var flier in new[]{new PetState{Fly=0},new PetState{Fly=120},new PetState{Fly=300},new PetState{Fly=800}})for(int lane=0;lane<8;lane++)for(float d=0;d<valley.Length;d+=.02f)
+        {
+            var p=valley.Position(d,(lane-3.5f)*.55f,flier);
+            foreach(var stump in new[]{valley.Anchors[2],valley.Anchors[3]})if(Vector2.Distance(new(p.X,p.Z),new(stump.X,stump.Z))<RaceCourse.StumpRadius-.02f && p.Y<stump.Y-.03f){solid=false;where=$"Fly {flier.Fly} lane {lane} d={d:0.00} p={p} stump={stump} len={valley.Length:0.00} sections={string.Join(",",valley.Lengths.Select(l=>l.ToString("0.00")))}";}
+        }
+        check(solid,"No lane runs or drops through the inside of a stump "+where);
+        foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
+        {
+            var course=new RaceCourse(SportsCatalog.Find("race-"+key+"-1")!);
+            foreach(var athlete in new[]{new PetState{Fly=0},new PetState{Fly=800}})for(int lane=0;lane<8;lane++)
+            {
+                var previous=course.Position(0,(lane-3.5f)*.55f,athlete);
+                for(float d=.01f;d<course.Length;d+=.01f){var p=course.Position(d,(lane-3.5f)*.55f,athlete);var step=new Vector2(p.X-previous.X,p.Z-previous.Z).Length();if(step>worst){worst=step;where=$"{key} lane {lane} d={d:0.00} Fly {athlete.Fly}";}previous=p;}
+            }
+        }
+        Console.WriteLine($"RACE_LANE_STEP: largest sideways move per 1 cm of race progress {worst:0.000} m ({where})");
+        check(worst<.06f,"Lanes keep their side through every join (no sideways snap): "+worst.ToString("0.000"));
+        bool forward=true;foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
+        {var course=new RaceCourse(SportsCatalog.Find("race-"+key+"-1")!);for(int lane=0;lane<8;lane++)for(float d=0;d+.01f<course.Length;d+=.01f)forward&=Vector3.Dot(course.Position(d+.01f,(lane-3.5f)*.55f,null)-course.Position(d,(lane-3.5f)*.55f,null),course.Tangent(d))>0;}
+        check(forward,"No lane ever runs backwards along a course");
+        // An untrained newborn (all skills 0) is slow and gets out of breath, but still finishes every Beginner course.
+        foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
+        {
+            var newborn=new PetState{Energy=100,Joy=0};var rival=new PetState{Run=450,Swim=450,Fly=450,Power=450,Stamina=450,Energy=100};
+            var trial=new ChaoRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("baby","White",newborn,3),new RaceEntrant("r","Blue",rival,4)});
+            bool winded=false,caught=false;while(!trial.Finished){trial.Step(.05f);var b=trial.Entrants[0];if(b.Winded)winded=true;else if(winded)caught=true;}
+            var baby=trial.Entrants[0];Console.WriteLine($"RACE_NEWBORN: {key} {baby.FinishedAt:0.0}s, rival {trial.Entrants[1].FinishedAt:0.0}s");
+            check(baby.FinishedAt>0 && baby.FinishedAt<420 && baby.FinishedAt>trial.Entrants[1].FinishedAt*2 && winded && caught,"An untrained Chao gets winded, catches its breath and finishes "+key);
+        }
         var racer=new RaceEntrant("a","Blue",new(){Power=700,Run=500,Fly=700,Stamina=990,Luck=990,Energy=100},1);var race2=new ChaoRace(SportsCatalog.Find("race-block-canyon-1")!,new[]{racer,new RaceEntrant("b","White",SaveStore.Snapshot(racer.Pet),2)});
         while(!racer.Traversal.OwnsMovement)race2.Step(.02f);check(!race2.Cheer("a"),"Preparation and mounting cannot be skipped by cheering");
         race2.Trip(racer);float at=racer.Distance;race2.Step(.9f);check(at==racer.Distance && racer.Action==RaceAction.Prone,"A fall pauses both the obstacle controller and race progress");

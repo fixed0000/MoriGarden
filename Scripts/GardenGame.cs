@@ -174,6 +174,7 @@ public partial class GardenGame : Node3D
         "--gardens-check",
         "--pond-check",
         "--blocks-check",
+        "--race-audit",
         "--memory-diagnostics-check",
         "--learned-editor-check",
         "--personality-editor-check",

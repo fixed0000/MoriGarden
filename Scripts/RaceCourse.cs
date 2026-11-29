@@ -33,14 +33,33 @@ public sealed class RaceCourse
         }
         Length=distance;
     }
+    public const float StumpRadius=3.05f;
+    private static bool Curved(RaceSurface surface)=>surface is RaceSurface.Run or RaceSurface.Swim;
+    private Vector3 Flat(int section)
+    {
+        var d=Anchors[section+1]-Anchors[section];d.Y=0;return d.LengthSquared()<.0025f ? Vector3.Zero : Vector3.Normalize(d);
+    }
     private Vector3 Curve(int section,float t)
     {
         var a=Anchors[section];var b=Anchors[section+1];
-        if(Surfaces[section] is RaceSurface.Power or RaceSurface.Fly)return Vector3.Lerp(a,b,t);
-        var before=section>0 && Surfaces[section-1]==RaceSurface.Run ? Anchors[section-1] : a-(b-a);
-        var after=section+1<Surfaces.Length && Surfaces[section+1]==RaceSurface.Run ? Anchors[section+2] : b+(b-a);
-        var tangentA=(b-before)*.5f;var tangentB=(after-a)*.5f;
-        return (2*t*t*t-3*t*t+1)*a+(t*t*t-2*t*t+t)*tangentA+(-2*t*t*t+3*t*t)*b+(t*t*t-t*t)*tangentB;
+        if(!Curved(Surfaces[section]))return Vector3.Lerp(a,b,t);
+        // Neighbouring curved sections share one tangent; a straight wall or flight line hands over its own
+        // horizontal heading, so lanes never swing sideways at a join.
+        var chord=b-a;float reach=new Vector2(chord.X,chord.Z).Length();
+        Vector3 Heading(int other)=>Flat(other)*reach+new Vector3(0,chord.Y,0);
+        // Run-to-run joins keep their original Catmull-Rom tangents; a join into or out of water uses the same
+        // direction scaled to this section, so a short shore section cannot loop back on itself.
+        Vector3 Shared(int other,Vector3 span)=>Surfaces[section]==RaceSurface.Run && Surfaces[other]==RaceSurface.Run ? span*.5f : Vector3.Normalize(span)*chord.Length();
+        var tangentA=section>0 && Curved(Surfaces[section-1]) ? Shared(section-1,b-Anchors[section-1]) : section>0 && Flat(section-1)!=Vector3.Zero ? Heading(section-1) : chord;
+        var tangentB=section+1<Surfaces.Length && Curved(Surfaces[section+1]) ? Shared(section+1,Anchors[section+2]-a) : section+1<Surfaces.Length && Flat(section+1)!=Vector3.Zero ? Heading(section+1) : chord;
+        var point=(2*t*t*t-3*t*t+1)*a+(t*t*t-2*t*t+t)*tangentA+(-2*t*t*t+3*t*t)*b+(t*t*t-t*t)*tangentB;
+        if(Key=="stump-valley" && section+1<Surfaces.Length && Surfaces[section+1]==RaceSurface.Fly)
+        {
+            // The approach climbs a hill that tops out at the stump's rim instead of running into its trunk.
+            float rim=StumpRadius+.35f,left=new Vector2(point.X-b.X,point.Z-b.Z).Length();
+            float u=Math.Clamp((reach-left)/Math.Max(.5f,reach-rim),0,1);point.Y=a.Y+(b.Y-a.Y)*u*u*(3-2*u);
+        }
+        return point;
     }
     public (int Section,float Fraction) Locate(float distance)
     {
@@ -71,9 +90,10 @@ public sealed class RaceCourse
         if(pet.FlyAbility>=450 || point.Fraction<.25f+Math.Clamp(pet.FlyAbility/450f,0,1)*.53f)return RaceSurface.Fly;
         return point.Fraction is >=.78f and <.95f ? RaceSurface.Power : point.Fraction>=.95f ? RaceSurface.Run : RaceSurface.Swim;
     }
+    private Vector3 Side(int section){var d=Flat(section);return d==Vector3.Zero ? Vector3.UnitX : new(d.Z,0,-d.X);}
     private Vector3 FallbackWall(int section,float lane)
     {
-        var top=Anchors[section+1];return new(top.X+lane,top.Y,top.Z-MathF.Sqrt(3.05f*3.05f-lane*lane)-.16f);
+        var top=Anchors[section+1];return top+Side(section)*lane-Flat(section)*(MathF.Sqrt(StumpRadius*StumpRadius-lane*lane)+.16f);
     }
     public Vector3 Position(float distance,float lane,PetState? pet)
     {
@@ -84,11 +104,15 @@ public sealed class RaceCourse
             if(pet.FlyAbility>=450)at.Y=float.Lerp(Anchors[p.Section].Y,Anchors[p.Section+1].Y,p.Fraction)+MathF.Sin(p.Fraction*MathF.PI)*.25f;
             else
             {
-                float strength=Math.Clamp(pet.FlyAbility/450f,0,1);float landing=FlightLanding(pet);float landingHeight=-.30f;
-                if(p.Fraction<landing)at.Y=float.Lerp(Anchors[p.Section].Y,landingHeight,MathF.Pow(p.Fraction/landing,1.5f));
-                else if(p.Fraction<.78f){float t=(p.Fraction-landing)/(.78f-landing);var from=Vector3.Lerp(Anchors[p.Section],Anchors[p.Section+1],landing)+new Vector3(lane,0,0);var ground=Vector3.Lerp(from,FallbackWall(p.Section,lane),t);at.X=ground.X;at.Z=ground.Z;at.Y=landingHeight;}
+                float landing=FlightLanding(pet);float landingHeight=-.30f;var side=Side(p.Section);
+                // A weak flier holds the takeoff height until it has cleared the stump's rim in its own lane, then drops.
+                var span=Anchors[p.Section+1]-Anchors[p.Section];float across=MathF.Max(.5f,new Vector2(span.X,span.Z).Length());
+                float rim=Math.Min(landing-.01f,MathF.Sqrt(MathF.Max(0,(StumpRadius+.2f)*(StumpRadius+.2f)-lane*lane))/across);
+                float rimHeight=Anchors[p.Section].Y;
+                if(p.Fraction<landing)at.Y=p.Fraction<=rim ? rimHeight : float.Lerp(rimHeight,landingHeight,MathF.Pow((p.Fraction-rim)/(landing-rim),1.5f));
+                else if(p.Fraction<.78f){float t=(p.Fraction-landing)/(.78f-landing);var from=Vector3.Lerp(Anchors[p.Section],Anchors[p.Section+1],landing)+side*lane;var ground=Vector3.Lerp(from,FallbackWall(p.Section,lane),t);at.X=ground.X;at.Z=ground.Z;at.Y=landingHeight;}
                 else if(p.Fraction<.95f){var wall=FallbackWall(p.Section,lane);at.X=wall.X;at.Z=wall.Z;at.Y=float.Lerp(landingHeight,Anchors[p.Section+1].Y,(p.Fraction-.78f)/.17f);}
-                else {var wall=FallbackWall(p.Section,lane);var end=Anchors[p.Section+1]+new Vector3(lane,0,0);var surface=Vector3.Lerp(wall,end,(p.Fraction-.95f)/.05f);at.X=surface.X;at.Z=surface.Z;at.Y=end.Y;}
+                else {var wall=FallbackWall(p.Section,lane);var end=Anchors[p.Section+1]+side*lane;var surface=Vector3.Lerp(wall,end,(p.Fraction-.95f)/.05f);at.X=surface.X;at.Z=surface.Z;at.Y=end.Y;}
             }
         }
         if(pet!=null)

@@ -18,7 +18,9 @@ internal static class StadiumRaceArt
     {foreach(var p in new[]{a,b,c,b,d,c}){s.SetColor(color*(.96f+.04f*Mathf.Sin(p.X*.7f+p.Z*.55f)));s.AddVertex(p);}}
     internal static float TerrainHeight(RaceCourse course,float x,float z)
     {
-        var closest=course.Samples.MinBy(s=>Mathf.Abs(s.Point.Position.Z-z)).Point.Position;
+        // Nearest ground route point in plan (never the flight line in the air), so ground under a curving lane
+        // matches that lane's road height.
+        var closest=course.Samples.Where(s=>s.Point.Surface!=RaceSurface.Fly).MinBy(s=>(s.Point.Position.X-x)*(s.Point.Position.X-x)+(s.Point.Position.Z-z)*(s.Point.Position.Z-z)).Point.Position;
         float y=closest.Y-.035f;
         if(course.Key=="crab-pool" && z>6 && z<50 && Mathf.Abs(x-closest.X)<7.0f)y=-.48f;
         if(course.Key=="stump-valley" && z>18.1f && z<31)y=-.55f;
@@ -28,10 +30,11 @@ internal static class StadiumRaceArt
     internal static void Build(Node3D root,RaceCourse course)
     {
         var terrain=new SurfaceTool();terrain.Begin(Mesh.PrimitiveType.Triangles);
-        for(int x=-22;x<22;x+=2)for(int z=-8;z<76;z+=2)
+        // Half-metre rows along the course: on a hill a coarser grid's straight chord rises above the road.
+        for(int x=-22;x<22;x+=2)for(float z=-8;z<76;z+=.5f)
         {
             Vector3 At(float px,float pz)=>new(px,TerrainHeight(course,px,pz),pz);
-            float shade=1;Quad(terrain,At(x,z),At(x+2,z),At(x,z+2),At(x+2,z+2),new(shade,shade,shade));
+            float shade=1;Quad(terrain,At(x,z),At(x+2,z),At(x,z+.5f),At(x+2,z+.5f),new(shade,shade,shade));
         }
         Surface(root,terrain,new(course.Key=="mushroom-forest" ? "a35c4c" : "7ea557"));
         var road=new SurfaceTool();road.Begin(Mesh.PrimitiveType.Triangles);
