@@ -6,19 +6,21 @@ namespace Mori;
 public partial class ToyCar : CharacterBody3D
 {
     private static readonly Vector3 Home=new(10,0,5);
-    private CharacterBody3D? player;
-    private PetState? playChao;
-    private Node3D? playArt;
-    private float playing, cooldown, phraseOffset;
-    private string preferenceSession="";
-    private string habitSession="";
+    // Shared with toy subclasses (BuildingBlocks) so they use the same play session, credit and cooldown.
+    private protected CharacterBody3D? player;
+    private protected PetState? playChao;
+    private protected Node3D? playArt;
+    private protected float playing, cooldown;
+    private float phraseOffset;
+    private protected string preferenceSession="";
+    private protected string habitSession="";
     internal void CompleteSoloHabit()
     {
         if(ensemble!=null || playChao is not {CanAct:true} || habitSession.Length==0 || !IsInstanceValid(player) ||
             !player!.IsInsideTree() || player.IsQueuedForDeletion() || !IsBeachBall && player.Position.DistanceTo(playOrigin)>1)return;
         playChao.ActivityHabits.Credit(ChaoActivity.Play,playChao.History.Seconds,habitSession);habitSession="";
     }
-    public string PreferenceId=>LearnedPreferenceIds.Toy(IsRattle,IsFlute,IsElectricGuitar,IsSynthesizer,IsBeachBall,IsDrums);
+    public virtual string PreferenceId=>LearnedPreferenceIds.Toy(IsRattle,IsFlute,IsElectricGuitar,IsSynthesizer,IsBeachBall,IsDrums);
     internal void CompleteLearnedPlay()
     {
         if(playChao==null || preferenceSession.Length==0 || !IsInstanceValid(player) || !player!.IsInsideTree() || player.IsQueuedForDeletion() ||
@@ -29,7 +31,8 @@ public partial class ToyCar : CharacterBody3D
     private System.Collections.Generic.HashSet<ToyCar>? ensemble;
     private string? socialActorId;
     private Vector3 placementFrom, placementTo, placementRotation;
-    private Vector3 playOrigin, playForward, velocity;
+    private protected Vector3 playOrigin, playForward;
+    private Vector3 velocity;
     private bool held, inFlight;
     public bool IsRattle { get; init; }
     public bool IsFlute { get; init; }
@@ -50,7 +53,7 @@ public partial class ToyCar : CharacterBody3D
         if (IsInstanceValid(player) && Position.Y>player.Position.Y+.04f) Position=PlacementPoint(player);
         EndPlay();
     }
-    public string ItemName => IsDrums ? "drums" : IsBeachBall ? "beach ball" : IsElectricGuitar ? "electric guitar" : IsSynthesizer ? "synthesizer" : IsFlute ? "flute" : IsRattle ? "rattle" : "toy car";
+    public virtual string ItemName => IsDrums ? "drums" : IsBeachBall ? "beach ball" : IsElectricGuitar ? "electric guitar" : IsSynthesizer ? "synthesizer" : IsFlute ? "flute" : IsRattle ? "rattle" : "toy car";
     private int lastShake, bounces;
     internal int BounceCount=>bounces;
     private Node3D? strap;
@@ -87,11 +90,13 @@ public partial class ToyCar : CharacterBody3D
             member.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stop();
         }
     }
-    public bool CanPickUp => !held && !inFlight;
+    public virtual bool CanPickUp => !held && !inFlight;
+    // How close a Chao walks before it starts playing (ChaoInterests).
+    internal virtual float ApproachReach => IsInstrument ? .28f : .51f;
     internal bool PlayedBy(CharacterBody3D actor) => player==actor;
-    internal bool IsFavorite(PetState chao) => IsInstrument ? chao.FavoriteInstrument==(IsDrums ? "Drums" : IsFlute ? "Flute" : IsElectricGuitar ? "Electric Guitar" : "Synthesizer") : IsBeachBall ? chao.PreferredToy=="Beach Ball" :
+    internal virtual bool IsFavorite(PetState chao) => IsInstrument ? chao.FavoriteInstrument==(IsDrums ? "Drums" : IsFlute ? "Flute" : IsElectricGuitar ? "Electric Guitar" : "Synthesizer") : IsBeachBall ? chao.PreferredToy=="Beach Ball" :
         chao.PreferredToy==(IsRattle ? "Rattle" : "Toy Car");
-    internal void CancelPlay(CharacterBody3D actor)
+    internal virtual void CancelPlay(CharacterBody3D actor)
     {
         if (!PlayedBy(actor)) return;
         Position=PlacementPoint(actor);
@@ -189,7 +194,7 @@ public partial class ToyCar : CharacterBody3D
                     new("33383a")).RotationDegrees=new(0,0,90);
     }
 
-    public void Advance(float dt)
+    public virtual void Advance(float dt)
     {
         cooldown=Mathf.Max(0,cooldown-dt);
         if (inFlight)
@@ -239,7 +244,7 @@ public partial class ToyCar : CharacterBody3D
         return actor.Position+playForward*.64f;
     }
 
-    private void EndPlay()
+    private protected virtual void EndPlay()
     {
         FinishEnsemble();
         socialActorId=null;
@@ -316,7 +321,7 @@ public partial class ToyCar : CharacterBody3D
         }
     }
 
-    public bool BeginPlay(CharacterBody3D actor,PetState chao)
+    public virtual bool BeginPlay(CharacterBody3D actor,PetState chao)
     {
         if (GardenArt.IsPondWater(actor.Position) || (!IsRattle && !IsInstrument && !IsBeachBall && !chao.EnjoysToyCars) || chao.Fun>=100) return false;
         player=actor; playChao=chao; socialActorId=null;playing=phraseOffset=0; held=inFlight=false;
@@ -331,7 +336,7 @@ public partial class ToyCar : CharacterBody3D
         return true;
     }
 
-    public bool PlayPose(CharacterBody3D actor,Node3D art)
+    public virtual bool PlayPose(CharacterBody3D actor,Node3D art)
     {
         if (player!=actor) return false;
         ImportedChao.StandForAction(art);
@@ -410,7 +415,7 @@ public partial class ToyCar : CharacterBody3D
         return BeginPlay(actor,chao) && PlayPose(actor,art);
     }
 
-    public bool Available(CharacterBody3D actor,PetState chao) =>
+    public virtual bool Available(CharacterBody3D actor,PetState chao) =>
         !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || chao.EnjoysToyCars) && chao.Fun<(IsFavorite(chao) ? 92 : 72) &&
         cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(chao) ? 12 : 7);
 }

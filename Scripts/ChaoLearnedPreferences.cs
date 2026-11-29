@@ -10,14 +10,14 @@ public enum LearnedItemGroup { Toy, Fruit }
 // Exact canonical type IDs, never instance names or localized display strings.
 public static class LearnedPreferenceIds
 {
-    public static IReadOnlyList<string> Toys { get; }=Array.AsReadOnly(new[]{"toy-car","rattle","beach-ball","flute","drums","electric-guitar","synthesizer"});
+    public static IReadOnlyList<string> Toys { get; }=Array.AsReadOnly(new[]{"toy-car","rattle","beach-ball","flute","drums","electric-guitar","synthesizer","building-blocks"});
     public static IReadOnlyList<string> Fruits { get; }=Array.AsReadOnly(new[]{FruitKinds.Garden,FruitKinds.Heart,FruitKinds.Blue,FruitKinds.Yellow,FruitKinds.Red,FruitKinds.Green,FruitKinds.Moonblossom});
     public static bool Known(LearnedItemGroup group,string id)=>group==LearnedItemGroup.Toy ? Toys.Contains(id) : group==LearnedItemGroup.Fruit && Fruits.Contains(id);
     public static string Toy(bool rattle,bool flute,bool guitar,bool synth,bool ball,bool drums)=>
         drums ? "drums" : ball ? "beach-ball" : guitar ? "electric-guitar" : synth ? "synthesizer" : flute ? "flute" : rattle ? "rattle" : "toy-car";
     public static string? Fruit(string kind)=>Fruits.Contains(kind) ? kind : null;
     public static string? FixedToy(string name)=>name switch
-    {"Toy Car"=>"toy-car","Rattle"=>"rattle","Beach Ball"=>"beach-ball","Flute"=>"flute","Drums"=>"drums","Electric Guitar"=>"electric-guitar","Synthesizer"=>"synthesizer",_=>null};
+    {"Toy Car"=>"toy-car","Rattle"=>"rattle","Building Blocks"=>"building-blocks","Beach Ball"=>"beach-ball","Flute"=>"flute","Drums"=>"drums","Electric Guitar"=>"electric-guitar","Synthesizer"=>"synthesizer",_=>null};
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -54,7 +54,7 @@ public sealed class ChaoLearnedPreferences
         foreach(var group in Enum.GetValues<LearnedItemGroup>())
         {
             var entries=Entries(group);
-            if(entries==null || entries.Count>7)throw new ArgumentException("Invalid learned preference collection");
+            if(entries==null || entries.Count>(group==LearnedItemGroup.Toy ? LearnedPreferenceIds.Toys.Count : LearnedPreferenceIds.Fruits.Count))throw new ArgumentException("Invalid learned preference collection");
             foreach(var (id,entry) in entries)
             {if(!LearnedPreferenceIds.Known(group,id) || entry==null)throw new ArgumentException("Unknown learned item type");entry.Validate();}
         }

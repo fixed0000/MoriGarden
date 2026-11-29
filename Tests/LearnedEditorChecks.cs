@@ -14,7 +14,7 @@ internal static class LearnedEditorChecks
         try
         {
             var neutral=new PetState{PersonalitySchemaVersion=1,Personality=new()};neutral.EnsureStatisticsTree();string neutralJson=JsonSerializer.Serialize(neutral);var neutralSnapshot=JsonSerializer.SerializeToNode(ChaoLearnedEditor.Capture(neutral))!;
-            check(neutralSnapshot["rows"]!.AsArray().Count==17 && neutralSnapshot["rows"]!.AsArray().All(r=>r!["effectiveBias"]!.GetValue<float>()==0) && JsonSerializer.Serialize(neutral)==neutralJson,"Learned editor initial 17 neutral values; reading creates no records");
+            check(neutralSnapshot["rows"]!.AsArray().Count==ChaoLearnedEditor.Keys.Count() && neutralSnapshot["rows"]!.AsArray().All(r=>r!["effectiveBias"]!.GetValue<float>()==0) && JsonSerializer.Serialize(neutral)==neutralJson,"Learned editor initial neutral values for every type; reading creates no records");
             var main=new PetState{Name="Mori",PersonalitySchemaVersion=1,Personality=new()};main.GardenEggs.Clear();
             var white=new PetState{Name="White Chao",PersonalitySchemaVersion=1,Personality=new()};
             main.GardenEggs.Add(new(){Id="white",Hatched=true,Color="White",Chao=white});main.EnsureStatisticsTree();main.EnsurePersonalityTree();
@@ -89,7 +89,7 @@ internal static class LearnedEditorChecks
                 check(rejected && File.ReadAllText(futureFile)==original,"Learned editor future schema preserves original file: "+key);
             }
             var captured=JsonSerializer.SerializeToNode(ChaoLearnedEditor.Capture(p))!;before=JsonSerializer.Serialize(p);ChaoLearnedEditor.Revision(p);ChaoLearnedEditor.Capture(p);
-            check(captured["rows"]!.AsArray().Count==17 && JsonSerializer.Serialize(p)==before,"Learned editor snapshot read-only and bounded to 17 types");
+            check(captured["rows"]!.AsArray().Count==ChaoLearnedEditor.Keys.Count() && JsonSerializer.Serialize(p)==before,"Learned editor snapshot read-only and bounded to the supported types");
             check(ChaoLearnedPreferences.HalfLife==12000 && ChaoActivityHabits.HalfLife==24000 && ChaoLearnedPreferences.CreditInterval==45 && ChaoActivityHabits.CreditInterval==120 && ChaoLearnedPreferences.ReplayCapacity==128 && ChaoActivityHabits.ReplayCapacity==128,"Learned editor leaves learning constants unchanged");
         }
         finally{Directory.Delete(dir,true);}

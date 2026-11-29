@@ -88,7 +88,7 @@ internal sealed class ChaoInterests
                 Vector3 target=toy?.Position ?? (tree ? fruit!.Position : fruit!.FruitPosition);
                 Vector3 offset=target-actor.Position;
                 offset.Y=0;
-                float reach=tree ? 1.48f : toy?.IsInstrument==true ? .28f : .51f;
+                float reach=tree ? 1.48f : toy?.ApproachReach ?? .51f;
                 if (stage==Stage.Approach)
                 {
                     if (offset.Length()>reach || motion.Airborne)
