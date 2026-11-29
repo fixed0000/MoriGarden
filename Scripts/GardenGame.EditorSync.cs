@@ -7,6 +7,9 @@ namespace Mori;
 public partial class GardenGame
 {
     // Applies pending Chao Editor edits to the live garden roster every .45 s when nothing protected is running.
+    private bool duplicateWarned;
+    // A second game on the same profile would overwrite the first one's saves.
+    private bool DuplicateGame=>editor?.Duplicate==true;
     private void PollChaoEditor(float dt)
     {
         editorClock+=dt;
@@ -54,7 +57,12 @@ public partial class GardenGame
                     UpdateUi();
                 }
             }
-            catch (System.IO.IOException ex) { GD.PushWarning(ex.Message); }
+            catch (System.Exception ex) when (ex is System.IO.IOException or System.UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+            if (editor.Duplicate && !duplicateWarned)
+            {
+                duplicateWarned=true;
+                Notify("Another Mori window is already running this garden. This window will not save. Close it.",30);
+            }
         }
     }
 }

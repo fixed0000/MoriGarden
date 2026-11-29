@@ -110,7 +110,7 @@ public partial class GardenGame
 
     private void Save()
     {
-        if(!saveLoaded)return;
+        if(!saveLoaded || DuplicateGame)return;
         try { CaptureGardenState(); SaveStore.Save(savePath, pet); saveTimer = 0; }
         catch (Exception ex) { GD.PushWarning(ex.Message); Notify("Could not save the game. Check access to the save folder.", 10); }
     }

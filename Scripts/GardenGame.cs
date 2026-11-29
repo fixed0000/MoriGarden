@@ -169,6 +169,7 @@ public partial class GardenGame : Node3D
         "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
+        "--mountain-check",
         "--memory-diagnostics-check",
         "--learned-editor-check",
         "--personality-editor-check",

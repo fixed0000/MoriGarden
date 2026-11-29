@@ -1,6 +1,7 @@
 """Real Tk widgets against generated temporary IPC snapshots, never personal saves."""
 import importlib.util
 import json
+import time
 import os
 from pathlib import Path
 import tempfile
@@ -42,6 +43,9 @@ class PersonalityEditorTests(unittest.TestCase):
         self.temp.cleanup()
 
     def write(self):
+        # A live game beats every publication; this test process stands in for it.
+        self.snapshot.setdefault("pid", os.getpid())
+        self.snapshot["heartbeat"] = time.time() * 1000
         (self.directory/"chao-editor-state.json").write_text(json.dumps(self.snapshot), encoding="utf-8")
 
     def request(self):

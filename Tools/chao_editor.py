@@ -12,6 +12,45 @@ from chao_learned_editor import LearnedEditorMixin
 from chao_memory_view import MemoryEditorMixin
 
 
+LIVE_MS = 2500        # heartbeat newer than this: Connected
+STALE_MS = 8000       # older than this (or the game process is gone): Disconnected
+
+
+def process_alive(pid):
+    """True while the game process that wrote the snapshot is still running."""
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    import ctypes
+    kernel = ctypes.windll.kernel32
+    handle = kernel.OpenProcess(0x00100000 | 0x1000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    try:
+        return kernel.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT: still running
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def connection_state(snapshot, now_ms=None):
+    """A snapshot only proves a connection while its game is alive and keeps beating."""
+    if not snapshot or snapshot.get("heartbeat") is None or snapshot.get("pid") is None:
+        return "Disconnected"
+    if not process_alive(snapshot["pid"]):
+        return "Disconnected"
+    age = (time.time() * 1000 if now_ms is None else now_ms) - float(snapshot["heartbeat"])
+    if age <= LIVE_MS:
+        return "Connected"
+    return "Connecting" if age <= STALE_MS else "Disconnected"
+
+
 class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def __init__(self, window):
         self.window = window
@@ -30,6 +69,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.personality_drafts = {}
         self.pending = None
         self.status = tk.StringVar(value="Start Mori, then click Read from game.")
+        self.connection = tk.StringVar(value="Connecting…")
+        self.connection_state = "Connecting"
+        self.started_ms = time.time() * 1000
         window.title("Mori — Chao Editor · " + profile)
         window.geometry("960x690")
         window.minsize(710, 540)
@@ -38,6 +80,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         toolbar.pack(fill="x")
         ttk.Button(toolbar, text="Read from game", command=self.reload).pack(side="left")
         ttk.Button(toolbar, text="Apply changes", command=self.apply).pack(side="left", padx=8)
+        self.connection_label = ttk.Label(toolbar, textvariable=self.connection, padding=(12, 0))
+        self.connection_label.pack(side="left")
         self.subject = tk.StringVar(value="Current Chao")
         ttk.Label(toolbar, textvariable=self.subject).pack(side="right")
         content = ttk.Frame(window, padding=(12, 0, 12, 0))
@@ -73,6 +117,26 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if snapshot.get("profileDirectory") and Path(snapshot["profileDirectory"]).resolve() != self.directory.resolve():
             raise ValueError("This snapshot belongs to a different garden profile.")
         return snapshot
+
+    def update_connection(self, snapshot):
+        state = connection_state(snapshot)
+        if state == "Disconnected" and snapshot is None and time.time() * 1000 - self.started_ms < STALE_MS:
+            state = "Connecting"
+        self.connection_state = state
+        text = {"Connected": "● Connected to Mori", "Connecting": "◌ Connecting…",
+                "Disconnected": "○ Disconnected — start Mori with this garden"}[state]
+        self.connection.set(text)
+        return state
+
+    def require_connection(self):
+        try:
+            state = self.update_connection(self.read())
+        except (OSError, ValueError):
+            state = self.update_connection(None)
+        if state != "Connected":
+            self.status.set("Mori is not connected. Start the game with this garden and wait for “Connected”.")
+            return False
+        return True
 
     def update_roster(self, snapshot):
         roster = {chao["id"]: chao["parameters"] for chao in snapshot.get("chao", [])}
@@ -122,6 +186,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def refresh_roster(self):
         try:
             snapshot = self.read()
+            if self.update_connection(snapshot) == "Disconnected":
+                raise ValueError("No running game on this garden profile.")
             previous = self.selected
             self.update_roster(snapshot)
             button = getattr(self, "create_button", None)
@@ -142,6 +208,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 else:
                     self.status.set("Game restarted. Unsaved personality draft retained; Read from game to continue.")
         except (OSError, ValueError):
+            if self.connection_state != "Disconnected":
+                self.update_connection(None)
             self.memory_unavailable()
         self.window.after(1000, self.refresh_roster)
 
@@ -297,6 +365,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
 
     def create_chao(self, kind):
         if self.pending is not None:
+            return
+        if not self.require_connection():
             return
         slot = self.selected_empty_slot()
         if slot is None or not self.slot_can_create or kind not in ("chao", "egg"):
@@ -735,6 +805,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.status.set("Select a Chao before editing.")
             return
         if self.snapshot is None or self.pending is not None:
+            return
+        if not self.require_connection():
             return
         if self.snapshot["target"] != getattr(self, "selected", self.snapshot["target"]):
             self.status.set("Selected Chao changed. Read its values before applying.")

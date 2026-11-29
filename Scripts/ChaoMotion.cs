@@ -23,6 +23,12 @@ internal sealed class ChaoMotion
     private static readonly Vector3 Island=new(-13.2f,0,-10.8f);
     public bool Recovering => recovery>0;
     public bool OnCliffRoute => cliffLeg>=0;
+    // Read-only route diagnostics and a test hook choosing the next trip type.
+    internal int CliffLeg => cliffLeg;
+    internal static bool TraceClimb;
+    internal string ClimbDebug { get; private set; }="";
+    internal bool BalconyTrip => balconyTrip;
+    internal void ChooseNextTrip(bool balcony) => nextBalcony=balcony;
     public bool LeavingPond => shoreExit;
     internal bool GardenPond { get; set; }=true;
     public bool Sprinting { get; private set; }
@@ -44,6 +50,14 @@ internal sealed class ChaoMotion
     }
 
     public void StopCliffRoute() { cliffLeg=-1; balconyJump=rampApproach=false; }
+    // Climb route watchdog: the last reason a climb was abandoned (diagnostics only).
+    internal const float RouteGiveUp=8;
+    internal string RouteFailure { get; private set; }="";
+    private float routeStall;
+    private Vector3 routeAnchor;
+    // Pressed against the edge right next to the target (e.g. the ramp end meeting the balcony):
+    // after a second without movement the point is reached, the Chao does not wait for a timeout.
+    private bool NearlyThere(float flatDistance) => routeStall>1 && flatDistance<.45f;
 
     public void ClearBlocked() => BlockedTime=0;
 
@@ -81,9 +95,13 @@ internal sealed class ChaoMotion
         {
             cliffLeg=0; balconyTrip=nextBalcony; nextBalcony=!nextBalcony;
             cliffTime=balconyTrip ? 80 : 34;
+            routeStall=0; routeAnchor=at; RouteFailure="";
         }
         if (cliffLeg<0) return null;
         cliffTime-=dt;
+        // Route progress: standing still (not a jump in flight) for long means the way is blocked.
+        if (airborne || at.DistanceTo(routeAnchor)>.25f) { routeAnchor=at; routeStall=0; } else routeStall+=dt;
+        if (routeStall>RouteGiveUp) { RouteFailure="no progress on the climb"; StopCliffRoute(); return null; }
         if (balconyTrip) return BalconyTarget(at);
         rampApproach=false;
         Vector3 target=cliffLeg switch
@@ -94,7 +112,9 @@ internal sealed class ChaoMotion
         };
         climbGoalY=target.Y;
         var delta=target-at; delta.Y=0;
-        if (delta.Length()<.46f) cliffLeg++;
+        // A ledge counts only when the Chao is up on it, never while standing at its foot.
+        bool high=cliffLeg is 0 or 5 || at.Y>=target.Y-.16f;
+        if (!airborne && high && (delta.Length()<.46f || NearlyThere(delta.Length()))) { cliffLeg++; routeStall=0; }
         if (cliffTime<=0 || cliffLeg>5) { cliffLeg=-1; return null; }
         return target;
     }
@@ -119,9 +139,10 @@ internal sealed class ChaoMotion
         climbGoalY=target.Y;
         float arrivalDistance=cliffLeg==rail-2 ? .13f : .39f;
         float arrivalHeight=cliffLeg==rail-2 ? .055f : .16f;
-        if (!airborne && offset.Length()<arrivalDistance && (cliffLeg==0 || at.Y>=target.Y-arrivalHeight))
+        bool heightReached=cliffLeg==0 || at.Y>=target.Y-arrivalHeight;
+        if (!airborne && heightReached && (offset.Length()<arrivalDistance || NearlyThere(offset.Length())))
         {
-            cliffLeg++;
+            cliffLeg++; routeStall=0;
             if (cliffLeg==rail+1) balconyJump=true;
         }
         if (cliffTime>0 && cliffLeg<=rail+1 && (cliffLeg<=rail || offset.Length()>.39f)) return target;
@@ -328,9 +349,12 @@ internal sealed class ChaoMotion
             Launch(body,Vector3.Back,pet.FlyAbility>=100,2.2f);
             lockedHeading=.35f;
         }
-        if (!airborne && supported && !rampApproach && (jumpFromWater || (balconyTrip && cliffLeg>0 && jumpSpeed>7)) &&
+        if (TraceClimb && cliffLeg>=0) ClimbDebug=$"sup {supported} trip {(balconyTrip ? 'B' : 'L')} leg {cliffLeg} goalY {climbGoalY:0.00} y {body.Position.Y:0.00} dist {distance:0.00} jump {jumpSpeed:0.0} ramp {rampApproach} air {airborne}";
+        // Strong Chao (Power, jumpSpeed>7) jump up to the next ledge on every route. The first rock
+        // stands in the pond, so it is reached by a leap from the shore, not by swimming to it.
+        if (!airborne && supported && !rampApproach && (jumpFromWater || (cliffLeg>0 && jumpSpeed>7)) &&
             climbGoalY-body.Position.Y>.40f && distance>.18f &&
-            distance<(climbGoalY>7 ? 3.9f : 2.85f))
+            distance<(climbGoalY>7 || (cliffLeg==1 && !water) ? 3.9f : 2.85f))
         {
             airborne=climbing=true; flying=false; peak=body.Position.Y;
             airborneJump=true; rebounded=landingTumble=false;
@@ -408,7 +432,8 @@ internal sealed class ChaoMotion
         {
             if (vertical<0 && impact.GetNormal().Y>.52f)
             {
-                bool hard=!flying && peak-body.Position.Y>1.12f;
+                // A deliberate jump up onto a ledge overshoots by design; only real falls are hard landings.
+                bool hard=!flying && !climbing && peak-body.Position.Y>1.12f;
                 if (airborneJump && !rebounded)
                 {
                     rebounded=true; landingTumble=hard;

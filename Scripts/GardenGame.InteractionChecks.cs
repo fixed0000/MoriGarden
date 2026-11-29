@@ -65,11 +65,14 @@ public partial class GardenGame
         }
         if(!ready || footRange<.05f) throw new Exception("Gift greeting is too slow or turns without stepping");
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=0 });
+        // SA2-matched crawl (5.3B) keeps the feet tucked back at a constant angle: no kicking.
+        float tucked=float.NaN;
         for(int i=0;i<25;i++)
         {
-            ImportedChao.MovePose(friendArt,i*.15f,true,false,false,false,false,false);
+            friend.Position+=Vector3.Back*.01f;ImportedChao.MovePose(friendArt,i*.15f,true,false,false,false,false,false);
             var foot=(Node3D)friendArt.FindChild("FootL",true,false);
-            if(Mathf.Abs(foot.Rotation.X)>.001f) throw new Exception("Crawling feet still kick up and down");
+            if(float.IsNaN(tucked))tucked=foot.Rotation.X;
+            if(Mathf.Abs(foot.Rotation.X-tucked)>.001f) throw new Exception("Crawling feet still kick up and down");
         }
         ImportedChao.StandForAction(friendArt); ImportedChao.ApplyDevelopment(friendArt,pet);
         ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);

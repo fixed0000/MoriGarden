@@ -24,7 +24,34 @@ internal sealed class ChaoEditorBridge
             && p.Name!=nameof(PetState.Statistics) && p.Name!=nameof(PetState.StatSchemaVersion) && p.Name!=nameof(PetState.StatReincarnations)
             && p.Name!=nameof(PetState.PersonalitySchemaVersion) && !ChaoStatistics.Names.Contains(p.Name)).ToArray();
 
-    public ChaoEditorBridge(string directory) => this.directory=directory;
+    public ChaoEditorBridge(string directory){this.directory=directory;Duplicate=AnotherLiveOwner();ownershipChecked=true;}
+
+    // Liveness: every publication carries this process id and a wall-clock heartbeat, so the
+    // editor can tell a running game from a snapshot left behind by a closed one.
+    internal const long LiveMilliseconds=5000;
+    private readonly int processId=Environment.ProcessId;
+    private bool ownershipChecked;
+    internal static long NowMilliseconds=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    // Another running Mori already serves this profile: stay silent, never answer requests.
+    internal bool Duplicate { get; private set; }
+    internal string DuplicateOwner { get; private set; }="";
+    private bool AnotherLiveOwner()
+    {
+        string path=Path.Combine(directory,"chao-editor-state.json");
+        if(!File.Exists(path))return false;
+        try
+        {
+            using var document=JsonDocument.Parse(File.ReadAllText(path));var root=document.RootElement;
+            if(!root.TryGetProperty("session",out var other) || other.GetString()==session)return false;
+            if(!root.TryGetProperty("pid",out var pid) || !root.TryGetProperty("heartbeat",out var beat))return false;
+            int owner=pid.GetInt32();
+            if(owner==processId || NowMilliseconds-beat.GetInt64()>LiveMilliseconds)return false;
+            try{using var process=System.Diagnostics.Process.GetProcessById(owner);if(process.HasExited)return false;}
+            catch(ArgumentException){return false;}
+            DuplicateOwner=$"process {owner}";return true;
+        }
+        catch(Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException or FormatException){return false;}
+    }
 
     public string EditedTarget { get; private set; } = "main";
     public string? CreatedId {get;private set;}
@@ -37,6 +64,8 @@ internal sealed class ChaoEditorBridge
     }
     public PetState? Poll(Dictionary<string,PetState> roster,bool canEdit,GardenRhythmContext? worldRhythm=null,IReadOnlyDictionary<string,ChaoExpressionDiagnostic>? expressions=null,IReadOnlyDictionary<string,CasualSocialDiagnostic>? casual=null,IReadOnlyDictionary<string,object>? navigation=null,IReadOnlyDictionary<string,CompanionWalkDiagnostic>? walks=null,bool canCreate=true)
     {
+        if(!ownershipChecked){ownershipChecked=true;Duplicate=AnotherLiveOwner();}
+        if(Duplicate)return null;
         foreach(var pet in roster.Values){pet.EnsureStatistics();pet.EnsurePersonality();}
         Directory.CreateDirectory(directory);
         string command=Path.Combine(directory,"chao-editor-request.json");
@@ -175,7 +204,7 @@ internal sealed class ChaoEditorBridge
             }).ToArray() }).ToArray();
         string path=Path.Combine(directory,"chao-editor-state.json");
         var slots=GardenChaoSlots.Capture(ownerState);
-        string snapshotJson=JsonSerializer.Serialize(new { session,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),chao });
+        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),chao });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.

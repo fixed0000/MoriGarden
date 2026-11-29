@@ -61,6 +61,7 @@ public partial class GardenEgg : CharacterBody3D
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
     private float cliffDelay=38;
+    internal void AllowCliffNow() => cliffDelay=0; // test hook
     private float napRemaining;
     private readonly ChaoRising rising=new();
     private readonly ChaoTouch touch=new();

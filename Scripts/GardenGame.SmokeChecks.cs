@@ -829,21 +829,24 @@ public partial class GardenGame
     private void CheckCrawlingTurnsAndNewItems()
     {
         friend.Position=new(20,0,18); friend.Rotation=Vector3.Zero;
+        // Since 5.3B the step phase follows the distance actually travelled, so the pose checks move the Chao.
+        void Travel(float metres,int frames){for(int i=0;i<frames;i++){friend.Position+=Vector3.Back*(metres/frames);ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);}}
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=49 });
-        ImportedChao.MovePose(friendArt,.5f,true,false,false,false,false,false);
+        Travel(.08f,40);
         var paw=(Node3D)friendArt.FindChild("PaddleL",true,false);
         float firstPaw=paw.Rotation.X;
-        if (friendArt.Basis.Y.Normalized().Y>.2f) throw new Exception("A Chao below Run Lv. 5 does not crawl on its belly");
-        ImportedChao.MovePose(friendArt,2.4f,true,false,false,false,false,false);
+        // SA2-matched crawl (5.3B): on hands and knees, body pitched well forward (62°), low to the ground.
+        if (friendArt.Basis.Y.Normalized().Y>.6f || friendArt.Position.Y>.05f) throw new Exception("A Chao below Run Lv. 5 does not crawl on all fours");
+        Travel(.17f,10);
         if (Mathf.Abs(paw.Rotation.X-firstPaw)<.1f) throw new Exception("Crawling does not alternate the paws");
         var greeting=new ChaoGreeting(); greeting.Begin(friendArt);
         for(int i=0;i<120;i++) greeting.Step(friend,friendArt,friend.Position+Vector3.Right,1f/60);
         if (friendArt.Basis.Y.Normalized().Y<.99f || Mathf.Abs(Mathf.AngleDifference(friend.Rotation.Y,Mathf.Pi/2))>.07f)
             throw new Exception("A crawling Chao did not rise and turn before receiving an item");
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=50 });
-        ImportedChao.MovePose(friendArt,.5f,true,false,false,false,false,false);
+        Travel(.03f,3);
         float sway=paw.Rotation.Y;
-        ImportedChao.MovePose(friendArt,3.8f,true,false,false,false,false,false);
+        Travel(.045f,3);
         if (friendArt.Basis.Y.Normalized().Y<.99f || Mathf.Abs(paw.Rotation.Y-sway)<.08f)
             throw new Exception("Walking Chao do not stand or sway their paws sideways");
         var turn=new ChaoMotion(); friend.Rotation=Vector3.Zero;
@@ -863,7 +866,9 @@ public partial class GardenGame
             if (i>20 && FlatDistance(before,friend.Position)<.002f) stalled++;
             if (Mathf.Abs(friend.Position.Y)>.04f) throw new Exception("The South Terrace lawn is not level");
         }
-        if (stalled>3 || friend.Position.Z<30) throw new Exception($"Chao repeatedly stalls near South Terrace: {stalled} frames, {friend.Position}");
+        // Expected stroll length follows ChaoWalkingPace (early walkers blend from the crawl pace since d49890f).
+        var strollPet=new PetState { Run=80 };float expected=12*ChaoWalkingPace.Evaluate(strollPet.Run,strollPet.RunAbility,false);
+        if (stalled>3 || friend.Position.Z-18<expected*.85f) throw new Exception($"Chao repeatedly stalls near South Terrace: {stalled} frames, {friend.Position}, expected {expected:0.0} m");
         foreach(string name in new[]{"ToyCar","Rattle","Flute","Drums"})
         {
             var item=world.GetNode<ToyCar>(name); item.CancelPlay(friend); item.Position=new(26,.05f,16); item.Rotation=Vector3.Zero;
@@ -1809,6 +1814,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--social-reactions-check")){RunSocialReactionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}
