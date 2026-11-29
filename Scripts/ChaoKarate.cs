@@ -38,9 +38,18 @@ public sealed class KarateFighter
     public float OutsideHeight {get;internal set;}
     public float FallVelocity {get;internal set;}
     public bool RingFalling {get;internal set;}
+    // Presentation of the defensive results: the action before this one, the sidestep the rules
+    // actually moved, and the force of the last guarded or landed blow.
+    public KarateAction Previous {get;internal set;}
+    public Vector2 DodgeDirection {get;internal set;}
+    public float BlockAge {get;internal set;}=100;
+    public float BlockForce {get;internal set;}
+    public float HitForce {get;internal set;}
+    public bool GuardUp=>Action==KarateAction.Guard && ActionTime>=ChaoKarate.GuardRaise && ActionTime<=Duration-ChaoKarate.GuardLower;
+    public bool Evading=>Action==KarateAction.Dodge && ActionTime>=ChaoKarate.DodgeStart && ActionTime<.55f;
     public Vector2 Knockback=>Push;
     internal bool Struck,NeedsMeditation;
-    internal int AttackSerial,ObservedAttack,PreviousMove=-1,MoveRepeats;
+    internal int AttackSerial,ObservedAttack,PreviousMove=-1,MoveRepeats,DodgeTurns;
     internal Vector2 Push;
     internal Random Random;
     public KarateFighter(string id,string color,PetState pet,Vector2 at,int seed)
@@ -49,6 +58,9 @@ public sealed class KarateFighter
 public sealed class ChaoKarate
 {
     public const float HalfExtent=1.2f,ContactRange=.355f;
+    // Paws need GuardRaise to come up and GuardLower to go down; a sidestep is under way after
+    // DodgeStart and covers DodgeShift within DodgeTravel seconds.
+    public const float GuardRaise=.12f,GuardLower=.06f,DodgeStart=.06f,DodgeShift=.12f,DodgeTravel=.30f;
     public KarateFighter A {get;}
     public KarateFighter B {get;}
     public float Time {get;private set;}
@@ -83,7 +95,13 @@ public sealed class ChaoKarate
     }
     private static void Begin(KarateFighter f,KarateAction action,float duration)
     {
-        f.Action=action;f.ActionTime=0;f.Duration=duration;f.Struck=false;
+        f.Previous=f.Action;f.Action=action;f.ActionTime=0;f.Duration=duration;f.Struck=false;
+        if(action==KarateAction.Dodge)
+        {
+            // Sidestep across the attack line, towards the middle of the mat near an edge.
+            var side=new Vector2(-f.Facing.Y,f.Facing.X);float inward=-Vector2.Dot(side,f.Position);
+            f.DodgeDirection=Math.Abs(inward)>.15f ? side*Math.Sign(inward) : side*(f.DodgeTurns++%2==0 ? 1 : -1);
+        }
         if(action==KarateAction.Attack){f.AttackSerial++;int moves=f.Pet.PowerAbility>=650 ? 5 : f.Pet.PowerAbility>=300 ? 4 : 3;f.AttackKind=f.Random.Next(moves);if(f.AttackKind==f.PreviousMove && f.MoveRepeats>=2)f.AttackKind=(f.AttackKind+1)%moves;f.MoveRepeats=f.AttackKind==f.PreviousMove ? f.MoveRepeats+1 : 1;f.PreviousMove=f.AttackKind;}
         if(action==KarateAction.Meditate)f.Meditations++;
     }
@@ -120,7 +138,7 @@ public sealed class ChaoKarate
     }
     private static void Act(KarateFighter f,KarateFighter other,float dt)
     {
-        f.StrikeAge+=dt;f.CheerReaction=Math.Max(0,f.CheerReaction-dt);f.ActionTime+=dt;f.Position+=f.Push*dt;f.Push*=MathF.Exp(-5*dt);
+        f.StrikeAge+=dt;f.BlockAge+=dt;f.CheerReaction=Math.Max(0,f.CheerReaction-dt);f.ActionTime+=dt;f.Position+=f.Push*dt;f.Push*=MathF.Exp(-5*dt);
         f.Zeal=Math.Max(0,f.Zeal-ZealDrain(f.Pet)*dt);if(f.Zeal<=0)f.NeedsMeditation=true;
         Vector2 toward=other.Position-f.Position;float distance=toward.Length();toward=distance>.001f ? toward/distance : f.Facing;
         if(f.Action is not (KarateAction.Knockdown or KarateAction.Rise or KarateAction.Hit) && (f.Action!=KarateAction.Attack || f.Swing<.25f))f.Facing=Vector2.Normalize(Vector2.Lerp(f.Facing,toward,Math.Clamp(dt*8,0,1)));
@@ -129,7 +147,7 @@ public sealed class ChaoKarate
         {
             if(f.Action!=KarateAction.Meditate)Begin(f,KarateAction.Meditate,100);
             f.Zeal=Math.Min(KarateFighter.MaxZeal,f.Zeal+dt*(6+f.Pet.LuckAbility/990f*10));
-            if(f.Zeal<28)return;f.NeedsMeditation=false;Begin(f,KarateAction.Wait,.25f);
+            if(f.Zeal<28)return;f.NeedsMeditation=false;Begin(f,KarateAction.Wait,.45f);
         }
         if(other.Action==KarateAction.Attack && other.AttackSerial!=f.ObservedAttack && other.Swing<.3f)
         {
@@ -154,19 +172,24 @@ public sealed class ChaoKarate
         float speed=(.42f+f.Pet.RunAbility*.0006f)*(.9f+.1f*f.Pet.Energy/100);
         if(f.Action==KarateAction.Approach && distance>.265f)f.Position+=toward*Math.Min(distance-.265f,speed*dt);
         else if(f.Action==KarateAction.Retreat)f.Position+=(-toward*.28f-f.Position*.3f)*speed*dt;
-        else if(f.Action==KarateAction.Dodge && f.ActionTime<.25f)f.Position+=new Vector2(-toward.Y,toward.X)*speed*dt*.24f;
+        else if(f.Action==KarateAction.Dodge && f.ActionTime-dt<DodgeTravel)
+        {
+            static float Ease(float t){t=Math.Clamp(t/DodgeTravel,0,1);return t*t*(3-2*t);}
+            f.Position+=f.DodgeDirection*DodgeShift*(Ease(f.ActionTime)-Ease(f.ActionTime-dt));
+        }
         else if(f.Action==KarateAction.Attack && f.Swing<.25f && distance>.255f)f.Position+=toward*Math.Min(distance-.255f,dt*.22f);
     }
     private static void Miss(KarateFighter f){f.StrikeMissed=true;f.Misses++;f.Zeal=Math.Max(0,f.Zeal-MissCost(f.Pet));}
     private static void Strike(KarateFighter attacker,KarateFighter defender)
     {
-        if(attacker.Action!=KarateAction.Attack || attacker.Struck || attacker.Swing<KarateContact.ImpactSwing)return;
+        if(attacker.Action!=KarateAction.Attack || attacker.Struck || attacker.Swing<KarateContact.ImpactAt(attacker.AttackKind))return;
         attacker.Struck=true;attacker.StrikeMissed=false;attacker.StrikeOrigin=attacker.Position;attacker.StrikeFacing=attacker.Facing;attacker.StrikeKind=attacker.AttackKind;attacker.StrikeAge=0;var delta=defender.Position-attacker.Position;float distance=delta.Length();
+        // A sidestep under way is what made the blow miss, even when it already left the strike line.
+        if(defender.Evading){defender.Dodges++;Miss(attacker);return;}
         if(!KarateContact.Touches(attacker,defender) || defender.Action is KarateAction.Knockdown or KarateAction.Rise){Miss(attacker);return;}
-        if(defender.Action==KarateAction.Dodge && defender.ActionTime<.55f){defender.Dodges++;Miss(attacker);return;}
         float move=attacker.AttackKind>=3 ? 1.14f : 1;
         float damage=(4+attacker.Pet.PowerAbility*.022f)*move*(.92f+.08f*attacker.Pet.Energy/100)/Defence(defender.Pet);
-        damage*=.98f+(float)attacker.Random.NextDouble()*.04f;bool guard=defender.Action==KarateAction.Guard;if(guard){damage*=.4f;defender.Blocks++;}
+        damage*=.98f+(float)attacker.Random.NextDouble()*.04f;bool guard=defender.GuardUp;if(guard){damage*=.4f;defender.Blocks++;defender.BlockAge=0;defender.BlockForce=damage;}else defender.HitForce=damage;
         if(defender.Action==KarateAction.Meditate)damage*=1.12f;
         defender.Health=Math.Max(0,defender.Health-damage);attacker.Hits++;attacker.Impact++;attacker.ImpactPoint=KarateContact.SurfacePoint(attacker.Position,attacker.Facing,attacker.AttackKind,defender.Position);
         attacker.Zeal=Math.Min(KarateFighter.MaxZeal,attacker.Zeal+4+attacker.Pet.LuckAbility/990f*2);defender.Zeal=Math.Max(0,defender.Zeal-(guard ? 2 : 7));

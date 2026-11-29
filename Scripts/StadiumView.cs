@@ -16,6 +16,7 @@ internal sealed class StadiumView
     private float endAge;
     internal float MaxHitGap {get;private set;}
     internal int ContactSamples {get;private set;}
+    internal float LastHitGap {get;private set;}=float.NaN;
     internal StadiumView(Node3D world){Root=new Node3D{Name="CompetitionView"};world.AddChild(Root);Root.TreeExiting+=ReleaseResources;}
     internal IReadOnlyList<CharacterBody3D> Bodies=>actors.Select(a=>a.Body).ToArray();
     private void Actor(string id,string color,PetState state)
@@ -89,13 +90,13 @@ internal sealed class StadiumView
             var target=Root.ToGlobal(StadiumArt.Ring+new Vector3(other.Position.X,.03f,other.Position.Y));
             if(fight.Finished && endAge>.3f && fight.Winner==f.Id)body.Rotation=new(0,Mathf.LerpAngle(Mathf.Atan2(f.Facing.X,f.Facing.Y),0,Mathf.SmoothStep(.3f,1,endAge)),0);
             body.Position+=Vector3.Up*f.OutsideHeight;
-            ImportedChao.KaratePose(art,f,target,fight.Finished,fight.Winner==f.Id,endAge);
-            if(f.Action is KarateAction.Knockdown or KarateAction.Rise || fight.Finished && fight.Winner!=f.Id && (!f.RingFalling || f.OutsideHeight<=-.35f))ImportedChao.SupportStadiumFloor(art);
+            float gap=ImportedChao.KaratePose(art,f,other,fight.Finished,fight.Winner,fight.Method,endAge);
             if(fight.Finished && fight.Winner==f.Id && endAge>.3f)ImportedChao.Attend(art,body.GlobalPosition+Vector3.Back*3+Vector3.Up*.3f,100);
             if(f.Impact!=impacts[i])
             {
-                var impactNode=art.FindChild(f.StrikeKind is 2 or 4 ? "FootR" : f.StrikeKind==0 ? "PaddleL" : "PaddleR",true,false) as Node3D;
-                if(impactNode!=null){var tip=f.StrikeKind is 2 or 4 ? impactNode.GlobalPosition : impactNode.ToGlobal(Vector3.Down*.0541f);var localContact=f.ImpactPoint;var contact=Root.ToGlobal(StadiumArt.Ring+new Vector3(localContact.X,.03f+(f.StrikeKind is 2 or 4 ? .13f : .20f),localContact.Y));float gap=tip.DistanceTo(contact);MaxHitGap=Mathf.Max(MaxHitGap,gap);ContactSamples++;if(gap>.22f)GD.Print($"SPORTS_CONTACT_GAP: {gap} kind={f.AttackKind} action={f.Action} age={f.ActionTime} ended={fight.Finished}");}
+                // Distance between the rendered striking tip (paw end or leading point of the foot)
+                // and the contact point the rules resolved, on the frame the blow lands.
+                if(float.IsFinite(gap)){MaxHitGap=Mathf.Max(MaxHitGap,gap);ContactSamples++;LastHitGap=gap;if(gap>.03f)GD.Print($"SPORTS_CONTACT_GAP: {gap} kind={f.StrikeKind} action={f.Action} age={f.ActionTime} ended={fight.Finished}");}
                 impacts[i]=f.Impact;ChaoSounds.Play(art,"ball");
                 var flash=new Node3D{Position=StadiumArt.Ring+new Vector3(f.ImpactPoint.X,.2f,f.ImpactPoint.Y)};Root.AddChild(flash);GardenEgg.ShellBurst(flash,new("fff1bb"),true);
                 var fade=flash.CreateTween();fade.TweenInterval(.9);fade.TweenCallback(Callable.From(flash.QueueFree));

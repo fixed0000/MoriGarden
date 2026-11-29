@@ -26,7 +26,7 @@ public partial class ChaoAnimationReview : Node3D
     private int checkTicks;
     private int captureTick,captureIndex;
     private string selected="race_run_normal";
-    private readonly string[] allIds={"race_ready","race_start","race_run_slow","race_run_normal","race_run_fast","race_cheer","race_exhausted","race_stumble","race_fall","race_prone","race_rise","race_water_enter","race_swim","race_water_exit","race_takeoff","race_fly","race_fly_failed","race_land","race_climb_prepare","race_climb","race_mount","race_finish","race_stop","race_win","race_lose","karate_intro","karate_ready","karate_idle","karate_approach","karate_punch","karate_strike_variant","karate_kick","karate_strong","karate_miss","karate_guard","karate_dodge","karate_hit_light","karate_hit_strong","karate_knockback","karate_unbalanced","karate_knockdown","karate_rise","karate_meditate","karate_meditate_exit","karate_ring_out","karate_win","karate_lose"};
+    private readonly string[] allIds={"race_ready","race_start","race_run_slow","race_run_normal","race_run_fast","race_cheer","race_exhausted","race_stumble","race_fall","race_prone","race_rise","race_water_enter","race_swim","race_water_exit","race_takeoff","race_fly","race_fly_failed","race_land","race_climb_prepare","race_climb","race_mount","race_finish","race_stop","race_win","race_lose","karate_intro","karate_ready","karate_idle","karate_approach","karate_punch","karate_jab","karate_strike_variant","karate_kick","karate_strong","karate_spin_kick","karate_miss","karate_guard","karate_guard_shock","karate_dodge","karate_hit","karate_hit_light","karate_hit_strong","karate_knockback","karate_unbalanced","karate_knockdown","karate_rise","karate_meditate","karate_meditate_exit","karate_ring_out","karate_win","karate_lose","karate_tired"};
     private Label Text(Control root,string value,Rect2 area,int size=16)
     {var label=new Label{Text=value,Position=area.Position,Size=area.Size,AutowrapMode=TextServer.AutowrapMode.WordSmart};root.AddChild(label);label.AddThemeFontSizeOverride("font_size",size);return label;}
     private Button Button(Control root,string value,Rect2 area,Action action)
@@ -67,7 +67,7 @@ public partial class ChaoAnimationReview : Node3D
     private void Select(string id)
     {
         selected=id;motions.Select(Array.IndexOf(ids,id));art.Visible=SportMotions.Find(id)!=null;time=0;clock.Text="";referenceIndex=-1;reference.Texture=null;var clip=SportMotions.Find(id);
-        status.Text=clip==null ? "UNVERIFIED — No authored reconstruction. This candidate is not played using an invented fallback." : $"{clip.Status} · {clip.Seconds:0.000} s · Original {clip.SourceStart:0.000}–{clip.SourceEnd:0.000} s\n{clip.Notes}";
+        status.Text=clip==null ? "UNVERIFIED — No authored reconstruction. This candidate is not played using an invented fallback." : clip.Status=="Authored" ? $"Authored for MoriGarden · {clip.Seconds:0.000} s · no reference footage\n{clip.Notes}" : $"{clip.Status} · {clip.Seconds:0.000} s · Original {clip.SourceStart:0.000}–{clip.SourceEnd:0.000} s\n{clip.Notes}";
         timeline.MaxValue=clip?.Seconds ?? 1;
         string path=ProjectSettings.GlobalizePath("res://artifacts/animation-reference/"+id);
         referenceFiles=Directory.Exists(path) ? Directory.GetFiles(path,"frame-*.jpg").OrderBy(f=>f).ToArray() : Array.Empty<string>();

@@ -78,11 +78,11 @@ internal static class StadiumMotionChecks
             var b=new KarateFighter("b","Blue",new(){Swim=990,Stamina=990},target,4){Action=KarateAction.Wait,Duration=1000};
             return new(a,b);
         }
-        var hit=Strike(new(.35f,0));hit.Step(3.04f);check(hit.A.Hits==0,"A windup cannot damage before the visible impact phase");hit.Step(.04f);
-        check(hit.A.Hits==1 && Vector2.Distance(hit.A.ImpactPoint,new(.35f,0))<.116f,"A hit records the same finite tip used by the visual animation");
+        var hit=Strike(new(.27f,0));hit.Step(3.04f);check(hit.A.Hits==0,"A windup cannot damage before the visible impact phase");hit.Step(.04f);
+        check(hit.A.Hits==1 && Math.Abs(Vector2.Distance(hit.A.ImpactPoint,new(.27f,0))-KarateContact.TargetRadius(0))<.002f,"A hit records the same finite tip used by the visual animation");
         var side=Strike(new(.30f,.25f));side.Step(3.1f);check(side.A.Hits==0 && side.A.Misses==1,"An opponent outside the limb's lateral reach is missed");
         check(Vector2.Distance(KarateContact.Tip(Vector2.Zero,Vector2.UnitX,0),Vector2.Zero)<.34f,"Miss animation reach is bounded independently of opponent distance");
-        var edge=Strike(new(1.18f,0));edge.A.Position=new(.83f,0);edge.Step(4);
+        var edge=Strike(new(1.10f,0));edge.A.Position=new(.83f,0);edge.Step(4);
         check(edge.Method=="Ring Out" && edge.B.RingFalling && edge.Winner=="a","A real knockback crosses the boundary and identifies the Ring Out victim");
         var before=edge.B.Position;float height=edge.B.OutsideHeight;edge.Step(.016f);
         check(Vector2.Distance(before,edge.B.Position)<.07f && edge.B.OutsideHeight<=height,"Ring Out continues its impact velocity without a presentation teleport");edge.Step(1);

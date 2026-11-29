@@ -12,62 +12,116 @@ public partial class ImportedChao
         foreach(string side in new[]{"L","R"})if(art.FindChild("Foot"+side,true,false) is Node3D foot){foot.Rotation=new(-.9f,0,side=="L" ? -.12f : .12f);foot.Position+=new Vector3(0,.025f,.07f);}
         InstrumentHands(art,at+actor.GlobalBasis.Z*.12f-actor.GlobalBasis.X*.085f+Vector3.Up*.12f,at+actor.GlobalBasis.Z*.12f+actor.GlobalBasis.X*.085f+Vector3.Up*.12f);
     }
-    internal static void KaratePose(Node3D art,KarateFighter fighter,Vector3 target,bool finished,bool won,float endAge=0)
+
+    private static SportMotion Clip(string id)=>SportMotions.Find(id)!;
+    private static readonly string[] StrikeClips={"karate_jab","karate_strike_variant","karate_kick","karate_strong","karate_spin_kick"};
+    private float karateLanded=-1;
+    // A landed blow holds its contact pose for HitStop seconds, then catches up with the rules
+    // by the end of the attack, so the limb is seen on the target and nothing pops.
+    internal const float HitStop=.12f;
+    private static float VisualSwing(KarateFighter f)
     {
-        if(art is ImportedChao sport)
+        if(!f.Struck || f.StrikeMissed)return f.Swing;
+        float contact=KarateContact.ImpactAt(f.AttackKind),hold=Mathf.Min(f.StrikeAge,HitStop)/Mathf.Max(.01f,f.Duration);
+        return f.Swing-hold*Mathf.Clamp((1-f.Swing)/(1-contact),0,1);
+    }
+    // Where a karate clip leaves a fighter this frame, before it is applied to the rig.
+    private static SportPose FightPose(KarateFighter f,Node3D actor,out SportFace face)
+    {
+        face=SportFace.Neutral;float t=f.ActionTime;
+        switch(f.Action)
         {
-            sport.sportMotionDriven=false;
-            bool impact=fighter.StrikeAge<.12f;int kind=impact ? fighter.StrikeKind : fighter.AttackKind;
-            if(!finished && fighter.Action is KarateAction.Wait or KarateAction.Recover or KarateAction.Approach)
+            case KarateAction.Attack:
             {
-                var clip=SportMotions.Find(fighter.Action==KarateAction.Approach ? "karate_approach" : "karate_idle")!;
-                ApplySportMotion(sport,clip,fighter.Action==KarateAction.Approach ? fighter.Travelled/1.0f : fighter.ActionTime);return;
+                var clip=Clip(StrikeClips[f.AttackKind]);var pose=clip.At(VisualSwing(f)*clip.Seconds);
+                face=f.Struck && f.StrikeMissed ? SportFace.Surprised : SportFace.Focused;
+                return pose;
             }
-            if(!finished && (fighter.Action==KarateAction.Attack || impact) && kind<2)
+            case KarateAction.Guard:
             {
-                var clip=SportMotions.Find("karate_punch")!;float phase=impact ? KarateContact.ImpactSwing : fighter.Swing;
-                ApplySportMotion(sport,clip,phase*clip.Seconds,kind==0);
-                float reach=Mathf.SmoothStep(.16f,KarateContact.ImpactSwing,phase)*(1-Mathf.SmoothStep(.55f,.85f,phase));
-                var poseActor=(Node3D)sport.GetParent();var origin=impact ? fighter.StrikeOrigin : fighter.Position;var facing=impact ? fighter.StrikeFacing : fighter.Facing;
-                var poseStage=(Node3D)poseActor.GetParent();var opponentAt=poseStage.ToLocal(target)-StadiumArt.Ring;
-                var tip=impact && !fighter.StrikeMissed ? fighter.ImpactPoint : KarateContact.SurfacePoint(origin,facing,kind,new(opponentAt.X,opponentAt.Z));var contact=poseStage.ToGlobal(StadiumArt.Ring+new Vector3(tip.X,.23f,tip.Y));
-                if(sport.FindChild(kind==0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)paw.GlobalPosition+=(contact-paw.ToGlobal(Vector3.Down*.0541f))*reach;
-                return;
+                face=SportFace.Focused;var guard=Clip("karate_guard").At(t);
+                if(f.BlockAge<.30f)guard=SportPose.Blend(guard,Clip("karate_guard_shock").At(f.BlockAge),Mathf.Clamp(f.BlockForce/4,.5f,1));
+                float lower=Mathf.SmoothStep(0,1,Mathf.Clamp((t-(f.Duration-.10f))/.10f,0,1));
+                return lower>0 ? SportPose.Blend(guard,Clip("karate_idle").At(0),lower) : guard;
             }
+            case KarateAction.Dodge:
+            {
+                // The clip leans to the actor's right (+X); mirror it when the rules step left.
+                var direction=new Vector3(f.DodgeDirection.X,0,f.DodgeDirection.Y);
+                var stage=actor.GetParent() as Node3D;if(stage!=null)direction=stage.GlobalBasis*direction;
+                var pose=Clip("karate_dodge").At(t);return direction.Dot(actor.GlobalBasis.X)<0 ? pose.Mirrored() : pose;
+            }
+            case KarateAction.Hit:
+            case KarateAction.Recover when f.Previous==KarateAction.Hit:
+            {
+                face=SportFace.Hurt;float at=f.Action==KarateAction.Hit ? t : .28f+t;
+                return SportPose.Blend(Clip("karate_idle").At(0),Clip("karate_hit").At(at),Mathf.Clamp(f.HitForce/9,.55f,1));
+            }
+            case KarateAction.Knockdown:face=t<.35f ? SportFace.Hurt : SportFace.Closed;return Clip("karate_knockdown").At(t);
+            case KarateAction.Rise:face=t<.4f ? SportFace.Tired : SportFace.Focused;return Clip("karate_rise").At(t);
+            case KarateAction.Meditate:face=SportFace.Closed;return Clip("karate_meditate").At(t);
+            case KarateAction.Wait when f.Previous==KarateAction.Meditate && t<Clip("karate_meditate_exit").Seconds:return Clip("karate_meditate_exit").At(t);
+            case KarateAction.Approach:return Clip("karate_approach").At(f.Travelled);
+            default:return Clip("karate_idle").At(t);
         }
-        MovePose(art,fighter.Travelled*13,fighter.Action==KarateAction.Approach,false,false,false,false,false,authoredPhase:true);
-        if(art is ImportedChao model)model.alignSoles=false;
-        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(fighter.CheerReaction>0 ? "!" : null,fighter.CheerReaction>0);
-        StandForAction(art);Pose(art,ChaoPoseKind.Grip);Attend(art,target+Vector3.Up*.25f,90);
-        if(finished && endAge>.12f)
+    }
+    // Poses one fighter. Returns how far the striking tip is from the rules' contact point on
+    // a frame where the blow is resolved (NaN otherwise).
+    internal static float KaratePose(Node3D art,KarateFighter f,KarateFighter other,bool finished,string? winner,string method,float endAge=0)
+    {
+        if(art is not ImportedChao chao)return float.NaN;
+        var actor=(Node3D)chao.GetParent();
+        chao.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(!finished && f.CheerReaction>0 || finished && winner==f.Id ? "!" : null,!finished && f.CheerReaction>0 || finished && winner==f.Id);
+        var fight=FightPose(f,actor,out var face);
+        if(finished){FinishPose(chao,f,fight,face,winner,method,endAge);return float.NaN;}
+        ApplySportPose(chao,fight,false,face);
+        if(f.Action!=KarateAction.Attack)return float.NaN;
+        // Bring the striking paw or foot onto the target by turning it in its joint. Only blows the
+        // rules will land (or have landed) are aimed; a miss stays in the authored, finite reach.
+        int kind=f.AttackKind;float contact=KarateContact.ImpactAt(kind),phase=VisualSwing(f);
+        float weight=Mathf.SmoothStep(contact-.14f,contact,phase)*(1-Mathf.SmoothStep(contact+.08f,contact+.24f,phase));
+        if(weight<=0)return float.NaN;
+        System.Numerics.Vector2 point;
+        if(f.Struck){if(f.StrikeMissed)return float.NaN;point=f.ImpactPoint;}
+        else{if(!KarateContact.Touches(f,other) || other.Action is KarateAction.Knockdown or KarateAction.Rise || other.Evading)return float.NaN;point=KarateContact.SurfacePoint(f.Position,f.Facing,kind,other.Position);}
+        var stage=(Node3D)actor.GetParent();
+        var target=stage.ToGlobal(StadiumArt.Ring+new Vector3(point.X,.03f+f.OutsideHeight+KarateContact.Height(kind),point.Y));
+        float gap=AimSportLimb(chao,KarateContact.Limb(kind),target,weight);
+        if(kind==3)AimSportLimb(chao,"PaddleL",target-actor.GlobalBasis.X*.07f+Vector3.Down*.015f,weight);
+        return f.Struck && f.StrikeAge<HitStop ? gap : float.NaN;
+    }
+    private static void FinishPose(ImportedChao chao,KarateFighter f,SportPose fight,SportFace fightFace,string? winner,string method,float endAge)
+    {
+        bool won=winner==f.Id,draw=winner==null;
+        // Hold the last exchange a moment, then turn it into the result.
+        float settle=Mathf.SmoothStep(.15f,.50f,endAge);
+        SportPose reaction;SportFace face;float hop=0;
+        if(f.RingFalling && f.OutsideHeight>-.35f)
         {
-            if(won){Pose(art,ChaoPoseKind.Idle);Express(art,ChaoExpression.Delighted,1);art.Position+=Vector3.Up*(Mathf.Abs(Mathf.Sin(endAge*4))*.07f);var winner=(Node3D)art.GetParent();var up=winner.GlobalPosition+Vector3.Up*.34f+winner.GlobalBasis.Z*.02f;InstrumentHands(art,up-winner.GlobalBasis.X*.17f,up+winner.GlobalBasis.X*.17f);art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea("!",true);}
-            else {LieDown(art,Mathf.Min(1,(endAge-.12f)/.45f));CloseEyes(art,false);Pose(art,ChaoPoseKind.Rest);Express(art,ChaoExpression.Sad,1);}
-            return;
+            // Still sliding over the platform: rest on the mat. Past the edge: fall freely.
+            bool overMat=f.OutsideHeight>=-.001f;var flail=Clip("karate_ring_out").At(endAge) with{Grounded=overMat};
+            ApplySportPose(chao,SportPose.Blend(fight with{Grounded=overMat},flail,Mathf.SmoothStep(0,.2f,endAge)) with{Grounded=overMat},false,SportFace.Surprised);return;
         }
-        var actor=(Node3D)art.GetParent();var at=actor.GlobalPosition;var forward=actor.GlobalBasis.Z;
-        Vector3 left=at+forward*.13f-actor.GlobalBasis.X*.085f+Vector3.Up*.23f,right=at+forward*.13f+actor.GlobalBasis.X*.085f+Vector3.Up*.23f;
-        bool contactFrame=fighter.StrikeAge<.12f;
-        if(!contactFrame && fighter.Action==KarateAction.Meditate && art is ImportedChao sitting){MeditationPose(sitting,fighter.ActionTime);return;}
-        if(!contactFrame && fighter.Action==KarateAction.Knockdown){LieDown(art,Mathf.Min(fighter.ActionTime/.35f,1));CloseEyes(art,false);Express(art,ChaoExpression.Sad);return;}
-        if(!contactFrame && fighter.Action==KarateAction.Rise){StandUpPose(art,Quaternion.FromEuler(new(-Mathf.Pi/2,0,0)),Vector3.Up*.1f,fighter.ActionTime/1.2f);return;}
-        if(fighter.Action==KarateAction.Attack || contactFrame)
+        if(f.RingFalling && chao.karateLanded<0)chao.karateLanded=endAge;
+        float since=f.RingFalling ? endAge-chao.karateLanded : endAge;
+        if(won){reaction=Clip("karate_win").At(endAge);face=SportFace.Happy;hop=Mathf.Abs(Mathf.Sin(endAge*5))*.05f*settle;}
+        else if(draw){reaction=Clip("karate_tired").At(endAge);face=SportFace.Tired;}
+        else if(method=="Knockout" && !f.RingFalling)
         {
-            float swing=contactFrame ? KarateContact.ImpactSwing : fighter.Swing;int kind=contactFrame ? fighter.StrikeKind : fighter.AttackKind;float reach=Mathf.SmoothStep(.16f,.46f,swing)*(1-Mathf.SmoothStep(.55f,.85f,swing));
-            bool kick=kind is 2 or 4;
-            var origin=contactFrame ? fighter.StrikeOrigin : fighter.Position;var facing=contactFrame ? fighter.StrikeFacing : fighter.Facing;
-            var stage=(Node3D)actor.GetParent();var opponentLocal=stage.ToLocal(target)-StadiumArt.Ring;
-            var tip=contactFrame && !fighter.StrikeMissed ? fighter.ImpactPoint : KarateContact.SurfacePoint(origin,facing,kind,new(opponentLocal.X,opponentLocal.Z));
-            var contact=stage.ToGlobal(StadiumArt.Ring+new Vector3(tip.X,.03f+(kick ? .13f : .20f),tip.Y));
-            float turn=kind==4 ? Mathf.Tau*Mathf.SmoothStep(0,.44f,swing) : kind==3 ? Mathf.Sin(swing*Mathf.Pi)*.35f : 0;
-            art.Rotation=new(.08f*reach,turn,(kind==0 ? 1 : -1)*.06f*reach);
-            if(kick && art.FindChild("FootR",true,false) is Node3D foot){foot.Rotation=new(-reach*1.2f,0,0);foot.GlobalPosition=foot.GlobalPosition.Lerp(contact,reach);}
-            else if(kind==0)left=left.Lerp(contact,reach);else right=right.Lerp(contact,reach);
-            Express(art,fighter.Struck && fighter.StrikeMissed ? ChaoExpression.Surprised : ChaoExpression.Focused);
+            // Stay down from the knockout, then sit up dejected.
+            float down=(f.Action==KarateAction.Knockdown ? f.ActionTime : 0)+endAge;var rise=Clip("karate_rise");
+            if(down<2.0f){reaction=Clip("karate_knockdown").At(down);face=down<.35f ? SportFace.Hurt : SportFace.Closed;}
+            else if(down<2.6f){reaction=rise.At(down-2.0f);face=SportFace.Tired;}
+            else{reaction=SportPose.Blend(rise.At(.6f),Clip("karate_lose").At(1),Mathf.SmoothStep(2.6f,3.1f,down));face=SportFace.Sad;}
+            settle=f.Action==KarateAction.Knockdown ? 1 : Mathf.SmoothStep(0,.12f,endAge);
         }
-        else if(fighter.Action==KarateAction.Guard){left.Y+=.04f;right.Y+=.04f;Express(art,ChaoExpression.Focused);}
-        else if(fighter.Action==KarateAction.Dodge){float lean=Mathf.Sin(fighter.ActionTime/.7f*Mathf.Pi);art.Rotation=new(0,0,lean*.32f);art.Position+=actor.GlobalBasis.X*lean*.035f;Express(art,ChaoExpression.Curious);}
-        else if(fighter.Action==KarateAction.Hit){art.Rotation=new(-.24f*Mathf.Sin(fighter.ActionTime/.28f*Mathf.Pi),0,0);Express(art,ChaoExpression.Surprised);}
-        InstrumentHands(art,left,right);
+        else if(f.RingFalling)
+        {
+            // Landed beside the platform: stays there and sits down where it fell.
+            reaction=SportPose.Blend(Clip("karate_ring_out").At(endAge) with{Grounded=true},Clip("karate_lose").At(.35f+since),Mathf.SmoothStep(0,.30f,since));face=SportFace.Sad;settle=1;
+        }
+        else{reaction=Clip("karate_lose").At(since);face=SportFace.Sad;}
+        ApplySportPose(chao,SportPose.Blend(fight,reaction,settle),false,settle<.5f ? fightFace : face);
+        if(hop>0)chao.Position+=Vector3.Up*hop;
     }
 }

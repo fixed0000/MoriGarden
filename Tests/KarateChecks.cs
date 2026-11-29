@@ -5,10 +5,10 @@ using Mori;
 
 internal static class KarateChecks
 {
-    private static ChaoKarate Contact(PetState? attacker=null,PetState? defender=null,KarateAction defence=KarateAction.Wait,float distance=.35f,int seed=2)
+    private static ChaoKarate Contact(PetState? attacker=null,PetState? defender=null,KarateAction defence=KarateAction.Wait,float distance=.27f,int seed=2)
     {
         var a=new KarateFighter("a","Green",attacker ?? new(){Power=700},Vector2.Zero,1);var b=new KarateFighter("b","Blue",defender ?? new(),new(distance,0),seed);
-        a.Facing=Vector2.UnitX;a.Action=KarateAction.Attack;a.Duration=1;a.ActionTime=.455f;a.AttackKind=0;b.Action=defence;b.Duration=1000;b.ObservedAttack=1;return new(a,b);
+        a.Facing=Vector2.UnitX;a.Action=KarateAction.Attack;a.Duration=1;a.ActionTime=.455f;a.AttackKind=0;b.Action=defence;b.Duration=1000;b.ActionTime=defence is KarateAction.Guard or KarateAction.Dodge ? .2f : 0;b.ObservedAttack=1;return new(a,b);
     }
     internal static void Run(Action<bool,string> check)
     {
@@ -21,6 +21,10 @@ internal static class KarateChecks
         var bare=Contact();var swimmer=Contact(defender:new(){Swim=800});bare.Step(3.02f);swimmer.Step(3.02f);
         check(bare.A.Hits==1 && bare.B.Health<bare.B.MaxHealth && swimmer.B.MaxHealth-swimmer.B.Health<(bare.B.MaxHealth-bare.B.Health)*.5f,"Actual contact damage is reduced by the defender's Swim");
         var guarded=Contact(defence:KarateAction.Guard);guarded.Step(3.02f);check(guarded.B.Blocks==1 && guarded.B.MaxHealth-guarded.B.Health<bare.B.MaxHealth-bare.B.Health,"Visible guard reduces received damage");
+        var late=Contact(defence:KarateAction.Guard);late.B.ActionTime=0;late.Step(3.02f);check(late.B.Blocks==0 && late.B.MaxHealth-late.B.Health>=(bare.B.MaxHealth-bare.B.Health)*.9f,"A guard whose paws are not up yet does not reduce the blow");
+        var openDodge=Contact(defence:KarateAction.Dodge);openDodge.B.ActionTime=0;openDodge.Step(3.02f);check(openDodge.B.Dodges==0,"A sidestep that has not started moving does not evade");
+        var stepping=Contact(defence:KarateAction.Dodge,distance:.6f);stepping.B.DodgeDirection=new(0,1);var from=stepping.B.Position;stepping.A.Action=KarateAction.Wait;stepping.A.Duration=1000;stepping.B.ActionTime=0;stepping.Step(3.5f);
+        check(Math.Abs(Vector2.Distance(stepping.B.Position,from)-ChaoKarate.DodgeShift)<.01f,"A dodge moves the Chao a real sidestep in the direction the rules chose");
         var dodged=Contact(defence:KarateAction.Dodge);dodged.Step(3.02f);check(dodged.B.Dodges==1 && dodged.B.Health==dodged.B.MaxHealth,"A visible dodge avoids the hit");
         var missed=Contact(distance:.8f);float zeal=missed.A.Zeal;missed.Step(3.02f);check(missed.A.Misses==1 && missed.B.Health==missed.B.MaxHealth && missed.A.Zeal<zeal-5,"An out-of-range strike misses, causes no damage and loses Zeal");
         check(bare.A.Zeal>=99 && bare.B.Zeal<94,"A landed strike raises attacker's Zeal and lowers the victim's Zeal");

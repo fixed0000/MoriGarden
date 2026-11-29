@@ -1822,6 +1822,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--pond-check")){RunPondChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--blocks-check")){RunBlocksChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--race-audit")){RunRaceAudit();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--karate-audit")){RunKarateAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}

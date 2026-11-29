@@ -3,6 +3,9 @@ using Godot;
 
 namespace Mori;
 
+// Eyes for poses driven by sport clips (the ordinary expression layer is paused there).
+public enum SportFace { Neutral,Focused,Closed,Happy,Sad,Tired,Hurt,Surprised }
+
 public partial class ImportedChao
 {
     private bool sportMotionDriven;
@@ -15,10 +18,12 @@ public partial class ImportedChao
         foreach(string name in new[]{"PaddleL","PaddleR","FootL","FootR","HeadPivot"})
             if(art.FindChild(name,true,false) is Node3D joint)art.sportJoints[name]=(joint,joint.Transform);
     }
-    internal static SportPose ApplySportMotion(ImportedChao art,SportMotion clip,float seconds,bool mirror=false)
+    internal static SportPose ApplySportMotion(ImportedChao art,SportMotion clip,float seconds,bool mirror=false)=>ApplySportPose(art,clip.At(seconds),mirror);
+    private static float JointLift(string name)=>name.StartsWith("Paddle") ? .062f : .040f;
+    internal static SportPose ApplySportPose(ImportedChao art,SportPose pose,bool mirror=false,SportFace face=SportFace.Neutral)
     {
         PrepareSportRig(art);art.sportMotionDriven=true;art.alignSoles=false;StandForAction(art);
-        var pose=clip.At(seconds);float sign=mirror ? -1 : 1;
+        float sign=mirror ? -1 : 1;
         art.Basis=Basis.FromEuler(new Vector3(pose.Torso.X,pose.Torso.Y*sign,pose.Torso.Z*sign)*Mathf.Pi/180).Scaled(art.sportBaseScale);
         art.Position=new(pose.Root.X*.16f*sign,pose.Root.Y*.16f+.008f,pose.Root.Z*.16f);
         if(art.softBody!=null){art.softBody.Rotation=Vector3.Zero;art.softBody.Scale=art.development;}
@@ -28,17 +33,68 @@ public partial class ImportedChao
             var angles=value.Angles;var offset=value.Offset;
             if(mirrored){angles.Y=-angles.Y;angles.Z=-angles.Z;offset.X=-offset.X;}
             var basis=Basis.FromEuler(new Vector3(angles.X,angles.Y,angles.Z)*Mathf.Pi/180);
-            var pivot=joint.Home.Origin+Vector3.Up*(name.StartsWith("Paddle") ? .062f : .040f);
+            var pivot=joint.Home.Origin+Vector3.Up*JointLift(name);
             joint.Node.Transform=new(basis*joint.Home.Basis,pivot+basis*(joint.Home.Origin-pivot)+new Vector3(offset.X,offset.Y,offset.Z)*.16f);
         }
         Joint("PaddleL",mirror ? pose.RightArm : pose.LeftArm,mirror);Joint("PaddleR",mirror ? pose.LeftArm : pose.RightArm,mirror);
         Joint("FootL",mirror ? pose.RightFoot : pose.LeftFoot,mirror);Joint("FootR",mirror ? pose.LeftFoot : pose.RightFoot,mirror);
         if(art.sportJoints.TryGetValue("HeadPivot",out var head))head.Node.Transform=new(Basis.FromEuler(new Vector3(pose.Head.X,pose.Head.Y*sign,pose.Head.Z*sign)*Mathf.Pi/180)*head.Home.Basis,head.Home.Origin);
-        // The source's created eye design/animal parts are not a universal face.
-        // Keep the supplied model's neutral eyes; don't invent hidden expressions.
-        art.eyesClosed=art.eyesHappy=art.eyesHalf=art.eyesSquint=false;art.sleepWeight=art.happyWeight=art.squintWeight=art.lidWeight=art.BlinkAmount=0;art.Expression=ChaoExpression.Neutral;art.RefreshEyes();
+        // The source's created eye design/animal parts are not a universal face. Keep the supplied
+        // model's eyes and only open, close, narrow or curve them as the pose asks.
+        art.eyesClosed=art.eyesHappy=art.eyesHalf=art.eyesSquint=false;art.sleepWeight=art.happyWeight=art.squintWeight=art.lidWeight=art.BlinkAmount=0;art.sadWeight=art.surpriseWeight=0;art.Expression=ChaoExpression.Neutral;
+        switch(face)
+        {
+            case SportFace.Focused:art.lidWeight=.22f;break;
+            case SportFace.Closed:art.eyesClosed=true;break;
+            case SportFace.Happy:art.happyWeight=1;art.Expression=ChaoExpression.Delighted;break;
+            case SportFace.Sad:art.sadWeight=1;art.lidWeight=.40f;art.Expression=ChaoExpression.Sad;break;
+            case SportFace.Tired:art.lidWeight=.50f;break;
+            case SportFace.Hurt:art.eyesSquint=true;break;
+            case SportFace.Surprised:art.surpriseWeight=1;art.Expression=ChaoExpression.Surprised;break;
+        }
+        art.RefreshEyes();
         foreach(var extension in art.instrumentArms.Values)extension.Visible=false;
         if(pose.Grounded)SupportStadiumFloor(art);
         return pose;
+    }
+    // The joint a paw or foot turns about, wherever the pose moved it.
+    internal static Vector3 SportPivot(ImportedChao art,string name)
+    {
+        if(!art.sportJoints.TryGetValue(name,out var joint))return Vector3.Inf;
+        return joint.Node.ToGlobal(joint.Home.Basis.Inverse()*(Vector3.Up*JointLift(name)));
+    }
+    // Striking tip: the end of a paw, or the toe of a foot (front centre of the foot).
+    internal static Vector3 SportTip(ImportedChao art,string name)
+    {
+        if(art.FindChild(name,true,false) is not Node3D limb)return Vector3.Inf;
+        if(name.StartsWith("Paddle"))return limb.ToGlobal(Vector3.Down*.0541f);
+        if(limb is not MeshInstance3D mesh)return limb.GlobalPosition;
+        var box=mesh.GetAabb();var centre=box.GetCenter();return limb.ToGlobal(new Vector3(centre.X,centre.Y,box.End.Z));
+    }
+    // Turns the limb about its own joint so the tip meets the target. The joint never moves, so
+    // nothing stretches; a nearer target folds the tip back towards the joint by at most `fold`.
+    // Returns the remaining distance between tip and target.
+    internal static float AimSportLimb(ImportedChao art,string name,Vector3 target,float weight,float fold=.05f)
+    {
+        if(!art.sportJoints.TryGetValue(name,out var joint) || !target.IsFinite())return float.NaN;
+        var node=joint.Node;var pivot=SportPivot(art,name);var tip=SportTip(art,name);
+        if(weight>0)
+        {
+            var from=tip-pivot;var to=target-pivot;
+            if(from.LengthSquared()>1e-6f && to.LengthSquared()>1e-6f)
+            {
+                var turn=new Quaternion(from.Normalized(),to.Normalized());float angle=turn.GetAngle();
+                if(angle>1e-4f)
+                {
+                    float limit=Mathf.Min(1,Mathf.DegToRad(55)/angle)*Mathf.Clamp(weight,0,1);
+                    var rotation=new Basis(Quaternion.Identity.Slerp(turn,limit));var global=node.GlobalTransform;
+                    node.GlobalTransform=new(rotation*global.Basis,pivot+rotation*(global.Origin-pivot));
+                }
+                float over=from.Length()-to.Length();
+                if(over>0){var along=(target-pivot).Normalized();node.GlobalPosition-=along*Mathf.Min(fold,over)*Mathf.Clamp(weight,0,1);}
+            }
+            tip=SportTip(art,name);
+        }
+        return tip.DistanceTo(target);
     }
 }
