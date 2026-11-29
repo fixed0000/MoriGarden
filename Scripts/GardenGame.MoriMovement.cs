@@ -188,7 +188,8 @@ public partial class GardenGame
             if (arrived) { sleeping=true; napRemaining=ChaoRest.MinimumSleep; ImportedChao.SleepPose(friendArt,manners:pet.Manners); }
             return;
         }
-        if (zone==GardenZone.Garden && cliff==null && !chaoMotion.Airborne && !chaoMotion.LeavingPond &&
+        // Leisure runs in every area that has places of its own (Mori Garden, Coastal Cove).
+        if ((zone is GardenZone.Garden or GardenZone.CoastalCove) && cliff==null && !chaoMotion.Airborne && !chaoMotion.LeavingPond &&
             moriLeisure.Step(friend,friendArt,pet,chaoMotion,dt,coordinatedLeisure && callTime<=0 && !moriRest.Requested &&
                 !moriIslandNap.IsVisiting && !moriPillar.Active && !moriInterests.Busy && !swimmingTrip)) return;
         if (cliff!=null) wanderTime=3;

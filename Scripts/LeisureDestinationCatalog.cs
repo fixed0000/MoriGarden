@@ -4,10 +4,17 @@ using System.Linq;
 
 namespace Mori;
 
+// Route = a walk through waypoints, Sky = lying down to watch clouds (Mori Garden),
+// View = a short calm sit looking out over the water (Coastal Cove). New values are appended
+// so the saved string names of the existing ones never change.
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
-public enum LeisureDestinationType { Route, Sky }
+public enum LeisureDestinationType { Route, Sky, View }
 public sealed record LeisureDestination(string Id,LeisureDestinationType Type,int Index,IReadOnlyList<WorldPoint> Points)
-{public WorldPoint End=>Points[^1];}
+{
+    public WorldPoint End=>Points[^1];
+    // The area is the stable first segment of the ID ("garden/…", "coastal-cove/…").
+    public string Area=>Id[..Id.IndexOf('/')];
+}
 
 // Saved identity and geometry share one explicit mapping. Changing this order
 // or any anchor requires a deliberate compatibility decision, not a new index.
@@ -15,8 +22,10 @@ public sealed record LeisureDestination(string Id,LeisureDestinationType Type,in
 // scenery prism at (34,2.1,42.5). Memories store the ID, so saved preferences remain valid.
 public static class LeisureDestinationCatalog
 {
-    public const string Area="garden", SourcePrefix="garden/leisure/";
+    public const string Area="garden", SourcePrefix="garden/leisure/", CoastalArea="coastal-cove";
+    public static string PrefixFor(string area)=>area+"/leisure/";
     private static LeisureDestination D(string id,LeisureDestinationType type,int index,params WorldPoint[] points)=>new(id,type,index,Array.AsReadOnly(points));
+    // Mori Garden: unchanged IDs, order and coordinates (saved memories refer to these IDs).
     public static IReadOnlyList<LeisureDestination> All { get; }=Array.AsReadOnly(new[]{
         D("garden/leisure/route-0",LeisureDestinationType.Route,0,new WorldPoint(12,0,12),new WorldPoint(29,0,12),new WorldPoint(46,0,12),new WorldPoint(64,0,12)),
         D("garden/leisure/route-1",LeisureDestinationType.Route,1,new WorldPoint(-15,0,14),new WorldPoint(-25,0,14),new WorldPoint(-35,0,14),new WorldPoint(-45,0,14)),
@@ -26,11 +35,25 @@ public static class LeisureDestinationCatalog
         D("garden/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(11,0,10)),
         D("garden/leisure/sky-2",LeisureDestinationType.Sky,2,new WorldPoint(-2,0,4)),
         D("garden/leisure/sky-3",LeisureDestinationType.Sky,3,new WorldPoint(14,0,-1))});
+    // Coastal Cove: dry beach a few metres above the waterline (CoastalCove.Shore). Y is resolved
+    // from the real terrain at runtime; only X/Z identify the place.
+    public static IReadOnlyList<LeisureDestination> Coastal { get; }=Array.AsReadOnly(new[]{
+        D("coastal-cove/leisure/shore-0",LeisureDestinationType.Route,0,new WorldPoint(-6.7f,0,-6),new WorldPoint(-3.4f,0,-1),new WorldPoint(-1.5f,0,4),new WorldPoint(-3.2f,0,9)),
+        D("coastal-cove/leisure/shore-1",LeisureDestinationType.Route,1,new WorldPoint(-.1f,0,10),new WorldPoint(1.9f,0,5),new WorldPoint(.8f,0,0),new WorldPoint(-2.6f,0,-5)),
+        D("coastal-cove/leisure/sea-view-0",LeisureDestinationType.View,0,new WorldPoint(-1.6f,0,7)),
+        D("coastal-cove/leisure/sea-view-1",LeisureDestinationType.View,1,new WorldPoint(-4.4f,0,-4))});
+    public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).ToArray());
+    public static IReadOnlyList<LeisureDestination> For(string? area)=>area==Area ? All : area==CoastalArea ? Coastal : Array.Empty<LeisureDestination>();
+    public static bool HasArea(string? area)=>For(area).Count>0;
     static LeisureDestinationCatalog()
     {
-        if(All.Count!=8 || All.Select(d=>d.Id).Distinct().Count()!=8 || Enum.GetValues<LeisureDestinationType>().Any(t=>
+        if(All.Count!=8 || All.Select(d=>d.Id).Distinct().Count()!=8 || new[]{LeisureDestinationType.Route,LeisureDestinationType.Sky}.Any(t=>
             !All.Where(d=>d.Type==t).Select(d=>d.Index).SequenceEqual(new[]{0,1,2,3}) || All.Where(d=>d.Type==t).Any(d=>d.Points.Count!=(t==LeisureDestinationType.Route ? 4 : 1))))
             throw new InvalidOperationException("Incomplete leisure destination registry");
+        if(Every.Select(d=>d.Id).Distinct().Count()!=Every.Count || All.Any(d=>d.Area!=Area) || Coastal.Any(d=>d.Area!=CoastalArea) ||
+            Coastal.Count(d=>d.Type==LeisureDestinationType.Route)<2 || Coastal.Any(d=>d.Points.Count!=(d.Type==LeisureDestinationType.Route ? 4 : 1)) ||
+            Enum.GetValues<LeisureDestinationType>().Any(t=>!Coastal.Where(d=>d.Type==t).Select(d=>d.Index).SequenceEqual(Enumerable.Range(0,Coastal.Count(d=>d.Type==t)))))
+            throw new InvalidOperationException("Inconsistent coastal leisure destination registry");
     }
-    public static LeisureDestination? Find(string? id)=>All.FirstOrDefault(d=>d.Id==id);
+    public static LeisureDestination? Find(string? id)=>Every.FirstOrDefault(d=>d.Id==id);
 }

@@ -12,12 +12,16 @@ internal readonly record struct GroundProbe(bool Ok,GroundRejection Reason,Vecto
 
 // Which ground an ordinary dry-land walker may use. Intentional swimming, island
 // crossings and cliff routes keep their own executors and never use this context.
-internal sealed record NavigationContext(bool GardenPond,Rect2? Bounds,float MinNormalY=.7f)
+// Water: optional area-specific rule for ground that is too wet for this context (e.g. the sea).
+internal sealed record NavigationContext(bool GardenPond,Rect2? Bounds,float MinNormalY=.7f,System.Func<Vector3,bool>? Water=null)
 {
     internal static readonly NavigationContext Garden=new(true,new Rect2(GardenArt.GardenMinX+1,GardenArt.RearBoundary+.7f,
         GardenArt.GardenHalfWidth-GardenArt.GardenMinX-2,GardenArt.GardenHalfDepth-GardenArt.RearBoundary-1.7f));
     // Coastal Cove, expedition terrain and other areas are bounded by their real colliders.
     internal static readonly NavigationContext Open=new(false,null);
+    // Coastal Cove Leisure: dry beach inside the cove's boundary walls; any sea water is
+    // rejected (ordinary wandering may still wade the shallows and keeps using Open).
+    internal static readonly NavigationContext Coast=new(false,new Rect2(-27,-21,55,42),Water:p=>CoastalCove.Water.Depth(new(p.X,p.Z))>.02f);
 }
 
 // Bounded ground checks against the real Godot colliders and the actor's own
@@ -42,6 +46,7 @@ internal static class ChaoGroundNavigation
         if (((Vector3)hit["normal"]).Y<context.MinNormalY) return GroundProbe.Fail(GroundRejection.SteepSlope);
         if (floor.Y-referenceY>tolerance || referenceY-floor.Y>drop) return GroundProbe.Fail(GroundRejection.HeightStep);
         if (context.GardenPond && GardenArt.IsPondWater(floor)) return GroundProbe.Fail(GroundRejection.Water);
+        if (context.Water?.Invoke(floor)==true) return GroundProbe.Fail(GroundRejection.Water);
         ulong floorId=(ulong)hit["collider_id"];
         if (checkBody && Overlaps(actor,floor,floorId)) return GroundProbe.Fail(GroundRejection.Obstacle);
         return new(true,GroundRejection.None,floor,floorId);

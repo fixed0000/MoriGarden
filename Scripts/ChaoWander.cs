@@ -18,7 +18,9 @@ internal sealed class ChaoWander
     private float detourTime;
     private float bedSide;
     internal bool GardenLandmarks { get; set; }=true;
-    internal NavigationContext Context => GardenLandmarks ? NavigationContext.Garden : NavigationContext.Open;
+    // Set by executors that walk under another area's rules (Coastal Cove Leisure).
+    internal NavigationContext? ContextOverride { get; set; }
+    internal NavigationContext Context => ContextOverride ?? (GardenLandmarks ? NavigationContext.Garden : NavigationContext.Open);
 
     private readonly DetourSideMemory sides=new();
     private readonly ChaoNavigationProgress progress=new();

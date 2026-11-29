@@ -660,7 +660,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def build_place_preferences(self, panel):
         data = self.snapshot.get("placePreferences") or {}
         current = data.get("current") or {}
-        ttk.Label(panel, text="Existing Mori Garden leisure destinations · memory-derived · read-only").pack(anchor="w")
+        ttk.Label(panel, text="Leisure destinations of Mori Garden and Coastal Cove · memory-derived · read-only").pack(anchor="w")
         ttk.Label(panel, text=f"Current: {current.get('CurrentId') or 'None'}\nLast outcome: {current.get('Outcome', 'None')}\nRecent route: {current.get('RecentRoute') or 'None'} · Recent sky: {current.get('RecentSky') or 'None'}", wraplength=680).pack(anchor="w", pady=8)
         columns = ("id", "type", "available", "learned", "spatial", "total", "weight")
         table = ttk.Treeview(panel, columns=columns, show="headings", height=9)

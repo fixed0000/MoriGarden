@@ -78,7 +78,7 @@ public static class ChaoMemoryDiagnostics
             }).ToArray();
             return new(true,null,chaoId,state.Name,h.Seconds,gardenSeconds,ChaoMemory.Capacity,events.Length,h.PastUnknown,h.LastArea,
                 h.Visited.OrderBy(s=>s,StringComparer.Ordinal).ToArray(),events,partners,places,objects,
-                LeisureDestinationCatalog.All.Select(d=>new MemoryLeisureDiagnostic(ChaoLeisurePreferenceScorer.Evaluate(h,LeisureDestinationCatalog.Area,d.Id),state.LeisureSelection?.Destinations.FirstOrDefault(s=>s.Id==d.Id))).ToArray(),
+                LeisureDestinationCatalog.Every.Select(d=>new MemoryLeisureDiagnostic(ChaoLeisurePreferenceScorer.Evaluate(h,d.Area,d.Id),state.LeisureSelection?.Destinations.FirstOrDefault(s=>s.Id==d.Id))).ToArray(),
                 events.Count(e=>e.valence>0),events.Count(e=>e.valence==0),events.Count(e=>e.valence<0),
                 events.OrderByDescending(e=>e.importance).ThenByDescending(e=>e.influence).FirstOrDefault()?.id,events.OrderByDescending(e=>e.lastAt).FirstOrDefault()?.id,Id(h.FavoritePlace(h.LastArea)));
         }

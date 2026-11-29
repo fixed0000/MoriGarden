@@ -92,7 +92,8 @@ internal static class CoastalCove
             models.Instance($"CoastalPalmWood{type}",palms[type].Trunk,wood,new(basis,at));
             models.Instance($"CoastalPalmLeaves{type}",palms[type].Crown,leaves,new(basis,at));
             var body=new StaticBody3D { Name="CoastalPalmCollider",Position=at+Vector3.Up*1.55f };
-            body.SetMeta("no_step",true);body.AddChild(new CollisionShape3D { Shape=new CapsuleShape3D { Radius=.38f,Height=3.3f } });root.AddChild(body);
+            // "coastal_palm" lets Leisure observation recognise the existing palms as landmarks.
+            body.SetMeta("no_step",true);body.SetMeta("coastal_palm",true);body.AddChild(new CollisionShape3D { Shape=new CapsuleShape3D { Radius=.38f,Height=3.3f } });root.AddChild(body);
             trees.Add(p);
         }
         var stones=Enumerable.Range(0,4).Select(i=>NatureModels.Rock(300+i)).ToArray(); var stoneMaterial=NatureModels.StoneMaterial();

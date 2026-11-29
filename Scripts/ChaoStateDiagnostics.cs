@@ -62,7 +62,7 @@ public static class ChaoStateDiagnostics
         text.AppendLine("\nLeisure destination preferences");
         var leisure=pet.LeisureSelection;
         text.AppendLine($"Current: {leisure?.CurrentId ?? "None"} / {LeisureDestinationCatalog.Find(leisure?.CurrentId)?.Type.ToString() ?? "None"}\nArea: {leisure?.AreaId ?? "Inactive"}\nLast outcome: {leisure?.Outcome ?? "None"}\nRecent route: {leisure?.RecentRoute ?? "None"}; sky: {leisure?.RecentSky ?? "None"}");
-        foreach(var score in ChaoLeisurePreferenceScorer.Candidates(pet.History,LeisureDestinationCatalog.Area,
+        foreach(var score in ChaoLeisurePreferenceScorer.Candidates(pet.History,LeisureDestinationCatalog.HasArea(leisure?.AreaId) ? leisure!.AreaId : LeisureDestinationCatalog.Area,
             leisure?.Destinations.Where(d=>d.Available).Select(d=>d.Id) ?? Array.Empty<string>(),leisure?.RecentRoute,leisure?.RecentSky))
             text.AppendLine($"{score.Id} / {score.Type} / {(score.Available ? "available" : "unavailable")}\n  learned {score.LearnedBias:0.000}, spatial {score.SpatialBias:+0.000;-0.000;0.000}, total {score.TotalBias:+0.000;-0.000;0.000}, weight {score.SelectionWeight:0.000}");
         text.AppendLine($"\nSocial partner preferences\nInteraction: {pet.SocialSelection.LastInteraction}; choice: {pet.SocialSelection.LastChosenPartner ?? "None"}; last completed: {pet.SocialSelection.LastCompletedPartner ?? "None"}");

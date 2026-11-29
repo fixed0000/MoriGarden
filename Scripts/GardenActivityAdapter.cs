@@ -52,7 +52,7 @@ internal sealed class GardenActivityAdapter
         pet=state;context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
         leisure.BindContext(state,scene.AreaId,stableId,scene.World,scene.GardenSeconds);
-        if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !scene.MainGarden))leisure.Cancel(art());
+        if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
         pet.GardenActivity=Coordinator;Coordinator.Advance(dt);asleep=sleeping;extra=extraLeisure;social=shared;
         if(controlled){context.Claims.Release(actor);Coordinator.Suspend("Player interaction or call");started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
@@ -137,10 +137,11 @@ internal sealed class GardenActivityAdapter
         int sleep=dry && eligibility.Allowed ? beds>0 ? beds : ground ? 1 : 0 : 0;
         pet.GardenSleepAvailability=!eligibility.Allowed ? eligibility.Reason : !dry ? "Swimming: no dry rest surface" : beds==0 && !ground ? "No safe free rest place" : eligibility.Reason+"; safe free rest place available";
         int peers=dry && context.MainGarden ? context.SocialTargets(actor) : 0;
-        int routes=dry && context.MainGarden && actor.Position.Y<.15f ? leisure.InspectTargets(actor) : 0;
+        // Leisure places exist per area (Mori Garden, Coastal Cove); each area judges its own ground.
+        int routes=dry && LeisureDestinationCatalog.HasArea(context.AreaId) && LeisureAreas.OnGround(context.AreaId,actor.Position) && (!context.MainGarden || actor.Position.Y<.15f) ? leisure.InspectTargets(actor) : 0;
         return new[]{A(ChaoActivity.Eat,food,"No reachable usable food",35,ActivityInterruptibility.Atomic),A(ChaoActivity.Sleep,sleep,pet.GardenSleepAvailability,35,ActivityInterruptibility.Atomic),
             A(ChaoActivity.Play,toys,"No free reachable suitable toy",60,ActivityInterruptibility.Atomic),A(ChaoActivity.Socialize,peers,"No eligible free social partner",22,ActivityInterruptibility.Atomic),
-            A(ChaoActivity.Leisure,routes,"No available garden route on this surface",120,ActivityInterruptibility.LongOptional),A(ChaoActivity.Wander,1,"",5,ActivityInterruptibility.LongOptional)};
+            A(ChaoActivity.Leisure,routes,"No available leisure place on this surface",120,ActivityInterruptibility.LongOptional),A(ChaoActivity.Wander,1,"",5,ActivityInterruptibility.LongOptional)};
     }
     private static ActivityAvailability A(ChaoActivity activity,int count,string reason,float seconds,ActivityInterruptibility kind)=>new(activity,count>0,count>0 ? "Available" : reason,seconds,kind,count);
     private bool Usable(Node3D target)

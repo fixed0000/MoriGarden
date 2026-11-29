@@ -5,7 +5,8 @@ using Godot;
 
 namespace Mori;
 
-internal enum GardenObservationKind { Tree, Pond, LookAround }
+// Sea and Palm are Coastal Cove targets; the garden ones are unchanged.
+internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm }
 internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look);
 
 // A short branch of ChaoLeisure, using the same navigation and motion, not a second AI.
@@ -37,9 +38,11 @@ internal sealed class ChaoGardenObservation
         if(!bound){int seed=2791;foreach(char c in stableId)seed=unchecked(seed*31+c);random=new(seed);bound=true;nextAllowed=seconds+10+random.NextDouble()*20;}
         if(world!=scene){cached=Array.Empty<GardenObservationTarget>();cacheUntil=0;world=scene;}
         if(seconds<now){nextAllowed=seconds+15;cacheUntil=0;}
-        area=areaId;now=seconds;
+        if(area!=areaId){cached=Array.Empty<GardenObservationTarget>();cacheUntil=0;}
+        area=areaId;now=seconds;route.GardenLandmarks=!LeisureAreas.Coastal(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
     }
-    private bool Ready=>world!=null && GodotObject.IsInstanceValid(world) && area=="garden" && now>=nextAllowed;
+    private bool Ready=>world!=null && GodotObject.IsInstanceValid(world) && LeisureDestinationCatalog.HasArea(area) && now>=nextAllowed;
+    private NavigationContext Ground=>LeisureAreas.Context(area);
     private static bool Valid(Node3D node)=>GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
     private static float Flat(Vector3 p)=>new Vector2(p.X,p.Z).Length();
     private static bool Visible(CharacterBody3D actor,Node3D source,Vector3 focus,Vector3? from=null)
@@ -47,29 +50,50 @@ internal sealed class ChaoGardenObservation
         var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create((from ?? actor.GlobalPosition)+Vector3.Up*.32f,focus,1));
         return hit.Count==0 || hit["collider"].AsGodotObject() is Node n && (n==source || source.IsAncestorOf(n));
     }
-    private static bool Safe(CharacterBody3D actor,Vector3 point,out Vector3 floor)
+    private bool Safe(CharacterBody3D actor,Vector3 point,out Vector3 floor)
     {
         floor=default;
         foreach(var offset in new[]{Vector3.Zero,Vector3.Left*.3f,Vector3.Right*.3f,Vector3.Forward*.3f,Vector3.Back*.3f})
         {
-            var probe=ChaoGroundNavigation.CheckPoint(actor,point+offset,NavigationContext.Garden,actor.Position.Y);
+            var probe=ChaoGroundNavigation.CheckPoint(actor,point+offset,Ground,actor.Position.Y);
             if(!probe.Ok)return false;if(offset==Vector3.Zero)floor=probe.Floor;
         }
         return true;
     }
-    private static bool Reachable(CharacterBody3D actor,Vector3 goal)=>ChaoGroundNavigation.CheckSegment(actor,actor.Position,goal,NavigationContext.Garden)==GroundRejection.None ||
-        ChaoGroundNavigation.FindDetour(actor,actor.Position,goal,NavigationContext.Garden)!=null;
+    private bool Reachable(CharacterBody3D actor,Vector3 goal)=>ChaoGroundNavigation.CheckSegment(actor,actor.Position,goal,Ground)==GroundRejection.None ||
+        ChaoGroundNavigation.FindDetour(actor,actor.Position,goal,Ground)!=null;
     internal IReadOnlyList<GardenObservationTarget> Targets(CharacterBody3D actor)
     {
         if(!Ready)return Array.Empty<GardenObservationTarget>();
         if(now<cacheUntil && actor.Position.DistanceTo(cachedAt)<1)return cached;
         cacheUntil=now+4;cachedAt=actor.Position;var found=new List<GardenObservationTarget>();
-        void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look)
+        void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look,float reach=5.5f)
         {
             if(kind==GardenObservationKind.Pond && !GardenArt.IsPondWater(look))return;
+            if(kind==GardenObservationKind.Sea && CoastalCove.Water.Depth(new(look.X,look.Z))<.3f)return;
             if(recentKind==kind && recentSource==source.GetInstanceId() && now-lastCompletedAt<180)return;
-            if(Flat(goal-actor.Position)>5.5f || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
+            if(Flat(goal-actor.Position)>reach || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
             found.Add(new(kind,source,floor,look));
+        }
+        if(LeisureAreas.Coastal(area))
+        {
+            // Palms: the existing trunk colliders are the landmarks; the Chao stands a step away and looks up at the crown.
+            foreach(var palm in world!.GetChildren().OfType<StaticBody3D>().Where(b=>b.HasMeta("coastal_palm") && Flat(b.Position-actor.Position)<6.5f).OrderBy(b=>b.Position.DistanceSquaredTo(actor.Position)).Take(3))
+            {
+                var offset=actor.Position-palm.Position;offset.Y=0;if(offset.LengthSquared()<.01f)continue;
+                var foot=palm.Position+Vector3.Down*1.55f;
+                Add(GardenObservationKind.Palm,palm,foot+offset.Normalized()*1.35f,foot+Vector3.Up*2.7f);
+            }
+            // The sea: a dry spot a little above the waterline, looking straight out over the water.
+            if(world.FindChild(CoastalCove.Water.Id,false,false) is Node3D sea && actor.Position.X-CoastalCove.Shore(actor.Position.Z)<9)
+                foreach(float dz in new[]{0f,2.2f,-2.2f})
+                {
+                    float z=actor.Position.Z+dz;
+                    var spot=new Vector3(CoastalCove.Shore(z)+1.9f,0,z);spot.Y=CoastalCove.Height(spot.X,spot.Z);
+                    Add(GardenObservationKind.Sea,sea,spot,LeisureAreas.SeaFocus(spot),8);
+                }
+            Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
+            cached=found.ToArray();return cached;
         }
         foreach(var tree in world!.GetChildren().OfType<FruitTree>().Where(t=>!t.IsFeeder && !t.IsBranchSlot && Flat(t.Position-actor.Position)<5.5f).OrderBy(t=>t.Position.DistanceSquaredTo(actor.Position)).Take(3))
         {
@@ -111,7 +135,7 @@ internal sealed class ChaoGardenObservation
         if(verify<=0)
         {
             verify=.8f;
-            if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,NavigationContext.Garden,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,target.Look))
+            if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,Ground,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,target.Look))
             {Cancel(art,"Observation no longer safe or visible");return false;}
         }
         if(Phase=="Notice" && elapsed>=.65f)Phase="Approach";
@@ -131,7 +155,7 @@ internal sealed class ChaoGardenObservation
             if(Phase=="Observe")watch+=dt;
         }
         var focus=target.Look;
-        if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*1.1f)*(target.Kind==GardenObservationKind.LookAround ? 1.2f : .28f));
+        if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*(target.Kind==GardenObservationKind.Sea ? .6f : 1.1f))*(target.Kind switch{GardenObservationKind.LookAround=>1.2f,GardenObservationKind.Sea=>2.4f,_=>.28f}));
         ImportedChao.Attend(art,focus,55);
         if(watch>=duration)
         {
