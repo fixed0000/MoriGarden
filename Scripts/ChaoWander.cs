@@ -109,6 +109,21 @@ internal sealed class ChaoWander
             }
             points.Add(probe.Floor);distances.Add(distance);vias.Add(via);
         }
+        // Standing on a raised rock or ledge (e.g. after gliding down from the summit): when no
+        // goal exists at this height, choose ground below and step off; ChaoMotion jumps down.
+        if (points.Count==0 && actor.Position.Y>.5f)
+            for (int i=0;i<12;i++)
+            {
+                var heading=Vector3.Back.Rotated(Vector3.Up,random()*Mathf.Tau);
+                var candidate=center+heading*Mathf.Lerp(radius*.38f,radius,random());
+                if (adjust!=null) candidate=adjust(candidate);
+                candidate.Y=actor.Position.Y;
+                // Rocks in the pond may only have water below: dropping into the pond is safe, every
+                // Chao then swims or paddles to the outlet.
+                var probe=ChaoGroundNavigation.CheckPoint(actor,candidate,NavigationContext.Open,actor.Position.Y,.3f,drop:actor.Position.Y+.6f);
+                if (!probe.Ok || probe.Floor.Y>actor.Position.Y-.4f) continue;
+                points.Add(probe.Floor);distances.Add(Flat(candidate-actor.Position));vias.Add(null);
+            }
         int index=ChaoWanderChoice.Choose(distances,radius,random);
         ClearRoute();
         if (index<0)

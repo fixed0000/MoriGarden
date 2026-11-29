@@ -7,6 +7,7 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private readonly ChaoSwimOuting moriSwim=new();
     private Vector3 KeepInGarden(Vector3 point, bool allowWater = false,bool allowFeeder=false)
     {
         point.Y = 0;
@@ -198,22 +199,23 @@ public partial class GardenGame
         following = callTime > 0 && FlatDistance(friend.Position,player.Position)>1.25f;
         if (!following) callTime = 0;
 
+        // A swim interrupted from outside (pickup, call, zone change) releases the outing.
+        if (!swimmingTrip && moriSwim.Active) moriSwim.End("interrupted");
         Vector3 target;
         if (following) target = player.Position;
         else if (chaoMotion.LeavingPond && !swimmingTrip) target=GardenArt.SwimExit;
         else if (cliff is Vector3 rockTarget) target=rockTarget;
         else if (swimmingTrip)
         {
-            Vector3 shallows = GardenArt.Pond + new Vector3(3,0,2);
-            if (inWater) swimTime += dt;
-            if (!leavingWater && (swimTime >= (pet.Swim<100 ? 1.1f : 5) || FlatDistance(friend.Position,shallows)<.45f))
+            // A Leisure swim (ChaoSwimOuting): waypoints in open water, then the safe outlet.
+            // A swim requested from elsewhere gets its plan here; a non-swimmer just heads for the outlet.
+            if (!moriSwim.Active && !moriSwim.TryStart(pet,GD.Randf,force:true)) leavingWater=true;
+            if (leavingWater) moriSwim.Leave(pet);
+            target = moriSwim.Active ? moriSwim.Target(friend.Position,inWater,pet,dt) : GardenArt.SwimExit;
+            leavingWater = !moriSwim.Active || moriSwim.Leaving;
+            if (moriSwim.Active ? moriSwim.Finished(friend.Position,inWater) : !inWater && FlatDistance(friend.Position,GardenArt.SwimExit)<.6f)
             {
-                leavingWater = true;
-                if (swimTime > 1 && pet.Swim>=100) pet.TrainProgress("Swim",4);
-            }
-            target = leavingWater ? GardenArt.SwimExit : shallows;
-            if (leavingWater && !inWater && FlatDistance(friend.Position,target)<.55f)
-            {
+                moriSwim.End("returned to the shore");
                 swimmingTrip = false;
                 wanderTarget = friend.Position;
                 wanderTime = 4;
@@ -225,7 +227,8 @@ public partial class GardenGame
             if (wanderTime<=0)
             {
                 activity++;
-                if (zone==GardenZone.Garden && coordinatedLeisure && activity%4==2)
+                // Some Chao like to swim: skill, character, mood, needs and habit decide how often.
+                if (zone==GardenZone.Garden && coordinatedLeisure && moriSwim.TryStart(pet,GD.Randf))
                 {
                     swimmingTrip=true;
                     leavingWater=false;

@@ -248,12 +248,16 @@ internal sealed class ChaoMotion
                 var fromCenter=positionOnMap-GardenArt.Pond;
                 deepWaterTarget=GardenArt.Pond+(fromCenter.X>1 ? new Vector3(-2,0,6.2f) : new Vector3(5.5f,0,3.8f));
                 driftingToIsland=allowIslandDrift && positionOnMap.DistanceTo(Island)<7.8f && GD.Randf()<.22f;
+                // A non-swimmer paddles for the nearest land: the island only when it is clearly closer.
+                if (struggling && driftingToIsland && positionOnMap.DistanceTo(Island)>positionOnMap.DistanceTo(OutletApproach)*.6f) driftingToIsland=false;
                 if (driftingToIsland) deepWaterTarget=Island+Vector3.Back*.65f;
                 bankTime=0;
             }
             waterTime+=dt;
-            if (leavingIsland || (!directIsland && (struggling ? waterTime>=24 || (waterTime>=15 && positionOnMap.DistanceTo(deepWaterTarget)<.45f)
-                : cliffLeg<0 && !GardenArt.IsPondWater(positionOnMap+direction))))
+            // Non-swimmers flail for a moment, then make for the shore (no more drifting to deep
+            // water for 24 s); anyone critically tired heads out at once.
+            if (leavingIsland || (!directIsland && (struggling ? !driftingToIsland && waterTime>=1.5f
+                : cliffLeg<0 && !GardenArt.IsPondWater(positionOnMap+direction))) || (!directIsland && pet.Energy<15))
                 shoreExit=true;
             if (shoreExit)
             {
@@ -261,6 +265,7 @@ internal sealed class ChaoMotion
                 bool atOutlet=radial.Normalized().Dot(Outlet)>.997f && radial.Dot(Outlet)>GardenArt.PondRadius-3.5f;
                 var target=atOutlet ? GardenArt.SwimExit : OutletApproach;
                 direction=PondDirection(positionOnMap,target);
+                if (struggling && !atOutlet) direction=direction.Rotated(Vector3.Up,Mathf.Sin(waterTime*1.23f)*.35f); // unsteady paddling
             }
             else if (struggling && !directIsland)
             {
@@ -289,7 +294,8 @@ internal sealed class ChaoMotion
         float distance=direction.Length();
         float stopDistance=rampApproach ? .065f : .16f;
         Vector3 forward=direction.Normalized();
-        float pace=water ? (struggling ? .30f+pet.SwimAbility*.001f : .65f+pet.SwimAbility*.0019f)
+        // Water pace blends from paddling to swimming across Swim 50–250: no jump at Swim 100.
+        float pace=water ? Mathf.Lerp(.30f+pet.SwimAbility*.001f,.65f+pet.SwimAbility*.0019f,Mathf.SmoothStep(50,250,pet.Swim))
             : ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,running);
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);

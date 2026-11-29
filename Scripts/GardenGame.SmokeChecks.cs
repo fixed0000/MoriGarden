@@ -67,8 +67,10 @@ public partial class GardenGame
                 if (wet) deepest=Mathf.Min(deepest,FlatDistance(friend.Position,GardenArt.Pond));
                 struggleFrames++;
             }
-            if (struggleFrames==7200 || deepest>8 || FlatDistance(friend.Position,GardenArt.SwimExit)>.40f)
-                throw new Exception($"Novice Chao did not explore deep water and reach dry shore from {entry}: {friend.Position}, deepest radius {deepest}, {struggleFrames/60}s");
+            // Stage 3.3: a non-swimmer flails briefly and makes for the safe outlet instead of exploring deep water
+            // (crossing the whole pond at paddling speed takes about 70 s; the old limit was 120 s).
+            if (struggleFrames>100*60 || FlatDistance(friend.Position,GardenArt.SwimExit)>.40f)
+                throw new Exception($"Novice Chao did not reach the dry shore promptly from {entry}: {friend.Position}, deepest radius {deepest}, {struggleFrames/60}s");
         }
         player.Position=new(8,0,6);
         friend.Position=new(9,0,6);
@@ -1815,6 +1817,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--water-check")){RunWaterChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}

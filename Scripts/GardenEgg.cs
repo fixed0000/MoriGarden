@@ -22,6 +22,8 @@ public partial class GardenEgg : CharacterBody3D
     private readonly ChaoInterests interests=new();
     private readonly ChaoPillarVisit pillar=new();
     private readonly ChaoWander wander=new();
+    private readonly ChaoSwimOuting swimOuting=new();
+    internal ChaoSwimOuting SwimOuting=>swimOuting;
     private readonly ChaoWanderPause wanderPause=new();
     private readonly ChaoLeisure leisure=new();
     internal ChaoLeisure LeisureExecutor=>leisure;
@@ -112,7 +114,7 @@ public partial class GardenEgg : CharacterBody3D
                 GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
                 Courtship?.Suspend(this);
                 interests.Cancel(this,visual);
-                pillar.Cancel();
+                pillar.Cancel();swimOuting.End("picked up");
                 rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
                 distress.PickUp(visual,Asleep || islandNap.IsNapping,Data.Chao);
             }
@@ -329,6 +331,25 @@ public partial class GardenEgg : CharacterBody3D
             interests.Cancel(this,visual);
             wateringCan?.Cancel(this);
         }
+        // A Leisure swim owns the Chao until it is back on the shore (see ChaoSwimOuting).
+        if (cliff==null && swimOuting.Active)
+        {
+            if (callRemaining>0) swimOuting.End("called by the player");
+            else
+            {
+                if (!coordinatedLeisure) swimOuting.Leave(state); // another need wins: swim out calmly
+                var aim=swimOuting.Target(Position,inWater,state,dt);
+                var toward=aim-Position; toward.Y=0;
+                bool swimMoving=motion.Step(this,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
+                inWater=motion.IsSwimmingAt(Position);
+                bool swimmer=state.Swim>=100;
+                if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
+                ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.Flying);
+                SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref swimBeat);
+                if (swimOuting.Finished(Position,inWater)) { swimOuting.End("returned to the shore"); roam=0; }
+                return swimLanding;
+            }
+        }
         if (cliff==null && wateringCan?.Step(this,visual,state,motion,dt,coordinatedLeisure && callRemaining<=0 && !rest.Requested && !islandNap.IsVisiting && !leisure.Active)==true)
             return false;
         if (pillar.Active && pillar.Step(this,visual,state,motion,dt,false)) return false;
@@ -361,6 +382,7 @@ public partial class GardenEgg : CharacterBody3D
             leisure.Step(this,visual,state,motion,dt,coordinatedLeisure && !called && !rest.Requested && !islandNap.IsVisiting && !pillar.Active && !interests.Busy))
             return false;
         roam-=dt;
+        if (roam<=0 && cliff==null && !called && coordinatedLeisure && !inWater && swimOuting.TryStart(state,GD.Randf)) return false;
         if (roam<=0 || (!inWater && !motion.LeavingPond && motion.BlockedTime>.75f))
         {
             if (roam>0) wander.ReportBlocked();
