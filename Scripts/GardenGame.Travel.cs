@@ -74,6 +74,9 @@ public partial class GardenGame
         zone = next; EnsureGardenTrees(); world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         chaoMotion.GardenPond=zone==GardenZone.Garden; moriWander.GardenLandmarks=zone==GardenZone.Garden;
         moriWander.ClearRoute(); moriWander.ForgetProblems(); ChaoLeisure.ForgetReachability();
+        // Pond fish shy away from Chao swimming nearby (Mori and the residents).
+        if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
+            pondLife.Swimmers=()=>world.GetChildren().OfType<GardenEgg>().Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         if (zone==GardenZone.Expedition) pet.Expedition.VisitedAreas.Add(travel.ExpeditionArea);

@@ -25,6 +25,9 @@ public static class GardenArt
         return at;
     }
     public const float PondRadius = 11.4f;
+    // Tips of the tall shore reeds, recorded while the garden is built (dragonfly perches).
+    private static readonly List<Vector3> reedTips=new();
+    internal static IReadOnlyList<Vector3> ReedTips=>reedTips;
     public const float PondDepth = .30f;
     public static bool IsPondWater(Vector3 at) =>
         !MountainInterior.Contains(at) && at.Y<.11f && new Vector2(at.X-Pond.X,at.Z-Pond.Z).LengthSquared()<PondRadius*PondRadius;
@@ -299,6 +302,7 @@ public static class GardenArt
         }
         MountainInterior.Build(root,strata);
         var details = new RandomNumberGenerator { Seed = 731 };
+        reedTips.Clear();
         for (int i=0;i<28;i++)
         {
             float angle = details.RandfRange(0,Mathf.Tau);
@@ -307,12 +311,16 @@ public static class GardenArt
             for (int reed=0;reed<4;reed++)
             {
                 float height = details.RandfRange(.28f,.83f);
+                var bladeCenter=shore+new Vector3(reed*.11f,height*.5f,details.RandfRange(-.2f,.2f));
                 var blade = Shape(root,new CylinderMesh { TopRadius=.005f,BottomRadius=.035f,Height=height,RadialSegments=4 },
-                    shore+new Vector3(reed*.11f,height*.5f,details.RandfRange(-.2f,.2f)),
-                    Vector3.One,new(reed%2==0?"506247":"697755"));
+                    bladeCenter,Vector3.One,new(reed%2==0?"506247":"697755"));
                 blade.RotationDegrees = new(0,0,details.RandfRange(-23,23));
+                // Tall blades become dragonfly perches (same random sequence as before).
+                if (height>.55f) reedTips.Add(blade.Transform*(Vector3.Up*height*.5f));
             }
         }
+        // Living pond: fish schools and dragonflies (scenery, rebuilt with the garden, never saved).
+        root.AddChild(new GardenPondLife());
         // A worn trail marker at the fork.
         Shape(root,new BoxMesh(),new(2,.72f,-5.15f),new(.15f,1.44f,.15f),new("514638"));
         Shape(root,new BoxMesh(),new(2,1.40f,-5),new(.98f,.38f,.13f),new("72634e"));

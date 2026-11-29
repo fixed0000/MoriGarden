@@ -5,9 +5,11 @@ using Godot;
 
 namespace Mori;
 
-// Sea and Palm are Coastal Cove targets; the garden ones are unchanged.
-internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm }
-internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look);
+// Sea and Palm are Coastal Cove targets; Fish and Dragonfly are the Mori Garden pond animals (3.5).
+internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm, Fish, Dragonfly }
+// Follow: a moving target (fish school, dragonfly) the Chao keeps looking at.
+internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look,Func<Vector3>? Follow=null)
+{internal bool Animal=>Kind is GardenObservationKind.Fish or GardenObservationKind.Dragonfly;}
 
 // A short branch of ChaoLeisure, using the same navigation and motion, not a second AI.
 internal sealed class ChaoGardenObservation
@@ -25,6 +27,7 @@ internal sealed class ChaoGardenObservation
     private readonly ChaoWander route=new();
     private float elapsed,watch,duration,gait,verify;
     internal bool Active=>target!=null;
+    private Vector3 Focus=>target?.Follow?.Invoke() ?? target?.Look ?? Vector3.Zero;
     internal bool Watching=>Active && Phase=="Observe";
     internal string Phase {get;private set;}="Inactive";
     internal GardenObservationKind? Kind=>target?.Kind;
@@ -67,13 +70,13 @@ internal sealed class ChaoGardenObservation
         if(!Ready)return Array.Empty<GardenObservationTarget>();
         if(now<cacheUntil && actor.Position.DistanceTo(cachedAt)<1)return cached;
         cacheUntil=now+4;cachedAt=actor.Position;var found=new List<GardenObservationTarget>();
-        void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look,float reach=5.5f)
+        void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look,float reach=5.5f,Func<Vector3>? follow=null)
         {
-            if(kind==GardenObservationKind.Pond && !GardenArt.IsPondWater(look))return;
+            if(kind is GardenObservationKind.Pond or GardenObservationKind.Fish && !GardenArt.IsPondWater(look))return;
             if(kind==GardenObservationKind.Sea && CoastalCove.Water.Depth(new(look.X,look.Z))<.3f)return;
             if(recentKind==kind && recentSource==source.GetInstanceId() && now-lastCompletedAt<180)return;
             if(Flat(goal-actor.Position)>reach || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
-            found.Add(new(kind,source,floor,look));
+            found.Add(new(kind,source,floor,look,follow));
         }
         if(LeisureAreas.Coastal(area))
         {
@@ -111,17 +114,45 @@ internal sealed class ChaoGardenObservation
                     Add(GardenObservationKind.Pond,pond,GardenArt.Pond+direction*(GardenArt.PondRadius+1.2f),GardenArt.Pond+direction*(GardenArt.PondRadius-1)+Vector3.Down*.03f);
                 }
         }
+        if(world.GetChildren().OfType<GardenPondLife>().FirstOrDefault() is {} life)
+        {
+            // Fish: from a dry spot on the bank, facing the nearest schools out in the water.
+            var radial=actor.Position-GardenArt.Pond;radial.Y=0;
+            if(radial.Length()>GardenArt.PondRadius && radial.Length()<GardenArt.PondRadius+6.5f)
+                foreach(var school in life.Schools.OrderBy(s=>Flat(s.Center-actor.Position)).Take(2))
+                {
+                    var toward=school.Center-GardenArt.Pond;toward.Y=0;if(toward.LengthSquared()<.01f)continue;
+                    var bank=GardenArt.Pond+toward.Normalized()*(GardenArt.PondRadius+1.2f);
+                    if(Flat(school.Center-bank)>7.5f)continue;
+                    var s=school;Add(GardenObservationKind.Fish,s,bank,s.Center,7,()=>s.Center);
+                }
+            // Dragonflies: one close by is watched from where the Chao stands; it is never followed into the water.
+            foreach(var fly in life.Dragonflies.Where(f=>Flat(f.Position-actor.Position)<4.5f).OrderBy(f=>Flat(f.Position-actor.Position)).Take(2))
+            {var f=fly;Add(GardenObservationKind.Dragonfly,f,actor.Position,f.Position,.3f,()=>f.Position);}
+        }
         Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
         cached=found.ToArray();return cached;
+    }
+    // Pond animals draw curious Chao more than the still scenery; without them the choice is uniform as before.
+    private GardenObservationTarget Pick(GardenObservationTarget[] options,PetState state)
+    {
+        if(!options.Any(o=>o.Animal))return options[random.Next(options.Length)];
+        float curious=Math.Clamp((state.Personality?.Curious ?? 0)/100f,-1,1);
+        var weights=options.Select(o=>o.Animal ? 1.4f+.8f*curious : 1f).ToArray();
+        double pick=random.NextDouble()*weights.Sum();
+        for(int i=0;i<options.Length;i++){pick-=weights[i];if(pick<0)return options[i];}
+        return options[^1];
     }
     internal bool TryBegin(CharacterBody3D actor,Node3D art,PetState state,GardenObservationKind? specific=null)
     {
         if(Active || !Ready || ChaoObservationPolicy.Probability(state)<=0)return false;
         var options=Targets(actor).Where(t=>specific==null || t.Kind==specific).ToArray();
         if(options.Length==0)return false;
-        var choice=options[random.Next(options.Length)];
+        var choice=Pick(options,state);
         if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out _) || !Reachable(actor,choice.Goal))return false;
-        target=choice;elapsed=watch=gait=verify=0;duration=ChaoObservationPolicy.Duration(state,random.NextDouble());Phase="Notice";LastReason="None";
+        // Calm (carefree) Chao watch a little longer, energetic ones go back to their business sooner (policy);
+        // the fish get a moment more, since following a school takes a while.
+        target=choice;elapsed=watch=gait=verify=0;duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);Phase="Notice";LastReason="None";
         state.Mood.React(ChaoEmotion.Curious,.22f,Math.Min(12,duration+3),"garden-observation",20);return true;
     }
     internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)=>Ready && random.NextDouble()<ChaoObservationPolicy.Probability(state) && TryBegin(actor,art,state);
@@ -135,7 +166,7 @@ internal sealed class ChaoGardenObservation
         if(verify<=0)
         {
             verify=.8f;
-            if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,Ground,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,target.Look))
+            if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,Ground,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,Focus))
             {Cancel(art,"Observation no longer safe or visible");return false;}
         }
         if(Phase=="Notice" && elapsed>=.65f)Phase="Approach";
@@ -149,13 +180,24 @@ internal sealed class ChaoGardenObservation
         }
         else
         {
-            var towardLook=target.Look-actor.Position;towardLook.Y=0;
+            var towardLook=Focus-actor.Position;towardLook.Y=0;
             if(towardLook.LengthSquared()>.01f)actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(towardLook.X,towardLook.Z),1-Mathf.Exp(-4*dt)),0);
             motion.Step(actor,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
             if(Phase=="Observe")watch+=dt;
         }
-        var focus=target.Look;
-        if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*(target.Kind==GardenObservationKind.Sea ? .6f : 1.1f))*(target.Kind switch{GardenObservationKind.LookAround=>1.2f,GardenObservationKind.Sea=>2.4f,_=>.28f}));
+        var focus=Focus;
+        // A moving animal leads the eyes by itself; still scenery gets a slow look from side to side.
+        if(target.Animal)
+        {
+            if(Phase!="Approach")ImportedChao.Express(art,ChaoExpression.Curious,.3f,.8f);
+            // Gone out of sight range (flown off, swum away): end calmly, never chase it.
+            if(Flat(focus-actor.Position)>(target.Kind==GardenObservationKind.Fish ? 9.5f : 6.5f))
+            {
+                if(watch>=2){Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;nextAllowed=now+75+random.NextDouble()*40;End(art);LastReason="Succeeded (animal moved on)";return false;}
+                Cancel(art,"Animal moved out of sight");return false;
+            }
+        }
+        else if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*(target.Kind==GardenObservationKind.Sea ? .6f : 1.1f))*(target.Kind switch{GardenObservationKind.LookAround=>1.2f,GardenObservationKind.Sea=>2.4f,_=>.28f}));
         ImportedChao.Attend(art,focus,55);
         if(watch>=duration)
         {
