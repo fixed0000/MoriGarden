@@ -164,7 +164,12 @@ public partial class ImportedChao
     private void BlendLimbs(float dt)
     {
         bool upright=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction;
-        bool wasUpright=previousPose is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction;
+        // Letting go of an instrument, item or another Chao's paw eases the arms back as well,
+        // instead of snapping them from the grip to the free pose in one frame.
+        bool wasUpright=previousPose is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction or ChaoPoseKind.Grip;
+        // Arms coming back to an upright pose from anything else (a climb, a jump, lying on the
+        // grass, getting up) ease too; the feet keep their landing contact.
+        bool armsReturning=upright && previousPose!=PoseKind;
         // Blending eases pose changes. In steady walking the step cycle is authored every frame and
         // a filter would drag planted feet forward, so it only covers the first moments of a walk.
         steadyWalk=PoseKind==ChaoPoseKind.Walk && previousPose==ChaoPoseKind.Walk ? steadyWalk+dt : 0;
@@ -173,7 +178,7 @@ public partial class ImportedChao
         {
             if(FindChild(name,true,false) is not Node3D limb)continue;
             var target=limb.Transform;
-            if(poseInitialized && upright && wasUpright && !heldExternally && blendedLimbs.TryGetValue(limb,out var previous))
+            if(poseInitialized && upright && (wasUpright || armsReturning && name.StartsWith("Paddle")) && !heldExternally && blendedLimbs.TryGetValue(limb,out var previous))
                 limb.Transform=previous.InterpolateWith(target,1-Mathf.Exp(-(name.StartsWith("Foot") ? 26 : 18)*dt));
             blendedLimbs[limb]=limb.Transform;
         }

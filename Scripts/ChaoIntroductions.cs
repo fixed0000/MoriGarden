@@ -19,6 +19,12 @@ internal sealed class ChaoIntroductions
     private Meeting? meeting;
     private float scan;
 
+    // Distance between the two Chao when they shake paws: close enough for both paws to meet
+    // at HandPoint with their natural arm length (ImportedChao.ReachPaw never stretches an arm).
+    internal const float ShakeDistance=.36f;
+    internal static Vector3 HandPoint(Vector3 a,Vector3 b,float shakeTime=float.NaN)=>
+        (a+b)*.5f+Vector3.Up*(.145f+(float.IsNaN(shakeTime) ? 0 : Mathf.Sin(shakeTime*23)*.026f));
+
     public bool Active => meeting!=null;
 
     public bool Uses(CharacterBody3D actor) => meeting!=null && (meeting.A.Actor==actor || meeting.B.Actor==actor);
@@ -94,13 +100,13 @@ internal sealed class ChaoIntroductions
                 }
                 break;
             case Phase.Approach:
-                if (distance<=.365f)
+                if (distance<=ShakeDistance+.005f)
                 {
                     Normal(pair.A); Normal(pair.B);
                     Next(pair,Phase.Talk);
                     break;
                 }
-                var step=toward*Mathf.Min(dt*.68f,(distance-.36f)*.5f);
+                var step=toward*Mathf.Min(dt*.68f,(distance-ShakeDistance)*.5f);
                 aBody.MoveAndCollide(step);
                 bBody.MoveAndCollide(-step);
                 ImportedChao.MovePose(pair.A.Art,pair.Time*12,true,false,false,false,false,false);
@@ -120,7 +126,7 @@ internal sealed class ChaoIntroductions
             case Phase.Lower:
                 float weight=Mathf.SmoothStep(0,1,Mathf.Clamp(pair.Time/.5f,0,1));
                 if (pair.Stage==Phase.Lower) weight=1-weight;
-                var handPoint=(aBody.GlobalPosition+bBody.GlobalPosition)*.5f+Vector3.Up*.145f;
+                var handPoint=HandPoint(aBody.GlobalPosition,bBody.GlobalPosition);
                 ImportedChao.HandshakePose(pair.A.Art,handPoint,weight);
                 ImportedChao.HandshakePose(pair.B.Art,handPoint,weight);
                 if (pair.Time>=.5f)
@@ -130,8 +136,7 @@ internal sealed class ChaoIntroductions
                 }
                 break;
             case Phase.Shake:
-                var grip=(aBody.GlobalPosition+bBody.GlobalPosition)*.5f+
-                    Vector3.Up*(.145f+Mathf.Sin(pair.Time*23)*.026f);
+                var grip=HandPoint(aBody.GlobalPosition,bBody.GlobalPosition,pair.Time);
                 ImportedChao.HandshakePose(pair.A.Art,grip);
                 ImportedChao.HandshakePose(pair.B.Art,grip);
                 if (pair.Time>=2.6f)

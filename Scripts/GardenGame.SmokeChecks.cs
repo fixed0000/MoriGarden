@@ -257,7 +257,7 @@ public partial class GardenGame
         {
             var sample=new GardenEgg { Data=new GardenEggState { Color=color,Hatched=true } };
             world.AddChild(sample);
-            foreach (string part in new[]{"Body_2","FootL","PaddleR","Center_Mouth"})
+            foreach (string part in new[]{"Body_2","FootLMesh","PaddleRMesh","Center_Mouth"})
                 if (sample.FindChild(part,true,false) is not MeshInstance3D mesh ||
                     mesh.MaterialOverride is not StandardMaterial3D paint || paint.AlbedoColor!=GardenEgg.Pigment(color))
                     throw new Exception($"{color} Chao did not color {part}");
@@ -745,19 +745,17 @@ public partial class GardenGame
         foreach(string name in new[]{"Flute","Synthesizer","Rattle"})
         {
             var instrument=world.GetNode<ToyCar>(name);
-            instrument.BeginPlay(friend,new PetState { Fun=20 }); instrument.PlayPose(friend,friendArt);
-            Vector3[] grips=name=="Flute" ? new[]{instrument.ToGlobal(new(-.065f,.039f,0)),instrument.ToGlobal(new(.085f,.039f,0))}
-                : name=="Rattle" ? new[]{instrument.ToGlobal(new(-.028f,.038f,-.115f)),instrument.ToGlobal(new(.028f,.038f,-.075f))}
-                : new[]{instrument.GlobalPosition-friend.Basis.X*.09f+Vector3.Up*.103f,instrument.GlobalPosition+friend.Basis.X*.09f+Vector3.Up*.103f};
-            for(int i=0;i<2;i++)
-            {
-                var paw=(Node3D)friendArt.FindChild(i==0 ? "PaddleL" : "PaddleR",true,false);
-                float gap=paw.ToGlobal(Vector3.Down*.0541f).DistanceTo(grips[i]);
-                if (gap>.025f) throw new Exception($"{name} paw missed its grip by {gap}");
-            }
+            // Past the short lift from the ground, every paw that holds the item touches its grip
+            // (the rattle is held in one paw).
+            var model=(ImportedChao)friendArt;
+            instrument.BeginPlay(friend,new PetState { Fun=20 });
+            for(int f=0;f<30;f++){model.LastReach.Clear();instrument.Advance(1f/60);instrument.PlayPose(friend,friendArt);}
+            if (model.LastReach.Count<(name=="Rattle" ? 1 : 2)) throw new Exception($"{name} is not held by the paws");
+            foreach (var (paw,reach) in model.LastReach)
+                if (reach.Gap>.025f) throw new Exception($"{name} {paw} missed its grip by {reach.Gap}");
             instrument.CancelPlay(friend);
             ImportedChao.ThinkPose(friendArt,4); instrument.HoldByChao(friend,friendArt);
-            if (name=="Synthesizer" && instrument.Position.Z-friend.Position.Z-.09f<.10f)
+            if (name=="Synthesizer" && ChaoBodyGeometry.Capture(model).CountInside(ChaoBodyGeometry.SurfacePoints(instrument))>0)
                 throw new Exception("Held keyboard intersects the Chao torso");
             instrument.Toss(Vector3.Up*.1f);
         }
@@ -1214,10 +1212,10 @@ public partial class GardenGame
         }
         if (group.Active || !piano.PlayedBy(friend) || !guitar.PlayedBy(lead))
             throw new Exception("The musical duet did not begin with separate instruments");
-        piano.PlayPose(friend,friendArt);
+        piano.Advance(.4f); piano.PlayPose(friend,friendArt); // past the short lift from the ground
         if (piano.GetNodeOrNull<Node3D>("ShoulderStrap")?.Visible!=true || piano.Basis.Z.Dot(friend.Basis.Z)>-.9f)
             throw new Exception("Synthesizer strap or keyboard orientation is wrong");
-        piano.Advance(59.9f);
+        piano.Advance(59.5f);
         if (!piano.PlayedBy(friend)) throw new Exception("Music stopped before one minute");
         guitar.FinishBall();
         if (piano.Performing) throw new Exception("The ensemble kept playing after one member stopped");
@@ -1454,7 +1452,7 @@ public partial class GardenGame
             idea|=mainOrb.CurrentGlyph=="!";
             smiled|=saves==1 && other.Art is ImportedChao { Expression:ChaoExpression.Happy };
             touched|=test.Active && saves==0 &&
-                firstPaw.ToGlobal(Vector3.Down*.054f).DistanceTo(secondPaw.ToGlobal(Vector3.Down*.054f))<.045f;
+                firstPaw.ToGlobal(Vector3.Down*ImportedChao.PaddleTipDepth).DistanceTo(secondPaw.ToGlobal(Vector3.Down*ImportedChao.PaddleTipDepth))<.045f;
         }
         var link=pet.SocialLink(eggState.Id,"main");
         if (!thought || !idea || !smiled || !touched || saves!=1 || test.Active || link is not { Met:true,Introduced:true } ||

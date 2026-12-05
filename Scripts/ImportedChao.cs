@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 namespace Mori;
@@ -120,10 +121,12 @@ public partial class ImportedChao : Node3D
             }
         }
         ApplyIdleGestureVisuals();
+        // Last word on the limbs for this frame: whatever the poses above wrote, arms stay on
+        // their shoulders and feet under the body.
+        KeepLimbsAttached(this);
     }
     private readonly System.Collections.Generic.Dictionary<Node3D,Vector3> feet=new();
     private readonly System.Collections.Generic.Dictionary<Node3D,(Vector3 Position,Vector3 Scale)> paddleRest=new();
-    private readonly System.Collections.Generic.Dictionary<Node3D,MeshInstance3D> instrumentArms=new();
     private readonly System.Collections.Generic.Dictionary<Node3D,(Node3D Sleep,Node3D Happy,Node3D Squint)> eyeShapes=new();
     private readonly System.Collections.Generic.Dictionary<MeshInstance3D,(Material? Original,ShaderMaterial Half)> lids=new();
     private static readonly Shader LidShader=new() { Code="""
@@ -348,17 +351,27 @@ public partial class ImportedChao : Node3D
         art.Position=Vector3.Up*Mathf.Lerp(.008f,.075f,blend);
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
             head.Rotation=new(-.23f*blend,CloudLook(elapsed)*blend,0);
+        // Lying back: the arms turn about the shoulders to rest on the grass beside the body and
+        // the body itself settles onto the floor; no limb is moved away from the body.
         foreach (int side in new[]{-1,1})
         {
             if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
-            {
-                paw.Position+=new Vector3(side*.035f,-.035f,-.11f)*blend;
-                paw.Quaternion=paw.Quaternion.Slerp(new Quaternion(Vector3.Down,art.Basis.Inverse()*Vector3.Down),blend);
-                GroundRestLimb(paw,art,blend);
-            }
+                paw.Quaternion=paw.Quaternion.Slerp(TowardFloor(paw,side,.45f),blend);
             if (art.FindChild(side<0 ? "FootL" : "FootR",true,false) is Node3D foot)
-            { foot.Position+=new Vector3(side*.014f,-.008f,-.105f)*blend; foot.Rotation=new(-.35f*blend,0,side*.10f*blend); GroundRestLimb(foot,art,blend); }
+                foot.Rotation=new(-.35f*blend,0,side*.10f*blend);
         }
+        KeepLimbsAttached(art);
+        RestOnFloor(art,blend);
+    }
+
+    // Rotation (in the paddle's parent space) that points the arm at the floor, splayed a little
+    // outward to its own side so the paws land beside the body rather than under it.
+    private static Quaternion TowardFloor(Node3D paw,int side,float splay)
+    {
+        var parent=paw.GetParent<Node3D>();
+        var down=(parent.GlobalBasis.Inverse()*Vector3.Down).Normalized();
+        var aim=(down+new Vector3(side*splay,0,0)).Normalized(); // the body's own side
+        return aim.IsFinite() ? new Quaternion(Vector3.Down,aim).Normalized() : Quaternion.Identity;
     }
 
     private static float CloudLook(float elapsed)
@@ -375,54 +388,59 @@ public partial class ImportedChao : Node3D
 
     public static void StandUpPose(Node3D art,Quaternion from,Vector3 fromHeight,float progress,bool fromCrawl=false)
     {
+        // Getting up: lying → paws planted → pushing up → standing. Every limb only turns about
+        // its own joint (paws at the shoulders, feet under the body); the floor is reached by
+        // placing the body (RestOnFloor), so arms and feet stay attached throughout. The limbs
+        // start from exactly where the previous pose (sleep, crawl, fall) left them.
+        bool starting=art is ImportedChao before && before.PoseKind!=ChaoPoseKind.Rise;
         Pose(art,ChaoPoseKind.Rise);
-        if (art is ImportedChao model) model.alignSoles=false;
+        if (art is not ImportedChao model) return;
+        model.alignSoles=false;
         float t=Mathf.Clamp(progress,0,1);
+        if (starting || model.riseFrom.Count==0) model.CaptureRiseStart();
         Gait(art,0,false,false); CloseEyes(art,false);
         float push=Mathf.SmoothStep(0,1,Mathf.Clamp((t-(fromCrawl ? 0 : .28f))/(fromCrawl ? .85f : .65f),0,1));
         art.Quaternion=from.Slerp(Quaternion.Identity,push);
         art.Position=fromHeight.Lerp(Vector3.Up*.008f,push);
         if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.18f*(1-push),0,0);
+        // How much the start pose still shows, and how firmly the paws are planted. From a crawl
+        // the paws come off the ground at once (turned up about the shoulders, so they do not
+        // drag), and the body is carried up by the feet.
+        float leave=Mathf.SmoothStep(0,1,Mathf.Clamp(t/(fromCrawl ? .035f : .22f),0,1));
+        float brace=fromCrawl ? 1-push : 1-Mathf.SmoothStep(.70f,.97f,t);
+        float crawlLift=CrawlRiseLift*Mathf.SmoothStep(0,1,Mathf.Clamp(t/.035f,0,1));
         foreach(int side in new[]{-1,1})
-            if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
-            {
-                if(fromCrawl)
-                {
-                    float lift=Mathf.Sin(Mathf.Clamp(t/.8f,0,1)*Mathf.Pi)*.055f;
-                    paw.Position+=new Vector3(side*.025f,0,-.025f)*(1-push);
-                    paw.GlobalPosition+=Vector3.Up*(.025f+lift)*(1-push);
-                    paw.Rotation=new(-.65f*(1-push),0,side*.24f*(1-push));
-                    continue;
-                }
-                float brace=1-Mathf.SmoothStep(.70f,.97f,t);
-                paw.Position+=new Vector3(side*.055f,-.035f,-.10f)*brace;
-                paw.Quaternion=paw.Quaternion.Slerp(new Quaternion(Vector3.Down,art.Basis.Inverse()*Vector3.Down),brace);
-                GroundRestLimb(paw,art,brace);
-            }
-    }
-
-    private static void GroundRestLimb(Node3D limb,Node3D art,float blend)
-    {
-        var meshes=new System.Collections.Generic.List<MeshInstance3D>();
-        if (limb is MeshInstance3D own) meshes.Add(own);
-        foreach(var child in limb.FindChildren("*","MeshInstance3D",true,false)) meshes.Add((MeshInstance3D)child);
-        float bottom=float.MaxValue;
-        foreach(var mesh in meshes)
         {
-            var bounds=mesh.GetAabb();
-            for(int i=0;i<8;i++) bottom=Mathf.Min(bottom,(mesh.GlobalTransform*bounds.GetEndpoint(i)).Y);
+            string suffix=side<0 ? "L" : "R";
+            if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw)
+            {
+                var planted=fromCrawl ? Quaternion.FromEuler(new(CrawlPawReach-crawlLift,side*.22f,side*.26f)) : TowardFloor(paw,side,.35f);
+                var target=paw.Quaternion.Normalized().Slerp(planted,brace);
+                paw.Quaternion=model.riseFrom.TryGetValue(paw,out var start) ? start.Slerp(target,leave) : target;
+            }
+            if (art.FindChild("Foot"+suffix,true,false) is Node3D foot && model.riseFrom.TryGetValue(foot,out var footStart))
+                foot.Quaternion=footStart.Slerp(foot.Quaternion.Normalized(),Mathf.SmoothStep(0,1,Mathf.Clamp(t/.45f,0,1)));
         }
-        if (bottom==float.MaxValue || art.GetParent() is not Node3D actor) return;
-        var floor=art.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
-            actor.GlobalPosition+Vector3.Up*.3f,actor.GlobalPosition-Vector3.Up*.2f,1));
-        if (floor.Count>0) limb.GlobalPosition+=Vector3.Up*(((Vector3)floor["position"]).Y+.004f-bottom)*blend;
+        KeepLimbsAttached(art);
+        RestOnFloor(art,1,.12f);
+    }
+    internal const float CrawlRiseLift=.5f;
+    // Limb rotations at the moment getting up began.
+    private readonly System.Collections.Generic.Dictionary<Node3D,Quaternion> riseFrom=new();
+    private void CaptureRiseStart()
+    {
+        riseFrom.Clear();
+        foreach (string name in new[]{"PaddleL","PaddleR","FootL","FootR"})
+            if (FindChild(name,true,false) is Node3D limb) riseFrom[limb]=limb.Quaternion.Normalized();
     }
 
     public static void BallHitPose(Node3D art,Vector3 ball,float progress)
     {
         float reach=Mathf.Sin(Mathf.Clamp(progress,0,1)*Mathf.Pi);
         HandshakePose(art,ball,reach);
-        if (art.FindChild("PaddleR",true,false) is Node3D paw) paw.RotateX(-.3f*reach);
+        // The flick turns about the shoulder joint (the paddle node), so the arm stays attached.
+        if (art.FindChild("PaddleR",true,false) is Node3D paw)
+            paw.Basis=new Basis(paw.Basis.X.Normalized(),-.3f*reach)*paw.Basis;
     }
 
     public static void LieDown(Node3D art,float progress,int manners=50)
@@ -472,7 +490,6 @@ public partial class ImportedChao : Node3D
     public static void Gait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
     {
         if(!distancePhase && art is ImportedChao tempo && tempo.personality!=null && !swimming && !tempo.crawls)phase=phase*1.65f*tempo.individualPace+tempo.individualPhase;
-        if (art is ImportedChao gripModel) foreach(var arm in gripModel.instrumentArms.Values) arm.Hide();
         // In the planted-step cycle the left foot is forward at phase 0, so the right arm leads then.
         float swing=moving ? (distancePhase && !swimming ? Mathf.Cos(phase) : Mathf.Sin(phase*(struggling ? 2.3f : 1))) : 0;
         for(int side=-1;side<=1;side+=2)
@@ -575,16 +592,15 @@ public partial class ImportedChao : Node3D
                 foreach(int side in new[]{-1,1})
                     if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
                     {
+                        // Turned about the shoulder only: at the crawl pitch the arm reaches the
+                        // ground by itself, so the paw is never pulled away from the body.
                         paw.Rotation=new(CrawlPawReach+side*stroke*.68f,side*.22f,side*.26f);
-                        paw.Position+=new Vector3(side*.015f,side*stroke*.026f,.025f);
-                        GroundRestLimb(paw,art,.9f);
                     }
                 foreach(string side in new[]{"L","R"})
                     if (art.FindChild("Foot"+side,true,false) is Node3D foot)
                     {
                         if (crawler.feet.TryGetValue(foot,out var rest)) foot.Position=rest+new Vector3(stroke*.014f,0,0);
                         foot.Rotation=new(CrawlFootTuck,stroke*.07f,stroke*.045f);
-                        GroundRestLimb(foot,art,.9f);
                     }
             }
             // Getting down on all fours eases the body and head
@@ -600,7 +616,11 @@ public partial class ImportedChao : Node3D
                 if (shownHead is Quaternion head0 && art.FindChild("HeadPivot",true,false) is Node3D headNode)
                     headNode.Quaternion=head0.Normalized().Slerp(headNode.Quaternion.Normalized(),follow).Normalized();
             }
+            // On all fours, floor contact comes from the body's height (after the easing above),
+            // never from pulling paws or feet away from the body.
+            if (crawler.wasCrawling) RestOnFloor(art,1,.08f);
         }
+        KeepLimbsAttached(art);
     }
     private const float CrawlShiftTime=.35f;
     private float crawlShift,crawlShiftClock;
@@ -650,17 +670,15 @@ public partial class ImportedChao : Node3D
     {
         MovePose(art,0,false,false,false,false,false,false);
         Pose(art,ChaoPoseKind.Grip);
-        if (art.FindChild("PaddleR",true,false) is not Node3D paw || paw.GetParent() is not Node3D shoulder)
-            return;
-        var direction=shoulder.ToLocal(grip)-paw.Position;
-        float length=direction.Length();
-        if (length<=.01f) return;
-        var reach=direction/length;
-        float advance=Mathf.Clamp(length-.106f,0,.078f);
-        paw.Quaternion=paw.Quaternion.Slerp(new Quaternion(Vector3.Down,reach),weight);
-        paw.Position+=reach*advance*weight;
-        paw.Scale*=Vector3.One.Lerp(new Vector3(.88f,Mathf.Clamp((length-advance)/.054f,1,2.8f),.88f),weight);
+        if (art.FindChild("PaddleR",true,false) is not Node3D paw) return;
+        // Offering a paw: the body turns its right side a little toward the other Chao and leans
+        // in, so the paw meets the grip without stretching (the bodies cannot come closer than
+        // their collision spheres allow). MovePose above has just reset the body rotation.
+        weight=Mathf.Clamp(weight,0,1);
+        art.Rotation=new(HandshakeLean*weight,-HandshakeTurn*weight,0);
+        ReachPaw(art,paw,grip,weight);
     }
+    internal const float HandshakeTurn=.5f, HandshakeLean=.2f;
 
     public static void IdeaPose(Node3D art,float weight=1)
     {
@@ -701,36 +719,93 @@ public partial class ImportedChao : Node3D
     {
         Pose(art,ChaoPoseKind.Grip);Attend(art,(leftGrip+rightGrip)*.5f,65);
         foreach(var (suffix,grip) in new[]{("L",leftGrip),("R",rightGrip)})
-        {
-            if (art.FindChild("Paddle"+suffix,true,false) is not Node3D paw || paw.GetParent() is not Node3D shoulder) continue;
-            if (art is ImportedChao model && model.paddleRest.TryGetValue(paw,out var rest))
-            { paw.Position=rest.Position; paw.Scale=rest.Scale; }
-            var delta=shoulder.ToLocal(grip)-paw.Position;
-            float distance=delta.Length(); if (distance<.01f) continue;
-            var direction=delta/distance;
-            paw.Quaternion=new Quaternion(Vector3.Down,direction);
-            paw.Position=shoulder.ToLocal(grip)-paw.Basis*(Vector3.Down*.0541f);
-            if (art is ImportedChao arms && arms.paddleRest.TryGetValue(paw,out var origin) && paw is MeshInstance3D hand)
-            {
-                if (!arms.instrumentArms.TryGetValue(paw,out var upper))
-                {
-                    upper=new MeshInstance3D { Mesh=new CylinderMesh { TopRadius=.026f,BottomRadius=.030f,Height=1,RadialSegments=8 },Name="InstrumentArm"+suffix };
-                    shoulder.AddChild(upper); arms.instrumentArms[paw]=upper;
-                }
-                var from=origin.Position+Vector3.Up*.035f;
-                var to=paw.Position-direction*.045f;
-                var reach=to-from;
-                upper.Visible=reach.Length()>.015f;
-                upper.MaterialOverride=hand.GetActiveMaterial(0);
-                if(upper.Visible) { upper.Position=(from+to)*.5f; upper.Scale=new(1,reach.Length(),1); upper.Quaternion=new Quaternion(Vector3.Up,reach.Normalized()); }
-            }
-        }
+            if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw) ReachPaw(art,paw,grip,1);
     }
+
+    // One paw holds an item (a rattle); the other keeps the pose it already has.
+    internal static void OnePawGrip(Node3D art,Vector3 grip,bool right=true)
+    {
+        Pose(art,ChaoPoseKind.Grip);Attend(art,grip,65);
+        if (art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw) ReachPaw(art,paw,grip,1);
+    }
+
+    // ---- Reaching with the model's own paw (no added geometry, no stretching) ----
+    // The paddle mesh is the whole arm. It turns about its shoulder joint (the same joint the
+    // sport rig uses) so its tip points at the target. The joint may give a little along the
+    // reach — at most ArmGive of the arm's own length outward and ArmFold inward — and a target
+    // beyond that is simply not reached: the paw stops at the nearest allowed point. The scale
+    // always stays the rest scale. The arm length is measured from this model's paddle mesh, so
+    // every form and size uses its own limit.
+    internal const float ArmGive=.22f, ArmFold=.22f;
+    // Shoulder joint height above the centre of the supplied paddle mesh, and the paddle tip
+    // below the joint (the tip used by the sport clips and karate contact).
+    internal const float ShoulderJoint=.062f, PaddleTipDepth=ShoulderJoint+.0541f, HipJoint=.040f;
+
+    // Rest position and scale of a paddle in its parent; captured once, like the walk cycle does.
+    internal static (Vector3 Position,Vector3 Scale) PaddleRest(Node3D art,Node3D paw)
+    {
+        if (art is not ImportedChao model) return (paw.Position,Vector3.One);
+        if (!model.paddleRest.TryGetValue(paw,out var rest)) model.paddleRest[paw]=rest=(paw.Position,paw.Scale);
+        return rest;
+    }
+    // The tip of the arm in the paddle (joint) node's own space: the lowest point of its mesh.
+    internal static Vector3 PaddleTipLocal(Node3D paw)
+    {
+        var mesh=paw as MeshInstance3D ?? paw.GetChildren().OfType<MeshInstance3D>().FirstOrDefault();
+        if (mesh?.Mesh!=null)
+        {
+            var box=mesh.GetAabb();var centre=box.GetCenter();
+            var offset=mesh==paw ? Transform3D.Identity : mesh.Transform;
+            if (box.Size.Y>.005f) return offset*new Vector3(centre.X,box.Position.Y,centre.Z);
+        }
+        return Vector3.Down*PaddleTipDepth;
+    }
+    // The mesh that draws a limb (the limb node itself, or the mesh under a joint node).
+    internal static MeshInstance3D? LimbMesh(Node3D limb)=>limb as MeshInstance3D ?? limb.GetChildren().OfType<MeshInstance3D>().FirstOrDefault();
+    // Shoulder joint (parent space), arm tip at rest (parent space) and natural arm length.
+    internal static (Vector3 Pivot,Vector3 Tip,float Length) ArmAtRest(Node3D art,Node3D paw)
+    {
+        var rest=PaddleRest(art,paw);
+        var pivot=rest.Position; // the paddle node is the shoulder joint
+        var tip=rest.Position+rest.Scale*PaddleTipLocal(paw);
+        return (pivot,tip,pivot.DistanceTo(tip));
+    }
+
+    // Turns the paw toward a world-space target. Returns the distance left between the paw tip
+    // and the target (0 when reached), or NaN when nothing could be done.
+    internal static float ReachPaw(Node3D art,Node3D paw,Vector3 target,float weight=1)
+    {
+        if (paw.GetParent() is not Node3D shoulder || !target.IsFinite()) return float.NaN;
+        weight=Mathf.Clamp(float.IsFinite(weight) ? weight : 0,0,1);
+        var rest=PaddleRest(art,paw);
+        var (pivot,tipRest,length)=ArmAtRest(art,paw);
+        // Whatever the previous pose was, start from the rest scale: nothing accumulates.
+        var current=new Transform3D(new Basis(paw.Quaternion.Normalized()).Scaled(rest.Scale),paw.Position);
+        if (!current.IsFinite()) current=new Transform3D(Basis.FromScale(rest.Scale),rest.Position);
+        var local=shoulder.ToLocal(target);
+        var toward=local-pivot;var natural=tipRest-pivot;
+        if (length<1e-4f || toward.LengthSquared()<1e-8f || !local.IsFinite()) { paw.Transform=current; return float.NaN; }
+        var direction=toward.Normalized();
+        var turn=new Quaternion(natural.Normalized(),direction).Normalized();
+        float give=Mathf.Clamp(toward.Length()-length,-ArmFold*length,ArmGive*length);
+        var reached=new Transform3D(new Basis(turn).Scaled(rest.Scale),pivot+turn*(rest.Position-pivot)+direction*give);
+        paw.Transform=weight>=1 ? reached : current.InterpolateWith(reached,weight);
+        paw.Scale=rest.Scale;
+        float gap=paw.ToGlobal(PaddleTipLocal(paw)).DistanceTo(target);
+        if (art is ImportedChao model) model.LastReach[paw.Name]=(gap,length*shoulder.GlobalBasis.Scale.Y,weight,target);
+        return gap;
+    }
+    // Diagnostics for checks: the last reach of each paddle (world metres; gap to the target,
+    // natural arm length, blend weight, target).
+    internal readonly System.Collections.Generic.Dictionary<string,(float Gap,float Length,float Weight,Vector3 Target)> LastReach=new();
 
     public static void InstrumentPose(Node3D art,float time,bool guitar)
     {
         MovePose(art,0,false,false,false,false,false,false);
         ReceivePose(art,.85f);
+        // An instrument is held against the body: the Chao stands upright behind it rather than
+        // leaning in, which would push its chin into the guitar or keyboard.
+        art.Rotation=Vector3.Zero;
         if (art.FindChild("PaddleR",true,false) is Node3D paw)
             paw.Rotation=new(-1.02f+.22f*Mathf.Sin(time*(guitar ? 27 : 11)),0,.22f);
         if (art.FindChild("PaddleL",true,false) is Node3D left)
@@ -841,6 +916,24 @@ public partial class ImportedChao : Node3D
         var scene=document.GenerateScene(state);
         model.AddChild(scene);
         model.softBody=(Node3D)scene;
+        // The supplied paddles turn about the middle of their mesh, so every arm pose used to swing
+        // the shoulder end out of the body. Each paddle now hangs from a shoulder joint node that
+        // keeps the "PaddleL/R" name (every pose writes to it unchanged); the mesh, renamed
+        // "PaddleL/RMesh", sits under it exactly where it was, so the rest look is identical.
+        // The feet likewise turn about the top of the foot, where it meets the body (Chao have no
+        // legs), instead of about the middle of the foot, which lifted that edge out of the body.
+        foreach (var (limb,lift) in new[]{("Paddle",ShoulderJoint),("Foot",HipJoint)})
+        foreach (string side in new[]{"L","R"})
+            if (scene.FindChild(limb+side,false,false) is MeshInstance3D part)
+            {
+                var joint=new Node3D { Name=limb+side+"Joint" };
+                scene.AddChild(joint);
+                joint.Transform=new Transform3D(part.Basis,part.Transform*(Vector3.Up*lift));
+                part.Name=limb+side+"Mesh";
+                part.Reparent(joint,false);
+                part.Transform=new Transform3D(Basis.Identity,Vector3.Down*lift);
+                joint.Name=limb+side;
+            }
         var head=new Node3D { Name="HeadPivot", Position=new(0,.235f,0) };
         scene.AddChild(head);
         foreach (var child in scene.GetChildren())

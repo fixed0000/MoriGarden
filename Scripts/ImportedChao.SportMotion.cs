@@ -18,8 +18,17 @@ public partial class ImportedChao
         foreach(string name in new[]{"PaddleL","PaddleR","FootL","FootR","HeadPivot"})
             if(art.FindChild(name,true,false) is Node3D joint)art.sportJoints[name]=(joint,joint.Transform);
     }
+    // Hands a model that played sport clips back to the ordinary poses: joints at home, base scale.
+    internal static void EndSportMotion(ImportedChao art)
+    {
+        if(!art.sportMotionDriven)return;
+        art.sportMotionDriven=false;
+        foreach(var (node,home) in art.sportJoints.Values)node.Transform=home;
+        if(art.sportBaseScale!=Vector3.Zero)art.Scale=art.sportBaseScale;
+    }
     internal static SportPose ApplySportMotion(ImportedChao art,SportMotion clip,float seconds,bool mirror=false)=>ApplySportPose(art,clip.At(seconds),mirror);
-    private static float JointLift(string name)=>name.StartsWith("Paddle") ? .062f : .040f;
+    // Paddles hang from their shoulder joint node (ImportedChao.Build), so they turn about their origin.
+    private static float JointLift(string name)=>0; // feet hang from their joint node too (HipJoint)
     internal static SportPose ApplySportPose(ImportedChao art,SportPose pose,bool mirror=false,SportFace face=SportFace.Neutral)
     {
         PrepareSportRig(art);art.sportMotionDriven=true;art.alignSoles=false;StandForAction(art);
@@ -53,9 +62,25 @@ public partial class ImportedChao
             case SportFace.Surprised:art.surpriseWeight=1;art.Expression=ChaoExpression.Surprised;break;
         }
         art.RefreshEyes();
-        foreach(var extension in art.instrumentArms.Values)extension.Visible=false;
-        if(pose.Grounded)SupportStadiumFloor(art);
+        ClampSportLimbs(art);
+        // Grounded poses rest on the floor; airborne ones (jumps, being knocked back) are only
+        // kept from sinking into it.
+        if(pose.Grounded)SupportStadiumFloor(art);else RestOnFloor(art,1,.3f,liftOnly:true);
         return pose;
+    }
+    // Clip offsets may not carry a limb off the body: the same limits as everyday poses
+    // (KeepLimbsAttached), measured from the rig's home pose. Visual only; the karate rules do not
+    // read limb positions.
+    private static void ClampSportLimbs(ImportedChao art,string? only=null)
+    {
+        foreach(var (name,(node,home)) in art.sportJoints)
+        {
+            if(only!=null && name!=only)continue;
+            var shift=node.Position-home.Origin;
+            if(!shift.IsFinite())shift=Vector3.Zero;
+            if(name.StartsWith("Paddle"))node.Position=home.Origin+shift.LimitLength(ArmGive*PaddleTipDepth);
+            else if(name.StartsWith("Foot"))node.Position=home.Origin+new Vector3(Mathf.Clamp(shift.X,-FootSide,FootSide),Mathf.Clamp(shift.Y,-FootDrop,FootLift),Mathf.Clamp(shift.Z,-FootReach,FootReach));
+        }
     }
     // The joint a paw or foot turns about, wherever the pose moved it.
     internal static Vector3 SportPivot(ImportedChao art,string name)
@@ -67,9 +92,9 @@ public partial class ImportedChao
     internal static Vector3 SportTip(ImportedChao art,string name)
     {
         if(art.FindChild(name,true,false) is not Node3D limb)return Vector3.Inf;
-        if(name.StartsWith("Paddle"))return limb.ToGlobal(Vector3.Down*.0541f);
-        if(limb is not MeshInstance3D mesh)return limb.GlobalPosition;
-        var box=mesh.GetAabb();var centre=box.GetCenter();return limb.ToGlobal(new Vector3(centre.X,centre.Y,box.End.Z));
+        if(name.StartsWith("Paddle"))return limb.ToGlobal(Vector3.Down*PaddleTipDepth);
+        if(LimbMesh(limb) is not MeshInstance3D mesh)return limb.GlobalPosition;
+        var box=mesh.GetAabb();var centre=box.GetCenter();return mesh.ToGlobal(new Vector3(centre.X,centre.Y,box.End.Z));
     }
     // Turns the limb about its own joint so the tip meets the target. The joint never moves, so
     // nothing stretches; a nearer target folds the tip back towards the joint by at most `fold`.
@@ -93,6 +118,7 @@ public partial class ImportedChao
                 float over=from.Length()-to.Length();
                 if(over>0){var along=(target-pivot).Normalized();node.GlobalPosition-=along*Mathf.Min(fold,over)*Mathf.Clamp(weight,0,1);}
             }
+            ClampSportLimbs(art,name);
             tip=SportTip(art,name);
         }
         return tip.DistanceTo(target);

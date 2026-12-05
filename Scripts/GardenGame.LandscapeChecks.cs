@@ -25,7 +25,7 @@ public partial class GardenGame
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=0 });
         ImportedChao.MovePose(friendArt,.8f,true,false,false,false,false,false);
         var rise=new ChaoRising(); rise.Begin(friendArt); rise.Step(friendArt,.05f);
-        var paw=(MeshInstance3D)friendArt.FindChild("PaddleL",true,false); var bounds=paw.GetAabb(); float bottom=float.MaxValue;
+        var paw=(MeshInstance3D)friendArt.FindChild("PaddleLMesh",true,false); var bounds=paw.GetAabb(); float bottom=float.MaxValue;
         for(int i=0;i<8;i++) bottom=Mathf.Min(bottom,(paw.GlobalTransform*bounds.GetEndpoint(i)).Y);
         if(bottom<.012f) throw new Exception($"Crawling Chao drags its paw when rising: {bottom}");
         for(int i=0;i<100;i++)rise.Step(friendArt,1f/60);

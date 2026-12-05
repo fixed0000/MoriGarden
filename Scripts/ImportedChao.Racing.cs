@@ -36,17 +36,24 @@ public partial class ImportedChao
             RaceClimb(art,gait);float pull=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(pull*.65f,0,0);art.Position+=Vector3.Up*pull*.025f;
         }
         if(stage==RaceObstaclePhase.Land && !water){StandForAction(art);float settle=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(settle*.3f,0,0);art.Position=Vector3.Down*settle*.025f;}
-        if(racer.Action is RaceAction.Fall or RaceAction.Prone)
-        {
-            art.alignSoles=false;float blend=Mathf.SmoothStep(0,.35f,racer.TripAge);art.Rotation=new(Mathf.Pi/2*blend,0,0);art.Position=Vector3.Up*Mathf.Lerp(.008f,.12f,blend);Pose(art,ChaoPoseKind.Distress);Express(art,ChaoExpression.Surprised);
-        }
-        else if(racer.Action==RaceAction.Rise)StandUpPose(art,Quaternion.FromEuler(new(Mathf.Pi/2,0,0)),Vector3.Up*.12f,(racer.TripAge-1.2f)/.6f);
+        if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)TripPose(art,racer.Action,racer.TripAge);
         else if(racer.Winded && moving && !water && !air && stage==RaceObstaclePhase.Run){art.Rotation=new(.24f,0,.025f*Mathf.Sin(time));Express(art,ChaoExpression.Sleepy);}
         else if(racer.Reaction=="cheer")Express(art,ChaoExpression.Delighted);
         if(racer.Action==RaceAction.Finish){Pose(art,ChaoPoseKind.Idle);Express(art,racer.Place==1 ? ChaoExpression.Delighted : ChaoExpression.Sad);}
         if(art.racingWaterTransition>0){art.racingWaterTransition=Mathf.Max(0,art.racingWaterTransition-dt);float blend=1-Mathf.Exp(-18*dt);art.Quaternion=previousRotation.Slerp(art.Quaternion,blend);art.Position=previousPosition.Lerp(art.Position,blend);}
+        KeepLimbsAttached(art);
     }
-    private static void RaceClimb(ImportedChao art,float phase)
+    // A tripped racer: falls flat on its front (resting on the floor with its real shape), then
+    // gets up with the shared StandUpPose. Shared with the arm/body check.
+    internal static void TripPose(ImportedChao art,RaceAction action,float tripAge)
+    {
+        if(action is RaceAction.Fall or RaceAction.Prone)
+        {
+            art.alignSoles=false;float blend=Mathf.SmoothStep(0,.35f,tripAge);art.Rotation=new(Mathf.Pi/2*blend,0,0);art.Position=Vector3.Up*Mathf.Lerp(.008f,.12f,blend);Pose(art,ChaoPoseKind.Distress);Express(art,ChaoExpression.Surprised);RestOnFloor(art,blend,.15f);
+        }
+        else if(action==RaceAction.Rise)StandUpPose(art,Quaternion.FromEuler(new(Mathf.Pi/2,0,0)),Vector3.Up*.12f,(tripAge-1.2f)/.6f);
+    }
+    internal static void RaceClimb(ImportedChao art,float phase)
     {
         ClimbPose(art,phase/11);art.alignSoles=false;art.Rotation=Vector3.Zero;
         var actor=(Node3D)art.GetParent();var at=actor.GlobalPosition;var forward=actor.GlobalBasis.Z;var right=actor.GlobalBasis.X;
@@ -58,8 +65,14 @@ public partial class ImportedChao
             var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
             return hit.Count>0 && Mathf.Abs(((Vector3)hit["normal"]).Y)<.7f ? (Vector3)hit["position"]-forward*.012f : from+forward*.17f;
         }
-        InstrumentHands(art,Grip(-.09f,.25f+stroke*.065f),Grip(.09f,.25f-stroke*.065f));
+        // Holds within the arms' natural reach (shoulders are about .15 up): alternating pulls.
+        InstrumentHands(art,Grip(-.09f,.21f+stroke*.05f),Grip(.09f,.21f-stroke*.05f));
         foreach(var (side,sign) in new[]{("L",-1),("R",1)})if(art.FindChild("Foot"+side,true,false) is Node3D foot)
-        {foot.Rotation=new(-.55f,0,0);foot.GlobalPosition=Grip(sign*.065f,.045f-sign*stroke*.035f);}
+        {
+            // The feet push against the climb by turning about their joints, alternating with the
+            // paws; they stay on the body instead of being moved onto the wall away from the Chao.
+            foot.Rotation=new(-.55f-.25f*sign*stroke,0,0);
+        }
+        KeepLimbsAttached(art);
     }
 }
