@@ -31,7 +31,7 @@ internal partial class StadiumBroadcast : Control
         
         Caption(watching.Place.ToString(),new(30,88),76,new("81d7f5"));Caption("/ "+race.Entrants.Count,new(92,83),34,White);
         Caption("TIME",new(470,36),20,Gold);Caption(TimeSpan.FromSeconds(Math.Max(0,race.Time-3)).ToString(@"mm\:ss\.ff"),new(465,82),36,White);
-        Caption(watching.Pet.Name,new(805,35),25,White);Caption("Stamina",new(805,62),18,White);Bar(new(805,73,400,25),watching.Fatigue/watching.Capacity,watching.Winded ? new("cf7175") : Gold);
+        Caption(watching.Pet.Name,new(805,35),25,White);Caption("Stamina",new(805,62),18,White);Bar(new(805,73,400,25),watching.StaminaFraction,watching.OutOfEnergy ? new("cf7175") : Gold);
         DrawRect(new(16,136,118,260),new Color(.035f,.10f,.17f,.52f));
         Vector2 Map(System.Numerics.Vector3 p)=>new(74+p.X*4,152+p.Z*3.7f);
         for(int i=1;i<race.Course.Samples.Count;i++)DrawLine(Map(race.Course.Samples[i-1].Point.Position),Map(race.Course.Samples[i].Point.Position),new("d6dbbe"),3);
@@ -42,7 +42,7 @@ internal partial class StadiumBroadcast : Control
         float progress=watching.Distance/race.Course.Length;Bar(new(210,709,860,15),progress,new("8ebcbc"));
         if(race.Countdown>0)Caption(Mathf.CeilToInt(race.Countdown).ToString(),new(0,400),90,Gold,HorizontalAlignment.Center,1280);
         else if(race.Time<3.7f)Caption("GO!",new(0,400),90,new("99e898"),HorizontalAlignment.Center,1280);
-        else if(watching.Winded)Caption("OUT OF ENERGY",new(0,160),25,new("f4a781"),HorizontalAlignment.Center,1280);
+        else if(watching.OutOfEnergy)Caption("OUT OF ENERGY",new(0,160),25,new("f4a781"),HorizontalAlignment.Center,1280);
     }
     private void DrawKarate()
     {

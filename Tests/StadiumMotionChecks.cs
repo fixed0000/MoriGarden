@@ -59,14 +59,15 @@ internal static class StadiumMotionChecks
         bool forward=true;foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
         {var course=new RaceCourse(SportsCatalog.Find("race-"+key+"-1")!);for(int lane=0;lane<8;lane++)for(float d=0;d+.01f<course.Length;d+=.01f)forward&=Vector3.Dot(course.Position(d+.01f,(lane-3.5f)*.55f,null)-course.Position(d,(lane-3.5f)*.55f,null),course.Tangent(d))>0;}
         check(forward,"No lane ever runs backwards along a course");
-        // An untrained newborn (all skills 0) is slow and gets out of breath, but still finishes every Beginner course.
+        // An untrained newborn (all skills 0) is slow and runs out of energy; the bar never refills, so it crawls
+        // the rest of the way and still finishes every Beginner course inside the course time limit.
         foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
         {
             var newborn=new PetState{Energy=100,Joy=0};var rival=new PetState{Run=450,Swim=450,Fly=450,Power=450,Stamina=450,Energy=100};
             var trial=new ChaoRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("baby","White",newborn,3),new RaceEntrant("r","Blue",rival,4)});
-            bool winded=false,caught=false;while(!trial.Finished){trial.Step(.05f);var b=trial.Entrants[0];if(b.Winded)winded=true;else if(winded)caught=true;}
+            bool winded=false,caught=false;while(!trial.Finished){trial.Step(.05f);var b=trial.Entrants[0];if(b.Winded)winded=true;else if(winded && b.FinishedAt<0)caught=true;}
             var baby=trial.Entrants[0];Console.WriteLine($"RACE_NEWBORN: {key} {baby.FinishedAt:0.0}s, rival {trial.Entrants[1].FinishedAt:0.0}s");
-            check(baby.FinishedAt>0 && baby.FinishedAt<420 && baby.FinishedAt>trial.Entrants[1].FinishedAt*2 && winded && caught,"An untrained Chao gets winded, catches its breath and finishes "+key);
+            check(baby.FinishedAt>0 && baby.FinishedAt<trial.TimeLimit && baby.FinishedAt>trial.Entrants[1].FinishedAt*2 && winded && !caught,"An untrained Chao runs out of energy, never refills and still finishes "+key);
         }
         var racer=new RaceEntrant("a","Blue",new(){Power=700,Run=500,Fly=700,Stamina=990,Luck=990,Energy=100},1);var race2=new ChaoRace(SportsCatalog.Find("race-block-canyon-1")!,new[]{racer,new RaceEntrant("b","White",SaveStore.Snapshot(racer.Pet),2)});
         while(!racer.Traversal.OwnsMovement)race2.Step(.02f);check(!race2.Cheer("a"),"Preparation and mounting cannot be skipped by cheering");
