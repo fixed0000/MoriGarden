@@ -9,7 +9,7 @@ namespace Mori.Tiny;
 public static class TinyPlaceholders
 {
     public const int ChaoCanvas=192;
-    private sealed class Canvas
+    internal sealed class Canvas
     {
         // Pixels are kept in managed memory and handed to Godot once (no per-pixel engine calls).
         public readonly Color[] Pixels;public readonly int W,H;
@@ -44,6 +44,17 @@ public static class TinyPlaceholders
         }
         public void Outlined(float cx,float cy,float rx,float ry,Color c,float angle=0,float line=2.2f)
         {Ellipse(cx,cy,rx+line,ry+line,c.Darkened(.42f),angle);Ellipse(cx,cy,rx,ry,c,angle);}
+        // A thick line with round ends.
+        public void Capsule(float ax,float ay,float bx,float by,float r,Color c)
+        {
+            var a=new Vector2(ax,ay);var b=new Vector2(bx,by);var ab=b-a;float len2=Mathf.Max(ab.LengthSquared(),1e-4f);
+            Fill((x,y)=>{var p=new Vector2(x,y);float t=Mathf.Clamp((p-a).Dot(ab)/len2,0,1);return p.DistanceTo(a+ab*t)-r;},c,Mathf.Min(ax,bx)-r,Mathf.Min(ay,by)-r,Mathf.Max(ax,bx)+r,Mathf.Max(ay,by)+r);
+        }
+        public void Box(float x0,float y0,float x1,float y1,Color c,float round=0)
+        {
+            float cx=(x0+x1)/2,cy=(y0+y1)/2,hx=(x1-x0)/2-round,hy=(y1-y0)/2-round;
+            Fill((x,y)=>{float qx=Mathf.Abs(x-cx)-hx,qy=Mathf.Abs(y-cy)-hy;return new Vector2(Mathf.Max(qx,0),Mathf.Max(qy,0)).Length()+Mathf.Min(Mathf.Max(qx,qy),0)-round;},c,x0,y0,x1,y1);
+        }
         public void Polygon(Vector2[] p,Color c)
         {
             float x0=float.MaxValue,y0=float.MaxValue,x1=float.MinValue,y1=float.MinValue;foreach(var v in p){x0=Mathf.Min(x0,v.X);y0=Mathf.Min(y0,v.Y);x1=Mathf.Max(x1,v.X);y1=Mathf.Max(y1,v.Y);}
@@ -111,38 +122,6 @@ public static class TinyPlaceholders
         return c.Image;
     }
 
-    // Garden backdrop: grass, mown lawn, hedge ring and a little path. Pond, trees and flowers are separate pictures.
-    public static Image Background(TinyGardenLayout layout)
-    {
-        int w=(int)layout.Size.X,h=(int)layout.Size.Y;var c=new Canvas(w,h,new Color("5f9e58"));
-        var lawn=new Color("8ccf6e");
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-        {
-            float dx=(x-layout.LawnCentre.X)/(layout.LawnRadii.X+26),dy=(y-layout.LawnCentre.Y)/(layout.LawnRadii.Y+26);float d=dx*dx+dy*dy;
-            float stripe=((x/48+y/48)%2==0) ? .025f : 0;float noise=Mathf.Sin(x*.37f+y*.11f)*Mathf.Sin(y*.29f-x*.07f)*.02f;
-            var g=d<1 ? lawn.Lightened(stripe+noise) : new Color("5f9e58").Darkened(Mathf.Clamp((d-1)*.25f,0,.25f)-noise);
-            c.Set(x,y,g);
-        }
-        // Hedge bumps around the lawn.
-        for(int i=0;i<64;i++)
-        {
-            float a=i*Mathf.Tau/64;var p=layout.LawnCentre+new System.Numerics.Vector2(Mathf.Cos(a)*(layout.LawnRadii.X+40),Mathf.Sin(a)*(layout.LawnRadii.Y+34));
-            c.Outlined(p.X,p.Y,34,24,new Color("4f8f4c"),0,2);c.Ellipse(p.X-6,p.Y-8,14,8,new Color("63a65c"));
-        }
-        // Stepping stones from the bottom edge towards the cushion.
-        for(int i=0;i<5;i++){float t=i/4f;c.Outlined(Mathf.Lerp(640,780,t),Mathf.Lerp(740,650,t),20,11,new Color("d8d0bd"),.2f,1.6f);}
-        return c.Image;
-    }
-    public static Image Pond(TinyGardenLayout layout)
-    {
-        int w=(int)(layout.PondRadii.X*2+40),h=(int)(layout.PondRadii.Y*2+40);var c=new Canvas(w,h);float cx=w/2f,cy=h/2f;
-        c.Ellipse(cx,cy+4,layout.PondRadii.X+14,layout.PondRadii.Y+12,new Color("b9a98a"));
-        c.Ellipse(cx,cy,layout.PondRadii.X+4,layout.PondRadii.Y+3,new Color("3d8fbf"));
-        c.Ellipse(cx,cy-6,layout.PondRadii.X-10,layout.PondRadii.Y-12,new Color("5fb4dc"));
-        c.Ellipse(cx-50,cy-18,30,6,new Color(1,1,1,.35f),-.1f);c.Ellipse(cx+40,cy+12,18,4,new Color(1,1,1,.25f));
-        c.Outlined(cx+70,cy+8,16,9,new Color("6dbb63"),0,1.5f);c.Outlined(cx-80,cy+20,12,7,new Color("6dbb63"),0,1.5f);c.Ellipse(cx+74,cy+5,4,3,new Color("f6b6d0"));
-        return c.Image;
-    }
     // Tree: trunk base at the bottom centre.
     public static Image Tree(int seed)
     {
@@ -191,7 +170,7 @@ public static class TinyPlaceholders
     public static string FruitFile(string kind)=>"items/fruit_"+kind.ToLowerInvariant().Replace(" fruit","").Replace(' ','_')+".png";
 
     // Writes every placeholder as a PNG template with its real file name (sizes and pivots to copy).
-    public static int ExportTemplates(string directory,TinyGardenLayout layout)
+    public static int ExportTemplates(string directory,TinyWorldRegistry world)
     {
         int written=0;void Save(Image image,string name){string path=Path.Combine(directory,name);Directory.CreateDirectory(Path.GetDirectoryName(path)!);image.SavePng(path);written++;}
         foreach(string state in TinySprites.States)foreach(string dir in new[]{"front","back","side"})
@@ -200,9 +179,10 @@ public static class TinyPlaceholders
             for(int i=0;i<FrameCount(state);i++)Save(Chao(state,dir,i,new Color("8fc4ef")),$"chao/{state}_{dir}_{i}.png");
         }
         foreach(string dir in new[]{"front","side"})Save(Chao("blink",dir,0,new Color("8fc4ef")),$"chao/blink_{dir}_0.png");
-        Save(Background(layout),"garden/background.png");Save(Pond(layout),"garden/pond.png");Save(Tree(1),"garden/tree_0.png");Save(Tree(2),"garden/tree_1.png");
-        for(int i=0;i<4;i++)Save(Flower(i),$"garden/flower_{i}.png");
-        Save(Cushion(),"garden/rest_spot.png");Save(Heart(),"fx/heart.png");
+        // Every picture the six maps use (tiles, objects, creatures, player, egg, cocoon).
+        var keys=new System.Collections.Generic.SortedSet<string>();foreach(var area in world.Areas)foreach(var prop in area.Props)keys.Add(prop.Art);
+        foreach(var (name,draw) in TinyArt.Catalog(keys))Save(draw(),name);
+        Save(Heart(),"fx/heart.png");
         foreach(string kind in new[]{FruitKinds.Garden,FruitKinds.Blue,FruitKinds.Yellow,FruitKinds.Red,FruitKinds.Green,FruitKinds.Moonblossom})Save(Fruit(kind),FruitFile(kind));
         return written;
     }

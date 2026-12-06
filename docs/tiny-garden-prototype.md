@@ -21,8 +21,9 @@
 | Файл | Назначение |
 | --- | --- |
 | `TinyGarden/TinyGarden.tscn` | Отдельная 2D-сцена (корень `Node2D`) |
-| `TinyGarden/TinyGardenGame.cs` | Сборка сада, жизнь чао, интерфейс, действия игрока |
-| `TinyGarden/TinyGardenLayout.cs` | Геометрия сада: газон, пруд, стволы, место отдыха. Чистый C# |
+| `TinyGarden/TinyGardenGame.cs` | Сцена, отрисовка, интерфейс; отправляет команды игрока в симуляцию |
+| `TinyGarden/TinyGardenSimulation.cs` | Цикл 2D-симуляции и команды (этап 0.1, см. [morigarden-2d-foundation.md](morigarden-2d-foundation.md)). Чистый C# |
+| `TinyGarden/World/` | Этап 1: шесть карт, реестр, навигация, игрок (см. [morigarden-2d-worlds.md](morigarden-2d-worlds.md), [morigarden-2d-actors.md](morigarden-2d-actors.md)). Чистый C#. Прежний `TinyGardenLayout.cs` (эллипс одного экрана) заменён картой сада |
 | `TinyGarden/TinyChaoBrain.cs` | Самостоятельное поведение чао. Чистый C# |
 | `TinyGarden/TinySaveSession.cs` | Безопасная работа с копией сохранения, блокировка, 2D-раскладка. Чистый C# |
 | `TinyGarden/TinyTransfer.cs` | Пакет одного чао для будущего переноса (экспорт и проверка). Чистый C# |
@@ -33,6 +34,7 @@
 | `TinyGarden/Art/README.md`, `TinyGarden/Art/_templates/` | Инструкция и 46 PNG-шаблонов с точными именами |
 | `TinyGarden.cmd`, `tiny-garden.sh` | Запуск 2D |
 | `Tests/TinyGardenChecks.cs` | 22 чистые проверки (подключены в `Tests/Mori.Tests.csproj` и `Tests/Program.cs`) |
+| `Tests/TinyGardenSimulationChecks.cs` | 19 чистых проверок цикла и команд (этап 0.1) |
 
 Код 2D лежит в пространстве имён `Mori.Tiny` и пользуется общими `PetState`, `SaveStore`, `SaveIntegrity`, `ChaoNeeds`, `ChaoMood`, `ChaoPersonality` и `ChaoMemory`. Своих характеристик, своей копии `PetState` и своей сериализации у него нет.
 

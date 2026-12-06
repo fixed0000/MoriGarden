@@ -23,6 +23,8 @@ public sealed class TinySaveSession : IDisposable
     public bool Demo {get;private set;}
     public bool Unsaved {get;set;}
     public TinyLayoutState Layout {get;private set;}=new();
+    // Set when tiny-layout.json exists but cannot be read; it is kept as tiny-layout.damaged.json on save.
+    public string? LayoutProblem {get;private set;}
     private readonly string lockPath;
     private readonly string lockToken=Guid.NewGuid().ToString("N");
     private bool ownsLock;
@@ -66,7 +68,7 @@ public sealed class TinySaveSession : IDisposable
         }
         Writable=ownsLock && !Demo;
         if(!ownsLock)Status=lockMessage;
-        Layout=TinyLayoutState.Read(Path.Combine(Directory,LayoutName));
+        Layout=TinyLayoutState.Read(Path.Combine(Directory,LayoutName),out string? layoutProblem);LayoutProblem=layoutProblem;
     }
     private static PetState DemoGarden()
     {
@@ -104,11 +106,33 @@ public sealed class TinySaveSession : IDisposable
         {
             var list=new List<(string,PetState)>();if(Garden==null)return list;
             if(Garden.CanAct)list.Add(("main",Garden));
-            foreach(var egg in Garden.GardenEggs)if(egg.Hatched && egg.Chao is {CanAct:true} chao)list.Add((egg.Id,chao));
+            // One entry per stable ID: "main" is the root Chao only, and a repeated egg ID is never listed twice.
+            var seen=new HashSet<string>{"main"};
+            foreach(var egg in Garden.GardenEggs)if(egg.Hatched && egg.Chao is {CanAct:true} chao && !string.IsNullOrWhiteSpace(egg.Id) && seen.Add(egg.Id))list.Add((egg.Id,chao));
             return list;
         }
     }
     public PetState? Find(string id)=>Residents.FirstOrDefault(r=>r.Id==id).Chao;
+    // Garden members that cannot act yet: eggs (no PetState until hatched, or the root Chao as an egg)
+    // and cocoons. They stay in the data and are shown as still pictures with their status.
+    public IReadOnlyList<(string Id,string Status,string Color,PetState? State)> Resting
+    {
+        get
+        {
+            var list=new List<(string,string,string,PetState?)>();if(Garden==null)return list;
+            if(!Garden.CanAct)list.Add(("main",Garden.LifeStage,"Blue",Garden));
+            // One entry per ID across both lists: an ID already living in Residents is never shown twice.
+            var seen=new HashSet<string>(Residents.Select(r=>r.Id)){"main"};
+            foreach(var egg in Garden.GardenEggs)
+            {
+                if(string.IsNullOrWhiteSpace(egg.Id) || !seen.Add(egg.Id))continue;
+                if(!egg.Hatched)list.Add((egg.Id,"Egg",egg.Color,null));
+                else if(egg.Chao is {CanAct:false} chao)list.Add((egg.Id,chao.LifeStage,egg.Color,chao));
+            }
+            return list;
+        }
+    }
+    public string ColorOf(string id)=>id=="main" ? "Blue" : Garden?.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
     public string ChooseId(string? wanted)
     {
         var all=Residents;if(all.Count==0)return "";
@@ -123,7 +147,15 @@ public sealed class TinySaveSession : IDisposable
         SaveStore.Save(WorkingPath,Garden);
         var again=SaveStore.LoadSlot(WorkingPath) ?? throw new IOException("The saved Tiny Garden file could not be read back.");
         if(again.Name!=Garden.Name || !again.GardenEggs.Select(e=>e.Id).SequenceEqual(Garden.GardenEggs.Select(e=>e.Id)))throw new IOException("The saved Tiny Garden file does not match the garden.");
-        Layout.Write(Path.Combine(Directory,LayoutName));
+        string layoutPath=Path.Combine(Directory,LayoutName);
+        if(LayoutProblem!=null && File.Exists(layoutPath))
+        {
+            // Never silently replace an unreadable layout: keep the original bytes beside the new file.
+            string damaged=Path.Combine(Directory,"tiny-layout.damaged.json");
+            if(!File.Exists(damaged))File.Copy(layoutPath,damaged);
+            LayoutProblem=null;
+        }
+        Layout.Write(layoutPath);
         Unsaved=false;Status="Saved the Tiny Garden copy.";
         return again;
     }
@@ -134,25 +166,61 @@ public sealed class TinySaveSession : IDisposable
     }
 }
 
-// 2D-only data: which Chao is shown and where each one last stood. Separate from PetState,
-// so the 3D garden's own positions are never replaced.
+// 2D-only data: the current map, the selected Chao, where the player is and in which map and where
+// each Chao stands. Separate from PetState, so 3D positions and PetState.ManualLocation are never touched.
+// Version 2. Version 1 (only {SelectedId, Positions: id → [x, y]} in the old one-screen garden) is still
+// read: its positions become garden places marked Legacy, which the game maps into the new garden.
+public sealed class TinyPlace
+{
+    public string AreaId {get;set;}="garden";
+    public float X {get;set;}
+    public float Y {get;set;}
+    // True for a position migrated from version 1 (old garden screen coordinates).
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Legacy {get;set;}
+    public bool Valid=>!string.IsNullOrWhiteSpace(AreaId) && float.IsFinite(X) && float.IsFinite(Y);
+}
 public sealed class TinyLayoutState
 {
-    public int Version {get;set;}=1;
+    public const int CurrentVersion=2;
+    public int Version {get;set;}=CurrentVersion;
+    public string? CurrentAreaId {get;set;}
     public string? SelectedId {get;set;}
-    public Dictionary<string,float[]> Positions {get;set;}=new();
-    public static TinyLayoutState Read(string path)
+    public TinyPlace? Player {get;set;}
+    public Dictionary<string,TinyPlace> Chao {get;set;}=new(StringComparer.Ordinal);
+    // Version 1 only (read, never written).
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string,float[]>? Positions {get;set;}
+
+    public static TinyLayoutState Read(string path)=>Read(path,out _);
+    public static TinyLayoutState Read(string path,out string? problem)
     {
+        problem=null;
         try
         {
             if(!File.Exists(path))return new();
             var state=JsonSerializer.Deserialize<TinyLayoutState>(File.ReadAllText(path));
-            if(state==null || state.Version!=1)return new();
-            state.Positions ??=new();
-            foreach(var key in state.Positions.Keys.ToArray())if(state.Positions[key] is not {Length:2} p || !float.IsFinite(p[0]) || !float.IsFinite(p[1]))state.Positions.Remove(key);
+            if(state==null){problem="tiny-layout.json is empty.";return new();}
+            if(state.Version is not (1 or CurrentVersion)){problem=$"tiny-layout.json version {state.Version} is not supported.";return new();}
+            var chao=new Dictionary<string,TinyPlace>(StringComparer.Ordinal);
+            if(state.Version==1)
+            {
+                foreach(var (id,p) in state.Positions ?? new())
+                    if(!string.IsNullOrWhiteSpace(id) && p is {Length:2} && float.IsFinite(p[0]) && float.IsFinite(p[1]))chao[id]=new TinyPlace{AreaId="garden",X=p[0],Y=p[1],Legacy=true};
+            }
+            else foreach(var (id,place) in state.Chao ?? new())if(!string.IsNullOrWhiteSpace(id) && place is {Valid:true})chao[id]=place;
+            state.Chao=chao;state.Positions=null;state.Version=CurrentVersion;
+            if(state.Player is {Valid:false})state.Player=null;
             return state;
         }
-        catch(Exception error) when(error is IOException or JsonException or UnauthorizedAccessException){return new();}
+        catch(Exception error) when(error is IOException or JsonException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {problem="tiny-layout.json cannot be read: "+error.Message;return new();}
     }
-    public void Write(string path)=>File.WriteAllText(path,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
+    // Written through a temporary file, so a failed write never leaves half a layout.
+    public void Write(string path)
+    {
+        Version=CurrentVersion;Positions=null;
+        string temp=path+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
+        File.Move(temp,path,true);
+    }
 }

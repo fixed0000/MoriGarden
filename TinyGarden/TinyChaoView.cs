@@ -16,22 +16,38 @@ public partial class TinyChaoView : Node2D
     public int ReplacedAnimations {get;private set;}
     public float FrameScale {get;private set;}=1;
 
-    public void Build(TinySprites art)
+    public string ActorId="";
+    // Shown with a ring under the feet, a small arrow and the name while it is the selected Chao.
+    public bool Selected {get;set;}
+    private Label? nameTag;
+    private float bodySize=1;
+    private float selectTime;
+    public void Build(TinySprites art)=>Build(art.BuildFrames(out int replaced),art.Picture("fx/heart.png",TinyPlaceholders.Heart),1,replaced);
+    // Shared frames (one SpriteFrames per colour, built once) and a size for the life stage.
+    public void Build(SpriteFrames frames,Texture2D heartPicture,float size,int replaced=0,string? name=null)
     {
         foreach(Node child in GetChildren()){RemoveChild(child);child.QueueFree();}
-        var frames=art.BuildFrames(out int replaced);ReplacedAnimations=replaced;
+        ReplacedAnimations=replaced;bodySize=size;
         sprite=new AnimatedSprite2D{SpriteFrames=frames,Centered=true,Name="ChaoSprite"};AddChild(sprite);
         var first=frames.GetFrameTexture("idle_front",0);float height=first.GetHeight();
-        FrameScale=TinySprites.ChaoHeight/Math.Max(1,height*.82f);
+        FrameScale=TinySprites.ChaoHeight*size/Math.Max(1,height*.82f);
         sprite.Scale=Vector2.One*FrameScale;sprite.Offset=new Vector2(0,-height/2f);
         emotes=new Node2D{Name="Emotes"};AddChild(emotes);
-        heart=art.Picture("fx/heart.png",TinyPlaceholders.Heart);
+        heart=heartPicture;
+        if(name!=null){nameTag=TinyAreaRenderer.Caption(name,new Vector2(0,-TinySprites.ChaoHeight*size-34),16);nameTag.Visible=false;AddChild(nameTag);}
         sprite.Play("idle_front");QueueRedraw();
     }
     // Soft ground shadow under the feet (drawn before the sprite).
     public override void _Draw()
     {
-        DrawSetTransform(Vector2.Zero,0,new Vector2(1,.34f));DrawCircle(Vector2.Zero,38,new Color(0,0,0,.18f));DrawSetTransform(Vector2.Zero,0,Vector2.One);
+        DrawSetTransform(Vector2.Zero,0,new Vector2(1,.34f));DrawCircle(Vector2.Zero,38,new Color(0,0,0,.18f));
+        if(Selected)DrawArc(Vector2.Zero,46,0,Mathf.Tau,48,new Color(1,.86f,.42f,.75f+.2f*Mathf.Sin(selectTime*4)),5);
+        DrawSetTransform(Vector2.Zero,0,Vector2.One);
+        if(Selected)
+        {
+            float y=-TinySprites.ChaoHeight*bodySize*1.05f-22+Mathf.Sin(selectTime*4)*3;
+            DrawColoredPolygon(new[]{new Vector2(-9,y-12),new Vector2(9,y-12),new Vector2(0,y)},new Color(1,.86f,.42f));
+        }
     }
 
     // Top of the head in local coordinates (for taps and emotes).
@@ -40,6 +56,7 @@ public partial class TinyChaoView : Node2D
 
     public void Sync(TinyChaoBrain brain,float dt)
     {
+        selectTime+=dt;if(nameTag!=null)nameTag.Visible=Selected;if(Selected || dt>0)QueueRedraw();
         Position=new(brain.Position.X,brain.Position.Y);ZIndex=0;
         string pose=brain.Pose;string dir=pose is "idle" or "walk" ? brain.Facing.ToString().ToLowerInvariant() : "front";
         // Starts and ends are visible: sitting down and standing up squash the body; waking stretches.

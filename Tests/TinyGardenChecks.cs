@@ -16,24 +16,26 @@ internal static class TinyGardenChecks
     }
     internal static void Run(Action<bool,string> check)
     {
-        var layout=new TinyGardenLayout();
-        check(!layout.Walkable(layout.PondCentre) && !layout.Walkable(layout.Trees[0].At) && !layout.Walkable(new(5,5)) && layout.Walkable(layout.RestSpot),"Tiny Garden: pond, trunks and the hedge are not walkable; the cushion is");
-        check(!layout.SegmentClear(layout.PondCentre-new Vector2(layout.PondRadii.X+40,0),layout.PondCentre+new Vector2(layout.PondRadii.X+40,0)),"Tiny Garden: a straight line through the pond is not a clear walk");
+        var nav=TinyWorldRegistry.Default.Navigation("garden");var area=nav.Area;var pond=area.Water.First(w=>w.Id=="pond");
+        var trunk=area.Props.First(p=>p.Art.StartsWith("shared/plants/tree_fruit")).Footprint!;var rest=area.RestSpots[0];
+        check(!nav.Clear((pond.Shape.Min+pond.Shape.Max)/2) && !nav.Clear((trunk.Min+trunk.Max)/2) && !nav.Clear(new(20,20)) && nav.Clear(rest),"Tiny Garden: pond, trunks and the edge of the garden are not walkable; the rest spot is");
+        var west=new Vector2(pond.Shape.Min.X-40,(pond.Shape.Min.Y+pond.Shape.Max.Y)/2);var east=new Vector2(pond.Shape.Max.X+40,west.Y);
+        check(!nav.SegmentClear(west,east),"Tiny Garden: a straight line through the pond is not a clear walk");
 
-        var pet=Garden();var brain=new TinyChaoBrain(layout,layout.RestSpot,5);bool onLawn=true;var seen=new System.Collections.Generic.HashSet<TinyAction>();
-        for(int i=0;i<12000;i++){pet.Tick(.05f,brain.Sleeping);brain.Update(.05f,pet);onLawn&=layout.Walkable(brain.Position);seen.Add(brain.Action);}
+        var pet=Garden();var brain=new TinyChaoBrain(nav,rest,5);bool onLawn=true;var seen=new System.Collections.Generic.HashSet<TinyAction>();
+        for(int i=0;i<12000;i++){pet.Tick(.05f,brain.Sleeping);brain.Update(.05f,pet);onLawn&=nav.Clear(brain.Position,TinyAreas.ActorRadius-.5f);seen.Add(brain.Action);}
         check(onLawn && seen.Contains(TinyAction.Walk) && seen.Contains(TinyAction.Idle),"Tiny Garden: ten minutes of autonomous life walk and idle without leaving walkable ground");
 
-        var tired=Garden();tired.Energy=10;var sleeper=new TinyChaoBrain(layout,layout.RestSpot,1);sleeper.Choose(tired);bool slept=false;
+        var tired=Garden();tired.Energy=10;var sleeper=new TinyChaoBrain(nav,rest,1);sleeper.Choose(tired);bool slept=false;
         for(int i=0;i<4000 && !(slept && sleeper.Action!=TinyAction.Sleep);i++){tired.Tick(.05f,sleeper.Sleeping);sleeper.Update(.05f,tired);slept|=sleeper.Sleeping;}
         check(slept && tired.Energy>=TinyChaoBrain.WakeAtEnergy && sleeper.Action!=TinyAction.Sleep,"Tiny Garden: a tired Chao sleeps until PetState.Tick restores Energy, then wakes");
 
-        var hungry=Garden();hungry.Fullness=30;var eater=new TinyChaoBrain(layout,layout.RestSpot+new Vector2(-100,0),2);float before=hungry.Fullness;int bond=hungry.Bond;
+        var hungry=Garden();hungry.Fullness=30;var eater=new TinyChaoBrain(nav,rest+new Vector2(-100,0),2);float before=hungry.Fullness;int bond=hungry.Bond;
         check(eater.OfferFruit(FruitKinds.Garden,eater.Position+new Vector2(40,0)) && !eater.OfferFruit(FruitKinds.Garden,eater.Position),"Tiny Garden: only one fruit can be offered at a time");
         for(int i=0;i<400 && eater.FruitKind!=null;i++)eater.Update(.05f,hungry);
         check(eater.FruitKind==null && eater.BitesTaken==TinyChaoBrain.Bites && Math.Abs(hungry.Fullness-before-24)<.01f && hungry.Bond==bond+1,"Tiny Garden: an offered fruit is eaten in four FeedBite calls (+24 Fullness, Bond once)");
-        var happy=new TinyChaoBrain(layout,layout.RestSpot,3);check(happy.ReactHappy() && happy.Action==TinyAction.Happy,"Tiny Garden: petting shows a happy reaction");
-        var asleep=new TinyChaoBrain(layout,layout.RestSpot,3);asleep.Force(TinyAction.Sleep,pet);asleep.Update(1,pet);check(!asleep.ReactHappy(),"Tiny Garden: a sleeping Chao is not woken by petting");
+        var happy=new TinyChaoBrain(nav,rest,3);check(happy.ReactHappy() && happy.Action==TinyAction.Happy,"Tiny Garden: petting shows a happy reaction");
+        var asleep=new TinyChaoBrain(nav,rest,3);asleep.Force(TinyAction.Sleep,pet);asleep.Update(1,pet);check(!asleep.ReactHappy(),"Tiny Garden: a sleeping Chao is not woken by petting");
 
         string root=Path.Combine(Path.GetTempPath(),"mori-tiny-"+Guid.NewGuid().ToString("N"));
         try

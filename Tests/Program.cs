@@ -9,6 +9,9 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(args.Length==3 && args[0]=="--tiny-make-save"){var made=TinyGardenSimulationChecks.Garden(int.Parse(args[2]),int.Parse(args[2])<=10);for(int i=0;i<8;i++)made.AddFruit(FruitKinds.Garden,1);SaveStore.Save(args[1],made);Console.WriteLine($"TINY_SAVE_MADE {args[1]} members {made.GardenEggs.Count+1}");return;}
+if(Array.IndexOf(args,"--tiny-world-check")>=0){TinyWorldChecks.Run(Check);Console.WriteLine($"TINY_WORLD_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--tiny-garden-check")>=0){TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);Console.WriteLine($"TINY_GARDEN_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--race-stamina-check")>=0)
 {
     RaceStaminaChecks.Run(Check);
@@ -168,5 +171,5 @@ GreenhouseChecks.Run(Check);
 WildlifeChecks.Run(Check);
 MemoryChecks.Run(Check);
 SportsChecks.Run(Check);
-RaceStaminaChecks.Run(Check);TinyGardenChecks.Run(Check);
+RaceStaminaChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);
 Console.WriteLine($"{checks} checks passed.");
