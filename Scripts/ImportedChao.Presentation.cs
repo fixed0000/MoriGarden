@@ -13,13 +13,23 @@ public partial class ImportedChao
     internal float PresentationClock=>presentationClock;
     private Random microRandom=new(Guid.NewGuid().GetHashCode());
     private float presentationClock,blinkAt,blinkAge=-1,nextIdleLook,idleYaw,idlePitch;
-    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight;
+    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight;
     private ChaoExpression requestedExpression;
     private float expressionUntil,expressionIntensity=1,visualIntensity;
     private ChaoPoseKind expressionPose;
     private bool blinkSuppressed;
     private ChaoExpressionDecision? expressionDecision;
     internal float HappyWeight=>happyWeight;
+    internal float LidWeight=>lidWeight;
+    // Diagnostics: the most eye layers (open eye, smile, closed or squint line) visible on any one eye.
+    internal int VisibleEyeLayers()
+    {
+        int worst=0;
+        foreach(var (eye,shapes) in eyeShapes)
+            worst=Math.Max(worst,(eye.IsVisibleInTree() ? 1 : 0)+(shapes.Happy.IsVisibleInTree() ? 1 : 0)+
+                (shapes.Sleep.IsVisibleInTree() ? 1 : 0)+(shapes.Squint.IsVisibleInTree() ? 1 : 0));
+        return worst;
+    }
     internal float BlinkDeadline=>blinkAt;
     internal PetState? PresentationState=>personality;
     internal ChaoExpressionDiagnostic ExpressionDiagnostics
@@ -41,7 +51,6 @@ public partial class ImportedChao
     private readonly Dictionary<Node3D,Transform3D> blendedLimbs=new();
     private float steadyWalk;
     private readonly Dictionary<Node3D,Vector3> eyeScales=new();
-    private readonly Dictionary<Node3D,StandardMaterial3D> lineMaterials=new();
     private float individualPhase,individualPace=1;
     private long poseSerial,lastPresentationPose;
     private ChaoExpression previousExpression;
@@ -80,7 +89,8 @@ public partial class ImportedChao
         presentationClock+=dt;
         presentationPoseWritten=poseSerial!=lastPresentationPose;
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
-            personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil ? requestedExpression : null,expressionIntensity,expressionPose);
+            personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil ? requestedExpression : null,expressionIntensity,expressionPose,
+            moodFromReaction:personality?.Mood.DecidingReaction!=null);
         Expression=expressionDecision.Expression;
         if(Expression!=previousExpression){emotionSince=presentationClock;previousExpression=Expression;}
         float speed=personality==null ? 7 : ChaoExpressiveness.Response(personality);
@@ -91,15 +101,19 @@ public partial class ImportedChao
         fearWeight=Ease(fearWeight,Expression==ChaoExpression.Afraid ? expressionDecision.VisualIntensity : 0,speed,dt);
         surpriseWeight=Ease(surpriseWeight,Expression==ChaoExpression.Surprised ? expressionDecision.VisualIntensity : 0,speed,dt);
         delightWeight=Ease(delightWeight,Expression==ChaoExpression.Delighted ? expressionDecision.VisualIntensity : 0,speed,dt);
+        annoyWeight=Ease(annoyWeight,Expression==ChaoExpression.Annoyed ? expressionDecision.VisualIntensity : 0,speed,dt);
         sleepWeight=eyesClosed ? 1 : Ease(sleepWeight,0,10,dt);
         squintWeight=Ease(squintWeight,eyesSquint ? 1 : 0,10,dt);
-        float lidsTarget=Expression is ChaoExpression.Annoyed or ChaoExpression.Sleepy ? .5f : Expression==ChaoExpression.Sad ? .25f : Expression==ChaoExpression.Focused ? .22f : 0;
+        // Sleepy: heavy level lids. Annoyed: lower lids with the inner slant (see ApplyEyeSurfaces), so the two
+        // no longer look alike and a drowsy Chao does not read as a cross one.
+        float lidsTarget=Expression==ChaoExpression.Sleepy ? .5f : Expression==ChaoExpression.Annoyed ? .38f : Expression==ChaoExpression.Sad ? .25f : Expression==ChaoExpression.Focused ? .22f : 0;
         lidWeight=Ease(lidWeight,lidsTarget*expressionDecision.VisualIntensity,7,dt);
         bool suppress=eyesClosed || eyesSquint;
         if(suppress)blinkAge=-1;
         else if(blinkSuppressed)blinkAt=presentationClock+ChaoExpressiveness.BlinkDelay(microRandom,personality);
         blinkSuppressed=suppress;
-        if(presentationClock>=blinkAt && blinkAge<0 && !suppress && happyWeight<.6f)blinkAge=0;
+        // Only open eyes blink; a smile, a squint or closed eyes keep their own picture.
+        if(presentationClock>=blinkAt && blinkAge<0 && !suppress && eyeShape==EyeShape.Open)blinkAge=0;
         BlinkAmount=0;
         if(blinkAge>=0)
         {
@@ -184,44 +198,52 @@ public partial class ImportedChao
         }
         previousPose=PoseKind;poseInitialized=true;
     }
+    // One eye shape at a time, as SA2 swaps whole eye pictures: the open eye (with its lids), the smile arc, the
+    // closed line or the squint. The open eye and a line are never shown together, so no expression can leave
+    // fragments of another behind. Intensity only changes lids, slant and body gestures, never the shape mix.
+    private enum EyeShape { Open, Smile, Closed, Squint }
+    private EyeShape eyeShape;
+    internal string EyeShapeName=>eyeShape.ToString();
+    // The smile appears once the smoothed happy weight is clear, and leaves only well below that, so a mood near
+    // the threshold cannot flicker between the two pictures.
+    private const float SmileEnter=.30f, SmileExit=.18f;
+    private readonly Dictionary<MeshInstance3D,float> lidSides=new();
+    // Which side of the face an eye (or its rim) is on: its drawn centre, not the mesh origin, which imported eyes
+    // share with the head. +1 = the Chao's left (+X), -1 = right.
+    private float EyeSide(MeshInstance3D mesh)
+    {
+        if(!lidSides.TryGetValue(mesh,out float side))
+            lidSides[mesh]=side=ToLocal(mesh.ToGlobal(mesh.GetAabb().GetCenter())).X>=0 ? 1 : -1;
+        return side;
+    }
     private void ApplyEyeSurfaces()
     {
         float closed=eyesClosed ? 1 : Mathf.Max(sleepWeight,Mathf.SmoothStep(.75f,1,BlinkAmount));
         bool protectedPose=!ChaoExpressionLayer.IsFree(PoseKind) || heldExternally;
-        float smile=protectedPose && Expression is not (ChaoExpression.Happy or ChaoExpression.Delighted) ? 0 : happyWeight;
+        bool happyFace=Expression is ChaoExpression.Happy or ChaoExpression.Delighted;
         float sad=protectedPose && Expression!=ChaoExpression.Sad ? 0 : sadWeight;
+        float annoyed=protectedPose && Expression!=ChaoExpression.Annoyed ? 0 : annoyWeight;
         float curious=protectedPose && Expression!=ChaoExpression.Curious ? 0 : curiousWeight;
-        float squint=eyesSquint ? 1 : squintWeight;
-        float covered=Mathf.Max(BlinkAmount,lidWeight),line=Mathf.Max(smile,Mathf.Max(closed,squint));
+        bool smile=eyesHappy || happyFace && happyWeight>=(eyeShape==EyeShape.Smile ? SmileExit : SmileEnter);
+        eyeShape=closed>=.5f ? EyeShape.Closed : eyesSquint || squintWeight>=.5f ? EyeShape.Squint : smile ? EyeShape.Smile : EyeShape.Open;
+        float covered=Mathf.Max(BlinkAmount,lidWeight);
         foreach(var (mesh,lid) in lids)
         {
-            float curiosity=ToLocal(mesh.GlobalPosition).X<0 ? .12f*curious : 0;
-            float opening=1-Mathf.Max(covered,curiosity);
-            mesh.MaterialOverride=opening<.999f || line>.001f ? lid.Half : lid.Original;
-            lid.Half.SetShaderParameter("openness",opening);lid.Half.SetShaderParameter("opacity",1-line);
-            if(PoseKind!=ChaoPoseKind.Distress)lid.Half.SetShaderParameter("slant",(ToLocal(mesh.GlobalPosition).X<0 ? -.18f : .18f)*sad);
+            float side=EyeSide(mesh);
+            float opening=1-Mathf.Max(covered,side<0 ? .12f*curious : 0);
+            mesh.MaterialOverride=opening<.999f ? lid.Half : lid.Original;
+            lid.Half.SetShaderParameter("openness",opening);lid.Half.SetShaderParameter("opacity",1f);
+            // Sadness lowers the outer corners; annoyance (like a scolding) lowers the inner ones. The two must
+            // never share a direction, or a sad Chao reads as a cross one.
+            if(PoseKind!=ChaoPoseKind.Distress)lid.Half.SetShaderParameter("slant",side*(.16f*annoyed-.18f*sad));
         }
         foreach(var (eye,shapes) in eyeShapes)
         {
-            eye.Visible=line<.995f;
+            eye.Visible=eyeShape==EyeShape.Open;
             if(!eyeScales.TryGetValue(eye,out var rest))eyeScales[eye]=rest=eye.Scale;
             eye.Scale=rest*new Vector3(1,1+(.07f*Mathf.Max(fearWeight,surpriseWeight)),1);
-            Line(shapes.Happy,smile*(1-Mathf.Max(closed,squint)));Line(shapes.Sleep,closed);Line(shapes.Squint,squint*(1-closed));
+            shapes.Happy.Visible=eyeShape==EyeShape.Smile;shapes.Sleep.Visible=eyeShape==EyeShape.Closed;shapes.Squint.Visible=eyeShape==EyeShape.Squint;
         }
-    }
-    private void Line(Node3D root,float amount)
-    {
-        root.Visible=amount>.005f;
-        foreach(var node in root.FindChildren("*","MeshInstance3D",true,false))
-            if(node is MeshInstance3D mesh)
-            {
-                if(!lineMaterials.TryGetValue(mesh,out var material))
-                {
-                    material=(StandardMaterial3D)(mesh.GetActiveMaterial(0)?.Duplicate() ?? new StandardMaterial3D());
-                    material.Transparency=BaseMaterial3D.TransparencyEnum.Alpha;mesh.MaterialOverride=material;lineMaterials[mesh]=material;
-                }
-                var color=material.AlbedoColor;color.A=amount;material.AlbedoColor=color;
-            }
     }
     private void ConformStanceFeet()
     {

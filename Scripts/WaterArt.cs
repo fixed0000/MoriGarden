@@ -63,6 +63,62 @@ internal static class WaterArt
         material.SetShaderParameter("garden_cutout",gardenCutout);
         return material;
     }
+    // Mori Garden pond only: clear shallow water over the textured floor, rippling normals, fresnel,
+    // churned foam where the fall lands and a thin lace along the bank. Other zones keep Material().
+    private static Shader? pondShader;
+    internal static ShaderMaterial PondMaterial(Vector2 center,float radius,Vector2 fallLanding)
+    {
+        pondShader ??= new Shader { Code="""
+            shader_type spatial;
+            render_mode cull_back;
+            uniform sampler2D water_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
+            uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
+            uniform vec2 pond_center;
+            uniform float pond_radius;
+            uniform vec2 fall_center;
+            varying vec3 world;
+            void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
+            void fragment() {
+            """+MountainInterior.VoidDiscard+"""
+
+                vec2 p=world.xz;
+                float d=distance(p,pond_center);
+                float reach=pond_radius+.45;
+                if (d>reach) discard;
+                vec3 a=texture(water_nrm,p/3.6+vec2(TIME*.018,TIME*.011)).rgb*2.0-1.0;
+                vec3 b=texture(water_nrm,p/2.2-vec2(TIME*.014,-TIME*.019)).rgb*2.0-1.0;
+                vec2 slope=(a.xy+b.xy)*.5;
+                vec2 away=p-fall_center;
+                float fd=length(away);
+                vec2 dir=away/max(fd,.001);
+                slope+=dir*cos(fd*5.5-TIME*3.4)*exp(-fd*.30)*.55;
+                vec3 nw=normalize(vec3(slope.x*.30,1.0,-slope.y*.30));
+                NORMAL=normalize((VIEW_MATRIX*vec4(nw,0.0)).xyz);
+                float deep=1.0-smoothstep(pond_radius-1.7,pond_radius+.3,d);
+                vec3 col=mix(vec3(.34,.70,.68),vec3(.08,.36,.46),deep*.9);
+                float fres=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),4.0);
+                col=mix(col,vec3(.62,.80,.90),fres*.55);
+                float ph=fract(TIME*.22);
+                float w1=1.0-abs(ph*2.0-1.0);
+                float f1=texture(foam_tex,p/1.5-dir*ph*.9).a;
+                float f2=texture(foam_tex,p/1.5+vec2(.37,.11)-dir*fract(ph+.5)*.9).a;
+                float churn=mix(f2,f1,w1)*(1.0-smoothstep(.6,4.2,fd));
+                float lace=smoothstep(pond_radius-.45,pond_radius+.05,d)*texture(foam_tex,p/1.1+vec2(TIME*.01,0.0)).a*.55;
+                float foam=clamp(churn*1.25+lace,0.0,1.0);
+                ALBEDO=mix(col,vec3(.93,.97,.98),foam);
+                ALPHA=clamp(mix(.20,.62,deep)+fres*.30+foam*.7,0.0,.94)*(1.0-smoothstep(pond_radius+.15,reach,d));
+                ROUGHNESS=mix(.05,.5,foam);
+                SPECULAR=.55;
+            }
+            """ };
+        var material=new ShaderMaterial { Shader=pondShader };
+        material.SetShaderParameter("water_nrm",GardenTextureLibrary.Get("water_normal"));
+        material.SetShaderParameter("foam_tex",GardenTextureLibrary.Get("foam"));
+        material.SetShaderParameter("pond_center",center);
+        material.SetShaderParameter("pond_radius",radius);
+        material.SetShaderParameter("fall_center",fallLanding);
+        return material;
+    }
     internal static MeshInstance3D Build(Node3D root,NaturalWaterBody body)
     {
         var mesh=new SurfaceTool(); mesh.Begin(Mesh.PrimitiveType.Triangles);

@@ -1858,6 +1858,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--greenhouse-review")) { ReviewGreenhouse((float)delta);return true; }
         if(OS.GetCmdlineUserArgs().Contains("--discovery-review")) { ReviewDiscoveries((float)delta);return true; }
         if(OS.GetCmdlineUserArgs().Contains("--team-review")) { ReviewExpeditionTeam((float)delta);return true; }
+        if(GardenVisualReviewActive) { ReviewGardenVisuals(); return true; }
         if(meadowReview)
         {
             if(OS.GetCmdlineUserArgs().Contains("--water-review")) { ReviewWaters(); return true; }

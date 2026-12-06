@@ -134,7 +134,7 @@ internal static class MountainInterior
         var c=new Vector3(-12.15f,0,-16.74f); var d=new Vector3(-9.85f,0,-16.74f);
         foreach(var vertex in new[]{a,c,b,b,c,d}) ramp.AddVertex(vertex);
         ramp.GenerateNormals();
-        var threshold=GardenArt.Shape(root,ramp.Commit(),Vector3.Zero,Vector3.One,new("a49b7d"));
+        var threshold=GardenArt.Surface(root,ramp.Commit(),Vector3.Zero,Vector3.One,GardenSurfaceMaterials.PondFloor);
         threshold.Name="SubmergedCaveApproach"; threshold.CreateTrimeshCollision();
         var furniture=new Node3D { Name="ChaoWoodenFurniture",Position=new(-14.05f,0,-24.20f) }; root.AddChild(furniture);
         var wood=new ShaderMaterial { Shader=new Shader { Code="""

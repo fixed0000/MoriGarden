@@ -50,7 +50,7 @@ public partial class ImportedChao
         if(art.sportJoints.TryGetValue("HeadPivot",out var head))head.Node.Transform=new(Basis.FromEuler(new Vector3(pose.Head.X,pose.Head.Y*sign,pose.Head.Z*sign)*Mathf.Pi/180)*head.Home.Basis,head.Home.Origin);
         // The source's created eye design/animal parts are not a universal face. Keep the supplied
         // model's eyes and only open, close, narrow or curve them as the pose asks.
-        art.eyesClosed=art.eyesHappy=art.eyesHalf=art.eyesSquint=false;art.sleepWeight=art.happyWeight=art.squintWeight=art.lidWeight=art.BlinkAmount=0;art.sadWeight=art.surpriseWeight=0;art.Expression=ChaoExpression.Neutral;
+        art.eyesClosed=art.eyesHappy=art.eyesHalf=art.eyesSquint=false;art.sleepWeight=art.happyWeight=art.squintWeight=art.lidWeight=art.BlinkAmount=0;art.sadWeight=art.surpriseWeight=art.annoyWeight=0;art.Expression=ChaoExpression.Neutral;
         switch(face)
         {
             case SportFace.Focused:art.lidWeight=.22f;break;

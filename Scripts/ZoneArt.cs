@@ -20,22 +20,24 @@ public static class ZoneArt
         _ => "CHAO STADIUM"
     };
 
-    public static void Portal(Node3D root, Vector3 position, string title, Color color,float scale=1)
+    public static void Portal(Node3D root, Vector3 position, string title, Color color,float scale=1,Material? stone=null)
     {
         var portal = new Node3D { Position = position,Scale=Vector3.One*scale }; root.AddChild(portal);
         for (int side = -1; side <= 1; side += 2)
         {
-            GardenArt.Shape(portal, new BoxMesh(), new(side * 1.65f, .95f, 0), new(.6f,1.9f,.9f), color);
+            var post=GardenArt.Shape(portal, new BoxMesh(), new(side * 1.65f, .95f, 0), new(.6f,1.9f,.9f), color);
+            if (stone!=null) post.MaterialOverride=stone;
             Solid(portal, new(side * 1.65f, .95f, 0), new(.6f,1.9f,.9f));
         }
         for (int i = 0; i <= 10; i++)
         {
             float angle = i * Mathf.Pi / 10;
-            var stone = GardenArt.Shape(portal, new BoxMesh(),
+            var voussoir = GardenArt.Shape(portal, new BoxMesh(),
                 new(Mathf.Cos(angle)*1.65f,1.9f+Mathf.Sin(angle)*1.65f,0),
                 new(.62f,.64f,.9f), color.Lerp(new Color("615e55"), i%2==0 ? .13f : 0));
-            stone.Rotation = new(0,0,angle);
-            stone.CreateConvexCollision();
+            if (stone!=null) voussoir.MaterialOverride=stone;
+            voussoir.Rotation = new(0,0,angle);
+            voussoir.CreateConvexCollision();
         }
         var vault = GardenArt.Cylinder(portal,new(0,1.9f,-.32f),1.45f,.12f,new("202e32"));
         vault.RotationDegrees = new(90,0,0);
@@ -94,18 +96,18 @@ public static class ZoneArt
             root.AddChild(new TrainingAnimal { Name="Gorilla",IsGorilla=true,Skill=AnimalSkill.Power,Home=new(9,0,12),Position=new(9,0,12) });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Run, Home=new(3,0,9), Position=new(3,0,9) });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Power, Home=new(-4,0,-7), Position=new(-4,0,-7) });
-            Portal(root,GardenLobbyGate,"PLAZA",new("8f8c7e"),1.33f);
+            var gardenStone=GardenSurfaceMaterials.Stone;
+            Portal(root,GardenLobbyGate,"PLAZA",new("8f8c7e"),1.33f,gardenStone);
             for (int i=0;i<5;i++)
             {
                 var at=new Vector3(-22.20f+i*.94f,.06f+i*.09f,-14.28f-i*.52f);
-                var step=GardenArt.Shape(root,new CylinderMesh { TopRadius=1.16f,BottomRadius=1.26f,
-                    Height=.72f,RadialSegments=7 },at+Vector3.Down*.36f,new(1.05f,1,.86f),
-                    new(i%2==0 ? "858577" : "777b70"));
+                var step=GardenArt.Surface(root,new CylinderMesh { TopRadius=1.16f,BottomRadius=1.26f,
+                    Height=.72f,RadialSegments=7 },at+Vector3.Down*.36f,new(1.05f,1,.86f),gardenStone);
                 step.RotationDegrees=new(0,12+i*17,0);
                 GardenArt.StoneCollision(step);
             }
-            GardenArt.StoneCollision(GardenArt.Shape(root,new BoxMesh(),
-                GardenLobbyGate+new Vector3(0,-.24f,.08f),new(4.38f,.48f,1.82f),new("77796b")));
+            GardenArt.StoneCollision(GardenArt.Surface(root,new BoxMesh(),
+                GardenLobbyGate+new Vector3(0,-.24f,.08f),new(4.38f,.48f,1.82f),gardenStone));
             return;
         }
         GardenArt.Cylinder(root, new(0,-.1f,0),14,.3f,new(zone == GardenZone.Lobby ? "c4cbd5" : "9bbd9a"));

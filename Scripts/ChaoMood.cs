@@ -54,21 +54,30 @@ public sealed class ChaoMood
         if(woke)React(ChaoEmotion.Happy,.25f,4,"wake-naturally",20);
     }
     internal void WakeDisturbed() { sleeping=false; }
+    // The temporary reaction that currently decides the mood, or null when the slow meters (or sleep) decide it.
+    // Read-only: lets the face tell a reaction to something that just happened from a background mood.
+    public ChaoEmotionReaction? DecidingReaction => Decide().Reaction;
+    private (ChaoEmotion Emotion,float Intensity,ChaoEmotionReaction? Reaction) Decide()
+    {
+        if(!float.IsFinite(pet.Joy) || !float.IsFinite(pet.Energy) || !float.IsFinite(pet.Fullness) || !float.IsFinite(pet.SocialNeed))
+            throw new ArgumentException("Invalid mood source meter");
+        var emotion=ChaoEmotion.Neutral;float intensity=0;int priority=0;
+        if(pet.Joy>=80){emotion=ChaoEmotion.Happy;intensity=(pet.Joy-65)/100;priority=5;}
+        if(pet.Joy<25){emotion=ChaoEmotion.Sad;intensity=.35f+(25-pet.Joy)/100;priority=10;}
+        if(pet.SocialNeed>=75){emotion=ChaoEmotion.Lonely;intensity=.35f+(pet.SocialNeed-75)/100;priority=15;}
+        if(pet.Energy<=25){emotion=ChaoEmotion.Sleepy;intensity=.4f+(25-pet.Energy)/100;priority=pet.Energy<=10 ? 85 : 25;}
+        if(pet.Fullness<=10 && pet.Energy>10){emotion=ChaoEmotion.Frustrated;intensity=.5f;priority=65;}
+        var reaction=reactions.OrderByDescending(e=>e.Priority).ThenByDescending(e=>e.Intensity).ThenBy(e=>e.ExpiresAt).FirstOrDefault();
+        ChaoEmotionReaction? deciding=null;
+        if(reaction!=null && reaction.Priority>=priority){emotion=reaction.Emotion;intensity=reaction.Intensity;deciding=reaction;}
+        if(Sleeping){emotion=ChaoEmotion.Sleepy;intensity=1;deciding=null;}
+        return (emotion,intensity,deciding);
+    }
     public ChaoMoodSnapshot Snapshot
     {
         get
         {
-            if(!float.IsFinite(pet.Joy) || !float.IsFinite(pet.Energy) || !float.IsFinite(pet.Fullness) || !float.IsFinite(pet.SocialNeed))
-                throw new ArgumentException("Invalid mood source meter");
-            var emotion=ChaoEmotion.Neutral;float intensity=0;int priority=0;
-            if(pet.Joy>=80){emotion=ChaoEmotion.Happy;intensity=(pet.Joy-65)/100;priority=5;}
-            if(pet.Joy<25){emotion=ChaoEmotion.Sad;intensity=.35f+(25-pet.Joy)/100;priority=10;}
-            if(pet.SocialNeed>=75){emotion=ChaoEmotion.Lonely;intensity=.35f+(pet.SocialNeed-75)/100;priority=15;}
-            if(pet.Energy<=25){emotion=ChaoEmotion.Sleepy;intensity=.4f+(25-pet.Energy)/100;priority=pet.Energy<=10 ? 85 : 25;}
-            if(pet.Fullness<=10 && pet.Energy>10){emotion=ChaoEmotion.Frustrated;intensity=.5f;priority=65;}
-            var reaction=reactions.OrderByDescending(e=>e.Priority).ThenByDescending(e=>e.Intensity).ThenBy(e=>e.ExpiresAt).FirstOrDefault();
-            if(reaction!=null && reaction.Priority>=priority){emotion=reaction.Emotion;intensity=reaction.Intensity;}
-            if(Sleeping){emotion=ChaoEmotion.Sleepy;intensity=1;}
+            var (emotion,intensity,_)=Decide();
             float baseline=Math.Clamp((pet.Joy-50)/50,-1,1);
             float valence=emotion switch {ChaoEmotion.Happy=>.6f,ChaoEmotion.Excited=>.85f,ChaoEmotion.Curious=>.25f,ChaoEmotion.Sad=>-.65f,ChaoEmotion.Lonely=>-.45f,ChaoEmotion.Frustrated=>-.7f,ChaoEmotion.Afraid=>-.9f,ChaoEmotion.Sleepy=>-.1f,_=>baseline};
             float arousal=emotion switch {ChaoEmotion.Excited=>.9f,ChaoEmotion.Afraid=>.95f,ChaoEmotion.Frustrated=>.75f,ChaoEmotion.Curious=>.6f,ChaoEmotion.Sleepy=>.1f,_=>.15f+.55f*pet.Energy/100+.3f*pet.Joy/100};

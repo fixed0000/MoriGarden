@@ -110,7 +110,9 @@ internal sealed class FruitMeal
         if (art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
         {
             orb.SetMealHappy(fruit.IsSpecial && fruit.Kind==chao.FavoriteFruit && !Rejected && fruit.Bites<FruitTree.BiteCount);
-            orb.SetMealUpset(pause && chao.Joy<40 && elapsedPause>.35f && elapsedPause<1.24f);
+            // A short grumble between bites only when there is a reason to see: the Chao is already nearly full.
+            // (Low Joy alone is a slow background meter and used to make every meal look cross.)
+            orb.SetMealUpset(pause && chao.Fullness>=75 && elapsedPause>.35f && elapsedPause<1.24f);
         }
     }
 

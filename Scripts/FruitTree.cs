@@ -101,9 +101,8 @@ public partial class FruitTree : Node3D
         else if (host==null)
         {
             ripening=TreeState?.GrowthSeconds<180 ? 0 : ripeAfter;
-            var bark=new Color("504639");
-            trunk=GardenArt.Shape(this,new CylinderMesh { TopRadius=.28f,BottomRadius=.68f,Height=5.6f,RadialSegments=9 },
-                new(0,2.8f,0),Vector3.One,bark);
+            var bark=GardenSurfaceMaterials.Bark;
+            trunk=GardenArt.Surface(this,TrunkMesh,new(0,2.8f,0),Vector3.One,bark);
             crown=new Node3D { Position=new(0,3.6f,0) };
             AddChild(crown);
             for (int i=0;i<7;i++)
@@ -112,11 +111,12 @@ public partial class FruitTree : Node3D
                 var start=new Vector3(0,.09f+i%2*.28f,0);
                 var tip=new Vector3(Mathf.Cos(a)*(i==0?1.72f:2.02f),i==0?.65f:1.15f+i%3*.36f,Mathf.Sin(a)*(i==0?1.82f:2.02f));
                 var axis=tip-start;
-                var limb=GardenArt.Shape(crown,new CylinderMesh { TopRadius=.08f,BottomRadius=.23f,Height=axis.Length(),RadialSegments=7 },
-                    (start+tip)*.5f,Vector3.One,bark);
+                var limb=GardenArt.Surface(crown,LimbMesh(i,axis.Length()),(start+tip)*.5f,Vector3.One,bark);
                 limb.Quaternion=new Quaternion(Vector3.Up,axis.Normalized());
-                GardenArt.Shape(crown,new SphereMesh { RadialSegments=10,Rings=5 },tip+Vector3.Up*.82f,
-                    new(3.40f,2.25f,3.1f),new(i%2==0?"465e35":"5a7041"));
+                // A dense leafy core, and a slightly lifted shell of cut-out leaves that breaks the outline.
+                var leafScale=new Vector3(3.40f,2.25f,3.1f);
+                GardenArt.Surface(crown,CrownMesh,tip+Vector3.Up*.82f,leafScale,GardenSurfaceMaterials.Crown);
+                GardenArt.Surface(crown,CrownMesh,tip+Vector3.Up*.92f,leafScale*new Vector3(1.07f,1,1.07f),GardenSurfaceMaterials.CrownShell);
                 if (i==0 || i==2 || i==4)
                 {
                     Vector3 socket=tip+new Vector3(0,3.6f-.29f,0);
@@ -128,7 +128,7 @@ public partial class FruitTree : Node3D
                         extras.Add(slot);
                         AddChild(slot);
                     }
-                    GardenArt.Cylinder(crown,tip+Vector3.Down*.115f,.029f,.23f,bark);
+                    GardenArt.Surface(crown,StemMesh,tip+Vector3.Down*.115f,Vector3.One,bark);
                 }
             }
         }
@@ -146,8 +146,8 @@ public partial class FruitTree : Node3D
             for (int i=0;i<6;i++)
             {
                 float angle=i*Mathf.Tau/6;
-                var root=GardenArt.Ball(this,new(Mathf.Cos(angle)*.6f,.09f,Mathf.Sin(angle)*.6f),
-                    new(1.35f,.20f,.24f),new("574d3d"));
+                var root=GardenArt.Surface(this,RootMesh,new(Mathf.Cos(angle)*.6f,.09f,Mathf.Sin(angle)*.6f),
+                    new(1.35f,.20f,.24f),GardenSurfaceMaterials.Bark);
                 root.Rotation=new(0,-angle,0);
             }
             if (TreeState!=null)
@@ -159,6 +159,20 @@ public partial class FruitTree : Node3D
                             new Vector3(x,y,z) : null,state.Bites);
             }
         }
+    }
+
+    // Tree meshes are the same for every tree, so they are built once and shared.
+    private static Mesh? trunkMesh, crownMesh, stemMesh, rootMesh;
+    private static readonly Dictionary<int,Mesh> limbMeshes=new();
+    private static Mesh TrunkMesh => trunkMesh ??= new CylinderMesh { TopRadius=.28f,BottomRadius=.68f,Height=5.6f,RadialSegments=12 };
+    private static Mesh CrownMesh => crownMesh ??= new SphereMesh { RadialSegments=20,Rings=10 };
+    private static Mesh StemMesh => stemMesh ??= new CylinderMesh { TopRadius=.029f,BottomRadius=.029f,Height=.23f,RadialSegments=6 };
+    private static Mesh RootMesh => rootMesh ??= new SphereMesh { RadialSegments=12,Rings=6 };
+    private static Mesh LimbMesh(int index,float length)
+    {
+        if (!limbMeshes.TryGetValue(index,out var mesh))
+            limbMeshes[index]=mesh=new CylinderMesh { TopRadius=.08f,BottomRadius=.23f,Height=length,RadialSegments=8 };
+        return mesh;
     }
 
     internal static Color FruitColor(string kind) => new(kind switch

@@ -22,6 +22,13 @@ public static class ChaoExpressiveness
     };
     public static float VisualIntensity(float moodIntensity,ChaoExpression expression,ChaoPersonality? personality)
         =>Math.Clamp(moodIntensity*PersonalityMultiplier(expression,personality),0,1);
+    // A mood that comes only from the slow meters (low Joy, loneliness, tiredness, hunger) and not from something
+    // that just happened is a background state: like SA2, the Chao keeps its ordinary face with only a light
+    // tint of it. Reactions to events keep their full strength; positive moods are not limited.
+    public static float BackgroundCap(ChaoExpression expression)=>expression switch
+    {
+        ChaoExpression.Sad=>.35f,ChaoExpression.Sleepy=>.5f,ChaoExpression.Annoyed=>.5f,ChaoExpression.Afraid=>.5f,_=>1
+    };
     // Retained compatibility helpers; free expression amplitude uses VisualIntensity.
     public static float Intensity(PetState state)=>.7f+state.Sociability*.002f+state.Initiative/990f*.12f;
     public static float Response(PetState state)=>5+state.Initiative/990f*3;
@@ -44,7 +51,7 @@ internal static class ChaoExpressionLayer
     internal static bool IsFree(ChaoPoseKind pose)=>pose is ChaoPoseKind.Idle or ChaoPoseKind.Walk;
     internal static ChaoExpressionDecision Evaluate(ChaoPoseKind pose,bool closed,bool squint,bool half,bool happy,bool held,
         ChaoMoodSnapshot? mood,ChaoPersonality? personality,ChaoExpression? explicitExpression=null,
-        float explicitIntensity=1,ChaoPoseKind explicitPose=ChaoPoseKind.Idle)
+        float explicitIntensity=1,ChaoPoseKind explicitPose=ChaoPoseKind.Idle,bool moodFromReaction=true)
     {
         bool protectedPose=!IsFree(pose) || held;
         ChaoExpressionDecision Fixed(ChaoExpression e,ChaoExpressionSource source,string reason,float intensity=1)=>new(e,source,1,intensity,protectedPose,reason);
@@ -63,7 +70,15 @@ internal static class ChaoExpressionLayer
         }
         ChaoExpression expression;float intensity;ChaoExpressionSource source;
         if(explicitExpression is {} forced && IsFree(explicitPose)){expression=forced;intensity=explicitIntensity;source=ChaoExpressionSource.Forced;}
-        else if(mood!=null){expression=ChaoExpressiveness.FromMood(mood);intensity=mood.EmotionIntensity;source=expression==ChaoExpression.Neutral ? ChaoExpressionSource.Neutral : ChaoExpressionSource.Mood;}
+        else if(mood!=null)
+        {
+            expression=ChaoExpressiveness.FromMood(mood);intensity=mood.EmotionIntensity;source=expression==ChaoExpression.Neutral ? ChaoExpressionSource.Neutral : ChaoExpressionSource.Mood;
+            if(!moodFromReaction && source==ChaoExpressionSource.Mood)
+            {
+                float visual=Math.Min(ChaoExpressiveness.VisualIntensity(intensity,expression,personality),ChaoExpressiveness.BackgroundCap(expression));
+                return new(expression,source,ChaoExpressiveness.PersonalityMultiplier(expression,personality),visual,false,"Background mood (meters)");
+            }
+        }
         else return Fixed(ChaoExpression.Neutral,ChaoExpressionSource.Neutral,"No bound mood",0);
         return new(expression,source,ChaoExpressiveness.PersonalityMultiplier(expression,personality),
             expression==ChaoExpression.Neutral ? 0 : ChaoExpressiveness.VisualIntensity(intensity,expression,personality),false,source==ChaoExpressionSource.Forced ? "Temporary free-pose Express lease" : "");

@@ -70,11 +70,37 @@ public partial class GardenGame
             }
             Check(blinkFrames.All(f=>f.Count>=2) && blinkFrames.Select(f=>string.Join(',',f)).Distinct().Count()==3,"three stable-ID models retain independent blink clocks");
             var pictures=new Dictionary<string,ChaoExpressionDiagnostic>();
-            foreach(var (emotion,name) in new[]{(ChaoEmotion.Neutral,"Neutral"),(ChaoEmotion.Happy,"Happy"),(ChaoEmotion.Sad,"Sad"),(ChaoEmotion.Curious,"Curious"),(ChaoEmotion.Sleepy,"Sleepy")})
+            foreach(var (emotion,name) in new[]{(ChaoEmotion.Neutral,"Neutral"),(ChaoEmotion.Happy,"Happy"),(ChaoEmotion.Sad,"Sad"),(ChaoEmotion.Curious,"Curious"),(ChaoEmotion.Sleepy,"Sleepy"),(ChaoEmotion.Frustrated,"Annoyed")})
             {
                 var state=State(name);state.Joy=50;if(emotion!=ChaoEmotion.Neutral)state.Mood.React(emotion,.7f,120,"photo",60);
                 ImportedChao.BindPresentation(models[0],state,false,"main");for(int f=0;f<120;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
-                Check(models[0].Expression==ChaoExpressiveness.FromMood(state.Mood.Snapshot),"actual face mapping "+name);pictures[name]=models[0].ExpressionDiagnostics;await Shot(name);
+                Check(models[0].Expression==ChaoExpressiveness.FromMood(state.Mood.Snapshot),"actual face mapping "+name);
+                Check(models[0].VisibleEyeLayers()==1,"one eye picture only: "+name+" shows "+models[0].EyeShapeName);
+                pictures[name]=models[0].ExpressionDiagnostics;await Shot(name);
+            }
+            // A background mood from the meters alone (Joy near zero, lonely): the ordinary face with a light tint.
+            {
+                var state=State("Background");state.Joy=1;state.SocialNeed=100;
+                ImportedChao.BindPresentation(models[0],state,false,"main");for(int f=0;f<120;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
+                var d=models[0].ExpressionDiagnostics;
+                Check(d.SuppressionReason=="Background mood (meters)" && d.FinalVisualIntensity<=ChaoExpressiveness.BackgroundCap(ChaoExpression.Sad)+.001f && models[0].LidWeight<.1f,
+                    $"background loneliness keeps the ordinary face (intensity {d.FinalVisualIntensity:0.00}, lids {models[0].LidWeight:0.00})");
+                pictures["Background-Lonely"]=d;await Shot("Background-Lonely");
+            }
+            // Reactions one after another: each shows exactly one eye picture on every frame, and when it expires
+            // the face returns to the current base expression (Joy 50 = Neutral).
+            {
+                var state=State("Sequence");state.Joy=50;ImportedChao.BindPresentation(models[0],state,false,"main");int overlapFrames=0,step=0;
+                void Frames(int count){for(int f=0;f<count;f++){state.Tick(1f/60,false);ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);if(models[0].VisibleEyeLayers()>1)overlapFrames++;}}
+                foreach(var (emotion,face,shape) in new[]{(ChaoEmotion.Happy,ChaoExpression.Happy,"Smile"),(ChaoEmotion.Frustrated,ChaoExpression.Annoyed,"Open"),
+                    (ChaoEmotion.Sad,ChaoExpression.Sad,"Open"),(ChaoEmotion.Excited,ChaoExpression.Delighted,"Smile"),(ChaoEmotion.Afraid,ChaoExpression.Afraid,"Open")})
+                {
+                    state.Mood.React(emotion,.7f,2,"sequence-"+step++,60);Frames(45);
+                    Check(models[0].Expression==face && models[0].EyeShapeName==shape,$"sequence: {emotion} shows {face} with the {shape} eye picture");
+                    Frames(150);
+                    Check(models[0].Expression==ChaoExpression.Neutral && models[0].EyeShapeName=="Open" && models[0].LidWeight<.02f,$"sequence: after {emotion} the face returns to its base expression");
+                }
+                Check(overlapFrames==0,"sequence: no frame shows two eye pictures at once, including blinks");
             }
             ImportedChao.BindPresentation(models[0],pet,false,"main");MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
             MainActivity.Coordinator.Adopt(ChaoActivity.Wander,"existing ChaoWander check",ActivityInterruptibility.LongOptional);wanderTime=100;wanderTarget=friend.Position+Vector3.Right*6;
@@ -129,10 +155,72 @@ public partial class GardenGame
                 if(models.Any(m=>!float.IsFinite(m.ExpressionDiagnostics.FinalVisualIntensity) || m.BlinkAmount is <0 or >1))throw new Exception("Nonfinite/unbounded face during three-Chao stability");
             }
             Check(states.Select((s,i)=>s.Personality!.Equals(innate[i])).All(v=>v) && states.All(s=>s.GardenActivity?.Selections>0),"three actual Chao remain active and preserve innate traits for 180 seconds");
+            // Long autonomous face audit: ordinary, unprovoked garden life with everyday needs.
+            var audit=await FaceAudit(models,states,600,new[]{(60f,62f,64f,55f,40f),(52f,48f,50f,60f,55f),(72f,70f,78f,45f,30f)});
+            GD.Print("EXPRESSION_AUDIT: "+audit.ToJsonString());
+            File.WriteAllText(Path.Combine(directory,"expression-audit.json"),audit.ToJsonString(new JsonSerializerOptions{WriteIndented=true}));
+            // The same, with meters like a long-unpetted garden: Joy near zero, high loneliness.
+            var neglected=await FaceAudit(models,states,600,new[]{(2f,84f,93f,81f,73f),(0f,47f,93f,16f,100f),(0f,66f,61f,37f,100f)});
+            GD.Print("EXPRESSION_AUDIT_LOW_JOY: "+neglected.ToJsonString());
+            File.WriteAllText(Path.Combine(directory,"expression-audit-low-joy.json"),neglected.ToJsonString(new JsonSerializerOptions{WriteIndented=true}));
+            foreach(var (run,label) in new[]{(audit,"everyday"),(neglected,"low-Joy")})
+                foreach(var entry in run["chao"]!.AsArray())
+                {
+                    Check(entry!["overlapFrames"]!.GetValue<int>()==0,$"{label} audit {entry["name"]}: never two eye pictures at once over 600 s");
+                    Check(entry["displeasedShare"]!.GetValue<double>()<.03,$"{label} audit {entry["name"]}: cross face only with a cause ({entry["displeasedShare"]} of the time)");
+                }
             Save();var restored=SaveStore.Load(savePath,out _);Check(restored.GardenEggs.Count==2 && restored.Personality!.Equals(pet.Personality),"save/load needs no expression schema and retains pet identities");
             File.WriteAllText(Path.Combine(directory,"expression-integration.json"),JsonSerializer.Serialize(new{passed=true,pictures,blinkFrames,actualWalkFrames=walking,actualSleep=true,realToy=true,realHandshake=true,editorRebind=true,threeChaoSeconds=180,diagnostics=ExpressionDiagnostics}));
             GD.Print("EXPRESSION_INTEGRATION_OK");GetTree().Quit();
         }
         catch(Exception error){GD.PushError("EXPRESSION_INTEGRATION_FAILED: "+error);GetTree().Quit(1);}
+    }
+
+    // Runs the real garden loop for the given seconds and records, per Chao, how long each face was shown and
+    // why (expression, decision source/reason, dominant mood and its top reaction, orb glyph, pose), how often
+    // the face changed, and every frame where one eye showed more than one eye layer at once.
+    private async System.Threading.Tasks.Task<JsonObject> FaceAudit(ImportedChao[] models,PetState[] states,float seconds,
+        (float Joy,float Fullness,float Energy,float Fun,float Social)[] needs)
+    {
+        for(int i=0;i<states.Length && i<needs.Length;i++)
+        {
+            var n=needs[i];states[i].Joy=n.Joy;states[i].Fullness=n.Fullness;states[i].Energy=n.Energy;states[i].Fun=n.Fun;states[i].SocialNeed=n.Social;
+        }
+        const float dt=1f/30;int frames=(int)(seconds/dt);
+        var time=states.Select(_=>new Dictionary<string,float>()).ToArray();
+        var displeased=new float[states.Length];var halfLid=new float[states.Length];var overlap=new int[states.Length];
+        var switches=new int[states.Length];var last=new string[states.Length];var expressionTime=states.Select(_=>new Dictionary<string,float>()).ToArray();
+        for(int f=0;f<frames;f++)
+        {
+            pet.Tick(dt,sleeping);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);AdvanceChaoMemories(dt);
+            foreach(var model in models)model._PhysicsProcess(dt);
+            for(int i=0;i<models.Length;i++)
+            {
+                var d=models[i].ExpressionDiagnostics;string glyph=models[i].GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph ?? "";
+                var top=states[i].Mood.ActiveReactions.OrderByDescending(r=>r.Priority).FirstOrDefault();
+                string key=$"{d.CurrentExpression} | {d.Source}: {d.SuppressionReason} | mood {d.DominantEmotion} ({top?.Source ?? "meters"}) | orb '{glyph}' | {d.CurrentPose}";
+                time[i][key]=time[i].GetValueOrDefault(key)+dt;
+                expressionTime[i][d.CurrentExpression]=expressionTime[i].GetValueOrDefault(d.CurrentExpression)+dt;
+                if(d.CurrentExpression=="Annoyed" || glyph=="spring")displeased[i]+=dt;
+                if(models[i].LidWeight>=.3f)halfLid[i]+=dt;
+                if(models[i].VisibleEyeLayers()>1)overlap[i]++;
+                if(last[i]!=null && last[i]!=d.CurrentExpression)switches[i]++;
+                last[i]=d.CurrentExpression;
+            }
+            if(f%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        }
+        var result=new JsonObject{["seconds"]=seconds};var chao=new JsonArray();
+        for(int i=0;i<states.Length;i++)
+        {
+            var faces=new JsonObject();foreach(var e in expressionTime[i].OrderByDescending(e=>e.Value))faces[e.Key]=Math.Round(e.Value/seconds,3);
+            var reasons=new JsonArray();
+            foreach(var e in time[i].OrderByDescending(e=>e.Value).Take(14))reasons.Add($"{e.Value/seconds:P1}  {e.Key}");
+            chao.Add(new JsonObject{["name"]=states[i].Name,["faceShare"]=faces,["displeasedShare"]=Math.Round(displeased[i]/seconds,3),
+                ["halfLidShare"]=Math.Round(halfLid[i]/seconds,3),["overlapFrames"]=overlap[i],["faceChangesPerMinute"]=Math.Round(switches[i]/(seconds/60),1),
+                ["endNeeds"]=$"Joy {states[i].Joy:0} Full {states[i].Fullness:0} Energy {states[i].Energy:0} Fun {states[i].Fun:0} Social {states[i].SocialNeed:0}",
+                ["topReasons"]=reasons});
+        }
+        result["chao"]=chao;
+        return result;
     }
 }
