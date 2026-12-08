@@ -572,8 +572,9 @@ public partial class GardenGame
         RemoveChild(cameraWall);
         cameraWall.QueueFree();
         player.Position = GardenArt.Pond+new Vector3(0,0,4);
+        int stillWaterSteps=playerWaterSteps.Emitted;
         for (int i=0;i<45;i++) MovePlayer(1f/60);
-        if (!playerWake.Visible || Mathf.Abs(player.Position.Y+GardenArt.PondDepth)>.025f ||
+        if (playerWaterSteps.Emitted!=stillWaterSteps || Mathf.Abs(player.Position.Y+GardenArt.PondDepth)>.025f ||
             FlatDistance(player.Position,GardenArt.Pond)>GardenArt.PondRadius)
             throw new Exception("Player could not stand in the pond");
         player.Position = GardenArt.Pond+new Vector3(9.65f,0,9.65f);
@@ -1801,6 +1802,7 @@ public partial class GardenGame
     // Command-line check/review modes own the frame when present; true means the regular garden frame is skipped.
     private bool RunCheckModeFrame(double delta)
     {
+        if(OS.GetCmdlineUserArgs().Contains("--water-footsteps-check")){RunWaterFootstepChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--toy-autonomy-check")){RunToyAutonomyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shell-equipment-check")){RunShellEquipmentChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--genetics-check")){RunGeneticsChecks();return true;}

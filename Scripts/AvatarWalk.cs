@@ -11,6 +11,9 @@ internal sealed class AvatarWalk
     private readonly int leftHand, rightHand;
     internal float AirPose=>jumpArms;
     internal Skeleton3D Skeleton=>skeleton;
+    // Landing boundaries come from the same phase as StepLeg, not a second timer.
+    internal int FootContacts { get; private set; }
+    internal Vector3 FootPosition(bool right)=>skeleton.ToGlobal(skeleton.GetBoneGlobalPose(joints[right ? "Foot_R" : "Foot_L"]).Origin);
 
     private AvatarWalk(Skeleton3D skeleton)
     {
@@ -50,6 +53,8 @@ internal sealed class AvatarWalk
 
     public void Step(float dt,float speed,bool grounded,bool carrying,float verticalSpeed,bool wading=false)
     {
+        FootContacts=0;
+        float previousPhase=phase;
         waterBlend=Mathf.MoveToward(waterBlend,wading && grounded ? 1 : 0,dt*4);
         stepSpeed=Mathf.Lerp(stepSpeed,speed,1-Mathf.Exp(-11*dt));
         amplitude=Mathf.MoveToward(amplitude,grounded ? Mathf.Clamp(stepSpeed/2.4f,0,1) : 0,dt*5);
@@ -58,6 +63,9 @@ internal sealed class AvatarWalk
         // One gait cycle advances by its actual two-foot stride distance.
         float cycleStride=Mathf.Lerp(.38f,.60f,runBlend)*amplitude*(carrying ? .76f : 1)*Mathf.Lerp(1,.82f,waterBlend);
         if (grounded && speed>.025f && cycleStride>.005f) phase+=Mathf.Tau*(speed*dt)/(2*cycleStride/.58f);
+        if (grounded && speed>.2f)
+            for(int foot=0;foot<2;foot++)
+                if(Mathf.Floor((previousPhase+foot*Mathf.Pi)/Mathf.Tau)<Mathf.Floor((phase+foot*Mathf.Pi)/Mathf.Tau)) FootContacts|=1<<foot;
         float swing=Mathf.Sin(phase)*amplitude*(carrying ? .70f : 1);
         for (int side=-1;side<=1;side+=2)
         {

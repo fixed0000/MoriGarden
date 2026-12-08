@@ -57,9 +57,7 @@ public partial class GardenGame
         if (inWater) dashTime=0;
         float speed = inWater ? 3.7f*.63f : dashTime > 0 ? 10 : Held(Key.Shift) ? 5.5f : 3.7f;
         if (carrying) speed *= .7f;
-        playerWake.Visible = inWater && player.Position.Y<WaterArt.Level(zone)+.156f;
-        playerWake.Scale = Vector3.One*(1+.12f*Mathf.Sin(time*7));
-        playerWake.Position = new(0,WaterArt.Level(zone)+.013f-player.Position.Y,0);
+        playerWaterSteps.SetArea(zone);
         pushResistance=Mathf.MoveToward(pushResistance,0,dt);
         if (pushResistance>0) speed*=.965f;
         if (machineLoad>0 || pickingItem || (carrying && pickupTime<PickupDuration) || (releasePose>0 && !throwingPose) || pettingTime>0 || treeReachTime>0) speed = 0;
@@ -120,7 +118,18 @@ public partial class GardenGame
         playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-.47f*offerLean,1-Mathf.Exp(-12*dt)),0);
         bool wetNow=WaterArt.PlayerWet(zone,player.Position);
         bool wading=wetNow && grounded && speedNow>.2f;
-        SetSplashes(playerSplashes,wading,player.Position.Y,WaterArt.Level(zone)+.021f);
+        if(wading && avatarWalk!=null)
+            for(int foot=0;foot<2;foot++)
+            {
+                if((avatarWalk.FootContacts & (1<<foot))==0)continue;
+                var contact=avatarWalk.FootPosition(foot==1);
+                if(!WaterArt.PlayerWet(zone,new(contact.X,player.Position.Y,contact.Z)))continue;
+                if(playerWaterSteps.Contact(contact,WaterArt.Level(zone),speedNow*(Held(Key.Shift) ? 1.15f : 1)))
+                {
+                    playerSplashes.GlobalPosition=new(contact.X,WaterArt.Level(zone)+.021f,contact.Z);
+                    playerSplashes.Restart();playerSplashes.Emitting=true;
+                }
+            }
         SwimAudio.Wade(wadeSound,wading ? FlatDistance(before,player.Position) : 0,wetNow && grounded,ref wadeStride);
         if (wetNow && before.Y>WaterArt.Level(zone)+.021f && player.Position.Y<=WaterArt.Level(zone)+.021f && fallingSpeed<-5.8f)
         {

@@ -18,7 +18,7 @@ public partial class GardenGame : Node3D
     private float chaoGait;
     private readonly ChaoMotion chaoMotion=new();
     private bool tossedMori;
-    private MeshInstance3D playerWake = null!;
+    private WaterFootsteps playerWaterSteps = null!;
     private bool showStats, showBag;
     private float pettingTime, treeReachTime, petHoldElapsed;
     private bool petSession;
@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--water-footsteps-check",
         "--toy-autonomy-check",
         "--shell-equipment-check",
         "--genetics-check",
@@ -260,10 +261,10 @@ public partial class GardenGame : Node3D
         playerArt = new Node3D();
         player.AddChild(playerArt);
         LoadAvatar();
-        playerWake = GardenArt.Shape(player,new TorusMesh { InnerRadius=.48f,OuterRadius=.52f },
-            new(0,.116f,0),Vector3.One,new("92bac2"));
-        playerWake.Hide();
+        playerWaterSteps=new WaterFootsteps {Name="PlayerWaterSteps"};player.AddChild(playerWaterSteps);
         playerSplashes = CreateSplashes(player);
+        playerSplashes.OneShot=true;playerSplashes.Explosiveness=.95f;playerSplashes.Amount=6;
+        playerSplashes.Lifetime=.24f;playerSplashes.InitialVelocityMin=.22f;playerSplashes.InitialVelocityMax=.55f;
         impactSpray=CreateSplashes(player);
         impactSpray.Name="WaterImpactSpray";
         impactSpray.OneShot=true;

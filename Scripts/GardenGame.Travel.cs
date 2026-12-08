@@ -37,6 +37,7 @@ public partial class GardenGame
 
     private void SwitchZone(GardenZone next,bool restoring=false)
     {
+        playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
         mainActivity?.Reset();activityClaims=new();
