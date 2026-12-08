@@ -54,7 +54,7 @@ public partial class GardenGame
                 pet.Tick(dt,false);
                 foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);
                 musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
-                if(social)ballGame.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
+                if(social)ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
                 UpdateEggs(dt);MoveFriend(dt);introductions.Advance(dt,pet,SocialCandidates,()=>{},allowStart:false);
             }
             await Fixture();for(int i=0;i<3;i++)Prefer(actors[i],actors[(i+1)%3]);
@@ -143,9 +143,9 @@ public partial class GardenGame
             for(int seed=0;seed<500;seed++)for(int i=0;i<3;i++)
             {
                 ClearLeases();actors[i].Pet.Fun=5;actors[i].Pet.SocialSelection=new(new Random(seed+2011));
-                beach.BeginPlay(actors[i].Actor,actors[i].Pet);ballGame.Advance(ChaoThought.Minimum,pet,actors,actors,new[]{beach});
-                int selected=Array.FindIndex(actors,c=>c.Id==ballGame.PartnerId);if(selected<0 || selected==i)throw new Exception("Ball partner identity/eligibility failed");
-                ballCounts[i][selected]++;ballGame.Cancel();
+                var picker=new ChaoBallGame(_=>true);beach.BeginPlay(actors[i].Actor,actors[i].Pet);picker.Advance(ChaoThought.Minimum,pet,actors,actors,new[]{beach});
+                int selected=Array.FindIndex(actors,c=>c.Id==picker.PartnerId);if(selected<0 || selected==i)throw new Exception("Ball partner identity/eligibility failed");
+                ballCounts[i][selected]++;picker.Cancel();
             }
             for(int i=0;i<3;i++)if(ballCounts[i][(i+1)%3]<=ballCounts[i][(i+2)%3])throw new Exception("Native ball choices ignored actor-specific experience");
             if(actors.Any(c=>c.Pet.History.Events.Any(e=>e.Source=="shared-ball")))throw new Exception("Cancelled invitations recorded completed games");
@@ -159,28 +159,32 @@ public partial class GardenGame
                 // Establish the invitation while both initial candidates are genuinely idle.
                 // Otherwise their independent coordinator may legitimately begin an atomic
                 // activity during consideration, leaving no eligible receiver.
-                ballGame.Advance(ChaoThought.Minimum,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
-                if(ballGame.PartnerId!=invited.Id)throw new Exception("Idle ball receiver was not eligible");
-                bool finalNeed=false;string favorites=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument;var innate=inviter.Pet.Personality!.Copy();
+                beach.Position=inviter.Actor.Position+inviter.Actor.Basis.Z*.38f;
+                ballGame=new ChaoBallGame(_=>true);var groundGame=ballGame;
+                groundGame.Advance(ChaoThought.Minimum,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
+                if(groundGame.PartnerId!=invited.Id)throw new Exception("Idle ball receiver was not eligible");
+                bool finalNeed=false;float reliefA=0,reliefB=0;string favorites=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument;var innate=inviter.Pet.Personality!.Copy();
                 string ballRelationships=JsonSerializer.Serialize(pet.SocialLinks);float[] finalNeedDelta=new float[2];
                 for(int n=0;n<4000;n++)
                 {
                     pet.Tick(.02f,false);
-                    float needA=inviter.Pet.SocialNeed,needB=invited.Pet.SocialNeed;int pass=ballGame.CompletedPasses;
-                    ballGame.Advance(.02f,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
-                    if(ballGame.CompletedPasses==10 && pass==9){finalNeed=Math.Abs(inviter.Pet.SocialNeed-Math.Max(0,needA-8))<.001 && Math.Abs(invited.Pet.SocialNeed-Math.Max(0,needB-8))<.001;finalNeedDelta=new[]{inviter.Pet.SocialNeed-needA,invited.Pet.SocialNeed-needB};}
-                    if(!ballGame.Active && n>2)break;
+                    float needA=inviter.Pet.SocialNeed,needB=invited.Pet.SocialNeed;int completedBefore=groundGame.SharedCompleted;
+                    beach.Advance(.02f);
+                    groundGame.Advance(.02f,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
+                    reliefA+=Math.Max(0,needA-inviter.Pet.SocialNeed);reliefB+=Math.Max(0,needB-invited.Pet.SocialNeed);
+                    if(groundGame.SharedCompleted>completedBefore){finalNeed=Math.Abs(inviter.Pet.SocialNeed-needA)<.001 && Math.Abs(invited.Pet.SocialNeed-needB)<.001;finalNeedDelta=new[]{inviter.Pet.SocialNeed-needA,invited.Pet.SocialNeed-needB};}
+                    if(!groundGame.Active && n>2)break;
                     UpdateEggs(.02f);MoveFriend(.02f);if(n%180==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
-                if(!finalNeed || ballGame.Active || ballGame.CompletedPasses!=10 ||
+                if(!finalNeed || reliefA<8 || reliefB<8 || groundGame.Active || groundGame.CompletedPasses<4 || groundGame.AlternationErrors!=0 ||
                     inviter.Pet.History.Events.Single(e=>e.Source=="shared-ball").Participants.Single()!=invited.Id ||
                     invited.Pet.History.Events.Single(e=>e.Source=="shared-ball").Participants.Single()!=inviter.Id ||
                     !inviter.Pet.Personality.Equals(innate) || favorites!=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument)
-                    throw new Exception("Actual ten-pass game failed: inviter="+inviter.Id+", stage="+ballGame.Stage+", passes="+ballGame.CompletedPasses+", need="+finalNeed);
+                    throw new Exception("Actual alternating ground game failed: inviter="+inviter.Id+", stage="+groundGame.Stage+", passes="+groundGame.CompletedPasses+", need="+finalNeed);
                 if(ballRelationships!=JsonSerializer.Serialize(pet.SocialLinks))throw new Exception("Ball added relationship rewards");
                 if(HabitCredits(inviter.Pet,ChaoActivity.Socialize)!=1 || HabitCredits(invited.Pet,ChaoActivity.Socialize)!=1 ||
-                    HabitCredits(inviter.Pet,ChaoActivity.Play)!=0 || HabitCredits(invited.Pet,ChaoActivity.Play)!=0)throw new Exception("Shared ball must teach Socialize, never Play or ten credits");
-                completed.Add(new{activity="Ball",initiator=inviter.Id,partner=invited.Id,passes=ballGame.CompletedPasses,weights=inviter.Pet.SocialSelection.LastCandidates,
+                    HabitCredits(inviter.Pet,ChaoActivity.Play)!=0 || HabitCredits(invited.Pet,ChaoActivity.Play)!=0)throw new Exception("Shared ball must teach Socialize, never Play or one credit per contact");
+                completed.Add(new{activity="Ball",initiator=inviter.Id,partner=invited.Id,passes=groundGame.CompletedPasses,weights=inviter.Pet.SocialSelection.LastCandidates,
                     inviterMemories=inviter.Pet.History.Events.Where(e=>e.Source=="shared-ball").ToArray(),peerMemories=invited.Pet.History.Events.Where(e=>e.Source=="shared-ball").ToArray(),
                     relationshipsBefore=ballRelationships,relationshipsAfter=JsonSerializer.Serialize(pet.SocialLinks),finalNeedDelta});
             }
@@ -188,13 +192,13 @@ public partial class GardenGame
             if(loaded.GardenEggs.Count!=2 || !loaded.GardenEggs[0].Chao!.History.Events.Any(e=>e.Source=="shared-ball") || loaded.GardenEggs[0].Id!="partner-b")throw new Exception("Partner memory save/load lost identity or experience");
             var restored=ExpeditionRoster.Available(loaded).ToDictionary(c=>c.Id,c=>c.State);
             if(ChaoSocialPartnerScorer.Evaluate(loaded,"partner-b",restored["partner-b"],"partner-c").MemoryContribution<=0)throw new Exception("Restored experience did not affect subsequent selection");
-            GD.Print("PARTNER_BALL_OK: real main/resident ten-pass games, stable reciprocal memory, exactly existing pass rewards, save/load");
+            GD.Print("PARTNER_BALL_OK: real main/resident alternating ground games, stable reciprocal memory, exactly existing pass rewards, save/load");
             await Fixture(true);ClearLeases();actors[1].Pet.Energy=30;
             beach=new(){IsBeachBall=true};world.AddChild(beach);beach.BeginPlay(friend,pet);
             ballGame.Advance(ChaoThought.Minimum,pet,actors,new[]{actors[1]},new[]{beach});
-            for(int n=0;n<1000 && ballGame.Active;n++)ballGame.Advance(.05f,pet,actors,new[]{actors[1]},new[]{beach});
+            for(int n=0;n<1500 && ballGame.Active;n++){beach.Advance(.05f);ballGame.Advance(.05f,pet,actors,new[]{actors[1]},new[]{beach});}
             if(ballGame.Active || actors.Any(c=>c.Pet.History.Events.Any(e=>e.Source=="shared-ball" || e.Source=="ball-invitation")))throw new Exception("Tired refusal created false shared/negative partner memory");
-            beach.BeginPlay(friend,pet);ballGame.Advance(ChaoThought.Minimum,pet,actors,new[]{actors[2]},new[]{beach});ballGame.Advance(71,pet,actors,actors,new[]{beach});
+            beach.BeginPlay(friend,pet);ballGame.Advance(ChaoThought.Minimum,pet,actors,new[]{actors[2]},new[]{beach});ballGame.Advance(101,pet,actors,actors,new[]{beach});
             if(ballGame.Active || actors.Any(c=>c.Pet.History.Events.Any(e=>e.Source=="shared-ball")))throw new Exception("Timed-out ball game credited shared completion");
             await Fixture(true);ClearLeases();AdapterFor(actors[1].Actor).ReserveSocial();Prefer(actors[0],actors[1]);
             // Reset introductions only; the favored atomic participant must remain protected.

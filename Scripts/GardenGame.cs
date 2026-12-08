@@ -33,7 +33,7 @@ public partial class GardenGame : Node3D
     private Label bagText = null!;
     private Label favoritesLabel = null!;
     private readonly ChaoIntroductions introductions=new();
-    private readonly ChaoBallGame ballGame=new();
+    private ChaoBallGame ballGame=new();
     private readonly ChaoMusicGroup musicGroup=new();
     private Panel relationshipPanel = null!;
     private OptionButton relationshipPeers = null!;
@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--toy-autonomy-check",
         "--shell-equipment-check",
         "--genetics-check",
         "--individuality-check",
@@ -347,7 +348,7 @@ public partial class GardenGame : Node3D
         if (zone==GardenZone.Garden)
             musicGroup.Advance((float)delta,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
         if (zone==GardenZone.Garden)
-            ballGame.Advance((float)delta,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
+            ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial,socialReactions.Policy);
         CanInGarden?.Advance((float)delta);
         UpdatePetSession((float)delta);
         UpdatePickupPose((float)delta);

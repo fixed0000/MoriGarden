@@ -33,7 +33,7 @@ public partial class GardenGame
                     const float dt=1f/60;
                     pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
                     foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);
-                    if(social){musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);ballGame.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial);}
+                    if(social){musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);}
                     UpdateEggs(dt);MoveFriend(dt);
                     if(social)introductions.Advance(dt,pet,SocialCandidates,()=>{},allowStart:false);
                     ResolveChaoContacts();

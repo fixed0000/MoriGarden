@@ -50,7 +50,7 @@ public partial class ToyCar : CharacterBody3D
     internal void FinishBall()
     {
         if (player==null) return;
-        if (IsInstanceValid(player) && Position.Y>player.Position.Y+.04f) Position=PlacementPoint(player);
+        if (!IsBeachBall && IsInstanceValid(player) && Position.Y>player.Position.Y+.04f) Position=PlacementPoint(player);
         EndPlay();
     }
     public virtual string ItemName => IsDrums ? "drums" : IsBeachBall ? "beach ball" : IsElectricGuitar ? "electric guitar" : IsSynthesizer ? "synthesizer" : IsFlute ? "flute" : IsRattle ? "rattle" : "toy car";
@@ -127,7 +127,7 @@ public partial class ToyCar : CharacterBody3D
     internal virtual void CancelPlay(CharacterBody3D actor)
     {
         if (!PlayedBy(actor)) return;
-        Position=PlacementPoint(actor);
+        if(!IsBeachBall)Position=PlacementPoint(actor);
         Rotation=new(0,actor.Rotation.Y,0);
         EndPlay();
     }
@@ -138,10 +138,10 @@ public partial class ToyCar : CharacterBody3D
         if (IsElectricGuitar) Position=new(4.2f,0,1.8f);
         if (IsSynthesizer) Position=new(5.4f,0,1.8f);
         if (IsDrums) Position=new(7.1f,0,2.1f);
-        if (IsBeachBall) Position=new(6.5f,0,3.2f);
+        if (IsBeachBall) Position=new(8.2f,0,3.2f);
         CollisionLayer=0;
-        AddChild(new CollisionShape3D { Position=Vector3.Up*.055f,
-            Shape=new BoxShape3D { Size=new(.15f,.10f,.27f) } });
+        AddChild(new CollisionShape3D { Position=Vector3.Up*(IsBeachBall ? .115f : .055f),
+            Shape=IsBeachBall ? new SphereShape3D{Radius=.115f} : new BoxShape3D { Size=new(.15f,.10f,.27f) } });
         if(StadiumPrize)GardenArt.Shape(this,new TorusMesh{InnerRadius=.035f,OuterRadius=.045f},Vector3.Up*.10f,Vector3.One,new("e9c96e"));
         if (IsDrums)
         {
@@ -167,7 +167,8 @@ public partial class ToyCar : CharacterBody3D
                 { mesh.SetColor(colors[panel]); mesh.AddVertex(point); }
             }
             mesh.GenerateNormals();
-            AddChild(new MeshInstance3D { Mesh=mesh.Commit(),MaterialOverride=new StandardMaterial3D { VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled,Roughness=.55f } });
+            ballSpin=new Node3D{Position=Vector3.Up*.115f};AddChild(ballSpin);
+            ballSpin.AddChild(new MeshInstance3D { Position=Vector3.Down*.115f,Mesh=mesh.Commit(),MaterialOverride=new StandardMaterial3D { VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled,Roughness=.55f } });
             return;
         }
         if (IsElectricGuitar)
@@ -234,7 +235,8 @@ public partial class ToyCar : CharacterBody3D
             inFlight=!ThrowMotion.StepItem(this,ref velocity,dt,ref bounces);
             return;
         }
-        if (player==null || IsBeachBall) return;
+        if(IsBeachBall){if(!held)AdvanceBall(dt);return;}
+        if (player==null) return;
         if (!IsInstanceValid(player) || player.Position.DistanceTo(playOrigin)>1)
         {
             EndPlay();
@@ -279,6 +281,7 @@ public partial class ToyCar : CharacterBody3D
 
     private protected virtual void EndPlay()
     {
+        if(IsInstrument && playChao!=null && playing>2)ChaoToyAutonomy.For(playChao).FinishedMusic(playChao,playing>=PlayDuration);
         FinishEnsemble();
         socialActorId=null;
         preferenceSession="";
@@ -304,13 +307,13 @@ public partial class ToyCar : CharacterBody3D
     public void Hold(Vector3 at)
     {
         if (strap!=null) strap.Hide();
-        held=true;
+        held=true;ballVelocity=Vector3.Zero;
         Position=at;
     }
 
     public void Toss(Vector3 impulse)
     {
-        held=false;
+        held=false;ballVelocity=Vector3.Zero;
         inFlight=true;
         velocity=impulse; bounces=0;
         if (strap!=null) strap.Hide();
@@ -368,9 +371,9 @@ public partial class ToyCar : CharacterBody3D
         lastShake=-1;
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);
         playOrigin=actor.Position+playForward*.30f;
-        chao.Fun=Mathf.Min(100,chao.Fun+.5f);
-        chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
-        Position=playOrigin;
+        ballStarted=false;
+        if(!IsBeachBall){chao.Fun=Mathf.Min(100,chao.Fun+.5f);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);}
+        if(!IsBeachBall)Position=playOrigin;
         holdFrom=Transform;
         return true;
     }
@@ -397,12 +400,13 @@ public partial class ToyCar : CharacterBody3D
     public virtual bool PlayPose(CharacterBody3D actor,Node3D art)
     {
         if (player!=actor) return false;
+        if(IsBeachBall && BallManaged)return false;
         ImportedChao.StandForAction(art);
         playArt=art;
         if (IsBeachBall)
         {
             ImportedChao.ReceivePose(art,.80f);
-            Position=actor.Position+playForward*.19f+Vector3.Up*.07f;
+            ImportedChao.Attend(art,GlobalPosition+Vector3.Up*.115f,55);
             return true;
         }
         if (playing>=PlayDuration)
@@ -488,6 +492,6 @@ public partial class ToyCar : CharacterBody3D
     }
 
     public virtual bool Available(CharacterBody3D actor,PetState chao) =>
-        !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || chao.EnjoysToyCars) && chao.Fun<(IsFavorite(chao) ? 92 : 72) &&
-        cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(chao) ? 12 : 7);
+        (!IsBeachBall || new Vector2(Position.X-ChaoRest.Bed.X,Position.Z-ChaoRest.Bed.Z).Length()>1.95f) && !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || chao.EnjoysToyCars) && chao.Fun<(IsFavorite(chao) || IsBeachBall ? 92 : 72) && (!IsInstrument || ChaoToyAutonomy.For(chao).CanChooseMusic(chao)) &&
+        cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(chao) || IsBeachBall ? 12 : 7);
 }

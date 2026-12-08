@@ -49,7 +49,7 @@ internal sealed class GardenActivityAdapter
     internal bool CanUseTarget(Node3D target)=>Usable(target);
     internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure)
     {
-        pet=state;context=scene;
+        pet=state;ChaoToyAutonomy.For(pet).Bind(stableId);context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
         leisure.BindContext(state,scene.AreaId,stableId,scene.World,scene.GardenSeconds);
         if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
@@ -109,14 +109,16 @@ internal sealed class GardenActivityAdapter
     private bool BeginInterest(ChaoActivity activity)
     {
         if(!interests.BeginSelected(activity,actor,pet,context.Fruits,context.Toys,Usable))return false;
-        if(interests.Target is {} target && context.Claims.Acquire(target,actor))return true;
+        if(interests.Target is {} target && context.Claims.Acquire(target,actor))
+        {if(target is ToyCar {IsBeachBall:true} ball && ball.BeginPlay(actor,pet))interests.Cancel(actor,art());return true;}
         interests.Cancel(actor,art());return false;
     }
+    internal bool TrySocialBall()=>BeginSocialBall();
     private bool BeginSocialBall()
     {
-        if(pet.Sociability<=50 || context.SocialTargets(actor)<=0)return false;
+        if(context.SocialTargets(actor)<=0)return false;
         bool ok=interests.BeginSelected(ChaoActivity.Play,actor,pet,Array.Empty<FruitTree>(),context.Toys.Where(t=>t.IsBeachBall),Usable);
-        if(ok && interests.Target is {} target && context.Claims.Acquire(target,actor)){socialBall=true;return true;}
+        if(ok && interests.Target is {} target && context.Claims.Acquire(target,actor)){if(target is ToyCar ball && ball.BeginPlay(actor,pet))interests.Cancel(actor,art());socialBall=true;return true;}
         if(ok)interests.Cancel(actor,art());return false;
     }
     private bool BeginRest()

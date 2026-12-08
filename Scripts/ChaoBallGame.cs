@@ -5,270 +5,260 @@ using Godot;
 
 namespace Mori;
 
-// Owns both participants only while a ball interaction is in progress.
+// The existing ball executor owns the ball and both leases. Only the current turn
+// approaches; the other Chao watches. The prop itself integrates real collision motion.
 internal sealed class ChaoBallGame
 {
-    private enum Phase { Consider, Approach, Offer, Answer, Refuse, Sad, Separate, Toss, Hit, Fetch, Return, Solo, Finish }
+    private readonly Func<PetState,bool> invitationInterest;
+    internal ChaoBallGame(Func<PetState,bool>? invitationInterest=null){this.invitationInterest=invitationInterest ?? (p=>ChaoToyAutonomy.For(p).WantsInvitation(p));}
+    private enum Phase { Consider, Offer, Answer, Refuse, Solo, Fetch, Hit, Toss, Finish }
     private ChaoIntroductions.Candidate? a,b;
     private ToyCar? ball;
     private Phase phase;
-    private float time,total,voice,arc;
-    private Vector3 start,end,spotA,spotB;
-    private bool towardB=true,miss,scold,polite;
+    private float time,total,duration,windup,stalled,invitationScan;
     private int passes;
+    private bool towardB,contact,asked;
+    private Vector3 playCenter,soloDirection;
     private string contactSession="";
-    private bool sharedCompleted;
-    internal bool Active => a!=null;
-    internal string Stage => phase.ToString();
-    internal string? PartnerId => b?.Id;
-    internal int CompletedPasses => passes;
-    public bool Uses(CharacterBody3D actor) => a?.Actor==actor || b?.Actor==actor;
+    private readonly ChaoSocialReactions fallbackReception=new();
+    private readonly Dictionary<CharacterBody3D,Walker> walkers=new();
+    private sealed class Walker
+    {
+        internal readonly ChaoMotion Motion=new();
+        internal readonly ChaoWander Route=new();
+        internal float Gait;
+    }
+    internal bool Active=>a!=null;
+    internal string Stage=>phase.ToString();
+    internal string? PartnerId=>b?.Id;
+    internal int CompletedPasses=>passes;
+    internal int SessionsStarted {get;private set;}
+    internal int Invitations {get;private set;}
+    internal int InvitationScans {get;private set;}
+    internal int FreePeersSeen {get;private set;}
+    internal int InterestedScans {get;private set;}
+    internal int EligiblePeersSeen {get;private set;}
+    internal string LastInvitationReason {get;private set;}="";
+    internal int Accepted {get;private set;}
+    internal int Refused {get;private set;}
+    internal int SoloCompleted {get;private set;}
+    internal int SharedCompleted {get;private set;}
+    internal int PhysicalHits {get;private set;}
+    internal int HitsByInitiator {get;private set;}
+    internal int HitsByPartner {get;private set;}
+    internal int AlternationErrors {get;private set;}
+    private string lastHitter="";
+    internal int RouteFailures {get;private set;}
+    internal string LastFailure {get;private set;}="";
+    public bool Uses(CharacterBody3D actor)=>a?.Actor==actor || b?.Actor==actor;
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {if(a?.Actor==actor)a=a with{Pet=state,Art=art};if(b?.Actor==actor)b=b with{Pet=state,Art=art};}
-
     public void Cancel(CharacterBody3D? actor=null)
     {
-        if (actor!=null && !Uses(actor)) return;
-        foreach (var member in new[]{a,b})
-            if (member!=null && GodotObject.IsInstanceValid(member.Art))
-            {
-                ImportedChao.ClearBallReaction(member.Art);
-                Orb(member)?.SetIdea(null,false);
-                ImportedChao.PauseAfterAction(member.Art);
-            }
-        if (ball!=null && GodotObject.IsInstanceValid(ball)) ball.FinishBall();
-        a=b=null; ball=null;
+        if(actor!=null && !Uses(actor))return;
+        foreach(var member in new[]{a,b})if(member!=null && GodotObject.IsInstanceValid(member.Art))
+        {ImportedChao.ClearBallReaction(member.Art);ImportedChao.EndThink(member.Art);Orb(member)?.SetIdea(null,false);ImportedChao.PauseAfterAction(member.Art);}
+        if(ball!=null && GodotObject.IsInstanceValid(ball)){ball.BallManaged=false;ball.FinishBall();}
+        a=b=null;ball=null;walkers.Clear();
     }
-
     public void Advance(float dt,PetState owner,IReadOnlyList<ChaoIntroductions.Candidate> all,
-        IReadOnlyList<ChaoIntroductions.Candidate> available,IEnumerable<ToyCar> toys,Action<ChaoIntroductions.Candidate>? reserve=null)
+        IReadOnlyList<ChaoIntroductions.Candidate> available,IEnumerable<ToyCar> toys,Action<ChaoIntroductions.Candidate>? reserve=null,ChaoSocialReactions? reception=null)
     {
-        if (a==null)
+        if(dt<=0)return;
+        if(a==null)
         {
             ball=toys.FirstOrDefault(t=>t.IsBeachBall && t.PlayActor!=null);
-            if (ball==null) return;
+            if(ball==null)return;
             a=all.FirstOrDefault(c=>c.Actor==ball.PlayActor);
-            if (a==null) { ball.FinishBall(); ball=null; return; }
-            contactSession=Guid.NewGuid().ToString("N");
-            time=total=voice=0; passes=0; towardB=true; scold=polite=sharedCompleted=false;
-            phase=a.Pet.Sociability>50 ? Phase.Consider : Phase.Solo;
+            if(a==null){ball.FinishBall();ball=null;return;}
+            ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=false;
+            duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");Next(Phase.Consider);
         }
-        if (!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor ||
-            !all.Any(c=>c.Id==a.Id && c.Actor==a.Actor) ||
-            b!=null && (!Valid(b) || !all.Any(c=>c.Id==b.Id && c.Actor==b.Actor))) { Cancel(); return; }
-        time+=dt; total+=dt; voice-=dt;
-        if (total>70 || (a.Pet.Energy<8 || b?.Pet.Energy<8)) { Place(); Cancel(); return; }
-        switch (phase)
+        if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}
+        if(b!=null && (!Valid(b) || !all.Any(c=>c.Actor==b.Actor))){ReleasePeer();Next(Phase.Solo);}
+        total+=dt;time+=dt;
+        if(Critical(a.Pet) || b!=null && phase is not (Phase.Offer or Phase.Refuse) && Critical(b.Pet) || GardenArt.IsPondWater(ball.Position) || total>100)
+        {Finish(false);return;}
+        if(total>=duration && passes>=(b==null ? 2 : 4) || a.Pet.Fun>=98 || b?.Pet.Fun>=98 || total>duration+25)
+        {Finish(passes>=2);return;}
+        var policy=reception ?? fallbackReception;policy.Clock(owner.GardenSeconds);
+        switch(phase)
         {
             case Phase.Consider:
-                Carry(a); ImportedChao.IdeaPose(a.Art); Orb(a)?.SetIdea("?",true);
-                if (time<ChaoThought.Minimum) break;
-                var inviter=a;
-                bool Eligible(ChaoIntroductions.Candidate c)=>Valid(c) && c.Actor!=inviter.Actor && c.Pet.Fun<100 &&
-                    all.Any(member=>member.Id==c.Id && member.Actor==c.Actor) &&
-                    owner.SocialLink(inviter.Id,c.Id) is { Met:true } link && link.ScoreFrom(inviter.Id)>=0 &&
-                    c.Actor.Position.DistanceTo(inviter.Actor.Position)<5 &&
-                    Mathf.Abs(c.Actor.Position.Y-inviter.Actor.Position.Y)<.16f && ClearPath(inviter.Actor,c.Actor.Position);
-                var eligible=available.Where(Eligible).ToList();
-                while(eligible.Count>0)
+                Watch(a);Orb(a)?.SetIdea("?",true);
+                if(time<1.2f)return;
+                Orb(a)?.SetIdea(null,false);
+                InvitationScans++;FreePeersSeen+=available.Count;
+                if(!asked)
                 {
-                    string? id=a.Pet.SocialSelection.Select(owner,a.Id,a.Pet,eligible.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(a.Actor.Position))),"Ball");
-                    var chosen=eligible.FirstOrDefault(c=>c.Id==id);if(chosen==null)break;
-                    eligible.Remove(chosen);if(Eligible(chosen)){b=chosen;break;}
-                }
-                Orb(a)?.SetIdea("",true); ImportedChao.EndThink(a.Art);
-                if (b!=null) reserve?.Invoke(b);
-                Next(b==null ? Phase.Solo : Phase.Approach);
-                break;
-            case Phase.Approach:
-                Face(a,b!.Actor.Position,dt); Carry(a); Normal(b);
-                if (Walk(a,b.Actor.Position,.48f,dt)) Next(Phase.Offer);
-                else if (time>24) { Place(); Cancel(); }
-                break;
-            case Phase.Offer:
-                Face(a,b!.Actor.Position,dt); Face(b,a.Actor.Position,dt);
-                Carry(a); ImportedChao.ReceivePose(a.Art,1); Happy(a);
-                if (voice<=0) { ChaoSounds.Play(a.Art,"voice"); voice=.9f; }
-                ImportedChao.IdeaPose(b.Art); LookAtPeer(b);
-                Orb(b)?.SetIdea("?",false);
-                if (time>=ChaoThought.Minimum)
-                {
-                    var relation=owner.SocialLink(a.Id,b.Id)!;
-                    scold=relation.ScoreFrom(b.Id)<0;
-                    bool tired=b.Pet.Energy<35,bad=b.Pet.Joy<30;
-                    polite=!scold && tired && bad && b.Pet.Manners>50;
-                    Orb(b)?.SetIdea("",false); ImportedChao.EndThink(b.Art);
-                    Next(scold || tired || bad ? Phase.Refuse : Phase.Answer);
-                }
-                break;
-            case Phase.Answer:
-                Carry(a); Happy(a); Normal(b!); Happy(b!);
-                if (b!.Art.FindChild("HeadPivot",true,false) is Node3D head)
-                    head.Rotation=new(Mathf.Sin(time*9)*.22f,0,0);
-                if (voice<=0) { ChaoSounds.Play(b.Art,"voice"); voice=.8f; }
-                if (time>=2)
-                {
-                    var axis=(b.Actor.Position-a.Actor.Position).Normalized(); axis.Y=0;
-                    spotA=a.Actor.Position-axis*.65f; spotB=b.Actor.Position+axis*.65f;
-                    if (!ClearPath(a.Actor,spotA) || !ClearPath(b.Actor,spotB)) { Place(); Cancel(); break; }
-                    Next(Phase.Separate);
-                }
-                break;
-            case Phase.Refuse:
-                Carry(a); Orb(a)?.SetIdea("",false);
-                Orb(b!)?.SetIdea(polite ? "" : "spring",false);
-                // The orb uses the original spring via its timed upset reaction.
-                if (!polite) Orb(b!)?.ReactUpset(.12f);
-                ImportedChao.BallReaction(b!.Art,time,scold,polite,false);
-                if (voice<=0) { ChaoSounds.Play(b.Art,scold ? "angry" : "voice"); voice=.8f; }
-                if (time>2.2f) b.Actor.MoveAndCollide((b.Actor.Position-a.Actor.Position).Normalized()*dt*.3f);
-                if (time>=3)
-                {
-                    a.Pet.Joy=Mathf.Max(0,a.Pet.Joy-(scold ? 12 : polite ? 3 : 5));
-                    a.Pet.Mood.React(ChaoEmotion.Sad,scold ? .75f : .35f,scold ? 8 : 4,"ball-declined",70);
-                    if(scold)a.Pet.History.Record(ChaoMemoryKind.Unpleasant,"ball-invitation",a.Pet.History.LastArea,
-                        polite ? $"{b.Pet.Name} politely declined an invitation to play." : $"{b.Pet.Name} declined an invitation to play.",polite ? -.08f : scold ? -.65f : -.25f,scold ? .55f : .25f,new[]{b.Id});
-                    ImportedChao.ClearBallReaction(b.Art); Orb(b)?.SetIdea(null,false);
-                    b=null; Place(); Next(Phase.Sad);
-                }
-                break;
-            case Phase.Sad:
-                Orb(a)?.SetIdea("",false);
-                ImportedChao.BallReaction(a.Art,time,false,false,scold);
-                if (scold && voice<=0) { ChaoSounds.Play(a.Art,"sniff"); voice=1.4f; }
-                if (time>=(scold ? 6 : 2)) Cancel();
-                break;
-            case Phase.Separate:
-                Carry(a); Happy(a); Happy(b!);
-                bool readyA=Walk(a,spotA,.04f,dt),readyB=Walk(b!,spotB,.04f,dt);
-                Face(a,b!.Actor.Position,dt); Face(b,a.Actor.Position,dt);
-                if (readyA && readyB) BeginToss();
-                else if (time>12) { Place(); Cancel(); }
-                break;
-            case Phase.Toss:
-                Face(a,b!.Actor.Position,dt); Face(b,a.Actor.Position,dt);
-                var receiver=towardB ? b : a;
-                Normal(a); Normal(b); Happy(a); Happy(b);
-                float u=Mathf.Clamp(time/1.1f,0,1);
-                bool athletic=receiver!.Pet.Dexterous && receiver.Pet.ActivityPreference>=4;
-                ball.Position=start.Lerp(end,u)+Vector3.Up*(Mathf.Sin(u*Mathf.Pi)*arc);
-                ball.RotateY(dt*3);
-                ImportedChao.ReceivePose(receiver.Art,.85f);
-                var sender=towardB ? a : b;
-                if (time<.3f) ImportedChao.BallHitPose(sender!.Art,start,time/.3f);
-                if (athletic) receiver.Art.Position+=Vector3.Up*(Mathf.Sin(Mathf.Clamp((u-.6f)/.4f,0,1)*Mathf.Pi)*.17f);
-                if (voice<=0) { ChaoSounds.Play(receiver.Art,"voice"); voice=3.1f; }
-                if (u>=1)
-                {
-                    if (miss)
+                    var peers=available.Where(c=>c.Actor!=a.Actor && Valid(c) && !Critical(c.Pet) && c.Pet.Fun<95 &&
+                        c.Actor.Position.DistanceTo(a.Actor.Position)<7 && Math.Abs(c.Actor.Position.Y-a.Actor.Position.Y)<.2f &&
+                        policy.CanInvite(owner,a.Id,c.Id) && CanRoute(a.Actor,c.Actor.Position)).ToArray();
+                    EligiblePeersSeen+=peers.Length;
+                    if(peers.Length==0 || !invitationInterest(a.Pet)){Next(Phase.Solo);return;}
+                    InterestedScans++;
+                    string? id=a.Pet.SocialSelection.Select(owner,a.Id,a.Pet,peers.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(a.Actor.Position))),"Ball");
+                    var peer=peers.FirstOrDefault(c=>c.Id==id);
+                    if(peer!=null)
                     {
-                        ChaoSounds.Play(ball,"ball"); start=end;
-                        var rolled=end+Vector3.Right*.28f;
-                        if (ClearPath(receiver.Actor,rolled)) end=rolled;
-                        Next(Phase.Fetch);
+                        asked=true;
+                        // Decide while the receiver is actually free, before acquiring its lease.
+                        var answer=policy.Invite(owner,a.Id,a.Pet,peer.Id,peer.Pet,true,true,ChaoToyAutonomy.For(a.Pet).Random,ChaoToyAutonomy.For(peer.Pet).Random,peer.Pet.GardenActivity?.MinimumRemaining>0 ? .7f : 1,true);
+                        LastInvitationReason=policy.LastReception?.Reason ?? "No reception";
+                        if(!policy.RecipientResponded){Next(Phase.Solo);return;}
+                        Invitations++;ChaoToyAutonomy.For(a.Pet).Asked(a.Pet);
+                        b=peer;acceptedInvitation=answer!=null;reserve?.Invoke(peer);Next(Phase.Offer);return;
                     }
-                    else Next(Phase.Hit);
                 }
-                break;
-            case Phase.Hit:
-                receiver=towardB ? b! : a;
-                Normal(a); Normal(b!); Happy(a); Happy(b!);
-                ball.Position=receiver!.Actor.Position+Forward(receiver)*.18f+Vector3.Up*.23f;
-                ImportedChao.BallHitPose(receiver.Art,ball.GlobalPosition,time/.32f);
-                if (time>=.32f) { ChaoSounds.Play(ball,"ball"); CompletePass(); }
-                break;
-            case Phase.Fetch:
-                receiver=towardB ? b! : a;
-                Normal(towardB ? a : b!); Happy(a); Happy(b!);
-                float roll=Mathf.Clamp(time/.7f,0,1);
-                ball.Position=start.Lerp(end,Mathf.Sin(roll*Mathf.Pi*.5f));
-                ball.RotateX(dt*(1-roll)*6);
-                if (roll>=1 && Walk(receiver!,end,.20f,dt)) { Next(Phase.Return); }
-                else if (time>16) { Place(); Cancel(); }
-                break;
-            case Phase.Return:
-                receiver=towardB ? b! : a;
-                Carry(receiver!);
-                if (Walk(receiver!,towardB ? spotB : spotA,.05f,dt)) CompletePass();
-                else if (time>16) { Place(); Cancel(); }
-                break;
+                Next(Phase.Solo);break;
+            case Phase.Offer:
+                Watch(a);Watch(b!);Face(a,b!.Actor.Position,dt);Face(b,a.Actor.Position,dt);
+                ImportedChao.ReceivePose(a.Art,.8f);ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.25f,70);Orb(b)?.SetIdea("?",false);
+                if(time-dt<=0)ChaoSounds.Play(a.Art,"voice");
+                if(time>=1.6f){Orb(b)?.SetIdea(null,false);Next(acceptedInvitation ? Phase.Answer : Phase.Refuse);}break;
+            case Phase.Answer:
+                Watch(a);Watch(b!);ImportedChao.ReceivePose(b!.Art,.62f);Orb(b)?.SetIdea("",true);
+                if(b.Art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(Mathf.Sin(time*9)*.18f,0,0);
+                if(time-dt<=0){Accepted++;ChaoSounds.Play(b.Art,"voice");}
+                if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));Next(Phase.Fetch);}break;
+            case Phase.Refuse:
+                Watch(a);ImportedChao.BallReaction(b!.Art,time,false,true,false);Face(b,b.Actor.Position+(b.Actor.Position-a.Actor.Position),dt);
+                if(time-dt<=0){Refused++;ChaoSounds.Play(b.Art,"voice");}
+                if(time>=1.2f){ReleasePeer();Next(Phase.Solo);}break;
             case Phase.Solo:
-                a.Pet.Fun=Mathf.Min(100,a.Pet.Fun+dt*4);
-                Normal(a); Happy(a); ImportedChao.ReceivePose(a.Art,.7f);
-                ball.Position=a.Actor.Position+Forward(a)*.22f+Vector3.Up*(.025f+Mathf.Abs(Mathf.Sin(time*3))*.20f);
-                if (voice<=0) { ChaoSounds.Play(ball,"ball"); voice=1.05f; }
-                if (time>=8) { ball.CompleteLearnedPlay();ball.CompleteSoloHabit();Place(); Cancel(); }
+                if(!asked && passes>0 && total>=invitationScan){invitationScan=total+4;Next(Phase.Consider);break;}
+                StepTurn(dt);break;
+            case Phase.Fetch:
+                StepTurn(dt);break;
+            case Phase.Hit:
+                var hitter=Turn;
+                if(b!=null)Watch(hitter.Actor==a.Actor ? b : a);
+                Face(hitter,ball.Position,dt);windup+=dt;
+                ImportedChao.BallHitPose(hitter.Art,ball.GlobalPosition+Vector3.Up*.115f-KickDirection(hitter)*.105f,Mathf.Clamp(windup/.38f,0,1));
+                hitter.Art.Position+=hitter.Actor.Basis.Inverse()*KickDirection(hitter)*(.045f*Mathf.Sin(Mathf.Clamp(windup/.38f,0,1)*Mathf.Pi));
+                if(!contact && windup>=.20f)
+                {
+                    var direction=KickDirection(hitter);
+                    float travel=b==null ? .65f+.003f*(hitter.Pet.Personality?.Energetic ?? 0) : Mathf.Max(.30f,Flat(Other(hitter).Actor.Position-ball.Position)-.38f);
+                    contact=ball.PushBall(hitter.Actor,direction,travel*1.35f);
+                    if(!contact){Next(b==null ? Phase.Solo : Phase.Fetch);break;}
+                    if(b!=null && lastHitter==hitter.Id)AlternationErrors++;lastHitter=hitter.Id;
+                    if(hitter.Actor==a.Actor)HitsByInitiator++;else HitsByPartner++;
+                    PhysicalHits++;passes++;hitter.Pet.Fun=Mathf.Min(100,hitter.Pet.Fun+3);
+                    if(b!=null)
+                    {
+                        Other(hitter).Pet.Fun=Mathf.Min(100,Other(hitter).Pet.Fun+1);
+                        a.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes);
+                        b.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes);
+                    }
+                }
+                if(windup>=.4f){towardB=b!=null && !towardB;Next(Phase.Toss);}break;
+            case Phase.Toss:
+                Watch(a);if(b!=null)Watch(b);
+                // A receiver watches the roll before approaching; stop it at body-contact distance.
+                if(b!=null && Flat(ball.Position-Turn.Actor.Position)<.34f)ball.StopRolling();
+                if(time>=.7f && ball.BallSpeed<.32f){Next(b==null ? Phase.Solo : Phase.Fetch);}
+                else if(time>3.2f)Next(b==null ? Phase.Solo : Phase.Fetch);
                 break;
-            case Phase.Finish:
-                if (time>.6f) { Place(); Cancel(); }
-                break;
+            case Phase.Finish: Finish(true);break;
         }
     }
-
-    private void BeginToss()
+    private bool acceptedInvitation;
+    private ChaoIntroductions.Candidate Turn=>towardB && b!=null ? b : a!;
+    private ChaoIntroductions.Candidate Other(ChaoIntroductions.Candidate c)=>c.Actor==a!.Actor ? b! : a;
+    private void StepTurn(float dt)
     {
-        var sender=towardB ? a! : b!; var receiver=towardB ? b! : a!;
-        arc=sender.Pet.Dexterous && sender.Pet.ActivityPreference>=4 ? .85f : .42f;
-        start=sender.Actor.Position+Forward(sender)*.18f+Vector3.Up*.23f;
-        miss=GD.Randf()<PetState.BallMissChance(receiver.Pet);
-        end=receiver.Actor.Position+Vector3.Up*.23f;
-        if (miss)
+        var hitter=Turn;var prop=ball!;if(b!=null)Watch(Other(hitter));
+        if(prop.BallSpeed>.5f){Watch(hitter);return;}
+        var direction=KickDirection(hitter);float reach=ImportedChao.IsCrawling(hitter.Art) ? .39f : .32f;
+        var goal=prop.Position-direction*(reach-.13f);var relative=hitter.Actor.Position-prop.Position;relative.Y=0;
+        // Walk around the ball to its striking side, never straight through its sphere.
+        if(relative.Dot(direction)>-.15f && relative.Length()<.85f)
+        {var side=direction.Cross(Vector3.Up);if(relative.Dot(side)<0)side=-side;goal=prop.Position+side*.55f-direction*.55f;}
+        float gap=Flat(prop.Position-hitter.Actor.Position);
+        if(gap<=reach+.04f && gap>=.205f && relative.Normalized().Dot(direction)<-.65f)
+        {Watch(hitter);windup=0;contact=false;Next(Phase.Hit);return;}
+        var before=hitter.Actor.Position;
+        if(!Walk(hitter,goal,dt)){LastFailure=walkers.GetValueOrDefault(hitter.Actor)?.Route.LastFailure ?? "No walker";RouteFailures++;Finish(false);return;}
+        stalled=hitter.Actor.Position.DistanceTo(before)<.0001f ? stalled+dt : 0;
+        if(stalled>7 || time>(hitter.Pet.Run<50 ? 54 : 28)){LastFailure=$"Approach stalled {stalled:0.0}s phase {time:0.0}s gap {gap:0.000} goal {goal} actor {hitter.Actor.Position}";RouteFailures++;Finish(false);}
+    }
+    private Vector3 KickDirection(ChaoIntroductions.Candidate hitter)
+    {
+        Vector3 direction;
+        if(b==null)
         {
-            end=receiver.Actor.Position+receiver.Actor.Basis.X*(GD.Randf()<.5f ? -.42f : .42f);
-            var hit=receiver.Actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(end+Vector3.Up*.5f,end+Vector3.Down*.6f,1));
-            if (hit.Count==0 || !ClearPath(receiver.Actor,end)) { miss=false; end=receiver.Actor.Position+Vector3.Up*.23f; }
-            else end=(Vector3)hit["position"];
+            if(soloDirection.LengthSquared()<.1f)
+            {
+                var home=playCenter-ball!.Position;home.Y=0;
+                soloDirection=home.Length()>1.5f ? home.Normalized() : (ball.Position-hitter.Actor.Position).Rotated(Vector3.Up,((float)ChaoToyAutonomy.For(hitter.Pet).Random.NextDouble()*2-1)*.9f);
+            }
+            direction=soloDirection;
         }
-        ChaoSounds.Play(ball!,"ball"); Next(Phase.Toss);
+        else direction=Other(hitter).Actor.Position-ball!.Position;
+        direction.Y=0;
+        if(direction.LengthSquared()<.01f)direction=hitter.Actor.Basis.Z;
+        direction=direction.Normalized();
+        var endpoint=ball!.Position+direction*.8f;
+        if(!RollSpace(ball.Position,direction*.8f) || GardenArt.IsPondWater(endpoint) || !CanRoute(hitter.Actor,endpoint) || !ChaoGroundNavigation.CheckPoint(hitter.Actor,ball.Position-direction*.40f,NavigationContext.Garden,hitter.Actor.Position.Y).Ok)
+        {
+            foreach(float angle in new[]{.8f,-.8f,1.6f,-1.6f,Mathf.Pi})
+            {var alternative=direction.Rotated(Vector3.Up,angle);if(RollSpace(ball.Position,alternative*.7f) && CanRoute(hitter.Actor,ball.Position+alternative*.7f) && !GardenArt.IsPondWater(ball.Position+alternative*.7f) && ChaoGroundNavigation.CheckPoint(hitter.Actor,ball.Position-alternative*.40f,NavigationContext.Garden,hitter.Actor.Position.Y).Ok){direction=alternative;break;}}
+        }
+        return direction;
     }
-    private void CompletePass()
+    // Keep autonomous pushes clear of the existing bed approach buffer as well as
+    // its physical base; a toy must not strand itself against a resting platform.
+    private static bool RollSpace(Vector3 from,Vector3 travel)=>
+        Flat(from+travel*.5f-ChaoRest.Bed)>2.3f && Flat(from+travel-ChaoRest.Bed)>2.3f;
+    private bool Walk(ChaoIntroductions.Candidate c,Vector3 goal,float dt)
     {
-        a!.Pet.Fun=Mathf.Min(100,a.Pet.Fun+3); b!.Pet.Fun=Mathf.Min(100,b.Pet.Fun+3);
-        a.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes); b.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes);
-        towardB=!towardB;
-        if (++passes>=10) {
-            if(!sharedCompleted){sharedCompleted=true;ChaoSocialPartnerScorer.CompleteShared("shared-ball",new[]{(a.Id,a.Pet),(b.Id,b.Pet)},contactSession);}
-            ball!.CompleteLearnedPlay();
-            b.Pet.LearnedPreferences.Credit(LearnedItemGroup.Toy,"beach-ball",b.Pet.History.Seconds,contactSession+":completed-partner");
-            a.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"shared-ball");b.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"shared-ball");Next(Phase.Finish);
-        } else BeginToss();
+        if(!walkers.TryGetValue(c.Actor,out var w)){w=new();walkers[c.Actor]=w;}
+        var aim=w.Route.Next(c.Actor,goal);var delta=aim-c.Actor.Position;delta.Y=0;
+        if(b!=null)
+        {
+            var gap=Other(c).Actor.Position-c.Actor.Position;gap.Y=0;
+            if(gap.Length()<.72f && delta.Dot(gap)>0)delta=gap.Cross(Vector3.Up)+delta*.2f;
+        }
+        // Ordinary Wander deliberately keeps a broad buffer around the bed. A toy can
+        // lie just outside the physical bed but inside that buffer: use the same
+        // ground/capsule segment check for the final metre instead of deadlocking.
+        bool finalApproach=Flat(ball!.Position-c.Actor.Position)<1 && ChaoGroundNavigation.CheckSegment(c.Actor,c.Actor.Position,goal,NavigationContext.Garden)==GroundRejection.None;
+        if(!finalApproach)delta=w.Route.Steer(c.Actor,delta,dt);
+        delta=ChaoMotion.AvoidNeighbors(c.Actor,delta);
+        var before=c.Actor.Position;bool moved=w.Motion.Step(c.Actor,delta,c.Pet,false,false,dt,false,out _);
+        w.Gait+=dt*Mathf.Clamp(w.Motion.GroundSpeed*9,4,19);ImportedChao.MovePose(c.Art,w.Gait,moved,false,false,false,false,false);
+        ImportedChao.Attend(c.Art,ball!.GlobalPosition+Vector3.Up*.115f,65);
+        return w.Route.Track(c.Actor,aim,delta.LengthSquared()>.001f,dt)!=WanderStatus.Failed && !GardenArt.IsPondWater(c.Actor.Position);
     }
-    private void Place()
+    private static bool CanRoute(CharacterBody3D actor,Vector3 point)=>
+        ChaoGroundNavigation.CheckPoint(actor,point,NavigationContext.Garden,actor.Position.Y).Ok &&
+        (ChaoGroundNavigation.CheckSegment(actor,actor.Position,point,NavigationContext.Garden)==GroundRejection.None || ChaoGroundNavigation.FindDetour(actor,actor.Position,point,NavigationContext.Garden)!=null);
+    private void ReleasePeer()
     {
-        if (ball==null || a==null) return;
-        var point=a.Actor.Position+Forward(a)*.72f;
-        var hit=a.Actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.6f,point+Vector3.Down*.7f,1));
-        ball.Position=hit.Count>0 ? (Vector3)hit["position"] : a.Actor.Position+Forward(a)*.35f;
+        if(b!=null && GodotObject.IsInstanceValid(b.Art)){ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
+        b=null;towardB=false;
     }
-    private void Carry(ChaoIntroductions.Candidate c)
+    private void Finish(bool successful)
     {
-        Normal(c); ImportedChao.ReceivePose(c.Art,.85f);
-        ball!.Position=c.Actor.Position+Forward(c)*.20f+Vector3.Up*.06f;
+        if(successful && passes>=2 && a!=null && ball!=null)
+        {
+            ball.CompleteLearnedPlay();a.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"beach-ball");
+            if(b!=null)
+            {
+                ChaoSocialPartnerScorer.CompleteShared("shared-ball",new[]{(a.Id,a.Pet),(b.Id,b.Pet)},contactSession);
+                b.Pet.LearnedPreferences.Credit(LearnedItemGroup.Toy,"beach-ball",b.Pet.History.Seconds,contactSession+":peer");
+                b.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"shared-ball");SharedCompleted++;
+            }
+            else{ball.CompleteSoloHabit();SoloCompleted++;}
+        }
+        Cancel();
     }
-    private static bool Walk(ChaoIntroductions.Candidate c,Vector3 target,float reach,float dt)
-    {
-        var delta=target-c.Actor.Position; delta.Y=0;
-        if (delta.Length()<=reach+.002f) { Normal(c); return true; }
-        Face(c,target,dt);
-        c.Actor.MoveAndCollide(delta.Normalized()*Mathf.Min(delta.Length()-reach,dt*(.36f+Mathf.Sqrt(c.Pet.RunAbility)*.039f)));
-        ImportedChao.MovePose(c.Art,(float)Time.GetTicksMsec()*.008f,true,false,false,false,false,false);
-        return false;
-    }
-    private static bool ClearPath(CharacterBody3D body,Vector3 to) => body.GetWorld3D().DirectSpaceState.IntersectRay(
-        PhysicsRayQueryParameters3D.Create(body.GlobalPosition+Vector3.Up*.2f,to+Vector3.Up*.2f,1)).Count==0;
-    private static void Face(ChaoIntroductions.Candidate c,Vector3 at,float dt)
-    {
-        var delta=at-c.Actor.Position;
-        c.Actor.Rotation=new(0,Mathf.LerpAngle(c.Actor.Rotation.Y,Mathf.Atan2(delta.X,delta.Z),1-Mathf.Exp(-10*dt)),0);
-    }
-    private static void LookAtPeer(ChaoIntroductions.Candidate c)
-    {
-        if (c.Art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(-.08f,0,0);
-    }
-    private static Vector3 Forward(ChaoIntroductions.Candidate c) => Vector3.Back.Rotated(Vector3.Up,c.Actor.Rotation.Y);
-    private static EmotionOrb? Orb(ChaoIntroductions.Candidate c) => c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
-    private static bool Valid(ChaoIntroductions.Candidate c) => GodotObject.IsInstanceValid(c.Actor) && GodotObject.IsInstanceValid(c.Art) && c.Pet.CanAct;
-    private static void Happy(ChaoIntroductions.Candidate c) => Orb(c)?.SetIdea("",true);
-    private static void Normal(ChaoIntroductions.Candidate c) => ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);
-    private void Next(Phase next) { phase=next; time=0; voice=0; }
+    private static bool Critical(PetState p)=>p.Energy<28 || p.Fullness<25 || !p.CanAct || p.Mood.Sleeping;
+    private static bool Valid(ChaoIntroductions.Candidate c)=>GodotObject.IsInstanceValid(c.Actor) && c.Actor.IsInsideTree() && !c.Actor.IsQueuedForDeletion() && GodotObject.IsInstanceValid(c.Art) && c.Pet.CanAct;
+    private static float Flat(Vector3 v)=>new Vector2(v.X,v.Z).Length();
+    private void Watch(ChaoIntroductions.Candidate c){ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);ImportedChao.Attend(c.Art,ball!.GlobalPosition+Vector3.Up*.115f,65);}
+    private static EmotionOrb? Orb(ChaoIntroductions.Candidate c)=>c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+    private static void Face(ChaoIntroductions.Candidate c,Vector3 at,float dt){var delta=at-c.Actor.Position;c.Actor.Rotation=new(0,Mathf.LerpAngle(c.Actor.Rotation.Y,Mathf.Atan2(delta.X,delta.Z),1-Mathf.Exp(-10*dt)),0);}
+    private void Next(Phase next){phase=next;time=0;if(next is Phase.Solo or Phase.Fetch)soloDirection=Vector3.Zero;}
 }

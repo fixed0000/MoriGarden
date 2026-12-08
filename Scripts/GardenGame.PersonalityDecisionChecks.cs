@@ -72,7 +72,7 @@ public partial class GardenGame
                 pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
                 foreach(var toy in world.GetChildren().OfType<ToyCar>())toy.Advance(dt);
                 musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
-                ballGame.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
+                ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
                 UpdateEggs(dt);MoveFriend(dt);introductions.Advance(dt,pet,SocialCandidates,()=>{},allowStart:false);ResolveChaoContacts();
                 for(int i=0;i<3;i++)metrics[i].Sample(pets[i],dt);
                 if(frame%1800==0)GD.Print($"PERSONALITY_GARDEN_PROGRESS: {frame/30}s");

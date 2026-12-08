@@ -61,6 +61,12 @@ public partial class GardenGame
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),world.GetChildren().OfType<ToyCar>(),activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;
+    private System.Collections.Generic.IReadOnlyList<ChaoIntroductions.Candidate> BallInviteCandidates()=>
+        SocialCandidates(true,false).Where(c=>
+        {
+            var selector=AdapterFor(c.Actor).Coordinator;
+            return selector.CanJoinSocial || selector.Interruptibility==ActivityInterruptibility.LongOptional;
+        }).ToArray();
     private bool SocialLeaseable(ChaoIntroductions.Candidate c)=>AdapterFor(c.Actor).Coordinator.CanJoinSocial && socialReactions.Policy.CanReceive(c.Id);
     private int SocialActivityTargets(CharacterBody3D actor)
     {
@@ -73,7 +79,7 @@ public partial class GardenGame
         count+=peers.Count(c=>InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
         var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
         count+=musicGroup.JoinTargetCount(pet,self,BallParticipants(),props);
-        if(self.Pet.Sociability>50 && props.Any(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)))
+        if(props.Any(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)))
             count+=peers.Count(c=>c.Pet.Fun<100 && c.Actor.Position.DistanceTo(actor.Position)<5 &&
                 pet.SocialLink(self.Id,c.Id) is {Met:true} link && link.ScoreFrom(self.Id)>=0);
         return count;
@@ -92,6 +98,8 @@ public partial class GardenGame
             {PauseForSocial(self);PauseForSocial(peer);firstIntroductionStarts++;return true;}
         }
         var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
+        var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
+        if(socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
         if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){PauseForSocial(self);musicJoinStarts++;return true;}
         var rests=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool StartRest()

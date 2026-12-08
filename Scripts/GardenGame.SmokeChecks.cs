@@ -1281,47 +1281,41 @@ public partial class GardenGame
         var link=root.SocialLink("a","b",true)!; link.Met=link.Introduced=true;
         void Setup()
         {
-            friend.Position=new(13,0,12); other.Position=new(13.6f,0,12);
+            friend.Position=new(13,0,12); other.Position=new(14.3f,0,12);
             first.Fun=second.Fun=0; first.Joy=second.Joy=80; second.Energy=80;
             second.Manners=10; first.Energy=80; link.SetScoreFrom("a",20); link.SetScoreFrom("b",20);
             prop.FinishBall();
             if (!prop.BeginPlay(friend,first)) throw new Exception("Beach ball could not be picked up for play");
         }
-        GD.Seed(914);
-        Setup(); second.Clumsy=true; second.ActivityPreference=1;
-        var test=new ChaoBallGame();
-        bool thought=false,toss=false,fetch=false,returned=false;
-        for (int i=0;i<2400;i++)
+        GD.Seed(914);ChaoToyAutonomy.For(first).Bind("ball-smoke-a");ChaoToyAutonomy.For(second).Bind("fixture-peer");
+        Setup();prop.Position=friend.Position+Vector3.Back*.38f;second.SocialNeed=first.SocialNeed=80;first.Sociability=100;
+        var test=new ChaoBallGame(_=>true);
+        bool thought=false,roll=false,chase=false,hit=false;
+        for(int i=0;i<3000;i++)
         {
-            test.Advance(1f/30,root,both,both,new[]{prop});
-            thought|=test.Stage=="Consider" && test.Active;
-            toss|=test.Stage=="Toss" && test.Active;
-            fetch|=test.Stage=="Fetch" && test.Active;
-            returned|=test.Stage=="Return" && test.Active;
-            if (i>2 && !test.Active) break;
+            prop.Advance(1f/30);test.Advance(1f/30,root,both,both,new[]{prop});
+            thought|=test.Stage=="Consider";roll|=test.Stage=="Toss";chase|=test.Stage=="Fetch";hit|=test.Stage=="Hit";
+            if(i>2 && !test.Active)break;
         }
-        if (!thought || !toss || !fetch || !returned || test.Active || second.Fun<=0)
-            throw new Exception($"Ball session incomplete: thought={thought}, toss={toss}, fetch={fetch}, return={returned}, stage={test.Stage}, active={test.Active}");
-        foreach (int response in new[]{0,1,2})
+        if(!thought || !roll || !chase || !hit || test.Active || second.Fun<=0 || test.HitsByPartner==0 || test.AlternationErrors!=0)
+            throw new Exception($"Ground ball session failed: thought={thought}, roll={roll}, chase={chase}, hit={hit}, stage={test.Stage}, passes={test.CompletedPasses}, invites={test.Invitations}, accepted={test.Accepted}, refused={test.Refused}, free={test.FreePeersSeen}, eligible={test.EligiblePeersSeen}, reason={test.LastInvitationReason}");
+        foreach(int response in new[]{0,1,2})
         {
-            Setup(); test=new ChaoBallGame();
-            if (response==0) link.SetScoreFrom("b",-30);
-            else { second.Energy=20; second.Joy=20; second.Manners=response==1 ? 90 : 10; }
-            bool refused=false,sad=false;
-            float joy=first.Joy;
-            for (int i=0;i<1000;i++)
+            Setup();prop.Position=friend.Position+Vector3.Back*.38f;test=new ChaoBallGame(_=>true);
+            if(response==0)link.SetScoreFrom("b",-30);
+            else{second.Energy=35;second.Joy=20;second.Manners=response==1 ? 90 : 10;}
+            bool refused=false;string relations=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks);
+            for(int i=0;i<3000;i++)
             {
-                test.Advance(1f/30,root,both,both,new[]{prop});
-                refused|=test.Stage=="Refuse" && test.Active;
-                sad|=test.Stage=="Sad" && test.Active;
-                if (i>2 && !test.Active) break;
+                prop.Advance(1f/30);test.Advance(1f/30,root,both,both,new[]{prop});refused|=test.Stage=="Refuse";
+                if(i>2 && !test.Active)break;
             }
-            if (!refused || !sad || test.Active || first.Joy>=joy)
-                throw new Exception("A ball invitation did not handle refusal "+response);
+            if((!refused && response!=0) || test.SharedCompleted>0 || test.Active || relations!=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks))
+                throw new Exception("Receiver refusal must remain visible, bounded and relationship-neutral: "+response);
         }
-        Setup(); test=new ChaoBallGame(); test.Advance(.1f,root,both,both,new[]{prop});
-        prop.TakeFromPlay(); test.Advance(.1f,root,both,both,new[]{prop});
-        if (test.Active) throw new Exception("Taking the ball did not free both Chao");
+        Setup();test=new ChaoBallGame();test.Advance(.1f,root,both,both,new[]{prop});
+        prop.TakeFromPlay();test.Advance(.1f,root,both,both,new[]{prop});
+        if(test.Active)throw new Exception("Taking the ball did not free both Chao");
         foreach (string name in new[]{"ElectricGuitar","Synthesizer"})
         {
             var instrument=world.GetNode<ToyCar>(name); first.Fun=0;
@@ -1807,6 +1801,7 @@ public partial class GardenGame
     // Command-line check/review modes own the frame when present; true means the regular garden frame is skipped.
     private bool RunCheckModeFrame(double delta)
     {
+        if(OS.GetCmdlineUserArgs().Contains("--toy-autonomy-check")){RunToyAutonomyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shell-equipment-check")){RunShellEquipmentChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--genetics-check")){RunGeneticsChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--individuality-check")){RunIndividualityChecks();return true;}

@@ -29,6 +29,7 @@ public sealed partial class PetState
     }
     internal void KeepCurrentRuntimeFrom(PetState source)
     {
+        ChaoToyAutonomy.Rebind(source,this);
         LearnedPreferences.KeepRuntimeFrom(source.LearnedPreferences);LeisureSelection=source.LeisureSelection;SocialSelection=source.SocialSelection;
         ActivityHabits.KeepRuntimeFrom(source.ActivityHabits);
         vocalSignals=source.vocalSignals;

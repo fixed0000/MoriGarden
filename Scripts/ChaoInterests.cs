@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using System.Linq;
 using Godot;
 
@@ -176,14 +177,23 @@ internal sealed class ChaoInterests
     private void Choose(CharacterBody3D actor,PetState chao,IEnumerable<FruitTree> fruits,IEnumerable<ToyCar> toys,ChaoActivity? category=null,System.Func<Node3D,bool>? usable=null)
     {
         float best=0;
+        var targets=new List<(ToyCar Item,float Score,bool Preferred)>();
         foreach (var item in toys)
         {
             if (category==ChaoActivity.Eat || !item.Available(actor,chao) || usable?.Invoke(item)==false) continue;
             bool preferred=item.IsFavorite(chao);
             float score=(100-chao.Fun)*(preferred ? 2.15f : 1)/
-                (1+actor.Position.DistanceTo(item.Position)*.19f)*chao.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,item.PreferenceId,chao.History.Seconds);
-            if (score<=best) continue;
-            best=score; toy=item; fruit=null; favorite=preferred; tree=false;
+                (1+actor.Position.DistanceTo(item.Position)*.19f)*chao.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,item.PreferenceId,chao.History.Seconds)*ChaoToyAutonomy.TargetMultiplier(chao,item.IsInstrument,item.IsBeachBall);
+            targets.Add((item,score,preferred));
+        }
+        if(targets.Count>0)
+        {
+            float high=targets.Max(t=>t.Score);
+            var close=targets.Where(t=>t.Score>=high*.45f && t.Score>0).ToArray();
+            int instruments=Math.Max(1,close.Count(t=>t.Item.IsInstrument));
+            float Weight((ToyCar Item,float Score,bool Preferred) t)=>t.Score*t.Score/(t.Item.IsInstrument ? instruments : 1);
+            double pick=ChaoToyAutonomy.For(chao).Random.NextDouble()*close.Sum(Weight);
+            foreach(var t in close){pick-=Weight(t);if(pick>0)continue;best=t.Score;toy=t.Item;fruit=null;favorite=t.Preferred;tree=false;break;}
         }
         foreach (var food in fruits)
         {

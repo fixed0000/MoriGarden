@@ -9,6 +9,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--toy-autonomy-check")>=0){ToyAutonomyChecks.Run(Check);Console.WriteLine($"TOY_AUTONOMY_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--shell-equipment-check")>=0){EggShellEquipmentChecks.Run(Check);Console.WriteLine($"SHELL_EQUIPMENT_PURE_OK {checks}");return;}
 if(args.Length==3 && args[0]=="--tiny-make-save"){var made=TinyGardenSimulationChecks.Garden(int.Parse(args[2]),int.Parse(args[2])<=10);for(int i=0;i<8;i++)made.AddFruit(FruitKinds.Garden,1);SaveStore.Save(args[1],made);Console.WriteLine($"TINY_SAVE_MADE {args[1]} members {made.GardenEggs.Count+1}");return;}
 if(Array.IndexOf(args,"--tiny-world-check")>=0){TinyWorldChecks.Run(Check);Console.WriteLine($"TINY_WORLD_PURE_OK {checks}");return;}
@@ -26,6 +27,7 @@ if(Array.IndexOf(args,"--garden-observation-check")>=0){ObservationChecks.Run(Ch
 if(Array.IndexOf(args,"--life-cycle-check")>=0){LifeCycleChecks.Run(Check);Console.WriteLine($"LIFE_CYCLE_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--individuality-check")>=0){IndividualityChecks.Run(Check);Console.WriteLine($"INDIVIDUALITY_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
+ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
 IndividualityChecks.Run(Check);
 LifeCycleChecks.Run(Check);

@@ -45,7 +45,7 @@ internal sealed class ChaoSocialReactions
             !pairs.ContainsKey(ChaoCasualSocialRuntime.PairKey(a,b)) && !recipients.ContainsKey(b);
     }
     // Pure receiver-side willingness. Probing availability never draws randomness or changes relationships.
-    internal static SocialReception Evaluate(PetState root,string sender,string receiver,PetState state,bool free)
+    internal static SocialReception Evaluate(PetState root,string sender,string receiver,PetState state,bool free,bool playInvitation=false)
     {
         var score=ChaoSocialPartnerScorer.Evaluate(root,receiver,state,sender);
         SocialReception No(string reason)=>new(SocialResponse.Refusal,0,score.Relationship,score.PartnerBias,reason);
@@ -54,7 +54,7 @@ internal sealed class ChaoSocialReactions
         var link=root.SocialLink(sender,receiver,false)!;
         if(link.ScoreFrom(sender)<ReconciliationFloor || score.Relationship<ReconciliationFloor)return No("Strong negative relationship");
         if(state.Energy<50 || ChaoCompanionWalkPolicy.Critical(state))return No("Needs food or rest");
-        if(state.SocialNeed<20 || (state.Personality?.Solitude ?? 0)>=60 && state.SocialNeed<55)return No("Prefers time alone");
+        if(!playInvitation && (state.SocialNeed<20 || (state.Personality?.Solitude ?? 0)>=60 && state.SocialNeed<55) || playInvitation && state.Fun>=92)return No("Prefers time alone");
         var mood=state.Mood.Snapshot;
         if(mood.DominantEmotion is ChaoEmotion.Afraid or ChaoEmotion.Frustrated && mood.EmotionIntensity>=.5f)return No("Not in a social mood");
         float probability=Math.Clamp(.60f+.0018f*state.SocialNeed+.10f*(state.Energy-50)/50+
@@ -63,18 +63,19 @@ internal sealed class ChaoSocialReactions
         bool friendly=score.Relationship>=30 || score.Relationship>=0 && score.PartnerBias>=.12f;
         return new(friendly ? SocialResponse.Friendly : SocialResponse.Accept,probability,score.Relationship,score.PartnerBias,friendly ? "Recognized a welcome companion" : "Willing to join");
     }
-    internal SocialContactPermission? Invite(PetState root,string sender,PetState from,string receiver,PetState to,bool freeSender,bool freeReceiver,Random senderRandom,Random receiverRandom)
+    internal SocialContactPermission? Invite(PetState root,string sender,PetState from,string receiver,PetState to,bool freeSender,bool freeReceiver,Random senderRandom,Random receiverRandom,float acceptanceMultiplier=1,bool playInvitation=false)
     {
         Clock(root.GardenSeconds);RecipientResponded=false;
         if(!CanInvite(root,sender,receiver)){LastReception=new(SocialResponse.Refusal,0,0,0,"Invitation cooldown or unsuitable pair");return null;}
         bool reconcile=ReconciliationPair(root,sender,receiver);
         pairs[ChaoCasualSocialRuntime.PairKey(sender,receiver)]=Now+(reconcile ? 300 : 30);Trim();
-        var initiator=Evaluate(root,receiver,sender,from,freeSender);
+        var initiator=Evaluate(root,receiver,sender,from,freeSender,playInvitation);
         if(initiator.Response==SocialResponse.Refusal){LastReception=initiator;return null;}
         if(reconcile && senderRandom.NextDouble()>=.15*initiator.Probability)
         {LastReception=new(SocialResponse.Refusal,0,0,0,"Cautious initiator chose not to ask");return null;}
         recipients[receiver]=Now+12;Trim();RecipientResponded=true;
-        var answer=Evaluate(root,sender,receiver,to,freeReceiver);
+        var answer=Evaluate(root,sender,receiver,to,freeReceiver,playInvitation);
+        answer=answer with{Probability=answer.Probability*Math.Clamp(acceptanceMultiplier,.5f,1)};
         if(answer.Response==SocialResponse.Refusal){LastReception=answer;return null;}
         if(receiverRandom.NextDouble()>=answer.Probability)
         {LastReception=answer with{Response=SocialResponse.Refusal,Reason="Recipient declined this invitation"};return null;}
