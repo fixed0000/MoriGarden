@@ -382,11 +382,13 @@ public partial class GardenGame
         var pickup=NearestPickup();
         if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Chao?.Name}";
         if (heldEgg!=null) return $"Hold X: Rock egg ({heldEgg.ShakeTime:0.0}s)     E: Set down or throw";
+        if(heldShell!=null)return "Face a free Chao to offer the eggshell   |   E: Set down or throw";
         if (heldToy!=null) return $"Face a Chao to offer the {heldToy.ItemName}   |   E: Set down or throw";
         if (carrying && pet.IsEgg) return $"Hold X: Rock egg ({mainEggShake:0.0}s)     E: Set down or throw";
         if (zone==GardenZone.Lobby && !carrying && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
             return "E: Egg Shop";
         if (CanOpenEmptyMachine()) return "E: Open Chao Machine";
+        if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
         if (!carrying && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
         if (!carrying && heldFruit==null && heldAnimal==null && pickup is GardenEgg egg) return egg.Data.Hatched ? $"E: Pick up {egg.Chao?.Name}" : "E: Pick up egg";
         if (heldFruit!=null) action=CanStoreFruit() ? "E: Release fruit     G: Store in bag" : "E: Release fruit";
@@ -409,7 +411,7 @@ public partial class GardenGame
             action=AppendAction(action,"R: Rest");
         if (friend.Visible && pet.CanAct && !carrying && pet.RespondsToCall)
             action=AppendAction(action,"Q: Call Mori");
-        return action;
+        return AppendAction(action,ShellRemovalHint());
     }
 
     private static string AppendAction(string current,string action) =>

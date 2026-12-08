@@ -21,7 +21,7 @@ public partial class GardenGame
         .FirstOrDefault(egg=>egg.HasMeal && CanReachMeal(egg.Position));
 
     private bool CanTakeMeal() =>
-        zone==GardenZone.Garden && !carrying && heldEgg==null && heldToy==null && heldAnimal==null &&
+        zone==GardenZone.Garden && !carrying && heldShell==null && heldEgg==null && heldToy==null && heldAnimal==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && !machineOpen && !machineOpening && machineLoad<=0 &&
         (eatTime>0 && heldFruit!=null ? CanReachMeal(offeredResident?.Position ?? friend.Position)
             : heldFruit==null && (MoriMealNearby || ResidentMeal()!=null));
@@ -75,6 +75,13 @@ public partial class GardenGame
             });
             return;
         }
+        if (heldShell!=null)
+        {
+            var shell=heldShell;
+            ReleaseObject(shell.GlobalPosition,throwItem,impulse=>
+            {if(shell.Release(throwItem ? shell.GlobalPosition : setDownTo+Vector3.Up*.31f,impulse,travel.AreaId(zone)))heldShell=null;else Notify("There is not enough room to put the shell down here.");Save();});
+            return;
+        }
         if (heldToy!=null)
         {
             ReleaseObject(heldToy.Position,throwItem,impulse=>
@@ -88,6 +95,8 @@ public partial class GardenGame
         if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !carrying)
         { shopOpen=true; return; }
         if (CanOpenEmptyMachine()) { OpenMachine(null,null); return; }
+        if (!carrying && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
+        {heldShell=shellBody;BeginPickup(shellBody.GlobalPosition);shellBody.Hold(pickupStart);Notify("Face a free Chao to offer the shell. E: set down or throw.");return;}
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
         {
             heldToy=toy;

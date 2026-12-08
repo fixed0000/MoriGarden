@@ -240,7 +240,7 @@ public partial class GardenGame
         float crouch = picking ? Mathf.Sin(t*Mathf.Pi) : 0;
         float bend = crouch*.22f;
         if (pickingItem && pickupTime>=PickupDuration) pickingItem=false;
-        bool handsFull = carrying || heldAnimal != null || heldFruit != null || heldEgg!=null || heldToy!=null;
+        bool handsFull = heldShell!=null || carrying || heldAnimal != null || heldFruit != null || heldEgg!=null || heldToy!=null;
         if (releasePose>0)
         {
             releasePose = Math.Max(0,releasePose-dt);

@@ -92,8 +92,8 @@ public partial class GardenGame
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);prior=pet.GardenEggShells.Count;timerEgg.AdvanceGrowth(.02f);
             Check(timerEgg.Chao!.CanAct && pet.GardenEggShells.Count==prior+1,"resident life-timer transition leaves one pair, distinct from evolution refresh");timerEgg.Free();
             int pairCount=pet.GardenEggShells.Count;
-            Check(world.GetChildren().OfType<GardenEggShell>().Count()==pairCount && world.GetChildren().OfType<GardenEggShell>().All(s=>s.GetChildren().Count==2 && s.GetChildren().All(c=>c is MeshInstance3D)),"each pair has exactly two thick decorative meshes and zero colliders");
-            string shells=JsonSerializer.Serialize(pet.GardenEggShells);Save();var loaded=SaveStore.Load(savePath,out _);
+            Check(world.GetChildren().OfType<GardenEggShell>().Count()==pairCount && world.GetChildren().OfType<GardenEggShell>().All(s=>s.GetChildren().Count==2 && s.GetChildren().All(c=>c is EggShellBody h && h.GetChildren().OfType<CollisionShape3D>().Count()==1 && h.GetChildren().OfType<MeshInstance3D>().Count()==1)),"each pair has exactly two independent physical halves, each with a thick mesh and convex collider");
+            CaptureGardenState();string shells=JsonSerializer.Serialize(pet.GardenEggShells);Save();var loaded=SaveStore.Load(savePath,out _);
             Check(JsonSerializer.Serialize(loaded.GardenEggShells)==shells,"save/load preserves both final transforms, original pigment and stable pair IDs");
             pet=loaded;mainActivity=null;SwitchZone(GardenZone.CoastalCove,restoring:true);
             Check(!world.GetChildren().OfType<GardenEggShell>().Any(),"shells remain in their original area when travelling away");

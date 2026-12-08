@@ -1,5 +1,7 @@
 # Stage 1.8C — shared rest and persistent eggshells
 
+> Historical report for stage 1.8C. Eggshell behavior was subsequently expanded: both halves now use independent rigid-body physics, player carrying and offering, optional head/lower-body equipment and separate removable periods. See the current [controls and eggshell rules](../README.md). The no-collision/decorative-only description and limits below describe the earlier implementation, not current behavior. The hatching hooks remain shared.
+
 ## Shared rest
 
 `ChaoSharedRest` is an executor of the existing Socialize category, not a new AI or sleep controller. The existing social starter, `ChaoSocialPartnerScorer` (through SocialSelection), coordinator reservations and physical readiness checks select and acquire both participants. Only familiar, mutually non-negative, available Chao agree. Existing companion-walk eligibility/cooldown policy is reused in a separate runtime instance: Energy at least 40, no critical hunger/fatigue, SocialNeed at least 25/15, initial separation 0.8–3.5 metres.

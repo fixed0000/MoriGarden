@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--shell-equipment-check",
         "--genetics-check",
         "--individuality-check",
         "--life-cycle-check",
@@ -299,6 +300,7 @@ public partial class GardenGame : Node3D
 
     public override void _Process(double delta)
     {
+        SyncEggShells();
         UpdateNeedsDebug((float)delta);
         if (RunCheckModeFrame(delta)) return;
         float dt = Math.Min((float)delta, .1f);
@@ -368,6 +370,7 @@ public partial class GardenGame : Node3D
         UpdateMachineLoad((float)delta);
         foreach (var tree in world.GetChildren().OfType<FruitTree>())
             foreach(var slot in tree.Slots) slot.UpdateFruit((float)delta);
+        PushEggShells((float)delta);SyncEggShells();
         ResolveChaoContacts();
         AdvanceChaoMemories((float)delta);
     }

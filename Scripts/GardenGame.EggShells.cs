@@ -8,8 +8,12 @@ public partial class GardenGame
 {
     private void RestoreEggShells()
     {
-        foreach(var shell in pet.GardenEggShells.Where(s=>s.Area==travel.AreaId(zone)))
-            if(world.GetNodeOrNull("Eggshell_"+shell.Id)==null)GardenEggShell.Restore(world,shell);
+        foreach(var shell in pet.GardenEggShells.Where(s=>new[]{s.Half(false),s.Half(true)}.Any(h=>h.OwnerId!=null || h.Area==travel.AreaId(zone))))
+            if(world.GetNodeOrNull("Eggshell_"+shell.Id)==null)
+            {
+                var node=GardenEggShell.Restore(world,shell);
+                foreach(var half in node.GetChildren().OfType<EggShellBody>())half.SetArea(travel.AreaId(zone));
+            }
     }
     internal void LeaveEggShells(CharacterBody3D actor,string color,bool large)
     {

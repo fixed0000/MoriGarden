@@ -48,6 +48,7 @@ public partial class GardenGame
 
     private void CaptureGardenState()
     {
+        CaptureEggShells();
         if (zone!=GardenZone.Garden || world==null) return;
         foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
         {
@@ -62,7 +63,7 @@ public partial class GardenGame
         }
     }
 
-    private bool HandsAvailable => !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && !carrying && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
+    private bool HandsAvailable => heldShell==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && !carrying && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !machineOpen && !machineOpening;
 
     private void RefreshBagCatalog()

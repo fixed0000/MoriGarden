@@ -13,7 +13,7 @@ public partial class GardenGame
         if (portalCooldown > 0 || transition >= 0 ||
             pickingItem || releasePose>0 || offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
         if (travel.Detect(zone,player.Position,pet.Expedition) is not { } route) return;
-        if (WorldCatalog.Default.IsExpedition(route.To) && (carrying || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
+        if (WorldCatalog.Default.IsExpedition(route.To) && (carrying || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Chao and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
         { ChooseExpeditionTeam();return; }
@@ -37,6 +37,7 @@ public partial class GardenGame
 
     private void SwitchZone(GardenZone next,bool restoring=false)
     {
+        string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
         mainActivity?.Reset();activityClaims=new();
         GardenZone previous = zone;
@@ -63,7 +64,7 @@ public partial class GardenGame
         offerTime = eatTime = thinkTime = 0;
         pickingItem=false; releaseObject=null;
         offerLean=0;
-        heldToy=null;
+        heldToy=null;heldShell=null;shellContacts.Clear();
         treeReachTime=0; shakingTree=null;
         moriInFlight = false;
         chaoMotion.Reset(); tossedMori=false;
@@ -87,6 +88,8 @@ public partial class GardenGame
                         slot.RestoreGrowth(state.Growth,state.GroundPosition,state.Bites);
         ConfigureStadium();
         PopulateEggs();
+        if(carriedShellId!=null && pet.GardenEggShells.FirstOrDefault(s=>s.Id==carriedShellId) is {} carriedPair)
+        {var half=carriedPair.Half(carriedShellTop);half.Area=travel.AreaId(zone);carriedPair.SetHalf(carriedShellTop,half);}
         RestoreEggShells();
         player.Position = zone == GardenZone.Garden
             ? ZoneArt.GardenLobbyGate + new Vector3(0,0,3)
@@ -103,6 +106,11 @@ public partial class GardenGame
         if(friend.Visible && zone==GardenZone.CoastalCove && !carrying)friend.Position=CoastalCove.LandPoint(petZonePosition);
         if (carrying) pickupTime = PickupDuration;
         RestoreExpeditionTeam();
+        if(carriedShellId!=null)
+        {
+            heldShell=ShellBodies.Single(s=>s.Pair.Data.Id==carriedShellId && s.Top==carriedShellTop);
+            heldShell.Hold(HandPosition());heldShell.Capture(travel.AreaId(zone));pickupTime=PickupDuration;
+        }
         ConfigureSiteMission();
         portalCooldown = 1.3f;
         travel.Arrived();

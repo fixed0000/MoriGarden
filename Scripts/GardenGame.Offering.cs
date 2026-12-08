@@ -13,7 +13,7 @@ public partial class GardenGame
             GardenArt.IsPondWater(offeredResident?.Position ?? friend.Position))
         {
             FinishOffer();
-            heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition());
+            heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
             return;
         }
 
@@ -38,11 +38,11 @@ public partial class GardenGame
             FinishOffer();
             var hands=HandPosition();
             heldFruit?.Hold(hands);
-            heldToy?.Hold(hands);
+            heldToy?.Hold(hands);heldShell?.Hold(hands);
             if (heldAnimal!=null) heldAnimal.Position=hands;
             return;
         }
-        if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null) &&
+        if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null || heldShell!=null) &&
             !racing && !carrying && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
         {
             GardenEgg? candidate=zone==GardenZone.Garden ? world.GetChildren().OfType<GardenEgg>()
@@ -59,6 +59,11 @@ public partial class GardenGame
             {
                 if (candidate!=null && !UsingItem(candidate) && !candidate.CanAcceptFruit) candidate=null;
                 if (mainReady && zone==GardenZone.Garden && !UsingItem(friend) && !moriFruitReaction.CanAcceptFruit(pet)) mainReady=false;
+            }
+            if(heldShell!=null)
+            {
+                if(candidate!=null && (UsingItem(candidate) || GardenSocialUses(candidate)))candidate=null;
+                if(mainReady && (UsingItem(friend) || GardenSocialUses(friend) || moriPillar.Active || moriLeisure.Active || chaoMotion.OnCliffRoute))mainReady=false;
             }
             if (candidate!=null || mainReady)
             {
@@ -97,7 +102,7 @@ public partial class GardenGame
             {
                 if (!chaoGreeting.Step(subject,art,player.Position,dt))
                 {
-                    heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition());
+                    heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
                     if (heldAnimal!=null) heldAnimal.Position=HandPosition();
                     return;
                 }
@@ -122,14 +127,15 @@ public partial class GardenGame
             avatarWalk?.ReachWithHands(pawGrip,Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y),offerLean,.065f);
             var handoff=HandPosition();
             heldFruit?.Hold(handoff);
-            heldToy?.Hold(handoff);
+            heldToy?.Hold(handoff);heldShell?.Hold(handoff);
             if (heldAnimal!=null) heldAnimal.Position=handoff;
             if (offerTime==0)
             {
                 heldFruit?.Hold(pawGrip);
                 if (heldToy!=null) heldToy.HoldByChao(subject,art);
                 if (heldAnimal!=null) heldAnimal.Position=pawGrip;
-                if (heldAnimal!=null || heldToy!=null)
+                if(heldShell!=null)BeginShellThought(recipient,art);
+                else if (heldAnimal!=null || heldToy!=null)
                 {
                     thinkTime=heldAnimal!=null ? 2 : ChaoThought.Minimum;
                     if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
@@ -152,12 +158,14 @@ public partial class GardenGame
                 heldAnimal.Position=subject.Position+new Vector3(.04f,.16f,.14f).Rotated(Vector3.Up,subject.Rotation.Y);
             if (thinkTime>0)
             {
-                if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
+                if(heldShell!=null)ShellThoughtPose(art,subject);
+                else if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
                 else { ImportedChao.ThinkPose(art,thinkTime); heldToy?.HoldByChao(subject,art); }
             }
             else
             {
                 ImportedChao.EndThink(art);
+                CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
                     if (!rejectToy && heldToy.BeginPlay(subject,recipient)) Notify($"{recipient.Name} is playing with the {heldToy.ItemName}.");
@@ -228,12 +236,13 @@ public partial class GardenGame
         else
         {
             heldFruit?.Hold(CarryPoint(HandPosition(),.18f));
-            heldToy?.Hold(CarryPoint(HandPosition()));
+            heldToy?.Hold(CarryPoint(HandPosition()));heldShell?.Hold(CarryPoint(HandPosition(),.26f));
         }
     }
 
     private void FinishOffer(bool completed=false)
     {
+        if(!completed){heldShell?.ResetHeldMesh();shellAccepted=false;}
         preparingGift=false;
         var art=offeredResident?.Art ?? friendArt;
         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
@@ -256,11 +265,11 @@ public partial class GardenGame
 
     private bool MoriNearby(float range) => friend.Visible && player.Position.DistanceTo(friend.Position)<range;
     private bool CanPetMori() => !moriRising.Active && !chaoMotion.IsSwimmingAt(friend.Position) && !(GardenSocialUses(friend)) && !courtship.IsBlooming(friend) && !moriDistress.Busy && !carrying && !racing && !sleeping && !moriInFlight &&
-        heldAnimal == null && (heldFruit == null || eatTime>0) && heldEgg==null && heldToy==null && pet.CanAct && (petCooldown<=0 || moriInterests.HasMeal || eatTime>0 && offeredResident==null) && MoriNearby(1.65f);
+        heldAnimal == null && (heldFruit == null || eatTime>0) && heldShell==null && heldEgg==null && heldToy==null && pet.CanAct && (petCooldown<=0 || moriInterests.HasMeal || eatTime>0 && offeredResident==null) && MoriNearby(1.65f);
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&
         eatTime<=0 && heldFruit is { Bites:0 } && pet.FruitCount(heldFruit.Kind)<12;
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
-        heldAnimal==null && heldEgg==null && heldToy==null && !carrying && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
+        heldAnimal==null && heldShell==null && heldEgg==null && heldToy==null && !carrying && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
         ((!chaoMotion.IsSwimmingAt(friend.Position) && !sleeping && !moriInFlight && pet.CanAct && MoriNearby(2.1f)) ||
             (zone==GardenZone.Garden && world.GetChildren().OfType<GardenEgg>().Any(egg=>
                 egg.CanReceive && egg.Chao is { CanAct:true } &&

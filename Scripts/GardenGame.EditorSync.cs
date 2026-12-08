@@ -53,6 +53,7 @@ public partial class GardenGame
                         world.AddChild(new GardenEgg{Data=created,Position=new(created.X,created.Y,created.Z),BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship});
                     expeditionTeam?.RefreshStates(pet);
                     SiteMission?.RefreshOwner(pet);
+                    CaptureEggShells();SyncEggShells();
                     Save();
                     UpdateUi();
                 }

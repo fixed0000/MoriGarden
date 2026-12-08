@@ -32,7 +32,7 @@ public partial class GardenGame
             heldFruit!.Place(body.Position+body.Basis.Z*.55f+Vector3.Up*.18f);
             heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
         }
-        if (!ateMori && zone==GardenZone.Garden && !carrying && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null)
+        if (!ateMori && zone==GardenZone.Garden && !carrying && heldShell==null && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null)
         {
             var resident=mealResident ?? world.GetChildren().OfType<GardenEgg>().Where(egg=>egg.CanPet &&
                 !(GardenSocialUses(egg)) && egg.Position.DistanceTo(player.Position)<1.65f)
@@ -132,7 +132,7 @@ public partial class GardenGame
     }
 
     private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && !carrying &&
-        heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null &&
+        heldShell==null && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null &&
         FlatDistance(player.Position,ZoneArt.MachineStep)<1.45f;
 
     private void OpenMachine(PetState? chao,GardenEgg? resident)

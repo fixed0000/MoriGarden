@@ -51,6 +51,11 @@ internal static class SaveIntegrity
                 throw new ArgumentException("Invalid saved lineage. Existing Chao were kept.");
             if(egg.Chao!=null)Validate(egg.Chao,depth+1);
         }
+        foreach(var shell in pet.GardenEggShells)
+        foreach(var half in new[]{shell.Lower,shell.Upper})
+            if(half?.OwnerId is {} owner && (!ids.Contains(owner) || half.WornAtSeconds>pet.GardenSeconds ||
+                (owner=="main" ? pet.IsEgg : pet.GardenEggs.First(e=>e.Id==owner).Chao is not {IsEgg:false})))
+                throw new ArgumentException("Invalid eggshell owner or equipped time. Existing garden was kept.");
     }
 }
 

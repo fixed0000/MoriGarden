@@ -52,6 +52,9 @@ public partial class GardenGame
             expeditionTeam?.Command(code==Key.Q ? "Call" : code==Key.T ? "Wait" : "Follow",player.Position);
             GetViewport().SetInputAsHandled();return;
         }
+        if(code==Key.T && zone!=GardenZone.Expedition){RemoveShell(true);return;}
+        if(code==Key.Y && zone!=GardenZone.Expedition){RemoveShell(false);return;}
+        if(heldShell!=null && code is Key.F or Key.Q or Key.R)return;
         if (code == Key.M && music != null) music.StreamPaused = !music.StreamPaused;
         if (code == Key.B) { showBag=!showBag; bagCatalogKey=""; UpdateUi(); }
         if (code == Key.G && CanStoreFruit())
