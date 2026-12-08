@@ -44,6 +44,12 @@ public static class GardenArt
     public static readonly Vector3 Balcony = new(-11.72f,7.49f,-17.74f);
     public static readonly Vector3 BalconyRampStart=new(-8.90f,5.46f,-19.67f);
     public static readonly Vector3 BalconyRampEnd=new(-11.70f,7.49f,-19.67f);
+    // Broad, level return at the head of the unchanged 1.93 m inclined stair flight.
+    public static readonly Vector3 BalconyLanding=new(-12.83f,7.49f,-19.0f);
+    public static readonly Vector3 BalconyLandingSize=new(2.28f,.36f,3.30f);
+    public static readonly Vector3 BalconyLandingTurn=BalconyRampEnd+Vector3.Left*.78f;
+    public static readonly Vector3 BalconyEntry=new(-12.48f,7.49f,-18.45f);
+    public static readonly Vector3 BalconyRampExit=BalconyRampStart+Vector3.Right*.35f;
     public static readonly Vector3 WaterfallExit=new(-9.15f,5.46f,-18.64f);
     public static Vector3 BalconyRail => Balcony+new Vector3(0,.55f,1.10f);
     public static StandardMaterial3D Material(Color color, bool glow = false) => new()
@@ -213,7 +219,7 @@ public static class GardenArt
             StoneCollision(slab,climbable:true);
         }
         BalconyStone(Balcony,new(4.58f,.37f,2.84f));
-        BalconyStone(BalconyRampEnd+new Vector3(-.70f,0,.10f),new(1.42f,.36f,1.65f));
+        BalconyStone(BalconyLanding,BalconyLandingSize);
         Vector3 rampAxis=BalconyRampEnd-BalconyRampStart;
         var ramp=Surface(root,new BoxMesh(),(BalconyRampEnd+BalconyRampStart)*.5f,
             new(1.93f,.24f,rampAxis.Length()),strata);
@@ -237,7 +243,8 @@ public static class GardenArt
         BalconyStone(BalconyRail,new(4.08f,.14f,.61f));
         for (int i=-2;i<=2;i++)
             BalconyStone(BalconyRail+new Vector3(i*.94f,-.11f,0),new(.19f,.46f,.24f));
-        BalconyStone(Balcony+new Vector3(-2.01f,.55f,0),new(.50f,.55f,1.76f));
+        // The same stone guard continues around the enlarged outer edge, outside the passage.
+        BalconyStone(new(-13.73f,Balcony.Y+.55f,-18.75f),new(.50f,.55f,3.78f));
         for (int i=0;i<3;i++)
             Surface(root,new PrismMesh { LeftToRight=.25f+i*.2f },
                 Balcony+new Vector3(-1.42f+i*1.42f,-.68f,-.79f),new(1.1f,1.05f,1.36f),strata);

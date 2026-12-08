@@ -15,6 +15,7 @@ internal sealed class ChaoMotion
     private float climbGoalY;
     private bool clearLedgeBeforeMoving;
     private bool airborneJump, rebounded, landingTumble, rampApproach;
+    private int balconyExitLeg=-1;
     private float lockedHeading, bankTime, waterTime, shoreRest;
     private Vector3 bankTangent, deepWaterTarget;
     private bool shoreExit, driftingToIsland;
@@ -46,6 +47,7 @@ internal sealed class ChaoMotion
         lockedHeading=bankTime=waterTime=shoreRest=0;
         shoreExit=false;
         GroundSpeed=BlockedTime=0;
+        balconyExitLeg=-1;
         cliffLeg=-1;
     }
 
@@ -93,6 +95,7 @@ internal sealed class ChaoMotion
     {
         if (begin && cliffLeg<0)
         {
+            balconyExitLeg=-1;
             cliffLeg=0; balconyTrip=nextBalcony; nextBalcony=!nextBalcony;
             cliffTime=balconyTrip ? 80 : 34;
             routeStall=0; routeAnchor=at; RouteFailure="";
@@ -130,8 +133,8 @@ internal sealed class ChaoMotion
             _ when cliffLeg<=ledges.Length=>ledges[cliffLeg-1].Center+
                 Vector3.Up*ledges[cliffLeg-1].Size.Y*.5f,
             _ when cliffLeg==rail-3=>GardenArt.BalconyRampStart,
-            _ when cliffLeg==rail-2=>GardenArt.BalconyRampEnd+Vector3.Left*.21f,
-            _ when cliffLeg==rail-1=>GardenArt.Balcony,
+            _ when cliffLeg==rail-2=>GardenArt.BalconyLandingTurn,
+            _ when cliffLeg==rail-1=>GardenArt.BalconyEntry,
             _ when cliffLeg==rail=>GardenArt.BalconyRail,
             _=>GardenArt.BalconyRail+Vector3.Back*3.8f
         };
@@ -154,6 +157,25 @@ internal sealed class ChaoMotion
 
     public Vector3 RouteOffUpperPlatform(Vector3 at,Vector3 target)
     {
+        // A normal ground-level goal from the balcony returns through the broad landing.
+        // Deliberate summit flights retain ownership of their original cliff route.
+        if(cliffLeg<0 && !airborne)
+        {
+            if(balconyExitLeg>=0 && target.Y>=6.9f){balconyExitLeg=-1;rampApproach=false;}
+            if(balconyExitLeg<0 && at.Y is >7.2f and <8.15f && at.X is >-14.05f and <-9.3f &&
+                at.Z is >-20.65f and <-16.1f && target.Y<6.9f) balconyExitLeg=0;
+            if(balconyExitLeg>=0)
+            {
+                Vector3 goal=balconyExitLeg switch {
+                    0=>GardenArt.BalconyEntry,1=>GardenArt.BalconyLandingTurn,
+                    2=>GardenArt.BalconyRampEnd+Vector3.Left*.05f,_=>GardenArt.BalconyRampExit };
+                rampApproach=balconyExitLeg>=2;
+                if(new Vector2(at.X-goal.X,at.Z-goal.Z).Length()>.23f)return goal;
+                balconyExitLeg++;
+                if(balconyExitLeg<4)return RouteOffUpperPlatform(at,target);
+                balconyExitLeg=-1;rampApproach=false;
+            }
+        }
         if (cliffLeg>=0 || !OnUpperPlatform(at)) return target;
         var exit=GardenArt.WaterfallExit;
         if (at.DistanceSquaredTo(exit)>.16f) return exit;

@@ -8,6 +8,9 @@ internal static class MountainInterior
 {
     internal static readonly Aabb Room=new(new(-14.65f,-.35f,-24.75f),new(5.8f,2.95f,3.8f));
     internal static readonly Aabb Passage=new(new(-12.15f,-.35f,-21.21f),new(2.3f,2.95f,4.49f));
+    // Trim only the rock protruding into the new landing, above its finished floor.
+    // The existing cave subtraction keeps visible surfaces and colliders in agreement.
+    internal static readonly Aabb LandingClearance=new(new(-13.465f,7.492f,-20.65f),new(1.775f,2.3f,3.3f));
     public static bool Contains(Vector3 p) => Room.HasPoint(p) || Passage.HasPoint(p);
     internal static Vector3 RestorePosition(Vector3 at) =>
         new Aabb(new(-24.8f,-.35f,-25.9f),new(24.2f,2.95f,7.65f)).HasPoint(at) && !Contains(at)
@@ -15,7 +18,8 @@ internal static class MountainInterior
     internal static string VoidDiscard => System.FormattableString.Invariant($"""
         bool room=world.x>{Room.Position.X:0.###} && world.x<{Room.End.X:0.###} && world.z>{Room.Position.Z:0.###} && world.z<{Room.End.Z:0.###} && world.y>{Room.Position.Y:0.###} && world.y<{Room.End.Y:0.###};
         bool tunnel=world.x>{Passage.Position.X:0.###} && world.x<{Passage.End.X:0.###} && world.z>{Passage.Position.Z:0.###} && world.z<{Passage.End.Z:0.###} && world.y>{Passage.Position.Y:0.###} && world.y<{Passage.End.Y:0.###};
-        if (room || tunnel) discard;
+        bool landing=world.x>{LandingClearance.Position.X:0.###} && world.x<{LandingClearance.End.X:0.###} && world.z>{LandingClearance.Position.Z:0.###} && world.z<{LandingClearance.End.Z:0.###} && world.y>{LandingClearance.Position.Y:0.###} && world.y<{LandingClearance.End.Y:0.###};
+        if (room || tunnel || landing) discard;
         """);
     public static void Build(Node3D root,Material rockMaterial)
     {
@@ -29,7 +33,7 @@ internal static class MountainInterior
             var local=mesh.GetAabb();
             var bounds=new Aabb(mesh.GlobalTransform*local.GetEndpoint(0),Vector3.Zero);
             for(int i=1;i<8;i++) bounds=bounds.Expand(mesh.GlobalTransform*local.GetEndpoint(i));
-            if (!bounds.Intersects(Room) && !bounds.Intersects(Passage)) continue;
+            if (!bounds.Intersects(Room) && !bounds.Intersects(Passage) && !bounds.Intersects(LandingClearance)) continue;
             bool unclimbable=bodies.Any(b=>b.HasMeta("unclimbable"));
             bool noStep=bodies.Any(b=>b.HasMeta("no_step"));
             if (mesh.MaterialOverride is StandardMaterial3D original)
@@ -56,7 +60,7 @@ internal static class MountainInterior
                         mesh.GlobalTransform*vertices[indices.Length>0 ? indices[i] : i],
                         mesh.GlobalTransform*vertices[indices.Length>0 ? indices[i+1] : i+1],
                         mesh.GlobalTransform*vertices[indices.Length>0 ? indices[i+2] : i+2] } };
-                    foreach(var box in new[]{Room,Passage}) polygons=polygons.SelectMany(poly=>Subtract(poly,box)).ToList();
+                    foreach(var box in new[]{Room,Passage,LandingClearance}) polygons=polygons.SelectMany(poly=>Subtract(poly,box)).ToList();
                     foreach(var polygon in polygons)
                         for(int j=1;j+1<polygon.Count;j++) { faces.Add(polygon[0]); faces.Add(polygon[j]); faces.Add(polygon[j+1]); }
                 }
