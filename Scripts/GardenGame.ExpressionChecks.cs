@@ -102,6 +102,55 @@ public partial class GardenGame
                 }
                 Check(overlapFrames==0,"sequence: no frame shows two eye pictures at once, including blinks");
             }
+            // Being picked up: no automatic cross face. The reaction follows the relationship and the mood, stays
+            // steady in the arms and ends when the Chao is set down.
+            {
+                void Hold(int frames,List<string> faces){for(int f=0;f<frames;f++){ImportedChao.HeldPose(models[0],f/60f);models[0]._PhysicsProcess(1f/60);faces.Add(models[0].Expression.ToString());}}
+                void Ground(int frames){for(int f=0;f<frames;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}}
+                var stranger=State("Held stranger");stranger.Joy=50;
+                var liked=State("Held friend");liked.Joy=60;liked.Bond=25;liked.CharacterRelationships[PetState.CurrentHero]=70;
+                var woken=State("Held woken");woken.Joy=50;woken.ObserveEvent(ChaoStateEvent.WakeDisturbed,"held-check");
+                foreach(var (state,face) in new[]{(stranger,ChaoExpression.Neutral),(liked,ChaoExpression.Happy),(woken,ChaoExpression.Annoyed)})
+                {
+                    ImportedChao.BindPresentation(models[0],state,false,"main");Ground(30);
+                    var faces=new List<string>();Hold(240,faces);var steady=faces.Skip(30).Distinct().ToArray();
+                    Check(models[0].Expression==face && steady.Length==1 && models[0].VisibleEyeLayers()==1,
+                        $"held {state.Name}: {face} ({models[0].HeldReason}), one steady face over 4 s (blinks allowed): {string.Join(",",steady)}");
+                    if(face==ChaoExpression.Neutral)Check(models[0].LidWeight<.02f,"held without a reason keeps open, ordinary eyes (no lowered lids)");
+                    Ground(90);var after=models[0].ExpressionDiagnostics;
+                    Check(models[0].PoseKind==ChaoPoseKind.Idle && models[0].Expression==ChaoExpressiveness.FromMood(state.Mood.Snapshot) && after.Source!="Action",
+                        $"set down: the held reaction ends, face follows the current mood ({after.CurrentExpression}, {after.Source})");
+                }
+            }
+            // Crawling legs and the transitions around a crawl.
+            {
+                var crawler=State("Crawler");crawler.Run=0;ImportedChao.ApplyDevelopment(models[0],crawler);ImportedChao.BindPresentation(models[0],crawler,false,"main");
+                var footL=(Node3D)models[0].FindChild("FootL",true,false);var footR=(Node3D)models[0].FindChild("FootR",true,false);
+                var crawlStart=friend.Position;float lowest=float.MaxValue;bool alternated=false;float previousGap=0;
+                void Crawl(int frames,bool moving)
+                {
+                    for(int f=0;f<frames;f++)
+                    {
+                        if(moving)friend.Position+=Vector3.Back*.4f/60;
+                        ImportedChao.MovePose(models[0],0,moving,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);
+                        lowest=Mathf.Min(lowest,models[0].LowestPoint()-friend.GlobalPosition.Y);
+                        float gap=footL.Rotation.X-footR.Rotation.X;if(previousGap*gap<0)alternated=true;previousGap=gap;
+                    }
+                }
+                Crawl(150,true);
+                Check(models[0].PoseKind==ChaoPoseKind.Crawl && footL.GlobalBasis.Y.Normalized().Dot(Vector3.Up)>.05f && footR.GlobalBasis.Y.Normalized().Dot(Vector3.Up)>.05f && alternated,
+                    $"crawl: legs trail behind the body and alternate (L {footL.Rotation.X:0.00}, R {footR.Rotation.X:0.00})");
+                Check(lowest>-.01f,$"crawl: nothing sinks below the ground (lowest point {lowest*100:0.0} cm)");
+                for(int f=0;f<3;f++){ImportedChao.HeldPose(models[0],f/60f);models[0]._PhysicsProcess(1f/60);}
+                Check(models[0].PoseKind==ChaoPoseKind.Held && !ImportedChao.IsCrawling(models[0]) && Mathf.Abs(footL.Rotation.X-.32f)<.15f,
+                    $"picked up mid-crawl: legs take the held pose at once (L {footL.Rotation.X:0.00}), nothing of the crawl remains");
+                Crawl(60,false);
+                Check(models[0].PoseKind==ChaoPoseKind.Idle && Mathf.Abs(footL.Rotation.X)<.05f,"set down: stands with ordinary legs until it moves again");
+                Crawl(90,true);Crawl(30,false);
+                Check(models[0].PoseKind==ChaoPoseKind.Crawl && footL.GlobalBasis.Y.Normalized().Dot(Vector3.Up)>.05f,"stopping a crawl stays on all fours with the legs behind");
+                friend.Position=crawlStart;ImportedChao.ApplyDevelopment(models[0],pet);ImportedChao.BindPresentation(models[0],pet,false,"main");Ground0();
+                void Ground0(){for(int f=0;f<10;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}}
+            }
             ImportedChao.BindPresentation(models[0],pet,false,"main");MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
             MainActivity.Coordinator.Adopt(ChaoActivity.Wander,"existing ChaoWander check",ActivityInterruptibility.LongOptional);wanderTime=100;wanderTarget=friend.Position+Vector3.Right*6;
             Vector3 start=friend.Position;int walking=0;

@@ -23,7 +23,7 @@ internal static class ChaoExpressionIntegrationChecks
             Eval(ChaoPoseKind.Grip,ChaoEmotion.Sad,happy:true,forced:ChaoExpression.Afraid).Expression==ChaoExpression.Happy,"Expression: action pose and smile flag outrank unrelated free-pose lease");
         check(Eval(ChaoPoseKind.Distress,ChaoEmotion.Happy,forced:ChaoExpression.Sad,owner:ChaoPoseKind.Distress).Source==ChaoExpressionSource.Action &&
             Eval(ChaoPoseKind.Walk,ChaoEmotion.Happy,forced:ChaoExpression.Sad,owner:ChaoPoseKind.Distress).Expression==ChaoExpression.Happy,"Expression: action-owned face does not leak after pose ends");
-        foreach(var pose in Enum.GetValues<ChaoPoseKind>().Where(p=>!ChaoExpressionLayer.IsFree(p)))
+        foreach(var pose in Enum.GetValues<ChaoPoseKind>().Where(p=>!ChaoExpressionLayer.IsFree(p) && p!=ChaoPoseKind.Held))
             check(Eval(pose,ChaoEmotion.Happy).ProtectedAnimation && Eval(pose,ChaoEmotion.Happy).Source==ChaoExpressionSource.Action,"Expression: protected "+pose+" suppresses automatic mood");
         foreach(var (expression,trait,strength) in new[]{(ChaoExpression.Happy,"Energetic",.12f),(ChaoExpression.Delighted,"Energetic",.12f),(ChaoExpression.Curious,"Curious",.10f)})
         {
@@ -40,6 +40,25 @@ internal static class ChaoExpressionIntegrationChecks
         foreach(var property in typeof(ChaoPersonality).GetProperties().Where(p=>p.Name is not ("Energetic" or "Curious")))property.SetValue(other,100);
         check(Enum.GetValues<ChaoExpression>().All(e=>ChaoExpressiveness.PersonalityMultiplier(e,other)==ChaoExpressiveness.PersonalityMultiplier(e,new(){Energetic=100,Curious=100})),"Expression: other eleven traits add no visual effects");
         check(Enumerable.Range(0,100).All(_=>Eval(ChaoPoseKind.Walk,ChaoEmotion.Happy).Expression==ChaoExpression.Happy),"Expression M: unchanged walking mood never alternates Happy/Neutral");
+        check(Eval(ChaoPoseKind.Held,ChaoEmotion.Happy).Expression==ChaoExpression.Happy && Eval(ChaoPoseKind.Held,ChaoEmotion.Happy).ProtectedAnimation,
+            "Held: physical pose stays protected while current mood supplies the face");
+        check(Eval(ChaoPoseKind.Held,ChaoEmotion.Neutral).Expression==ChaoExpression.Neutral,"Held: no automatic Focused or annoyed face");
+        check(Eval(ChaoPoseKind.Held,ChaoEmotion.Afraid).Expression==ChaoExpression.Afraid && Eval(ChaoPoseKind.Held,ChaoEmotion.Frustrated).Expression==ChaoExpression.Annoyed,
+            "Held: accepted fright and discomfort still reach the expression layer");
+        var comfort=ChaoExpressionLayer.Evaluate(ChaoPoseKind.Held,false,false,false,false,true,Mood(ChaoEmotion.Neutral),new(),moodFromReaction:false,
+            heldComfort:ChaoExpression.Happy,heldComfortIntensity:.7f);
+        check(comfort.Expression==ChaoExpression.Happy && comfort.ProtectedAnimation,"Held: stable relationship comfort survives neutral background mood");
+        check(ChaoExpressionLayer.Evaluate(ChaoPoseKind.Held,false,false,false,false,true,Mood(ChaoEmotion.Sleepy),new(),moodFromReaction:false,
+            heldComfort:ChaoExpression.Happy,heldComfortIntensity:.7f).Expression==ChaoExpression.Sleepy,"Held: current tiredness remains visible during a long hold");
+        check(Eval(ChaoPoseKind.Held,ChaoEmotion.Happy,forced:ChaoExpression.Annoyed,owner:ChaoPoseKind.Interaction).Expression==ChaoExpression.Happy,
+            "Held: unrelated previous interaction face cannot leak into pickup");
+        var calm=new PetState{Joy=50,Personality=new()};var friendly=new PetState{Joy=60,Bond=25,Personality=new()};friendly.CharacterRelationships[PetState.CurrentHero]=70;
+        var reluctant=new PetState{Joy=50,Personality=new(){Solitude=100,Kindness=-100,Charm=-100}};reluctant.CharacterRelationships[PetState.CurrentHero]=-90;
+        check(ChaoExpressiveness.HeldReaction(calm).Face==ChaoExpression.Neutral && ChaoExpressiveness.HeldReaction(friendly).Face==ChaoExpression.Happy &&
+            ChaoExpressiveness.HeldReaction(reluctant).Face==ChaoExpression.Annoyed,"Held: calm, trusting and reluctant Chao have different deterministic comfort");
+        friendly.EnsureStatistics();friendly.Validate();string heldSave=JsonSerializer.Serialize(friendly);
+        for(int i=0;i<1000;i++)ChaoExpressiveness.HeldReaction(friendly);
+        check(heldSave==JsonSerializer.Serialize(friendly),"Held: comfort reads do not change needs, traits, relationships or save data");
         // Blink clocks, exact rendered weights, real editor rebind and save/load are
         // additionally exercised on three actual ImportedChao in the native check.
     }

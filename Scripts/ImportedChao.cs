@@ -36,12 +36,27 @@ public partial class ImportedChao : Node3D
     internal static void StandForAction(Node3D art) { if (art is ImportedChao model) model.wasCrawling=false; }
     // Held in the player's arms (SADX/SA2B style): upright body, level head, legs hanging
     // and paws slightly out. Clears any crawl/lying choreography left on the head and limbs.
+    private ChaoExpression heldFace;
+    private float heldIntensity;
+    private (float Relation,int Bond,int Joy,int Kindness,int Charm,int Solitude)? heldInputs;
+    private float heldComfortAt;
+    internal string HeldReason { get; private set; }="";
     internal static void HeldPose(Node3D art,float time)
     {
         if (art is not ImportedChao model) return;
+        // Cache comfort once per pickup; current accepted mood events still own the emotional channel.
+        bool newHold=model.PoseKind!=ChaoPoseKind.Held;
+        if(newHold){HalfEyes(art,false);SmileEyes(art,false);}
         StandForAction(art);
         MovePose(art,0,false,false,false,false,false,false);
-        Pose(art,ChaoPoseKind.Interaction);
+        Pose(art,ChaoPoseKind.Held);
+        var state=model.personality;var p=state?.Personality;
+        var inputs=(state?.RelationshipWith() ?? 0,state?.Bond ?? 0,(int)(state?.Joy ?? 50)/10,p?.Kindness ?? 0,p?.Charm ?? 0,p?.Solitude ?? 0);
+        if(newHold || model.heldInputs!=inputs && model.presentationClock-model.heldComfortAt>=3)
+        {
+            (model.heldFace,model.heldIntensity,model.HeldReason)=ChaoExpressiveness.HeldReaction(state);
+            model.heldInputs=inputs;model.heldComfortAt=model.presentationClock;
+        }
         model.alignSoles=false;
         art.Position=Vector3.Zero;
         float sway=Mathf.Sin(time*2.2f);
@@ -124,6 +139,15 @@ public partial class ImportedChao : Node3D
         // Last word on the limbs for this frame: whatever the poses above wrote, arms stay on
         // their shoulders and feet under the body.
         KeepLimbsAttached(this);
+        if(PoseKind==ChaoPoseKind.Crawl)
+        {
+            crawlLiftWeight=Mathf.MoveToward(crawlLiftWeight,crawlLegMoving ? 1 : 0,dt*8);
+            ApplyCrawlFeet();KeepLimbsAttached(this);
+            RestOnFloor(this,1,.08f);
+            ApplyCrawlFeet();KeepLimbsAttached(this);
+            RestOnFloor(this,1,.08f,liftOnly:true);
+        }
+        else {crawlContacts.Clear();crawlLiftWeight=1;}
     }
     private readonly System.Collections.Generic.Dictionary<Node3D,Vector3> feet=new();
     private readonly System.Collections.Generic.Dictionary<Node3D,(Vector3 Position,Vector3 Scale)> paddleRest=new();
@@ -460,10 +484,23 @@ public partial class ImportedChao : Node3D
     internal const float WalkStride=.045f, SprintStride=.065f;
     // Crawling keeps its earlier calm rhythm (about 4 rad/s at a 0.4 m/s crawl) instead of a
     // planted cycle, which made the paws patter far faster than in SADX/SA2.
-    internal const float CrawlPhasePerMetre=11;
+    internal const float CrawlPhasePerMetre=22;
     // Crawl posture (SA2 reference: on hands and knees, head low in front, eyes level).
     // Tuned against SA2 garden footage with ChaoAnimationReview (MORI_CRAWL capture).
-    internal static float CrawlPitch=62, CrawlChin=-55, CrawlHeight=0, CrawlPawReach=-1.9f, CrawlFootTuck=-1.1f;
+    // Foot tuck describes the desired folded pose; ApplyCrawlFeet resolves it through the actual parent basis.
+    internal static float CrawlPitch=62, CrawlChin=-55, CrawlHeight=0, CrawlPawReach=-1.9f, CrawlFootTuck=1.7f, CrawlLegSwing=.30f, CrawlArmSwing=.9f;
+    internal static float CrawlArmLift=1.0f;
+    private float crawlLegPhase;
+    private bool crawlLegMoving;
+    // One limb's crawl cycle: sweep goes -1 (reached forward) → +1 (pushed back) evenly over the planted half,
+    // then eases back to -1 over the swing half while lift rises and falls (0..1).
+    private static (float Sweep,float Lift) CrawlCycle(float phase)
+    {
+        float local=Mathf.PosMod(phase,Mathf.Tau);
+        if (local<Mathf.Pi) return (2*local/Mathf.Pi-1,0);
+        float swing=(local-Mathf.Pi)/Mathf.Pi;
+        return (Mathf.Cos(swing*Mathf.Pi),Mathf.Sin(swing*Mathf.Pi));
+    }
     private float stridePhase,strideMovedAt=-10;
     private Vector3 strideLast;
     private bool strideKnown;
@@ -473,7 +510,7 @@ public partial class ImportedChao : Node3D
         var at=actor.GlobalPosition;at.Y=0;
         float travelled=strideKnown ? at.DistanceTo(strideLast) : 0;
         strideLast=at;strideKnown=true;
-        if (travelled>.5f) travelled=0; // placement or teleport, not a step
+        if (travelled>.5f){travelled=0;crawlContacts.Clear();} // placement or teleport, not a step
         if (travelled>1e-5f) strideMovedAt=presentationClock;
         stridePhase+=travelled*(crawling ? CrawlPhasePerMetre/individualPace : Mathf.Pi/(2*Stride(sprinting)));
         return stridePhase+individualPhase;
@@ -594,14 +631,13 @@ public partial class ImportedChao : Node3D
                     {
                         // Turned about the shoulder only: at the crawl pitch the arm reaches the
                         // ground by itself, so the paw is never pulled away from the body.
-                        paw.Rotation=new(CrawlPawReach+side*stroke*.68f,side*.22f,side*.26f);
+                        // Planted half: the paw sweeps back evenly under the advancing body; swing half:
+                        // it comes forward lifted outward, so the paw on the floor never skates forward.
+                        var (sweep,lift)=moving ? CrawlCycle(phase+(side<0 ? 0 : Mathf.Pi)) : (0f,0f);
+                        paw.Rotation=new(CrawlPawReach+sweep*CrawlArmSwing,side*.22f,side*(.26f+lift*CrawlArmLift));
                     }
-                foreach(string side in new[]{"L","R"})
-                    if (art.FindChild("Foot"+side,true,false) is Node3D foot)
-                    {
-                        if (crawler.feet.TryGetValue(foot,out var rest)) foot.Position=rest+new Vector3(stroke*.014f,0,0);
-                        foot.Rotation=new(CrawlFootTuck,stroke*.07f,stroke*.045f);
-                    }
+                if(moving || turning)crawler.crawlLegPhase=phase;
+                crawler.crawlLegMoving=moving || turning;
             }
             // Getting down on all fours eases the body and head
             // over CrawlShiftTime instead of snapping between 0° and 84°.
@@ -618,7 +654,7 @@ public partial class ImportedChao : Node3D
             }
             // On all fours, floor contact comes from the body's height (after the easing above),
             // never from pulling paws or feet away from the body.
-            if (crawler.wasCrawling) RestOnFloor(art,1,.08f);
+            if (crawler.wasCrawling){crawler.ApplyCrawlFeet();RestOnFloor(art,1,.08f);}
         }
         KeepLimbsAttached(art);
     }

@@ -3,7 +3,7 @@ using System;
 namespace Mori;
 
 public enum ChaoExpression { Neutral,Happy,Delighted,Curious,Surprised,Sad,Afraid,Annoyed,Sleepy,Focused }
-internal enum ChaoPoseKind { Idle,Walk,Crawl,Water,Air,Rest,Sleep,Rise,Thought,Interaction,Grip,Distress }
+internal enum ChaoPoseKind { Idle,Walk,Crawl,Water,Air,Rest,Sleep,Rise,Thought,Interaction,Grip,Distress,Held }
 public static class ChaoExpressiveness
 {
     // Mood mapping is shared by free Idle and Walk; action/physical faces keep priority.
@@ -25,6 +25,22 @@ public static class ChaoExpressiveness
     // A mood that comes only from the slow meters (low Joy, loneliness, tiredness, hunger) and not from something
     // that just happened is a background state: like SA2, the Chao keeps its ordinary face with only a light
     // tint of it. Reactions to events keep their full strength; positive moods are not limited.
+    // Stable pickup comfort, kept separately from the current accepted emotional reactions.
+    // Being lifted is not a bad thing in itself. The expression layer still shows a fresh upset; here the
+    // Chao's relationship with the player, a few kindly/solitary traits and its mood decide between a smile,
+    // its ordinary face and a cross one. The slow Joy meter only nudges the choice.
+    public static (ChaoExpression Face,float Intensity,string Reason) HeldReaction(PetState? state)
+    {
+        if(state==null)return (ChaoExpression.Neutral,0,"No bound Chao");
+        float like=.6f*Math.Clamp(state.RelationshipWith()/100,-1,1)+.4f*Math.Clamp(state.Bond,0,30)/30f;
+        var p=state.Personality;
+        float traits=p==null ? 0 : Math.Clamp((.4f*p.Kindness+.3f*p.Charm-.4f*p.Solitude)/100f,-1,1);
+        float moodTerm=.1f*Math.Clamp((state.Joy-50)/50,-1,1);
+        float score=.55f*like+.2f*traits+moodTerm;
+        if(score>=.25f)return (ChaoExpression.Happy,Math.Clamp(.35f+score,.35f,.9f),$"Likes being held ({score:0.00})");
+        if(score<=-.25f)return (ChaoExpression.Annoyed,Math.Clamp(.3f-score,.35f,.8f),$"Dislikes being held ({score:0.00})");
+        return (ChaoExpression.Neutral,0,$"Calm in the arms ({score:0.00})");
+    }
     public static float BackgroundCap(ChaoExpression expression)=>expression switch
     {
         ChaoExpression.Sad=>.35f,ChaoExpression.Sleepy=>.5f,ChaoExpression.Annoyed=>.5f,ChaoExpression.Afraid=>.5f,_=>1
@@ -51,7 +67,8 @@ internal static class ChaoExpressionLayer
     internal static bool IsFree(ChaoPoseKind pose)=>pose is ChaoPoseKind.Idle or ChaoPoseKind.Walk;
     internal static ChaoExpressionDecision Evaluate(ChaoPoseKind pose,bool closed,bool squint,bool half,bool happy,bool held,
         ChaoMoodSnapshot? mood,ChaoPersonality? personality,ChaoExpression? explicitExpression=null,
-        float explicitIntensity=1,ChaoPoseKind explicitPose=ChaoPoseKind.Idle,bool moodFromReaction=true)
+        float explicitIntensity=1,ChaoPoseKind explicitPose=ChaoPoseKind.Idle,bool moodFromReaction=true,
+        ChaoExpression heldComfort=ChaoExpression.Neutral,float heldComfortIntensity=0)
     {
         bool protectedPose=!IsFree(pose) || held;
         ChaoExpressionDecision Fixed(ChaoExpression e,ChaoExpressionSource source,string reason,float intensity=1)=>new(e,source,1,intensity,protectedPose,reason);
@@ -59,6 +76,19 @@ internal static class ChaoExpressionLayer
         if(squint)return Fixed(pose==ChaoPoseKind.Distress ? ChaoExpression.Annoyed : ChaoExpression.Afraid,ChaoExpressionSource.Forced,"Protective squint");
         if(half)return Fixed(ChaoExpression.Annoyed,ChaoExpressionSource.Action,"Action eyelid flag");
         if(happy)return Fixed(explicitExpression==ChaoExpression.Delighted ? ChaoExpression.Delighted : ChaoExpression.Happy,ChaoExpressionSource.Action,"Action smile flag");
+        if(pose==ChaoPoseKind.Held)
+        {
+            if(explicitExpression is {} heldAction && explicitPose==ChaoPoseKind.Held)
+                return Fixed(heldAction,ChaoExpressionSource.Forced,"Held event expression",Math.Clamp(explicitIntensity,0,1));
+            var current=mood==null ? ChaoExpression.Neutral : ChaoExpressiveness.FromMood(mood);
+            bool currentWins=mood!=null && (moodFromReaction || heldComfort==ChaoExpression.Neutral || current is ChaoExpression.Sleepy or ChaoExpression.Annoyed);
+            var face=currentWins ? current : heldComfort;
+            float heldValue=currentWins ? mood!.EmotionIntensity : heldComfortIntensity;
+            if(currentWins && !moodFromReaction)heldValue=Math.Min(heldValue,ChaoExpressiveness.BackgroundCap(face));
+            return new(face,currentWins ? ChaoExpressionSource.Mood : ChaoExpressionSource.Neutral,
+                ChaoExpressiveness.PersonalityMultiplier(face,personality),face==ChaoExpression.Neutral ? 0 : ChaoExpressiveness.VisualIntensity(heldValue,face,personality),
+                true,currentWins ? "Held pose protected; current mood remains available" : "Stable pickup comfort; physical pose protected");
+        }
         if(protectedPose)
         {
             // An expression authored by this same action remains its face channel;

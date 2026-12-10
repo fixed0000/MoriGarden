@@ -87,10 +87,11 @@ public partial class ImportedChao
     private void UpdatePresentation(float dt,Node3D actor)
     {
         presentationClock+=dt;
+        if(PoseKind!=ChaoPoseKind.Held){heldFace=ChaoExpression.Neutral;heldIntensity=0;HeldReason="";heldInputs=null;}
         presentationPoseWritten=poseSerial!=lastPresentationPose;
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
             personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil ? requestedExpression : null,expressionIntensity,expressionPose,
-            moodFromReaction:personality?.Mood.DecidingReaction!=null);
+            moodFromReaction:personality?.Mood.DecidingReaction!=null,heldComfort:heldFace,heldComfortIntensity:heldIntensity);
         Expression=expressionDecision.Expression;
         if(Expression!=previousExpression){emotionSince=presentationClock;previousExpression=Expression;}
         float speed=personality==null ? 7 : ChaoExpressiveness.Response(personality);
@@ -149,7 +150,7 @@ public partial class ImportedChao
     {
         if(FindChild("HeadPivot",true,false) is not Node3D head)return;
         var desired=head.Quaternion;
-        bool free=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Interaction or ChaoPoseKind.Grip;
+        bool free=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Interaction or ChaoPoseKind.Grip or ChaoPoseKind.Held;
         if(free && presentationClock<attentionUntil && attention is {} target)
         {
             var local=actor.ToLocal(target)-Vector3.Up*.27f;
@@ -177,10 +178,10 @@ public partial class ImportedChao
     }
     private void BlendLimbs(float dt)
     {
-        bool upright=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction;
+        bool upright=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction or ChaoPoseKind.Held;
         // Letting go of an instrument, item or another Chao's paw eases the arms back as well,
         // instead of snapping them from the grip to the free pose in one frame.
-        bool wasUpright=previousPose is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction or ChaoPoseKind.Grip;
+        bool wasUpright=previousPose is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Interaction or ChaoPoseKind.Grip or ChaoPoseKind.Held;
         // Arms coming back to an upright pose from anything else (a climb, a jump, lying on the
         // grass, getting up) ease too; the feet keep their landing contact.
         bool armsReturning=upright && previousPose!=PoseKind;
