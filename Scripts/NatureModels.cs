@@ -8,9 +8,12 @@ internal sealed class NatureModels
 {
     private readonly Node3D root;
     private readonly Dictionary<string,(Mesh Mesh,Material Material,List<Transform3D> Poses)> batches=new();
-    internal NatureModels(Node3D root) { this.root=root; }
+    private readonly float cellSize;
+    internal NatureModels(Node3D root,float cellSize=0) { this.root=root;this.cellSize=cellSize; }
     internal void Instance(string key,Mesh mesh,Material material,Transform3D pose)
     {
+        if(cellSize>0) key+=$"_{Mathf.FloorToInt(pose.Origin.X/cellSize)}_{Mathf.FloorToInt(pose.Origin.Z/cellSize)}";
+
         if(!batches.TryGetValue(key,out var batch)) batches[key]=batch=(mesh,material,new());
         batch.Poses.Add(pose);
     }

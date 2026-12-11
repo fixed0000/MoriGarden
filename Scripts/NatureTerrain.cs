@@ -35,16 +35,49 @@ internal static class NatureTerrain
     }
     internal static MeshInstance3D Build(Node3D root,Func<float,float,float> height,Func<Vector2,Color> masks,ShaderMaterial? surfaceMaterial=null,string name="MeadowTerrain")
     {
-        var surface=new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles); surface.SetSmoothGroup(0);
-        Vector3 At(float x,float z)=>new(x,height(x,z),z);
-        for(int x=-40;x<40;x++) for(int z=-32;z<32;z++)
-            foreach(var p in new[]{At(x,z),At(x+1,z),At(x,z+1),At(x+1,z),At(x+1,z+1),At(x,z+1)}) surface.AddVertex(p);
-        surface.Index(); surface.GenerateNormals();
-        var image=Image.CreateEmpty(256,208,false,Image.Format.Rgba8);
-        for(int x=0;x<256;x++) for(int y=0;y<208;y++) image.SetPixel(x,y,masks(new(-40+x*80f/255,-32+y*64f/207)));
+        var bounds=new Rect2I(-40,-32,80,64);
+        return BuildTile(root,height,bounds,CreateMaterial(masks,bounds,new(256,208),surfaceMaterial),name);
+    }
+
+    internal static MeshInstance3D BuildTile(Node3D root,Func<float,float,float> height,Rect2I bounds,Material material,string name)
+    {
+        var surface=new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        var vertices=new Vector3[bounds.Size.X+1,bounds.Size.Y+1];
+        var normals=new Vector3[bounds.Size.X+1,bounds.Size.Y+1];
+        for(int x=0;x<=bounds.Size.X;x++) for(int z=0;z<=bounds.Size.Y;z++)
+        {
+            float wx=bounds.Position.X+x,wz=bounds.Position.Y+z;
+            vertices[x,z]=new(wx,height(wx,wz),wz);
+            normals[x,z]=new Vector3(height(wx-1,wz)-height(wx+1,wz),2,height(wx,wz-1)-height(wx,wz+1)).Normalized();
+        }
+        void Add(int x,int z)
+        {
+            surface.SetNormal(normals[x,z]);
+            surface.AddVertex(vertices[x,z]);
+        }
+        for(int x=0;x<bounds.Size.X;x++) for(int z=0;z<bounds.Size.Y;z++)
+        {
+            Add(x,z); Add(x+1,z); Add(x,z+1);
+            Add(x+1,z); Add(x+1,z+1); Add(x,z+1);
+        }
+        surface.Index();
+        var terrain=new MeshInstance3D { Name=name,Mesh=surface.Commit(),MaterialOverride=material };
+        root.AddChild(terrain);
+        terrain.CreateTrimeshCollision();
+        return terrain;
+    }
+
+    internal static Material CreateMaterial(Func<Vector2,Color> masks,Rect2I bounds,Vector2I resolution,ShaderMaterial? surfaceMaterial=null)
+    {
+        var image=Image.CreateEmpty(resolution.X,resolution.Y,false,Image.Format.Rgba8);
+        for(int x=0;x<resolution.X;x++) for(int y=0;y<resolution.Y;y++)
+            image.SetPixel(x,y,masks(bounds.Position+new Vector2(x*(float)bounds.Size.X/(resolution.X-1),y*(float)bounds.Size.Y/(resolution.Y-1))));
         var material=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
             uniform sampler2D masks : filter_linear, repeat_disable;
+            uniform vec2 mask_origin;
+            uniform vec2 mask_size;
             varying vec3 world;
             float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
             float noise(vec2 p) {
@@ -53,7 +86,7 @@ internal static class NatureTerrain
             }
             void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
             void fragment() {
-                vec4 mask=texture(masks,(world.xz+vec2(40,32))/vec2(80,64));
+                vec4 mask=texture(masks,(world.xz-mask_origin)/mask_size);
                 float broad=noise(world.xz*.23), grain=noise(world.xz*16.0);
                 vec3 grass=mix(vec3(.23,.31,.16),vec3(.38,.44,.24),broad);
                 grass=mix(grass,vec3(.22,.24,.14),mask.g*.7);
@@ -67,8 +100,12 @@ internal static class NatureTerrain
             """ } };
         material=surfaceMaterial ?? material;
         material.SetShaderParameter("masks",ImageTexture.CreateFromImage(image));
-        var terrain=new MeshInstance3D { Name=name,Mesh=surface.Commit(),MaterialOverride=material };
-        root.AddChild(terrain); terrain.CreateTrimeshCollision(); return terrain;
+        if(surfaceMaterial==null)
+        {
+            material.SetShaderParameter("mask_origin",(Vector2)bounds.Position);
+            material.SetShaderParameter("mask_size",(Vector2)bounds.Size);
+        }
+        return material;
     }
     internal static void DistantHills(Node3D root,Func<float,float,float> height)
     {

@@ -47,11 +47,10 @@ public partial class GardenGame
         importedAvatar.Position=Vector3.Down*.086f;
     }
 
-    private void MovePlayer(float dt)
+    private void MovePlayer(float dt,Vector3? checkDirection=null)
     {
         Vector3 before = player.Position;
-        Vector2 axes = MovementAxes();
-        Vector3 direction = cameraRig.RelativeDirection(axes);
+        Vector3 direction = checkDirection ?? cameraRig.RelativeDirection(MovementAxes());
         // Скорость — первое удобное место для твоих экспериментов с кодом.
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;
@@ -124,17 +123,19 @@ public partial class GardenGame
                 if((avatarWalk.FootContacts & (1<<foot))==0)continue;
                 var contact=avatarWalk.FootPosition(foot==1);
                 if(!WaterArt.PlayerWet(zone,new(contact.X,player.Position.Y,contact.Z)))continue;
-                if(playerWaterSteps.Contact(contact,WaterArt.Level(zone),speedNow*(Held(Key.Shift) ? 1.15f : 1)))
+                float surface=WaterArt.Level(zone,contact);
+                if(playerWaterSteps.Contact(contact,surface,speedNow*(Held(Key.Shift) ? 1.15f : 1)))
                 {
-                    playerSplashes.GlobalPosition=new(contact.X,WaterArt.Level(zone)+.021f,contact.Z);
+                    playerSplashes.GlobalPosition=new(contact.X,surface+.021f,contact.Z);
                     playerSplashes.Restart();playerSplashes.Emitting=true;
                 }
             }
         SwimAudio.Wade(wadeSound,wading ? FlatDistance(before,player.Position) : 0,wetNow && grounded,ref wadeStride);
-        if (wetNow && before.Y>WaterArt.Level(zone)+.021f && player.Position.Y<=WaterArt.Level(zone)+.021f && fallingSpeed<-5.8f)
+        float waterImpactY=WaterArt.Level(zone,player.Position)+.021f;
+        if (wetNow && before.Y>waterImpactY && player.Position.Y<=waterImpactY && fallingSpeed<-5.8f)
         {
             var drift=player.Position-before; drift.Y=0;
-            impactSpray.Position=new(0,WaterArt.Level(zone)+.021f-player.Position.Y,0);
+            impactSpray.Position=new(0,waterImpactY-player.Position.Y,0);
             impactSpray.Direction=player.GlobalBasis.Inverse()*(Vector3.Up+drift.Normalized()*.48f).Normalized();
             impactSpray.Restart();
             impactSpray.Emitting=true;

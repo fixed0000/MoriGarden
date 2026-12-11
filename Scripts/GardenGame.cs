@@ -158,6 +158,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--windfall-meadow-check",
         "--crawl-held-check",
         "--staircase-check",
         "--water-footsteps-check",

@@ -13,21 +13,26 @@ internal static class ExpeditionArt
         root.SetMeta("expedition_area",id);builder(root);
     }
     internal static string Area(Node3D root)=>root.HasMeta("expedition_area") ? root.GetMeta("expedition_area").AsString() : WorldCatalog.Meadow;
-    internal static Rect2 Bounds(string area)=>area==WorldCatalog.Greenhouse ? new(-18,-21,36,45) : new(-35.5f,-26.5f,71,53);
-    internal static float Height(float x,float z,string? area=null)=>area==WorldCatalog.Greenhouse ? GreenhouseArt.Height(x,z) : WindfallMeadow.Height(x,z);
+    internal static Rect2 Bounds(string area)=>area==WorldCatalog.Greenhouse ? new(-18,-21,36,45) : WindfallMeadow.Bounds;
+    internal static float Height(float x,float z,string? area=null)=>area==WorldCatalog.Greenhouse ? GreenhouseArt.Height(x,z) : WindfallMeadow.Water.Bed(x,z);
     internal static Vector2[] Landmarks(string area)=>area==WorldCatalog.Greenhouse ? GreenhouseArt.Landmarks : WindfallMeadow.ObservationSpots;
     internal static NaturalWaterBody Water(string area)=>area==WorldCatalog.Greenhouse ? GreenhouseArt.Water : WindfallMeadow.Water;
     internal static Vector3 RestorePosition(Vector3 saved,CharacterBody3D player,string? area=null)
     {
+        bool meadow=area!=WorldCatalog.Greenhouse;
         var bounds=Bounds(area ?? WorldCatalog.Meadow);
+        if(!saved.IsFinite()) saved=new(0,0,meadow ? 23 : 17);
         var at=new Vector3(Mathf.Clamp(saved.X,bounds.Position.X+.5f,bounds.End.X-.5f),saved.Y,Mathf.Clamp(saved.Z,bounds.Position.Y+.5f,bounds.End.Y-.5f));
         var shape=new CapsuleShape3D { Radius=.31f,Height=1.7f };
-        for(int ring=0;ring<7;ring++) for(int i=0;i<(ring==0 ? 1 : 12);i++)
+        using var query=new PhysicsShapeQueryParameters3D { Shape=shape,CollisionMask=1 };
+        for(int ring=0;ring<(meadow ? 20 : 7);ring++) for(int i=0;i<(ring==0 ? 1 : 12);i++)
         {
             float angle=i*Mathf.Tau/12;
-            var candidate=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*ring*.6f;
-            candidate.Y=Mathf.Max(Mathf.Clamp(saved.Y,-.24f,area==WorldCatalog.Greenhouse ? 5 : 18),Height(candidate.X,candidate.Z,area)+.025f);
-            var query=new PhysicsShapeQueryParameters3D { Shape=shape,CollisionMask=1,Transform=new(Basis.Identity,candidate+Vector3.Up*.85f) };
+            var candidate=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*(ring<=6 ? ring*.6f : 3.6f+(ring-6)*1.35f);
+            if(meadow && (!bounds.HasPoint(new(candidate.X,candidate.Z)) || WindfallMeadow.Water.Depth(new(candidate.X,candidate.Z))>.015f)) continue;
+            float ground=Height(candidate.X,candidate.Z,area)+.025f;
+            candidate.Y=meadow ? ground : Mathf.Max(Mathf.Clamp(saved.Y,-.24f,5),ground);
+            query.Transform=new(Basis.Identity,candidate+Vector3.Up*.85f);
             if(player.GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count==0)return candidate;
         }
         return new(0,.025f,area==WorldCatalog.Greenhouse ? 17 : 23);

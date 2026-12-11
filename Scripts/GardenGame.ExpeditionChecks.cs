@@ -44,15 +44,16 @@ public partial class GardenGame
         player.Position=new(0,.05f,19); verticalSpeed=0; cameraRig.Yaw=0;
         DriveShoreCheck(90,Key.W);
         if(player.Position.Z>15 || player.Position.Y<-.05f) throw new Exception("Player cannot traverse meadow terrain");
-        player.Position=new(35,ExpeditionArt.Height(35,0)+.02f,0); verticalSpeed=0;
+        float edge=ExpeditionArt.Bounds(WorldCatalog.Meadow).End.X;
+        player.Position=new(edge-1.65f,ExpeditionArt.Height(edge-1.65f,0)+.02f,0); verticalSpeed=0;
         DriveShoreCheck(100,Key.D);
-        if(player.Position.X>=37.8f || player.Position.Y<-.1f) throw new Exception("Player escaped the expedition cliffs");
+        if(player.Position.X>=edge || player.Position.Y<-.1f) throw new Exception("Player escaped the expedition cliffs");
         player.Position=new(0,.02f,19); cameraRig.Distance=6.5f;
         for(int i=0;i<8;i++) { cameraRig.Yaw=i*Mathf.Tau/8; cameraRig.Follow(player.Position,.05f,true); }
         if(!camera.GlobalPosition.IsFinite() || camera.GlobalPosition.DistanceTo(player.Position)<1) throw new Exception("Expedition camera did not follow the player");
-        player.Position=new(35,ExpeditionArt.Height(35,0)+.02f,0); cameraRig.Yaw=Mathf.Pi/2;
+        player.Position=new(edge-1.65f,ExpeditionArt.Height(edge-1.65f,0)+.02f,0); cameraRig.Yaw=Mathf.Pi/2;
         cameraRig.Follow(player.Position,0,true);
-        if(camera.GlobalPosition.X>37.5f || camera.GlobalPosition.DistanceTo(player.Position)>5)
+        if(camera.GlobalPosition.X>edge || camera.GlobalPosition.DistanceTo(player.Position)>5)
             throw new Exception("Expedition camera clips through the boundary cliffs");
         player.Position=new(0,.02f,19);
         pet.Expedition.UnlockedAreas.Add("future-region");

@@ -64,7 +64,7 @@ internal sealed class ExpeditionCompanion
         SocialContact=SocialApproach=0;WalkedTogether=false;
         path=Array.Empty<Vector3>(); waypoint=0;
     }
-    internal void UpdateGoal(Vector3 goal) { if(Goal.DistanceTo(goal)>(TargetTolerance<.3f ? .05f : .65f)) {Goal=goal; repath=0;} }
+    internal void UpdateGoal(Vector3 goal) { if(Goal.DistanceTo(goal)>(TargetTolerance<.3f ? .05f : .65f)) {Goal=goal; repath=0; path=Array.Empty<Vector3>(); waypoint=0;} }
     internal void HoldSocial() => Remaining=Mathf.Max(Remaining,8);
     internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
     {
@@ -86,7 +86,7 @@ internal sealed class ExpeditionCompanion
         bool arriving=delta.Length()<TargetTolerance;
         if(!arriving && Intent is not ExpeditionIntent.Observe)
         {
-            if(repath<=0)
+            if(repath<=0 && (path.Length==0 || waypoint>=path.Length || stuck>0))
             {
                 path=nav.Path(Body.Position,Goal);waypoint=0;repath=2.5f;
                 while(waypoint<path.Length-1 && Flat(Body.Position,path[waypoint])<.6f)waypoint++;

@@ -14,7 +14,7 @@ public partial class GardenGame
             if(water.GetChildren().OfType<StaticBody3D>().Any())throw new Exception("Water has an invisible solid surface");
             var points=water.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             foreach(var p in points)
-                if(Mathf.Abs(p.Y-body.Level)>.001f || body.Bed(p.X,p.Z)>body.Level+.002f)
+                if(Mathf.Abs(p.Y-body.LevelAt(new(p.X,p.Z)))>.001f || body.Bed(p.X,p.Z)>p.Y+.002f)
                     throw new Exception($"Water geometry lies above dry ground: {body.Id}/{p}");
             if(water.MaterialOverride is not ShaderMaterial material || !material.GetShaderParameter("natural_surface").AsBool())
                 throw new Exception("Natural water has no depth profile");

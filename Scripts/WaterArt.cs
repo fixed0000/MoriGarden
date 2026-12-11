@@ -10,6 +10,7 @@ internal static class WaterArt
     internal static NaturalWaterBody? Body(GardenZone zone)=>zone switch {
         GardenZone.Expedition=>CurrentExpeditionArea==WorldCatalog.Greenhouse ? SiteWater : WindfallMeadow.Water, GardenZone.CoastalCove=>CoastalCove.Water,_=>null };
     internal static float Level(GardenZone zone)=>Body(zone)?.Level ?? .004f;
+    internal static float Level(GardenZone zone,Vector3 at)=>Body(zone)?.LevelAt(new(at.X,at.Z)) ?? .004f;
     internal static bool PlayerWet(GardenZone zone,Vector3 at)=>zone switch {
         GardenZone.Garden=>GardenArt.IsPondWater(at),
         _=>Body(zone)?.Contains(at)==true };
@@ -135,7 +136,7 @@ internal static class WaterArt
             for(int i=1;i+1<polygon.Count;i++)foreach(var p in new[]{polygon[0],polygon[i],polygon[i+1]})
             {
                 mesh.SetColor(new Color(Mathf.Clamp(body.Depth(p),0,1),0,0));
-                mesh.AddVertex(new(p.X,body.Level,p.Y));
+                mesh.AddVertex(new(p.X,body.LevelAt(p),p.Y));
             }
         }
         for(float x=body.Bounds.Position.X;x<body.Bounds.End.X;x++)for(float z=body.Bounds.Position.Y;z<body.Bounds.End.Y;z++)
