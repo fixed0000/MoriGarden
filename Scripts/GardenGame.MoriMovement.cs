@@ -43,11 +43,12 @@ public partial class GardenGame
         ImportedChao.ApplyDevelopment(friendArt,pet);
         if(GardenActivitiesEnabled && friend.Visible && pet.CanAct)
             MainActivity.Begin(dt,pet,ActivityContext,sleeping,carrying || moriInFlight || callTime>0 || moriTouch.Active || ((offerTime>0 || thinkTime>0 || eatTime>0) && offeredResident==null),
-                GardenSocialUses(friend),moriIslandNap.IsVisiting || moriPillar.Active || chaoMotion.OnCliffRoute || swimmingTrip || CanInGarden?.IsUsing(friend)==true);
-        if(GardenActivitiesEnabled && friend.Visible && (moriRising.Active || moriDistress.Busy || chaoMotion.Recovering || chaoMotion.Airborne || ImportedChao.Pausing(friendArt)))
+                GardenSocialUses(friend),moriIslandNap.IsVisiting || moriPillar.Active || moriPillar.RouteRequested || chaoMotion.OnCliffRoute || swimmingTrip || CanInGarden?.IsUsing(friend)==true);
+        if(GardenActivitiesEnabled && friend.Visible && (moriRising.Active || moriDistress.Busy || chaoMotion.Recovering || chaoMotion.Airborne || chaoMotion.WallClimbing || ImportedChao.Pausing(friendArt)))
             MainActivity.Coordinator.ProtectTransition("protected physical transition");
         if (testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289)) return;
         if (!friend.Visible || racing || courtship.IsPaired(friend) || (GardenSocialUses(friend))) return;
+        moriPillar.Tick(friend,chaoMotion,dt);
         upsetTime=Math.Max(0,upsetTime-dt);
         moriDistress.Tick(dt);
         if (friendArt.FindChild("MoodOrb",true,false) is EmotionOrb moodOrb)
@@ -147,21 +148,22 @@ public partial class GardenGame
         if(GardenActivitiesEnabled)MainActivity.Select(callTime<=0 && !chaoMotion.Airborne && !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position));
         if(GardenActivitiesEnabled && GardenSocialUses(friend))return;
         bool coordinatedLeisure=GardenActivitiesEnabled && MainActivity.Allows(ChaoActivity.Leisure);
-        balconyDelay=Mathf.Max(0,balconyDelay-dt);
-        bool startCliff=coordinatedLeisure && balconyDelay<=0 && !chaoMotion.OnCliffRoute && pet.PowerAbility>=100 && callTime<=0 && !swimmingTrip && !chaoMotion.Airborne &&
+        // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
+        bool perchTime=coordinatedLeisure || GardenActivitiesEnabled && MainActivity.Allows(ChaoActivity.Wander);
+        bool startCliff=perchTime && moriPillar.RouteRequested && !chaoMotion.OnCliffRoute && callTime<=0 && !swimmingTrip && !chaoMotion.Airborne &&
             !chaoMotion.IsSwimmingAt(friend.Position) && !chaoMotion.LeavingPond && !moriRest.Requested &&
-            !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriPillar.Active && pet.Energy>=58;
+            !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriPillar.Active && pet.Energy>=45;
         Vector3? cliff=zone==GardenZone.Garden && callTime<=0 && !swimmingTrip
             ? chaoMotion.CliffTarget(friend.Position,dt,startCliff) : null;
         if (startCliff && cliff!=null)
         {
-            balconyDelay=75;
+            moriPillar.RouteStarted();
             moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
             CanInGarden?.Cancel(friend);
         }
         if (cliff==null && CanInGarden?.Step(friend,friendArt,pet,chaoMotion,dt,
             coordinatedLeisure && callTime<=0 && !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip)==true) return;
-        if (moriPillar.Active && moriPillar.Step(friend,friendArt,pet,chaoMotion,dt,false)) return;
+        if (moriPillar.Active && moriPillar.Step(friend,friendArt,pet,chaoMotion,moriWander,dt)) return;
         bool canChoose=coordinatedLeisure && !chaoMotion.Airborne &&
             !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
             !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip;
@@ -174,8 +176,12 @@ public partial class GardenGame
         if (zone==GardenZone.Garden && cliff==null && !chaoMotion.LeavingPond && moriFruitReaction.Step(friend,friendArt,pet,chaoMotion,FruitCarrier,dt)) return;
         if (zone==GardenZone.Garden && cliff==null && (moriIslandNap.IsVisiting || (coordinatedLeisure && !chaoMotion.LeavingPond && callTime<=0 && !moriRest.Requested && !moriLeisure.Active)) &&
             moriIslandNap.Step(friend,friendArt,pet,chaoMotion,dt)) return;
-        if (zone==GardenZone.Garden && cliff==null && moriPillar.Step(friend,friendArt,pet,chaoMotion,dt,
-            canChoose && !moriRest.Requested && pet.Energy>=58)) return;
+        // A raised place to climb (and maybe fly from) competes with the other free-time choices:
+        // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
+        bool perchFree=perchTime && !chaoMotion.Airborne && !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
+            !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriInterests.Busy && !swimmingTrip;
+        // A chosen rock route starts next frame (startCliff); nothing else begins in between.
+        if (zone==GardenZone.Garden && cliff==null && perchFree && moriPillar.TryChoose(friend,pet,chaoMotion,GD.Randf)!=null) return;
         Vector3 beforeRest=friend.Position;
         if (cliff==null && !chaoMotion.Airborne && !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && moriRest.Step(friend,pet,dt,out bool arrived,friendArt))
         {
@@ -235,6 +241,7 @@ public partial class GardenGame
                     leavingWater=false;
                     swimTime=0;
                 }
+
                 var pick=moriWander.Pick(friend,friend.Position,5.4f,p=>KeepInGarden(p));
                 wanderTarget=pick.Goal;
                 // No safe goal: stand briefly, then look again; never fake movement.
@@ -280,6 +287,7 @@ public partial class GardenGame
         }
         if (moving || inWater) chaoGait+=dt*(inWater && pet.Swim<100 ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,pet.Swim>=100,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.Flying);
+        chaoMotion.PoseClimb(friendArt);
         SetSplashes(petSplashes,inWater && (moving || pet.Swim<100),friend.Position.Y);
         SwimAudio.Paddle(mainSwimSound,dt,inWater && (moving || pet.Swim<100),ref mainSwimBeat);
     }

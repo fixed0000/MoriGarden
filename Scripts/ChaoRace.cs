@@ -65,7 +65,7 @@ public sealed class ChaoRace
     public static float Pace(PetState pet,RaceSurface surface,float staminaFraction)
     {
         int skill=surface switch{RaceSurface.Swim=>pet.SwimAbility,RaceSurface.Fly=>pet.FlyAbility,RaceSurface.Power=>pet.PowerAbility,_=>pet.RunAbility};
-        float speed=surface switch{RaceSurface.Swim=>.36f+skill*.0042f,RaceSurface.Power=>.19f+skill*.0023f,RaceSurface.Fly=>.65f+skill*.0045f,_=>.65f+skill*.0048f};
+        float speed=surface switch{RaceSurface.Swim=>.36f+skill*.0042f,RaceSurface.Power=>ChaoTraversalProfile.ClimbSpeed(pet),RaceSurface.Fly=>.65f+skill*.0045f,_=>.65f+skill*.0048f};
         if(surface==RaceSurface.Run && pet.Run<50)speed*=.55f;
         // Running out of race energy removes at least 80% of the normal pace.
         float tired=staminaFraction<=0 ? .18f : .82f+.18f*Math.Clamp(staminaFraction*3,0,1);

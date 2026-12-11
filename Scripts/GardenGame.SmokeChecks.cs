@@ -1597,13 +1597,15 @@ public partial class GardenGame
         if (!swam || visit.IsVisiting || FlatDistance(friend.Position,GardenArt.SwimExit)>.4f)
             throw new Exception($"Island return did not walk into the water and swim to the bank: {friend.Position}");
         var pillar=new ChaoPillarVisit();
+        var pillarRoute=new ChaoWander();
         walker.Reset();
         var top=GardenLandscape.SouthPillars[0];
         friend.Position=new(top.X-2,0,top.Z);
         bool climbed=false, flew=false, started=false;
+        pillar.Begin(friend,athlete,walker,new(PerchKind.Pillar,0,"smoke"),()=>0f);
         for (int i=0;i<2400;i++)
         {
-            pillar.Step(friend,friendArt,athlete,walker,1f/30,true);
+            pillar.Step(friend,friendArt,athlete,walker,pillarRoute,1f/30);
             started|=pillar.Active;
             climbed|=friend.Position.Y>=top.Y-.04f;
             flew|=walker.Flying;

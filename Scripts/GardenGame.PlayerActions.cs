@@ -197,7 +197,7 @@ public partial class GardenGame
             CanInGarden?.Cancel(friend);
             introductions.Cancel(friend); ballGame.Cancel(friend); musicGroup.Cancel(friend); casualSocial.Cancel(friend); companionWalk.Cancel(friend); sharedRest.Cancel(friend);
             courtship.Suspend(friend);
-            moriPillar.Cancel();
+            moriPillar.Cancel(); chaoMotion.StopCliffRoute();
             moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
             moriDistress.PickUp(friendArt,sleeping || moriIslandNap.IsNapping,pet);
             sleeping = false;

@@ -30,6 +30,7 @@ public partial class GardenEgg : CharacterBody3D
     private Vector3 wanderTarget;
     internal Vector3 WanderGoal=>wanderTarget;
     internal ChaoMotion Motion=>motion;
+    internal Node3D Visual=>visual;
     internal bool CalledByPlayer=>callRemaining>0;
     // Test hook: hand ordinary Wander a specific goal, as the regular goal picker would.
     internal void SetWanderGoal(Vector3 goal,float seconds){wanderTarget=goal;roam=seconds;}
@@ -53,8 +54,8 @@ public partial class GardenEgg : CharacterBody3D
     {
         if(Chao is {} state && GetTree().CurrentScene is GardenGame game)
             ActivityAdapter.Begin(dt,state,game.ActivityContext,Asleep,held || reserved || callRemaining>0 || touch.Active || InFlight,
-                game.GardenSocialUses(this),islandNap.IsVisiting || pillar.Active || motion.OnCliffRoute || game.GardenWateringUses(this));
-        if(Chao!=null && (rising.Active || distress.Busy || motion.Recovering || motion.Airborne || ImportedChao.Pausing(visual)))
+                game.GardenSocialUses(this),islandNap.IsVisiting || pillar.Active || pillar.RouteRequested || motion.OnCliffRoute || game.GardenWateringUses(this));
+        if(Chao!=null && (rising.Active || distress.Busy || motion.Recovering || motion.Airborne || motion.WallClimbing || ImportedChao.Pausing(visual)))
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
     }
     private bool held;
@@ -62,8 +63,7 @@ public partial class GardenEgg : CharacterBody3D
     internal bool IsCarried => held;
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
-    private float cliffDelay=38;
-    internal void AllowCliffNow() => cliffDelay=0; // test hook
+    internal ChaoPillarVisit Perch => pillar; // test hook: start a chosen perch directly
     private float napRemaining;
     private readonly ChaoRising rising=new();
     private readonly ChaoTouch touch=new();
@@ -114,7 +114,7 @@ public partial class GardenEgg : CharacterBody3D
                 GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
                 Courtship?.Suspend(this);
                 interests.Cancel(this,visual);
-                pillar.Cancel();swimOuting.End("picked up");
+                pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
                 rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
                 distress.PickUp(visual,Asleep || islandNap.IsNapping,Data.Chao);
             }
@@ -285,6 +285,7 @@ public partial class GardenEgg : CharacterBody3D
         if (reserved || Courtship?.IsPaired(this)==true) { state.AdvanceCurrentState(dt,false); return false; }
         state.Tick(dt,Asleep || islandNap.IsNapping);
         if (!state.CanAct || distress.HoldPose(visual,state,dt)) return false;
+        pillar.Tick(this,motion,dt);
         bool inWater=motion.IsSwimmingAt(Position);
         if (rising.Active)
         {
@@ -321,13 +322,14 @@ public partial class GardenEgg : CharacterBody3D
         ActivityAdapter.Select(!motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0);
         if(GetTree().CurrentScene is GardenGame ownerGame && ownerGame.GardenSocialUses(this))return false;
         bool coordinatedLeisure=ActivityAdapter.Allows(ChaoActivity.Leisure);
-        cliffDelay=Mathf.Max(0,cliffDelay-dt);
-        bool startCliff=coordinatedLeisure && cliffDelay<=0 && !motion.OnCliffRoute && state.PowerAbility>=100 && callRemaining<=0 && !inWater && !motion.Airborne &&
-            !motion.LeavingPond && !islandNap.IsVisiting && !rest.Requested && !leisure.Active && !pillar.Active && state.Energy>=58;
+        // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
+        bool perchTime=coordinatedLeisure || ActivityAdapter.Allows(ChaoActivity.Wander);
+        bool startCliff=perchTime && pillar.RouteRequested && !motion.OnCliffRoute && callRemaining<=0 && !inWater && !motion.Airborne &&
+            !motion.LeavingPond && !islandNap.IsVisiting && !rest.Requested && !leisure.Active && !pillar.Active && state.Energy>=45;
         Vector3? cliff=callRemaining>0 ? null : motion.CliffTarget(Position,dt,startCliff);
         if (startCliff && cliff!=null)
         {
-            cliffDelay=70;
+            pillar.RouteStarted();
             interests.Cancel(this,visual);
             wateringCan?.Cancel(this);
         }
@@ -352,7 +354,7 @@ public partial class GardenEgg : CharacterBody3D
         }
         if (cliff==null && wateringCan?.Step(this,visual,state,motion,dt,coordinatedLeisure && callRemaining<=0 && !rest.Requested && !islandNap.IsVisiting && !leisure.Active)==true)
             return false;
-        if (pillar.Active && pillar.Step(this,visual,state,motion,dt,false)) return false;
+        if (pillar.Active && pillar.Step(this,visual,state,motion,wander,dt)) return false;
         bool canChoose=coordinatedLeisure && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
             !rest.Requested && !islandNap.IsVisiting && !leisure.Active;
         if (cliff==null && interests.Step(this,visual,state,motion,dt,false,fruitSlots ?? Enumerable.Empty<FruitTree>(),
@@ -362,7 +364,12 @@ public partial class GardenEgg : CharacterBody3D
         callRemaining=Mathf.Max(0,callRemaining-dt);
         bool called=callRemaining>0 && Position.DistanceTo(callTarget)>1.2f;
         if (cliff==null && (islandNap.IsVisiting || (coordinatedLeisure && !motion.LeavingPond && !called && !rest.Requested && !leisure.Active)) && islandNap.Step(this,visual,state,motion,dt)) return false;
-        if (cliff==null && pillar.Step(this,visual,state,motion,dt,canChoose && state.Energy>=58)) return false;
+        // A raised place to climb (and maybe fly from) competes with the other free-time choices:
+        // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
+        bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
+            !rest.Requested && !islandNap.IsVisiting && !leisure.Active && !interests.Busy && !swimOuting.Active;
+        // A chosen rock route starts next frame (startCliff); nothing else begins in between.
+        if (cliff==null && !called && perchFree && pillar.TryChoose(this,state,motion,GD.Randf)!=null) return false;
         Vector3 beforeRest=Position;
         if (cliff==null && !motion.Airborne && !motion.LeavingPond && !inWater && !called && rest.Step(this,state,dt,out bool arrived,visual))
         {
@@ -417,6 +424,7 @@ public partial class GardenEgg : CharacterBody3D
         inWater=motion.IsSwimmingAt(Position);
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.Flying);
+        motion.PoseClimb(visual);
         SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
         if (!hardLanding) return false;
         upset=9;

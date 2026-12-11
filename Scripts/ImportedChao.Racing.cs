@@ -23,7 +23,7 @@ public partial class ImportedChao
         art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
         MovePose(art,gait,moving,water,racer.Pet.Swim>=100,racer.BoostRemaining>0 || racer.Speed>3.5f,air,air,authoredPhase:true);
-        if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*14);
+        if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre);
         if(stage==RaceObstaclePhase.FailedFlight){art.alignSoles=false;art.Rotation=new(.45f,0,Mathf.Sin(time*7)*.06f);Express(art,ChaoExpression.Surprised);}
         if(stage==RaceObstaclePhase.Prepare || racer.Action==RaceAction.Ready)
         {
@@ -33,7 +33,7 @@ public partial class ImportedChao
         if(stage==RaceObstaclePhase.Takeoff){art.alignSoles=false;art.Rotation=new(-.18f+.5f*traversal.Progress,0,0);foreach(string side in new[]{"L","R"})if(art.FindChild("Foot"+side,true,false) is Node3D foot)foot.Rotation=new(-.8f*Mathf.Sin(traversal.Progress*Mathf.Pi),0,0);}
         if(stage==RaceObstaclePhase.Mount)
         {
-            RaceClimb(art,gait);float pull=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(pull*.65f,0,0);art.Position+=Vector3.Up*pull*.025f;
+            WallClimbPose(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre,traversal.Progress,false);
         }
         if(stage==RaceObstaclePhase.Land && !water){StandForAction(art);float settle=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(settle*.3f,0,0);art.Position=Vector3.Down*settle*.025f;}
         if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)TripPose(art,racer.Action,racer.TripAge);
@@ -52,6 +52,26 @@ public partial class ImportedChao
             art.alignSoles=false;float blend=Mathf.SmoothStep(0,.35f,tripAge);art.Rotation=new(Mathf.Pi/2*blend,0,0);art.Position=Vector3.Up*Mathf.Lerp(.008f,.12f,blend);Pose(art,ChaoPoseKind.Distress);Express(art,ChaoExpression.Surprised);RestOnFloor(art,blend,.15f);
         }
         else if(action==RaceAction.Rise)StandUpPose(art,Quaternion.FromEuler(new(Mathf.Pi/2,0,0)),Vector3.Up*.12f,(tripAge-1.2f)/.6f);
+    }
+    // Garden climbing (pillar sides, rock steps): the race wall grip while climbing, the race
+    // pull-up while getting over the edge (or back over it when climbing down).
+    internal static void WallClimbPose(ImportedChao art,float phase,float mount,bool descending)
+    {
+        RaceClimb(art,descending ? -phase : phase);
+        if (mount<0) return;
+        float pull=Mathf.Sin(mount*Mathf.Pi);
+        art.Rotation=new(pull*.65f,0,0); art.Position+=Vector3.Up*pull*.025f;
+        KeepLimbsAttached(art);
+    }
+    // Crouch before leaping off a perch (k 0..1), as racers prepare for a flight section.
+    internal static void PerchTakeoffPose(Node3D art,float k)
+    {
+        MovePose(art,0,false,false,false,false,false,false);
+        if (art is not ImportedChao model) return;
+        StandForAction(model); model.alignSoles=false;
+        model.Rotation=new(.2f*k,0,0); model.Position=Vector3.Down*.022f*k;
+        foreach(string side in new[]{"L","R"})if(model.FindChild("Paddle"+side,true,false) is Node3D paw)paw.Rotation=new(.45f*k,0,(side=="L" ? -.18f : .18f)-(side=="L" ? .4f : -.4f)*k);
+        KeepLimbsAttached(model);
     }
     internal static void RaceClimb(ImportedChao art,float phase)
     {

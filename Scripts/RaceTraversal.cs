@@ -43,11 +43,11 @@ public sealed class RaceTraversal
                         float wall=start+course.Lengths[i]*.78f;
                         gates.Add(new(wall,wall,RaceObstaclePhase.Prepare,.36f));
                         float top=start+course.Lengths[i]*.95f;
-                        gates.Add(new(top-.08f,top+.12f,RaceObstaclePhase.Mount,.60f));
+                        gates.Add(new(top-.08f,top+.12f,RaceObstaclePhase.Mount,ChaoTraversalProfile.MountSeconds(pet)));
                     }
                     else gates.Add(new(end-.18f,end+.12f,RaceObstaclePhase.Land,.38f));
                 }
-                else gates.Add(new(end-.20f,end+.18f,RaceObstaclePhase.Mount,.60f));
+                else gates.Add(new(end-.20f,end+.18f,RaceObstaclePhase.Mount,ChaoTraversalProfile.MountSeconds(pet)));
             }
             start=end;
         }

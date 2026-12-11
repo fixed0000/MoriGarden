@@ -134,7 +134,6 @@ public partial class GardenGame : Node3D
     private readonly ChaoInterests moriInterests=new();
     private readonly ChaoPillarVisit moriPillar=new();
     private readonly ChaoWander moriWander=new();
-    private float balconyDelay=40;
     private float machineLoad;
     private Vector3 machineTossStart;
     private bool machineThrowStarted;

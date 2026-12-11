@@ -63,7 +63,7 @@ public partial class ChaoArmReview : Node3D
         new("carrying rattle",90,45,r=>r.Carry(new ToyCar{IsRattle=true})),
         new("handshake",216,100,r=>r.Handshake()),
         new("race climb",150,60,r=>r.Climb()),
-        new("pillar climb",120,40,r=>r.Plain((a,f)=>ImportedChao.ClimbPose(a,f*Dt))),
+        new("garden climb and pull-up",150,60,r=>r.WallClimb()),
         new("karate meditation",120,60,r=>r.Plain((a,f)=>ImportedChao.MeditationPose(a,f*Dt,false))),
         new("ball hit",90,9,r=>r.BallHit()),
         new("eating",90,30,r=>r.Plain((a,f)=>ImportedChao.EatPose(a,f*Dt))),
@@ -170,6 +170,13 @@ public partial class ChaoArmReview : Node3D
     {
         var ball=actor.Position+actor.GlobalBasis.Z*.26f+Vector3.Up*.17f;
         return new Run{Step=f=>ImportedChao.BallHitPose(art,ball+Vector3.Up*.02f*Mathf.Sin(f*.2f),(f%40)/30f),End=()=>ImportedChao.StandForAction(art)};
+    }
+    // Pillar/rock climbing in the garden: up the face, then the pull-up over the edge.
+    private Run WallClimb()
+    {
+        Place(actor,new(4,0,0),0);
+        float climbed=0;
+        return new Run{Step=f=>{climbed+=.3f*Dt;ImportedChao.WallClimbPose(art,climbed*14,f<100 ? -1 : (f-100)/50f,false);},End=()=>{ImportedChao.StandForAction(art);}};
     }
     private Run Climb()
     {

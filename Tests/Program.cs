@@ -9,6 +9,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--climbing-check")>=0){ClimbingChecks.Run(Check);SportsChecks.Run(Check);Console.WriteLine($"CLIMBING_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--toy-autonomy-check")>=0){ToyAutonomyChecks.Run(Check);Console.WriteLine($"TOY_AUTONOMY_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--shell-equipment-check")>=0){EggShellEquipmentChecks.Run(Check);Console.WriteLine($"SHELL_EQUIPMENT_PURE_OK {checks}");return;}
 if(args.Length==3 && args[0]=="--tiny-make-save"){var made=TinyGardenSimulationChecks.Garden(int.Parse(args[2]),int.Parse(args[2])<=10);for(int i=0;i<8;i++)made.AddFruit(FruitKinds.Garden,1);SaveStore.Save(args[1],made);Console.WriteLine($"TINY_SAVE_MADE {args[1]} members {made.GardenEggs.Count+1}");return;}

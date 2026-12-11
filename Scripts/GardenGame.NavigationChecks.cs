@@ -24,6 +24,7 @@ public partial class GardenGame
         public Func<ChaoMotion> Motion=null!;
         public Func<Vector3> Goal=null!;
         public Func<string> Activity=null!;
+        public Func<string> Perch=()=>"";
         public Func<bool> IntendedWater=null!;
         public Func<ChaoLeisure> Leisure=null!;
         public int LastSteps=-1, Episodes, Goals, Reached, WaterEntries, InvalidWater, UnsupportedFrames, Frames, LeisureStartOk, LeisureStartFail;
@@ -51,6 +52,7 @@ public partial class GardenGame
     {
         Id="main", Body=friend, Motion=()=>chaoMotion, Goal=()=>wanderTarget, Leisure=()=>moriLeisure,
         Activity=()=>MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+        Perch=()=>moriPillar.Active ? " perch "+moriPillar.StageName : chaoMotion.OnCliffRoute ? " rock route" : "",
         IntendedWater=()=>swimmingTrip || chaoMotion.LeavingPond || moriIslandNap.IsVisiting || chaoMotion.OnCliffRoute || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Wander,
     };
 
@@ -58,6 +60,7 @@ public partial class GardenGame
     {
         Id=egg.Data.Id, Body=egg, Motion=()=>egg.Motion, Goal=()=>egg.WanderGoal, Leisure=()=>egg.LeisureExecutor,
         Activity=()=>egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+        Perch=()=>egg.Perch.Active ? " perch "+egg.Perch.StageName : egg.Motion.OnCliffRoute ? " rock route" : "",
         IntendedWater=()=>egg.CalledByPlayer || egg.Motion.OnCliffRoute || egg.ActivityAdapter.Coordinator.SelectedActivity!=ChaoActivity.Wander,
     };
 
@@ -70,7 +73,8 @@ public partial class GardenGame
         var flat=new Vector3(body.Position.X,0,body.Position.Z);
         if(!float.IsNaN(track.LastPosition.X))track.Travelled+=flat.DistanceTo(track.LastPosition);
         track.LastPosition=flat;track.Frames++;
-        bool intent=stepped && !motion.Airborne && motion.LastRequest.Length()>.4f && body.IsVisibleInTree();
+        // Climbing a face moves the body up, not across: like a jump, it is not walking intent.
+        bool intent=stepped && !motion.Airborne && !motion.WallClimbing && motion.LastRequest.Length()>.4f && body.IsVisibleInTree();
         if(intent)
         {
             track.Intent+=dt;track.Window.Enqueue((t,flat,body.Rotation.Y));
@@ -80,7 +84,7 @@ public partial class GardenGame
             if(stalled)
             {
                 if(!track.InStall){track.InStall=true;track.Episodes++;track.Current=2.5f;track.Stalled+=2.5f;
-                    if(track.StallLog.Count<6)track.StallLog.Add($"t={t:F1} at {flat.X:F2},{flat.Z:F2} yaw {body.Rotation.Y:F2} request {motion.LastRequest.X:F2},{motion.LastRequest.Z:F2} goal {track.Goal().X:F1},{track.Goal().Z:F1} {track.Activity()}");}
+                    if(track.StallLog.Count<6)track.StallLog.Add($"t={t:F1} at {flat.X:F2},{flat.Z:F2} yaw {body.Rotation.Y:F2} request {motion.LastRequest.X:F2},{motion.LastRequest.Z:F2} goal {track.Goal().X:F1},{track.Goal().Z:F1} {track.Activity()}{track.Perch()} y {body.Position.Y:F2} speed {motion.GroundSpeed:F2} leg {motion.CliffLeg} {motion.ClimbDebug}");}
                 track.Current+=dt;track.Stalled+=dt;track.Longest=Math.Max(track.Longest,track.Current);
                 string key=track.Activity();track.StallByActivity[key]=track.StallByActivity.GetValueOrDefault(key)+dt;
             }
@@ -106,12 +110,14 @@ public partial class GardenGame
         }
         track.MinGoal=Math.Min(track.MinGoal,flat.DistanceTo(new Vector3(goal.X,0,goal.Z)));
         bool water=pondWater && !motion.Airborne && GardenArt.IsPondWater(body.Position);
-        if(water && !track.WasWater){track.WaterEntries++;if(!track.IntendedWater())track.InvalidWater++;}
+        if(water && !track.WasWater){track.WaterEntries++;if(!track.IntendedWater()){track.InvalidWater++;if(track.StallLog.Count<6)track.StallLog.Add($"water t={t:F1} at {body.Position.X:F2},{body.Position.Y:F2},{body.Position.Z:F2} {track.Activity()}{track.Perch()} leg {motion.CliffLeg}");}}
         track.WasWater=water;
-        if(stepped && !motion.Airborne && !water)
+        // Climbing a face holds on to it, not the floor, and a rock route's summit drop steps off the
+        // edge on purpose; both are covered by --mountain-check (no hanging, no frame inside stone).
+        if(stepped && !motion.Airborne && !motion.WallClimbing && !motion.OnCliffRoute && !water)
         {
             var hit=body.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(body.GlobalPosition+Vector3.Up*.4f,body.GlobalPosition-Vector3.Up*.8f,1));
-            if(hit.Count==0)track.UnsupportedFrames++;
+            if(hit.Count==0){track.UnsupportedFrames++;if(track.StallLog.Count<6)track.StallLog.Add($"unsupported t={t:F1} at {body.Position.X:F2},{body.Position.Y:F2},{body.Position.Z:F2} {track.Activity()}{track.Perch()} leg {motion.CliffLeg}");}
         }
     }
 
@@ -119,7 +125,7 @@ public partial class GardenGame
     {
         try
         {
-            SetPhysicsProcess(false);
+            SetPhysicsProcess(false);ChaoMotion.TraceClimb=true; // route detail in the stall log
             string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
             string input=OS.GetEnvironment("MORI_NAV_INPUT");
             if(!File.Exists(input))throw new Exception("An isolated copied save is required in MORI_NAV_INPUT.");

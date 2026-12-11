@@ -262,13 +262,14 @@ public static class GardenArt
         {
             var terrace=Surface(root,TerraceMesh(size),center,Vector3.One,strata);
             StoneCollision(terrace,climbable:true);
-            // Rounded stone skirts under each step's front (drawn only, as before).
+            // The visible climbing face must also stop the body and the gripping rays.
             for (int i=0;i<3;i++)
             {
                 var skirt=Surface(root,GardenRockMesh.Boulder(i+(int)(center.Y*3)),
                     center+new Vector3((i-1)*size.X*.32f,-size.Y*.15f,size.Z*.47f),
                     new(size.X*.43f,size.Y*.76f,.57f),strata);
                 skirt.RotationDegrees=new(0,i*41,0);
+                StoneCollision(skirt,climbable:true);
             }
         }
         var orchard=trees ?? TreePositions.Select(position=>new GardenTreeState { X=position.X,Z=position.Z }).ToArray();
