@@ -20,6 +20,7 @@ public sealed class ChaoNeeds
 {
     private readonly PetState pet;
     private readonly Dictionary<ChaoNeed,(NeedUrgency Level,double Seconds)> levels=new();
+    private static readonly ChaoNeed[] AllNeeds=Enum.GetValues<ChaoNeed>();
     private double aloneSeconds;
     public const float AwakeSocialRate=.02f, SleepingSocialRate=.001f, LonelySocialRate=.015f;
     public const double LonelyAfterSeconds=1200;
@@ -39,7 +40,7 @@ public sealed class ChaoNeeds
     { ChaoNeed.Hunger=>Hunger,ChaoNeed.Fatigue=>Fatigue,ChaoNeed.Boredom=>Boredom,_=>SocialNeed };
     private void Refresh()
     {
-        foreach(var need in Enum.GetValues<ChaoNeed>())
+        foreach(var need in AllNeeds)
         {
             float value=Value(need);
             var raw=(NeedUrgency)(value>=75 ? 3 : value>=50 ? 2 : value>=25 ? 1 : 0);
@@ -58,14 +59,23 @@ public sealed class ChaoNeeds
         double lonelyTime=sleeping ? 0 : Math.Max(0,aloneSeconds-LonelyAfterSeconds)-Math.Max(0,prior-LonelyAfterSeconds);
         pet.SocialNeed=Math.Clamp(pet.SocialNeed+seconds*(sleeping ? SleepingSocialRate : AwakeSocialRate)+(float)lonelyTime*LonelySocialRate,0,100);
         Refresh();
-        foreach(var key in levels.Keys.ToArray()){var state=levels[key];levels[key]=(state.Level,Math.Min(1e9,state.Seconds+seconds));}
+        foreach(var key in AllNeeds){var state=levels[key];levels[key]=(state.Level,Math.Min(1e9,state.Seconds+seconds));}
     }
     internal void PositiveContact(float relief)
     { pet.SocialNeed=Math.Clamp(pet.SocialNeed-relief,0,100);aloneSeconds=0;Refresh(); }
+    internal int UrgencySignature(out bool urgent)
+    {
+        Refresh();
+        urgent=levels[ChaoNeed.Hunger].Level>=NeedUrgency.High || levels[ChaoNeed.Fatigue].Level>=NeedUrgency.High;
+        int signature=0;
+        foreach(var need in AllNeeds) signature=(signature<<2)|(int)levels[need].Level;
+        return signature;
+    }
+
     public NeedEvaluation Evaluate(NeedActionContext context=NeedActionContext.None)
     {
         Refresh();
-        return new(Enum.GetValues<ChaoNeed>().Select(need=>
+        return new(AllNeeds.Select(need=>
         {
             var state=levels[need];float value=Value(need);bool essential=need is ChaoNeed.Hunger or ChaoNeed.Fatigue;
             float weight=Math.Clamp(value/100*(essential ? .92f : .76f)+(state.Level==NeedUrgency.Critical ? .06f : 0)+(float)Math.Min(.06,state.Seconds/6000),0,1);

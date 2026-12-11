@@ -44,7 +44,7 @@ public partial class GardenGame
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
         if (!restoring && previous==GardenZone.Garden)
-            foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
+            foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel(); sharedRest.Cancel(); socialReactions.ClearPresentation();
         CloseRelationships();
@@ -78,12 +78,12 @@ public partial class GardenGame
         moriWander.ClearRoute(); moriWander.ForgetProblems(); ChaoLeisure.ForgetReachability();
         // Pond fish shy away from Chao swimming nearby (Mori and the residents).
         if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
-            pondLife.Swimmers=()=>world.GetChildren().OfType<GardenEgg>().Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
+            pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         if (zone==GardenZone.Expedition) pet.Expedition.VisitedAreas.Add(travel.ExpeditionArea);
         if (zone==GardenZone.Garden)
-            foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
+            foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 if (fruitGrowth.TryGetValue(tree.Position,out var growth))
                     foreach (var (slot,state) in tree.Slots.Zip(growth))
                         slot.RestoreGrowth(state.Growth,state.GroundPosition,state.Bites);
@@ -120,17 +120,48 @@ public partial class GardenGame
         UpdateUi();
     }
 
+    private System.Threading.Tasks.Task? pendingAutosave;
+
+    private void CheckAutosaveResult(bool wait=false)
+    {
+        if (pendingAutosave==null || !wait && !pendingAutosave.IsCompleted) return;
+        try { pendingAutosave.GetAwaiter().GetResult(); }
+        catch (Exception ex) { ReportSaveFailure(ex); }
+        finally { pendingAutosave=null; }
+    }
+
+    private void Autosave()
+    {
+        if (!saveLoaded || DuplicateGame || pendingAutosave!=null) return;
+        saveTimer=0;
+        try
+        {
+            CaptureGardenState();
+            string snapshot=SaveStore.CaptureSnapshot(pet);
+            string path=savePath;
+            pendingAutosave=System.Threading.Tasks.Task.Run(()=>SaveStore.WriteSnapshot(path,snapshot));
+        }
+        catch (Exception ex) { ReportSaveFailure(ex); }
+    }
+
+    private void ReportSaveFailure(Exception ex)
+    {
+        GD.PushWarning(ex.Message);
+        Notify("Could not save the game. Check access to the save folder.",10);
+    }
+
     private void Save()
     {
         if(!saveLoaded || DuplicateGame)return;
+        CheckAutosaveResult(wait:true);
         try { CaptureGardenState(); SaveStore.Save(savePath, pet); saveTimer = 0; }
-        catch (Exception ex) { GD.PushWarning(ex.Message); Notify("Could not save the game. Check access to the save folder.", 10); }
+        catch (Exception ex) { ReportSaveFailure(ex); }
     }
 
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest) { Save(); GetTree().Quit(); }
-        if (what==NotificationApplicationFocusOut && !testMode && !paused)
+        if (what==NotificationApplicationFocusOut && !testMode && frameAudit==null && !paused)
         {
             pausedByFocus=paused=true;
             Save();

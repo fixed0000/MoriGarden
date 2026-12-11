@@ -125,21 +125,36 @@ public partial class GardenGame
             // Crawling legs and the transitions around a crawl.
             {
                 var crawler=State("Crawler");crawler.Run=0;ImportedChao.ApplyDevelopment(models[0],crawler);ImportedChao.BindPresentation(models[0],crawler,false,"main");
-                var footL=(Node3D)models[0].FindChild("FootL",true,false);var footR=(Node3D)models[0].FindChild("FootR",true,false);
-                var crawlStart=friend.Position;float lowest=float.MaxValue;bool alternated=false;float previousGap=0;
+                var footL=(Node3D)models[0].FindChild("FootL",true,false);
+                var crawlStart=friend.Position;
+                var crawlHeading=friend.Basis.Z;
+                float lowest=float.MaxValue;
+                bool leftContact=false,rightContact=false;
+                int diagonalFrames=0;
                 void Crawl(int frames,bool moving)
                 {
                     for(int f=0;f<frames;f++)
                     {
-                        if(moving)friend.Position+=Vector3.Back*.4f/60;
+                        if(moving)friend.Position+=crawlHeading*.4f/60;
                         ImportedChao.MovePose(models[0],0,moving,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);
                         lowest=Mathf.Min(lowest,models[0].LowestPoint()-friend.GlobalPosition.Y);
-                        float gap=footL.Rotation.X-footR.Rotation.X;if(previousGap*gap<0)alternated=true;previousGap=gap;
+                        if(moving && f>=30)
+                        {
+                            var feet=models[0].CrawlContactDiagnostics().Where(l=>l.Name.StartsWith("Foot",StringComparison.Ordinal)).ToArray();
+                            if(feet.Length==2 && feet[0].Planted!=feet[1].Planted)
+                            {
+                                diagonalFrames++;
+                                leftContact|=feet.Any(l=>l.Name=="FootL" && l.Planted);
+                                rightContact|=feet.Any(l=>l.Name=="FootR" && l.Planted);
+                            }
+                        }
                     }
                 }
                 Crawl(150,true);
-                Check(models[0].PoseKind==ChaoPoseKind.Crawl && footL.GlobalBasis.Y.Normalized().Dot(Vector3.Up)>.05f && footR.GlobalBasis.Y.Normalized().Dot(Vector3.Up)>.05f && alternated,
-                    $"crawl: legs trail behind the body and alternate (L {footL.Rotation.X:0.00}, R {footR.Rotation.X:0.00})");
+                // The final rendered frame can land anywhere in the stride. Verify contact
+                // on both sides through the cycle instead of sampling a single foot angle.
+                Check(models[0].PoseKind==ChaoPoseKind.Crawl && leftContact && rightContact && diagonalFrames>=100,
+                    $"crawl: both feet alternate planted contact across the stride ({diagonalFrames} frames)");
                 Check(lowest>-.01f,$"crawl: nothing sinks below the ground (lowest point {lowest*100:0.0} cm)");
                 for(int f=0;f<3;f++){ImportedChao.HeldPose(models[0],f/60f);models[0]._PhysicsProcess(1f/60);}
                 Check(models[0].PoseKind==ChaoPoseKind.Held && !ImportedChao.IsCrawling(models[0]) && Mathf.Abs(footL.Rotation.X-.32f)<.15f,

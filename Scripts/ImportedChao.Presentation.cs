@@ -259,9 +259,7 @@ public partial class ImportedChao
             var parent=(Node3D)foot.GetParent();var localNormal=(parent.GlobalBasis.Inverse()*normal).Normalized();
             var tilt=Quaternion.Identity.Slerp(new Quaternion(Vector3.Up,localNormal),.65f);
             foot.Quaternion=(tilt*foot.Quaternion).Normalized();
-            float minimum=float.MaxValue;
-            foreach(var (mesh,vertices) in soleVertices)
-                if(mesh==foot || foot.IsAncestorOf(mesh))foreach(var vertex in vertices)minimum=Mathf.Min(minimum,(mesh.GlobalTransform*vertex).Y);
+            float minimum=LowestSole(foot);
             if(minimum<float.MaxValue)foot.Position+=parent.GlobalBasis.Inverse()*(Vector3.Up*Mathf.Clamp(((Vector3)hit["position"]).Y+.003f-minimum,-.035f,.035f));
         }
     }

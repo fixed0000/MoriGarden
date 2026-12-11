@@ -6,14 +6,14 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    // Applies pending Chao Editor edits to the live garden roster every .45 s when nothing protected is running.
+    // Applies pending Chao Editor edits to the live garden roster at sub-second intervals when nothing protected is running.
     private bool duplicateWarned;
     // A second game on the same profile would overwrite the first one's saves.
     private bool DuplicateGame=>editor?.Duplicate==true;
     private void PollChaoEditor(float dt)
     {
         editorClock+=dt;
-        if (editor!=null && editorClock>=.45f)
+        if (editor!=null && editorClock>=.85f)
         {
             editorClock=0;
             try
@@ -32,7 +32,7 @@ public partial class GardenGame
                             bool changedArt=entry.Chao?.Form!=edited.Form || entry.Chao?.LifeStage!=edited.LifeStage;
                             entry.Chao=edited;
                             if (changedArt)
-                                world.GetChildren().OfType<GardenEgg>().FirstOrDefault(egg=>egg.Data==entry)?.RefreshArt();
+                                GardenResidents.FirstOrDefault(egg=>egg.Data==entry)?.RefreshArt();
                             if (machineResident?.Data==entry) machinePet=edited;
                         }
                     }

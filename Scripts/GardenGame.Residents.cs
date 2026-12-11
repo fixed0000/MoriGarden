@@ -34,7 +34,7 @@ public partial class GardenGame
         }
         if (!ateMori && zone==GardenZone.Garden && !carrying && heldShell==null && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null)
         {
-            var resident=mealResident ?? world.GetChildren().OfType<GardenEgg>().Where(egg=>egg.CanPet &&
+            var resident=mealResident ?? GardenResidents.Where(egg=>egg.CanPet &&
                 !(GardenSocialUses(egg)) && egg.Position.DistanceTo(player.Position)<1.65f)
                 .OrderBy(egg=>egg.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
             if (resident!=null && (!CanPetMori() || resident==mealResident || resident.Position.DistanceSquaredTo(player.Position)<friend.Position.DistanceSquaredTo(player.Position)))
@@ -55,7 +55,7 @@ public partial class GardenGame
     }
 
     private TrainingAnimal? NearbyAnimal() => zone == GardenZone.Garden
-        ? world.GetChildren().OfType<TrainingAnimal>().Where(animal =>
+        ? GardenAnimals.Where(animal =>
             animal.Available && FlatDistance(player.Position,animal.Position)<1.65f)
             .OrderBy(animal=>player.Position.DistanceSquaredTo(animal.Position)).FirstOrDefault()
         : null;
@@ -71,7 +71,7 @@ public partial class GardenGame
     }
 
     private GardenEgg? NearbyEgg() => zone!=GardenZone.Garden ? null :
-        world.GetChildren().OfType<GardenEgg>().Where(egg=>egg!=machineResident && !egg.InFlight && !courtship.IsPaired(egg) &&
+        GardenResidents.Where(egg=>egg!=machineResident && !egg.InFlight && !courtship.IsPaired(egg) &&
             player.Position.DistanceTo(egg.Position)<1.25f).OrderBy(egg=>player.Position.DistanceSquaredTo(egg.Position)).FirstOrDefault();
 
     private static Vector3 MachineRest => ZoneArt.ChaoMachine+Vector3.Up*.22f;
@@ -169,7 +169,7 @@ public partial class GardenGame
     {
         recentCardTime=Math.Max(0,recentCardTime-dt);
         if (zone!=GardenZone.Garden) return;
-        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+        foreach (var egg in GardenResidents)
         {
             if (egg==machineResident) continue;
             if ((GardenSocialUses(egg)))
@@ -182,8 +182,7 @@ public partial class GardenGame
                 continue;
             }
             bool wasHatched=egg.Data.Hatched;
-            if (!egg.Advance(dt,FruitSlots(),world.GetNodeOrNull<ToyCar>("ToyCar"),FruitCarrier,
-                world.GetNodeOrNull<ToyCar>("Rattle"),world.GetNodeOrNull<ToyCar>("Flute"),CanInGarden,world.GetChildren().OfType<ToyCar>())) continue;
+            if (!egg.Advance(dt,FruitSlots(),fruitCarrier:FruitCarrier,wateringCan:CanInGarden,extraToys:GardenToys)) continue;
             if (!wasHatched && egg.Data.Hatched)
             {
                 recentHatch=egg;
@@ -198,7 +197,7 @@ public partial class GardenGame
     {
         var result=new List<ChaoIntroductions.Candidate>();
         if (friend.Visible && !carrying && !moriInFlight && !sleeping) result.Add(new("main",friend,friendArt,pet));
-        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+        foreach (var egg in GardenResidents)
             if (egg!=heldEgg && egg.Data.Hatched && egg.Chao is {} state)
                 result.Add(new(egg.Data.Id,egg,egg.Art,state));
         return result;
@@ -224,7 +223,7 @@ public partial class GardenGame
             (offeredResident!=null || (offerTime<=0 && thinkTime<=0 && eatTime<=0));
         if (mainFree && CanSocializeHere(friend))
             candidates.Add(new("main",friend,friendArt,pet));
-        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+        foreach (var egg in GardenResidents)
             if ((includeCasual || !casualSocial.Uses(egg) && !companionWalk.Uses(egg) && !sharedRest.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && egg!=machineResident && egg!=offeredResident && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
                 candidates.Add(new(egg.Data.Id,egg,egg.Art,egg.Chao!));
         return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
@@ -232,7 +231,7 @@ public partial class GardenGame
 
     private bool CanSocializeHere(CharacterBody3D actor) =>
         !courtship.IsBlooming(actor) && !courtship.IsPaired(actor) && CanInGarden?.IsUsing(actor)!=true &&
-        !world.GetChildren().OfType<ToyCar>().Any(toy=>toy.PlayedBy(actor)) &&
+        !GardenToys.Any(toy=>toy.PlayedBy(actor)) &&
         actor.MoveAndCollide(Vector3.Down*.14f,testOnly:true) is { } floor && floor.GetNormal().Y>.65f;
 
     private void PairChao(CharacterBody3D a,CharacterBody3D b)

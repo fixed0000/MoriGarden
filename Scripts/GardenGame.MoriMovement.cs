@@ -25,7 +25,7 @@ public partial class GardenGame
         Vector3 fromPond = point - pond;
         if (!allowWater && fromPond.Length() < GardenArt.PondRadius+.3f)
             point = pond + (fromPond.LengthSquared() < .001f ? Vector3.Right : fromPond.Normalized()) * (GardenArt.PondRadius+.3f);
-        foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
+        foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
             point=AvoidCircle(point,tree.Position,.90f*tree.Scale.X);
         if (!allowFeeder) point = AvoidCircle(point, kitchen, 1.35f);
         return point;
@@ -126,7 +126,7 @@ public partial class GardenGame
             return;
         }
         if (!pet.CanAct || moriDistress.HoldPose(friendArt,pet,dt)) return;
-        if (world.GetChildren().OfType<ToyCar>().Any(toy=>toy.PlayPose(friend,friendArt))) return;
+        if (GardenToys.Any(toy=>toy.PlayPose(friend,friendArt))) return;
         if (!chaoMotion.IsSwimmingAt(friend.Position) && chaoMotion.Recover(friendArt,dt)) return;
         if (sleeping)
         {
@@ -168,7 +168,7 @@ public partial class GardenGame
             !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
             !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip;
         if (zone==GardenZone.Garden && cliff==null && moriInterests.Step(friend,friendArt,pet,chaoMotion,dt,false,
-            FruitSlots(),world.GetChildren().OfType<ToyCar>(),out bool fed))
+            FruitSlots(),GardenToys,out bool fed))
         {
             if (fed) Save();
             return;

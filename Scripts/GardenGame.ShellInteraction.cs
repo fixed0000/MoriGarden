@@ -14,14 +14,14 @@ public partial class GardenGame
     private Transform3D shellDressFrom;
     private Random shellRandom=new();
     private readonly Dictionary<CharacterBody3D,Vector3> shellContacts=new();
-    private IEnumerable<EggShellBody> ShellBodies=>world.GetChildren().OfType<GardenEggShell>().SelectMany(p=>p.GetChildren().OfType<EggShellBody>());
+    private IEnumerable<EggShellBody> ShellBodies=>CurrentGardenNodes.Shells;
     private EggShellBody? NearbyShell()=>ShellBodies.Where(s=>s.Available && s.GlobalPosition.DistanceTo(player.Position)<1.6f)
         .OrderBy(s=>s.GlobalPosition.DistanceSquaredTo(player.Position)).FirstOrDefault();
     private GardenEggShellState? WornShell(string id,bool top)=>pet.GardenEggShells.FirstOrDefault(p=>p.Half(top).OwnerId==id);
     private void CaptureEggShells()
     {
         if(world==null)return;
-        foreach(var pair in world.GetChildren().OfType<GardenEggShell>())
+        foreach(var pair in GardenShellPairs)
         {
             var data=pet.GardenEggShells.FirstOrDefault(p=>p.Id==pair.Data.Id);if(data==null)continue;
             pair.Data=data;
@@ -34,7 +34,8 @@ public partial class GardenGame
         foreach(var shell in ShellBodies)shell.Pause(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         void Bind(string id,PetState state,Node3D art,CharacterBody3D actor,bool held)
         {
-            foreach(bool top in new[]{false,true})ChaoShellAttachment.Sync(art,top,state.CanAct ? WornShell(id,top) : null);
+            ChaoShellAttachment.Sync(art,false,state.CanAct ? WornShell(id,false) : null);
+            ChaoShellAttachment.Sync(art,true,state.CanAct ? WornShell(id,true) : null);
             // Chao deliberately use collision layer 0 for their existing navigation.
             // This shell-only contact surface leaves that navigation and player contacts intact.
             var contact=actor.GetNodeOrNull<AnimatableBody3D>("ShellContact");
@@ -43,15 +44,16 @@ public partial class GardenGame
                 contact=new AnimatableBody3D{Name="ShellContact",Position=new(0,.225f,0),SyncToPhysics=false,CollisionMask=EggShellBody.ShellLayer};
                 actor.AddChild(contact);contact.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D{Radius=.14f,Height=.41f}});
             }
-            contact.CollisionLayer=!held && actor.Visible && state.CanAct ? EggShellBody.ChaoContactLayer : 0;
+            uint layer=!held && actor.Visible && state.CanAct ? EggShellBody.ChaoContactLayer : 0;
+            if(contact.CollisionLayer!=layer)contact.CollisionLayer=layer;
         }
         if(friendArt!=null)Bind("main",pet,friendArt,friend,carrying || moriInFlight);
-        foreach(var egg in world.GetChildren().OfType<GardenEgg>())if(egg.Chao is {} chao)Bind(egg.Data.Id,chao,egg.Art,egg,egg.IsCarried || egg.InFlight);
+        foreach(var egg in GardenResidents)if(egg.Chao is {} chao)Bind(egg.Data.Id,chao,egg.Art,egg,egg.IsCarried || egg.InFlight);
         if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)Bind(member.Pet.Id,member.Pet.State,member.Art,member.Body,false);
     }
     private void PushEggShells(float dt)
     {
-        var actors=world.GetChildren().OfType<GardenEgg>().Where(e=>!e.IsCarried).Cast<CharacterBody3D>().ToList();
+        var actors=GardenResidents.Where(e=>!e.IsCarried).Cast<CharacterBody3D>().ToList();
         actors.Add(player);if(friend.Visible && !carrying)actors.Add(friend);
         foreach(var actor in actors)
         {
@@ -103,7 +105,7 @@ public partial class GardenGame
         var options=new List<(string,CharacterBody3D,Node3D)>();
         if(friend.Visible && pet.CanAct && !sleeping && !moriIslandNap.IsNapping && !moriInFlight && !moriRising.Active && !moriDistress.Busy && !UsingItem(friend) && !GardenSocialUses(friend))
             options.Add(("main",friend,friendArt));
-        foreach(var egg in world.GetChildren().OfType<GardenEgg>())if(egg.Chao?.CanAct==true && egg.CanReceive && !egg.IsCarried && !UsingItem(egg) && !GardenSocialUses(egg))options.Add((egg.Data.Id,egg,egg.Art));
+        foreach(var egg in GardenResidents)if(egg.Chao?.CanAct==true && egg.CanReceive && !egg.IsCarried && !UsingItem(egg) && !GardenSocialUses(egg))options.Add((egg.Data.Id,egg,egg.Art));
         return options.Where(c=>c.Item2.Position.DistanceTo(player.Position)<1.5f && (WornShell(c.Item1,true)!=null || WornShell(c.Item1,false)!=null))
             .OrderBy(c=>c.Item2.Position.DistanceSquaredTo(player.Position)).Select(c=>((string,CharacterBody3D,Node3D)?)c).FirstOrDefault();
     }

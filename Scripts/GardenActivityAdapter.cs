@@ -39,7 +39,8 @@ internal sealed class GardenActivityAdapter
     private bool started,extra,asleep,social,socialBall;
     private double nextScan;
     private ActivityAvailability[] available=Array.Empty<ActivityAvailability>();
-    private NeedUrgency[] lastLevels=Array.Empty<NeedUrgency>();
+    private int lastLevels=-1;
+    private double nextScoreRefresh;
     internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,ChaoInterests interests,ChaoRest rest,ChaoLeisure leisure,ChaoMotion motion,string id)
     {
         stableId=id;phaseOffset=GardenRhythmContext.OffsetFor(id);this.actor=actor;this.art=art;this.interests=interests;this.rest=rest;this.leisure=leisure;this.motion=motion;
@@ -78,10 +79,12 @@ internal sealed class GardenActivityAdapter
     internal void Select(bool mayChoose)
     {
         if(!mayChoose || asleep || social)return;
-        var levels=pet.Needs.Evaluate().Priorities.Select(n=>n.Level).ToArray();
-        if(Coordinator.Now>=nextScan || available.Length==0 || Coordinator.SelectedActivity==null || !levels.SequenceEqual(lastLevels))
-        {available=Probe();lastLevels=levels;nextScan=Coordinator.Now+1;}
-        if(Coordinator.ShouldInterrupt(pet,available,Rhythm))
+        int levels=pet.Needs.UrgencySignature(out bool urgent);
+        if(Coordinator.Now>=nextScan || available.Length==0 || Coordinator.SelectedActivity==null || levels!=lastLevels)
+        {available=Probe();lastLevels=levels;nextScan=Coordinator.Now+1+phaseOffset/80;}
+        bool refreshScore=Coordinator.Now>=nextScoreRefresh || urgent;
+        if(refreshScore) nextScoreRefresh=Coordinator.Now+.25;
+        if(refreshScore && Coordinator.ShouldInterrupt(pet,available,Rhythm))
         {
             interests.Cancel(actor,art());leisure.Cancel(art());context.Claims.Release(actor);
             Coordinator.Interrupt("Urgent physiological need");started=socialBall=false;
@@ -169,5 +172,5 @@ internal sealed class GardenActivityAdapter
     }
     internal void ReserveSocial()
     {interests.Cancel(actor,art());leisure.Cancel(art());context?.Claims.Release(actor);Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
-    internal void Reset(){if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}context?.Claims.Release(actor);Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=0;}
+    internal void Reset(){if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}context?.Claims.Release(actor);Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
 }

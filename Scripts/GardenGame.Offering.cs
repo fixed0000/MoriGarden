@@ -45,7 +45,7 @@ public partial class GardenGame
         if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null || heldShell!=null) &&
             !racing && !carrying && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
         {
-            GardenEgg? candidate=zone==GardenZone.Garden ? world.GetChildren().OfType<GardenEgg>()
+            GardenEgg? candidate=zone==GardenZone.Garden ? GardenResidents
                 .Where(egg=>egg.Chao is { CanAct:true } && egg.CanReceive && !introductions.Uses(egg) &&
                     Faces(egg.Position,1.25f))
                 .OrderBy(egg=>player.Position.DistanceSquaredTo(egg.Position)).FirstOrDefault() : null;
@@ -79,7 +79,7 @@ public partial class GardenGame
                 rejectToy=heldToy!=null && (candidate?.Chao ?? pet).Fun>=99.9f;
                 CharacterBody3D receiver=candidate!=null ? candidate : friend;
                 chaoGreeting.Begin(candidate?.Art ?? friendArt); preparingGift=true; offerLean=0;
-                foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(receiver);
+                foreach(var item in GardenToys) item.CancelPlay(receiver);
                 casualSocial.Cancel(receiver); companionWalk.Cancel(receiver); sharedRest.Cancel(receiver); ballGame.Cancel(receiver); musicGroup.Cancel(receiver); CanInGarden?.Cancel(receiver);
 
                 if (candidate!=null) candidate.ReserveForOffer();
@@ -252,14 +252,14 @@ public partial class GardenGame
     }
 
     private bool UsingItem(CharacterBody3D actor) =>
-        world.GetChildren().OfType<ToyCar>().Any(toy=>toy.PlayedBy(actor)) ||
+        GardenToys.Any(toy=>toy.PlayedBy(actor)) ||
         CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) ||
         (actor==friend ? moriInterests.HasMeal : actor is GardenEgg egg && egg.HasMeal);
 
     private static Vector3 RejectImpulse(CharacterBody3D chao) =>
         -chao.GlobalBasis.Z.Normalized()*2.8f+Vector3.Up*2.4f;
 
-    private ToyCar? NearbyToy() => world.GetChildren().OfType<ToyCar>()
+    private ToyCar? NearbyToy() => GardenToys
         .Where(toy=>toy.CanPickUp && toy.Position.DistanceTo(player.Position)<1.55f)
         .OrderBy(toy=>toy.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
 
@@ -271,7 +271,7 @@ public partial class GardenGame
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
         heldAnimal==null && heldShell==null && heldEgg==null && heldToy==null && !carrying && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
         ((!chaoMotion.IsSwimmingAt(friend.Position) && !sleeping && !moriInFlight && pet.CanAct && MoriNearby(2.1f)) ||
-            (zone==GardenZone.Garden && world.GetChildren().OfType<GardenEgg>().Any(egg=>
+            (zone==GardenZone.Garden && GardenResidents.Any(egg=>
                 egg.CanReceive && egg.Chao is { CanAct:true } &&
                 player.Position.DistanceTo(egg.Position)<2.1f)));
 

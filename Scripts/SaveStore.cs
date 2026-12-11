@@ -79,7 +79,18 @@ public static class SaveStore
 
     public static void Save(string path, PetState pet)
     {
+        WriteSnapshot(path,CaptureSnapshot(pet));
+    }
+
+    // Capture on the simulation thread. The immutable string is safe to hand to a disk worker.
+    internal static string CaptureSnapshot(PetState pet)
+    {
         SaveIntegrity.Validate(pet);
+        return JsonSerializer.Serialize(pet, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    internal static void WriteSnapshot(string path,string snapshot)
+    {
         // Never overwrite a file that we cannot fully read, even if another
         // caller tries to save a fresh or partially recovered garden over it.
         if(File.Exists(path))
@@ -97,7 +108,7 @@ public static class SaveStore
         else if(File.Exists(path+".tmp") || File.Exists(path+".damaged"))
             throw new SaveLoadException("Unresolved save data exists. Keep it and recover to a separate folder first.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(pet, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(path + ".tmp", snapshot);
         if (File.Exists(path))
         {
             // Не заменяем хорошую резервную копию повреждённым файлом.

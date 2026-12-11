@@ -24,7 +24,11 @@ public partial class ImportedChao : Node3D
     {
         float bottom=float.MaxValue;
         foreach(var (mesh,vertices) in soleVertices)
-            if(limb==null || mesh==limb || limb.IsAncestorOf(mesh))foreach(var vertex in vertices) bottom=Mathf.Min(bottom,(mesh.GlobalTransform*vertex).Y);
+            if(limb==null || mesh==limb || limb.IsAncestorOf(mesh))
+            {
+                var transform=mesh.GlobalTransform;
+                foreach(var vertex in vertices) bottom=Mathf.Min(bottom,(transform*vertex).Y);
+            }
         return bottom;
     }
     private readonly System.Collections.Generic.Dictionary<MeshInstance3D,Vector3[]> soleVertices=new();
@@ -128,8 +132,7 @@ public partial class ImportedChao : Node3D
             if (hit.Count>0 && ((Vector3)hit["normal"]).Y>.70f)
             {
                 float bottom=float.MaxValue;
-                foreach(var (mesh,vertices) in soleVertices)
-                    foreach(var vertex in vertices) bottom=Mathf.Min(bottom,(mesh.GlobalTransform*vertex).Y);
+                bottom=LowestSole();
                 if (bottom<float.MaxValue)
                     GlobalPosition+=Vector3.Up*Mathf.Clamp(((Vector3)hit["position"]).Y+.003f-bottom,-.12f,.12f);
                 ConformStanceFeet();

@@ -50,7 +50,7 @@ public partial class GardenGame
     {
         CaptureEggShells();
         if (zone!=GardenZone.Garden || world==null) return;
-        foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
+        foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
         {
             tree.CaptureState();
             var saved=pet.GardenTrees?.FirstOrDefault(entry=>entry.X==tree.Position.X && entry.Z==tree.Position.Z);
@@ -107,7 +107,7 @@ public partial class GardenGame
         string kind=FruitKinds.Growable[bagSeeds.Selected];
         if (pet.SeedCount(kind)<=0) { Notify("Buy this seed in the Garden Shop."); return; }
         EnsureGardenTrees();
-        var nearby=world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder &&
+        var nearby=GardenTrees.Where(tree=>!tree.IsFeeder &&
             FlatDistance(tree.Position,player.Position)<2.4f).OrderBy(tree=>tree.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
         if (nearby?.HasActiveFruit==true)
         { Notify("Wait until this tree's fruit is no longer being used."); return; }
@@ -122,7 +122,7 @@ public partial class GardenGame
             { Notify("Find a clear, level patch of grass."); return; }
             at=(Vector3)ground["position"];
             if (GardenArt.IsPondWater(at) || Mathf.Abs(at.Y)>.12f ||
-                world.GetChildren().OfType<FruitTree>().Any(tree=>!tree.IsFeeder && FlatDistance(tree.Position,at)<3) ||
+                GardenTrees.Any(tree=>!tree.IsFeeder && FlatDistance(tree.Position,at)<3) ||
                 FlatDistance(at,kitchen)<2 || FlatDistance(at,bed)<2.7f)
             { Notify("Plant on clear grass away from water and other objects."); return; }
             at.Y=0;
@@ -205,7 +205,7 @@ public partial class GardenGame
     private void UpdateTrainingAnimals(float dt)
     {
         if (zone != GardenZone.Garden) return;
-        foreach (var animal in world.GetChildren().OfType<TrainingAnimal>())
+        foreach (var animal in GardenAnimals)
             animal.UpdateAnimal(dt,time,animal == heldAnimal);
         if (heldAnimal != null && offerTime<=0 && thinkTime<=0)
         {

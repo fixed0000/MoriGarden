@@ -158,7 +158,7 @@ public partial class GardenGame
         bool MoriSwimming=zone==GardenZone.Garden && GardenArt.IsPondWater(friend.Position) && pet.CanAct;
         if (friend.Visible && !carrying && !moriInFlight && !loweringMori)
             Push(friend,MoriSwimming ? .25f : .16f,.40f,MoriSwimming ? friend.Basis.Z*.17f : Vector3.Zero);
-        foreach (var egg in world.GetChildren().OfType<GardenEgg>())
+        foreach (var egg in GardenResidents)
             if (egg!=heldEgg && egg!=machineResident && !egg.InFlight && !egg.IsCarried)
             {
                 bool swimming=egg.Data.Hatched && GardenArt.IsPondWater(egg.Position);
@@ -170,9 +170,9 @@ public partial class GardenGame
             GardenContact.Resolve(player,previous,fruit.FruitPosition,.15f,.27f,travel=>{ pushResistance=.08f; fruit.PushAside(travel); });
             GardenContact.SeparatePlayer(player,fruit.FruitPosition,.15f,.27f);
         }
-        foreach (var toy in world.GetChildren().OfType<ToyCar>())
+        foreach (var toy in GardenToys)
             if (toy!=heldToy && toy.CanPickUp && (toy.PlayActor==null || toy.IsGroundToy)) Push(toy,toy.IsBeachBall ? .115f : .15f,.23f);
-        foreach (var animal in world.GetChildren().OfType<TrainingAnimal>())
+        foreach (var animal in GardenAnimals)
             if (animal!=heldAnimal && animal.Available) PushAnimal(animal);
         void PushAnimal(TrainingAnimal animal)
         {

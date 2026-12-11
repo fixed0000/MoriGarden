@@ -59,7 +59,7 @@ public partial class GardenGame
             else
             {
                 if(friend.Visible)Add("main",friendArt);
-                foreach(var egg in world.GetChildren().OfType<GardenEgg>())if(egg.Chao!=null)Add(egg.Data.Id,egg.Art);
+                foreach(var egg in GardenResidents)if(egg.Chao!=null)Add(egg.Data.Id,egg.Art);
             }
             return result;
         }
@@ -70,7 +70,7 @@ public partial class GardenGame
         else
         {
             if(friendArt!=null)ImportedChao.PauseIdleGestures(friendArt,value);
-            if(world!=null)foreach(var egg in world.GetChildren().OfType<GardenEgg>())ImportedChao.PauseIdleGestures(egg.Art,value);
+            if(world!=null)foreach(var egg in GardenResidents)ImportedChao.PauseIdleGestures(egg.Art,value);
         }
     }
     private void AdvanceChaoMemories(float dt)
@@ -95,7 +95,7 @@ public partial class GardenGame
         else
         {
             if(friend.Visible)Bind(pet,friendArt,friend,carrying,"main");
-            foreach(var egg in world.GetChildren().OfType<GardenEgg>())if(egg.Chao is {} state)Bind(state,egg.Art,egg,egg.IsCarried,egg.Data.Id);
+            foreach(var egg in GardenResidents)if(egg.Chao is {} state)Bind(state,egg.Art,egg,egg.IsCarried,egg.Data.Id);
         }
         foreach(var node in quietRest.Keys.Where(n=>!GodotObject.IsInstanceValid(n) || !n.IsInsideTree()).ToArray())quietRest.Remove(node);
     }

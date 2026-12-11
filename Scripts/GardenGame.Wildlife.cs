@@ -17,7 +17,7 @@ public partial class GardenGame
         wildlife.SaveData=pet;wildlife.SaveRequested=Save;wildlife.Message=text=>Notify(text,6);
         wildlife.Step(dt,player,camera,expeditionTeam);
     }
-    private int AvailableAnimal(string id)=>Math.Max(0,pet.Wildlife.Count(id)-world.GetChildren().OfType<TrainingAnimal>().Count(a=>a.InventorySpecies==id && !a.IsQueuedForDeletion()));
+    private int AvailableAnimal(string id)=>Math.Max(0,pet.Wildlife.Count(id)-GardenAnimals.Count(a=>a.InventorySpecies==id && !a.IsQueuedForDeletion()));
     private void BuildAnimalBag()
     {
         Panel(bagPanel,new(885,525,370,155),new("f9f3e5"));

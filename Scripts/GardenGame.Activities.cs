@@ -32,7 +32,7 @@ public partial class GardenGame
                 ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic()}
             };
-            foreach(var egg in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null))
+            foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic()};
             return rows;
@@ -49,9 +49,9 @@ public partial class GardenGame
     private void RebindGardenExecutors(string id,PetState updated)
     {
         if(!GardenActivitiesEnabled)return;
-        CharacterBody3D? actor=id=="main" ? friend : world.GetChildren().OfType<GardenEgg>().FirstOrDefault(e=>e.Data.Id==id);
+        CharacterBody3D? actor=id=="main" ? friend : GardenResidents.FirstOrDefault(e=>e.Data.Id==id);
         if(actor==null)return;Node3D art=actor is GardenEgg egg ? egg.Art : friendArt;
-        foreach(var toy in world.GetChildren().OfType<ToyCar>())toy.RebindPlayer(actor,updated,art);
+        foreach(var toy in GardenToys)toy.RebindPlayer(actor,updated,art);
         ballGame.RebindPlayer(actor,updated,art);musicGroup.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
@@ -59,7 +59,7 @@ public partial class GardenGame
     }
     private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main");
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
-    internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),world.GetChildren().OfType<ToyCar>(),activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
+    internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),GardenToys,activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;
     private System.Collections.Generic.IReadOnlyList<ChaoIntroductions.Candidate> BallInviteCandidates()=>
         SocialCandidates(true,false).Where(c=>
@@ -77,7 +77,7 @@ public partial class GardenGame
         count+=peers.Count(c=>InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true));
         count+=peers.Count(c=>InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
         count+=peers.Count(c=>InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
-        var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
+        var props=GardenToys.Where(t=>activityClaims.Free(t,actor)).ToArray();
         count+=musicGroup.JoinTargetCount(pet,self,BallParticipants(),props);
         if(props.Any(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)))
             count+=peers.Count(c=>c.Pet.Fun<100 && c.Actor.Position.DistanceTo(actor.Position)<5 &&
@@ -97,7 +97,7 @@ public partial class GardenGame
             if(SocialLeaseable(peer) && introductions.TryStart(pet,self,peer))
             {PauseForSocial(self);PauseForSocial(peer);firstIntroductionStarts++;return true;}
         }
-        var props=world.GetChildren().OfType<ToyCar>().Where(t=>activityClaims.Free(t,actor)).ToArray();
+        var props=GardenToys.Where(t=>activityClaims.Free(t,actor)).ToArray();
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
         if(socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
         if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){PauseForSocial(self);musicJoinStarts++;return true;}

@@ -297,18 +297,22 @@ public partial class GardenGame : Node3D
         BuildNeedsDebug();
         GetTree().AutoAcceptQuit = false;
         Notify(pet.IsEgg ? "Pick up the egg with E. Hold X to rock it, then set it down." : "Welcome back to the garden.", 7);
+        StartGardenPerformance();
         if (loadWarning.Length > 0) Notify(loadWarning, 12);
         UpdateUi();
     }
 
     public override void _Process(double delta)
     {
-        SyncEggShells();
+        SampleGardenPerformance();
+        UpdateFpsCounter(delta);
         UpdateNeedsDebug((float)delta);
         if (RunCheckModeFrame(delta)) return;
         float dt = Math.Min((float)delta, .1f);
         if (!AdvanceSmokeFrame()) return;
+        var profileStart=PerformanceTimestamp();
         PollChaoEditor(dt);
+        MeasureGardenPhase("editor",profileStart);
         teamUi.Update(expeditionTeam,!paused && transition<0);
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
@@ -336,27 +340,40 @@ public partial class GardenGame : Node3D
         if (racing) UpdateRace(dt);
         if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove))
             AdvanceMoriLife(dt);
-        if (saveTimer >= 20) Save();
+        CheckAutosaveResult();
+        if (saveTimer >= 20)
+        {
+            profileStart=PerformanceTimestamp();
+            Autosave();
+            MeasureGardenPhase("save",profileStart);
+        }
+        profileStart=PerformanceTimestamp();
         UpdateUi();
+        MeasureGardenPhase("hud",profileStart);
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        long profileStart;
         PauseIdleGesturePresentations(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         if(OS.GetCmdlineUserArgs().Contains("--personality-review")){ReviewPersonalityPhysics((float)delta);return;}
         if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
         if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen) MovePlayer((float)delta);
-        foreach (var toy in world.GetChildren().OfType<ToyCar>()) toy.Advance((float)delta);
-        if (zone==GardenZone.Garden)
-            musicGroup.Advance((float)delta,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
-        if (zone==GardenZone.Garden)
-            ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial,socialReactions.Policy);
+        foreach (var toy in GardenToys) toy.Advance((float)delta);
+        if (zone==GardenZone.Garden && musicGroup.Active)
+            musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
+        if (zone==GardenZone.Garden && (ballGame.Active || GardenToys.Any(t=>t.IsBeachBall && t.PlayActor!=null)))
+            ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
         CanInGarden?.Advance((float)delta);
         UpdatePetSession((float)delta);
         UpdatePickupPose((float)delta);
+        profileStart=PerformanceTimestamp();
         UpdateEggs((float)delta);
+        MeasureGardenPhase("residents",profileStart);
         UpdateOffering((float)delta);
+        profileStart=PerformanceTimestamp();
         MoveFriend((float)delta);
+        MeasureGardenPhase("mori",profileStart);
         expeditionTeam?.Step((float)delta,player.Position,camera);
         expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
@@ -371,10 +388,12 @@ public partial class GardenGame : Node3D
             courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao,LayInheritedEgg);
         }
         UpdateMachineLoad((float)delta);
-        foreach (var tree in world.GetChildren().OfType<FruitTree>())
+        foreach (var tree in GardenTrees)
             foreach(var slot in tree.Slots) slot.UpdateFruit((float)delta);
         PushEggShells((float)delta);SyncEggShells();
+        profileStart=PerformanceTimestamp();
         ResolveChaoContacts();
+        MeasureGardenPhase("contacts",profileStart);
         AdvanceChaoMemories((float)delta);
     }
 
@@ -382,7 +401,7 @@ public partial class GardenGame : Node3D
     {
         var bodies=new List<ChaoContacts.Member>();
         if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,carrying));
-        foreach(var egg in world.GetChildren().OfType<GardenEgg>())
+        foreach(var egg in GardenResidents)
             if (egg.Chao?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
         ChaoContacts.Resolve(bodies);
     }

@@ -17,7 +17,7 @@ public partial class GardenGame
 
     private bool MoriMealNearby => moriInterests.HasMeal && CanReachMeal(friend.Position);
 
-    private GardenEgg? ResidentMeal() => world.GetChildren().OfType<GardenEgg>()
+    private GardenEgg? ResidentMeal() => GardenResidents
         .FirstOrDefault(egg=>egg.HasMeal && CanReachMeal(egg.Position));
 
     private bool CanTakeMeal() =>
@@ -218,12 +218,12 @@ public partial class GardenGame
     }
 
     private System.Collections.Generic.IEnumerable<FruitTree> FruitSlots() =>
-        world.GetChildren().OfType<FruitTree>().SelectMany(tree=>tree.Slots)
+        GardenTrees.SelectMany(tree=>tree.Slots)
             .Where(slot=>!slot.IsQueuedForDeletion());
 
     private FruitTree? NearbyTree()
     {
-        var trees=world.GetChildren().OfType<FruitTree>().Where(tree => !tree.IsQueuedForDeletion());
+        var trees=GardenTrees.Where(tree => !tree.IsQueuedForDeletion());
         return FruitSlots().Where(tree => tree.HasFruitOnGround && player.Position.DistanceTo(tree.FruitPosition)<2.05f)
             .OrderBy(tree => player.Position.DistanceSquaredTo(tree.FruitPosition)).FirstOrDefault()
             ?? trees.FirstOrDefault(tree => tree.CanShake &&

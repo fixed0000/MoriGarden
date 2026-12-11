@@ -12,10 +12,11 @@ public partial class GardenGame
         var layer = new CanvasLayer(); AddChild(layer);
         var ui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; layer.AddChild(ui);
         ui.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);gardenHudRoot=ui;
+        BuildFpsCounter(layer);
         Panel(ui, new(24, 20, 340, 76), new("f9f3e5"));
         Text(ui, "Mori · Garden Adventure", 23, new(40, 29, 320, 32), GardenArt.Ink);
         zoneLabel = Text(ui, "", 13, new(40, 65, 320, 25), new("50685c"));
-        cameraHint=Text(ui, "Right mouse drag / IJKL: Camera   ·   C: Recenter", 14, new(800, 28, 465, 28), GardenArt.Ink);
+        cameraHint=Text(ui, "Right mouse drag / IJKL: Camera   ·   C: Recenter", 14, new(800, 39, 465, 28), GardenArt.Ink);
         details = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }; ui.AddChild(details);
         Panel(details, new(24,112,254,465),new("f9f3e5"));
         formLabel=Text(details,"Mori",23,new(43,130,210,34),GardenArt.Ink);
@@ -243,14 +244,14 @@ public partial class GardenGame
         var at=player.Position;
         var trees=new Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]>(fruitGrowth);
         if (zone==GardenZone.Garden)
-            foreach (var tree in world.GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder))
+            foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 trees[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         var treeSaves=trees.Select(entry=>new GardenFruitSave(entry.Key.X,entry.Key.Z,entry.Value.Select(slot=>
             new GardenFruitSlotSave(slot.Growth,slot.Bites,slot.GroundPosition?.X,slot.GroundPosition?.Y,slot.GroundPosition?.Z))
             .ToArray())).ToArray();
         snapshot.ManualLocation=new((int)zone,(int)petZone,at.X,at.Y,at.Z,mori.X,mori.Y,mori.Z,treeSaves,
             zone==GardenZone.Expedition ? travel.ExpeditionArea : null);
-        foreach (var actor in world.GetChildren().OfType<GardenEgg>())
+        foreach (var actor in GardenResidents)
         {
             var entry=snapshot.GardenEggs.FirstOrDefault(egg=>egg.Id==actor.Data.Id);
             if (entry==null || actor==heldEgg || actor.InFlight) continue;
@@ -348,21 +349,27 @@ public partial class GardenGame
         details.Visible=!StadiumBlocking && (carrying || showStats || heldEgg?.Chao!=null || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
         controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause";
-        formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
-        stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
+        if (details.Visible)
+        {
+            formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
+            stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
+            favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
+        }
         if (relationshipSubject!=null) RefreshRelationshipDetail();
-        favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
         raceLabel.Text="";
         var gardenTime=TimeSpan.FromSeconds(pet.GardenSeconds);
         zoneLabel.Text = $"{travel.Title(zone)}   ·   Garden {(int)gardenTime.TotalHours:00}:{gardenTime:mm\\:ss}";
         shopPanel.Visible=shopOpen;
-        shopText.Text=$"{ShopItemLabel}\nBalance: {pet.Stars} stars\n\nLeft / Right: Item    Enter: Buy    Esc: Close";
+        if (shopOpen) shopText.Text=$"{ShopItemLabel}\nBalance: {pet.Stars} stars\n\nLeft / Right: Item    Enter: Buy    Esc: Close";
         bagPanel.Visible = showBag;
-        RefreshBagCatalog();
-        RefreshAnimalBag();
-        takeFruitButton.Disabled=!HandsAvailable;
-        plantSeedButton.Disabled=zone!=GardenZone.Garden || !HandsAvailable;
-        bagText.Text = $"Garden fruit   {pet.BagFruit}/12\nHeart Fruit   {pet.BagHeartFruit}/12  (V)\nRace stars   {pet.Stars}";
+        if (showBag)
+        {
+            RefreshBagCatalog();
+            RefreshAnimalBag();
+            takeFruitButton.Disabled=!HandsAvailable;
+            plantSeedButton.Disabled=zone!=GardenZone.Garden || !HandsAvailable;
+            bagText.Text = $"Garden fruit   {pet.BagFruit}/12\nHeart Fruit   {pet.BagHeartFruit}/12  (V)\nRace stars   {pet.Stars}";
+        }
         hint.Text = ContextActions();
         hint.Visible = hintPanel.Visible = !paused && hint.Text.Length>0;
         toast.Visible = messageTime > 0 && !StadiumBlocking; pauseMenu.Visible=paused && !pausedByFocus && slotMode==SlotMode.Closed;
@@ -403,7 +410,7 @@ public partial class GardenGame
         else if (pickup==friend && pet.CanAct) action=$"E: Pick up {pet.Name}";
         if (CanPetMori()) action=AppendAction(action,$"F: Pet {pet.Name}");
         else if (zone==GardenZone.Garden && !carrying && heldEgg==null && heldFruit==null && heldAnimal==null &&
-            world.GetChildren().OfType<GardenEgg>().Any(egg=>egg.CanPet && egg.Position.DistanceTo(player.Position)<1.65f))
+            GardenResidents.Any(egg=>egg.CanPet && egg.Position.DistanceTo(player.Position)<1.65f))
             action=AppendAction(action,"F: Pet Chao");
         if (CanOfferBagFruit(true)) action=AppendAction(action,"V: Take Heart Fruit");
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
