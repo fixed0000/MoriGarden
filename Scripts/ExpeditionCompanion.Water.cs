@@ -177,7 +177,7 @@ internal sealed partial class ExpeditionCompanion
             Option(WaterChoice.Swim,.43f+active+experience*.48f+preference,swimSeconds/16,success,.58f);
             if(trip.Peer!=null)Option(WaterChoice.FollowPeer,.46f+active*.68f+social*.46f,swimSeconds/17,success,.44f);
         }
-        if(route.Landable && !ChaoWalkingPace.Crawls(p.Run))
+        if(!ChaoWalkingPace.Crawls(p.Run))
         {
             var jump=ChaoTraversalProfile.WaterJump(p);
             float width=Flat(route.Near,route.Far);
@@ -188,13 +188,17 @@ internal sealed partial class ExpeditionCompanion
                 var point=new Vector2(at.X,at.Z);
                 return ChaoTraversalProfile.InWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
             }
-            if(range>=Flat(Body.Position,route.Far)-.55f && nav.Safe(route.Far) &&
+            if(route.Landable && range>=Flat(Body.Position,route.Far)-.55f && nav.Safe(route.Far) &&
                 ChaoMotion.TryJumpLanding(Body,jump,heading,dt,out var landing,TouchesWater) &&
                 Flat(landing,route.Far)<.55f && nav.Safe(landing))
                 Option(WaterChoice.Jump,.57f+active,.38f,range*guess/Mathf.Max(.25f,width),.60f);
-            float fly=Mathf.Lerp(1.75f,3.6f,ChaoMotion.FlightSkill(p))*(.85f+ChaoMotion.FlightSkill(p)*1.3f);
-            if(p.FlyAbility>=100 && width<fly*1.4f)
-                Option(WaterChoice.Fly,.59f+active, .32f, fly*guess/width,.46f);
+            if(ChaoTraversalProfile.CanConsiderCrossingFlight(p) && nav.Safe(route.Far) &&
+                ChaoMotion.TryFlightLanding(Body,ChaoTraversalProfile.Flight(p),heading,dt,out var flightLanding,TouchesWater) &&
+                Flat(flightLanding,route.Far)<.55f && nav.Safe(flightLanding))
+            {
+                float reach=Flat(Body.Position,flightLanding);
+                Option(WaterChoice.Fly,.59f+active,.32f,reach*guess/Mathf.Max(.25f,width),.46f);
+            }
         }
         return best;
     }
@@ -298,7 +302,7 @@ internal sealed partial class ExpeditionCompanion
         {
             trip.Launched=true;
             bool fly=trip.Choice==WaterChoice.Fly;
-            if(!motion.LaunchWaterJump(Body,fly ? route.Heading : JumpHeading(route.Far),p,fly))
+            if(!motion.LaunchWaterJump(Body,JumpHeading(route.Far),p,fly))
             {trip.Failed=true;BeginRetreat(trip);return true;}
         }
         if(swim)
@@ -312,7 +316,18 @@ internal sealed partial class ExpeditionCompanion
         }
         trip.LastPlayer=player;
         bool afloat=(returning || trip.Choice!=WaterChoice.Wade) && ChaoTraversalProfile.InWater(depth,Body.Position.Y,surface);
+        bool flying=motion.Flying;
         bool moving=motion.Step(Body,delta,p,false,afloat,dt,false,out _,expeditionSurface:surface);
+        if(!returning && trip.Choice==WaterChoice.Fly && flying && !motion.Flying)
+        {
+            var at=Body.Position;
+            if(motion.Airborne || Flat(at,route.Far)>=.64f || !nav.Safe(at))
+            {
+                trip.Failed=true;
+                BeginRetreat(trip);
+                return true;
+            }
+        }
         phase+=motion.GroundSpeed*dt*9;
         ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.Flying);
         if(trip.Time>.8f)Orb?.SetIdea(null,false);

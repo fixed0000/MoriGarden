@@ -42,7 +42,7 @@ internal static class ChaoPerchChoice
     internal static float Chance(PetState s)
     {
         if (!s.CanAct || s.Energy<45 || s.Fullness<25) return 0;
-        float power=Mathf.Clamp(s.PowerAbility/400f,0,1), fly=ChaoMotion.FlightSkill(s);
+        float power=Mathf.Clamp(s.PowerAbility/400f,0,1), fly=ChaoTraversalProfile.FlightSkill(s);
         float chance=.24f+.12f*power+.10f*fly;
         if (s.Personality is {} p)
             chance*=Mathf.Clamp(1+p.Energetic*.004f+p.Curious*.003f+p.Carefree*.002f+p.Skillful*.002f-p.Solitude*.001f,.4f,1.9f);
@@ -56,7 +56,7 @@ internal static class ChaoPerchChoice
     // suit the Chao (fliers like high takeoffs, weak climbers low pillars).
     internal static PerchPlan? Pick(PetState s,Vector3 at,Func<float> random,Node actor,Func<string,bool>? avoid=null,Func<PerchPlan,float>? routeCost=null)
     {
-        float reach=ChaoMotion.ClimbReach(s), fly=ChaoMotion.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
+        float reach=ChaoMotion.ClimbReach(s), fly=ChaoTraversalProfile.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
         // Crawling babies head for perches nearer by.
         float range=ChaoWalkingPace.Crawls(s.Run) ? 22 : Range;
         var options=new List<(PerchPlan Plan,float Weight)>();
@@ -90,7 +90,7 @@ internal static class ChaoPerchChoice
     internal static bool WantsToFly(PetState s,Func<float> random)
     {
         if(s.Energy<40 || s.Fullness<20) return false;
-        float chance=.40f+.30f*ChaoMotion.FlightSkill(s);
+        float chance=.40f+.30f*ChaoTraversalProfile.FlightSkill(s);
         if (s.Personality is {} p) chance+=p.Energetic*.0015f+p.Carefree*.0015f-p.Naive*.001f;
         chance*=Mathf.Lerp(.65f,1.05f,s.Energy/100f)*Mathf.Lerp(.8f,1.05f,s.Joy/100f);
         return random()<Mathf.Clamp(chance,.15f,.85f);
@@ -305,10 +305,9 @@ internal sealed class ChaoPillarVisit
     // The open direction to fly toward: a clear line out from the top and down to the ground,
     // and a landing place (estimated from the Chao's own glide) on open lawn, not on the terrace
     // slabs, in the pond or by another pillar; the garden's middle is preferred.
-    private static Vector3 FreeHeading(CharacterBody3D actor,Vector3 top,PetState pet,Func<float> random)
+    private static Vector3 FreeHeading(CharacterBody3D actor,Vector3 top,PetState pet,float dt,Func<float> random)
     {
-        float skill=ChaoMotion.FlightSkill(pet);
-        float glide=(top.Y+.3f)/Mathf.Lerp(2.7f,1.1f,skill)*Mathf.Lerp(1.9f,4.6f,skill)+.6f;
+        var flight=ChaoTraversalProfile.Flight(pet);
         var space=actor.GetWorld3D().DirectSpaceState;var exclude=new Godot.Collections.Array<Rid>{actor.GetRid()};
         Vector3 best=Vector3.Forward;float bestScore=float.MinValue;
         for (int i=0;i<16;i++)
@@ -324,13 +323,10 @@ internal sealed class ChaoPillarVisit
             }
             var middle=new Vector3(0,0,8)-new Vector3(top.X,0,top.Z);
             float score=clear+1.5f*dir.Dot(middle.Normalized())+random()*.8f;
-            var axis=new Vector3(top.X,0,top.Z);
-            for (float k=.6f;k<=1.4f;k+=.4f)
-            {
-                var land=axis+dir*glide*k;
-                if (SegmentDistance(land,land,TerraceA,TerraceB)<TerraceClearance || GardenArt.IsPondWater(land) ||
-                    GardenLandscape.SouthPillars.Any(p=>p!=top && new Vector3(p.X,0,p.Z).DistanceTo(land)<1.4f)) score-=4;
-            }
+            var launch=new Vector3(top.X,actor.Position.Y,top.Z)+dir*.42f;
+            if (!ChaoMotion.TryFlightLanding(actor,flight,dir,dt,out var land,GardenArt.IsPondWater,launch)) score-=8;
+            else if (SegmentDistance(land,land,TerraceA,TerraceB)<TerraceClearance ||
+                GardenLandscape.SouthPillars.Any(p=>p!=top && new Vector3(p.X,0,p.Z).DistanceTo(new(land.X,0,land.Z))<1.4f)) score-=4;
             if (score>bestScore) { bestScore=score; best=dir; }
         }
         return best;
@@ -425,7 +421,7 @@ internal sealed class ChaoPillarVisit
                 if (elapsed>=look)
                 {
                     fly=ChaoPerchChoice.WantsToFly(pet,random);
-                    heading=fly ? FreeHeading(actor,top,pet,random) : face;
+                    heading=fly ? FreeHeading(actor,top,pet,dt,random) : face;
                     stage=Stage.Turn; elapsed=0;
                 }
                 return true;
@@ -502,7 +498,7 @@ internal sealed class ChaoPillarVisit
         }
     }
 
-    private static float FlightJoy(PetState pet) => Mathf.Lerp(.45f,.9f,ChaoMotion.FlightSkill(pet));
+    private static float FlightJoy(PetState pet) => Mathf.Lerp(.45f,.9f,ChaoTraversalProfile.FlightSkill(pet));
 
     private void Move(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 direction,float dt)
     {

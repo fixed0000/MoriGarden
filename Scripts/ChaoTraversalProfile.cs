@@ -66,7 +66,35 @@ internal static class ChaoTraversalProfile
     internal const float ClimbPhasePerMetre=14;
     internal static float ClimbSpeed(PetState pet) => .19f+pet.PowerAbility*.0023f;
     internal static float MountSeconds(PetState pet) => Math.Clamp(1.05f-.45f*Math.Clamp(pet.PowerAbility/600f,0,1),.6f,1.05f);
+    // Separate action and course gates on the project's legacy Ability scale.
+    internal static bool CanConsiderCrossingFlight(PetState pet) => pet.FlyAbility>=100;
+    internal static bool CanGlideFromGardenEdge(PetState pet) => pet.FlyAbility>=120;
+    internal static bool CompletesRaceFlight(PetState pet) => pet.FlyAbility>=450;
     internal static float FlightSkill(PetState pet) => Math.Clamp(pet.FlyAbility/450f,0,1);
+
+    internal static ChaoFlight Flight(PetState pet)
+    {
+        float skill=FlightSkill(pet);
+        return new(float.Lerp(2.1f,3f,skill),float.Lerp(1.75f,3.6f,skill),
+            float.Lerp(1.9f,4.6f,skill),float.Lerp(2.7f,1.1f,skill),float.Lerp(8f,4f,skill));
+    }
+
+    internal static ChaoJump EdgeFlight(float pace) => new(3.4f,pace);
+    internal static float RaceFlightPace(PetState pet) => .65f+pet.FlyAbility*.0045f;
+    internal static float RaceFlightLanding(PetState pet) => .25f+FlightSkill(pet)*.53f;
+    internal static float RaceFlightHeight(float start,float finish,float progress) =>
+        float.Lerp(start,finish,progress)+MathF.Sin(progress*MathF.PI)*.25f;
+
+    internal static bool RaceFlightIsFailing(PetState pet,float progress,float takeoff,float landing) =>
+        !CompletesRaceFlight(pet) && progress>takeoff+(landing-takeoff)*.65f;
+
+    internal static float RaceShortFlightHeight(float top,float water,float progress,float takeoff,float clear,float landing)
+    {
+        const float lift=.18f;
+        return progress<clear
+            ? top+lift*MathF.Sin((progress-takeoff)/MathF.Max(.001f,clear-takeoff)*MathF.PI*.5f)
+            : float.Lerp(top+lift,water,MathF.Pow((progress-clear)/MathF.Max(.001f,landing-clear),1.5f));
+    }
 }
 
 // The executor uses semi-implicit Euler: gravity, vertical collision, then horizontal collision.
@@ -95,5 +123,36 @@ internal readonly record struct ChaoJump(float Impulse,float Pace)
         // Count completed horizontal moves before the landing frame.
         float frames=Math.Max(0,MathF.Ceiling(DescendingTime(rise,dt)/dt-.00001f)-1);
         return Pace*dt*frames;
+    }
+}
+
+internal readonly record struct ChaoFlight(float Impulse,float LaunchPace,float GlidePace,float SinkPace,float DescentGravity)
+{
+    internal ChaoJump Launch => new(Impulse,LaunchPace);
+
+    internal void Advance(ref float vertical,ref float pace,float dt)
+    {
+        float toApex=Math.Clamp(vertical/ChaoTraversalProfile.JumpGravity,0,dt);
+        // Split the gravity step at the apex so crossing zero a frame later
+        // cannot give a stronger flier a faster initial descent.
+        vertical=Math.Max(-SinkPace,
+            vertical-ChaoTraversalProfile.JumpGravity*toApex-DescentGravity*(dt-toApex));
+        float difference=GlidePace-pace;
+        pace+=Math.Clamp(difference,-3.3f*dt,3.3f*dt);
+    }
+
+    internal (float Seconds,float Range) Landing(float rise,float dt)
+    {
+        float height=0,vertical=Impulse,pace=LaunchPace,range=0;
+        for(float time=0;time<60;time+=dt)
+        {
+            Advance(ref vertical,ref pace,dt);
+            float next=height+vertical*dt;
+            if(vertical<0 && height>=rise && next<=rise) return (time+dt,range);
+            if(vertical<0 && next<rise) break;
+            height=next;
+            range+=pace*dt;
+        }
+        return default;
     }
 }

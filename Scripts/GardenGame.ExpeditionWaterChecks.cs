@@ -130,11 +130,64 @@ public partial class GardenGame
             throw new Exception($"Accidental entry did not yield physical paddling to shore: {novice.Body.Position} {novice.WaterDebug}");
         GD.Print("WATER_ACCIDENTAL_ENTRY_OK: non-swimmer flailed and paddled to land without relocation");
 
+        // An isolated ledge on the departure bank gives the flight fixture
+        // enough height to cross the real pond at the existing flight pace.
+        var ledge=new StaticBody3D { Position=new(8.05f,2.79f,z) };
+        ledge.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(.55f,.4f,1) } });
+        world.AddChild(ledge);
+        var launch=ledge.Position+Vector3.Up*.21f;
+        var flier=new ExpeditionCompanion(world,new("flight-fixture","White",new PetState {
+            Fly=3266,Run=400,Energy=100,Initiative=950,Bond=90 }),launch,team.Members.Count);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        flier.CheckActualCrossingFlight(nav);
+        flier.Body.QueueFree();
+        ledge.QueueFree();
+
+
     }
 }
 
 internal sealed partial class ExpeditionCompanion
 {
+    internal void CheckActualCrossingFlight(ExpeditionNavigation nav)
+    {
+        const float dt=1f/60;
+        var state=Pet.State;
+        var bank=Body.Position;
+        bool Wet(Vector3 at)
+        {
+            var p=new Vector2(at.X,at.Z);
+            return ChaoTraversalProfile.InWater(nav.Water.Depth(p),at.Y,nav.Water.LevelAt(p));
+        }
+        var flight=ChaoTraversalProfile.Flight(state);
+        if(!ChaoMotion.TryFlightLanding(Body,flight,Vector3.Right,dt,out var far,Wet) ||
+            far.X<17.5f || !nav.Safe(far))
+            throw new InvalidOperationException($"The expedition flight fixture needs a clear landing across the pond: {far}");
+
+        float width=Flat(bank,far);
+        var route=new WaterRoute(bank,far,Vector3.Right,width,.3f,false,false,180,"flight-fixture");
+        var trip=new WaterTrip(route,far);
+        if(ChooseCrossing(new WaterTrip(route with { Far=far+Vector3.Right*3 },far),nav)==WaterChoice.Fly)
+            throw new InvalidOperationException("A companion accepted a target beyond its actual flight range");
+        if(ChooseCrossing(trip,nav)!=WaterChoice.Fly)
+            throw new InvalidOperationException("A trained companion did not choose the clear flight");
+
+        waterTrip=trip;
+        trip.Choice=WaterChoice.Fly;
+        trip.Stage=WaterStage.Cross;
+        bool launched=false;
+        for(int i=0;i<240 && waterTrip!=null;i++)
+        {
+            StepWater(dt,nav,far);
+            launched|=motion.Flying;
+        }
+        if(!launched || waterTrip!=null || motion.Flying || motion.Airborne || Flat(Body.Position,far)>.02f ||
+            !state.History.Events.Any(e=>e.Source==route.Source && e.Valence>0))
+            throw new InvalidOperationException($"Companion flight did not finish at the predicted dry landing: {Body.Position} vs {far}");
+        GD.Print($"EXPEDITION_FLIGHT_OK: real companion and pond, {width:F2} m to the predicted landing");
+    }
+
     // An available short, deep route isolates swimming from wading, jumping and flying.
     internal void CheckCrossingSwimBoundary(ExpeditionNavigation nav,Vector3 bank)
     {

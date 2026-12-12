@@ -63,7 +63,6 @@ internal sealed class ChaoMotion
     internal static float GripSeconds(PetState pet) => 10+pet.PowerAbility*.04f+pet.StaminaAbility*.01f;
     internal static float ClimbReach(PetState pet) => ClimbSpeed(pet)*GripSeconds(pet);
     // MoriGarden normalization, shared with the race traversal profile.
-    internal static float FlightSkill(PetState pet) => ChaoTraversalProfile.FlightSkill(pet);
     // Height of the body origin above the floor it stands on (the collider's lowest point on the floor).
     internal static float StandOffset(CharacterBody3D body)
     {
@@ -230,7 +229,7 @@ internal sealed class ChaoMotion
         var direction=actor.Position-ChaoRest.Bed;
         direction.Y=0;
         Launch(actor,direction.LengthSquared()>.01f ? direction.Normalized() : Vector3.Back,
-            chao.FlyAbility>=120 && GD.Randf()<.65f,ChaoTraversalProfile.BedJump.Pace);
+            ChaoTraversalProfile.CanGlideFromGardenEdge(chao) && GD.Randf()<.65f,ChaoTraversalProfile.BedJump.Pace);
         vertical=ChaoTraversalProfile.BedJump.Impulse;
     }
 
@@ -238,10 +237,10 @@ internal sealed class ChaoMotion
     // pace, sinking and distance. These world-unit coefficients are MoriGarden tuning.
     public void GlideFromPerch(CharacterBody3D actor,Vector3 heading,PetState chao)
     {
-        float skill=FlightSkill(chao);
+        var flight=ChaoTraversalProfile.Flight(chao);
         heading.Y=0; heading=heading.LengthSquared()>.0001f ? heading.Normalized() : Vector3.Back;
-        Launch(actor,heading,true,Mathf.Lerp(1.75f,3.6f,skill));
-        vertical=Mathf.Lerp(2.1f,3.0f,skill);
+        Launch(actor,heading,true,flight.LaunchPace);
+        vertical=flight.Impulse;
         // Straight out in the chosen direction until it lands (no circling back over the perch).
         lockedHeading=60;
     }
@@ -264,16 +263,26 @@ internal sealed class ChaoMotion
     // Sweep the same body, in the same vertical-then-horizontal order as
     // Advance. A blocked candidate can be rejected without moving the actor.
     internal static bool TryJumpLanding(CharacterBody3D actor,ChaoJump jump,Vector3 heading,
-        float dt,out Vector3 landing,Func<Vector3,bool>? touchesWater=null)
+        float dt,out Vector3 landing,Func<Vector3,bool>? touchesWater=null) =>
+        TryAirLanding(actor,jump,heading,dt,out landing,touchesWater,null);
+
+    internal static bool TryFlightLanding(CharacterBody3D actor,ChaoFlight flight,Vector3 heading,
+        float dt,out Vector3 landing,Func<Vector3,bool>? touchesWater=null,Vector3? start=null) =>
+        TryAirLanding(actor,flight.Launch,heading,dt,out landing,touchesWater,flight,start);
+
+    private static bool TryAirLanding(CharacterBody3D actor,ChaoJump launch,Vector3 heading,float dt,
+        out Vector3 landing,Func<Vector3,bool>? touchesWater,ChaoFlight? flight,Vector3? start=null)
     {
         var transform=actor.GlobalTransform;
-        float velocity=jump.Impulse;
-        var horizontal=heading*(jump.Pace*dt);
+        if(start is Vector3 origin)transform.Origin=origin;
+        float velocity=launch.Impulse,pace=launch.Pace;
         using var collision=new KinematicCollision3D();
-        for(float time=0;time<3;time+=dt)
+        for(float time=0;time<(flight.HasValue ? 60 : 3);time+=dt)
         {
             if(velocity<=0 && touchesWater?.Invoke(transform.Origin)==true)break;
-            velocity=ChaoTraversalProfile.JumpVelocity(velocity,dt);
+            if(flight is ChaoFlight glide) glide.Advance(ref velocity,ref pace,dt);
+            else velocity=ChaoTraversalProfile.JumpVelocity(velocity,dt);
+            var horizontal=heading*(pace*dt);
             var verticalTravel=Vector3.Up*(velocity*dt);
             if(actor.TestMove(transform,verticalTravel,collision))
             {
@@ -293,7 +302,7 @@ internal sealed class ChaoMotion
         airborne=true; climbing=false; peak=actor.Position.Y;
         flying=glide;
         airborneJump=true; rebounded=landingTumble=false;
-        vertical=glide ? 3.4f : ChaoTraversalProfile.EdgeHop(pace).Impulse;
+        vertical=(glide ? ChaoTraversalProfile.EdgeFlight(pace) : ChaoTraversalProfile.EdgeHop(pace)).Impulse;
         airDirection=heading*pace;
     }
 
@@ -644,8 +653,8 @@ internal sealed class ChaoMotion
             }
         }
         if (!airborne && supported && ledges && !rampApproach && distance>.23f &&
-            body.Position.Y>(pet.FlyAbility>=120 ? .31f : .62f) && (cliffLeg<0 || climbGoalY<body.Position.Y+.21f) &&
-            HasDropAhead(body,forward,pet.FlyAbility>=120 ? .29f : .53f))
+            body.Position.Y>(ChaoTraversalProfile.CanGlideFromGardenEdge(pet) ? .31f : .62f) && (cliffLeg<0 || climbGoalY<body.Position.Y+.21f) &&
+            HasDropAhead(body,forward,ChaoTraversalProfile.CanGlideFromGardenEdge(pet) ? .29f : .53f))
         {
             bool upper=OnUpperPlatform(body.Position);
             var heading=upper ? WaterfallHeading(body.Position) : forward;
@@ -654,7 +663,7 @@ internal sealed class ChaoMotion
             if (cliffLeg>=0 && summitFlight) GlideFromPerch(body,heading,pet);
             else
             {
-                Launch(body,heading,cliffLeg<0 && pet.FlyAbility>=120 && GD.Randf()<.68f,Mathf.Clamp(speed,1.55f,3.75f));
+                Launch(body,heading,cliffLeg<0 && ChaoTraversalProfile.CanGlideFromGardenEdge(pet) && GD.Randf()<.68f,Mathf.Clamp(speed,1.55f,3.75f));
                 lockedHeading=upper ? .55f : 0;
             }
         }
@@ -713,7 +722,13 @@ internal sealed class ChaoMotion
         }
         if (!airborne) return;
         peak=Mathf.Max(peak,body.Position.Y);
-        vertical=flying && vertical<0 ? vertical-dt*Mathf.Lerp(8f,4f,FlightSkill(pet)) : ChaoTraversalProfile.JumpVelocity(vertical,dt);
+        if(flying)
+        {
+            float airPace=airDirection.Length();
+            ChaoTraversalProfile.Flight(pet).Advance(ref vertical,ref airPace,dt);
+            airDirection=airDirection.Normalized()*airPace;
+        }
+        else vertical=ChaoTraversalProfile.JumpVelocity(vertical,dt);
         var position=body.Position;
         if (ledges && vertical<=0 && !climbing && GardenArt.IsPondWater(position) &&
             position.Y+vertical*dt<=.025f)
@@ -722,15 +737,6 @@ internal sealed class ChaoMotion
             airborne=flying=false;
             vertical=lockedHeading=0;
             return;
-        }
-        if (flying)
-        {
-            // Weak fliers flap hard but sink fast and slow down; skilled ones glide far.
-            float skill=FlightSkill(pet);
-            // Glide ratio from about 0.7 (flapping, dropping) to about 4 (a long SA2 glide).
-            vertical=Mathf.Max(-Mathf.Lerp(2.7f,1.1f,skill),vertical);
-            float glideSpeed=Mathf.Lerp(1.9f,4.6f,skill);
-            airDirection=airDirection.Normalized()*Mathf.MoveToward(airDirection.Length(),glideSpeed,dt*3.3f);
         }
         float yBefore=body.Position.Y;
         var impact=body.MoveAndCollide(Vector3.Up*vertical*dt);
@@ -750,7 +756,7 @@ internal sealed class ChaoMotion
             {
                 // A deliberate jump up onto a ledge overshoots by design; only real falls are hard landings.
                 bool hard=!flying && !climbing && peak-body.Position.Y>1.12f;
-                if (airborneJump && !rebounded)
+                if (airborneJump && !rebounded && !flying)
                 {
                     rebounded=true; landingTumble=hard;
                     flying=false; vertical=1.55f;
@@ -776,7 +782,13 @@ internal sealed class ChaoMotion
             Vector3 travel=airDirection*dt;
             if (climbing)
                 travel=travel.LimitLength(Mathf.Max(0,direction.Dot(airDirection.Normalized())));
-            body.MoveAndCollide(travel);
+            var obstruction=body.MoveAndCollide(travel);
+            if (flying && obstruction!=null && obstruction.GetRemainder().LengthSquared()>.000001f)
+            {
+                flying=airborneJump=false;
+                airDirection=Vector3.Zero;
+                lockedHeading=0;
+            }
         }
     }
 

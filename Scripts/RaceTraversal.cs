@@ -38,7 +38,7 @@ public sealed class RaceTraversal
                 if(surface==RaceSurface.Fly)
                 {
                     gates.Add(new(leave-.02f,leave+.35f,RaceObstaclePhase.Takeoff,.34f));
-                    if(pet.FlyAbility<450)
+                    if(!ChaoTraversalProfile.CompletesRaceFlight(pet))
                     {
                         float landing=start+course.Lengths[i]*course.FlightLanding(pet,i,lane);
                         gates.Add(new(landing,landing,RaceObstaclePhase.Land,.42f));
@@ -68,7 +68,7 @@ public sealed class RaceTraversal
         {
             var here=course.Sample(racer.Distance);float takeoff=course.TakeoffFraction(here.Section,racer.Lane);
             // A weak flier's glide fails over the last third of its way down.
-            bool failing=racer.Pet.FlyAbility<450 && here.Fraction>takeoff+(course.FlightLanding(racer.Pet,here.Section,racer.Lane)-takeoff)*.65f;
+            bool failing=ChaoTraversalProfile.RaceFlightIsFailing(racer.Pet,here.Fraction,takeoff,course.FlightLanding(racer.Pet,here.Section,racer.Lane));
             Phase=course.TravelSurface(racer.Distance,racer.Pet,racer.Lane) switch {RaceSurface.Swim=>RaceObstaclePhase.Swim,RaceSurface.Power=>RaceObstaclePhase.Climb,RaceSurface.Fly=>failing ? RaceObstaclePhase.FailedFlight : RaceObstaclePhase.Glide,_=>RaceObstaclePhase.Run};
             return false;
         }

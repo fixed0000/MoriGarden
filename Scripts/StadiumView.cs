@@ -73,7 +73,7 @@ internal sealed class StadiumView
             // A Chao that dropped short of the far stump is watched from the side and above, so the stump it
             // just left is never between the camera and the athlete; the climb up the far stump keeps the usual view.
             var route=race.Course.Sample(racerAt.Distance);var section=route.Section;float top=Mathf.Max(race.Course.Anchors[section].Y,race.Course.Anchors[section+1].Y);
-            if(racerAt.Pet.FlyAbility<450 && route.Fraction<.78f && at.Y<top-.3f)cameraOffset=new(5.0f,Mathf.Max(2.5f,top+1.6f-at.Y),-1.2f);
+            if(!ChaoTraversalProfile.CompletesRaceFlight(racerAt.Pet) && route.Fraction<.78f && at.Y<top-.3f)cameraOffset=new(5.0f,Mathf.Max(2.5f,top+1.6f-at.Y),-1.2f);
         }
         if(race.Time<5){float orbit=Mathf.Clamp((race.Time-3)/2,0,1)*Mathf.Pi;cameraOffset=new(4*Mathf.Sin(orbit),1.9f,4*Mathf.Cos(orbit));}
         var ahead=StadiumRaceArt.V(race.Course.Position(Mathf.Min(race.Course.Length,racerAt.Distance+1.2f),0,racerAt.Pet));
