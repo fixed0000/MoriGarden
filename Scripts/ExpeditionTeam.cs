@@ -129,12 +129,33 @@ internal sealed class ExpeditionTeam
             var target=center+axis*3;
             if(Order==ExpeditionOrder.Wait)target=anchor+(target-anchor).LimitLength(4);
             var side=axis.Cross(Vector3.Up)*.6f;
-            m.UpdateGoal(nav.Nearest(target-side));other.UpdateGoal(nav.Nearest(target+side));
+            var firstGoal=nav.Nearest(target-side);
+            var secondGoal=nav.Nearest(target+side);
+            float travel=PairTravelSeconds(m,firstGoal,other,secondGoal);
+            m.UpdateGoal(firstGoal);other.UpdateGoal(secondGoal);
+            m.HoldSocial(travel+8);other.HoldSocial(travel+8);
             m.WalkedTogether=other.WalkedTogether=true;
             m.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
             other.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
         }
     }
+    private float PairTravelSeconds(ExpeditionCompanion first,Vector3 firstGoal,ExpeditionCompanion second,Vector3 secondGoal)
+    {
+        float RouteLength(Vector3 start,Vector3 goal)
+        {
+            float distance=0;
+            foreach(var point in nav.Path(start,goal))
+            {
+                distance+=ExpeditionCompanion.Flat(start,point);
+                start=point;
+            }
+            return distance+ExpeditionCompanion.Flat(start,goal);
+        }
+        return ChaoCompanionWalkPolicy.ExpeditionTravelSeconds(
+            first.Pet.State,RouteLength(first.Body.Position,firstGoal),
+            second.Pet.State,RouteLength(second.Body.Position,secondGoal));
+    }
+
     internal void Decide(ExpeditionCompanion m,Vector3 player)
     {
         m.Partner=null;
@@ -153,8 +174,7 @@ internal sealed class ExpeditionTeam
             var beside=nav.Nearest(point+Vector3.Right*1.2f);
             if(ExpeditionCompanion.Flat(point,beside)<.75f || occupied.Any(p=>ExpeditionCompanion.Flat(p,beside)<1.1f))
                 beside=Spawn(point,1,occupied.Append(point));
-            float Pace(PetState s)=>ChaoWalkingPace.Crawls(s.Run) ? .38f+s.RunAbility*.003f : .95f+s.RunAbility*.0042f;
-            float duration=25+ExpeditionCompanion.Flat(m.Body.Position,other.Body.Position)/Mathf.Min(Pace(m.Pet.State),Pace(other.Pet.State));
+            float duration=25+PairTravelSeconds(m,point,other,beside);
             m.SetIntent(resting ? ExpeditionIntent.Rest : intent,point,duration,true);
             other.SetIntent(resting ? ExpeditionIntent.Rest : intent,beside,duration,true);
             m.Partner=other;other.Partner=m;

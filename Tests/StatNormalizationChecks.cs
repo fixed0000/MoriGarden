@@ -71,7 +71,7 @@ internal static class StatNormalizationChecks
             ("ChaoBallGame.cs","ChaoWalkingPace.Crawls(hitter.Pet.Run)"),
             ("ChaoInterests.cs","ChaoWalkingPace.Crawls(chao.Run)"),
             ("ChaoPillarVisit.cs","ChaoWalkingPace.Crawls(pet.Run)"),
-            ("ExpeditionTeam.cs","ChaoWalkingPace.Crawls(s.Run)"),
+            ("ChaoCompanionWalkPolicy.cs","ChaoWalkingPace.Evaluate(first.Run,first.RunAbility,false)"),
             ("ExpeditionCompanion.Water.cs","skill=p.IntelligenceAbility/990f")})
             check(File.ReadAllText(Path.Combine(root,"Scripts",pair.Item1)).Contains(pair.Item2),"Consumer "+pair.Item1);
         foreach(string file in new[]{"ChaoInterests.cs","ChaoPillarVisit.cs","FruitReaction.cs","WateringCan.cs","ExpeditionCompanion.Water.cs"})
