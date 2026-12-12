@@ -22,7 +22,7 @@ public sealed class RaceTraversal
     public int CompletedActions {get;private set;}
     public float Travelled {get;private set;}
     public Vector3 Position {get;private set;}
-    private void Initialize(RaceCourse course,PetState pet)
+    private void Initialize(RaceCourse course,PetState pet,float lane)
     {
         float start=0;
         for(int i=0;i<course.Surfaces.Length;i++)
@@ -32,13 +32,15 @@ public sealed class RaceTraversal
             if(surface==RaceSurface.Swim && (i+1==course.Surfaces.Length || course.Surfaces[i+1]!=surface))gates.Add(new(end-.12f,end+.22f,RaceObstaclePhase.LeaveWater,.55f));
             if(surface is RaceSurface.Power or RaceSurface.Fly)
             {
-                gates.Add(new(start-.18f,start-.18f,RaceObstaclePhase.Prepare,.36f));
+                // A flight leaves from the platform's rim in this lane (after the run-up), a climb from its foot.
+                float leave=start+course.Lengths[i]*course.TakeoffFraction(i,lane);
+                gates.Add(new(leave-.18f,leave-.18f,RaceObstaclePhase.Prepare,.36f));
                 if(surface==RaceSurface.Fly)
                 {
-                    gates.Add(new(start-.02f,start+.35f,RaceObstaclePhase.Takeoff,.34f));
+                    gates.Add(new(leave-.02f,leave+.35f,RaceObstaclePhase.Takeoff,.34f));
                     if(pet.FlyAbility<450)
                     {
-                        float landing=start+course.Lengths[i]*course.FlightLanding(pet);
+                        float landing=start+course.Lengths[i]*course.FlightLanding(pet,i,lane);
                         gates.Add(new(landing,landing,RaceObstaclePhase.Land,.42f));
                         float wall=start+course.Lengths[i]*.78f;
                         gates.Add(new(wall,wall,RaceObstaclePhase.Prepare,.36f));
@@ -55,16 +57,19 @@ public sealed class RaceTraversal
     }
     public float Limit(RaceCourse course,RaceEntrant racer,float proposed)
     {
-        if(!initialized)Initialize(course,racer.Pet);
+        if(!initialized)Initialize(course,racer.Pet,racer.Lane);
         return next<gates.Count ? Math.Min(proposed,gates[next].At) : proposed;
     }
     public bool Tick(RaceCourse course,RaceEntrant racer,float dt)
     {
-        if(!initialized)Initialize(course,racer.Pet);
+        if(!initialized)Initialize(course,racer.Pet,racer.Lane);
         if(active==null && next<gates.Count && racer.Distance>=gates[next].At-.0001f){active=gates[next++];Age=0;}
         if(active is not {} gate)
         {
-            Phase=course.TravelSurface(racer.Distance,racer.Pet) switch {RaceSurface.Swim=>RaceObstaclePhase.Swim,RaceSurface.Power=>RaceObstaclePhase.Climb,RaceSurface.Fly=>racer.Pet.FlyAbility<450 && course.Sample(racer.Distance).Fraction>course.FlightLanding(racer.Pet)*.65f ? RaceObstaclePhase.FailedFlight : RaceObstaclePhase.Glide,_=>RaceObstaclePhase.Run};
+            var here=course.Sample(racer.Distance);float takeoff=course.TakeoffFraction(here.Section,racer.Lane);
+            // A weak flier's glide fails over the last third of its way down.
+            bool failing=racer.Pet.FlyAbility<450 && here.Fraction>takeoff+(course.FlightLanding(racer.Pet,here.Section,racer.Lane)-takeoff)*.65f;
+            Phase=course.TravelSurface(racer.Distance,racer.Pet,racer.Lane) switch {RaceSurface.Swim=>RaceObstaclePhase.Swim,RaceSurface.Power=>RaceObstaclePhase.Climb,RaceSurface.Fly=>failing ? RaceObstaclePhase.FailedFlight : RaceObstaclePhase.Glide,_=>RaceObstaclePhase.Run};
             return false;
         }
         Phase=gate.Phase;Age+=dt;float t=Math.Clamp(Age/gate.Seconds,0,1);float smooth=t*t*(3-2*t);

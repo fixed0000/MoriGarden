@@ -13,6 +13,10 @@ public partial class GardenGame
         if (portalCooldown > 0 || transition >= 0 ||
             pickingItem || releasePose>0 || offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
         if (travel.Detect(zone,player.Position,pet.Expedition) is not { } route) return;
+        // A carried companion may go on to another expedition area in the player's arms, but stays with the
+        // expedition: leaving it means setting it down first.
+        if (CarryBlocksRoute(route.To))
+        { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving the expedition."); return; }
         if (WorldCatalog.Default.IsExpedition(route.To) && (carrying || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Chao and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
@@ -40,6 +44,7 @@ public partial class GardenGame
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
+        RememberCarriedCompanion();
         mainActivity?.Reset();activityClaims=new();
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
@@ -107,6 +112,7 @@ public partial class GardenGame
         if(friend.Visible && zone==GardenZone.CoastalCove && !carrying)friend.Position=CoastalCove.LandPoint(petZonePosition);
         if (carrying) pickupTime = PickupDuration;
         RestoreExpeditionTeam();
+        RestoreCarriedCompanion();
         if(carriedShellId!=null)
         {
             heldShell=ShellBodies.Single(s=>s.Pair.Data.Id==carriedShellId && s.Top==carriedShellTop);

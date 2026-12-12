@@ -1819,6 +1819,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--carry-check")){RunCarryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-check")){RunWaterChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--gardens-check")){RunGardenChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pond-check")){RunPondChecks();return true;}

@@ -149,7 +149,8 @@ internal static class GardenHorizon
 
     internal static void Lighting(Node3D root,GardenDaySnapshot day,float far)
     {
-        if(root.GetNodeOrNull<Node3D>("GardenHorizon") is not {} horizon)return;
+        // The garden's own horizon, or one inside a sub-scene (a race valley).
+        if((root.GetNodeOrNull<Node3D>("GardenHorizon") ?? root.FindChild("GardenHorizon",true,false) as Node3D) is not {} horizon)return;
         var tint=new Color("131b33").Lerp(new("a8d9fa"),day.DaylightIntensity);
         foreach(var child in horizon.GetChildren())
             if(child is GeometryInstance3D mesh && mesh.MaterialOverride is ShaderMaterial material)

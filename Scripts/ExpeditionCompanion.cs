@@ -15,8 +15,10 @@ internal sealed partial class ExpeditionCompanion
     internal bool WalkedTogether { get; set; }
     internal float Remaining { get; private set; }
     internal Vector3 Goal { get; private set; }
-    internal bool Busy=>waterTrip!=null ||rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal bool ReadyForDiscovery=>waterTrip==null &&!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
+    // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
+    internal bool Held { get; private set; }
+    internal bool Busy=>Held || waterTrip!=null ||rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>failures;
     internal float TargetTolerance { get; set; }=.45f;
@@ -67,6 +69,28 @@ internal sealed partial class ExpeditionCompanion
     }
     internal void UpdateGoal(Vector3 goal) { if(Goal.DistanceTo(goal)>(TargetTolerance<.3f ? .05f : .65f)) {Goal=goal; repath=0; path=Array.Empty<Vector3>(); waypoint=0;} }
     internal void HoldSocial() => Remaining=Mathf.Max(Remaining,8);
+    // Picked up: whatever it was doing (a walk, a thought, a water crossing, resting) simply stops; no
+    // result of an unfinished action is recorded. Needs and mood keep running while it is held.
+    internal void BeginHeld()
+    {
+        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; think=0; resting=0;
+        ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
+        ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
+        path=Array.Empty<Vector3>(); waypoint=0; stuck=failures=0;
+        Intent=ExpeditionIntent.Observe; Remaining=0; Held=true;
+    }
+    internal void StepHeld(float dt)
+    {
+        var state=Pet.State;
+        state.Tick(dt,false); voice.Step(Art,state,false,dt); ImportedChao.ApplyDevelopment(Art,state);
+    }
+    // Set down: it looks around for a moment and then decides afresh from where it now is.
+    internal void EndHeld(Vector3 at)
+    {
+        Held=false; Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
+        ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
+        SetIntent(ExpeditionIntent.Observe,at,1.2f);
+    }
     internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
     {
         var state=Pet.State;

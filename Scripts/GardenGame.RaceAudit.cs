@@ -78,11 +78,22 @@ public partial class GardenGame
                             last[i]=at;
                             if(race.Countdown>0 || race.Finished)continue;
                             string phase=racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise ? racer.Action.ToString() : racer.Action==RaceAction.Finish ? "Finish" : racer.Traversal.Phase.ToString();
-                            if(trace.Phases.Count==0 || trace.Phases[^1]!=phase)trace.Phases.Add(phase);
+                            if(trace.Phases.Count==0 || trace.Phases[^1]!=phase)
+                            {
+                                // Where the Chao leaves the ground: its distance to the platform rim in its own lane
+                                // (positive = still on the platform), and the floor under it just before.
+                                if(phase=="Takeoff" && course=="stump-valley")
+                                {
+                                    var center=race.Course.Anchors[2];var mine=racer.Traversal.Position;float flat=new Vector2(mine.X-center.X,mine.Z-center.Z).Length();
+                                    float floor=Ground(at);
+                                    Line($"TAKEOFF {racer.Pet.Name} lane {racer.Lane:0.00} fly {racer.Pet.FlyAbility} run {racer.Pet.RunAbility}: {RaceCourse.StumpRadius-flat:0.00} m inside the rim, body {at.Y:0.00} floor {floor:0.00}");
+                                }
+                                trace.Phases.Add(phase);
+                            }
                             if(racer.Action==RaceAction.Fall && racer.TripAge<.02f)trace.Trips++;
                             trace.MinStamina=Mathf.Min(trace.MinStamina,racer.Fatigue);if(racer.Winded && racer.FinishedAt<0)trace.ExhaustedSeconds+=1f/60;
                             var art=body.GetChildren().OfType<ImportedChao>().Single();
-                            bool onFoot=racer.Action==RaceAction.Move && racer.Traversal.Phase==RaceObstaclePhase.Run && !racer.Traversal.OwnsMovement && race.Course.TravelSurface(racer.Distance,racer.Pet)==RaceSurface.Run;
+                            bool onFoot=racer.Action==RaceAction.Move && racer.Traversal.Phase==RaceObstaclePhase.Run && !racer.Traversal.OwnsMovement && race.Course.TravelSurface(racer.Distance,racer.Pet,racer.Lane)==RaceSurface.Run;
                             if(onFoot)
                             {
                                 float ground=Ground(at);

@@ -184,6 +184,7 @@ internal sealed class DiscoverySystem
         Reservations.Release(pet.Pet.Id);DiscoveryPresentation.Clear(pet);Log(pet,session.Item,"cancelled: "+reason);deferred[pet.Pet.Id]=Now+12;
         if(restore)resume(pet);
     }
+    internal bool HasSession(ExpeditionCompanion pet)=>sessions.ContainsKey(pet.Pet.Id);
     internal void CancelAll(string reason)
     {
         foreach(var session in sessions.Values.ToArray())Cancel(session.Pet,reason);

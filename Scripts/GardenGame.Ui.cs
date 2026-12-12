@@ -390,6 +390,7 @@ public partial class GardenGame
         if(SiteMission is {} mission)return mission.Hint(player,expeditionTeam);
         string action = "";
         var pickup=NearestPickup();
+        if (heldCompanion!=null) return $"E: Set {heldCompanion.Pet.State.Name} down";
         if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Chao?.Name}";
         if (heldEgg!=null) return $"Hold X: Rock egg ({heldEgg.ShakeTime:0.0}s)     E: Set down or throw";
         if(heldShell!=null)return "Face a free Chao to offer the eggshell   |   E: Set down or throw";
@@ -400,6 +401,7 @@ public partial class GardenGame
         if (CanOpenEmptyMachine()) return "E: Open Chao Machine";
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
         if (!carrying && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
+        if (!carrying && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
         if (!carrying && heldFruit==null && heldAnimal==null && pickup is GardenEgg egg) return egg.Data.Hatched ? $"E: Pick up {egg.Chao?.Name}" : "E: Pick up egg";
         if (heldFruit!=null) action=CanStoreFruit() ? "E: Release fruit     G: Store in bag" : "E: Release fruit";
         else if (heldAnimal!=null) action=MoriNearby(2.6f) && pet.CanAct && !sleeping ? "Face Mori to hand over animal  |  E: Release" : "E: Release animal";

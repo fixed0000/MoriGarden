@@ -30,7 +30,7 @@ public partial class GardenGame
     private float horizonLightWait;
     private void UpdateHorizon(float seconds)
     {
-        if(zone!=GardenZone.Garden)return;
+        if(zone is not (GardenZone.Garden or GardenZone.Stadium))return;
         horizonLightWait-=seconds;
         if(horizonLightWait>0)return;
         horizonLightWait=.3f;

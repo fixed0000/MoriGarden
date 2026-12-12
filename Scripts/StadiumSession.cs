@@ -31,6 +31,8 @@ internal sealed class StadiumSession
     private Camera3D? activeCamera;
     private float voiceWait;
     internal int WatchIndex {get;private set;}
+    // The race or karate scene was just built (the game applies its display settings to it).
+    internal Action? ViewBuilt {get;set;}
     internal StadiumSession(Node3D parent,Node3D world,Func<PetState> owner,Action save,Action<string> message,Action<bool> showResident)
     {
         this.world=world;this.owner=owner;this.save=save;this.message=message;this.showResident=showResident;
@@ -49,7 +51,7 @@ internal sealed class StadiumSession
         {
             var entrants=new System.Collections.Generic.List<RaceEntrant>{new(petId,entrant.Color,entrant.State,seed)};
             for(int i=0;i<7;i++){var rival=SportsRivals.All[(i+competition.Level)%SportsRivals.All.Length];entrants.Add(new("npc-"+rival.Id,rival.Color,rival.Create(competition.Rating),seed+i+1));}
-            Race=new(competition,entrants);View=new(world);View.BuildRace(Race);
+            Race=new(competition,entrants);View=new(world);View.BuildRace(Race);ViewBuilt?.Invoke();
         }
         else BeginBout();
         save();
@@ -60,7 +62,7 @@ internal sealed class StadiumSession
         var rival=SportsRivals.All[(Bout+Event!.Level+2)%SportsRivals.All.Length];
         var opponent=rival.Create(Event.Rating+Bout*18);
         Fight=new(new(Entrant!.Id,Entrant.Color,Entrant.State,new System.Numerics.Vector2(-.65f,0),seed+Bout*17),new("npc-"+rival.Id,rival.Color,opponent,new System.Numerics.Vector2(.65f,0),seed+Bout*17+7));
-        View=new(world);View.BuildKarate(Fight);
+        View=new(world);View.BuildKarate(Fight);ViewBuilt?.Invoke();
     }
     internal void Step(float dt,Camera3D camera)
     {

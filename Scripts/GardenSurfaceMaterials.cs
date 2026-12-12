@@ -7,7 +7,52 @@ namespace Mori;
 // other zones keep their own materials (GardenArt.Material is unchanged).
 internal static class GardenSurfaceMaterials
 {
-    private static Texture2D T(string name) => GardenTextureLibrary.Get(name);
+    internal static Texture2D T(string name) => GardenTextureLibrary.Get(name);
+
+    // Open landscapes outside the garden (race valleys): the garden's grass, packed earth and sand
+    // textures, plus weathered rock on steep ground. Vertex colour gives the blend: R earth path,
+    // G rock, B sand; plain grass elsewhere. `tint` shifts the grass for each place.
+    internal static ShaderMaterial Terrain(Color grass,Color rock)
+    {
+        var material=new ShaderMaterial { Shader=terrainShader ??= new Shader { Code=TerrainCode } };
+        material.SetShaderParameter("grass_tex",T("grass_albedo")); material.SetShaderParameter("path_tex",T("path_albedo"));
+        material.SetShaderParameter("sand_tex",T("sand_albedo")); material.SetShaderParameter("macro",T("macro_noise"));
+        material.SetShaderParameter("grass_tint",new Vector3(grass.R,grass.G,grass.B));
+        material.SetShaderParameter("rock_tint",new Vector3(rock.R,rock.G,rock.B));
+        return material;
+    }
+    private static Shader? terrainShader;
+    private const string TerrainCode = """
+        shader_type spatial;
+        uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D macro : filter_linear_mipmap, repeat_enable;
+        uniform vec3 grass_tint = vec3(1.0);
+        uniform vec3 rock_tint = vec3(.56,.53,.46);
+        varying vec3 world;
+        varying vec3 weights;
+        void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; weights=COLOR.rgb; }
+        void fragment() {
+            vec2 p=world.xz;
+            vec4 broad=texture(macro,p/52.0);
+            vec4 near=texture(macro,p/13.0+vec2(.31,.17));
+            vec3 grass=texture(grass_tex,p/2.3).rgb*grass_tint*(.92+.14*broad.r);
+            vec3 dirt=texture(path_tex,p/2.7).rgb*(.94+.10*broad.g);
+            vec3 sand=texture(sand_tex,p/1.7).rgb*vec3(.97,.95,.90);
+            float strata=sin(world.y*4.6+near.r*3.0)*.09+sin(world.y*13.0+p.x*.7)*.035;
+            vec3 rock=rock_tint*(.84+.24*texture(macro,vec2(p.x-p.y,world.y*1.3)/3.0).b+strata);
+            float fine=texture(macro,p/.85).b-.5;
+            float path=smoothstep(.25,.75,weights.r+fine*.30);
+            float stone=smoothstep(.30,.70,weights.g+fine*.25);
+            float shore=smoothstep(.25,.75,weights.b+fine*.30);
+            vec3 albedo=mix(grass,dirt,path);
+            albedo=mix(albedo,sand,shore);
+            albedo=mix(albedo,rock,stone);
+            ALBEDO=albedo;
+            ROUGHNESS=.95;
+        }
+        """;
 
     // Normal maps are OpenGL-style (green = up in the picture); these helpers turn a texel into a
     // world-space tilt for top (XZ) and side (XY / ZY) projections.

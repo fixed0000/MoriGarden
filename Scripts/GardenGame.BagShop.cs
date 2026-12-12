@@ -63,7 +63,7 @@ public partial class GardenGame
         }
     }
 
-    private bool HandsAvailable => heldShell==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && !carrying && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
+    private bool HandsAvailable => heldShell==null && heldCompanion==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && !carrying && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !machineOpen && !machineOpening;
 
     private void RefreshBagCatalog()

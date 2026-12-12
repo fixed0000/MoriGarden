@@ -217,13 +217,15 @@ internal sealed class NatureModels
     }
     internal static ShaderMaterial StoneMaterial() => new() { Shader=new Shader { Code="""
         shader_type spatial;
+        // Optional warm or cool cast (WithTint); the default leaves the stone as it was.
+        uniform vec3 tint = vec3(.69,.69,.69);
         varying vec3 world;
         void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
         void fragment() {
             float grain=fract(sin(dot(floor(world*22.0),vec3(12.989,78.233,39.56)))*43758.5);
             float seam=smoothstep(.89,.98,sin(world.y*7.0+sin(world.x*.8)+world.z*.5));
             float moss=smoothstep(.2,.75,NORMAL.y)*(.5+.5*sin(world.x*1.7+world.z*.8));
-            ALBEDO=mix(vec3(.34,.36,.34)+grain*.07-seam*.04,vec3(.28,.34,.21),moss*.42);
+            ALBEDO=mix(vec3(.34,.36,.34)+grain*.07-seam*.04,vec3(.28,.34,.21),moss*.42)*tint*1.449;
             ROUGHNESS=.98;
         }
         """ } };

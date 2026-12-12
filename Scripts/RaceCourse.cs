@@ -79,15 +79,37 @@ public sealed class RaceCourse
         var delta=Sample(Math.Min(Length,distance+.08f)).Position-Sample(Math.Max(0,distance-.08f)).Position;
         if(delta.LengthSquared()<.00001f)delta=Vector3.UnitZ;return Vector3.Normalize(delta);
     }
-    public float FlightLanding(PetState pet)=>.25f+Math.Clamp(pet.FlyAbility/450f,0,1)*.53f;
+    // Weak fliers come down at this share of the flight section (Fly ability scale, full flight at 450).
+    public float FlightLanding(PetState pet)=>.25f+ChaoTraversalProfile.FlightSkill(pet)*.53f;
+    // A flight section starts on top of a platform (the stump): the Chao runs across it and leaves the
+    // ground at its rim in its own lane, not at the platform's middle. Lane offset is sideways from the line.
+    public const float TakeoffMargin=.3f;
+    public float TakeoffFraction(int section,float lane)
+    {
+        if(section<0 || section>=Surfaces.Length || Surfaces[section]!=RaceSurface.Fly || Key!="stump-valley")return 0;
+        var span=Anchors[section+1]-Anchors[section];float across=MathF.Max(.5f,new Vector2(span.X,span.Z).Length());
+        float rim=MathF.Sqrt(MathF.Max(0,StumpRadius*StumpRadius-lane*lane));
+        return Math.Clamp((rim-TakeoffMargin)/across,0,.5f);
+    }
+    // Where the leap has cleared the platform's rim in this lane (a body's width outside it).
+    public float RimClearFraction(int section,float lane)
+    {
+        float takeoff=TakeoffFraction(section,lane);if(takeoff<=0)return 0;
+        var span=Anchors[section+1]-Anchors[section];float across=MathF.Max(.5f,new Vector2(span.X,span.Z).Length());
+        return Math.Max(takeoff+.01f,MathF.Sqrt(MathF.Max(0,(StumpRadius+.2f)*(StumpRadius+.2f)-lane*lane))/across);
+    }
+    // Where a weak flier is down: its Fly reach, but always some way past the rim it leapt from.
+    public float FlightLanding(PetState pet,int section,float lane)=>Math.Max(FlightLanding(pet),RimClearFraction(section,lane)+.06f);
     public float MovementScale(float distance,PetState pet)
     {
         float a=Math.Max(0,distance-.015f),b=Math.Min(Length,distance+.015f);return Math.Clamp(Vector3.Distance(Position(a,0,pet),Position(b,0,pet))/Math.Max(.001f,b-a),.3f,8);
     }
-    public RaceSurface TravelSurface(float distance,PetState pet)
+    public RaceSurface TravelSurface(float distance,PetState pet,float lane=0)
     {
         var point=Sample(distance);if(point.Surface!=RaceSurface.Fly)return point.Surface;
-        if(pet.FlyAbility>=450 || point.Fraction<.25f+Math.Clamp(pet.FlyAbility/450f,0,1)*.53f)return RaceSurface.Fly;
+        // Still on the platform top before the rim: a run-up at the Chao's Run pace.
+        if(point.Fraction<TakeoffFraction(point.Section,lane))return RaceSurface.Run;
+        if(pet.FlyAbility>=450 || point.Fraction<FlightLanding(pet,point.Section,lane))return RaceSurface.Fly;
         return point.Fraction is >=.78f and <.95f ? RaceSurface.Power : point.Fraction>=.95f ? RaceSurface.Run : RaceSurface.Swim;
     }
     private Vector3 Side(int section){var d=Flat(section);return d==Vector3.Zero ? Vector3.UnitX : new(d.Z,0,-d.X);}
@@ -99,17 +121,23 @@ public sealed class RaceCourse
     {
         var p=Sample(distance);var at=p.Position;var tangent=Tangent(distance);var flat=new Vector3(tangent.X,0,tangent.Z);
         if(flat.LengthSquared()<.001f)flat=Vector3.UnitZ;flat=Vector3.Normalize(flat);at+=new Vector3(flat.Z,0,-flat.X)*lane;
-        if(p.Surface==RaceSurface.Fly && pet!=null)
+        float takeoff=p.Surface==RaceSurface.Fly ? TakeoffFraction(p.Section,lane) : 0;
+        // The run-up across the platform top, at its own height.
+        if(p.Surface==RaceSurface.Fly && p.Fraction<takeoff)at.Y=Anchors[p.Section].Y;
+        else if(p.Surface==RaceSurface.Fly && pet!=null)
         {
-            if(pet.FlyAbility>=450)at.Y=float.Lerp(Anchors[p.Section].Y,Anchors[p.Section+1].Y,p.Fraction)+MathF.Sin(p.Fraction*MathF.PI)*.25f;
+            float u=(p.Fraction-takeoff)/MathF.Max(.01f,1-takeoff);
+            if(pet.FlyAbility>=450)at.Y=float.Lerp(Anchors[p.Section].Y,Anchors[p.Section+1].Y,u)+MathF.Sin(u*MathF.PI)*.25f;
             else
             {
-                float landing=FlightLanding(pet);float landingHeight=-.30f;var side=Side(p.Section);
-                // A weak flier holds the takeoff height until it has cleared the stump's rim in its own lane, then drops.
-                var span=Anchors[p.Section+1]-Anchors[p.Section];float across=MathF.Max(.5f,new Vector2(span.X,span.Z).Length());
-                float rim=Math.Min(landing-.01f,MathF.Sqrt(MathF.Max(0,(StumpRadius+.2f)*(StumpRadius+.2f)-lane*lane))/across);
+                float landing=FlightLanding(pet,p.Section,lane);float landingHeight=-.30f;var side=Side(p.Section);
+                // A weak flier leaves the rim with a small lift of its wings, then its glide gives out and it drops
+                // (faster the lower its Fly) to the water below.
                 float rimHeight=Anchors[p.Section].Y;
-                if(p.Fraction<landing)at.Y=p.Fraction<=rim ? rimHeight : float.Lerp(rimHeight,landingHeight,MathF.Pow((p.Fraction-rim)/(landing-rim),1.5f));
+                // The leap carries it over the rim with a small lift (never down into the platform), then it drops.
+                float clear=RimClearFraction(p.Section,lane);const float lift=.18f;
+                if(p.Fraction<clear)at.Y=rimHeight+lift*MathF.Sin((p.Fraction-takeoff)/MathF.Max(.001f,clear-takeoff)*MathF.PI*.5f);
+                else if(p.Fraction<landing)at.Y=float.Lerp(rimHeight+lift,landingHeight,MathF.Pow((p.Fraction-clear)/MathF.Max(.001f,landing-clear),1.5f));
                 else if(p.Fraction<.78f){float t=(p.Fraction-landing)/(.78f-landing);var from=Vector3.Lerp(Anchors[p.Section],Anchors[p.Section+1],landing)+side*lane;var ground=Vector3.Lerp(from,FallbackWall(p.Section,lane),t);at.X=ground.X;at.Z=ground.Z;at.Y=landingHeight;}
                 else if(p.Fraction<.95f){var wall=FallbackWall(p.Section,lane);at.X=wall.X;at.Z=wall.Z;at.Y=float.Lerp(landingHeight,Anchors[p.Section+1].Y,(p.Fraction-.78f)/.17f);}
                 else {var wall=FallbackWall(p.Section,lane);var end=Anchors[p.Section+1]+side*lane;var surface=Vector3.Lerp(wall,end,(p.Fraction-.95f)/.05f);at.X=surface.X;at.Z=surface.Z;at.Y=end.Y;}

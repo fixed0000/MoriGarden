@@ -51,7 +51,7 @@ internal sealed class StadiumView
             var (body,art)=actors[i];body.Position=StadiumRaceArt.V(point);var direction=StadiumRaceArt.V(next-point);
             if(racer.Traversal.Phase is RaceObstaclePhase.Climb or RaceObstaclePhase.Mount){var section=race.Course.Sample(racer.Distance).Section;direction=StadiumRaceArt.V(race.Course.Anchors[section+1]-race.Course.Anchors[section]);}
             if(new Vector2(direction.X,direction.Z).LengthSquared()>.00001f)body.Rotation=new(0,Mathf.LerpAngle(body.Rotation.Y,Mathf.Atan2(direction.X,direction.Z),1-Mathf.Exp(-8*dt)),0);
-            ImportedChao.RacingPose(art,racer,race.Course.TravelSurface(racer.Distance,racer.Pet),race.Time,dt);
+            ImportedChao.RacingPose(art,racer,race.Course.TravelSurface(racer.Distance,racer.Pet,racer.Lane),race.Time,dt);
             if(racer.Traversal.Phase==RaceObstaclePhase.Run && racer.Action==RaceAction.Move){var tangent=race.Course.Tangent(racer.Distance);art.Rotation+=new Vector3(-Mathf.Atan2(tangent.Y,new Vector2(tangent.X,tangent.Z).Length()),0,0);}
             if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)ImportedChao.SupportStadiumFloor(art);
             if(ceremony)

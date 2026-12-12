@@ -176,6 +176,7 @@ public partial class GardenGame : Node3D
         "--casual-social-check",
         "--garden-navigation-check",
         "--mountain-check",
+        "--carry-check",
         "--water-check",
         "--gardens-check",
         "--pond-check",
@@ -380,6 +381,7 @@ public partial class GardenGame : Node3D
         MoveFriend((float)delta);
         MeasureGardenPhase("mori",profileStart);
         expeditionTeam?.Step((float)delta,player.Position,camera);
+        UpdateHeldCompanion();
         expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
         AdvanceWildlife((float)delta);

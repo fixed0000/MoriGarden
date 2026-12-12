@@ -55,7 +55,7 @@ public partial class GardenGame
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;
         float speed = inWater ? 3.7f*.63f : dashTime > 0 ? 10 : Held(Key.Shift) ? 5.5f : 3.7f;
-        if (carrying) speed *= .7f;
+        if (carrying || heldCompanion!=null) speed *= .7f;
         playerWaterSteps.SetArea(zone);
         pushResistance=Mathf.MoveToward(pushResistance,0,dt);
         if (pushResistance>0) speed*=.965f;
@@ -250,7 +250,7 @@ public partial class GardenGame
         float crouch = picking ? Mathf.Sin(t*Mathf.Pi) : 0;
         float bend = crouch*.22f;
         if (pickingItem && pickupTime>=PickupDuration) pickingItem=false;
-        bool handsFull = heldShell!=null || carrying || heldAnimal != null || heldFruit != null || heldEgg!=null || heldToy!=null;
+        bool handsFull = heldShell!=null || carrying || heldCompanion!=null || heldAnimal != null || heldFruit != null || heldEgg!=null || heldToy!=null;
         if (releasePose>0)
         {
             releasePose = Math.Max(0,releasePose-dt);

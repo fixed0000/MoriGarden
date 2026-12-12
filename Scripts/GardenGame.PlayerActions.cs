@@ -54,6 +54,8 @@ public partial class GardenGame
 
     private void Interact()
     {
+        // A carried expedition companion: E sets it down (no throwing a companion).
+        if (heldCompanion!=null) { if(!pickingItem && releasePose<=0)SetCompanionDown(); return; }
         if(Wildlife?.Interact(player)==true)return;
         if(SiteMission?.Interact(player)==true)return;
         if (CanTakeMeal())
@@ -73,6 +75,7 @@ public partial class GardenGame
                 heldEgg.Release(impulse,throwItem);
                 heldEgg=null;
             });
+            if (!throwItem && heldEgg.Data.Hatched) setDownTo=ClearSetDown(setDownTo);
             return;
         }
         if (heldShell!=null)
@@ -106,6 +109,8 @@ public partial class GardenGame
             Notify($"Face a Chao to offer the {toy.ItemName}.");
             return;
         }
+        if (!carrying && heldAnimal==null && heldFruit==null && CompanionOf(pickup) is {} companion)
+        { PickUpCompanion(companion); return; }
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is GardenEgg egg)
         {
             introductions.Cancel(egg); ballGame.Cancel(egg); musicGroup.Cancel(egg); casualSocial.Cancel(egg); companionWalk.Cancel(egg); sharedRest.Cancel(egg);
@@ -273,6 +278,17 @@ public partial class GardenGame
         releaseObject=()=>release(Vector3.Zero);
     }
 
+    // A Chao is never set down inside a rock, trunk or wall: if the spot in front of the player is taken,
+    // it is set down at the player's own feet (where the player stands, so on valid ground).
+    private Vector3 ClearSetDown(Vector3 at)
+    {
+        if (!Overlaps(at+Vector3.Up*.21f,.15f)) return at;
+        var feet=player.Position;
+        var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(feet+Vector3.Up*.5f,feet+Vector3.Down*2,1,new(){player.GetRid()}));
+        if (hit.Count>0) feet.Y=((Vector3)hit["position"]).Y;
+        return feet;
+    }
+
     private void ReleaseMori(bool toss)
     {
         carrying = false;
@@ -286,6 +302,7 @@ public partial class GardenGame
         var ray = PhysicsRayQueryParameters3D.Create(setDownTo+Vector3.Up*(friend.Position.Y+1),setDownTo+Vector3.Down*3,1);
         var ground = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if (ground.Count>0) setDownTo.Y=((Vector3)ground["position"]).Y;
+        if (!toss) setDownTo=ClearSetDown(setDownTo);
         wanderTarget = setDownTo;
         moriInFlight = toss;
         mainEggCracked = pet.IsEgg && !toss && mainEggShake>5;
