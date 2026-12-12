@@ -145,3 +145,77 @@ def write_public_square(slug, note):
                 for offset in ((1,3,5,7) if plaza else (1,5)):
                     note(9,42,start+grid(offset),.08,35 if plaza else 44)
     return len(form)*32
+
+RACE_PHRASES = {
+    "A": (
+        "D Bm G A D Bm G D",
+        """
+        D5:1 E5:1 F#5:2 A5:2 F#5:2 | F#5:2 E5:1 D5:1 B4:2 -2 |
+        D5:1 E5:1 G5:2 B5:2 G5:2 | E5:2 C#5:2 A4:2 -2 |
+        D5:1 E5:1 F#5:2 A5:2 B5:2 | A5:2 F#5:2 D5:2 -2 |
+        G5:2 F#5:1 E5:1 D5:2 B4:2 | D5:4 -4
+        """),
+    "B": (
+        "G D Em A G Bm Em A",
+        """
+        -2 G5:2 B5:2 A5:2 | F#5:3 E5:1 D5:2 -2 |
+        -2 E5:2 G5:2 B5:2 | A5:3 G5:1 E5:2 -2 |
+        B4:2 D5:2 G5:2 A5:2 | B5:2 A5:1 F#5:1 D5:2 -2 |
+        E5:2 G5:2 F#5:2 E5:2 | C#5:2 E5:2 A4:2 -2
+        """),
+    "A2": (
+        "D Bm G A D Bm G D",
+        """
+        D5:1 E5:1 F#5:2 A5:2 F#5:2 | F#5:2 E5:1 D5:1 B4:2 -2 |
+        D5:1 E5:1 G5:2 B5:2 G5:2 | A5:2 G5:1 E5:1 C#5:2 -2 |
+        D5:1 E5:1 F#5:2 A5:2 B5:2 | D6:2 B5:2 F#5:2 -2 |
+        G5:2 F#5:1 E5:1 D5:2 B4:2 | D5:4 -4
+        """),
+    "C": (
+        "Bm G D A Bm G Em A",
+        """
+        B4:2 F#5:3 E5:1 D5:2 | B4:2 D5:2 G5:2 -2 |
+        A5:2 F#5:2 E5:2 D5:2 | E5:2 C#5:2 A4:2 -2 |
+        B4:2 F#5:3 E5:1 D5:2 | G5:2 A5:2 B5:2 -2 |
+        B5:2 G5:2 E5:2 F#5:2 | E5:2 C#5:2 A4:2 -2
+        """),
+}
+
+
+def write_race_theme(note):
+    """Arrange the eight-bar race theme for lead, bass and a light backbeat."""
+    form = ("A", "B", "A2", "C", "B", "A", "C", "A2")
+    for section, label in enumerate(form):
+        chords, sheet = RACE_PHRASES[label]
+        bars = sheet.split("|")
+        assert len(bars) == len(chords.split()) == 8
+        for bar, (chord, melody) in enumerate(zip(chords.split(), bars)):
+            start = section * 32 + bar * 4
+            root = midi_pitch(chord[0] + "2")
+            third = 3 if chord.endswith("m") else 4
+            cadence = bar == 7
+            eighth = 0
+            for token in melody.split():
+                if token.startswith("-"):
+                    eighth += int(token[1:])
+                    continue
+                pitch, duration = token.split(":")
+                length = int(duration)
+                note(0, midi_pitch(pitch), start + eighth / 2, length * .44,
+                     76 if eighth in (0, 4) else 67)
+                eighth += length
+            assert eighth == 8, (label, bar, eighth)
+
+            note(2, root, start, 1.1, 72)
+            note(9, 36, start, .12, 70)
+            if not cadence:
+                note(2, root + 7, start + 2, .85, 64)
+                note(9, 36, start + 2, .12, 63)
+            for beat in ((1,) if cadence else (1, 3)):
+                for interval in (third, 7, 12):
+                    note(1, root + 24 + interval, start + beat, .28, 50)
+                note(9, 38, start + beat, .11, 61)
+            if not cadence and label != "C":
+                for beat in (.5, 2.5):
+                    note(9, 42, start + beat, .08, 42)
+    return len(form) * 32

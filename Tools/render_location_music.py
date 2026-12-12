@@ -11,7 +11,7 @@ import numpy as np
 import pyloudnorm
 import soundfile as sf
 
-from location_music_lead_sheets import write_public_square
+from location_music_lead_sheets import write_public_square, write_race_theme
 
 RATE = 44100
 # Each section has its own eight-bar progression. Chords give bass pitch
@@ -30,10 +30,7 @@ GREENHOUSE = ("forgotten-greenhouse", 72, 3, (0, 10, 43, 89, 8), "waltz",
      "Em Fs Gj Cj Am Em Fs Bs", "Am Fj Cj Em Gj Am Bs Bd"],
     [[7,14,10,7], [14,17,15,10], [7,10,14,17], [19,14,10,6,7]])
 STADIUM = ("stadium", 124, 4, (62, 5, 33, 28, 56), "funk", (), ())
-RACE = ("race", 148, 4, (81, 80, 38, 87, 14), "race",
-    ["Dj Aj Bm Gj Dj Em Gj Ad", "Bm Fs Gj Dj Em Bm Cs Ad",
-     "Dj Gj Bm Fs Em Gj Bs Ad", "Ej Bm Gj Aj Bm Gj Es Ad"],
-    [[12,14,19,16,14,21], [19,23,21,16,14], [12,16,24,23,19], [16,14,12,9,7]])
+RACE = ("race", 148, 4, (81, 80, 38, 87, 14), "race", (), ())
 KARATE = ("karate", 132, 4, (86, 27, 39, 90, 62), "half",
     ["Cm Af Fm Gd Cm Bd Df Gd", "Fm Df Cm Gd Bf Fm Af Gd",
      "Cm Bf Af Fm Cm Fs Df Gd", "Af Gd Cm Bd Df Fm Fs Gd"],
@@ -47,7 +44,6 @@ RHYTHMS = {
     "pastoral": ((0,1,2.5,3,4.5), (0,1,2,3,4,5), (0,3,4.5)),
     "waltz": ((0,.75,1.5,2.25,2.65), (0,1,2), (0,2)),
     "funk": ((0,.75,1.25,2.5,3.25), (.5,1.75,2.5,3.5), (0,.75,1.5,2,3.25)),
-    "race": ((0,.5,1.25,2,2.75,3.5), (0,.75,1.5,2.25,3), (0,.5,1,1.5,2,2.5,3,3.5)),
     "half": ((0,.5,1.5,2.75,3.5), (0,1.5,2.75), (0,.75,1.5,2,3)),
 }
 FORM = (0, 1, 0, 2, 1, 2, 0, 3)
@@ -58,7 +54,6 @@ def arrange(score):
     slug, bpm, beats, programs, style, progressions, cells = score
     rng = random.Random(slug)
     events = []
-    lead, backing, bass = RHYTHMS[style]
 
     def note(channel, pitch, beat, length, strength):
         start = max(0, round(beat * TICKS))
@@ -69,6 +64,10 @@ def arrange(score):
     if slug in ("plaza","stadium"):
         return events, write_public_square(slug, note)
 
+    if slug == "race":
+        return events, write_race_theme(note)
+
+    lead, backing, bass = RHYTHMS[style]
     form = (0, 1, 2, 3) if style == "pastoral" else FORM
     for section_index, section in enumerate(form):
         chords = progressions[section].split()
@@ -99,7 +98,7 @@ def arrange(score):
                 selected = (voicing[index % 4],) if style in ("pastoral","waltz") else voicing[:3]
                 for interval in selected:
                     note(1, chord_root+interval, origin+offset, (nxt-offset)*.8, 47 if len(selected)>1 else 59)
-            if style in ("pastoral","waltz","race","half") or section in (1,3):
+            if style in ("pastoral","waltz","half") or section in (1,3):
                 for interval in voicing[:3]:
                     note(3, 48+root+interval, origin, beats*.96, 37)
             for index, offset in enumerate(bass):
@@ -108,14 +107,14 @@ def arrange(score):
                 if style=="swing":
                     interval = (0,voicing[0],7,10)[index%4]
                 note(2, 36+root+interval, origin+offset, (nxt-offset)*.85, 69 if index==0 else 58)
-            if style in ("swing","bossa","funk","race","half"):
+            if style in ("swing","bossa","funk","half"):
                 for index in range(beats*2):
                     offset = index/2
                     if style=="swing" and index%2:
                         offset += .16
                     note(9, 42 if style!="bossa" else 70, origin+offset, .09, 37+index%2*10)
                 for offset in ((0,2,2.75) if style=="half" else (0,2)):
-                    note(9, 36, origin+offset, .12, 75 if style in ("race","half","funk") else 51)
+                    note(9, 36, origin+offset, .12, 75 if style in ("half","funk") else 51)
                 for offset in ((2,) if style=="half" else (1,3)):
                     note(9, 37 if style in ("swing","bossa") else 38, origin+offset, .13, 55)
             elif bar%2==0:

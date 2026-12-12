@@ -32,6 +32,12 @@ public partial class GardenGame
         musicPauseCheckStarted=true;
         try
         {
+            if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--race-theme") >= 0)
+            {
+                await CheckRaceTheme();
+                GetTree().Quit();
+                return;
+            }
             paused=true;
             pausedByFocus=false;
             UpdateUi();
@@ -70,5 +76,45 @@ public partial class GardenGame
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private async System.Threading.Tasks.Task CheckRaceTheme()
+    {
+        SetPhysicsProcess(false);
+        SetupStadiumDemo();
+        var session = stadium!;
+        var player = (AudioStreamPlayer)music.GetChild(0);
+
+        async System.Threading.Tasks.Task WaitForTrack(string track)
+        {
+            for (int frame = 0; frame < 80; frame++)
+            {
+                if (player.Playing && music.ActiveStream?.ResourcePath == WorldMusicController.TrackPath(track) &&
+                    player.VolumeDb >= -.01f) return;
+                await ToSignal(GetTree().CreateTimer(.05), SceneTreeTimer.SignalName.Timeout);
+            }
+            throw new System.InvalidOperationException("Music did not reach full gain: " + track);
+        }
+
+        await WaitForTrack("stadium");
+        session.Start("stadium-fern", "race-mushroom-forest-1");
+        await WaitForTrack("race");
+        if (player.Stream is not AudioStreamOggVorbis { Loop: true } theme || theme.GetLength() < 100)
+            throw new System.InvalidOperationException("Race theme is missing its full loop");
+
+        player.Seek((float)theme.GetLength() - .35f);
+        for (int frame = 0; frame < 66; frame++)
+        {
+            await ToSignal(GetTree().CreateTimer(.075), SceneTreeTimer.SignalName.Timeout);
+            session.Step(.075f, camera);
+            UpdateUi();
+        }
+        if (session.Race is not { Countdown: <= 0 } || !player.Playing ||
+            player.GetPlaybackPosition() is < .1f or > 9f)
+            throw new System.InvalidOperationException("The race theme did not loop while the race was running");
+
+        session.Leave();
+        await WaitForTrack("stadium");
+        GD.Print("RACE_THEME_OK: live race, Vorbis loop, return to Stadium");
     }
 }

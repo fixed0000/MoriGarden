@@ -59,3 +59,15 @@ with peak 0.751 and seam delta 0.00015. Stadium measures -17.99 LUFS with peak
 arrangements match AUDIO.3 note for note, and the other tracked WAV and Ogg
 files have identical SHA-256 hashes. Godot import and controller checks passed.
 Full listening remains pending.
+
+## FIX.3 race theme
+
+Race uses a handwritten eight-bar D-major lead. Two short rising calls and
+descending answers recur with a varied ending and a lower contrasting phrase.
+Kick and bass share their accents, with light chord stabs and snare on the
+backbeat. The last bar resolves to D and leaves room before the loop restarts.
+
+Render with `--track race`. The stereo 44.1 kHz Vorbis is 103.784 seconds
+at 148 BPM. Decoded measurements are -17.99 LUFS, peak 0.691, and endpoint
+difference 0.00002. Run the live Stadium playback check with
+`--music-pause-check --race-theme` on an isolated test profile.
