@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using N=System.Numerics;
 
 namespace Mori;
 
@@ -12,24 +11,23 @@ internal readonly record struct WanderPick(Vector3 Goal,bool Found,string Note);
 // obstacle steering reused by other executors. Route state is runtime-only.
 internal sealed class ChaoWander
 {
-    internal const int ReplanLimit=2, LegacyFallbackAfter=3;
+    internal const int LegacyFallbackAfter=3;
     internal const float ArrivalRadius=.5f, DetourArrival=.45f;
     private Vector3 detour;
     private float detourTime;
     private float bedSide;
+    private float probeTime;
+    private Vector3 probeAt, probeTravel;
+    private bool probeBlocked;
+
     internal bool GardenLandmarks { get; set; }=true;
     // Set by executors that walk under another area's rules (Coastal Cove Leisure).
     internal NavigationContext? ContextOverride { get; set; }
     internal NavigationContext Context => ContextOverride ?? (GardenLandmarks ? NavigationContext.Garden : NavigationContext.Open);
 
-    private readonly DetourSideMemory sides=new();
-    private readonly ChaoNavigationProgress progress=new();
-    private readonly ProblemGoalMemory problems=new();
-    private readonly List<Vector3> route=new(3);
-    private Vector3 routedGoal=new(float.NaN,0,0);
-    private bool arrived;
-    private int replans, emptyPicks;
-    private float clock;
+    private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
+    private DetourSideMemory sides=>route.Sides;
+    private int emptyPicks;
 
     // Read-only diagnostics.
     internal int ReachedCount { get; private set; }
@@ -38,23 +36,24 @@ internal sealed class ChaoWander
     internal int DetoursChosen { get; private set; }
     internal string LastFailure { get; private set; }="";
     internal string LastPick { get; private set; }="";
-    internal Vector3? CurrentGoal => float.IsNaN(routedGoal.X) ? null : routedGoal;
-    internal Vector3? CurrentWaypoint => route.Count>0 ? route[0] : null;
-    internal int RemainingWaypoints => route.Count;
-    internal int Replans => replans;
-    internal float StallTime => progress.StallTime;
+    internal Vector3? CurrentGoal => route.Goal;
+    internal Vector3? CurrentWaypoint => route.Waypoint;
+    internal int RemainingWaypoints => route.Remaining;
+    internal int Replans => route.Retries;
+    internal float StallTime => route.Progress.StallTime;
     internal float DetourSide => sides.Side;
+    internal bool DetourExhausted => sides.Exhausted;
     internal bool DetourActive => detourTime>0;
     internal object Diagnostic(string owner,float blockedTime) => new
     {
         owner, target=CurrentGoal is Vector3 g ? Fmt(g) : "none", waypoint=CurrentWaypoint is Vector3 w ? Fmt(w) : "none",
         remainingWaypoints=RemainingWaypoints, replans=Replans, detour=DetourActive, detourSide=sides.Side<0 ? "left" : sides.Side>0 ? "right" : "none",
         blockedTime=MathF.Round(blockedTime,2), stallTime=MathF.Round(StallTime,2), lastFailure=LastFailure.Length>0 ? LastFailure : "none",
-        lastPick=LastPick, reached=ReachedCount, safeCancels=SafeCancelCount, totalReplans=ReplanTotal,
+        status=route.Status.ToString(), replanReason=route.ReplanReason, cancelReason=route.CancelReason,
+        noProgressTime=MathF.Round(route.Progress.NoProgressTime,2), lastPick=LastPick, reached=ReachedCount, safeCancels=SafeCancelCount, totalReplans=ReplanTotal,
     };
     private static string Fmt(Vector3 v) => $"{v.X:F1}, {v.Z:F1}";
     private static float Flat(Vector3 v) { v.Y=0; return v.Length(); }
-    private static N.Vector2 Map(Vector3 v) => new(v.X,v.Z);
 
     // Legacy picker, retained only as the last resort so a walker is never trapped
     // (for example on a raised surface where no checked goal exists).
@@ -100,7 +99,7 @@ internal sealed class ChaoWander
             float distance=Flat(candidate-actor.Position);
             if ((GardenLandmarks && actor.Position.Y<.22f && fromBed.Length()<2.05f) ||
                 (GardenLandmarks && GardenArt.IsPondWater(candidate) && !inWater) ||
-                distance<.6f || problems.IsProblem(Map(candidate),clock)) { rejected++; continue; }
+                distance<.6f || route.IsProblem(candidate)) { rejected++; continue; }
             var probe=ChaoGroundNavigation.CheckPoint(actor,candidate,context,actor.Position.Y,.6f,drop:1.1f);
             if (!probe.Ok) { rejected++; continue; }
             Vector3? via=null;
@@ -142,9 +141,8 @@ internal sealed class ChaoWander
             return new(actor.Position,false,LastPick);
         }
         emptyPicks=0;
-        routedGoal=points[index];arrived=false;
-        if (vias[index] is Vector3 v) { route.Add(v); DetoursChosen++; }
-        route.Add(points[index]);
+        route.SetGoal(points[index]);
+        SetPath(points[index],vias[index]);
         LastPick=$"{points.Count}/12 safe, {(vias[index]!=null ? "detour" : "direct")}";
         return new(points[index],true,LastPick);
     }
@@ -152,54 +150,64 @@ internal sealed class ChaoWander
     // Point to steer toward for `goal`: a pending detour point, then the goal itself.
     // A goal that did not come from Pick gets the same path check once; an impassable
     // one is reported as Failed by the next Track so the owner chooses again.
-    internal Vector3 Next(CharacterBody3D actor,Vector3 goal)
+    internal Vector3 Next(CharacterBody3D actor,Vector3 goal,float goalTolerance=.05f,float arrivalRadius=ArrivalRadius,
+        bool authoredLeg=false,bool retryAfterCooldown=false)
     {
         var at=actor.Position;
-        if (float.IsNaN(routedGoal.X) || Flat(goal-routedGoal)>.05f)
+        if(route.SetGoal(goal,goalTolerance))
         {
-            ClearRoute();routedGoal=goal;
-            if (Flat(goal-at)>ArrivalRadius)
+            detourTime=0;
+            bedSide=0;
+        }
+        var original=route.Goal!.Value;
+        if(route.Status==ChaoRouteStatus.Unreachable && retryAfterCooldown && !route.IsProblem(original))
+            route.Reopen("temporary block expired");
+        if(route.Status==ChaoRouteStatus.Planning)
+        {
+            if(route.Complete(at,arrivalRadius))return at;
+            bool inWater=GardenLandmarks && GardenArt.IsPondWater(at);
+            Vector3? via=null;
+            if(!authoredLeg && ChaoGroundNavigation.CheckSegment(actor,at,original,Context,inWater)!=GroundRejection.None)
             {
-                bool inWater=GardenLandmarks && GardenArt.IsPondWater(at);
-                if (ChaoGroundNavigation.CheckSegment(actor,at,goal,Context,inWater)!=GroundRejection.None)
-                {
-                    var via=ChaoGroundNavigation.FindDetour(actor,at,goal,Context);
-                    if (via is Vector3 v) { route.Add(v); DetoursChosen++; }
-                    else planFailed=true;
-                }
+                via=ChaoGroundNavigation.FindDetour(actor,at,original,Context);
+                if(via==null)Fail("no passable path to goal");
             }
-            else arrived=true; // "stay here" goal: nothing to walk, nothing to count
-            route.Add(goal);
+            if(route.Status!=ChaoRouteStatus.Unreachable)SetPath(original,via);
         }
-        while (route.Count>1 && Flat(route[0]-at)<DetourArrival) route.RemoveAt(0);
-        return route.Count>0 ? route[0] : goal;
+        return route.Status==ChaoRouteStatus.Unreachable ? at : route.Aim(at,DetourArrival) ?? original;
     }
-    private bool planFailed;
 
-    // Progress of the current ordinary walk. Failed: the goal was remembered as a short-lived
-    // problem and the route released, so the owner should choose a new goal.
-    internal WanderStatus Track(CharacterBody3D actor,Vector3 steeringToward,bool intent,float dt)
+    private void SetPath(Vector3 goal,Vector3? via)
     {
-        clock+=dt;
-        if (float.IsNaN(routedGoal.X)) return WanderStatus.Idle;
-        if (arrived) return WanderStatus.Arrived;
-        if (planFailed) { Fail("no passable path to goal"); return WanderStatus.Failed; }
-        if (Flat(routedGoal-actor.Position)<ArrivalRadius)
-        { arrived=true;ReachedCount++;route.Clear();progress.Reset();sides.Reset();return WanderStatus.Arrived; }
-        var state=progress.Update(Map(actor.Position),actor.Rotation.Y,Map(steeringToward),intent,dt);
-        bool oscillating=sides.Exhausted;
-        if (state==NavigationProgressState.Moving && !oscillating) return WanderStatus.Moving;
-        if (state==NavigationProgressState.Idle) return WanderStatus.Idle;
-        if (replans<ReplanLimit)
+        if(via is Vector3 point)
         {
-            replans++;ReplanTotal++;
-            var via=Replan(actor,actor.Position,routedGoal,Context,sides.Side);
-            route.Clear();if (via is Vector3 v) { route.Add(v); DetoursChosen++; } route.Add(routedGoal);
-            progress.Reset();sides.Reset();detourTime=0;
-            return WanderStatus.Moving;
+            route.SetPath(new[]{point,goal});
+            DetoursChosen++;
         }
-        Fail(oscillating ? "detour oscillation" : state==NavigationProgressState.Stalled ? "no movement" : "no route progress");
-        return WanderStatus.Failed;
+        else route.SetPath(new[]{goal});
+    }
+
+    internal WanderStatus Track(CharacterBody3D actor,Vector3 steeringToward,bool intent,float dt,float pace=.4f,float arrivalRadius=ArrivalRadius)
+    {
+        if(route.Goal is not Vector3 goal)return WanderStatus.Idle;
+        if(route.Status==ChaoRouteStatus.Unreachable){route.Tick(dt);return WanderStatus.Failed;}
+        if(route.Status==ChaoRouteStatus.Arrived)return WanderStatus.Arrived;
+        if(route.Complete(actor.Position,arrivalRadius)){ReachedCount++;return WanderStatus.Arrived;}
+        var state=route.Track(actor.Position,actor.Rotation.Y,steeringToward,intent,dt,pace);
+        bool oscillating=sides.Exhausted;
+        if(state==NavigationProgressState.Idle && !oscillating)return WanderStatus.Idle;
+        if(state==NavigationProgressState.Moving && !oscillating)return WanderStatus.Moving;
+        string reason=oscillating ? "detour oscillation" : state==NavigationProgressState.Stalled ? "no movement" : "no route progress";
+        float preferredSide=sides.Side;
+        if(!route.Retry(reason))
+        {
+            LastFailure=reason;SafeCancelCount++;
+            return WanderStatus.Failed;
+        }
+        ReplanTotal++;
+        detourTime=0;
+        SetPath(goal,Replan(actor,actor.Position,goal,Context,preferredSide));
+        return WanderStatus.Moving;
     }
 
     // New local aim after a lack of progress: around static geometry when it blocks the
@@ -211,30 +219,30 @@ internal sealed class ChaoWander
             : ChaoGroundNavigation.FindDetour(actor,from,goal,context,side);
     }
 
-    // The physical executor reported a blocked body (ChaoMotion.BlockedTime).
-    internal void ReportBlocked() { if (!float.IsNaN(routedGoal.X) && !arrived) Fail("blocked"); }
-
     internal void Fail(string reason)
     {
-        if (!float.IsNaN(routedGoal.X)) problems.Add(Map(routedGoal),clock);
-        LastFailure=reason;SafeCancelCount++;ClearRoute();
+        LastFailure=reason;SafeCancelCount++;
+        route.Fail(reason);
+        detourTime=0;
     }
 
-    // Releases runtime route state (pickup, zone change, rebind or a new goal).
-    internal void ClearRoute()
+    internal void ClearRoute(string reason="released by action")
     {
-        route.Clear();routedGoal=new(float.NaN,0,0);arrived=false;replans=0;planFailed=false;
-        progress.Reset();sides.Reset();detourTime=0;bedSide=0;
+        route.Cancel(reason);
+        probeTime=0;
+        detourTime=0;
+        bedSide=0;
     }
 
-    internal void ForgetProblems() => problems.Clear();
+    internal void ForgetProblems() => route.Problems.Clear();
 
     public Vector3 Steer(CharacterBody3D actor,Vector3 toward,float dt)
     {
         sides.Tick(dt);
+        probeTime-=dt;
         if (toward.LengthSquared()<.05f) return toward;
         detourTime=Mathf.Max(0,detourTime-dt);
-        if (detourTime>0 && !Blocked(actor,detour*.62f)) return detour;
+        if (detourTime>0 && !ProbeBlocked(actor,detour*.62f)) return detour;
         var bed=actor.Position-ChaoRest.Bed; bed.Y=0;
         var goal=actor.Position+toward-ChaoRest.Bed; goal.Y=0;
         // An unreachable target inside the bed should be replaced, not circled forever.
@@ -252,7 +260,7 @@ internal sealed class ChaoWander
         }
         bedSide=0;
         var heading=toward.Normalized();
-        if (!Blocked(actor,heading*Mathf.Min(.75f,toward.Length())))
+        if (!ProbeBlocked(actor,heading*Mathf.Min(.75f,toward.Length())))
         {
             detourTime=0;
             return toward;
@@ -285,14 +293,26 @@ internal sealed class ChaoWander
         var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.6f,at-Vector3.Up*1.2f,1,
             new Godot.Collections.Array<Rid>{actor.GetRid()}));
         if (hit.Count==0) return false;
-        return !(GardenLandmarks && dryGoal && GardenArt.IsPondWater((Vector3)hit["position"]));
+        var floor=(Vector3)hit["position"];
+        return !(GardenLandmarks && dryGoal && GardenArt.IsPondWater(floor)) && Context.Water?.Invoke(floor)!=true;
+    }
+
+    private bool ProbeBlocked(CharacterBody3D actor,Vector3 travel)
+    {
+        if(probeTime>0 && actor.Position.DistanceSquaredTo(probeAt)<.0144f &&
+            travel.DistanceSquaredTo(probeTravel)<.0144f)return probeBlocked;
+        probeTime=.11f;
+        probeAt=actor.Position;
+        probeTravel=travel;
+        probeBlocked=Blocked(actor,travel);
+        return probeBlocked;
     }
 
     private static bool Blocked(CharacterBody3D actor,Vector3 travel)
     {
         var at=actor.GlobalTransform;
         at.Origin+=Vector3.Up*.065f;
-        var hit=new KinematicCollision3D();
+        using var hit=new KinematicCollision3D();
         return actor.TestMove(at,travel,hit) && hit.GetNormal().Y<.58f;
     }
 }

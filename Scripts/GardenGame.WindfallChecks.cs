@@ -40,6 +40,12 @@ public partial class GardenGame
             await CheckMeadowObstaclesAndIndicators(team);
             team.Discoveries.Enabled=false;
             var nav=team.Navigation;
+            if(OS.GetCmdlineUserArgs().Contains("--expedition-routes"))
+            {
+                await CheckExpeditionRouteRuntime(team);
+                GetTree().Quit();
+                return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--expedition-water"))
             {
                 await CheckExpeditionWater(team);

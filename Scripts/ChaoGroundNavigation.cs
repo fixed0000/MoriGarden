@@ -75,7 +75,7 @@ internal static class ChaoGroundNavigation
     {
         var flat=to-from;flat.Y=0;
         float length=flat.Length();
-        if (length<.05f) return GroundRejection.None;
+        if (length<.05f) return Mathf.Abs(from.Y-to.Y)>.6f ? GroundRejection.HeightStep : GroundRejection.None;
         int samples=Mathf.Clamp(Mathf.CeilToInt(length/1.25f),1,12);
         float spacing=length/samples;
         var previous=from;
@@ -94,7 +94,7 @@ internal static class ChaoGroundNavigation
     private static bool Swept(CharacterBody3D actor,Vector3 from,Vector3 to)
     {
         var start=new Transform3D(actor.GlobalBasis,from+Vector3.Up*.065f);
-        var collision=new KinematicCollision3D();
+        using var collision=new KinematicCollision3D();
         Queries++;
         // Gentle floor contacts slide; a steep face across the path is an obstacle.
         return actor.TestMove(start,to-from,collision,.001f) && collision.GetNormal().Y<.58f;

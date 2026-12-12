@@ -116,6 +116,7 @@ public partial class GardenEgg : CharacterBody3D
                 interests.Cancel(this,visual);
                 pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
                 rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
+                wander.ClearRoute("picked up");
                 distress.PickUp(visual,Asleep || islandNap.IsNapping,Data.Chao);
             }
             held=true;
@@ -214,7 +215,14 @@ public partial class GardenEgg : CharacterBody3D
             orb.SetDistressed(distress.Upset);
         }
         if(Data.Hatched && InFlight)Chao?.AdvanceCurrentState(dt,false);
-        if (Data.Hatched && !InFlight) return AdvanceChao(dt,fruitSlots,toy,fruitCarrier,rattle,flute,wateringCan,extraToys);
+        if (Data.Hatched && !InFlight)
+        {
+            bool usingGroundRoute=false;
+            bool residentChanged=AdvanceChao(dt,fruitSlots,toy,fruitCarrier,rattle,flute,wateringCan,extraToys,ref usingGroundRoute);
+            if(!usingGroundRoute && wander.CurrentGoal.HasValue)
+                wander.ClearRoute(Asleep ? "sleep" : "another action owns movement");
+            return residentChanged;
+        }
         if (!InFlight) return false;
         if (tossed && Chao?.CanAct==true)
         {
@@ -277,7 +285,7 @@ public partial class GardenEgg : CharacterBody3D
         RefreshArt();
     }
 
-    private bool AdvanceChao(float dt,IEnumerable<FruitTree>? fruitSlots,ToyCar? toy,Vector3? fruitCarrier,ToyCar? rattle,ToyCar? flute,WateringCan? wateringCan,IEnumerable<ToyCar>? extraToys)
+    private bool AdvanceChao(float dt,IEnumerable<FruitTree>? fruitSlots,ToyCar? toy,Vector3? fruitCarrier,ToyCar? rattle,ToyCar? flute,WateringCan? wateringCan,IEnumerable<ToyCar>? extraToys,ref bool usingGroundRoute)
     {
         var state=Data.Chao!;
         ImportedChao.ApplyDevelopment(visual,state);
@@ -370,7 +378,7 @@ public partial class GardenEgg : CharacterBody3D
         }
         if (cliff==null && wateringCan?.Step(this,visual,state,motion,dt,coordinatedLeisure && callRemaining<=0 && !rest.Requested && !islandNap.IsVisiting && !leisure.Active)==true)
             return false;
-        if (pillar.Active && pillar.Step(this,visual,state,motion,wander,dt)) return false;
+        if (pillar.Active && pillar.Step(this,visual,state,motion,dt)) return false;
         bool canChoose=coordinatedLeisure && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
             !rest.Requested && !islandNap.IsVisiting && !leisure.Active;
         if (cliff==null && interests.Step(this,visual,state,motion,dt,false,fruitSlots ?? Enumerable.Empty<FruitTree>(),
@@ -406,9 +414,8 @@ public partial class GardenEgg : CharacterBody3D
             return false;
         roam-=dt;
         if (roam<=0 && cliff==null && !called && coordinatedLeisure && !inWater && swimOuting.TryStart(state,GD.Randf)) return false;
-        if (roam<=0 || (!inWater && !motion.LeavingPond && motion.BlockedTime>.75f))
+        if (roam<=0)
         {
-            if (roam>0) wander.ReportBlocked();
             var pick=wander.Pick(this,Position,4.7f);
             wanderTarget=pick.Goal;
             motion.ClearBlocked();
@@ -418,25 +425,24 @@ public partial class GardenEgg : CharacterBody3D
         bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
         if(ordinaryWalk && ActivityAdapter.Allows(ChaoActivity.Wander) && GetTree().CurrentScene is GardenGame pauseGame &&
             wanderPause.Step(state,Data.Id,new Vector2(Position.X-wanderTarget.X,Position.Z-wanderTarget.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
-        {motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
+        {usingGroundRoute=true;motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
         var ordinaryGoal=ordinaryWalk && GetTree().CurrentScene is GardenGame game ? game.SocialWanderGoal(this,visual,state,Data.Id,wanderTarget,wander) : wanderTarget;
-        Vector3 target=called ? callTarget : ordinaryWalk ? wander.Next(this,ordinaryGoal) : wanderTarget;
-        if (cliff is Vector3 rockTarget) target=rockTarget;
-        target=motion.RouteOffUpperPlatform(Position,target);
+        Vector3 goal=cliff ?? (called ? callTarget : ordinaryGoal);
+        var exit=motion.RouteOffUpperPlatform(Position,goal);
+        usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
+        Vector3 target=usingGroundRoute ? wander.Next(this,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
         Vector3 offset=target-Position; offset.Y=0;
+        bool wantsGround=usingGroundRoute && !offset.IsZeroApprox();
         bool swimming=ChaoTraversalProfile.CanSwim(state);
         if (cliff==null && !inWater)
         {
-            if (!called && !motion.LeavingPond && !motion.Airborne)
-            {
-                var steered=wander.Steer(this,offset,dt);
-                if (steered.IsZeroApprox() && !offset.IsZeroApprox()) roam=0;
-                offset=steered;
-            }
+            if(usingGroundRoute || exit!=goal)offset=wander.Steer(this,offset,dt);
             offset=ChaoMotion.AvoidNeighbors(this,offset);
         }
         bool moving=motion.Step(this,offset,state,false,inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
-        if (ordinaryWalk && wander.Track(this,target,!offset.IsZeroApprox(),dt)==WanderStatus.Failed) roam=0;
+        if (usingGroundRoute && wander.Track(this,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false))==WanderStatus.Failed && !called)
+            roam=0;
+        if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(Position))usingGroundRoute=false;
         inWater=motion.IsSwimmingAt(Position);
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.Flying);

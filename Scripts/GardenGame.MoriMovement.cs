@@ -39,6 +39,14 @@ public partial class GardenGame
 
     private void MoveFriend(float dt)
     {
+        bool usingGroundRoute=false;
+        MoveFriend(dt,ref usingGroundRoute);
+        if(!usingGroundRoute && moriWander.CurrentGoal.HasValue)
+            moriWander.ClearRoute(carrying ? "picked up" : sleeping ? "sleep" : "another action owns movement");
+    }
+
+    private void MoveFriend(float dt,ref bool usingGroundRoute)
+    {
         if(friend.Visible)moriVoice.Step(friendArt,pet,sleeping || moriIslandNap.IsNapping,dt,GardenSocialUses(friend));
         ImportedChao.ApplyDevelopment(friendArt,pet);
         if(GardenActivitiesEnabled && friend.Visible && pet.CanAct)
@@ -178,7 +186,7 @@ public partial class GardenGame
         }
         if (cliff==null && CanInGarden?.Step(friend,friendArt,pet,chaoMotion,dt,
             coordinatedLeisure && callTime<=0 && !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip)==true) return;
-        if (moriPillar.Active && moriPillar.Step(friend,friendArt,pet,chaoMotion,moriWander,dt)) return;
+        if (moriPillar.Active && moriPillar.Step(friend,friendArt,pet,chaoMotion,dt)) return;
         bool canChoose=coordinatedLeisure && !chaoMotion.Airborne &&
             !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
             !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip;
@@ -267,31 +275,31 @@ public partial class GardenGame
 
         bool ordinaryWalk=!following && !swimmingTrip && cliff==null && !chaoMotion.LeavingPond && !chaoMotion.Airborne && !inWater;
         if(GardenActivitiesEnabled && ordinaryWalk && MainActivity.Allows(ChaoActivity.Wander) && moriWanderPause.Step(pet,"main",FlatDistance(target,friend.Position)<.35f,pet.GardenSeconds))
-        {chaoMotion.Step(friend,Vector3.Zero,pet,false,false,dt,false,out _);ImportedChao.MovePose(friendArt,chaoGait,false,false,false,false,false,false);return;}
-        // Plan toward the point actually walked to (KeepInGarden keeps it off trees, feeder and pond).
-        if(ordinaryWalk)target=moriWander.Next(friend,KeepInGarden(SocialWanderGoal(friend,friendArt,pet,"main",target,moriWander)));
-        if(zone==GardenZone.Garden)target=chaoMotion.RouteOffUpperPlatform(friend.Position,target);
+        {usingGroundRoute=true;chaoMotion.Step(friend,Vector3.Zero,pet,false,false,dt,false,out _);ImportedChao.MovePose(friendArt,chaoGait,false,false,false,false,false,false);return;}
+        // Authored exits and water own motion until they release it.
+        if(ordinaryWalk)target=KeepInGarden(SocialWanderGoal(friend,friendArt,pet,"main",target,moriWander));
         if(zone==GardenZone.CoastalCove)target=CoastalCove.LandPoint(target);
+        var exit=zone==GardenZone.Garden ? chaoMotion.RouteOffUpperPlatform(friend.Position,target) : target;
+        bool authoredExit=exit!=target;
+        usingGroundRoute=(ordinaryWalk || following && !inWater && !chaoMotion.Airborne && cliff==null &&
+            !chaoMotion.LeavingPond) && exit==target;
+        moriWander.GardenLandmarks=zone==GardenZone.Garden;
+        if(usingGroundRoute)target=moriWander.Next(friend,target,following ? .55f : .05f,retryAfterCooldown:following);
+        else target=exit;
         var difference=FlatDistance(target,friend.Position)<.17f ? Vector3.Zero :
             KeepInGarden(target,allowWater:swimmingTrip || inWater || cliff!=null || following)-friend.Position;
         difference.Y=0;
+        bool wantsGround=usingGroundRoute && !difference.IsZeroApprox();
         if (cliff==null && !inWater)
         {
-            if (!following && !swimmingTrip && !chaoMotion.LeavingPond && !chaoMotion.Airborne)
-            {
-                var steered=moriWander.Steer(friend,difference,dt);
-                if (steered.IsZeroApprox() && !difference.IsZeroApprox()) wanderTime=0;
-                difference=steered;
-            }
+            if (usingGroundRoute || authoredExit) difference=moriWander.Steer(friend,difference,dt);
             difference=ChaoMotion.AvoidNeighbors(friend,difference);
         }
         bool moving=chaoMotion.Step(friend,difference,pet,false,inWater,dt,zone==GardenZone.Garden,out bool hardLanding,allowIslandDrift:!following);
-        if (ordinaryWalk && moriWander.Track(friend,target,!difference.IsZeroApprox(),dt)==WanderStatus.Failed) wanderTime=0;
-        if (!inWater && !chaoMotion.LeavingPond && chaoMotion.BlockedTime>.7f && !following && cliff==null)
-        {
-            if (swimmingTrip && !leavingWater) leavingWater=true;
-            else { swimmingTrip=false; wanderTime=0; chaoMotion.ClearBlocked(); moriWander.ReportBlocked(); }
-        }
+        if (usingGroundRoute && moriWander.Track(friend,target,wantsGround,dt,ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,false))==WanderStatus.Failed && !following)
+            wanderTime=0;
+        if (chaoMotion.Airborne || chaoMotion.WallClimbing || chaoMotion.IsSwimmingAt(friend.Position))usingGroundRoute=false;
+        if (!inWater && chaoMotion.BlockedTime>.7f && swimmingTrip && !leavingWater) leavingWater=true;
         inWater=zone==GardenZone.Garden && chaoMotion.IsSwimmingAt(friend.Position);
         wake.Visible=inWater;
         if (hardLanding)

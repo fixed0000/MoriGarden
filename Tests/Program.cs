@@ -9,6 +9,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--navigation-check")>=0){ChaoGroundNavigationChecks.Run(Check);Console.WriteLine($"NAVIGATION_OK {checks}");return;}
 if(Array.IndexOf(args,"--jump-profile-check")>=0){JumpProfileChecks.Run(Check);Console.WriteLine($"JUMP_PROFILE_OK {checks}");return;}
 if(Array.IndexOf(args,"--ground-movement-check")>=0){GroundMovementChecks.Run(Check);Console.WriteLine($"GROUND_MOVEMENT_OK {checks}");return;}
 if(Array.IndexOf(args,"--stat-normalization-check")>=0){StatNormalizationChecks.Run(Check);Console.WriteLine($"STAT_NORMALIZATION_OK {checks}");return;}

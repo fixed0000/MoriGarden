@@ -19,7 +19,7 @@ internal sealed class DiscoveryReservations
             var point=item.Interaction!=null && nav.Safe(raw) ? raw : nav.Nearest(raw);
             if(attempt==0 && item.Interaction?.ApproachPoint is {} preferred && nav.Safe(preferred))point=preferred;
             if(point.DistanceTo(item.GlobalPosition)>3 || slots.Values.Any(s=>ExpeditionCompanion.Flat(s.Point,point)<.9f) ||
-                team.Any(m=>m!=pet && ExpeditionCompanion.Flat(m.Body.Position,point)<.65f) || nav.Path(pet.Body.Position,point).Length==0)continue;
+                team.Any(m=>m!=pet && ExpeditionCompanion.Flat(m.Body.Position,point)<.65f) || nav.Plan(pet.Body,point,null,out _).Length==0)continue;
             slots[pet.Pet.Id]=(item.Definition.Id,point);return point;
         }
         return null;

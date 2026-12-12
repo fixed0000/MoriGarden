@@ -109,7 +109,7 @@ public partial class GardenGame
             while(FlatDistance(actor.Position,GardenArt.WaterfallExit)>.45f && descent++<3600)
             {
                 var goal=motion.RouteOffUpperPlatform(actor.Position,lower);
-                var delta=walk.Next(actor,goal)-actor.Position;delta.Y=0;delta=walk.Steer(actor,delta,dt);
+                var delta=walk.Next(actor,goal,authoredLeg:true)-actor.Position;delta.Y=0;delta=walk.Steer(actor,delta,dt);
                 var before=actor.Position;motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,delta),state,false,false,dt,true,out _);
                 ImportedChao.Gait(art,descent*dt*8,true,false);
                 if(actor.Position.DistanceTo(before)>.18f || actor.Position.Y<5.25f)throw new Exception(id+" left stair surface during descent: "+actor.Position);
@@ -136,7 +136,7 @@ public partial class GardenGame
             {
                 if(legs[i]>=3)continue;var body=bodies[i];var goal=paths[i][legs[i]];
                 if(FlatDistance(body.Position,goal)<.23f){legs[i]++;walks[i].ClearRoute();continue;}
-                var delta=walks[i].Next(body,goal)-body.Position;delta.Y=0;
+                var delta=walks[i].Next(body,goal,authoredLeg:true)-body.Position;delta.Y=0;
                 delta=ChaoMotion.AvoidNeighbors(body,walks[i].Steer(body,delta,dt));
                 motions[i].Step(body,delta,states[i],false,false,dt,false,out _);
             }

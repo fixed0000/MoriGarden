@@ -74,6 +74,24 @@ internal static class ChaoGroundNavigationChecks
         var sa=new DetourSideMemory();var sb=new DetourSideMemory();sa.Choose(1);sa.Choose(-1);sa.Choose(1);sa.Choose(-1);
         check(sa.Exhausted && !sb.Exhausted && sb.Side==0,"Nav U independent Chao keep independent detour sides");
 
+        var route=new ChaoRoute<Vector3>(point=>point);
+        var original=new Vector3(5,1,0);
+        route.SetGoal(original);
+        route.SetPath(new[]{new Vector3(2,1,0)});
+        check(route.Aim(new(2,1,0),.45f)==null && !route.Complete(new(2,1,0),.45f) &&
+            route.Goal==original,"A partial route does not replace or complete the original goal");
+        check(!route.Complete(new(5,0,0),.45f) && route.Complete(original,.45f),"Route completion checks height as well as lateral proximity");
+        route.Cancel("pickup");
+        check(route.Goal==null && route.CancelReason=="pickup" && route.Remaining==0,"Cancellation releases the path and records its reason");
+        route.SetGoal(original);
+        route.SetPath(new[]{original});
+        check(route.Retry("block") && route.Retry("block") && !route.Retry("blocked again") &&
+            route.IsProblem(original) && route.Status==ChaoRouteStatus.Unreachable,"Repeated block has bounded, local recovery");
+        check(!new ChaoRoute<Vector3>(point=>point).IsProblem(original),"A different Chao can still plan to a blocked Chao's goal");
+        progress.Reset();stalled=false;
+        for(int i=0;i<240;i++)stalled|=progress.Update(new(i*.0015f,0),0,goal,true,dt,.03f)!=NavigationProgressState.Moving;
+        check(!stalled,"Measured slow crawling remains progress");
+
         // Route G — saved leisure identities and geometry are unchanged by navigation work.
         string catalog=string.Join(";",LeisureDestinationCatalog.All.Select(d=>d.Id+"="+string.Join("|",d.Points.Select(p=>$"{p.X},{p.Y},{p.Z}"))));
         check(catalog=="garden/leisure/route-0=12,0,12|29,0,12|46,0,12|64,0,12;garden/leisure/route-1=-15,0,14|-25,0,14|-35,0,14|-45,0,14;"+

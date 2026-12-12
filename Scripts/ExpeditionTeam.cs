@@ -15,6 +15,7 @@ internal sealed class ExpeditionTeam
     private readonly ExpeditionNavigation nav;
     internal ExpeditionNavigation Navigation=>nav;
     private Vector3 anchor,lastPlayer;
+    private readonly Dictionary<string,(Vector3 Desired,Vector3 Goal)> formation=new();
     private float playerSpeed;
     internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player)
     {
@@ -82,7 +83,11 @@ internal sealed class ExpeditionTeam
     {
         int i=Members.IndexOf(m);float angle=i*Mathf.Tau/3+.5f;
         float radius=1.2f+(m.Pet.State.Curiosity+100)*.004f+(100-Mathf.Clamp(m.Pet.State.Bond,0,100))*.009f;
-        return nav.Nearest(player+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*radius);
+        var desired=player+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*radius;
+        if(formation.TryGetValue(m.Pet.Id,out var prior) && desired.DistanceSquaredTo(prior.Desired)<.12f)return prior.Goal;
+        var goal=nav.Nearest(desired);
+        formation[m.Pet.Id]=(desired,goal);
+        return goal;
     }
     internal void Step(float dt,Vector3 player,Camera3D camera)
     {
@@ -121,7 +126,7 @@ internal sealed class ExpeditionTeam
         {
             if(m.Partner is not {} other || string.CompareOrdinal(m.Pet.Id,other.Pet.Id)>=0 ||
                 m.Intent!=ExpeditionIntent.Social || other.Intent!=ExpeditionIntent.Social || m.WalkedTogether)continue;
-            if(ExpeditionCompanion.Flat(m.Body.Position,m.Goal)>.5f || ExpeditionCompanion.Flat(other.Body.Position,other.Goal)>.5f)continue;
+            if(!m.AtGoal || !other.AtGoal)continue;
             m.SocialContact+=dt;
             if(m.SocialContact<3)continue;
             var center=(m.Body.Position+other.Body.Position)*.5f;
@@ -132,6 +137,7 @@ internal sealed class ExpeditionTeam
             var firstGoal=nav.Nearest(target-side);
             var secondGoal=nav.Nearest(target+side);
             float travel=PairTravelSeconds(m,firstGoal,other,secondGoal);
+            if(!float.IsFinite(travel)){m.SocialContact=0;continue;}
             m.UpdateGoal(firstGoal);other.UpdateGoal(secondGoal);
             m.HoldSocial(travel+8);other.HoldSocial(travel+8);
             m.WalkedTogether=other.WalkedTogether=true;
@@ -141,19 +147,22 @@ internal sealed class ExpeditionTeam
     }
     private float PairTravelSeconds(ExpeditionCompanion first,Vector3 firstGoal,ExpeditionCompanion second,Vector3 secondGoal)
     {
-        float RouteLength(Vector3 start,Vector3 goal)
+        float RouteLength(ExpeditionCompanion member,Vector3 goal)
         {
+            var path=nav.Plan(member.Body,goal,null,out _);
+            if(path.Length==0)return float.PositiveInfinity;
+            var start=member.Body.Position;
             float distance=0;
-            foreach(var point in nav.Path(start,goal))
+            foreach(var point in path)
             {
                 distance+=ExpeditionCompanion.Flat(start,point);
                 start=point;
             }
             return distance+ExpeditionCompanion.Flat(start,goal);
         }
-        return ChaoCompanionWalkPolicy.ExpeditionTravelSeconds(
-            first.Pet.State,RouteLength(first.Body.Position,firstGoal),
-            second.Pet.State,RouteLength(second.Body.Position,secondGoal));
+        float firstDistance=RouteLength(first,firstGoal), secondDistance=RouteLength(second,secondGoal);
+        if(!float.IsFinite(firstDistance) || !float.IsFinite(secondDistance))return float.PositiveInfinity;
+        return ChaoCompanionWalkPolicy.ExpeditionTravelSeconds(first.Pet.State,firstDistance,second.Pet.State,secondDistance);
     }
 
     internal void Decide(ExpeditionCompanion m,Vector3 player)
@@ -175,6 +184,8 @@ internal sealed class ExpeditionTeam
             if(ExpeditionCompanion.Flat(point,beside)<.75f || occupied.Any(p=>ExpeditionCompanion.Flat(p,beside)<1.1f))
                 beside=Spawn(point,1,occupied.Append(point));
             float duration=25+PairTravelSeconds(m,point,other,beside);
+            if(!float.IsFinite(duration))
+            {m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3);return;}
             m.SetIntent(resting ? ExpeditionIntent.Rest : intent,point,duration,true);
             other.SetIntent(resting ? ExpeditionIntent.Rest : intent,beside,duration,true);
             m.Partner=other;other.Partner=m;
@@ -194,7 +205,7 @@ internal sealed class ExpeditionTeam
             if(m.Pet.State.History.FavoritePlace(nav.Area)?.Place is {} favorite && m.Random.NextDouble()<.28)
             {
                 var remembered=nav.Nearest(new(favorite.X,favorite.Y,favorite.Z));
-                if(ExpeditionCompanion.Flat(remembered,center)<radius && nav.Safe(remembered) && nav.Path(m.Body.Position,remembered).Length>0)goal=remembered;
+                if(ExpeditionCompanion.Flat(remembered,center)<radius && nav.Safe(remembered) && nav.Plan(m.Body,remembered,null,out _).Length>0)goal=remembered;
             }
         }
         else if(intent==ExpeditionIntent.Follow)goal=Formation(m,player);
@@ -218,6 +229,7 @@ internal sealed class ExpeditionTeam
     internal void Reposition(Vector3 player)
     {
         Discoveries.CancelAll("relocated");
+        formation.Clear();
         lastPlayer=player;
         var placed=new List<Vector3>();
         foreach(var m in Members.Where(m=>!m.Held)) { m.ResetWaterTravel();m.Body.Position=Spawn(player,placed.Count,placed);placed.Add(m.Body.Position);m.Body.ResetPhysicsInterpolation();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3); }

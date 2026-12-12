@@ -1,12 +1,20 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Mori;
 
 // One dry-land graph shared by the team. Geometry is sampled, not duplicated as a second landscape.
+internal sealed partial class ExpeditionRouteGraph : AStar3D
+{
+    internal Func<long,long,bool>? Blocked;
+    public override bool _FilterNeighbor(long fromId,long neighborId) => Blocked?.Invoke(fromId,neighborId)==true;
+}
+
 internal sealed class ExpeditionNavigation
 {
-    private readonly AStar3D graph=new();
+    private readonly ExpeditionRouteGraph graph=new();
     private readonly Dictionary<Vector2I,long> cells=new();
     private readonly float grid;
     private readonly Rect2 bounds;
@@ -14,6 +22,7 @@ internal sealed class ExpeditionNavigation
     private static readonly Vector2I[] NeighborSteps={new(1,0),new(0,1),new(1,1),new(1,-1)};
     private readonly Node3D world;
     internal string Area { get; }
+    internal NavigationContext Ground { get; }
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
     internal NaturalWaterBody Water=>water;
     internal bool ClearWaterLine(Vector3 at)
@@ -29,6 +38,7 @@ internal sealed class ExpeditionNavigation
         Area=ExpeditionArt.Area(world);
         bounds=ExpeditionArt.Bounds(Area);
         water=ExpeditionArt.Water(Area);
+        Ground=new(false,bounds,Water:p=>water.Depth(new(p.X,p.Z))>.015f);
         grid=Area==WorldCatalog.Meadow ? 1.6f : 1.1f;
         var space=world.GetWorld3D().DirectSpaceState;
         int minX=Mathf.CeilToInt(bounds.Position.X/grid),minZ=Mathf.CeilToInt(bounds.Position.Y/grid);
@@ -92,9 +102,79 @@ internal sealed class ExpeditionNavigation
         long a=ClosestPoint(from), b=ClosestPoint(to);
         return a<0 || b<0 ? System.Array.Empty<Vector3>() : graph.GetPointPath(a,b);
     }
-    public void Repair(Vector3 from,Vector3 waypoint)
+    internal Vector3[] Plan(CharacterBody3D actor,Vector3 goal,Func<long,long,bool>? blocked,out string reason)
     {
-        long a=ClosestPoint(from),b=ClosestPoint(waypoint);
-        if(a>=0 && b>=0 && a!=b && graph.ArePointsConnected(a,b))graph.DisconnectPoints(a,b);
+        var from=actor.Position;
+        var target=ChaoGroundNavigation.CheckPoint(actor,goal,Ground,goal.Y,.6f);
+        if(!target.Ok)
+        {
+            reason="unsafe goal: "+target.Reason;
+            return Array.Empty<Vector3>();
+        }
+        // The provider may project a point onto its measured floor, but must not
+        // substitute a different height or a different position for the request.
+        if(Mathf.Abs(target.Floor.Y-goal.Y)>.45f)
+        {
+            reason="goal has no support at its requested elevation";
+            return Array.Empty<Vector3>();
+        }
+
+        bool Clear(Vector3 a,Vector3 b) => ChaoGroundNavigation.CheckSegment(actor,a,b,Ground)==GroundRejection.None;
+        if(blocked==null && from.DistanceSquaredTo(goal)<4 && Clear(from,target.Floor))
+        {reason="";return new[]{target.Floor};}
+        var starts=Connectors(from).Where(id=>Clear(from,graph.GetPointPosition(id))).Take(3).ToArray();
+        if(starts.Length==0)
+        {
+            reason="no safe connector from Chao to graph";
+            return Array.Empty<Vector3>();
+        }
+        var ends=Connectors(target.Floor).Where(id=>Clear(graph.GetPointPosition(id),target.Floor)).Take(3).ToArray();
+        if(ends.Length==0)
+        {
+            reason="no safe connector from graph to goal";
+            return Array.Empty<Vector3>();
+        }
+
+        graph.Blocked=blocked;
+        graph.NeighborFilterEnabled=blocked!=null;
+        try
+        {
+            foreach(long start in starts)
+                foreach(long end in ends)
+                {
+                    var path=graph.GetPointPath(start,end);
+                    if(path.Length==0)continue;
+                    // Validate the adjoining edges where the body's size and
+                    // current blockers can differ from the shared graph sample.
+                    if(path.Length>1 && (!Clear(path[0],path[1]) || !Clear(path[^2],path[^1])))continue;
+                    var result=new Vector3[path.Length+1];
+                    path.CopyTo(result,0);
+                    result[^1]=target.Floor;
+                    reason="";
+                    return result;
+                }
+        }
+        finally
+        {
+            graph.NeighborFilterEnabled=false;
+            graph.Blocked=null;
+        }
+        reason="no graph path between safe connectors";
+        return Array.Empty<Vector3>();
+    }
+
+    private IEnumerable<long> Connectors(Vector3 at)
+    {
+        var center=new Vector2I(Mathf.RoundToInt(at.X/grid),Mathf.RoundToInt(at.Z/grid));
+        var local=new List<long>(25);
+        for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+            if(cells.TryGetValue(center+new Vector2I(x,z),out long id))local.Add(id);
+        return local.OrderBy(id=>graph.GetPointPosition(id).DistanceSquaredTo(at)).Take(8);
+    }
+
+    internal (long From,long To)? EdgeAt(Vector3 from,Vector3 to)
+    {
+        long a=ClosestPoint(from), b=ClosestPoint(to);
+        return a>=0 && b>=0 && a!=b && graph.ArePointsConnected(a,b) ? (Math.Min(a,b),Math.Max(a,b)) : null;
     }
 }

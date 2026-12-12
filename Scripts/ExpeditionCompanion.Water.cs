@@ -33,6 +33,8 @@ internal sealed partial class ExpeditionCompanion
     internal void ResetWaterTravel()
     {
         waterTrip=null;
+        ResetGroundRoute("water and ground route reset");
+        blockedEdges.Clear();
         blockedWaterPosition=null;
         waterCheck=0;
         waterCall=false;
@@ -121,9 +123,9 @@ internal sealed partial class ExpeditionCompanion
             far.Y=nav.Height(far.X,far.Z)+.025f;
             if(!nav.Safe(near) || !nav.Safe(far))return null;
             float land=0;
-            var path=nav.Path(origin,far);
+            var path=nav.Plan(Body,far,null,out _);
             for(int i=1;i<path.Length;i++)land+=Flat(path[i-1],path[i]);
-            if(path.Length<2)land=180;
+            if(path.Length==0)land=180;
             var middle=near.Lerp(far,.5f);
             string source=middle.X<24 ? "crossing/pond" : middle.Z<-30 ? "crossing/lake" : "crossing/river";
             bool landing=Mathf.Abs(near.Y-far.Y)<.44f;
@@ -134,11 +136,11 @@ internal sealed partial class ExpeditionCompanion
         bank.Y=nav.Height(bank.X,bank.Z)+.025f;
         if(!nav.Safe(bank))return null;
         var other=nav.Nearest(player);
-        var detour=nav.Path(origin,other);
+        var detour=nav.Plan(Body,other,null,out _);
         float length=0;
         for(int i=1;i<detour.Length;i++)length+=Flat(detour[i-1],detour[i]);
         var sourceId=bank.X<24 ? "crossing/pond" : bank.Z<-30 ? "crossing/lake" : "crossing/river";
-        return new(bank,other,direction,30,depth,false,false,detour.Length>1 ? length : 180,sourceId);
+        return new(bank,other,direction,30,depth,false,false,detour.Length>0 ? length : 180,sourceId);
     }
 
     private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60)

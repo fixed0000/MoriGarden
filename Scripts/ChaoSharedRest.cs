@@ -76,7 +76,7 @@ internal sealed class ChaoSharedRest
                 toward=g.Route.Steer(c.Actor,toward,dt);toward=ChaoMotion.AvoidNeighbors(c.Actor,toward);
                 bool moved=g.Motion.Step(c.Actor,toward,c.Pet,false,false,dt,false,out _);
                 g.Gait+=dt*Mathf.Clamp(g.Motion.GroundSpeed*9,4,19);ImportedChao.MovePose(c.Art,g.Gait,moved,false,false,false,false,false);
-                if(!at && g.Route.Track(c.Actor,aim,true,dt)==WanderStatus.Failed){Cancel(reason:"Route failed");return;}
+                if(!at && g.Route.Track(c.Actor,aim,true,dt,ChaoWalkingPace.Evaluate(c.Pet.Run,c.Pet.RunAbility,false),.18f)==WanderStatus.Failed){Cancel(reason:"Route failed");return;}
             }
             if(arrived){Phase="Resting";foreach(var g in new[]{first!,second!})g.Chao.Actor.Rotation=new(0,Mathf.Atan2(facing.X,facing.Z),0);}
             return;

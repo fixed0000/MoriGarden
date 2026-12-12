@@ -17,6 +17,7 @@ internal sealed class ChaoInterests
     private FruitMeal meal=new();
     private string? mealGiver;
     private readonly ChaoRising rising=new();
+    private readonly ChaoWander approach=new();
     internal void ContinueGivenMeal(FruitTree food,FruitMeal progress)
     {
         fruit=food; toy=null; tree=false; stage=Stage.Meal; elapsed=0; meal=progress; mealGiver=PetState.CurrentHero;
@@ -95,11 +96,22 @@ internal sealed class ChaoInterests
                     if (offset.Length()>reach || motion.Airborne)
                     {
                         bool wet=motion.IsSwimmingAt(actor.Position);
-                        bool moving=motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,offset),chao,false,wet,dt,true,out _);
+                        var destination=target-offset.Normalized()*Mathf.Max(.05f,reach-.23f);
+                        destination.Y=actor.Position.Y;
+                        var exit=motion.RouteOffUpperPlatform(actor.Position,destination);
+                        bool ground=!wet && !motion.Airborne && exit==destination;
+                        var aim=ground ? approach.Next(actor,destination,.22f,arrivalRadius:.09f) : exit;
+                        var toward=aim-actor.Position;toward.Y=0;
+                        if(ground)toward=approach.Steer(actor,toward,dt);
+                        else if(approach.CurrentGoal.HasValue)approach.ClearRoute("special item approach");
+                        bool moving=motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,toward),chao,false,wet,dt,true,out _);
+                        if(ground && approach.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.09f)==WanderStatus.Failed)
+                        {LastFailureReason="Item approach blocked";Finish(art);return true;}
                         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
                         ImportedChao.MovePose(art,gait,moving,wet,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.Flying);
                         return true;
                     }
+                    approach.ClearRoute("within interaction distance");
                     Face(actor,offset);
                     Next(Stage.Idea);
                     if (art.Basis.Y.Normalized().Dot(Vector3.Up)<.8f) { rising.Begin(art); return true; }
@@ -229,6 +241,7 @@ internal sealed class ChaoInterests
     private void Finish(Node3D art)
     {
         rising.Cancel();
+        approach.ClearRoute("item action ended");
         if (stage is Stage.Meal or Stage.Shake) ImportedChao.PauseAfterAction(art);
         delay=favorite ? 5 : 11;
         Next(Stage.Idle);

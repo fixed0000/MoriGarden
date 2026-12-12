@@ -176,7 +176,7 @@ internal sealed class ChaoGardenObservation
             var aim=route.Next(actor,target.Goal);var toward=aim-actor.Position;toward.Y=0;toward=ChaoMotion.AvoidNeighbors(actor,route.Steer(actor,toward,dt));
             bool moved=motion.Step(actor,toward,state,false,false,dt,false,out _);gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
             ImportedChao.MovePose(art,gait,moved,false,false,false,false,false);
-            if(route.Track(actor,aim,!toward.IsZeroApprox(),dt)==WanderStatus.Failed){Cancel(art,"Observation approach blocked");return false;}
+            if(route.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false))==WanderStatus.Failed){Cancel(art,"Observation approach blocked");return false;}
         }
         else
         {

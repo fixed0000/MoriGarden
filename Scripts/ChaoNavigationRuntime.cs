@@ -28,17 +28,19 @@ internal sealed class ChaoNavigationProgress
 
     // `goal` is the point currently steered toward (a safe detour point or the next
     // waypoint), so a correct detour that briefly moves away from the final goal is fine.
-    internal NavigationProgressState Update(Vector2 position,float yaw,Vector2 goal,bool intent,float dt)
+    internal NavigationProgressState Update(Vector2 position,float yaw,Vector2 goal,bool intent,float dt,float pace=.4f)
     {
         if (!intent) { windowTime=StallTime=0;anchored=false;return State=NavigationProgressState.Idle; }
         if (Vector2.DistanceSquared(goal,subGoal)>.0025f) { subGoal=goal;bestRemaining=float.MaxValue;routeTime=0; }
         if (!anchored) { anchor=position;anchorYaw=yaw;windowTime=0;anchored=true; }
+        float travel=Math.Clamp(pace*Window*.35f,.025f,MinimumMove);
+        float improvement=Math.Clamp(pace*RouteWindow*.35f,.055f,RouteImprovement);
         windowTime+=dt;
-        if (Vector2.Distance(position,anchor)>=MinimumMove || MathF.Abs(AngleDifference(anchorYaw,yaw))>=MinimumTurn)
+        if (Vector2.Distance(position,anchor)>=travel || MathF.Abs(AngleDifference(anchorYaw,yaw))>=MinimumTurn)
         { anchor=position;anchorYaw=yaw;windowTime=StallTime=0; }
         else if (windowTime>=Window) StallTime+=dt;
         float remaining=Vector2.Distance(position,goal);
-        if (remaining<bestRemaining-RouteImprovement) { bestRemaining=remaining;routeTime=0; }
+        if (remaining<bestRemaining-improvement) { bestRemaining=remaining;routeTime=0; }
         else routeTime+=dt;
         return State=windowTime>=Window ? NavigationProgressState.Stalled
             : routeTime>=RouteWindow ? NavigationProgressState.NoRouteProgress : NavigationProgressState.Moving;
@@ -48,6 +50,138 @@ internal sealed class ChaoNavigationProgress
     {
         float difference=(to-from)%MathF.Tau;
         return (2*difference)%MathF.Tau-difference;
+    }
+}
+
+internal enum ChaoRouteStatus { Idle, Planning, Moving, Arrived, Unreachable, Cancelled }
+
+/// <summary>Runtime state for a single movement owner. Geometry and physics remain with its caller.</summary>
+internal sealed class ChaoRoute<T> where T : struct
+{
+    private readonly Func<T,Vector3> coordinates;
+    private readonly List<T> points=new();
+    private int next;
+    private float clock;
+    internal const int RetryLimit=2;
+    internal ChaoRoute(Func<T,Vector3> coordinates) => this.coordinates=coordinates;
+    internal ChaoNavigationProgress Progress { get; }=new();
+    internal ProblemGoalMemory Problems { get; }=new();
+    internal DetourSideMemory Sides { get; }=new();
+    internal T? Goal { get; private set; }
+    internal T? Waypoint => next<points.Count ? points[next] : null;
+    internal int Remaining => points.Count-next;
+    internal int Retries { get; private set; }
+    internal ChaoRouteStatus Status { get; private set; }
+    internal string ReplanReason { get; private set; }="";
+    internal string CancelReason { get; private set; }="";
+    internal string Failure { get; private set; }="";
+    internal float RemainingDistance(T position)
+    {
+        float distance=0;
+        for(int i=next;i<points.Count;i++)
+        {
+            distance+=Vector2.Distance(Map(position),Map(points[i]));
+            position=points[i];
+        }
+        return distance;
+    }
+
+    internal bool SetGoal(T goal,float tolerance=.05f)
+    {
+        if(Goal is T current && Near(current,goal,tolerance))return false;
+        if(Goal.HasValue)Cancel("goal changed");
+        Goal=goal;
+        Retries=0;
+        ReplanReason="new goal";
+        Status=ChaoRouteStatus.Planning;
+        return true;
+    }
+
+    internal void SetPath(IEnumerable<T> route)
+    {
+        points.Clear();
+        points.AddRange(route);
+        next=0;
+        Progress.Reset();
+        Status=ChaoRouteStatus.Moving;
+    }
+
+    internal T? Aim(T position,float radius,bool advance=true)
+    {
+        if(advance)
+            while(next<points.Count && Near(position,points[next],radius)) next++;
+        return Waypoint;
+    }
+
+    internal bool Complete(T position,float radius)
+    {
+        if(Goal is not T goal || !Near(position,goal,radius))return false;
+        if(Status!=ChaoRouteStatus.Arrived)ClearPath();
+        Status=ChaoRouteStatus.Arrived;
+        return true;
+    }
+
+    internal NavigationProgressState Track(T position,float yaw,T aim,bool intent,float dt,float pace)
+    {
+        clock+=dt;
+        return Progress.Update(Map(position),yaw,Map(aim),intent,dt,pace);
+    }
+
+    internal bool Reopen(string reason)
+    {
+        if(!Goal.HasValue)return false;
+        ClearPath();
+        Retries=0;
+        ReplanReason=reason;
+        Status=ChaoRouteStatus.Planning;
+        return true;
+    }
+
+    internal bool Retry(string reason)
+    {
+        if(Retries>=RetryLimit){Fail(reason);return false;}
+        Retries++;
+        ReplanReason=reason;
+        ClearPath();
+        Status=ChaoRouteStatus.Planning;
+        return true;
+    }
+
+    internal void Tick(float dt)=>clock+=dt;
+
+    internal bool IsProblem(T at) => Problems.IsProblem(Map(at),clock);
+
+    internal void Fail(string reason)
+    {
+        if(Goal is T goal)Problems.Add(Map(goal),clock);
+        ClearPath();
+        Failure=reason;
+        Status=ChaoRouteStatus.Unreachable;
+    }
+
+    internal void Cancel(string reason)
+    {
+        if(Goal.HasValue)CancelReason=reason;
+        Goal=null;
+        Retries=0;
+        ClearPath();
+        Status=ChaoRouteStatus.Cancelled;
+    }
+
+    private void ClearPath()
+    {
+        points.Clear();
+        next=0;
+        Progress.Reset();
+        Sides.Reset();
+    }
+
+    private bool Near(T a,T b,float radius) =>
+        Math.Abs(coordinates(a).Y-coordinates(b).Y)<.60f && Vector2.Distance(Map(a),Map(b))<=radius;
+    private Vector2 Map(T point)
+    {
+        var v=coordinates(point);
+        return new(v.X,v.Z);
     }
 }
 

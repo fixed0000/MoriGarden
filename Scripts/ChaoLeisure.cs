@@ -51,15 +51,13 @@ internal sealed class ChaoLeisure
     private void Publish()
     {if(owner!=null)owner.LeisureSelection=new(area,CurrentDestinationId,recentRoute,recentSky,outcome,scores);}
     private float delay=4+GD.Randf()*5, pause, elapsed, gait, restTime;
-    private int waypoint, replans;
-    private Vector3? detourPoint;
-    private readonly ChaoNavigationProgress progress=new();
-    internal int ReplanTotal { get; private set; }
+    private int waypoint;
+    internal int ReplanTotal => steer.ReplanTotal;
     internal Vector3? CurrentWaypoint=>Observation.Goal ?? (Active ? goal : null);
-    internal Vector3? CurrentDetour=>detourPoint;
+    internal Vector3? CurrentDetour=>steer.RemainingWaypoints>1 ? steer.CurrentWaypoint : null;
     internal int RemainingWaypoints=>Observation.Active ? 1 : kind==LeisureDestinationType.Route ? points.Length-waypoint : kind!=null ? 1 : 0;
-    internal float StallTime=>progress.StallTime;
-    internal int Replans=>replans;
+    internal float StallTime=>steer.StallTime;
+    internal int Replans=>steer.Replans;
     private LeisureDestinationType? kind;
     private Vector3[] points=System.Array.Empty<Vector3>();
     private bool sky=>kind==LeisureDestinationType.Sky;
@@ -149,12 +147,12 @@ internal sealed class ChaoLeisure
     {
         if (Active) { ImportedChao.MovePose(art,0,false,false,false,false,false,false); ImportedChao.CloseEyes(art,false); }
         Observation.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
-        detourPoint=null;replans=0;progress.Reset();steer.ClearRoute();
+        steer.ClearRoute("leisure action changed");
         habitSession="";
     }
     private void Begin(LeisureDestinationType type,string destinationZone,Vector3[] at,string? id)
     {
-        kind=type;destinationArea=destinationZone;points=at;waypoint=0;goal=points[0];pause=elapsed=restTime=0;detourPoint=null;replans=0;progress.Reset();steer.ClearRoute();
+        kind=type;destinationArea=destinationZone;points=at;waypoint=0;goal=points[0];pause=elapsed=restTime=0;steer.ClearRoute("leisure action changed");
         habitSession=System.Guid.NewGuid().ToString("N");currentId=id;startArea=area;LastFailureReason="";Publish();
     }
     internal void Begin(LeisureDestination destination)=>Begin(destination.Type,destination.Area,destination.Points.Select(p=>LeisureAreas.Ground(destination.Area,p)).ToArray(),destination.Id);
@@ -168,7 +166,7 @@ internal sealed class ChaoLeisure
 
     private static float Flat(Vector3 v){v.Y=0;return v.Length();}
     internal object Diagnostic()=>new{active=Active,destination=CurrentDestinationId ?? "none",waypoint=CurrentWaypoint is Vector3 w ? $"{w.X:F1}, {w.Z:F1}" : "none",
-        remainingWaypoints=RemainingWaypoints,detour=detourPoint is Vector3 d ? $"{d.X:F1}, {d.Z:F1}" : "none",stallTime=System.MathF.Round(StallTime,2),replans,
+        remainingWaypoints=RemainingWaypoints,detour=CurrentDetour is Vector3 d ? $"{d.X:F1}, {d.Z:F1}" : "none",stallTime=System.MathF.Round(StallTime,2),replans=Replans,
         observation=new{Observation.Active,Observation.Kind,Observation.Phase,Observation.Completed,Observation.Cancelled,Observation.CooldownRemaining,Observation.LastReason},
         totalReplans=ReplanTotal,completed=Completions,safeCancels=Failures,lastFailure=LastFailureReason.Length>0 ? LastFailureReason : "none",outcome};
     // A calm sit looking out to sea: personality sets how long (carefree Chao linger, energetic ones get up sooner).
@@ -234,36 +232,26 @@ internal sealed class ChaoLeisure
             {
                 if (sky) { rising.Begin(art); return true; }
                 if (view || ++waypoint>=points.Length) { Complete(actor,art,state); ImportedChao.PauseAfterAction(art); return true; }
-                goal=points[waypoint]; detourPoint=null; replans=0; progress.Reset();
+                goal=points[waypoint]; steer.ClearRoute("leisure waypoint changed");
             }
             return true;
         }
-        // Arrival is judged only at the real waypoint; a detour point is an intermediate aim.
-        if (detourPoint is Vector3 via && Flat(via-actor.Position)<ChaoWander.DetourArrival) detourPoint=null;
-        float distance=Flat(goal-actor.Position);
-        if (distance<.24f)
+        // The authored itinerary owns its stops and pauses. The shared
+        // walker handles each leg and any intermediate obstacle detour.
+        if(Flat(goal-actor.Position)<.24f && Mathf.Abs(goal.Y-actor.Position.Y)<.6f)
         {
             pause=sky ? 24 : view ? ViewDuration(state) : 1.3f+GD.Randf()*1.4f;
-            if (view) { look=LeisureAreas.SeaFocus(actor.Position); restTime=0; }
-            detourPoint=null; replans=0; progress.Reset();
+            if(view){look=LeisureAreas.SeaFocus(actor.Position);restTime=0;}
+            steer.ClearRoute("leisure waypoint reached");
             return true;
         }
-        var aim=detourPoint ?? goal;
-        // Progress is measured toward the current aim, so a correct detour that briefly
-        // increases the distance to the waypoint is not mistaken for being stuck.
-        var navigation=progress.Update(new N.Vector2(actor.Position.X,actor.Position.Z),actor.Rotation.Y,new N.Vector2(aim.X,aim.Z),true,dt);
-        if (navigation is NavigationProgressState.Stalled or NavigationProgressState.NoRouteProgress)
-        {
-            if (replans>=ChaoWander.ReplanLimit) { LastFailureReason="Leisure route blocked";Cancel(art); delay=1.5f; return false; }
-            replans++; ReplanTotal++;
-            detourPoint=ChaoWander.Replan(actor,actor.Position,goal,LeisureAreas.Context(Zone),steer.DetourSide);
-            progress.Reset(); steer.ClearRoute();
-            aim=detourPoint ?? goal;
-        }
+        var aim=steer.Next(actor,goal,arrivalRadius:.24f,authoredLeg:true);
         var delta=aim-actor.Position; delta.Y=0;
         var heading=steer.Steer(actor,delta,dt);
         heading=ChaoMotion.AvoidNeighbors(actor,heading);
         bool moved=motion.Step(actor,heading,state,false,false,dt,false,out _);
+        if(steer.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false),.24f)==WanderStatus.Failed)
+        {LastFailureReason="Leisure route blocked";Cancel(art);delay=1.5f;return false;}
         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
         ImportedChao.MovePose(art,gait,moved,false,false,false,motion.Airborne,motion.Flying);
         return true;

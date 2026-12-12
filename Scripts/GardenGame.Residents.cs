@@ -173,7 +173,7 @@ public partial class GardenGame
         {
             if (egg==machineResident) continue;
             if ((GardenSocialUses(egg)))
-            { egg.Chao?.Tick(dt,false); egg.PrepareActivityFrame(dt); continue; }
+            { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Tick(dt,false); egg.PrepareActivityFrame(dt); continue; }
             if (egg==heldEgg)
             {
                 egg.Hold(CarryPoint(HandPosition()-Vector3.Up*(egg.Data.Hatched ? .14f : .19f)),

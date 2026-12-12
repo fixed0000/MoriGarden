@@ -648,16 +648,18 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         lines = [f"Chao ID: {self.selected}", f"Current activity: {data.get('activity', 'Unavailable')}",
                  f"Navigation owner: {data.get('owner', 'Unavailable')}"]
         labels = {"target": "Current target", "waypoint": "Current waypoint", "remainingWaypoints": "Remaining waypoints",
-                  "detour": "Current detour", "detourSide": "Detour side", "blockedTime": "BlockedTime (s)", "stallTime": "Navigation stall (s)",
+                  "status": "Route status", "replanReason": "Last replan reason", "cancelReason": "Last cancellation reason",
+                  "noProgressTime": "No progress (s)", "detour": "Current detour", "detourSide": "Detour side", "blockedTime": "BlockedTime (s)", "stallTime": "Navigation stall (s)",
                   "replans": "Replans for this goal", "lastFailure": "Last navigation failure", "lastPick": "Last goal choice",
                   "reached": "Reached destinations", "safeCancels": "Safe cancellations", "totalReplans": "Total replans"}
-        lines.append("Wander")
-        lines += [f"  {label}: {wander.get(key, 'Unavailable')}" for key, label in labels.items()]
+        lines.append("Ground route")
+        lines += [f"  {label}: {wander[key]}" for key, label in labels.items() if key in wander]
         leisure_labels = {"active": "Active", "destination": "Destination", "waypoint": "Current waypoint", "remainingWaypoints": "Remaining waypoints",
                           "detour": "Current detour", "stallTime": "Navigation stall (s)", "replans": "Replans for this waypoint",
                           "completed": "Completed routes", "safeCancels": "Safe cancellations", "lastFailure": "Last navigation failure", "outcome": "Last outcome"}
-        lines.append("Leisure route")
-        lines += [f"  {label}: {leisure.get(key, 'Unavailable')}" for key, label in leisure_labels.items()]
+        if leisure:
+            lines.append("Leisure route")
+            lines += [f"  {label}: {leisure.get(key, 'Unavailable')}" for key, label in leisure_labels.items()]
         self.navigation_text.set("Navigation — read-only\n" + "\n".join(lines))
 
     def refresh_voice(self):

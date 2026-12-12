@@ -113,6 +113,7 @@ internal sealed class ChaoPillarVisit
     private bool fly, routeActive, turningBack, hasHop;
     private Vector3 hop;
     private readonly List<Vector3> legs=new(3);
+    private readonly ChaoWander wander=new();
     // The south terrace's band of stone slabs (low, but not walkable for a Chao) lies between the
     // garden and the pillars: a route crossing it goes round the nearer end of the band.
     private static readonly Vector3 TerraceA=new(1,0,18), TerraceB=new(9.8f,0,24.6f);
@@ -143,7 +144,7 @@ internal sealed class ChaoPillarVisit
 
     private void End(string why,float pause)
     {
-        stage=Stage.Idle; RouteRequested=routeActive=false; LastEnd=why; rest=Mathf.Max(rest,pause);
+        stage=Stage.Idle; RouteRequested=routeActive=false; LastEnd=why; wander.ClearRoute(why); rest=Mathf.Max(rest,pause);
         if (owner!=null) ChaoPerchChoice.Release(owner);
     }
 
@@ -337,7 +338,7 @@ internal sealed class ChaoPillarVisit
         return best;
     }
 
-    public bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,ChaoWander wander,float dt)
+    public bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,float dt)
     {
         if (stage==Stage.Idle) return false;
         owner=actor; elapsed+=dt;
@@ -375,7 +376,7 @@ internal sealed class ChaoPillarVisit
                 var waypoint=wander.Next(actor,hop);
                 var offset=waypoint-actor.Position; offset.Y=0;
                 if (flat.Length()>.6f) offset=ChaoMotion.AvoidNeighbors(actor,wander.Steer(actor,offset,dt));
-                var status=wander.Track(actor,waypoint,!offset.IsZeroApprox(),dt);
+                var status=wander.Track(actor,waypoint,!offset.IsZeroApprox(),dt,ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,false));
                 var toHop=hop-actor.Position; toHop.Y=0;
                 if (hop!=target && (status==WanderStatus.Arrived || toHop.Length()<.6f)) { wander.ClearRoute(); hasHop=false; hopFails=0; }
                 if (status==WanderStatus.Failed || motion.BlockedTime>.8f)

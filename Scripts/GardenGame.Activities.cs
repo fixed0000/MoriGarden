@@ -35,6 +35,7 @@ public partial class GardenGame
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic()};
+            if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)rows[member.Pet.Id]=member.NavigationDiagnostic;
             return rows;
         }
     }

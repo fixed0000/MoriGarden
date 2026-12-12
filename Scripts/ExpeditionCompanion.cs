@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Mori;
@@ -15,12 +16,13 @@ internal sealed partial class ExpeditionCompanion
     internal bool WalkedTogether { get; set; }
     internal float Remaining { get; private set; }
     internal Vector3 Goal { get; private set; }
+    internal bool AtGoal=>route.Status==ChaoRouteStatus.Arrived;
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     internal bool Held { get; private set; }
     internal bool Busy=>Held || waterTrip!=null ||rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
-    internal float NavigationFailure=>failures;
+    internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
     internal bool Sleeping=>Intent==ExpeditionIntent.Sleep && resting>2 && !rising.Active;
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
@@ -30,13 +32,17 @@ internal sealed partial class ExpeditionCompanion
     private readonly ChaoWander steering=new() { GardenLandmarks=false };
     private readonly ChaoRising rising=new();
     private readonly ChaoVocal voice=new();
-    private Vector3[] path=Array.Empty<Vector3>();
-    private int waypoint;
-    private float repath, elapsed, phase, stuck, think, resting;
+    private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
+    private readonly Dictionary<(long,long),float> blockedEdges=new();
+    private float nextPlan, clock, elapsed, phase, think, resting;
     private bool lying, sitRest;
-    private float failures;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
-    internal string RouteDebug=>$"goal {Goal}, waypoint {waypoint}/{path.Length} {(waypoint<path.Length ? path[waypoint] : Vector3.Zero)}, speed {motion.GroundSpeed}, blocked {motion.BlockedTime}, stuck {stuck}, heading {Body.Rotation.Y}";
+    internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
+    internal object NavigationDiagnostic=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",
+        activity=Intent.ToString(), wander=new { target=Goal.ToString(), status=route.Status.ToString(),
+            waypoint=route.Waypoint?.ToString() ?? "none", remainingWaypoints=route.Remaining,
+            replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,
+            noProgressTime=route.Progress.NoProgressTime, stallTime=route.Progress.StallTime, lastFailure=route.Failure } };
 
     internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot)
     {
@@ -60,14 +66,27 @@ internal sealed partial class ExpeditionCompanion
     {
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
-        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; repath=0; think=idea ? 6.5f : 0;
+        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0; think=idea ? 6.5f : 0;
         TargetTolerance=.45f;
-        if(intent==ExpeditionIntent.Investigate)stuck=failures=0;
         sitRest=intent==ExpeditionIntent.Rest && Random.NextDouble()<.6;
         SocialContact=SocialApproach=0;WalkedTogether=false;
-        path=Array.Empty<Vector3>(); waypoint=0;
+        ResetGroundRoute("intent changed");
     }
-    internal void UpdateGoal(Vector3 goal) { if(Goal.DistanceTo(goal)>(TargetTolerance<.3f ? .05f : .65f)) {Goal=goal; repath=0; path=Array.Empty<Vector3>(); waypoint=0;} }
+    internal void UpdateGoal(Vector3 goal)
+    {
+        if(Goal.DistanceTo(goal)<=(TargetTolerance<.3f ? .05f : .65f))return;
+        Goal=goal;
+        nextPlan=Math.Max(nextPlan,clock+.12f);
+        route.SetGoal(goal);
+        steering.ClearRoute("expedition goal moved");
+    }
+
+    private void ResetGroundRoute(string reason)
+    {
+        if(!route.Goal.HasValue)return;
+        route.Cancel(reason);
+        steering.ClearRoute(reason);
+    }
     internal void HoldSocial(float seconds=8) => Remaining=Mathf.Max(Remaining,seconds);
     // Picked up: whatever it was doing (a walk, a thought, a water crossing, resting) simply stops; no
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
@@ -76,7 +95,7 @@ internal sealed partial class ExpeditionCompanion
         ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; think=0; resting=0;
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
         ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
-        path=Array.Empty<Vector3>(); waypoint=0; stuck=failures=0;
+        ResetGroundRoute("picked up"); blockedEdges.Clear();
         Intent=ExpeditionIntent.Observe; Remaining=0; Held=true;
     }
     internal void StepHeld(float dt)
@@ -97,7 +116,7 @@ internal sealed partial class ExpeditionCompanion
         state.Tick(dt,Sleeping); voice.Step(Art,state,Sleeping,dt);
         if(Intent==ExpeditionIntent.Rest && lying)state.Energy=Mathf.Min(100,state.Energy+dt*.15f);
         ImportedChao.ApplyDevelopment(Art,state);
-        Remaining-=dt; elapsed+=dt; repath-=dt;
+        Remaining-=dt; elapsed+=dt; clock+=dt;
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
         if(think>0)
         {
@@ -107,41 +126,30 @@ internal sealed partial class ExpeditionCompanion
             if(think<=0) { ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(true); }
             return;
         }
-        if(StepWater(dt,nav,player))return;
-        Vector3 delta=Goal-Body.Position;delta.Y=0;
-        bool arriving=delta.Length()<TargetTolerance;
-        if(!arriving && Intent is not ExpeditionIntent.Observe)
+        if(StepWater(dt,nav,player))
         {
-            if(repath<=0 && (path.Length==0 || waypoint>=path.Length || stuck>0))
-            {
-                path=nav.Path(Body.Position,Goal);waypoint=0;repath=2.5f;
-                while(waypoint<path.Length-1 && Flat(Body.Position,path[waypoint])<.6f)waypoint++;
-            }
-            while(waypoint<path.Length-1 && Flat(Body.Position,path[waypoint])<.42f)waypoint++;
-            var target=waypoint<path.Length ? path[waypoint] : Body.Position;
-            if(TargetTolerance<.3f && waypoint==path.Length-1 && waypoint>=0 && Flat(Body.Position,target)<(waterTrip!=null ? 1.35f : .65f))target=Goal;
-            var toward=target-Body.Position; toward.Y=0;
-            toward=ChaoMotion.AvoidNeighbors(Body,toward);
-            var toPlayer=player-Body.Position;toPlayer.Y=0;
-            if(toward.LengthSquared()>.03f && toPlayer.Length()<1.15f)
-            {
-                var aheadPlayer=toward.Normalized();var sidePlayer=aheadPlayer.Cross(Vector3.Up);
-                float aheadDistance=aheadPlayer.Dot(toPlayer),across=sidePlayer.Dot(toPlayer);
-                if(aheadDistance>0 && Mathf.Abs(across)<.65f)
-                    toward=(aheadPlayer+sidePlayer*(across>.03f ? -1.5f : 1.5f)).Normalized()*toward.Length();
-            }
-            toward=steering.Steer(Body,toward,dt);
-            var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
-            if(!nav.Safe(ahead))toward=Vector3.Zero;
-            bool moving=motion.Step(Body,toward,state,Intent==ExpeditionIntent.Follow && delta.Length()>7,false,dt,false,out _);
-            phase+=motion.GroundSpeed*dt*5.4f;
-            ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.Flying);
-            bool stalled=motion.GroundSpeed<.13f;
-            stuck=stalled ? stuck+dt : Mathf.Max(0,stuck-dt*2);
-            failures=stalled ? failures+dt : Mathf.Max(0,failures-dt);
-            if(stuck>3) { nav.Repair(Body.Position,target);repath=0;stuck=0;Goal=nav.Nearest(Goal); }
+            ResetGroundRoute("water or crossing preparation");
             return;
         }
+        if(motion.Airborne || motion.WallClimbing)
+        {
+            ResetGroundRoute("special traversal");
+            motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);
+            ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,motion.Flying);
+            return;
+        }
+
+        Vector3 delta=Goal-Body.Position;delta.Y=0;
+        if(Intent!=ExpeditionIntent.Observe)
+        {
+            route.SetGoal(Goal);
+            if(route.Status is not (ChaoRouteStatus.Arrived or ChaoRouteStatus.Moving) || !route.Complete(Body.Position,TargetTolerance))
+            {
+                WalkGround(dt,nav,player,state,delta);
+                return;
+            }
+        }
+        else ResetGroundRoute("observing");
         motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
@@ -166,6 +174,59 @@ internal sealed partial class ExpeditionCompanion
                 head.Rotation=new(-.12f,Mathf.Sin(elapsed*.36f)*.35f,0);
         }
     }
+    private void WalkGround(float dt,ExpeditionNavigation nav,Vector3 player,PetState state,Vector3 delta)
+    {
+        if(route.Status==ChaoRouteStatus.Arrived && route.Reopen("displaced from destination"))nextPlan=clock;
+        if(route.Status==ChaoRouteStatus.Unreachable && Intent==ExpeditionIntent.Follow && !route.IsProblem(Goal))
+        {
+            ResetGroundRoute("temporary block expired");
+            route.SetGoal(Goal);
+        }
+        if(route.Status==ChaoRouteStatus.Planning && clock>=nextPlan)
+        {
+            foreach(var expired in new List<(long,long)>(blockedEdges.Keys))
+                if(blockedEdges[expired]<=clock)blockedEdges.Remove(expired);
+            bool Excluded(long a,long b) => blockedEdges.TryGetValue((Math.Min(a,b),Math.Max(a,b)),out float until) && until>clock;
+            var points=nav.Plan(Body,Goal,blockedEdges.Count>0 ? Excluded : null,out string reason);
+            if(points.Length>0)route.SetPath(points);
+            else
+            {
+                if(reason.StartsWith("unsafe goal",StringComparison.Ordinal) || reason.StartsWith("goal has no",StringComparison.Ordinal))route.Fail(reason);
+                else route.Retry(reason);
+                nextPlan=clock+.65f;
+            }
+        }
+        var aim=route.Aim(Body.Position,.42f) ?? (route.Status==ChaoRouteStatus.Moving ? Goal : Body.Position);
+        var toward=aim-Body.Position;toward.Y=0;
+        toward=ChaoMotion.AvoidNeighbors(Body,toward);
+        var toPlayer=player-Body.Position;toPlayer.Y=0;
+        if(toward.LengthSquared()>.03f && toPlayer.Length()<1.15f)
+        {
+            var aheadPlayer=toward.Normalized();var sidePlayer=aheadPlayer.Cross(Vector3.Up);
+            float aheadDistance=aheadPlayer.Dot(toPlayer),across=sidePlayer.Dot(toPlayer);
+            if(aheadDistance>0 && Mathf.Abs(across)<.65f)
+                toward=(aheadPlayer+sidePlayer*(across>.03f ? -1.5f : 1.5f)).Normalized()*toward.Length();
+        }
+        steering.ContextOverride=nav.Ground;
+        toward=steering.Steer(Body,toward,dt);
+        var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
+        if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
+        bool running=Intent==ExpeditionIntent.Follow && delta.Length()>7;
+        bool moving=motion.Step(Body,toward,state,running,false,dt,false,out _);
+        phase+=motion.GroundSpeed*dt*5.4f;
+        ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.Flying);
+        bool intent=route.Status==ChaoRouteStatus.Moving;
+        float pace=ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,running);
+        var progress=route.Track(Body.Position,Body.Rotation.Y,aim,intent,dt,pace);
+        if(!intent || progress==NavigationProgressState.Moving && !steering.DetourExhausted)return;
+
+        if(nav.EdgeAt(Body.Position,aim) is {} edge)blockedEdges[edge]=clock+6;
+        route.Retry(steering.DetourExhausted ? "detour oscillation" :
+            progress==NavigationProgressState.Stalled ? "no movement" : "no route progress");
+        steering.ClearRoute("expedition route replanned");
+        nextPlan=clock+.25f;
+    }
+
     internal void Face(Vector3 target,float dt)
     {
         var d=target-Body.Position; if(d.LengthSquared()>.1f)Body.Rotation=new(0,Mathf.RotateToward(Body.Rotation.Y,Mathf.Atan2(d.X,d.Z),dt*1.65f),0);

@@ -58,7 +58,7 @@ internal sealed class ChaoRest
 
     public void Cancel()
     {
-        Requested=false; hop=0; settling.Cancel(); fallingFromRest=false;
+        Requested=false; hop=0; settling.Cancel(); fallingFromRest=false; detour.ClearRoute("rest released");
         if (slot>=0 && Spaces.TryGetValue(slot,out var owner) && owner==this) Spaces.Remove(slot);
         slot=-1;
     }
@@ -110,16 +110,23 @@ internal sealed class ChaoRest
         if (hop<=0 && delta.Length()>.19f)
         {
             bool water=walk.IsSwimmingAt(actor.Position);
-            var route=walk.RouteOffUpperPlatform(actor.Position,approach)-actor.Position;
+            var target=walk.RouteOffUpperPlatform(actor.Position,approach);
+            bool ground=!water && !walk.Airborne && target==approach;
+            if(ground)target=detour.Next(actor,approach,arrivalRadius:.19f);
+            else if(detour.CurrentGoal.HasValue)detour.ClearRoute("special rest approach");
+            var route=target-actor.Position;
             route.Y=0;
-            if (!water) route=detour.Steer(actor,route,dt);
+            if (ground) route=detour.Steer(actor,route,dt);
             walk.Step(actor,route,chao,false,water,dt,true,out _);
+            if(ground && detour.Track(actor,target,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.19f)==WanderStatus.Failed)
+            {LastFailureReason="Rest approach blocked";Cancel();return false;}
             if (route.LengthSquared()>.01f)
                 actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(route.X,route.Z),1-Mathf.Exp(-9*dt)),0);
             return true;
         }
         if (hop<=0)
         {
+            if(detour.CurrentGoal.HasValue)detour.ClearRoute("bed hop");
             hopStart=actor.Position;
             var forward=destination-hopStart;
             facing=Mathf.Atan2(forward.X,forward.Z);

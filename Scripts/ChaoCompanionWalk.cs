@@ -126,7 +126,7 @@ internal sealed class ChaoCompanionWalk
         bool moved=walker.Motion.Step(c.Actor,toward,c.Pet,false,false,dt,false,out _);
         walker.Gait+=dt*Mathf.Clamp(walker.Motion.GroundSpeed*9,4,19);
         ImportedChao.MovePose(c.Art,walker.Gait,moved,false,false,false,false,false);
-        return walker.Route.Track(c.Actor,aim,toward.LengthSquared()>.01f,dt)!=WanderStatus.Failed && !GardenArt.IsPondWater(c.Actor.Position);
+        return walker.Route.Track(c.Actor,aim,true,dt,ChaoWalkingPace.Evaluate(c.Pet.Run,c.Pet.RunAbility,false))!=WanderStatus.Failed && !GardenArt.IsPondWater(c.Actor.Position);
     }
     private static void Stand(Walker w,float dt)
     {w.Motion.Step(w.Chao.Actor,Vector3.Zero,w.Chao.Pet,false,false,dt,false,out _);ImportedChao.MovePose(w.Chao.Art,w.Gait,false,false,false,false,false,false);}
