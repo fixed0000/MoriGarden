@@ -159,6 +159,7 @@ public partial class GardenGame : Node3D
     private static readonly string[] SmokeProfileArgs =
     {
         "--garden-display-check",
+        "--music-pause-check",
         "--windfall-meadow-check",
         "--crawl-held-check",
         "--staircase-check",

@@ -23,4 +23,34 @@ public partial class GardenGame
         };
         slider.ValueChanged+=amount=>SaveDisplaySetting("audio","music_volume",(int)amount);
     }
+
+    private bool musicPauseCheckStarted;
+
+    private async void RunMusicPauseCheck()
+    {
+        if(musicPauseCheckStarted)return;
+        musicPauseCheckStarted=true;
+        try
+        {
+            paused=true;
+            pausedByFocus=false;
+            UpdateUi();
+            await ToSignal(GetTree().CreateTimer(1.5),SceneTreeTimer.SignalName.Timeout);
+            var player=(AudioStreamPlayer)music.GetChild(0);
+            if(!pauseMenu.Visible || !player.Playing || player.VolumeDb!=0)
+                throw new System.InvalidOperationException("Music did not reach full volume with the pause menu open");
+            music.ToggleMute();
+            await ToSignal(GetTree().CreateTimer(.15),SceneTreeTimer.SignalName.Timeout);
+            if(!AudioServer.IsBusMute(AudioServer.GetBusIndex("Music")) || !player.Playing)
+                throw new System.InvalidOperationException("Pause menu mute changed playback");
+            music.ToggleMute();
+            GD.Print("MUSIC_PAUSE_MENU_OK");
+            GetTree().Quit();
+        }
+        catch(System.Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+    }
 }

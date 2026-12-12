@@ -1,6 +1,6 @@
 # MoriGarden world music
 
-WorldMusicController owns two non-spatial players on the Music bus. WorldTravel and WorldCatalog supply the location IDs. Race and Karate follow live StadiumSession state. A two-second linear-gain crossfade releases the old stream, and the latest pending context takes precedence after any ongoing fade. Music Volume is stored per profile; M toggles temporary mute. The Music bus starts at -18 dB at 100%.
+WorldMusicController owns one non-spatial player on the Music bus. WorldTravel and WorldCatalog supply the location IDs. Race and Karate follow live StadiumSession state. A 1.2-second fade-out stops and releases the old stream before a 1.25-second fade-in of the latest requested context, without an added pause. Both directions use the same smoothstep gain curve. Returning before stop reverses the fade at the current gain and keeps the playback position. Music Volume is stored per profile; M toggles temporary mute. The Music bus starts at -18 dB at 100%.
 
 | Context | Track | Tempo | Loop | Main instruments |
 | --- | --- | ---: | ---: | --- |
@@ -25,4 +25,4 @@ The renderer sequences two cycles and exports the second with the first cycle's 
 
 ## Verification
 
-Godot 4.5.1 imported all seven loops. The build and headless Tests/MusicControllerCheck.tscn passed. The scene checks that every context starts a loop, two players play through crossfade, the outgoing stream is released, rapid transitions settle on the latest context, missing resources fade to silence, and volume/mute leave the effects bus alone. Godot still emits the AUDIO.1 ObjectDB warning on scene shutdown. Decode, loudness and loop endpoints were measured for every file. Full listening and artistic sign-off remain open.
+Godot 4.5.1 imported all seven loops. The build and headless Tests/MusicControllerCheck.tscn passed. The scene checks that every context starts a loop, only one player can run, the outgoing stream releases before the next starts, interrupted fades retain gain, rapid transitions settle on the latest context, and volume/mute leave the effects bus alone. The separate --music-pause-check opens the actual pause menu and checks that the fade completes and mute preserves playback. Godot still emits the AUDIO.1 ObjectDB warning on scene shutdown. Decode, loudness and loop endpoints were measured for every file. Full listening and artistic sign-off remain open.

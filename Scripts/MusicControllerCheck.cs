@@ -6,7 +6,7 @@ namespace Mori;
 
 public sealed partial class MusicControllerCheck : Node
 {
-    public override void _Ready()
+    public override async void _Ready()
     {
         try
         {
@@ -35,34 +35,61 @@ public sealed partial class MusicControllerCheck : Node
             Require(garden is AudioStreamWav { LoopMode:AudioStreamWav.LoopModeEnum.Forward },"Garden loop");
             music.Request("garden");music._Process(2);
             Require(ReferenceEquals(music.ActiveStream,garden),"No restart");
+            var player=music.GetChildren().OfType<AudioStreamPlayer>().Single();
+            music.Request("plaza");
+            music._Process(.3);
+            float fading=player.VolumeDb;
+            Require(fading<0 && fading>-120 && ReferenceEquals(music.ActiveStream,garden),"Outgoing fades first");
+            music.Request("garden");
+            music._Process(0);
+            Require(player.VolumeDb==fading && ReferenceEquals(music.ActiveStream,garden),"Reversal preserves the current gain and stream");
+            music._Process(.1);
+            Require(player.VolumeDb>fading && player.VolumeDb<0,"Reversal raises gain gradually");
+            music._Process(2);
             foreach(string context in WorldCatalog.Default.Areas.Keys.Where(area=>area!="garden").Concat(new[]{"race","karate"}))
             {
+                var outgoing=music.ActiveStream;
                 music.Request(context);
-                music._Process(.5);
+                for(int frame=0;frame<24;frame++)
+                {
+                    music._Process(.1);
+                    Require(music.GetChildren().OfType<AudioStreamPlayer>().Count(p=>p.Playing)<=1,"Only one stream");
+                    if(frame<11)Require(ReferenceEquals(outgoing,music.ActiveStream),"Outgoing retained until fade ends");
+                }
                 Require(music.ActiveStream is AudioStreamOggVorbis {Loop:true} track &&
-                    track.GetLength() is >=90 and <=180,"Imported loop "+context);
-                Require(music.GetChildren().OfType<AudioStreamPlayer>().Count(player=>player.Playing)==2,
-                    "Both streams play during crossfade "+context);
-                music._Process(1.5);
-                Require(music.GetChildren().OfType<AudioStreamPlayer>().Count(player=>player.Stream!=null)==1,
-                    "Outgoing stream released "+context);
+                    track.GetLength() is >=90 and <=180 &&
+                    track.ResourcePath==WorldMusicController.TrackPath(context),"Imported loop "+context);
+                Require(player.VolumeDb<0 && player.VolumeDb>-1,"Incoming still gently rising");
+                music._Process(.1);
+                Require(player.VolumeDb==0,"Incoming reached full gain");
             }
+            music.SetVolume(50);
+            float configured=AudioServer.GetBusVolumeDb(bus);
             music.ToggleMute();
-            music.Request("missing-test-resource");music._Process(.5);
-            music.Request(WorldCatalog.Meadow);music._Process(.5);
-            music.Request(WorldCatalog.Greenhouse);music._Process(1);
-            music._Process(2);
+            music.Request("missing-test-resource");music._Process(.3);
+            music.Request(WorldCatalog.Meadow);music._Process(.3);
+            music.Request(WorldCatalog.Greenhouse);music._Process(.7);
             Require(music.ActiveStream?.ResourcePath==WorldMusicController.TrackPath(WorldCatalog.Greenhouse) &&
-                AudioServer.IsBusMute(bus),"Rapid transition lands on Greenhouse and preserves mute");
+                AudioServer.IsBusMute(bus),"Rapid transition skips obsolete contexts and preserves mute");
+            float incoming=player.VolumeDb;
+            music.Request("stadium");music._Process(0);
+            Require(player.VolumeDb==incoming,"Interrupted fade-in keeps its gain");
+            music._Process(.3);
+            Require(music.ActiveStream?.ResourcePath==WorldMusicController.TrackPath("stadium"),"New context replaces a quiet incoming track");
             music.Request("missing-test-resource");music._Process(2);
             Require(music.ActiveStream==null,"Missing resource fades to silence");
             music.Request("garden");music._Process(2);music.ToggleMute();
-            Require(!AudioServer.IsBusMute(bus) && AudioServer.GetBusVolumeDb(0)==master,"Mute restores volume and leaves effects alone");
-            foreach(var player in music.GetChildren().OfType<AudioStreamPlayer>())
-            {
-                player.Stop();
-                player.Stream=null;
-            }
+            Require(!AudioServer.IsBusMute(bus) && AudioServer.GetBusVolumeDb(bus)==configured &&
+                AudioServer.GetBusVolumeDb(0)==master,"Mute restores selected volume and leaves effects alone");
+            GetTree().Paused=true;
+            music.SetProcess(true);
+            music.Request("plaza");
+            await ToSignal(GetTree().CreateTimer(2.6),SceneTreeTimer.SignalName.Timeout);
+            Require(music.ActiveStream?.ResourcePath==WorldMusicController.TrackPath("plaza") &&
+                player.VolumeDb==0,"Processing continues through a tree pause");
+            GetTree().Paused=false;
+            player.Stop();
+            player.Stream=null;
             GD.Print("WORLD_MUSIC_CHECK_OK");
             GetTree().Quit();
         }

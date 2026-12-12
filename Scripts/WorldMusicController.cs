@@ -6,15 +6,17 @@ namespace Mori;
 internal sealed partial class WorldMusicController : Node
 {
     private const string MusicBus="Music";
-    private const float FadeSeconds=2;
-    private readonly AudioStreamPlayer[] players=new AudioStreamPlayer[2];
-    private int bus, current;
-    private float fade=1;
+    private const float FadeOutSeconds=1.2f;
+    private const float FadeInSeconds=1.25f;
+    private AudioStreamPlayer player=null!;
+    private int bus;
+    // The same progress drives both directions, so a reversal keeps the current gain.
+    private float fade;
     private string? active;
     private string requested="garden";
     private bool muted;
     private int volume=100;
-    internal AudioStream? ActiveStream=>players[current].Stream;
+    internal AudioStream? ActiveStream=>player.Stream;
 
     internal static string Context(string area,bool race,bool karate,bool results) =>
         area=="stadium" && !results ? race ? "race" : karate ? "karate" : area : area;
@@ -36,11 +38,9 @@ internal sealed partial class WorldMusicController : Node
             bus=AudioServer.BusCount-1;
             AudioServer.SetBusName(bus,MusicBus);
         }
-        for(int i=0;i<players.Length;i++)
-        {
-            players[i]=new AudioStreamPlayer { Bus=MusicBus };
-            AddChild(players[i]);
-        }
+        ProcessMode=ProcessModeEnum.Always;
+        player=new AudioStreamPlayer { Bus=MusicBus };
+        AddChild(player);
         ApplyVolume();
     }
 
@@ -63,37 +63,53 @@ internal sealed partial class WorldMusicController : Node
 
     public override void _Process(double delta)
     {
-        if(fade>=1 && requested!=active)
+        float seconds=(float)delta;
+        if(requested!=active)
         {
-            active=requested;
-            var path=TrackPath(active);
-            var stream=path.Length>0 && ResourceLoader.Exists(path)
-                ? ResourceLoader.Load<AudioStream>(path,cacheMode:ResourceLoader.CacheMode.Ignore) : null;
-            current=1-current;
-            if(stream is AudioStreamOggVorbis ogg)ogg.Loop=true;
-            if(stream is AudioStreamWav wav)
+            if(player.Stream!=null)
             {
-                wav.LoopMode=AudioStreamWav.LoopModeEnum.Forward;
-                wav.LoopEnd=Mathf.RoundToInt((float)wav.GetLength()*wav.MixRate);
+                float remaining=fade*FadeOutSeconds;
+                if(seconds<remaining)
+                {
+                    fade=Math.Max(0,fade-seconds/FadeOutSeconds);
+                    ApplyGain();
+                    return;
+                }
+                seconds-=remaining;
+                fade=0;
+                ApplyGain();
+                player.Stop();
+                player.Stream=null;
             }
-            var incoming=players[current];
-            incoming.Stream=stream;
-            SetGain(incoming,0);
-            if(stream!=null)incoming.Play();
-            fade=0;
+            StartRequestedTrack();
         }
-        if(fade>=1)return;
-        fade=Math.Min(1,fade+(float)delta/FadeSeconds);
-        SetGain(players[current],fade);
-        var outgoing=players[1-current];
-        SetGain(outgoing,1-fade);
-        if(fade>=1)
-        {
-            outgoing.Stop();
-            outgoing.Stream=null;
-        }
+        if(player.Stream==null || fade>=1)return;
+        fade=Math.Min(1,fade+seconds/FadeInSeconds);
+        ApplyGain();
     }
 
-    private static void SetGain(AudioStreamPlayer player,float linear) =>
-        player.VolumeDb=Mathf.LinearToDb(Math.Max(linear,.0001f));
+    private void StartRequestedTrack()
+    {
+        active=requested;
+        var path=TrackPath(active);
+        var stream=path.Length>0 && ResourceLoader.Exists(path)
+            ? ResourceLoader.Load<AudioStream>(path,cacheMode:ResourceLoader.CacheMode.Ignore) : null;
+        if(stream is AudioStreamOggVorbis ogg)ogg.Loop=true;
+        if(stream is AudioStreamWav wav)
+        {
+            wav.LoopMode=AudioStreamWav.LoopModeEnum.Forward;
+            wav.LoopEnd=Mathf.RoundToInt((float)wav.GetLength()*wav.MixRate);
+        }
+        if(stream==null)return;
+        player.Stream=stream;
+        fade=0;
+        ApplyGain();
+        player.Play();
+    }
+
+    private void ApplyGain()
+    {
+        float smooth=fade*fade*(3-2*fade);
+        player.VolumeDb=smooth>0 ? Mathf.LinearToDb(smooth) : -120;
+    }
 }
