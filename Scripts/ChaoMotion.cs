@@ -552,7 +552,13 @@ internal sealed class ChaoMotion
                     float remainingDistance=bank.GetRemainder().Length();
                     var offset=(tangent+normal*.28f).Normalized()*remainingDistance;
                     if (body.MoveAndCollide(offset,testOnly:true)!=null)
-                        offset=(-tangent+normal*.28f).Normalized()*remainingDistance;
+                    {
+                        // In a hollow between two rounded stones (the boulders at a rock's foot) the way along
+                        // the bank runs into the next stone: stand off the bank and go round it the same way.
+                        // Only a real dead end turns the swimmer back (turning back at every hollow trapped it).
+                        var around=(tangent*.55f+normal*.85f).Normalized()*remainingDistance;
+                        offset=body.MoveAndCollide(around,testOnly:true)==null ? around : (-tangent+normal*.28f).Normalized()*remainingDistance;
+                    }
                     body.MoveAndCollide(offset);
                     bankTangent=offset.Normalized();
                     bankTime=.48f;

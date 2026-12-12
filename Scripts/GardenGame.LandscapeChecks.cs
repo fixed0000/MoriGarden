@@ -47,8 +47,14 @@ public partial class GardenGame
         SwitchZone(GardenZone.Expedition);
         var pool=world.GetNode<MeshInstance3D>("MeadowWater").MaterialOverride as ShaderMaterial;
         if(pool?.Shader?.Code!=coastal.Shader?.Code) throw new Exception("Meadow water uses a different shader");
-        int batches=world.GetChildren().OfType<MultiMeshInstance3D>().Count();
-        if(batches<15 || batches>55 || world.GetChildCount()>230) throw new Exception("Nature geometry is not batched within its object budget");
+        // Nature is batched by kind (at most one kind per batch name, 55 kinds as before) and, since the meadow grew
+        // (028de8b), split into 24 m cells so whole cells can be culled; loose meshes stay few, batches stay full.
+        var batched=world.GetChildren().OfType<MultiMeshInstance3D>().ToArray();
+        int kinds=batched.Select(m=>{var n=m.Name.ToString();int cut=n.IndexOf('_');return cut<0 ? n : n[..cut];}).Distinct().Count();
+        int loose=world.GetChildren().OfType<MeshInstance3D>().Count();
+        float perBatch=batched.Length==0 ? 0 : batched.Sum(m=>m.Multimesh.InstanceCount)/(float)batched.Length;
+        if(kinds<15 || kinds>55 || loose>150 || perBatch<8)
+            throw new Exception($"Nature geometry is not batched within its object budget ({kinds} kinds, {batched.Length} cell batches, {perBatch:0.0} instances per batch, {loose} loose meshes)");
         var poolAt=new Vector3(WindfallMeadow.Pond.X,-.21f,WindfallMeadow.Pond.Y);
         player.Position=poolAt; verticalSpeed=0; cameraRig.Yaw=0;
         for(int i=0;i<80;i++)MovePlayer(1f/60);
@@ -71,6 +77,6 @@ public partial class GardenGame
         var safe=ExpeditionArt.RestorePosition(new(-23,0,-13),player);
         if(safe.Y<WindfallMeadow.Height(safe.X,safe.Z)) throw new Exception("Old meadow position restores under the improved terrain");
         SwitchZone(GardenZone.Garden);
-        GD.Print($"LANDSCAPE_OK: cave shell, corner furniture, rising paws, body inertia, shared water, slopes, restore; nature batches={batches}");
+        GD.Print($"LANDSCAPE_OK: cave shell, corner furniture, rising paws, body inertia, shared water, slopes, restore; nature kinds={kinds}, cell batches={batched.Length}");
     }
 }

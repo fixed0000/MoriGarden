@@ -76,10 +76,10 @@ public static class SportMotions
     private static SportKey At(float phase,SportPose pose)=>new(phase,pose);
     // Sitting: upright body resting on the mat, feet forward (the floor support lowers the body).
     private static SportPose Sit(float pitch=0,float head=4,SportJoint? la=null,SportJoint? ra=null,SportJoint? lf=null,SportJoint? rf=null)=>
-        K(pitch,dip:-.30f,head:head,la:la ?? J(-12,roll:-22),ra:ra ?? J(-12,roll:22),lf:lf ?? J(-72,y:.62f,z:.44f,roll:6),rf:rf ?? J(-72,y:.62f,z:.44f,roll:-6));
+        K(pitch,dip:-.30f,head:head,la:la ?? J(-12,roll:-22),ra:ra ?? J(-12,roll:22),lf:lf ?? J(-112,y:.62f,z:.44f,roll:6),rf:rf ?? J(-112,y:.62f,z:.44f,roll:-6));
     private static readonly SportPose Lying=K(-90,dip:-.2f,head:6,la:J(-35,roll:-62),ra:J(-35,roll:62),lf:J(-40,y:.08f,z:.18f),rf:J(-30,y:.05f,z:.10f));
     private static readonly SportPose GuardHigh=K(8,dip:-.05f,head:8,la:J(-132,z:.05f,roll:30),ra:J(-132,z:.05f,roll:-30),lf:J(-4,z:.13f),rf:J(4,z:-.13f));
-    private static readonly SportPose Meditating=Sit(2,12,J(-74,z:.04f,roll:40),J(-74,z:.04f,roll:-40),J(-76,y:.60f,z:.38f,roll:22),J(-76,y:.60f,z:.38f,roll:-22));
+    private static readonly SportPose Meditating=Sit(2,12,J(-74,z:.04f,roll:40),J(-74,z:.04f,roll:-40),J(-100,y:.60f,z:.38f,roll:22),J(-100,y:.60f,z:.38f,roll:-22));
     private static SportPose Tired(float bend)=>K(bend*.35f,dip:-.05f-(bend-20)*.006f,lunge:-.28f,head:bend*1.1f,la:J(-24,z:.05f,roll:6),ra:J(-24,z:.05f,roll:-6),lf:J(-4,z:.10f),rf:J(4,z:-.10f));
     private static SportPose Flail(bool left)=>K(-24,head:-16,la:J(left ? -160 : -118,roll:-40),ra:J(left ? -118 : -160,roll:40),lf:left ? J(-30,y:.14f,z:.20f) : J(10,y:.04f,z:-.10f),rf:left ? J(10,y:.04f,z:-.10f) : J(-30,y:.14f,z:.20f)) with{Grounded=false};
     public static readonly SportMotion[] Karate={

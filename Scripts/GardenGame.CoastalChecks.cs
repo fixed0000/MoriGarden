@@ -55,7 +55,11 @@ public partial class GardenGame
         friend.Position=CoastalCove.LandPoint(new(2,0,6));friend.Rotation=new(0,Mathf.Pi/2,0);
         wanderTarget=CoastalCove.LandPoint(new(8,0,6));wanderTime=25;
         var start=friend.Position;int stalls=0;
+        // Ordinary walking on coastal ground (since 3.4 the activity coordinator may choose a shore walk or a sea view
+        // instead, with its own pauses): the same wander-only mode as the navigation checks.
+        bool wasWanderOnly=navigationWanderOnly;navigationWanderOnly=true;
         for(int i=0;i<320;i++) {var before=friend.Position;MoveFriend(1f/60);if(i>20 && FlatDistance(before,friend.Position)<.001f)stalls++;}
+        navigationWanderOnly=wasWanderOnly;
         if(FlatDistance(start,friend.Position)<2 || stalls>75)throw new Exception($"Mori cannot wander in Coastal Cove: {start}/{friend.Position}, stalls={stalls}");
         float edge=CoastalCove.Shore(5);
         friend.Position=new(edge-2,CoastalCove.Water.Bed(edge-2,5)-.025f,5);friend.Rotation=new(0,Mathf.Pi/2,0);

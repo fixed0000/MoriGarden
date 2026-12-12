@@ -65,17 +65,31 @@ public partial class GardenGame
         }
         if(!ready || footRange<.05f) throw new Exception("Gift greeting is too slow or turns without stepping");
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=0 });
-        // SA2 crawl: the legs lie back behind the tilted body (never the standing angle) and push gently with the
-        // crawl cycle, within the leg swing, never kicking wildly.
-        float legLow=float.MaxValue,legHigh=float.MinValue;
-        for(int i=0;i<60;i++)
+        // SA2 crawl: the legs lie back behind the body and move with the crawl cycle. The crawl places every limb on
+        // its real contact (ImportedChao.Crawl, checked in detail by --crawl-held-check), so this is measured on the
+        // actual limb tips along the heading: over the cycle the feet stay behind the paws (a foot swinging forward may
+        // briefly reach the rear paw, as in a diagonal crawl), never ahead of the head, move with the cycle and take
+        // turns on the ground.
+        var crawler=(ImportedChao)friendArt;var facing=friend.Rotation;friend.Rotation=Vector3.Zero;
+        int frames=0,plantSwitches=0,aheadOfHead=0;bool? lastPlanted=null;float lo=float.MaxValue,hi=float.MinValue,feetSum=0,pawSum=0;
+        for(int i=0;i<150;i++)
         {
-            friend.Position+=Vector3.Back*.01f;ImportedChao.MovePose(friendArt,i*.15f,true,false,false,false,false,false);
-            var foot=(Node3D)friendArt.FindChild("FootL",true,false);
-            legLow=Mathf.Min(legLow,foot.Rotation.X);legHigh=Mathf.Max(legHigh,foot.Rotation.X);
+            friend.Position+=Vector3.Back*.01f;ImportedChao.MovePose(friendArt,i*.15f,true,false,false,false,false,false);crawler._PhysicsProcess(1f/60);
+            // Measured once the body has settled into the crawl (its blend-in takes 0.35 s).
+            var limbs=crawler.CrawlContactDiagnostics().ToArray();if(limbs.Length<4 || i<30)continue;
+            float Along(Vector3 at)=>(at-friend.GlobalPosition).Dot(friend.GlobalBasis.Z);
+            pawSum+=limbs.Where(l=>l.Name.StartsWith("Paddle")).Average(l=>Along(l.Actual));
+            feetSum+=limbs.Where(l=>l.Name.StartsWith("Foot")).Average(l=>Along(l.Actual));
+            float head=Along(((Node3D)friendArt.FindChild("HeadPivot",true,false)).GlobalPosition);
+            if(limbs.Where(l=>l.Name.StartsWith("Foot")).Any(l=>Along(l.Actual)>head))aheadOfHead++;
+            frames++;
+            var left=limbs.First(l=>l.Name=="FootL");float rel=Along(left.Actual);lo=Mathf.Min(lo,rel);hi=Mathf.Max(hi,rel);
+            if(lastPlanted!=null && lastPlanted!=left.Planted)plantSwitches++;lastPlanted=left.Planted;
         }
-        if(legLow<ImportedChao.CrawlFootTuck-ImportedChao.CrawlLegSwing-.01f || legHigh>ImportedChao.CrawlFootTuck+ImportedChao.CrawlLegSwing+.01f || legHigh-legLow<.05f)
-            throw new Exception($"Crawling legs must trail behind and move with the cycle within its swing (range {legLow:0.00}..{legHigh:0.00})");
+        friend.Rotation=facing;
+        float feetBehindPaws=frames==0 ? 0 : (pawSum-feetSum)/frames;
+        if(frames<100 || feetBehindPaws<.03f || aheadOfHead>0 || hi-lo<.01f || plantSwitches<2)
+            throw new Exception($"Crawling legs must trail behind and move with the cycle (feet {feetBehindPaws:0.000} m behind the paws on average, {aheadOfHead} frames ahead of the head, stride {hi-lo:0.000} m, {plantSwitches} contact changes)");
         ImportedChao.StandForAction(friendArt); ImportedChao.ApplyDevelopment(friendArt,pet);
         ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
         var paw=(Node3D)friendArt.FindChild("PaddleL",true,false); var size=paw.Scale;

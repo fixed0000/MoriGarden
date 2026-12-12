@@ -7,6 +7,17 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    // A hatch leaves its two shell halves beside the new Chao, and E takes the nearest object (that rule
+    // has its own check). Stand on the Chao's side away from any shells so the Chao is the nearest pickup.
+    private void StandBesideForPickup(GodotObject target,Vector3 at)
+    {
+        var shells=ShellBodies.Where(b=>b.GlobalPosition.DistanceTo(at)<3).Select(b=>b.GlobalPosition).ToArray();
+        var away=shells.Length==0 ? Vector3.Left : at-shells.Aggregate(Vector3.Zero,(a,b)=>a+b)/shells.Length;
+        away.Y=0;away=away.LengthSquared()<.0001f ? Vector3.Left : away.Normalized();
+        player.Position=new(at.X+away.X*.8f,player.Position.Y,at.Z+away.Z*.8f);
+        if (NearestPickup()!=target) throw new Exception($"{target} is not the nearest pickup on its shell-free side");
+    }
+
     private void RunSmokeChecks()
     {
         var start=friend.Position; float firstWalk=0; var last=start;
@@ -238,7 +249,7 @@ public partial class GardenGame
         UpdateUi();
         if (!details.Visible || bonusEgg.Chao==null || !formLabel.Text.Contains(bonusEgg.Chao.Name))
             throw new Exception("Hatchling did not get its card");
-        player.Position=bonusEgg.Position+Vector3.Right*.8f;
+        StandBesideForPickup(bonusEgg,bonusEgg.Position);
         Interact();
         if (heldEgg!=bonusEgg) throw new Exception("Could not pick up the hatchling");
         UpdatePickupPose(PickupDuration);
@@ -654,8 +665,8 @@ public partial class GardenGame
         casualSocial.Cancel(friend, "Visual model replaced");
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
-        player.Position = new(0,0,4);
         friend.Position = new(1,0,4);
+        StandBesideForPickup(friend,friend.Position);
         Interact();
         if (!carrying) throw new Exception("Could not pick up Mori for release checks");
         UpdatePickupPose(PickupDuration);
@@ -1650,7 +1661,25 @@ public partial class GardenGame
             choices.Step(friend,friendArt,curious,walker,dt,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
             AdvanceVisualCheck(friendArt,Mathf.Min(dt,.8f));
         }
-        Advance(5);
+        // The toy is a weighted draw (8e4313f, fe8fd6f): the favorite is much likelier, not certain. Check that share
+        // over many draws, then follow the thought-to-play sequence on a draw that picked the favorite.
+        int favoritePicks=0;const int draws=300;
+        for(int n=0;n<draws;n++)
+        {
+            var probe=new ChaoInterests();probe.Reconsider();
+            probe.Step(friend,friendArt,curious,walker,0,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
+            if(probe.Target==rattle)favoritePicks++;
+            probe.Cancel(friend,friendArt);
+        }
+        if(favoritePicks<draws*.65f) throw new Exception($"The favorite rattle is not the clearly preferred toy ({favoritePicks}/{draws} draws)");
+        for(int attempt=0;attempt<40 && choices.Target!=rattle;attempt++)
+        {
+            choices.Cancel(friend,friendArt);choices=new ChaoInterests();choices.Reconsider();
+            choices.Step(friend,friendArt,curious,walker,0,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
+        }
+        if(choices.Target!=rattle) throw new Exception("The favorite rattle was never drawn in 40 tries");
+        // The draw above already brought the Chao to its idea (thinking time 0), as the old 5 s first step did.
+        Advance(0);
         if (!HasGlyph("?") || rattle.PlayedBy(friend)) throw new Exception("A favorite should prompt thought before play");
         Advance(3.99f);
         if (!HasGlyph("?")) throw new Exception("The Chao did not think for four seconds");

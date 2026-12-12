@@ -78,7 +78,10 @@ public partial class GardenGame
                     expeditionTeam.Discoveries.Scan(explorer);Step(2200,true);
                 }
                 if(!rabbit.Helped || !expeditionTeam.Discoveries.Events.Any(e=>e.Object==rabbit.Interest.Definition.Id && e.Action=="mechanism action"))throw new Exception("Independent perception and greeting failed");
-                SwitchZone(GardenZone.Garden);AdvanceChaoMemories(.02f);bagAnimals.Select(Array.FindIndex(AnimalCatalog.All,a=>a.Id=="rabbit"));TakeSelectedAnimal();
+                // As a player does: open the bag (its list is filled while it is shown), choose the rabbit, take it.
+                SwitchZone(GardenZone.Garden);AdvanceChaoMemories(.02f);showBag=true;UpdateUi();
+                bagAnimals.Select(Array.FindIndex(AnimalCatalog.All,a=>a.Id=="rabbit"));
+                TakeSelectedAnimal();
                 if(heldAnimal?.InventorySpecies!="rabbit" || AvailableAnimal("rabbit")!=0)throw new Exception("Garden inventory did not reserve animal ownership");
                 UpdatePickupPose(PickupDuration);friend.Position=new(1,0,3);player.Position=new(1,0,4);petZone=GardenZone.Garden;friend.Visible=true;sleeping=false;
                 Face(friend.Position);int run=pet.Stat("Run").Level*100+pet.Stat("Run").Progress;RunOfferCheck();

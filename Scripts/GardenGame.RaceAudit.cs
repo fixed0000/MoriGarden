@@ -47,10 +47,10 @@ public partial class GardenGame
             }
             string[] courses={"crab-pool","stump-valley","mushroom-forest","block-canyon"};
             var summary=new List<object>();
-            string only=OS.GetEnvironment("MORI_RACE_ONLY");
+            string only=OS.GetEnvironment("MORI_RACE_ONLY");bool resultsOnly=only=="results"; // "results": only the saved-results part
             foreach(string athleteId in new[]{"stadium-fern","stadium-pip"})foreach(string course in courses)
             {
-                if(only.Length>0 && !(athleteId+"/"+course).Contains(only))continue;
+                if(resultsOnly || only.Length>0 && !(athleteId+"/"+course).Contains(only))continue;
                 SetupStadiumDemo();var session=stadium!;var athlete=pet.GardenEggs.Single(e=>e.Id==athleteId).Chao!;athlete.Energy=100;
                 session.Start(athleteId,"race-"+course+"-1");var race=session.Race!;
                 var traces=race.Entrants.Select(e=>new RacerTrace{Name=e.Pet.Name}).ToArray();var last=new Vector3[8];var shots=new HashSet<string>();
@@ -136,7 +136,7 @@ public partial class GardenGame
                 }
                 session.Leave();
             }
-            if(only.Length>0)goto Done;
+            if(only.Length>0 && !resultsOnly)goto Done;
             // ---- Results on a copied real save (old format without any sports data) ----
             {
                 string input=OS.GetEnvironment("MORI_RACE_INPUT");if(!File.Exists(input))throw new Exception("MORI_RACE_INPUT copy is required.");
@@ -147,7 +147,11 @@ public partial class GardenGame
                 (int Stars,int Place,float Seconds) Run(string id)
                 {
                     chao.Energy=100;int before=pet.Stars;session.Start(resident.Id,id);if(session.Race==null)throw new Exception("race did not start for "+resident.Id);
-                    for(int i=0;i<6000 && !session.ResultsReady;i++)session.Step(.1f,camera);
+                    // Until the race itself closes: a slow crawler out of race Stamina may need its whole time limit
+                    // (SA2B Stamina rules: no refill, crawl when empty), longer than a fixed 600 s.
+                    int steps=(int)((3+session.Race.TimeLimit+30)/.1f);
+                    for(int i=0;i<steps && !session.ResultsReady;i++)session.Step(.1f,camera);
+                    if(!session.ResultsReady)throw new Exception($"race did not close within its own time limit ({session.Race.TimeLimit:0} s)");
                     var me=session.Race!.Entrants[0];var outcome=(pet.Stars-before,me.Place,me.FinishedAt);
                     int stars=pet.Stars;session.Step(.1f,camera);session.Step(.1f,camera);Check(pet.Stars==stars,"results screen does not pay the same finished race twice");
                     session.Leave();return outcome;
