@@ -44,6 +44,24 @@ public partial class GardenGame
             if(!AudioServer.IsBusMute(AudioServer.GetBusIndex("Music")) || !player.Playing)
                 throw new System.InvalidOperationException("Pause menu mute changed playback");
             music.ToggleMute();
+            var slider=pauseMenu.GetNode<HSlider>("MusicVolume");
+            if(System.Array.IndexOf(OS.GetCmdlineUserArgs(),"--music-reopen")>=0)
+            {
+                if(slider.Value!=37 || Mathf.Abs(AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex("Music"))-
+                    (-18+Mathf.LinearToDb(.37f)))>.001f)
+                    throw new System.InvalidOperationException("Restart did not restore saved music volume");
+                GD.Print("MUSIC_VOLUME_REOPEN_OK");
+            }
+            else
+            {
+                slider.Value=37;
+                paused=false;
+                SwitchZone(GardenZone.Lobby);
+                await ToSignal(GetTree().CreateTimer(2.7),SceneTreeTimer.SignalName.Timeout);
+                if(music.ActiveStream?.ResourcePath!=WorldMusicController.TrackPath("plaza") || !player.Playing)
+                    throw new System.InvalidOperationException("Completed Plaza transition did not start its track");
+                GD.Print("MUSIC_TRAVEL_OK");
+            }
             GD.Print("MUSIC_PAUSE_MENU_OK");
             GetTree().Quit();
         }

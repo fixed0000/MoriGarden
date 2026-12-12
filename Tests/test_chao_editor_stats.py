@@ -123,6 +123,9 @@ class EditorStatTests(unittest.TestCase):
         editor.pending = None
         editor.status = Value("")
         editor.window = SimpleNamespace(after=lambda *args: None)
+        editor.selected = "main"
+        editor.roster = {"main": {"id": "main"}}
+        editor.require_connection = lambda: True
         editor.read = lambda: dict(session="isolated-session", chao=[dict(id="main")])
         with tempfile.TemporaryDirectory(prefix="MoriEditorPersonality-") as directory:
             editor.directory = Path(directory)
