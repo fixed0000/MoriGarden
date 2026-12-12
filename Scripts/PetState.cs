@@ -46,7 +46,10 @@ public sealed partial class PetState
 
     public int Care { get; set; }
     public int Agility { get; set; }
+    // The player's star balance (shop and stadium). It lives on the profile's root state only.
     public int Stars { get; set; }
+    // Highest balance the Chao Editor may set: far below int.MaxValue, so stadium rewards never overflow.
+    public const int MaxStars=999_999_999;
     public ChaoMemory History { get; set; }=new();
     public ChaoAthletics Athletics { get; set; }=new();
     public StadiumProgress Stadium { get; set; }=new();

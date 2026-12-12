@@ -86,8 +86,11 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         ttk.Label(toolbar, textvariable=self.subject).pack(side="right")
         content = ttk.Frame(window, padding=(12, 0, 12, 0))
         content.pack(fill="both", expand=True)
-        sidebar = ttk.LabelFrame(content, text="Chao in your garden", padding=6)
-        sidebar.pack(side="left", fill="y", padx=(0, 12))
+        column = ttk.Frame(content)
+        column.pack(side="left", fill="y", padx=(0, 12))
+        sidebar = ttk.LabelFrame(column, text="Chao in your garden", padding=6)
+        sidebar.pack(fill="both", expand=True)
+        self.build_player(column)
         self.list = tk.Listbox(sidebar, width=22, exportselection=False)
         scroll = ttk.Scrollbar(sidebar, orient="vertical", command=self.list.yview)
         self.list.configure(yscrollcommand=scroll.set)
@@ -126,6 +129,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         text = {"Connected": "● Connected to Mori", "Connecting": "◌ Connecting…",
                 "Disconnected": "○ Disconnected — start Mori with this garden"}[state]
         self.connection.set(text)
+        self.refresh_player_controls()
         return state
 
     def require_connection(self):
@@ -190,6 +194,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 raise ValueError("No running game on this garden profile.")
             previous = self.selected
             self.update_roster(snapshot)
+            self.update_player(snapshot)
             button = getattr(self, "create_button", None)
             if button is not None and button.winfo_exists():
                 button.configure(state="normal" if self.slot_can_create and self.pending is None else "disabled")
@@ -210,8 +215,123 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         except (OSError, ValueError):
             if self.connection_state != "Disconnected":
                 self.update_connection(None)
+            self.update_player(None)
             self.memory_unavailable()
         self.window.after(1000, self.refresh_roster)
+
+    # Player: the game owns the Stars balance. The editor only shows the last value the
+    # running game published and sends one explicit "player" request per click; nothing is
+    # ever sent automatically and nothing can be sent while the game is not connected.
+    def build_player(self, parent):
+        self.player_row = None
+        self.stars_dirty = False
+        self.stars_loading = False
+        frame = ttk.LabelFrame(parent, text="Player", padding=6)
+        frame.pack(fill="x", pady=(8, 0))
+        self.stars_balance = tk.StringVar(value="Stars: —")
+        ttk.Label(frame, textvariable=self.stars_balance).pack(anchor="w")
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=(4, 0))
+        self.stars_var = tk.StringVar(value="")
+        self.stars_var.trace_add("write", self.stars_edited)
+        self.stars_entry = ttk.Entry(row, textvariable=self.stars_var, width=12)
+        self.stars_entry.pack(side="left")
+        self.stars_button = ttk.Button(row, text="Set Stars", command=self.set_stars, state="disabled")
+        self.stars_button.pack(side="left", padx=(6, 0))
+
+    def stars_edited(self, *_args):
+        if not self.stars_loading:
+            self.stars_dirty = True
+
+    def show_stars_value(self, value):
+        self.stars_loading = True
+        try:
+            self.stars_var.set(value)
+        finally:
+            self.stars_loading = False
+
+    def update_player(self, snapshot):
+        row = snapshot.get("player") if snapshot else None
+        self.player_row = row if isinstance(row, dict) and isinstance(row.get("stars"), int) else None
+        if self.player_row is None:
+            self.stars_balance.set("Stars: —")
+        else:
+            self.stars_balance.set(f"Stars: {self.player_row['stars']:,}")
+            if not self.stars_dirty:
+                self.show_stars_value(str(self.player_row["stars"]))
+        self.refresh_player_controls()
+
+    def refresh_player_controls(self):
+        button = getattr(self, "stars_button", None)
+        if button is None:
+            return
+        ready = self.connection_state == "Connected" and self.player_row is not None and self.pending is None
+        button.configure(state="normal" if ready else "disabled")
+
+    def parse_stars(self, text):
+        text = text.strip()
+        maximum = (self.player_row or {}).get("maxStars", 999_999_999)
+        if not text.isascii() or not text.isdigit():
+            raise ValueError(f"Stars must be a whole number from 0 to {maximum:,}.")
+        stars = int(text)
+        if stars > maximum:
+            raise ValueError(f"Stars must be a whole number from 0 to {maximum:,}.")
+        return stars
+
+    def set_stars(self):
+        if self.pending is not None:
+            return
+        if not self.require_connection():
+            self.refresh_player_controls()
+            return
+        try:
+            current = self.read()
+            self.update_player(current)
+            if self.player_row is None:
+                raise ValueError("This game does not publish the player balance.")
+            stars = self.parse_stars(self.stars_var.get())
+            request_id = uuid4().hex
+            request = {"session": current["session"], "id": request_id, "player": {"stars": stars}}
+            command = self.directory / "chao-editor-request.json"
+            temporary = command.with_suffix(".tmp")
+            temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
+            temporary.replace(command)
+            self.pending = request_id
+            self.refresh_player_controls()
+            self.status.set("Waiting for the game to set Stars…")
+            session = current["session"]
+            self.window.after(400, lambda: self.check_player(request_id, session, stars, 16))
+        except (OSError, ValueError) as error:
+            self.status.set(str(error))
+
+    def check_player(self, request_id, session, stars, attempts):
+        if self.pending != request_id:
+            return
+        try:
+            snapshot = self.read()
+            if snapshot["session"] != session:
+                self.pending = None
+                self.update_player(snapshot)
+                self.status.set("The game restarted. Stars were not confirmed; check the balance and try again.")
+                return
+            if snapshot["lastRequest"] == request_id:
+                self.pending = None
+                if snapshot["status"] == "Applied":
+                    self.stars_dirty = False
+                    self.update_player(snapshot)
+                    self.status.set(f"Stars set to {stars:,}.")
+                else:
+                    self.update_player(snapshot)
+                    self.status.set(snapshot["status"])
+                return
+        except (OSError, ValueError):
+            pass
+        if attempts > 0:
+            self.window.after(400, lambda: self.check_player(request_id, session, stars, attempts - 1))
+        else:
+            self.pending = None
+            self.refresh_player_controls()
+            self.status.set("No reply. Check that Mori is still open.")
 
     def select_chao(self, _event):
         selection = self.list.curselection()
@@ -238,6 +358,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         try:
             snapshot = self.read()
             self.update_roster(snapshot)
+            self.update_player(snapshot)
         except (OSError, ValueError):
             self.status.set("No game snapshot yet. Open Mori and click Read from game.")
             return

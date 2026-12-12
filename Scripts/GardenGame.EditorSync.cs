@@ -22,6 +22,11 @@ public partial class GardenGame
                 foreach (var egg in pet.GardenEggs)
                     if (egg.Chao!=null) roster.TryAdd(egg.Id,egg.Chao);
                 var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !moriInFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics,zone==GardenZone.Garden);
+                if (editor.PlayerChanged)
+                {
+                    // Star balance set from the editor on the live profile: save it and show it (shop, bag).
+                    editor.PlayerChanged=false;Save();UpdateUi();
+                }
                 if (edited!=null)
                 {
                     if (editor.EditedTarget!="main")

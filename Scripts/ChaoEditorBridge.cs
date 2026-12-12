@@ -21,6 +21,8 @@ internal sealed class ChaoEditorBridge
         .Where(p=>p.CanWrite && (p.PropertyType.IsPrimitive || p.PropertyType==typeof(string)) && p.Name!=nameof(PetState.SpecialFruitBag) && p.Name!=nameof(PetState.SeedBag) && p.Name!=nameof(PetState.GardenTrees) && p.Name!=nameof(PetState.Version) && p.Name!=nameof(PetState.ManualLocation) && p.Name!=nameof(PetState.GardenEggs)
             && p.Name!=nameof(PetState.SocialLinks) && p.Name!=nameof(PetState.Expedition) && p.Name!=nameof(PetState.CharacterRelationships) && p.Name!=nameof(PetState.GardenSeconds)
             && p.Name!=nameof(PetState.Stadium) && p.Name!=nameof(PetState.Athletics)
+            // The star balance belongs to the player, not to one Chao: only the separate "player" request edits it.
+            && p.Name!=nameof(PetState.Stars)
             && p.Name!=nameof(PetState.Statistics) && p.Name!=nameof(PetState.StatSchemaVersion) && p.Name!=nameof(PetState.StatReincarnations)
             && p.Name!=nameof(PetState.PersonalitySchemaVersion) && !ChaoStatistics.Names.Contains(p.Name)).ToArray();
 
@@ -55,6 +57,8 @@ internal sealed class ChaoEditorBridge
 
     public string EditedTarget { get; private set; } = "main";
     public string? CreatedId {get;private set;}
+    // Set when a "player" request changed the live star balance; the game saves and clears it.
+    public bool PlayerChanged {get;set;}
 
     private GardenRhythmContext? RhythmFor(string id,GardenRhythmContext? world)
     {
@@ -81,8 +85,21 @@ internal sealed class ChaoEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "create")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "create" or "player")))
                         throw new ArgumentException("Unknown editor request section.");
+                    if(request.ContainsKey("player"))
+                    {
+                        // Player data only: the star balance of the profile owner, set on the live state (no
+                        // other field, no PetState copy). The game stays the owner and saves it as usual.
+                        if(request.Any(p=>p.Key is not ("session" or "id" or "player")) || request["player"] is not JsonObject player ||
+                            player.Count!=1 || player["stars"] is not JsonValue starsValue)throw new ArgumentException("A player edit sets Stars only.");
+                        if(starsValue.GetValueKind()!=JsonValueKind.Number || !starsValue.TryGetValue(out long stars) ||
+                            !decimal.TryParse(starsValue.ToJsonString(),System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out _))
+                            throw new ArgumentException("Stars must be a whole number.");
+                        if(stars<0 || stars>PetState.MaxStars)throw new ArgumentException($"Stars must be between 0 and {PetState.MaxStars}.");
+                        roster["main"].Stars=(int)stars;PlayerChanged=true;EditedTarget="main";status="Applied";
+                        Publish();return null;
+                    }
                     if(request.ContainsKey("create"))
                     {
                         if(!canEdit || !canCreate)throw new ArgumentException("Return to a free garden before creating a Chao.");
@@ -204,7 +221,8 @@ internal sealed class ChaoEditorBridge
             }).ToArray() }).ToArray();
         string path=Path.Combine(directory,"chao-editor-state.json");
         var slots=GardenChaoSlots.Capture(ownerState);
-        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),chao });
+        var player=new { stars=ownerState.Stars,maxStars=PetState.MaxStars };
+        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,chao });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.
