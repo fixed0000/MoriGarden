@@ -711,7 +711,7 @@ public partial class GardenGame
         if (moriDistress.Upset || moriDistress.Busy)
             throw new Exception("Woken Chao did not finish sulking");
         MoveFriend(.02f);
-        if (music == null || music.Stream is not AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward })
+        if (music == null || music.ActiveStream is not AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward })
             throw new Exception("Music loop did not load");
         var orb = friendArt.GetChildren().OfType<EmotionOrb>().Single();
         orb._PhysicsProcess(1f/60);
@@ -1833,6 +1833,7 @@ public partial class GardenGame
     // Command-line check/review modes own the frame when present; true means the regular garden frame is skipped.
     private bool RunCheckModeFrame(double delta)
     {
+        if(OS.GetCmdlineUserArgs().Contains("--music-pause-check")){RunMusicPauseCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-display-check")){RunGardenDisplayChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--windfall-meadow-check")){RunWindfallChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--crawl-held-check")){RunCrawlHeldChecks();return true;}

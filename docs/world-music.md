@@ -1,0 +1,61 @@
+# MoriGarden world music
+
+WorldMusicController owns one non-spatial player on the Music bus. WorldTravel and WorldCatalog supply the location IDs. Race and Karate follow live StadiumSession state. A 1.2-second fade-out stops and releases the old stream before a 1.25-second fade-in of the latest requested context, without an added pause. Both directions use the same smoothstep gain curve. Returning before stop reverses the fade at the current gain and keeps the playback position. Music Volume is stored per profile; M toggles temporary mute. The Music bus starts at -18 dB at 100%.
+
+| Context | Track | Tempo | Loop | Main instruments |
+| --- | --- | ---: | ---: | --- |
+| Mori Garden | Existing garden-loop.wav | — | Existing | Original project asset, retained |
+| Garden Plaza | Market Umbrellas (plaza.ogg) | 112 BPM | 2:17.143 | Electric piano, jazz guitar, acoustic bass, vibraphone, alto sax |
+| Coastal Cove | Saltwater Postcard (coastal-cove.ogg) | 96 BPM | 2:40.000 | Marimba, nylon guitar, finger bass, bottle blow, xylophone |
+| Windfall Meadow | Trail of Seedlings (windfall-meadow.ogg) | 87 BPM | 2:12.414 | Flute, steel guitar, cello, strings, oboe |
+| Forgotten Greenhouse | Rain Under Glass (forgotten-greenhouse.ogg) | 72 BPM | 2:40.000 | Piano, music box, contrabass, warm pad, celesta |
+| Star Stadium | Pennants in the Sun (stadium.ogg) | 124 BPM | 2:03.871 | Synth brass, electric piano, bass, muted guitar, trumpet |
+| Chao Race | Ribbon Sprint (race.ogg) | 148 BPM | 1:43.784 | Saw lead, square synth, synth bass, bass-and-lead pad, tubular bells |
+| Chao Karate | The Quiet Count (karate.ogg) | 132 BPM | 1:56.364 | Synth lead and pad, electric guitar, synth bass, synth brass |
+
+The seven Ogg recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
+
+## Reproduce
+
+Install Python packages mido, numpy, soundfile, pyloudnorm and imageio-ffmpeg in a virtual environment and use FluidSynth 2.6.3. Obtain GeneralUser-GS.sf2 from the [author repository](https://github.com/mrbumpy409/GeneralUser-GS). The bank SHA-256 used here was 9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe. Run:
+
+    python Tools/render_location_music.py PATH_TO_FLUIDSYNTH PATH_TO_SF2
+
+The renderer sequences two cycles and exports the second with the first cycle's instrument releases and reverb. It matches the sampled endpoint, normalizes to approximately -18 LUFS, encodes 44.1 kHz stereo Vorbis and validates the decoded frame count and peak.
+
+## Verification
+
+Godot 4.5.1 imported all seven loops. The build and headless Tests/MusicControllerCheck.tscn passed. The scene checks that every context starts a loop, only one player can run, the outgoing stream releases before the next starts, interrupted fades retain gain, rapid transitions settle on the latest context, and volume/mute leave the effects bus alone. The separate --music-pause-check opens the actual pause menu and checks that the fade completes and mute preserves playback. Godot still emits the AUDIO.1 ObjectDB warning on scene shutdown. Decode, loudness and loop endpoints were measured for every file. Full listening and artistic sign-off remain open.
+
+## AUDIO.3 score revisions
+
+Market Umbrellas and Pennants in the Sun retain their original tempo, harmony,
+instrument programs, bass, accompaniment and percussion. The two leading
+parts use revised melodic cells and alternate answers on selected reprises.
+An event comparison against 3fbdf37 confirmed identical accompaniment
+events in both scores and identical whole arrangements for the other five.
+
+Render just these two scores by adding --track plaza --track stadium to the
+command above. Godot imported both revisions and the playback checks passed.
+The decoded stereo 44.1 kHz files measure -18.00 LUFS each. Plaza peaks at
+0.673 and Stadium at 0.645 on a full-scale normalized axis. The respective
+decoded endpoint differences are 0.00021 and 0.00218. SHA-256 comparisons
+against 3fbdf37 matched for every other WAV and Ogg under Audio.
+
+## AUDIO.4 handwritten scores
+
+Plaza now uses a C-major eight-bar swing theme with a pickup, descending
+answers, a quieter contrasting phrase and a dominant turnaround. Stadium
+uses a D-major eight-bar fanfare with a repeated-note call, a quieter bridge
+and a closing dominant. The full lead sheets in
+Tools/location_music_lead_sheets.py specify absolute notes, rests, durations
+and bar-by-bar chords. Both tracks retain their tempo, duration and instrument
+programs. Bass and kick share downbeats, while short accompaniment stabs
+answer on the backbeat. Alternate leads take turns in the bridge.
+
+The same two-track render command applies. Decoded Plaza measures -17.98 LUFS
+with peak 0.751 and seam delta 0.00015. Stadium measures -17.99 LUFS with peak
+0.712 and seam delta 0.00009. Both are stereo 44.1 kHz Vorbis. The other
+arrangements match AUDIO.3 note for note, and the other tracked WAV and Ogg
+files have identical SHA-256 hashes. Godot import and controller checks passed.
+Full listening remains pending.

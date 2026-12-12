@@ -83,7 +83,7 @@ public partial class GardenGame
         Panel(ui, new(24, 741, 1232, 40), new("304e49"));
         controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause", 14,
             new(40, 752, 1205, 28), new("f3ecd8"));
-        pauseMenu=Panel(ui,new(407,220,466,296),new("fff5df"));
+        pauseMenu=Panel(ui,new(407,196,466,342),new("fff5df"));
         pauseMenu.MouseFilter=Control.MouseFilterEnum.Stop;
         Text(pauseMenu,"PAUSED",25,new(22,12,422,35),GardenArt.Ink);
         AddPauseButton(pauseMenu,"Save Game",new(22,65),() => ShowSlotMenu(SlotMode.Save));
@@ -93,6 +93,7 @@ public partial class GardenGame
 
         AddDiscoveryIndicatorSetting();
         AddRenderDistanceSetting();
+        AddMusicVolumeSetting();
 
         slotMenu=Panel(ui,new(365,123,550,530),new("fff5df"));
         slotMenu.MouseFilter=Control.MouseFilterEnum.Stop;
