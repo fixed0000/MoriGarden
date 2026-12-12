@@ -65,6 +65,8 @@ internal sealed class ExpeditionTeam
             if(command=="Call" && (!member.Pet.State.RespondsToCall || member.Sleeping && member.Pet.State.Energy<12))continue;
             if(command=="Call")heard++;
             member.Partner=null;
+            member.CancelWaterPlanning();
+            if(command=="Call")member.NoteWaterCall();
             if(command=="Wait")member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,3);
             else
             {
@@ -99,7 +101,11 @@ internal sealed class ExpeditionTeam
             bool mustRegroup=Order==ExpeditionOrder.Follow && distance>9+(m.Pet.State.Curiosity+100)*.012f;
             if(mustRegroup && !m.Busy && m.Intent!=ExpeditionIntent.Follow)
             { m.Partner=null;m.SetIntent(ExpeditionIntent.Follow,Formation(m,player),10); }
-            if(m.Intent==ExpeditionIntent.Follow && Order==ExpeditionOrder.Follow)m.UpdateGoal(Formation(m,player));
+            if(m.Intent==ExpeditionIntent.Follow)
+            {
+                m.ConsiderWater(dt,nav,player,Members,owner);
+                if(Order==ExpeditionOrder.Follow && !m.ControllingWaterGoal)m.UpdateGoal(Formation(m,player));
+            }
             if(m.Remaining<=0 && !m.Busy)Decide(m,player);
             if(m.Partner is {} partner && (partner.Partner!=m || partner.Remaining<=0))m.Partner=null;
             m.Step(dt,nav,camera,player);
@@ -184,6 +190,6 @@ internal sealed class ExpeditionTeam
         Discoveries.CancelAll("relocated");
         lastPlayer=player;
         var placed=new List<Vector3>();
-        foreach(var m in Members) { m.Body.Position=Spawn(player,placed.Count,placed);placed.Add(m.Body.Position);m.Body.ResetPhysicsInterpolation();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3); }
+        foreach(var m in Members) { m.ResetWaterTravel();m.Body.Position=Spawn(player,placed.Count,placed);placed.Add(m.Body.Position);m.Body.ResetPhysicsInterpolation();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3); }
     }
 }

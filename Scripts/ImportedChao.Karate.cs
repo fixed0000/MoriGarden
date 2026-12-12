@@ -74,6 +74,13 @@ public partial class ImportedChao
         chao.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(!finished && f.CheerReaction>0 || finished && winner==f.Id ? "!" : null,!finished && f.CheerReaction>0 || finished && winner==f.Id);
         var fight=FightPose(f,actor,out var face);
         if(finished){FinishPose(chao,f,fight,face,winner,method,endAge);return float.NaN;}
+        if(f.Action is KarateAction.Approach or KarateAction.Retreat)
+        {
+            EndSportMotion(chao);
+            MovePose(chao,0,true,false,false,false,false,false,backwards:f.Action==KarateAction.Retreat);
+            if(!IsCrawling(chao))SupportStadiumFloor(chao);
+            return float.NaN;
+        }
         ApplySportPose(chao,fight,false,face);
         if(f.Action!=KarateAction.Attack)return float.NaN;
         // Bring the striking paw or foot onto the target by turning it in its joint. Only blows the

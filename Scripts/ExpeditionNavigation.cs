@@ -15,6 +15,12 @@ internal sealed class ExpeditionNavigation
     private readonly Node3D world;
     internal string Area { get; }
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
+    internal NaturalWaterBody Water=>water;
+    internal bool ClearWaterLine(Vector3 at)
+    {
+        probe.Transform=new(Basis.Identity,at+Vector3.Up*.32f);
+        return world.GetWorld3D().DirectSpaceState.IntersectShape(probe,1).Count==0;
+    }
     internal float Height(float x,float z)=>ExpeditionArt.Height(x,z,Area);
     private readonly PhysicsShapeQueryParameters3D probe=new() { Shape=new SphereShape3D { Radius=.25f },CollisionMask=1 };
     public ExpeditionNavigation(Node3D world)

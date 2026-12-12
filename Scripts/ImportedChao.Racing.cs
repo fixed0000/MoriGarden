@@ -9,12 +9,6 @@ public partial class ImportedChao
     internal static void RacingPose(ImportedChao art,RaceEntrant racer,RaceSurface surface,float time,float dt)
     {
         art.sportMotionDriven=false;
-        if(racer.Action==RaceAction.Move && racer.Traversal.Phase==RaceObstaclePhase.Run && !racer.Traversal.OwnsMovement && !racer.Winded)
-        {
-            var clip=SportMotions.Find(racer.Pet.RunAbility>=300 ? "race_run_fast" : "race_run_normal")!;
-            ApplySportMotion(art,clip,racer.Traversal.Travelled/(racer.Pet.RunAbility>=300 ? 3.2f : 1.8f));
-            art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");return;
-        }
         var previousRotation=art.Quaternion;var previousPosition=art.Position;
         var traversal=racer.Traversal;var stage=traversal.Phase;
         bool moving=racer.Action==RaceAction.Move && !traversal.OwnsMovement;
@@ -22,7 +16,7 @@ public partial class ImportedChao
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
         art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
-        MovePose(art,gait,moving,water,racer.Pet.Swim>=100,racer.BoostRemaining>0 || racer.Speed>3.5f,air,air,authoredPhase:true);
+        MovePose(art,gait,moving,water,racer.Pet.Swim>=100,!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air,authoredPhase:water || air,forceCrawl:racer.Winded);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre);
         if(stage==RaceObstaclePhase.FailedFlight){art.alignSoles=false;art.Rotation=new(.45f,0,Mathf.Sin(time*7)*.06f);Express(art,ChaoExpression.Surprised);}
         if(stage==RaceObstaclePhase.Prepare || racer.Action==RaceAction.Ready)
@@ -37,7 +31,7 @@ public partial class ImportedChao
         }
         if(stage==RaceObstaclePhase.Land && !water){StandForAction(art);float settle=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(settle*.3f,0,0);art.Position=Vector3.Down*settle*.025f;}
         if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)TripPose(art,racer.Action,racer.TripAge);
-        else if(racer.Winded && moving && !water && !air && stage==RaceObstaclePhase.Run){art.Rotation=new(.24f,0,.025f*Mathf.Sin(time));Express(art,ChaoExpression.Sleepy);}
+        else if(racer.Winded && moving && !water && !air && stage==RaceObstaclePhase.Run){Express(art,ChaoExpression.Sleepy);}
         else if(racer.Reaction=="cheer")Express(art,ChaoExpression.Delighted);
         if(racer.Action==RaceAction.Finish){Pose(art,ChaoPoseKind.Idle);Express(art,racer.Place==1 ? ChaoExpression.Delighted : ChaoExpression.Sad);}
         if(art.racingWaterTransition>0){art.racingWaterTransition=Mathf.Max(0,art.racingWaterTransition-dt);float blend=1-Mathf.Exp(-18*dt);art.Quaternion=previousRotation.Slerp(art.Quaternion,blend);art.Position=previousPosition.Lerp(art.Position,blend);}

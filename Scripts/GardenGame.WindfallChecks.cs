@@ -40,6 +40,12 @@ public partial class GardenGame
             await CheckMeadowObstaclesAndIndicators(team);
             team.Discoveries.Enabled=false;
             var nav=team.Navigation;
+            if(OS.GetCmdlineUserArgs().Contains("--expedition-water"))
+            {
+                await CheckExpeditionWater(team);
+                GetTree().Quit();
+                return;
+            }
             var sites=new (string Name,Vector2 Point)[] {
                 ("valley",new(0,18)),("forest",new(-62,13)),("plateau",new(-52,-54)),
                 ("river-bank",new(28,-47)),("lake-shore",new(72,-42)),("ruins",new(72,49)),
@@ -84,10 +90,11 @@ public partial class GardenGame
                     for(int n=0;n<360 && team.Members.Any(m=>FlatDistance(m.Body.Position,player.Position)>7);n++) team.Step(dt,player.Position,camera);
                 }
                 team.Command("Follow",player.Position);
-                for(int n=0;n<1800 && team.Members.Any(m=>FlatDistance(m.Body.Position,player.Position)>7);n++) team.Step(dt,player.Position,camera);
+                // At Run 35, a lake detour can add more than 30 seconds of physical travel.
+                for(int n=0;n<5400 && team.Members.Any(m=>FlatDistance(m.Body.Position,player.Position)>7);n++) team.Step(dt,player.Position,camera);
                 if(team.Members.Any(m=>FlatDistance(m.Body.Position,player.Position)>9 || WindfallMeadow.Water.Contains(m.Body.Position) ||
                     m.Recoveries!=0 || Mathf.Abs(m.Body.Position.Y-nav.Height(m.Body.Position.X,m.Body.Position.Z))>.65f))
-                    throw new Exception($"Party failed to reach {name}: {string.Join(" / ",team.Members.Select(m=>$"{m.Body.Position} {m.RouteDebug}"))}");
+                    throw new Exception($"Party failed to reach {name}: {string.Join(" / ",team.Members.Select(m=>$"{m.Body.Position} {m.RouteDebug} {m.WaterDebug}"))}");
                 GD.Print($"MEADOW_ROUTE_OK {name} {path.Length} waypoints, height {target.Y:F2}");
                 if(DisplayServer.GetName()!="headless")
                 {

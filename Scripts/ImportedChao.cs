@@ -75,7 +75,7 @@ public partial class ImportedChao : Node3D
     public static void ApplyDevelopment(Node3D art,PetState state)
     {
         if (art is not ImportedChao model) return;
-        model.crawls=state.Run<50;
+        model.crawls=ChaoWalkingPace.Crawls(state.Run);
         float progress=state.Form=="seed" ? 0 : state.SecondEvolutionProgress;
         model.development=new(1+progress*(state.Form=="stone" ? .12f : .025f),
             1+progress*(state.Form=="comet" ? .10f : .035f),1+progress*.025f);
@@ -508,14 +508,14 @@ public partial class ImportedChao : Node3D
     private Vector3 strideLast;
     private bool strideKnown;
     private float Stride(bool sprinting) => (sprinting ? SprintStride : WalkStride)*individualPace;
-    private float DistancePhase(Node3D actor,bool sprinting,bool crawling)
+    private float DistancePhase(Node3D actor,bool sprinting,bool crawling,bool backwards)
     {
         var at=actor.GlobalPosition;at.Y=0;
         float travelled=strideKnown ? at.DistanceTo(strideLast) : 0;
         strideLast=at;strideKnown=true;
         if (travelled>.5f){travelled=0;crawlContacts.Clear();} // placement or teleport, not a step
         if (travelled>1e-5f) strideMovedAt=presentationClock;
-        stridePhase+=travelled*(crawling ? CrawlPhasePerMetre/individualPace : Mathf.Pi/(2*Stride(sprinting)));
+        stridePhase+=(backwards ? -travelled : travelled)*(crawling ? CrawlPhasePerMetre/individualPace : Mathf.Pi/(2*Stride(sprinting)));
         return stridePhase+individualPhase;
     }
     // Planted half: from +stride to −stride linearly; swing half: back to +stride with a lift.
@@ -569,14 +569,14 @@ public partial class ImportedChao : Node3D
         }
     }
 
-    public static void MovePose(Node3D art,float phase,bool moving,bool water,bool swims,bool sprinting,bool airborne,bool flying,bool authoredPhase=false)
+    public static void MovePose(Node3D art,float phase,bool moving,bool water,bool swims,bool sprinting,bool airborne,bool flying,bool authoredPhase=false,bool forceCrawl=false,bool backwards=false)
     {
         var shownBody=art.Transform;
         var shownHead=(art.FindChild("HeadPivot",true,false) as Node3D)?.Quaternion;
         bool distanceGait=false;
         if (!water && !airborne && !authoredPhase && art is ImportedChao strider && art.GetParent() is Node3D walker)
         {
-            float travelledPhase=strider.DistancePhase(walker,sprinting,strider.crawls && (moving || strider.wasCrawling));
+            float travelledPhase=strider.DistancePhase(walker,sprinting,(strider.crawls || forceCrawl) && (moving || strider.wasCrawling),backwards);
             if (moving)
             {
                 // Asked to walk but not travelling (blocked, waiting): stand rather than tread in place.
@@ -614,7 +614,7 @@ public partial class ImportedChao : Node3D
             airborne ? .025f : .008f);
         if (art is ImportedChao crawler)
         {
-            bool crawl=crawler.crawls && (moving || crawler.wasCrawling) && !water && !airborne;
+            bool crawl=(crawler.crawls || forceCrawl) && (moving || crawler.wasCrawling) && !water && !airborne;
             // Standing up from a crawl has its own rising animation (ChaoRising); getting down is eased here.
             if (crawl && !crawler.wasCrawling) crawler.crawlShift=CrawlShiftTime;
             if (!crawl) crawler.crawlShift=0;

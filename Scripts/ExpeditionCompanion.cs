@@ -3,7 +3,7 @@ using Godot;
 
 namespace Mori;
 
-internal sealed class ExpeditionCompanion
+internal sealed partial class ExpeditionCompanion
 {
     internal ExpeditionPet Pet { get; private set; }
     internal CharacterBody3D Body { get; }
@@ -15,8 +15,8 @@ internal sealed class ExpeditionCompanion
     internal bool WalkedTogether { get; set; }
     internal float Remaining { get; private set; }
     internal Vector3 Goal { get; private set; }
-    internal bool Busy=>rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal bool ReadyForDiscovery=>!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
+    internal bool Busy=>waterTrip!=null ||rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool ReadyForDiscovery=>waterTrip==null &&!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>failures;
     internal float TargetTolerance { get; set; }=.45f;
@@ -32,7 +32,7 @@ internal sealed class ExpeditionCompanion
     private int waypoint;
     private float repath, elapsed, phase, stuck, think, resting;
     private bool lying, sitRest;
-    private float failures, hiddenStuck;
+    private float failures;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, waypoint {waypoint}/{path.Length} {(waypoint<path.Length ? path[waypoint] : Vector3.Zero)}, speed {motion.GroundSpeed}, blocked {motion.BlockedTime}, stuck {stuck}, heading {Body.Rotation.Y}";
 
@@ -51,7 +51,8 @@ internal sealed class ExpeditionCompanion
         Pet=current;
         if(!changed)return;
         Body.RemoveChild(Art);Art.QueueFree();Art=GardenEgg.BuildChaoArt(Body,current.State,current.Color);
-        lying=false;rising.Cancel();SetIntent(ExpeditionIntent.Observe,Body.Position,3);
+        lying=false;rising.Cancel();
+        if(!ControllingWaterGoal)SetIntent(ExpeditionIntent.Observe,Body.Position,3);
     }
     internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false)
     {
@@ -59,7 +60,7 @@ internal sealed class ExpeditionCompanion
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
         Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; repath=0; think=idea ? 6.5f : 0;
         TargetTolerance=.45f;
-        if(intent==ExpeditionIntent.Investigate)stuck=failures=hiddenStuck=0;
+        if(intent==ExpeditionIntent.Investigate)stuck=failures=0;
         sitRest=intent==ExpeditionIntent.Rest && Random.NextDouble()<.6;
         SocialContact=SocialApproach=0;WalkedTogether=false;
         path=Array.Empty<Vector3>(); waypoint=0;
@@ -82,6 +83,7 @@ internal sealed class ExpeditionCompanion
             if(think<=0) { ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(true); }
             return;
         }
+        if(StepWater(dt,nav,player))return;
         Vector3 delta=Goal-Body.Position;delta.Y=0;
         bool arriving=delta.Length()<TargetTolerance;
         if(!arriving && Intent is not ExpeditionIntent.Observe)
@@ -93,7 +95,7 @@ internal sealed class ExpeditionCompanion
             }
             while(waypoint<path.Length-1 && Flat(Body.Position,path[waypoint])<.42f)waypoint++;
             var target=waypoint<path.Length ? path[waypoint] : Body.Position;
-            if(TargetTolerance<.3f && waypoint==path.Length-1 && waypoint>=0 && Flat(Body.Position,target)<.65f)target=Goal;
+            if(TargetTolerance<.3f && waypoint==path.Length-1 && waypoint>=0 && Flat(Body.Position,target)<(waterTrip!=null ? 1.35f : .65f))target=Goal;
             var toward=target-Body.Position; toward.Y=0;
             toward=ChaoMotion.AvoidNeighbors(Body,toward);
             var toPlayer=player-Body.Position;toPlayer.Y=0;
@@ -113,11 +115,7 @@ internal sealed class ExpeditionCompanion
             bool stalled=motion.GroundSpeed<.13f;
             stuck=stalled ? stuck+dt : Mathf.Max(0,stuck-dt*2);
             failures=stalled ? failures+dt : Mathf.Max(0,failures-dt);
-            hiddenStuck=stalled && !camera.IsPositionInFrustum(Body.GlobalPosition+Vector3.Up*.2f) ? hiddenStuck+dt : 0;
             if(stuck>3) { nav.Repair(Body.Position,target);repath=0;stuck=0;Goal=nav.Nearest(Goal); }
-            // Last resort only: prolonged failure, far away, and outside the camera frustum.
-            if(failures>35 && hiddenStuck>12 && Flat(Body.Position,player)>25)
-            { Body.Position=nav.Nearest(player+Vector3.Back*3);Body.ResetPhysicsInterpolation();motion.Reset();stuck=failures=hiddenStuck=0;Recoveries++; }
             return;
         }
         motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);

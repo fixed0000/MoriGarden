@@ -65,8 +65,7 @@ public sealed class ChaoRace
     public static float Pace(PetState pet,RaceSurface surface,float staminaFraction)
     {
         int skill=surface switch{RaceSurface.Swim=>pet.SwimAbility,RaceSurface.Fly=>pet.FlyAbility,RaceSurface.Power=>pet.PowerAbility,_=>pet.RunAbility};
-        float speed=surface switch{RaceSurface.Swim=>.36f+skill*.0042f,RaceSurface.Power=>ChaoTraversalProfile.ClimbSpeed(pet),RaceSurface.Fly=>.65f+skill*.0045f,_=>.65f+skill*.0048f};
-        if(surface==RaceSurface.Run && pet.Run<50)speed*=.55f;
+        float speed=surface switch{RaceSurface.Swim=>.36f+skill*.0042f,RaceSurface.Power=>ChaoTraversalProfile.ClimbSpeed(pet),RaceSurface.Fly=>.65f+skill*.0045f,_=>staminaFraction<=0 ? ChaoWalkingPace.CrawlPace(skill) : ChaoWalkingPace.Evaluate(pet.Run,skill,skill>=650)};
         // Running out of race energy removes at least 80% of the normal pace.
         float tired=staminaFraction<=0 ? .18f : .82f+.18f*Math.Clamp(staminaFraction*3,0,1);
         return speed*tired*(.82f+.18f*pet.Energy/100)*(.98f+.02f*pet.Joy/100);
@@ -92,10 +91,17 @@ public sealed class ChaoRace
         runner.Fatigue=Math.Max(0,runner.Fatigue-CheerCost);runner.BoostRemaining=runner.Winded ? 0 : BoostSeconds;runner.Reaction="cheer";runner.ReactionTime=.7f;CheerCooldown=.16f;Cheers++;return true;
     }
     public void Trip(RaceEntrant racer){if(racer.FinishedAt>=0)return;racer.Delay=1.8f;racer.TripAge=0;racer.Reaction="stumble";racer.ReactionTime=1.8f;racer.BoostRemaining=0;racer.Action=RaceAction.Fall;racer.Speed=0;}
+    private double pendingTime;
     public void Step(float dt)
     {
         if(Finished || dt<=0 || !float.IsFinite(dt))return;
-        while(dt>0){float step=Math.Min(dt,1f/60);Advance(step);dt-=step;if(Finished)break;}
+        const float step=1f/60;
+        pendingTime+=dt;
+        while(pendingTime+1e-8>=step && !Finished)
+        {
+            Advance(step);
+            pendingTime-=step;
+        }
     }
     private void Advance(float dt)
     {

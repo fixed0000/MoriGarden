@@ -4,11 +4,15 @@ namespace Mori;
 
 internal static class ChaoWalkingPace
 {
+    internal static bool Crawls(int run)=>run<50;
+    internal static bool Sprints(int run,int ability,float speed)=>!Crawls(run) && ability>=650 && speed>=3.15f;
+    internal static float CrawlPace(int ability)=>.38f+ability*.003f;
+
     // Same crawl and mature pace; blend the newly upright walker in over 350 Run points.
     internal static float Evaluate(int run,int ability,bool running)
     {
-        float crawl=.38f+ability*.003f;
-        if(run<50)return crawl;
+        float crawl=CrawlPace(ability);
+        if(Crawls(run))return crawl;
         if(running)return 2.2f+ability*.0042f;
         float t=Math.Clamp((run-50)/350f,0,1);t=t*t*(3-2*t);
         return crawl+(.95f+ability*.0042f-crawl)*t;

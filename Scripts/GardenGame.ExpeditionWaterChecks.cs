@@ -1,0 +1,111 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Mori;
+
+public partial class GardenGame
+{
+    private async Task CheckExpeditionWater(ExpeditionTeam team)
+    {
+        var nav=team.Navigation;
+        const float z=1.6f;
+        var bank=nav.Nearest(new(7,0,z));
+        team.Reposition(bank);
+        var follower=team.Members[0];
+        follower.Body.Position=bank;
+        follower.Body.ResetPhysicsInterpolation();
+        follower.Pet.State.Swim=950;
+        follower.Pet.State.Initiative=950;
+        follower.Pet.State.Intelligence=890;
+        follower.Pet.State.Name="Strong swimmer";
+        follower.Pet.State.Personality ??=new ChaoPersonality();
+        follower.Pet.State.Personality.Carefree=85;
+        follower.Pet.State.Personality.Energetic=60;
+        var goal=new Vector3(21,nav.Height(21,z)+.025f,z);
+        player.Position=goal;
+        player.ResetPhysicsInterpolation();
+        team.Command("Call",goal);
+        bool thought=false,wet=false,thoughtShot=false,swimShot=false;
+        bool graphical=DisplayServer.GetName()!="headless";
+        async Task Shot(string name)
+        {
+            cameraRig.Yaw=Mathf.Pi*.75f;
+            cameraRig.Distance=5;
+            cameraRig.Follow(follower.Body.Position,0,true);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,name+".png"));
+        }
+        float maxStep=0;
+        for(int i=0;i<4800 && !follower.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Valence>0);i++)
+        {
+            var previous=follower.Body.Position;
+            team.Step(1f/60,goal,camera);
+            maxStep=Mathf.Max(maxStep,ExpeditionCompanion.Flat(previous,follower.Body.Position));
+            thought|=follower.WaterDebug.StartsWith("Think",StringComparison.Ordinal);
+            wet|=WindfallMeadow.Water.Contains(follower.Body.Position);
+            if(graphical && thought && !thoughtShot){thoughtShot=true;await Shot("shore-thought");}
+            if(graphical && wet && !swimShot){swimShot=true;await Shot("pond-crossing");}
+            if(i%600==0)GD.Print($"WATER_TRACE {i}: {follower.Body.Position} {follower.WaterDebug} {follower.RouteDebug}");
+            if(i%120==0) await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
+        if(!thought || !wet || maxStep>.35f || !follower.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Valence>0))
+            throw new Exception($"Water crossing was not completed by physical motion: thought={thought} wet={wet} step={maxStep} {follower.RouteDebug} {follower.WaterDebug}");
+        if(team.Members.Skip(1).Any(m=>m.Recoveries!=0))throw new Exception("Companion teleported");
+        GD.Print("EXPEDITION_WATER_OK: thought, shallow approach, physically swam, exited, recorded result");
+
+        team.Reposition(bank);
+        var novice=team.Members[1];
+        novice.Body.Position=bank;
+        novice.Body.ResetPhysicsInterpolation();
+        novice.Pet.State.Energy=29;
+        novice.Pet.State.Swim=0;
+        novice.Pet.State.Intelligence=60;
+        novice.Pet.State.Initiative=0;
+        novice.Pet.State.Personality ??=new ChaoPersonality();
+        novice.Pet.State.Personality.Carefree=-100;
+        novice.Pet.State.Personality.Energetic=-100;
+        novice.Pet.State.Bond=90;
+        var wetGoal=new Vector3(13,WindfallMeadow.Water.Level,z);
+        player.Position=wetGoal;
+        team.Command("Call",wetGoal);
+        bool rejected=false;
+        for(int i=0;i<1500;i++)
+        {
+            team.Step(1f/60,wetGoal,camera);
+            if(novice.WaterDebug.StartsWith("Wait",StringComparison.Ordinal) || novice.WaterDebug.StartsWith("Detour",StringComparison.Ordinal))
+                rejected=true;
+            if(WindfallMeadow.Water.Contains(novice.Body.Position))throw new Exception("Cautious, exhausted non-swimmer entered deep water");
+            if(i%120==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
+        if(!rejected || novice.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Valence>0))
+            throw new Exception("Safe refusal/detour was not selected when called into water");
+        GD.Print("WATER_CALL_OK: weak non-swimmer stayed dry without false experience");
+
+        team.Reposition(bank);
+        follower.Body.Position=bank;
+        follower.Body.ResetPhysicsInterpolation();
+        follower.Pet.State.Energy=100;
+        player.Position=goal;
+        team.Command("Follow",goal);
+        bool tiredInWater=false;
+        for(int i=0;i<4200 && !follower.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Kind==ChaoMemoryKind.FailedAttempt);i++)
+        {
+            team.Step(1f/60,goal,camera);
+            if(!tiredInWater && follower.WaterDebug.StartsWith("Cross",StringComparison.Ordinal) &&
+                WindfallMeadow.Water.Contains(follower.Body.Position) &&
+                WindfallMeadow.Water.Depth(new(follower.Body.Position.X,follower.Body.Position.Z))>.17f)
+            {
+                tiredInWater=true;
+                follower.Pet.State.Energy=4;
+            }
+            if(i%120==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
+        if(!tiredInWater || WindfallMeadow.Water.Contains(follower.Body.Position) ||
+            follower.Pet.State.History.Events.Count(e=>e.Source=="crossing/pond" && e.Kind==ChaoMemoryKind.FailedAttempt)!=1)
+            throw new Exception($"Failed crossing did not retreat safely and record one result (exhausted={tiredInWater}): {follower.Body.Position} {follower.WaterDebug}");
+        GD.Print("WATER_RETREAT_OK: exhausted in water, reached a bank and recorded one failed attempt");
+
+    }
+}

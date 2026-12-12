@@ -169,9 +169,13 @@ public sealed class ChaoKarate
                 Begin(f,selected,selected==KarateAction.Attack ? AttackDuration(f.Pet) : selected==KarateAction.Wait ? .30f : .65f);
             }
         }
-        float speed=(.42f+f.Pet.RunAbility*.0006f)*(.9f+.1f*f.Pet.Energy/100);
+        float speed=ChaoWalkingPace.Evaluate(f.Pet.Run,f.Pet.RunAbility,false);
         if(f.Action==KarateAction.Approach && distance>.265f)f.Position+=toward*Math.Min(distance-.265f,speed*dt);
-        else if(f.Action==KarateAction.Retreat)f.Position+=(-toward*.28f-f.Position*.3f)*speed*dt;
+        else if(f.Action==KarateAction.Retreat)
+        {
+            var retreat=-toward*.28f-f.Position*.3f;
+            if(retreat.LengthSquared()>.00001f)f.Position+=Vector2.Normalize(retreat)*speed*dt;
+        }
         else if(f.Action==KarateAction.Dodge && f.ActionTime-dt<DodgeTravel)
         {
             static float Ease(float t){t=Math.Clamp(t/DodgeTravel,0,1);return t*t*(3-2*t);}

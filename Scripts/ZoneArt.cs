@@ -22,6 +22,11 @@ public static class ZoneArt
 
     public static void Portal(Node3D root, Vector3 position, string title, Color color,float scale=1,Material? stone=null)
     {
+        if(stone==null)
+        {
+            TravelPortal(root,position,title,color,scale);
+            return;
+        }
         var portal = new Node3D { Position = position,Scale=Vector3.One*scale }; root.AddChild(portal);
         for (int side = -1; side <= 1; side += 2)
         {
@@ -44,6 +49,29 @@ public static class ZoneArt
         GardenArt.Shape(portal, new BoxMesh(), new(0,.95f,-.32f), new(2.9f,1.9f,.12f), new("202e32")).CreateConvexCollision();
         GardenArt.Sign(portal, title, new(0,4.3f,0), GardenArt.Cream);
         GardenArt.Shape(portal, new BoxMesh(), new(0,.055f,.25f),new(3.25f,.09f,1.8f),new("9e8e70"));
+    }
+
+    private static void TravelPortal(Node3D root,Vector3 position,string title,Color color,float scale)
+    {
+        var portal=new Node3D { Name="TravelPortal",Position=position,Scale=Vector3.One*scale };
+        root.AddChild(portal);
+        var material=new ShaderMaterial { Shader=new Shader { Code="""
+            shader_type spatial;
+            render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+            uniform vec4 tint : source_color;
+            void fragment() {
+                vec2 p=(UV-.5)*2.0;
+                float radius=length(p);
+                float shimmer=sin(p.y*9.0-TIME*1.5+p.x*2.7)*.06;
+                float halo=exp(-pow((radius-.78)*9.0,2.0));
+                ALBEDO=mix(tint.rgb,vec3(.73,.96,.92),.52+halo*.26);
+                ALPHA=(1.0-smoothstep(.78,1.0,radius))*(.19+halo*.48+shimmer);
+            }
+            """ } };
+        material.SetShaderParameter("tint",color);
+        portal.AddChild(new MeshInstance3D { Mesh=new QuadMesh { Size=new(2.65f,3.15f) },
+            MaterialOverride=material,Position=new(0,1.53f,0),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+        GardenArt.Sign(portal,title,new(0,3.2f,0),GardenArt.Cream);
     }
 
     public static void Solid(Node3D root, Vector3 pos, Vector3 size,bool stone=false)

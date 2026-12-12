@@ -1,0 +1,349 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Mori;
+
+internal sealed partial class ExpeditionCompanion
+{
+    private enum WaterChoice { Wade, Swim, Jump, Fly, Detour, Call, Wait, FollowPeer, Refuse }
+    private enum WaterStage { Approach, Think, Detour, Wait, Cross, Retreat }
+
+    private sealed record WaterRoute(Vector3 Near,Vector3 Far,Vector3 Heading,float Width,float Depth,
+        bool Swimmable,bool Landable,float Detour,string Source);
+    private sealed class WaterTrip
+    {
+        internal readonly WaterRoute Route;
+        internal readonly Vector3 Player;
+        internal WaterStage Stage;
+        internal WaterChoice Choice;
+        internal float Time,Stall;
+        internal bool Launched,Entered,Failed,Called,Guided,Together,RecordedObservation;
+        internal Vector3 LastPlayer;
+        internal Vector3 ReturnPoint;
+        internal ExpeditionCompanion? Peer;
+        internal WaterTrip(WaterRoute route,Vector3 player) {Route=route;Player=LastPlayer=player;}
+    }
+
+    private WaterTrip? waterTrip;
+    private float waterCheck;
+    private bool waterCall;
+    internal void ResetWaterTravel()
+    {
+        waterTrip=null;
+        waterCheck=0;
+        waterCall=false;
+        lastWaterResult=default;
+        motion.Reset();
+        ImportedChao.EndThink(Art);
+    }
+    internal void NoteWaterCall()=>waterCall=true;
+    private Vector3 lastWaterTarget;
+    private (string Source,bool Success,double Time) lastWaterResult;
+    internal string WaterDebug=>waterTrip is {} trip ? $"{trip.Stage}/{trip.Choice} near={trip.Route.Near} far={trip.Route.Far} clear={trip.Route.Swimmable} depth={trip.Route.Depth}" : "none";
+    internal bool ControllingWaterGoal=>waterTrip!=null;
+    internal void CancelWaterPlanning()
+    {
+        if(waterTrip?.Stage is WaterStage.Approach or WaterStage.Think or WaterStage.Wait or WaterStage.Detour)
+        {
+            waterTrip=null;
+            ImportedChao.EndThink(Art);
+        }
+        waterCheck=0;waterCall=false;
+    }
+
+    internal void ConsiderWater(float dt,ExpeditionNavigation nav,Vector3 player,IReadOnlyList<ExpeditionCompanion> team,PetState owner)
+    {
+        waterCheck-=dt;
+        if(waterTrip is {} current)
+        {
+            if(current.Stage is WaterStage.Approach or WaterStage.Think && Flat(current.Player,player)>6)
+            {
+                CancelWaterPlanning();
+                waterCheck=1;
+            }
+            return;
+        }
+        if(!ReadyForDiscovery || waterCheck>0 && (waterCheck<8 || Flat(lastWaterTarget,player)<6))return;
+        waterCheck=1.15f;
+        if(Pet.State.Energy<8 || FindWater(nav,player) is not {} route)return;
+        lastWaterTarget=player;
+        var trip=new WaterTrip(route,player) { Called=waterCall };
+        waterCall=false;
+        float affinity=-1;
+        foreach(var companion in team)
+        {
+            if(companion==this || companion.waterTrip is not { Stage:WaterStage.Cross } peer ||
+                peer.Route.Source!=route.Source || Flat(peer.Route.Near,route.Near)>6)continue;
+            float relation=owner.SocialLink(Pet.Id,companion.Pet.Id)?.ScoreFrom(Pet.Id) ?? 0;
+            if(relation<0 || relation<affinity)continue;
+            trip.Peer=companion;
+            affinity=relation;
+        }
+        waterTrip=trip;
+        UpdateGoal(route.Near);
+    }
+
+    private WaterRoute? FindWater(ExpeditionNavigation nav,Vector3 player)
+    {
+        if(nav.Area!=WorldCatalog.Meadow)return null;
+        float distance=Flat(Body.Position,player);
+        if(distance<1.15f || distance>24)return null;
+        var origin=Body.Position;
+        var direction=player-origin;direction.Y=0;direction=direction.Normalized();
+        var water=nav.Water;
+        float depth=0,first=-1;
+        bool clear=true;
+        for(float t=.25f;t<=Mathf.Min(distance+13,30);t+=.25f)
+        {
+            var point=origin+direction*t;
+            Vector2 xz=new(point.X,point.Z);
+            float wet=water.Depth(xz);
+            if(wet>.018f)
+            {
+                if(first<0)
+                {
+                    if(t>distance || t>10)return null;
+                    first=t;
+                }
+                depth=Mathf.Max(depth,wet);
+                point.Y=water.LevelAt(xz)-.08f;
+                if(!nav.ClearWaterLine(point))clear=false;
+                continue;
+            }
+            if(first<0)continue;
+            var near=origin+direction*Mathf.Max(0,first-.62f);
+            var far=point+direction*.55f;
+            near.Y=nav.Height(near.X,near.Z)+.025f;
+            far.Y=nav.Height(far.X,far.Z)+.025f;
+            if(!nav.Safe(near) || !nav.Safe(far))return null;
+            float land=0;
+            var path=nav.Path(origin,far);
+            for(int i=1;i<path.Length;i++)land+=Flat(path[i-1],path[i]);
+            if(path.Length<2)land=180;
+            var middle=near.Lerp(far,.5f);
+            string source=middle.X<24 ? "crossing/pond" : middle.Z<-30 ? "crossing/lake" : "crossing/river";
+            bool landing=Mathf.Abs(near.Y-far.Y)<.44f;
+            return new(near,far,direction,t-first,depth,clear,landing,land,source);
+        }
+        if(first<0)return null;
+        var bank=origin+direction*Mathf.Max(0,first-.62f);
+        bank.Y=nav.Height(bank.X,bank.Z)+.025f;
+        if(!nav.Safe(bank))return null;
+        var other=nav.Nearest(player);
+        var detour=nav.Path(origin,other);
+        float length=0;
+        for(int i=1;i<detour.Length;i++)length+=Flat(detour[i-1],detour[i]);
+        var sourceId=bank.X<24 ? "crossing/pond" : bank.Z<-30 ? "crossing/lake" : "crossing/river";
+        return new(bank,other,direction,30,depth,false,false,detour.Length>1 ? length : 180,sourceId);
+    }
+
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav)
+    {
+        var p=Pet.State;var profile=p.Personality ?? new ChaoPersonality();var route=trip.Route;
+        float energy=p.Energy/100f,skill=p.Intelligence/990f,initiative=p.Initiative/990f;
+        float experience=p.History.ObjectBias(route.Source,nav.Area);
+        var mood=p.Mood.Snapshot;
+        float alarm=mood.DominantEmotion==ChaoEmotion.Afraid ? mood.EmotionIntensity*.12f : 0;
+        float risk=Mathf.Clamp(.5f+alarm-profile.Carefree*.002f+profile.Naive*.0015f-experience*.55f,.12f,.88f);
+        float guess=1+(float)(Random.NextDouble()-.5)*.76f*(1-Mathf.Clamp(skill,0,1));
+        float active=energy*.40f+initiative*.25f+profile.Energetic*.0012f+profile.Skillful*.0008f+Mathf.Clamp(mood.Valence,-1,1)*.035f+
+            Mathf.Clamp(p.Bond/100f,-1,1)*.13f+(profile.Curious/100f+DiscoveryDecisions.Curiosity(p)-.5f)*.045f;
+        float social=Mathf.Clamp(p.Sociability/100f+(p.Manners-50)*.001f-profile.Solitude*.003f+profile.Kindness*.0015f,0,1);
+        float run=ChaoWalkingPace.Evaluate(p.Run,p.RunAbility,true);
+        float waterSpeed=ChaoMotion.SwimPace(p);
+        float preference=p.History.Confidence*.10f+(p.SwimAbility-Math.Max(p.RunAbility,p.FlyAbility))*.00012f;
+        var best=WaterChoice.Refuse;float score=float.NegativeInfinity;
+        void Option(WaterChoice choice,float appeal,float effort,float success,float danger)
+        {
+            float value=appeal-.37f*effort+Mathf.Clamp(success,0,1)*.30f-risk*danger+
+                (float)(Random.NextDouble()-.5)*(.08f+Mathf.Max(0,profile.Fickle)*.0007f);
+            if(value>score){best=choice;score=value;}
+        }
+        Option(WaterChoice.Refuse,.43f+(1-energy)*.45f,0,1,0);
+        Option(WaterChoice.Wait,.29f+social*.42f+(trip.Peer!=null ? .17f : 0),0,.61f,.01f);
+        Option(WaterChoice.Call,.39f+social*.27f+(1-initiative)*.17f,0,.65f,.01f);
+        if(route.Detour<179)Option(WaterChoice.Detour,.55f+active*.4f,Mathf.Min(2,route.Detour/(run*26)),1,.03f);
+        if(route.Depth<.18f && route.Swimmable)
+            Option(WaterChoice.Wade,.68f+active+experience*.18f,route.Width/(run*8),.98f,.08f);
+        if(route.Swimmable && p.SwimAbility>=40)
+        {
+            float reach=(.75f+waterSpeed*(4+energy*9))*guess;
+            float success=reach/Mathf.Max(.5f,route.Width)-Mathf.Max(0,route.Far.Y-nav.Water.LevelAt(new(route.Far.X,route.Far.Z))-.2f)*(.48f-p.PowerAbility*.0003f);
+            Option(WaterChoice.Swim,.43f+active+experience*.48f+preference,route.Width/(waterSpeed*16),success,.58f);
+            if(trip.Peer!=null)Option(WaterChoice.FollowPeer,.46f+active*.68f+social*.46f,route.Width/(waterSpeed*17),success,.44f);
+        }
+        if(route.Landable && !ChaoWalkingPace.Crawls(p.Run))
+        {
+            float jump=2*ChaoMotion.WaterJumpRise(p)/18*ChaoMotion.WaterJumpPace(p);
+            float width=Flat(route.Near,route.Far);
+            if(width<jump*1.4f)
+                Option(WaterChoice.Jump,.57f+active, .38f, jump*guess/width,.60f);
+            float fly=Mathf.Lerp(1.75f,3.6f,ChaoMotion.FlightSkill(p))*(.85f+ChaoMotion.FlightSkill(p)*1.3f);
+            if(p.FlyAbility>=100 && width<fly*1.4f)
+                Option(WaterChoice.Fly,.59f+active, .32f, fly*guess/width,.46f);
+        }
+        return best;
+    }
+
+    private bool StepWater(float dt,ExpeditionNavigation nav,Vector3 player)
+    {
+        if(waterTrip is not {} trip)return false;
+        var route=trip.Route;
+        var p=Pet.State;
+        trip.Time+=dt;
+        if(trip.Stage==WaterStage.Approach)
+        {
+            TargetTolerance=.22f;
+            if(Flat(Body.Position,route.Near)>.43f)
+            {
+                if(trip.Time>18)EndWater(trip,nav,false);
+                return false;
+            }
+            trip.Stage=WaterStage.Think;
+            trip.Time=0;
+            // Thought duration follows initiative and temperament. Intelligence only affects estimates.
+            float deliberation=1.45f-p.Initiative/990f*.7f-(p.Personality?.Energetic ?? 0)*.004f-(p.Personality?.Carefree ?? 0)*.003f;
+            trip.Stall=Mathf.Clamp(deliberation+route.Width*.075f-p.History.ObjectBias(route.Source,nav.Area)*.65f,.48f,3.2f);
+        }
+        if(trip.Stage==WaterStage.Think)
+        {
+            Face(trip.Peer?.Body.Position ?? (trip.Time<trip.Stall*.74f ? route.Far : player),dt);
+            ImportedChao.ThinkPose(Art,trip.Stall-trip.Time);
+            if(trip.Time<trip.Stall)return true;
+            ImportedChao.EndThink(Art);
+            trip.Time=trip.Stall=0;
+            trip.Choice=ChooseCrossing(trip,nav);
+            if(trip.Choice==WaterChoice.Detour)
+            {
+                trip.Stage=WaterStage.Detour;
+                UpdateGoal(nav.Nearest(route.Far));
+                return true;
+            }
+            if(trip.Choice==WaterChoice.Wait)
+            {
+                trip.Stage=WaterStage.Wait;
+                return true;
+            }
+            if(trip.Choice is WaterChoice.Call or WaterChoice.Refuse)
+            {
+                Face(player,dt*4);
+                if(trip.Choice==WaterChoice.Call)ChaoSounds.Play(Art,"voice");
+                trip.Stage=WaterStage.Wait;
+                return true;
+            }
+            Orb?.SetIdea("!",true);
+            trip.Stage=WaterStage.Cross;
+        }
+        if(trip.Stage==WaterStage.Detour)
+        {
+            if(Flat(Body.Position,Goal)<.55f || trip.Time>Mathf.Min(160,route.Detour/Mathf.Max(.25f,ChaoWalkingPace.Evaluate(p.Run,p.RunAbility,true))+10) ||
+               Flat(trip.Player,player)>10)
+                EndWater(trip,nav,false);
+            return false;
+        }
+        if(trip.Stage==WaterStage.Wait)
+        {
+            Face(trip.Peer?.Body.Position ?? player,dt);
+            if(trip.Time>(trip.Choice==WaterChoice.Call ? 7 : 5) || RecordObservation(trip,nav))
+                EndWater(trip,nav,false);
+            return true;
+        }
+        RecordObservation(trip,nav);
+        var water=nav.Water;
+        bool returning=trip.Stage==WaterStage.Retreat;
+        var destination=returning ? trip.ReturnPoint : route.Far;
+        var delta=destination-Body.Position;delta.Y=0;
+        var point=new Vector2(Body.Position.X,Body.Position.Z);
+        float surface=water.LevelAt(point),depth=water.Depth(point);
+        bool swim=depth>.12f && Body.Position.Y<surface+.08f;
+        if(!trip.Launched && trip.Choice is WaterChoice.Fly or WaterChoice.Jump)
+        {
+            trip.Launched=true;
+            if(!motion.LaunchWaterJump(Body,route.Heading,p,trip.Choice==WaterChoice.Fly))
+            {trip.Failed=true;BeginRetreat(trip);return true;}
+        }
+        if(swim)
+        {
+            trip.Entered=true;
+            if(trip.Called && Flat(Body.Position,player)<2.8f && (player-trip.LastPlayer).Dot(route.Heading)>.008f &&
+                (player-Body.Position).Dot(route.Heading)>.25f)trip.Guided=true;
+            if(trip.Peer is {} peer && peer.waterTrip is { Stage:WaterStage.Cross } peerTrip &&
+                peerTrip.Route.Source==route.Source && Flat(peer.Body.Position,Body.Position)<2.8f)trip.Together=true;
+            if(trip.Choice is WaterChoice.Jump or WaterChoice.Fly && !motion.Airborne)trip.Failed=true;
+        }
+        trip.LastPlayer=player;
+        bool afloat=depth>.004f && (returning || trip.Choice!=WaterChoice.Wade) && Body.Position.Y<surface+.08f;
+        bool moving=motion.Step(Body,delta,p,false,afloat,dt,false,out _,expeditionSurface:surface);
+        phase+=motion.GroundSpeed*dt*9;
+        ImportedChao.MovePose(Art,phase,moving,swim,p.Swim>=100,false,motion.Airborne,motion.Flying);
+        if(trip.Time>.8f)Orb?.SetIdea(null,false);
+        if(!motion.Airborne && !water.Contains(Body.Position) && water.Depth(new(Body.Position.X,Body.Position.Z))<=.004f && delta.Length()<.64f)
+        {
+            EndWater(trip,nav,!returning && !trip.Failed);
+            return true;
+        }
+        trip.Stall=motion.GroundSpeed<.12f && !motion.Airborne ? trip.Stall+dt : 0;
+        float allowed=trip.Choice is WaterChoice.Jump or WaterChoice.Fly ? 9 : 5+route.Width/Mathf.Max(.25f,ChaoMotion.SwimPace(p))*(.75f+p.Energy*.009f);
+        if(!returning && (trip.Stall>2.4f || trip.Time>allowed || p.Energy<7))
+        {
+            trip.Failed=true;
+            p.ObserveEvent(ChaoStateEvent.Frightened,route.Source);
+            BeginRetreat(trip);
+        }
+        else if(returning && !motion.Airborne && (trip.Time>18 || trip.Stall>5))
+        {
+            // Remain on the actual bank or in the water. The regular follow loop never teleports.
+            if(depth>.004f)
+            {
+                trip.ReturnPoint=nav.Nearest(Body.Position);
+                trip.Stall=0;
+                trip.Time=0;
+            }
+            else EndWater(trip,nav,false);
+        }
+        return true;
+    }
+
+    private void BeginRetreat(WaterTrip trip)
+    {
+        trip.Stage=WaterStage.Retreat;
+        trip.ReturnPoint=Flat(Body.Position,trip.Route.Near)<=Flat(Body.Position,trip.Route.Far) ? trip.Route.Near : trip.Route.Far;
+        trip.Time=trip.Stall=0;
+    }
+
+    private bool RecordObservation(WaterTrip trip,ExpeditionNavigation nav)
+    {
+        if(trip.RecordedObservation || trip.Peer is not {} peer || peer.lastWaterResult.Source!=trip.Route.Source ||
+            peer.Pet.State.History.Seconds-peer.lastWaterResult.Time>24 || Flat(peer.Body.Position,Body.Position)>12)return false;
+        trip.RecordedObservation=true;
+        Pet.State.History.Record(peer.lastWaterResult.Success ? ChaoMemoryKind.IndependentStudy : ChaoMemoryKind.Unpleasant,
+            trip.Route.Source,nav.Area,peer.lastWaterResult.Success ? "Watched a companion cross the water." :
+                "Saw a companion struggle in the water.",peer.lastWaterResult.Success ? .32f : -.32f,.35f,new[]{peer.Pet.Id});
+        return true;
+    }
+
+    private void EndWater(WaterTrip trip,ExpeditionNavigation nav,bool success)
+    {
+        if(trip.Stage is WaterStage.Cross or WaterStage.Retreat && (success || trip.Entered || trip.Launched))
+        {
+            var memory=Pet.State.History;
+            var participants=trip.Together && trip.Peer is {} peer && trip.Choice==WaterChoice.FollowPeer ? new[]{peer.Pet.Id} : null;
+            bool helped=success && trip.Guided && Flat(trip.LastPlayer,trip.Route.Far)<3 && !nav.Water.Contains(trip.LastPlayer);
+            bool overcameFear=success && memory.ObjectBias(trip.Route.Source,nav.Area)<-.04f;
+            memory.Record(success ? helped ? ChaoMemoryKind.HelpReceived : ChaoMemoryKind.Pleasant : ChaoMemoryKind.FailedAttempt,
+                trip.Route.Source,nav.Area,
+                success ? helped ? "Followed the player to safety." : participants!=null ? "Crossed water with another Chao." : "Crossed the water safely." :
+                    "Had trouble crossing the water and sought the bank.",success ? .55f : -.55f,.55f,
+                helped ? new[]{PetState.CurrentHero} : participants);
+            if(overcameFear)memory.Record(ChaoMemoryKind.IndependentStudy,trip.Route.Source,nav.Area,
+                "Tried the crossing again despite an earlier bad experience.",.42f,.40f);
+            lastWaterResult=(trip.Route.Source,success,memory.Seconds);
+        }
+        waterTrip=null;
+        TargetTolerance=.45f;
+        waterCheck=25;
+        ImportedChao.EndThink(Art);
+        Orb?.SetIdea(null,false);
+    }
+}

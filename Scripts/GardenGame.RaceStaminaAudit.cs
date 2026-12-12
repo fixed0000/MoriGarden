@@ -66,7 +66,7 @@ public partial class GardenGame
                 {
                     await Frames(1,session);monotonic&=me.Fatigue<=last;last=me.Fatigue;
                     if(me.OutOfEnergy)tiredFrames++;
-                    if(me.Action==RaceAction.Move && me.Traversal.Phase==RaceObstaclePhase.Run && !me.Traversal.OwnsMovement){movingTired++;var art=Art(session);if(i==120){var tangent=race.Course.Tangent(me.Distance);float slope=-Mathf.Atan2(tangent.Y,new Vector2(tangent.X,tangent.Z).Length());Check(Mathf.Abs(art.Rotation.X-slope-.24f)<.02f,$"the tired pose shows while exhausted (lean {art.Rotation.X-slope:0.00} rad over the slope)");}}
+                    if(me.Action==RaceAction.Move && me.Traversal.Phase==RaceObstaclePhase.Run && !me.Traversal.OwnsMovement){movingTired++;var art=Art(session);if(i==120)Check(ImportedChao.IsCrawling(art),"an exhausted entrant uses the shared crawling pose");}
                 }
                 await Shot("stamina-4-empty");
                 Check(monotonic && tiredFrames==180 && movingTired>0 && me.Fatigue==0 && me.Speed<=exhaustedPace && me.Speed>0,$"empty bar, OUT OF ENERGY and the exhausted pace hold every frame ({me.Speed:0.000} m/s)");

@@ -245,6 +245,25 @@ internal sealed class ChaoMotion
         lockedHeading=60;
     }
 
+    internal bool LaunchWaterJump(CharacterBody3D actor,Vector3 heading,PetState chao,bool glide)
+    {
+        if(airborne || wall!=WallMode.None || actor.MoveAndCollide(Vector3.Down*.12f,testOnly:true) is not { } floor ||
+            floor.GetNormal().Y<.55f) return false;
+        if(glide) GlideFromPerch(actor,heading,chao);
+        else
+        {
+            Launch(actor,heading,false,WaterJumpPace(chao));
+            vertical=WaterJumpRise(chao);
+            lockedHeading=2;
+        }
+        return true;
+    }
+
+    internal static float WaterJumpPace(PetState chao)=>Mathf.Clamp(ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,true),2,3.2f);
+    internal static float WaterJumpRise(PetState chao)=>chao.PowerAbility>=100 ? 10.6f : 6.9f;
+    internal static float SwimPace(PetState chao)=>Mathf.Lerp(.30f+chao.SwimAbility*.001f,.65f+chao.SwimAbility*.0019f,
+        Mathf.SmoothStep(50,250,chao.Swim));
+
     private void Launch(CharacterBody3D actor,Vector3 heading,bool glide,float pace)
     {
         airborne=true; climbing=false; peak=actor.Position.Y;
@@ -376,7 +395,7 @@ internal sealed class ChaoMotion
     internal int StepCount { get; private set; }
 
     public bool Step(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,
-        bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false)
+        bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false,float? expeditionSurface=null)
     {
         LastRequest=direction; StepCount++;
         if (wall!=WallMode.None)
@@ -394,9 +413,19 @@ internal sealed class ChaoMotion
             if (angle>1.05f) direction=Vector3.Zero;
         }
         var start=body.Position;
-        Advance(body,direction,pet,running,water,dt,ledges,out hardLanding,directIsland,leavingIsland,allowIslandDrift);
+        Advance(body,direction,pet,running,water,dt,ledges,out hardLanding,directIsland,leavingIsland,allowIslandDrift,expeditionSurface==null);
         if (water && !airborne && body.Position.Y<0 && GardenArt.IsPondWater(body.Position))
             body.MoveAndCollide(Vector3.Up*Mathf.Min(-body.Position.Y,dt*3.2f));
+        if(water && expeditionSurface is float surface)
+        {
+            if(airborne && vertical<=0 && body.Position.Y<=surface)
+            {
+                airborne=flying=airborneJump=false;
+                vertical=lockedHeading=0;
+            }
+            if(!airborne)
+                body.MoveAndCollide(Vector3.Up*Mathf.Clamp(surface-.10f-body.Position.Y,-dt*3.2f,dt*3.2f));
+        }
         var travel=body.Position-start; travel.Y=0;
         float actualSpeed=travel.Length()/Mathf.Max(dt,.001f);
         GroundSpeed=Mathf.Lerp(GroundSpeed,actualSpeed,1-Mathf.Exp(-15*dt));
@@ -432,13 +461,13 @@ internal sealed class ChaoMotion
     }
 
     private void Advance(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,
-        bool ledges,out bool hardLanding,bool directIsland,bool leavingIsland,bool allowIslandDrift)
+        bool ledges,out bool hardLanding,bool directIsland,bool leavingIsland,bool allowIslandDrift,bool gardenWater)
     {
         hardLanding=false;
         bool struggling=water && pet.Swim<100;
         shoreRest=Mathf.Max(0,shoreRest-dt);
         var positionOnMap=new Vector3(body.Position.X,0,body.Position.Z);
-        if (water && !airborne)
+        if (gardenWater && water && !airborne)
         {
             if (waterTime<=0)
             {
@@ -470,7 +499,7 @@ internal sealed class ChaoMotion
                 direction=course.Rotated(Vector3.Up,Mathf.Sin(waterTime*1.23f)*(driftingToIsland ? .20f : .48f));
             }
         }
-        else if (!water)
+        else if (gardenWater && !water)
         {
             waterTime=bankTime=0;
             driftingToIsland=false;
@@ -492,11 +521,11 @@ internal sealed class ChaoMotion
         float stopDistance=rampApproach ? .065f : .16f;
         Vector3 forward=direction.Normalized();
         // Water pace blends from paddling to swimming across Swim 50–250: no jump at Swim 100.
-        float pace=water ? Mathf.Lerp(.30f+pet.SwimAbility*.001f,.65f+pet.SwimAbility*.0019f,Mathf.SmoothStep(50,250,pet.Swim))
+        float pace=water ? SwimPace(pet)
             : ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,running);
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);
-        Sprinting=!water && pet.RunAbility>=650 && speed>=3.15f && distance>.32f;
+        Sprinting=!water && ChaoWalkingPace.Sprints(pet.Run,pet.RunAbility,speed) && distance>.32f;
         float jumpSpeed=pet.PowerAbility>=100 && cliffLeg>=0 ? 10.6f : 6.9f;
         bool jumpFromWater=water && !shoreExit && !struggling && !airborne && ledges && cliffLeg>0 && !summitLaunched &&
             climbGoalY-body.Position.Y is >.42f and <1.5f && distance is >.18f and <2.1f;

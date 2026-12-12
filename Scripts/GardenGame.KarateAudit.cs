@@ -272,7 +272,8 @@ public partial class GardenGame
                             var f=fs[i];actions.Add(f.Action.ToString());
                             if(f.AttackSerial!=serial[i])kinds[f.AttackKind]++;
                             if(f.Impact!=impacts[i]){landed[f.StrikeKind]++;if(float.IsFinite(session.View!.LastHitGap))maxGap=Mathf.Max(maxGap,session.View.LastHitGap);}
-                            if(!fight.Finished && f.Action is KarateAction.Wait or KarateAction.Approach or KarateAction.Attack or KarateAction.Guard or KarateAction.Dodge or KarateAction.Recover or KarateAction.Retreat)
+                            if(!fight.Finished && !ImportedChao.IsCrawling(Art(i)) &&
+                                f.Action is KarateAction.Wait or KarateAction.Approach or KarateAction.Attack or KarateAction.Guard or KarateAction.Dodge or KarateAction.Recover or KarateAction.Retreat)
                             {
                                 float g=FeetGap(i);feetFrames++;feetLow=Mathf.Min(feetLow,g);feetHigh=Mathf.Max(feetHigh,g);if(g>.02f)floating++;if(g<-.008f)sinking++;
                             }
