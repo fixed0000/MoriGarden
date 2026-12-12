@@ -191,9 +191,11 @@ internal static partial class WindfallMeadow
             float yaw=rng.Randf()*Mathf.Tau;
             var at=new Vector3(p.X,Water.Bed(p.X,p.Y),p.Y);
             var basis=Basis.FromEuler(new(rng.RandfRange(-.035f,.035f),yaw,rng.RandfRange(-.045f,.045f))).Scaled(Vector3.One*scale);
+            // Reserve the original sample and consume its variation even if this site needs the space.
+            positions.Add(p);
+            if(MeadowObstacles.Reserved(p,.9f))return;
             models.Instance($"TreeWood{variant}",mesh.Trunk,bark,new(basis,at));
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
-            positions.Add(p);
             occupied.Add((p,scale));
             if(!solid)return;
             AddObstacle(new CapsuleShape3D { Radius=(type==2 ? .18f : .43f)*scale,Height=(type==2 ? 3 : 5.5f)*scale },
@@ -222,6 +224,7 @@ internal static partial class WindfallMeadow
         {
             var at=new Vector3(p.X,Water.Bed(p.X,p.Y)+size.Y*.34f,p.Y);
             var basis=Basis.FromEuler(new(.08f,rng.Randf()*Mathf.Tau,.12f)).Scaled(size);
+            if(MeadowObstacles.Reserved(p,Mathf.Max(size.X,size.Z)))return;
             models.Instance($"MeadowRocks{variant}",rocks[variant],stone,new(basis,at));
             if(!solid) return;
             occupied.Add((p,Mathf.Max(size.X,size.Z)*1.15f));
@@ -256,6 +259,7 @@ internal static partial class WindfallMeadow
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
             occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
         DressHabitats(models,Forest,occupied,ruinsFootprint,AddObstacle,bark,stone);
+        MeadowObstacles.Build(root,models,AddObstacle,bark,stone);
         foreach(var body in collisionCells.Values)root.AddChild(body);
         models.Flush();
         GreenhouseArt.MeadowEntrance(root);

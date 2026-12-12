@@ -37,6 +37,7 @@ public partial class GardenGame
             var team=expeditionTeam!;
             if(travel.ExpeditionArea!=WorldCatalog.Meadow || team.Members.Count!=3)throw new Exception("Meadow entry lost the team");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            await CheckMeadowObstaclesAndIndicators(team);
             team.Discoveries.Enabled=false;
             var nav=team.Navigation;
             var sites=new (string Name,Vector2 Point)[] {

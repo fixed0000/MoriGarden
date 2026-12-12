@@ -8,6 +8,10 @@ namespace Mori;
 internal readonly record struct DiscoveryEvent(double Time,string Pet,string Object,string Action);
 internal sealed class DiscoverySystem
 {
+    private readonly DiscoveryIndicator indicator;
+    internal void UpdateIndicator(float dt,Vector3 player,Camera3D camera,bool enabled)=>
+        indicator.Update(dt,player,camera,enabled && Enabled,owner(),Perception,sessions.Values);
+
     internal DiscoveryPerception Perception { get; }
     internal DiscoveryReservations Reservations { get; }=new();
     internal IReadOnlyCollection<DiscoverySession> Sessions=>sessions.Values;
@@ -25,7 +29,7 @@ internal sealed class DiscoverySystem
     private double Now=>owner().Expedition.ExplorationSeconds;
     private DiscoveryMemory Memory(ExpeditionCompanion pet)=>owner().Expedition.Memory(pet.Pet.Id);
     internal DiscoverySystem(Node3D world,Func<PetState> owner,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,Action<ExpeditionCompanion> resume)
-    { this.owner=owner;this.nav=nav;this.team=team;this.resume=resume;Perception=new(world); }
+    { this.owner=owner;this.nav=nav;this.team=team;this.resume=resume;Perception=new(world);indicator=new(world); }
     private void Log(ExpeditionCompanion pet,DiscoveryInterest item,string action)
     {
         if(Events.Count>=128)Events.RemoveAt(0);Events.Add(new(Now,pet.Pet.Id,item.Definition.Id,action));

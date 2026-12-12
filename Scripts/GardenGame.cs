@@ -308,6 +308,8 @@ public partial class GardenGame : Node3D
         SampleGardenPerformance();
         UpdateFpsCounter(delta);
         UpdateNeedsDebug((float)delta);
+        expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
+            discoveryIndicatorsEnabled && !paused && transition<0 && !teamUi.Choosing);
         if (RunCheckModeFrame(delta)) return;
         float dt = Math.Min((float)delta, .1f);
         if (!AdvanceSmokeFrame()) return;

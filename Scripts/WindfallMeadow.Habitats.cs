@@ -42,7 +42,7 @@ internal static partial class WindfallMeadow
         float Bank(Vector2 p)=>Mathf.Min(PondDistance(p),WaterDistance(p));
         bool Clear(Vector2 p,float radius,float trail)
         {
-            if(!edge.HasPoint(p) || ruins.Grow(radius).HasPoint(p) ||
+            if(!edge.HasPoint(p) || MeadowObstacles.Reserved(p,radius) || ruins.Grow(radius).HasPoint(p) ||
                 (Mathf.Abs(p.X)<7 && p.Y>20 && p.Y<32) ||
                 (Mathf.Abs(p.X-3)<8 && p.Y>-28 && p.Y<-16) || RouteDistance(p)<trail ||
                 Water.Depth(p)>.012f || Slope(p)>.53f) return false;
