@@ -206,6 +206,7 @@ public partial class GardenGame
             moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
             moriDistress.PickUp(friendArt,sleeping || moriIslandNap.IsNapping,pet);
             sleeping = false;
+            leapAfterRising=false;
             moriRest.Cancel(); moriLeisure.Cancel(friendArt);
             moriIslandNap.Cancel(friendArt);
             ImportedChao.CloseEyes(friendArt,false);

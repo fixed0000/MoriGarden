@@ -193,6 +193,7 @@ public partial class GardenGame : Node3D
         "--idle-gesture-check",
         "--expression-integration-check",
         "--daily-rhythm-check",
+        "--sleep-support-check",
         "--activity-habits-check",
         "--partner-preferences-check",
         "--place-preferences-check",

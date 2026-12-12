@@ -1867,6 +1867,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--chao-vocal-check")){RunVocalChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--idle-gesture-check")){RunIdleGestureChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--expression-integration-check")){RunExpressionIntegrationCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--sleep-support-check")){CheckSleepSupport();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--daily-rhythm-check")){RunDailyRhythmChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--activity-habits-check") || OS.GetCmdlineUserArgs().Contains("--partner-preferences-check")){RunPartnerChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--place-preferences-check")){RunPlaceChecks();return true;}

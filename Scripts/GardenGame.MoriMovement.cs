@@ -105,6 +105,12 @@ public partial class GardenGame
         if ((offerTime>0 || eatTime>0 || thinkTime>0) && offeredResident==null) return;
         if (moriRising.Active && !carrying)
         {
+            if (leapAfterRising && !moriRest.KeepSupport(friend, chaoMotion, pet, friendArt, dt, sleeping:false))
+            {
+                leapAfterRising=false;
+                moriRising.Cancel();
+                return;
+            }
             moriRising.Step(friendArt,dt);
             if (!moriRising.Active && leapAfterRising) { leapAfterRising=false; chaoMotion.LeapFromBed(friend,pet); }
             return;
@@ -128,8 +134,17 @@ public partial class GardenGame
         if (!pet.CanAct || moriDistress.HoldPose(friendArt,pet,dt)) return;
         if (GardenToys.Any(toy=>toy.PlayPose(friend,friendArt))) return;
         if (!chaoMotion.IsSwimmingAt(friend.Position) && chaoMotion.Recover(friendArt,dt)) return;
+        if (moriRest.StepDisplaced(friend, chaoMotion, pet, friendArt, dt)) return;
         if (sleeping)
         {
+            if (!moriRest.KeepSupport(friend, chaoMotion, pet, friendArt, dt, sleeping:true))
+            {
+                sleeping=false;
+                leapAfterRising=false;
+                napRemaining=0;
+                wanderTime=0;
+                return;
+            }
             ImportedChao.SleepPose(friendArt,ChaoRest.MinimumSleep-napRemaining,pet.Manners);
             napRemaining-=dt;
             if (napRemaining<=0 && pet.Energy>=100)

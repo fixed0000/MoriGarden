@@ -127,6 +127,7 @@ public partial class GardenEgg : CharacterBody3D
             ImportedChao.CloseEyes(visual,false);
             fruitReaction.Interrupt(visual);
             Asleep=false;
+            leapAfterRising=false;
         }
         if (shaking) ShakeTime+=dt;
         Position=at;
@@ -163,7 +164,7 @@ public partial class GardenEgg : CharacterBody3D
         pillar.Cancel();
         motion.StopCliffRoute();
         if (Asleep || leisure.WatchingSky || islandNap.IsNapping) rising.Begin(visual);
-        if (Asleep) leapAfterRising=true;
+        if (Asleep) leapAfterRising=!rest.GroundRest;
         rest.Cancel(); if (!rising.Active) leisure.Cancel(visual); islandNap.Cancel(visual); ImportedChao.CloseEyes(visual,false); Asleep=false;
         callTarget=at; callRemaining=11;
     }
@@ -289,6 +290,12 @@ public partial class GardenEgg : CharacterBody3D
         bool inWater=motion.IsSwimmingAt(Position);
         if (rising.Active)
         {
+            if (leapAfterRising && !rest.KeepSupport(this, motion, state, visual, dt, sleeping:false))
+            {
+                leapAfterRising=false;
+                rising.Cancel();
+                return false;
+            }
             rising.Step(visual,dt);
             if (!rising.Active && leapAfterRising) { leapAfterRising=false; motion.LeapFromBed(this,state); }
             return false;
@@ -303,8 +310,17 @@ public partial class GardenEgg : CharacterBody3D
             visual.Rotation=new(0,0,Mathf.Sin(petAnimation*22)*.10f);
             return false;
         }
+        if (rest.StepDisplaced(this, motion, state, visual, dt)) return false;
         if (Asleep)
         {
+            if (!rest.KeepSupport(this, motion, state, visual, dt, sleeping:true))
+            {
+                Asleep=false;
+                leapAfterRising=false;
+                napRemaining=0;
+                sleepDelay=18;
+                return false;
+            }
             ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-napRemaining,state.Manners);
             napRemaining-=dt;
             if (napRemaining<=0 && state.Energy>=100)

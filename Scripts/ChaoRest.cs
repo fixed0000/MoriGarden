@@ -18,7 +18,7 @@ internal sealed class ChaoRest
     private float hop;
     private float timeout, facing;
     private readonly ChaoSettling settling=new();
-    private bool landed;
+    private bool landed, fallingFromRest;
     internal bool GroundRest { get; private set; }
     internal string LastFailureReason { get; private set; }="";
     internal int FreeSlots=>Enumerable.Range(0,Slots.Length).Count(i=>!Spaces.ContainsKey(i));
@@ -58,9 +58,41 @@ internal sealed class ChaoRest
 
     public void Cancel()
     {
-        Requested=false; hop=0; settling.Cancel();
+        Requested=false; hop=0; settling.Cancel(); fallingFromRest=false;
         if (slot>=0 && Spaces.TryGetValue(slot,out var owner) && owner==this) Spaces.Remove(slot);
         slot=-1;
+    }
+
+    internal bool KeepSupport(CharacterBody3D actor, ChaoMotion motion, PetState state, Node3D art,
+        float dt, bool sleeping)
+    {
+        bool water = motion.IsSwimmingAt(actor.Position);
+        motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
+        water = motion.IsSwimmingAt(actor.Position);
+        if (!motion.Airborne && !water) return true;
+
+        Cancel();
+        fallingFromRest = motion.Airborne;
+        ImportedChao.CloseEyes(art, false);
+        ShowDisplacedPose(art, motion, state, water);
+        if (sleeping) state.ObserveEvent(ChaoStateEvent.WakeDisturbed, "rest-support-lost");
+        return false;
+    }
+
+    internal bool StepDisplaced(CharacterBody3D actor, ChaoMotion motion, PetState state, Node3D art, float dt)
+    {
+        if (!fallingFromRest) return false;
+
+        bool water = motion.IsSwimmingAt(actor.Position);
+        motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
+        fallingFromRest = motion.Airborne;
+        ShowDisplacedPose(art, motion, state, motion.IsSwimmingAt(actor.Position));
+        return true;
+    }
+
+    private static void ShowDisplacedPose(Node3D art, ChaoMotion motion, PetState state, bool water)
+    {
+        ImportedChao.MovePose(art, 0, false, water, ChaoTraversalProfile.CanSwim(state), false, motion.Airborne, false);
     }
 
     public bool Step(CharacterBody3D actor,PetState chao,float dt,out bool reached,Node3D? art=null)
