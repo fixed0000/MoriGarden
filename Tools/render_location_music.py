@@ -11,13 +11,12 @@ import numpy as np
 import pyloudnorm
 import soundfile as sf
 
+from location_music_lead_sheets import write_public_square
+
 RATE = 44100
 # Each section has its own eight-bar progression. Chords give bass pitch
 # followed by intervals; melody cells give scale offsets from the chord root.
-PLAZA = ("plaza", 112, 4, (4, 26, 32, 11, 66), "swing",
-    ["Cj Af Dm Gs Em Am Dm Gd", "Fj Fm Em Ad Dm Bf Em Gd",
-     "Cj Ed Am Dd Dm Gd Em Ad", "Fj Fs Em Am Dm Gs Fj Gd"],
-    [[9,12,16,14,11], [14,11,7,9], [4,9,12,14,16], [16,14,11,7,9]])
+PLAZA = ("plaza", 112, 4, (4, 26, 32, 11, 66), "swing", (), ())
 COAST = ("coastal-cove", 96, 4, (12, 24, 33, 77, 13), "bossa",
     ["Aj Bm Cs Es Aj Fs Dj Es", "Dj Cs Bm Aj Gs Fs Bm Es",
      "Aj Ej Fs Cs Dj Bm Fs Es", "Bm Cs Dj Gj Fs Bm Es Es"],
@@ -30,10 +29,7 @@ GREENHOUSE = ("forgotten-greenhouse", 72, 3, (0, 10, 43, 89, 8), "waltz",
     ["Em Cj Am Bs Em Gj Fs Bd", "Cj Bm Am Em Fj Cj Fs Bd",
      "Em Fs Gj Cj Am Em Fs Bs", "Am Fj Cj Em Gj Am Bs Bd"],
     [[7,14,10,7], [14,17,15,10], [7,10,14,17], [19,14,10,6,7]])
-STADIUM = ("stadium", 124, 4, (62, 5, 33, 28, 56), "funk",
-    ["Bj Gj Em Fs Bj Dj Gj Fd", "Ej Fd Dm Gd Cj Am Gj Fd",
-     "Bj Fj Gj Em Bj Cs Em Fd", "Gj Es Em Bj Ds Gd Cs Fd"],
-    [[12,12,19,16,21], [16,14,12,19], [19,16,21,24,23], [21,19,16,14]])
+STADIUM = ("stadium", 124, 4, (62, 5, 33, 28, 56), "funk", (), ())
 RACE = ("race", 148, 4, (81, 80, 38, 87, 14), "race",
     ["Dj Aj Bm Gj Dj Em Gj Ad", "Bm Fs Gj Dj Em Bm Cs Ad",
      "Dj Gj Bm Fs Em Gj Bs Ad", "Ej Bm Gj Aj Bm Gj Es Ad"],
@@ -70,6 +66,9 @@ def arrange(score):
         velocity = max(1, min(127, strength + rng.randrange(-4, 5)))
         events.extend(((start, 1, channel, pitch, velocity), (end, 0, channel, pitch, 0)))
 
+    if slug in ("plaza","stadium"):
+        return events, write_public_square(slug, note)
+
     form = (0, 1, 2, 3) if style == "pastoral" else FORM
     for section_index, section in enumerate(form):
         chords = progressions[section].split()
@@ -91,10 +90,6 @@ def arrange(score):
                     pitch -= 1
                 if answer and index == len(lead)-1:
                     pitch = 12 if section == 3 else voicing[0] + 12
-                if slug == "plaza" and section_index in (2, 6) and index == 1:
-                    pitch += 2
-                if slug == "stadium" and section_index in (2, 6) and index == 2:
-                    pitch -= 3
                 melodic_root = 60 + root - (12 if root >= 7 else 0)
                 note(4 if section == 1 and bar < 4 else 0, melodic_root+pitch, origin+offset,
                      (nxt-offset)*(.97 if style in ("pastoral","waltz") else .76), 69 + index%3*5)

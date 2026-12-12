@@ -41,3 +41,21 @@ The decoded stereo 44.1 kHz files measure -18.00 LUFS each. Plaza peaks at
 0.673 and Stadium at 0.645 on a full-scale normalized axis. The respective
 decoded endpoint differences are 0.00021 and 0.00218. SHA-256 comparisons
 against 3fbdf37 matched for every other WAV and Ogg under Audio.
+
+## AUDIO.4 handwritten scores
+
+Plaza now uses a C-major eight-bar swing theme with a pickup, descending
+answers, a quieter contrasting phrase and a dominant turnaround. Stadium
+uses a D-major eight-bar fanfare with a repeated-note call, a quieter bridge
+and a closing dominant. The full lead sheets in
+Tools/location_music_lead_sheets.py specify absolute notes, rests, durations
+and bar-by-bar chords. Both tracks retain their tempo, duration and instrument
+programs. Bass and kick share downbeats, while short accompaniment stabs
+answer on the backbeat. Alternate leads take turns in the bridge.
+
+The same two-track render command applies. Decoded Plaza measures -17.98 LUFS
+with peak 0.751 and seam delta 0.00015. Stadium measures -17.99 LUFS with peak
+0.712 and seam delta 0.00009. Both are stereo 44.1 kHz Vorbis. The other
+arrangements match AUDIO.3 note for note, and the other tracked WAV and Ogg
+files have identical SHA-256 hashes. Godot import and controller checks passed.
+Full listening remains pending.
