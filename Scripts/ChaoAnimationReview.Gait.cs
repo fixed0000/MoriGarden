@@ -47,6 +47,7 @@ public partial class ChaoAnimationReview
         }
         const float dt=1f/60;
         float slip=0,travel=0;Node3D? previousLimb=null;Vector3 previousPoint=default;
+        var limbFrames=new Dictionary<string,int>();var limbSlip=new Dictionary<string,float>();
         for (int f=0;f<60*6;f++)
         {
             actor.Position+=Vector3.Back*speed*dt;
@@ -59,9 +60,11 @@ public partial class ChaoAnimationReview
             foreach (var limb in limbs) { var p=Lowest(limb); if (contact==null || p.Y<point.Y) { contact=limb; point=p; } }
             travel+=speed*dt;
             if (contact==null || point.Y>.015f) { previousLimb=null; continue; }
-            if (contact==previousLimb) { var d=point-previousPoint; d.Y=0; slip+=d.Length(); }
+            if (contact==previousLimb) { var d=point-previousPoint; d.Y=0; slip+=d.Length(); limbSlip[contact.Name]=limbSlip.GetValueOrDefault(contact.Name)+d.Length(); }
+            limbFrames[contact.Name]=limbFrames.GetValueOrDefault(contact.Name)+1;
             previousLimb=contact;previousPoint=point;
         }
+        if (crawler) GD.Print($"GAIT_CONTACTS crawl {speed} m/s: "+string.Join(", ",limbFrames.Select(e=>$"{e.Key} {e.Value} frames, slide {limbSlip.GetValueOrDefault(e.Key)/travel:0.00}")));
         return travel>0 ? slip/travel : 0;
     }
 
@@ -70,6 +73,17 @@ public partial class ChaoAnimationReview
         try
         {
             if (OS.GetEnvironment("MORI_CRAWL") is {Length:>0} crawlTuning) { await CaptureCrawlPose(crawlTuning); return; }
+            // MORI_CRAWL_SWEEP="0.4,0.6,...": paw slide at 0.4 m/s for each crawl arm swing (tuning only).
+            if (OS.GetEnvironment("MORI_CRAWL_SWEEP") is {Length:>0} sweep)
+            {
+                foreach (var pair in sweep.Split(','))
+                {
+                    var parts=pair.Split(':').Select(x=>float.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    ImportedChao.CrawlArmSwing=parts[0];if(parts.Length>1)ImportedChao.CrawlArmLift=parts[1];
+                    GD.Print($"CRAWL_SWEEP swing {parts[0]:0.00} lift {ImportedChao.CrawlArmLift:0.00}: slide {GaitSlip(new PetState{Run=0,Energy=100},"Blue",.4f,false,null):0.000}");
+                }
+                GetTree().Quit();return;
+            }
             string directory=ProjectSettings.GlobalizePath("res://artifacts/gait-check");Directory.CreateDirectory(directory);
             var walker=new PetState{Run=600,Energy=100};var crawler=new PetState{Run=0,Energy=100};
             var results=new Dictionary<string,object>();

@@ -65,15 +65,17 @@ public partial class GardenGame
         }
         if(!ready || footRange<.05f) throw new Exception("Gift greeting is too slow or turns without stepping");
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=0 });
-        // SA2-matched crawl (5.3B) keeps the feet tucked back at a constant angle: no kicking.
-        float tucked=float.NaN;
-        for(int i=0;i<25;i++)
+        // SA2 crawl: the legs lie back behind the tilted body (never the standing angle) and push gently with the
+        // crawl cycle, within the leg swing, never kicking wildly.
+        float legLow=float.MaxValue,legHigh=float.MinValue;
+        for(int i=0;i<60;i++)
         {
             friend.Position+=Vector3.Back*.01f;ImportedChao.MovePose(friendArt,i*.15f,true,false,false,false,false,false);
             var foot=(Node3D)friendArt.FindChild("FootL",true,false);
-            if(float.IsNaN(tucked))tucked=foot.Rotation.X;
-            if(Mathf.Abs(foot.Rotation.X-tucked)>.001f) throw new Exception("Crawling feet still kick up and down");
+            legLow=Mathf.Min(legLow,foot.Rotation.X);legHigh=Mathf.Max(legHigh,foot.Rotation.X);
         }
+        if(legLow<ImportedChao.CrawlFootTuck-ImportedChao.CrawlLegSwing-.01f || legHigh>ImportedChao.CrawlFootTuck+ImportedChao.CrawlLegSwing+.01f || legHigh-legLow<.05f)
+            throw new Exception($"Crawling legs must trail behind and move with the cycle within its swing (range {legLow:0.00}..{legHigh:0.00})");
         ImportedChao.StandForAction(friendArt); ImportedChao.ApplyDevelopment(friendArt,pet);
         ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
         var paw=(Node3D)friendArt.FindChild("PaddleL",true,false); var size=paw.Scale;
