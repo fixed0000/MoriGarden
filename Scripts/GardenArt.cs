@@ -39,14 +39,20 @@ public static class GardenArt
         (new(-2.5f,1.2f,-15.3f),new(3.7f,2.4f,3.2f)),
         (new(-4.5f,1.6f,-17.2f),new(4.3f,3.2f,3.2f)),
         (new(-7,2,-18.3f),new(3.6f,4f,3.4f)),
-        (new(-8.55f,2.73f,-20.0f),new(3.1f,5.46f,3.3f)),
+        // The former 1.46 m step to the upper terrace is split by a broad middle shelf, so no rise on
+        // the route is taller than the lower terraces' 0.8 m and each one has room to land and turn.
+        (new(-6.95f,2.365f,-20.375f),new(2.1f,4.73f,2.55f)),
+        (new(-9.05f,2.73f,-20.0f),new(2.1f,5.46f,3.3f)),
     };
+    // The incline keeps its endpoints; its tread is widened toward the mountain (away from the
+    // balcony slab and the waterfall shelf above its north edge).
+    public const float BalconyRampWidth=2.53f, BalconyRampSouthShift=.30f;
     public static readonly Vector3 Balcony = new(-11.72f,7.49f,-17.74f);
     public static readonly Vector3 BalconyRampStart=new(-8.90f,5.46f,-19.67f);
     public static readonly Vector3 BalconyRampEnd=new(-11.70f,7.49f,-19.67f);
     // Broad, level return at the head of the unchanged 1.93 m inclined stair flight.
-    public static readonly Vector3 BalconyLanding=new(-12.83f,7.49f,-19.0f);
-    public static readonly Vector3 BalconyLandingSize=new(2.28f,.36f,3.30f);
+    public static readonly Vector3 BalconyLanding=new(-12.83f,7.49f,-19.29f);
+    public static readonly Vector3 BalconyLandingSize=new(2.28f,.36f,3.88f);
     public static readonly Vector3 BalconyLandingTurn=BalconyRampEnd+Vector3.Left*.78f;
     public static readonly Vector3 BalconyEntry=new(-12.48f,7.49f,-18.45f);
     public static readonly Vector3 BalconyRampExit=BalconyRampStart+Vector3.Right*.35f;
@@ -222,32 +228,45 @@ public static class GardenArt
         BalconyStone(BalconyLanding,BalconyLandingSize);
         Vector3 rampAxis=BalconyRampEnd-BalconyRampStart;
         var ramp=Surface(root,new BoxMesh(),(BalconyRampEnd+BalconyRampStart)*.5f,
-            new(1.93f,.24f,rampAxis.Length()),strata);
+            new(BalconyRampWidth,.24f,rampAxis.Length()),strata);
         ramp.LookAt(ramp.Position+rampAxis);
         ramp.Position-=ramp.Basis.Orthonormalized().Y*.12f;
+        ramp.Position+=Vector3.Forward*BalconyRampSouthShift;
         StoneCollision(ramp);
-        // The rear edges of the upper terraces are embedded in the mountain.
-        for (int i=Ledges.Length-3;i<Ledges.Length;i++)
+        // The incline rests on solid rock: a wedge under its whole tread and a block below its upper
+        // half, so it reads as a path cut into the mountain rather than a slab in the air.
+        float rampSouth=BalconyRampStart.Z-BalconyRampSouthShift, rampRun=Mathf.Abs(rampAxis.X);
+        float underside=BalconyRampStart.Y-.32f;
+        var wedge=Surface(root,new PrismMesh { LeftToRight=0 },
+            new((BalconyRampStart.X+BalconyRampEnd.X)*.5f,underside+rampAxis.Y*.5f,rampSouth),
+            new(rampRun,rampAxis.Y,BalconyRampWidth),strata);
+        StoneCollision(wedge,climbable:false);
+        var footing=Surface(root,new BoxMesh(),new((BalconyRampEnd.X-10.1f)*.5f,(underside+2.65f)*.5f,rampSouth),
+            new(Mathf.Abs(BalconyRampEnd.X+10.1f),underside-2.65f,BalconyRampWidth),strata);
+        StoneCollision(footing,climbable:false);
+        // The upper terraces are embedded in the mountain. The walls stand behind the whole upper
+        // passage (not at the middle terrace's edge), so the way up stays open between the rocks.
+        var rearWalls=new (float West,float East,float Rear,float Top,int Variant)[]{
+            (-5.9f,-2.35f,Ledges[3].Center.Z-Ledges[3].Size.Z*.5f,Ledges[3].Center.Y+Ledges[3].Size.Y*.5f,3),
+            (-8.0f,-5.9f,-21.65f,Ledges[5].Center.Y+Ledges[5].Size.Y*.5f,4),
+            (-10.1f,-8.0f,-21.65f,Ledges[6].Center.Y+Ledges[6].Size.Y*.5f,5),
+        };
+        foreach (var (west,east,rear,top,i) in rearWalls)
         {
-            var (center,size)=Ledges[i];
-            float rear=center.Z-size.Z*.5f;
-            float top=center.Y+size.Y*.5f;
+            float width=east-west, x=(east+west)*.5f;
             float wallHeight=top+5.4f+(i%2)*.6f;
-            var face=Surface(root,new BoxMesh(),new(center.X,wallHeight*.5f,rear-1.09f),
-                new(size.X,wallHeight,2.26f),strata);
+            var face=Surface(root,new BoxMesh(),new(x,wallHeight*.5f,rear-1.09f),
+                new(width,wallHeight,2.26f),strata);
             StoneCollision(face,climbable:false);
             RockMass(root,new SphereMesh { RadialSegments=6,Rings=4 },
-                new(center.X-.25f,wallHeight-.40f,rear-1.65f),
-                new(size.X+.62f,2.6f+(i%2)*.55f,2.48f),new(0,13+i*17,0),strata,i);
+                new(x-.25f,wallHeight-.40f,rear-1.65f),
+                new(width+.62f,2.6f+(i%2)*.55f,2.48f),new(0,13+i*17,0),strata,i);
         }
         BalconyStone(BalconyRail,new(4.08f,.14f,.61f));
         for (int i=-2;i<=2;i++)
             BalconyStone(BalconyRail+new Vector3(i*.94f,-.11f,0),new(.19f,.46f,.24f));
         // The same stone guard continues around the enlarged outer edge, outside the passage.
         BalconyStone(new(-13.73f,Balcony.Y+.55f,-18.75f),new(.50f,.55f,3.78f));
-        for (int i=0;i<3;i++)
-            Surface(root,new PrismMesh { LeftToRight=.25f+i*.2f },
-                Balcony+new Vector3(-1.42f+i*1.42f,-.68f,-.79f),new(1.1f,1.05f,1.36f),strata);
         var fallBack=Surface(root,new BoxMesh(),new(-11,3.54f,-17.11f),
             new(4.65f,7.1f,.57f),strata);
         StoneCollision(fallBack);
@@ -262,13 +281,14 @@ public static class GardenArt
         {
             var terrace=Surface(root,TerraceMesh(size),center,Vector3.One,strata);
             StoneCollision(terrace,climbable:true);
-            // The visible climbing face must also stop the body and the gripping rays.
-            for (int i=0;i<3;i++)
+            // Boulders at the foot of the face, at its corners only: the middle of the face stays a clean,
+            // even climbing lane. They keep their collision (what is seen also stops the body).
+            for (int i=0;i<2;i++)
             {
-                var skirt=Surface(root,GardenRockMesh.Boulder(i+(int)(center.Y*3)),
-                    center+new Vector3((i-1)*size.X*.32f,-size.Y*.15f,size.Z*.47f),
-                    new(size.X*.43f,size.Y*.76f,.57f),strata);
-                skirt.RotationDegrees=new(0,i*41,0);
+                var skirt=Surface(root,GardenRockMesh.Boulder(i*2+(int)(center.Y*3)),
+                    center+new Vector3((i*2-1)*size.X*.38f,-size.Y*.15f,size.Z*.47f),
+                    new(size.X*.3f,size.Y*.76f,.57f),strata);
+                skirt.RotationDegrees=new(0,i*82,0);
                 StoneCollision(skirt,climbable:true);
             }
         }
@@ -280,8 +300,10 @@ public static class GardenArt
         GardenFern.Build(root,orchard.Select(tree=>new Vector2(tree.X,tree.Z)).ToArray());
         // Rounded supporting shoulders enclose the enlarged room without exposing its lining.
         int shoulderIndex=0;
-        foreach(var at in new[]{new Vector3(-15.3f,3.2f,-22.9f),new Vector3(-8.1f,3.4f,-22.9f),new Vector3(-11.7f,3.5f,-25.6f)})
-            RockMass(root,new SphereMesh { RadialSegments=7,Rings=5 },at,new(5.5f,8.2f,6.0f),
+        // The east shoulder is kept below the foot of the incline, so it no longer bulges into the passage.
+        foreach(var (at,scale) in new[]{(new Vector3(-15.3f,3.2f,-22.9f),new Vector3(5.5f,8.2f,6.0f)),
+            (new Vector3(-8.1f,2.6f,-22.9f),new Vector3(5.5f,7.0f,6.0f)),(new Vector3(-11.7f,3.5f,-25.6f),new Vector3(5.5f,8.2f,6.0f))})
+            RockMass(root,new SphereMesh { RadialSegments=7,Rings=5 },at,scale,
                 new(0,shoulderIndex*57,0),strata,shoulderIndex++ +3);
         MountainInterior.Build(root,strata);
         // Shore reeds: one MultiMesh, same blades (and dragonfly perches) as before.

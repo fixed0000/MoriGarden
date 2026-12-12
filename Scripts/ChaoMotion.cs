@@ -453,7 +453,7 @@ internal sealed class ChaoMotion
         {
             if(balconyExitLeg>=0 && target.Y>=6.9f){balconyExitLeg=-1;rampApproach=false;}
             if(balconyExitLeg<0 && at.Y is >7.2f and <8.15f && at.X is >-14.05f and <-9.3f &&
-                at.Z is >-20.65f and <-16.1f && target.Y<6.9f) balconyExitLeg=0;
+                at.Z is >-21.25f and <-16.1f && target.Y<6.9f) balconyExitLeg=0;
             if(balconyExitLeg>=0)
             {
                 Vector3 goal=balconyExitLeg switch {

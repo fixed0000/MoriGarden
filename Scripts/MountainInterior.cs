@@ -10,7 +10,7 @@ internal static class MountainInterior
     internal static readonly Aabb Passage=new(new(-12.15f,-.35f,-21.21f),new(2.3f,2.95f,4.49f));
     // Trim only the rock protruding into the new landing, above its finished floor.
     // The existing cave subtraction keeps visible surfaces and colliders in agreement.
-    internal static readonly Aabb LandingClearance=new(new(-13.465f,7.492f,-20.65f),new(1.775f,2.3f,3.3f));
+    internal static readonly Aabb LandingClearance=new(new(-13.465f,7.492f,-21.23f),new(1.775f,2.3f,3.88f));
     public static bool Contains(Vector3 p) => Room.HasPoint(p) || Passage.HasPoint(p);
     internal static Vector3 RestorePosition(Vector3 at) =>
         new Aabb(new(-24.8f,-.35f,-25.9f),new(24.2f,2.95f,7.65f)).HasPoint(at) && !Contains(at)
