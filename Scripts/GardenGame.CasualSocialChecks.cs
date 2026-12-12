@@ -22,13 +22,15 @@ public partial class GardenGame
             if(!File.Exists(input))throw new Exception("An isolated verified input copy is required.");
             ChaoIntroductions.Candidate[] actors=Array.Empty<ChaoIntroductions.Candidate>();double fixtureTime=20000;int checks=0;
             void Check(bool value,string text){if(!value)throw new Exception(text);checks++;GD.Print("CASUAL_SOCIAL: "+text);}
-            async Task Fixture(bool known=true)
+            async Task Fixture(bool known=true,bool fixedDraw=true)
             {
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 pet=SaveStore.Load(input,out _);fixtureTime+=400;pet.GardenSeconds=fixtureTime;
                 foreach(var s in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
-                // Isolate greeting acquisition: eligible for 1.8A (>=35), not the longer 1.8B walk (>=40).
-                {s.Energy=39;s.Fullness=80;s.Fun=80;s.SocialNeed=90;s.Joy=65;s.Run=180;}
+                // 1.8D consent refuses invitations below Energy 50, so the old Energy 39 isolation from 1.8B walks no longer
+                // reaches any social executor. Both subtypes stay genuinely eligible; a fixed draw only makes the
+                // existing personality-weighted subtype order and consent roll repeatable (first offered option: Greeting).
+                {s.Energy=55;s.Fullness=80;s.Fun=80;s.SocialNeed=90;s.Joy=65;s.Run=180;if(fixedDraw)s.SocialSelection=new(new ReactionDraw(0));}
                 mainActivity=null;carrying=false;callTime=0;petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
                 player.Position=new(40,0,30);friend.Position=new(20,0,14);friend.Visible=true;chaoMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -42,6 +44,8 @@ public partial class GardenGame
                 for(int i=0;i<actors.Length;i++)for(int j=i+1;j<actors.Length;j++)
                 {var link=pet.SocialLink(actors[i].Id,actors[j].Id,true)!;link.Met=link.Introduced=known;link.SetScoreFrom(actors[i].Id,0);link.SetScoreFrom(actors[j].Id,0);}
                 AdvanceChaoMemories(0);casualSocial.Runtime.Clock(pet.GardenSeconds);
+                // The real frame loop advances invitation consent every physics frame; fixtures jump time without frames.
+                socialReactions.Advance(0,pet,FreeSocialReaction);
             }
             string Persistent()=>JsonSerializer.Serialize(new{pet.SocialLinks,states=actors.Select(c=>new{c.Pet.Personality,c.Pet.History,c.Pet.ActivityHabits,c.Pet.LearnedPreferences,c.Pet.Joy})});
             void Step(float dt=.02f)
@@ -51,7 +55,7 @@ public partial class GardenGame
                 MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);MainActivity.Coordinator.Suspend("");MainActivity.Select(true);
                 if(!casualSocial.Active || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Socialize)throw new Exception("Normal coordinator did not start CasualGreeting; "+MainActivity.Coordinator.Describe()+" / "+casualSocial.Diagnostic("main"));
             }
-            await Fixture(false);
+            await Fixture(false,fixedDraw:false);
             MainActivity.Select(true);Check(introductions.Active && !casualSocial.Active,"unintroduced pair still starts original introduction through Socialize");
             for(int f=0;f<6000 && introductions.Active;f++)introductions.Advance(.02f,pet,SocialCandidates,()=>{},allowStart:false);
             Check(pet.SocialLinks.Any(l=>l.Introduced) && pet.History.Events.Any(e=>e.Kind==ChaoMemoryKind.Introduction),"old handshake/introduction completion still records its original effects");
@@ -76,7 +80,7 @@ public partial class GardenGame
             Check(casualSocial.AuthoredSignals==2 && actors.Take(2).All(c=>c.Art.GetChildren().Count(n=>n.Name=="ChaoVoice")==1) && casualSocial.Runtime.PairRemaining(actors[0].Id,actors[1].Id)>0,"exactly two authored signals, one voice channel per model, and pair cooldown");
             for(int i=1;i<10;i++)
             {
-                pet.GardenSeconds+=181;friend.Position=new(20,0,14);actors[1].Actor.Position=new(21.3f,0,14);
+                pet.GardenSeconds+=181;socialReactions.Advance(0,pet,FreeSocialReaction);friend.Position=new(20,0,14);actors[1].Actor.Position=new(21.3f,0,14);
                 foreach(var c in actors){AdapterFor(c.Actor).Coordinator.Suspend("");c.Pet.SocialNeed=90;}
                 Start();for(int f=0;f<600 && casualSocial.Active;f++)Step();
             }
@@ -111,7 +115,7 @@ public partial class GardenGame
             Check(pet.SocialNeed==newMeter-3 && oldPet.SocialNeed==oldMeter,"completion uses rebound state exactly once");
             await Fixture();pet.Run=0;ImportedChao.ApplyDevelopment(friendArt,pet);ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);
             Start();for(int f=0;f<600 && casualSocial.Active;f++)Step();Check(casualSocial.Runtime.Phase==CasualSocialPhase.Finish && casualSocial.Runtime.Elapsed<10,"crawler uses existing rising animation and finishes below hard limit");
-            await Fixture();int prior=casualSocial.Runtime.Successful,priorCancels=casualSocial.Runtime.Cancelled;int socialFrames=0,ordinaryFrames=0,musicFrames=0,ballFrames=0,introFrames=0;
+            await Fixture(fixedDraw:false);int prior=casualSocial.Runtime.Successful,priorCancels=casualSocial.Runtime.Cancelled;int socialFrames=0,ordinaryFrames=0,musicFrames=0,ballFrames=0,introFrames=0;
             int priorChoices=socialStartAttempts,priorStarts=casualStarts,priorIntro=firstIntroductionStarts,priorMusic=musicJoinStarts,ballStarts=0;bool ballWasActive=false;
             actors[2].Actor.Position=new(20,0,15.4f);actors[3].Actor.Position=new(21.3f,0,15.4f);
             for(int f=0;f<6000;f++)
