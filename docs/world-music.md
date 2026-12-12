@@ -26,3 +26,18 @@ The renderer sequences two cycles and exports the second with the first cycle's 
 ## Verification
 
 Godot 4.5.1 imported all seven loops. The build and headless Tests/MusicControllerCheck.tscn passed. The scene checks that every context starts a loop, only one player can run, the outgoing stream releases before the next starts, interrupted fades retain gain, rapid transitions settle on the latest context, and volume/mute leave the effects bus alone. The separate --music-pause-check opens the actual pause menu and checks that the fade completes and mute preserves playback. Godot still emits the AUDIO.1 ObjectDB warning on scene shutdown. Decode, loudness and loop endpoints were measured for every file. Full listening and artistic sign-off remain open.
+
+## AUDIO.3 score revisions
+
+Market Umbrellas and Pennants in the Sun retain their original tempo, harmony,
+instrument programs, bass, accompaniment and percussion. The two leading
+parts use revised melodic cells and alternate answers on selected reprises.
+An event comparison against 3fbdf37 confirmed identical accompaniment
+events in both scores and identical whole arrangements for the other five.
+
+Render just these two scores by adding --track plaza --track stadium to the
+command above. Godot imported both revisions and the playback checks passed.
+The decoded stereo 44.1 kHz files measure -18.00 LUFS each. Plaza peaks at
+0.673 and Stadium at 0.645 on a full-scale normalized axis. The respective
+decoded endpoint differences are 0.00021 and 0.00218. SHA-256 comparisons
+against 3fbdf37 matched for every other WAV and Ogg under Audio.
