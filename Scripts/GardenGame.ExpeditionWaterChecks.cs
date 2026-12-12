@@ -108,6 +108,28 @@ public partial class GardenGame
             throw new Exception($"Failed crossing did not retreat safely and record one result (exhausted={tiredInWater}): {follower.Body.Position} {follower.WaterDebug}");
         GD.Print("WATER_RETREAT_OK: exhausted in water, reached a bank and recorded one failed attempt");
 
+        team.Reposition(bank);
+        var drop=new Vector2(10,z);
+        var water=nav.Water;
+        if(water.Depth(drop)<=.12f)throw new Exception("Accidental-entry fixture is not deep");
+        novice.Body.Position=new(drop.X,water.LevelAt(drop)-.10f,drop.Y);
+        novice.Body.ResetPhysicsInterpolation();
+        novice.ResetWaterTravel();
+        team.Command("Wait",bank);
+        float rescueStep=0;
+        bool flailed=false;
+        for(int i=0;i<2400 && water.Contains(novice.Body.Position);i++)
+        {
+            var previous=novice.Body.Position;
+            team.Step(1f/60,bank,camera);
+            rescueStep=Mathf.Max(rescueStep,ExpeditionCompanion.Flat(previous,novice.Body.Position));
+            flailed|=novice.Art.Position.Y<-.03f && novice.WaterDebug.StartsWith("Retreat",StringComparison.Ordinal);
+            if(i%120==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
+        if(!flailed || rescueStep>.1f || water.Contains(novice.Body.Position))
+            throw new Exception($"Accidental entry did not yield physical paddling to shore: {novice.Body.Position} {novice.WaterDebug}");
+        GD.Print("WATER_ACCIDENTAL_ENTRY_OK: non-swimmer flailed and paddled to land without relocation");
+
     }
 }
 
@@ -123,16 +145,25 @@ internal sealed partial class ExpeditionCompanion
         {
             state.Energy=100;
             state.Initiative=950;
-            var far=bank+Vector3.Right*.6f;
-            far.Y=nav.Water.LevelAt(new(far.X,far.Z));
+            var far=nav.Nearest(bank);
+            if(!nav.Safe(far))throw new InvalidOperationException("Crossing fixture must have a dry bank");
             var route=new WaterRoute(bank,far,Vector3.Right,.6f,.6f,true,false,180,"swim-boundary");
-            foreach(int points in new[]{0,99,100,101,666,667,3266})
+            foreach(int points in new[]{0,50,99,100,101,200,250,400,600,666,667,668,3266})
             {
                 state.Swim=points;
                 bool choseSwim=ChooseCrossing(new WaterTrip(route,far),nav)==WaterChoice.Swim;
                 if(choseSwim!=(points>=100))
                     throw new InvalidOperationException($"Expedition crossing choice disagrees at Swim {points}");
             }
+            state.Swim=950;
+            if(ChooseCrossing(new WaterTrip(route with { Width=6 },far),nav)!=WaterChoice.Swim)
+                throw new InvalidOperationException("Experienced companion declined a reachable medium crossing");
+            if(ChooseCrossing(new WaterTrip(route with { Swimmable=false },far),nav)==WaterChoice.Swim)
+                throw new InvalidOperationException("A blocked water corridor was accepted");
+            state.Swim=100;
+            state.Energy=10;
+            if(ChooseCrossing(new WaterTrip(route with { Width=25 },far),nav)==WaterChoice.Swim)
+                throw new InvalidOperationException("Low energy could not sustain the wide crossing");
             GD.Print("EXPEDITION_SWIM_BOUNDARIES_OK");
         }
         finally

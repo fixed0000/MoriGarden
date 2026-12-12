@@ -30,11 +30,41 @@ internal static class StatNormalizationChecks
             pet.Run=points;
             check(ChaoWalkingPace.Crawls(pet.Run)==(points<50),"Run boundary "+points);
         }
-        foreach(int points in new[]{0,99,100,101,666,667,3266})
+        foreach(int points in new[]{0,50,99,100,101,200,250,400,600,666,667,668,3266})
         {
             pet.Swim=points;
             check(ChaoTraversalProfile.CanSwim(pet)==(points>=100),"Swim boundary "+points);
         }
+        float previousFree=0,previousRace=0;
+        foreach(int points in new[]{0,50,99,100,101,200,250,400,600,666,667,668,3266})
+        {
+            pet.Swim=points;
+            pet.Energy=pet.Joy=100;
+            int ability=pet.SwimAbility;
+            float t=Math.Clamp((points-50)/200f,0,1);
+            float paddle=.30f+ability*.001f;
+            float swim=.65f+ability*.0019f;
+            float free=ChaoTraversalProfile.FreeSwimPace(pet);
+            float race=ChaoRace.Pace(pet,RaceSurface.Swim,1);
+            check(free>=previousFree && Math.Abs(free-(paddle+(swim-paddle)*(t*t*(3-2*t))))<.00001f,
+                $"Free swim keeps the calibrated continuous pace at {points}");
+            check(race>=previousRace && Math.Abs(race-(.36f+ability*.0042f))<.00001f,
+                $"Race keeps the calibrated swim pace at {points}");
+            check(Math.Abs(ChaoRace.Pace(pet,RaceSurface.Swim,0)-race*.18f)<.00001f,
+                $"Race exhaustion remains independent of swimming proficiency at {points}");
+            previousFree=free;
+            previousRace=race;
+        }
+        pet.Swim=100;pet.Energy=10;
+        float pace=ChaoTraversalProfile.FreeSwimPace(pet);
+        float shortCrossing=ChaoTraversalProfile.WaterTravelSeconds(1,pace);
+        float wideCrossing=ChaoTraversalProfile.WaterTravelSeconds(25,pace);
+        check(ChaoTraversalProfile.CanStartSwimCrossing(pet,true,true,shortCrossing),"A short crossing fits the low-energy travel window");
+        check(!ChaoTraversalProfile.CanStartSwimCrossing(pet,true,true,wideCrossing),"A long crossing exceeds the same travel window");
+        check(!ChaoTraversalProfile.CanStartSwimCrossing(pet,false,true,shortCrossing) &&
+            !ChaoTraversalProfile.CanStartSwimCrossing(pet,true,false,shortCrossing),"Blocked water and unsafe exits reject crossings");
+        pet.Energy=100;
+        check(ChaoTraversalProfile.CanStartSwimCrossing(pet,true,true,wideCrossing),"Energy extends the available crossing time");
         check(ChaoStatistics.Ability(99)==ChaoStatistics.Ability(100),"Ability rounding merges Swim boundary values");
         pet.Swim=99;
         check(!ChaoTraversalProfile.CanSwim(pet),"Rounded Ability cannot grant swimming");

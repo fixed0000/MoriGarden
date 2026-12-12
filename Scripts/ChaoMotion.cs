@@ -261,8 +261,6 @@ internal sealed class ChaoMotion
 
     internal static float WaterJumpPace(PetState chao)=>Mathf.Clamp(ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,true),2,3.2f);
     internal static float WaterJumpRise(PetState chao)=>chao.PowerAbility>=100 ? 10.6f : 6.9f;
-    internal static float SwimPace(PetState chao)=>Mathf.Lerp(.30f+chao.SwimAbility*.001f,.65f+chao.SwimAbility*.0019f,
-        Mathf.SmoothStep(50,250,chao.Swim));
 
     private void Launch(CharacterBody3D actor,Vector3 heading,bool glide,float pace)
     {
@@ -521,7 +519,7 @@ internal sealed class ChaoMotion
         float stopDistance=rampApproach ? .065f : .16f;
         Vector3 forward=direction.Normalized();
         // Water pace blends from paddling to swimming across Swim 50–250: no jump at Swim 100.
-        float pace=water ? SwimPace(pet)
+        float pace=water ? ChaoTraversalProfile.FreeSwimPace(pet)
             : ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,running);
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);

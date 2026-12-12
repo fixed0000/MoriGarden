@@ -19,6 +19,7 @@ internal sealed partial class ExpeditionCompanion
         internal WaterChoice Choice;
         internal float Time,Stall;
         internal bool Launched,Entered,Failed,Called,Guided,Together,RecordedObservation;
+        internal bool RecoveryOnly,TriedAlternateExit;
         internal Vector3 LastPlayer;
         internal Vector3 ReturnPoint;
         internal ExpeditionCompanion? Peer;
@@ -27,10 +28,12 @@ internal sealed partial class ExpeditionCompanion
 
     private WaterTrip? waterTrip;
     private float waterCheck;
+    private Vector3? blockedWaterPosition;
     private bool waterCall;
     internal void ResetWaterTravel()
     {
         waterTrip=null;
+        blockedWaterPosition=null;
         waterCheck=0;
         waterCall=false;
         lastWaterResult=default;
@@ -151,7 +154,8 @@ internal sealed partial class ExpeditionCompanion
             Mathf.Clamp(p.Bond/100f,-1,1)*.13f+(profile.Curious/100f+DiscoveryDecisions.Curiosity(p)-.5f)*.045f;
         float social=Mathf.Clamp(p.Sociability/100f+(p.Manners-50)*.001f-profile.Solitude*.003f+profile.Kindness*.0015f,0,1);
         float run=ChaoWalkingPace.Evaluate(p.Run,p.RunAbility,true);
-        float waterSpeed=ChaoMotion.SwimPace(p);
+        float waterSpeed=ChaoTraversalProfile.FreeSwimPace(p);
+        float swimSeconds=ChaoTraversalProfile.WaterTravelSeconds(route.Width,waterSpeed);
         float preference=p.History.Confidence*.10f+(p.SwimAbility-Math.Max(p.RunAbility,p.FlyAbility))*.00012f;
         var best=WaterChoice.Refuse;float score=float.NegativeInfinity;
         void Option(WaterChoice choice,float appeal,float effort,float success,float danger)
@@ -166,12 +170,12 @@ internal sealed partial class ExpeditionCompanion
         if(route.Detour<179)Option(WaterChoice.Detour,.55f+active*.4f,Mathf.Min(2,route.Detour/(run*26)),1,.03f);
         if(route.Depth<.18f && route.Swimmable)
             Option(WaterChoice.Wade,.68f+active+experience*.18f,route.Width/(run*8),.98f,.08f);
-        if(route.Swimmable && ChaoTraversalProfile.CanSwim(p))
+        if(ChaoTraversalProfile.CanStartSwimCrossing(p,route.Swimmable,nav.Safe(route.Far),swimSeconds))
         {
             float reach=(.75f+waterSpeed*(4+energy*9))*guess;
             float success=reach/Mathf.Max(.5f,route.Width)-Mathf.Max(0,route.Far.Y-nav.Water.LevelAt(new(route.Far.X,route.Far.Z))-.2f)*(.48f-p.PowerAbility*.0003f);
-            Option(WaterChoice.Swim,.43f+active+experience*.48f+preference,route.Width/(waterSpeed*16),success,.58f);
-            if(trip.Peer!=null)Option(WaterChoice.FollowPeer,.46f+active*.68f+social*.46f,route.Width/(waterSpeed*17),success,.44f);
+            Option(WaterChoice.Swim,.43f+active+experience*.48f+preference,swimSeconds/16,success,.58f);
+            if(trip.Peer!=null)Option(WaterChoice.FollowPeer,.46f+active*.68f+social*.46f,swimSeconds/17,success,.44f);
         }
         if(route.Landable && !ChaoWalkingPace.Crawls(p.Run))
         {
@@ -188,6 +192,25 @@ internal sealed partial class ExpeditionCompanion
 
     private bool StepWater(float dt,ExpeditionNavigation nav,Vector3 player)
     {
+        var point=new Vector2(Body.Position.X,Body.Position.Z);
+        float depth=nav.Water.Depth(point);
+        float surface=nav.Water.LevelAt(point);
+        bool immersed=ChaoTraversalProfile.InDeepWater(depth,Body.Position.Y,surface) && !motion.Airborne;
+        if(!immersed)blockedWaterPosition=null;
+        if(waterTrip is not { Stage:WaterStage.Cross or WaterStage.Retreat } && immersed)
+        {
+            if(blockedWaterPosition is {} blocked && Flat(Body.Position,blocked)<.35f)
+            {
+                motion.Step(Body,Vector3.Zero,Pet.State,false,true,dt,false,out _,expeditionSurface:surface);
+                phase+=dt*4;
+                ImportedChao.MovePose(Art,phase,false,true,ChaoTraversalProfile.CanSwim(Pet.State),false,false,false);
+                return true;
+            }
+            ImportedChao.EndThink(Art);
+            var bank=nav.Nearest(Body.Position);
+            var rescue=new WaterRoute(bank,bank,Vector3.Zero,Flat(Body.Position,bank),depth,false,false,180,"");
+            waterTrip=new WaterTrip(rescue,player){Stage=WaterStage.Retreat,ReturnPoint=bank,RecoveryOnly=true};
+        }
         if(waterTrip is not {} trip)return false;
         var route=trip.Route;
         var p=Pet.State;
@@ -254,9 +277,7 @@ internal sealed partial class ExpeditionCompanion
         bool returning=trip.Stage==WaterStage.Retreat;
         var destination=returning ? trip.ReturnPoint : route.Far;
         var delta=destination-Body.Position;delta.Y=0;
-        var point=new Vector2(Body.Position.X,Body.Position.Z);
-        float surface=water.LevelAt(point),depth=water.Depth(point);
-        bool swim=depth>.12f && Body.Position.Y<surface+.08f;
+        bool swim=ChaoTraversalProfile.InDeepWater(depth,Body.Position.Y,surface);
         if(!trip.Launched && trip.Choice is WaterChoice.Fly or WaterChoice.Jump)
         {
             trip.Launched=true;
@@ -273,7 +294,7 @@ internal sealed partial class ExpeditionCompanion
             if(trip.Choice is WaterChoice.Jump or WaterChoice.Fly && !motion.Airborne)trip.Failed=true;
         }
         trip.LastPlayer=player;
-        bool afloat=depth>.004f && (returning || trip.Choice!=WaterChoice.Wade) && Body.Position.Y<surface+.08f;
+        bool afloat=(returning || trip.Choice!=WaterChoice.Wade) && ChaoTraversalProfile.InWater(depth,Body.Position.Y,surface);
         bool moving=motion.Step(Body,delta,p,false,afloat,dt,false,out _,expeditionSurface:surface);
         phase+=motion.GroundSpeed*dt*9;
         ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.Flying);
@@ -284,7 +305,9 @@ internal sealed partial class ExpeditionCompanion
             return true;
         }
         trip.Stall=motion.GroundSpeed<.12f && !motion.Airborne ? trip.Stall+dt : 0;
-        float allowed=trip.Choice is WaterChoice.Jump or WaterChoice.Fly ? 9 : 5+route.Width/Mathf.Max(.25f,ChaoMotion.SwimPace(p))*(.75f+p.Energy*.009f);
+        float nominalSeconds=ChaoTraversalProfile.WaterTravelSeconds(route.Width,ChaoTraversalProfile.FreeSwimPace(p));
+        float allowed=trip.Choice is WaterChoice.Jump or WaterChoice.Fly ? 9 :
+            ChaoTraversalProfile.CrossingTimeLimit(nominalSeconds,p.Energy);
         if(!returning && (trip.Stall>2.4f || trip.Time>allowed || p.Energy<7))
         {
             trip.Failed=true;
@@ -293,16 +316,36 @@ internal sealed partial class ExpeditionCompanion
         }
         else if(returning && !motion.Airborne && (trip.Time>18 || trip.Stall>5))
         {
-            // Remain on the actual bank or in the water. The regular follow loop never teleports.
-            if(depth>.004f)
+            // One alternate bank per retreat. If both exits are blocked, stay in
+            // the water under physical control until displaced (for example by pickup).
+            if(depth>.004f && !trip.TriedAlternateExit && AlternateBank(nav,trip.ReturnPoint) is {} bank)
             {
-                trip.ReturnPoint=nav.Nearest(Body.Position);
-                trip.Stall=0;
-                trip.Time=0;
+                trip.TriedAlternateExit=true;
+                trip.ReturnPoint=bank;
+                trip.Stall=trip.Time=0;
             }
-            else EndWater(trip,nav,false);
+            else
+            {
+                if(immersed)blockedWaterPosition=Body.Position;
+                EndWater(trip,nav,false);
+            }
         }
         return true;
+    }
+
+    private Vector3? AlternateBank(ExpeditionNavigation nav,Vector3 previous)
+    {
+        Vector3? nearest=null;
+        float best=float.PositiveInfinity;
+        foreach(var direction in new[]{Vector3.Left,Vector3.Right,Vector3.Forward,Vector3.Back})
+        {
+            var candidate=nav.Nearest(Body.Position+direction*4);
+            float distance=Flat(Body.Position,candidate);
+            if(Flat(candidate,previous)<.75f || distance>=best || !nav.Safe(candidate))continue;
+            nearest=candidate;
+            best=distance;
+        }
+        return nearest;
     }
 
     private void BeginRetreat(WaterTrip trip)
@@ -325,7 +368,7 @@ internal sealed partial class ExpeditionCompanion
 
     private void EndWater(WaterTrip trip,ExpeditionNavigation nav,bool success)
     {
-        if(trip.Stage is WaterStage.Cross or WaterStage.Retreat && (success || trip.Entered || trip.Launched))
+        if(!trip.RecoveryOnly && trip.Stage is WaterStage.Cross or WaterStage.Retreat && (success || trip.Entered || trip.Launched))
         {
             var memory=Pet.State.History;
             var participants=trip.Together && trip.Peer is {} peer && trip.Choice==WaterChoice.FollowPeer ? new[]{peer.Pet.Id} : null;

@@ -100,7 +100,7 @@ public partial class GardenGame
             await Fixture();
             var resident=Residents()[0];
             var raceArt=ImportedChao.Build(world,pet.Form);
-            foreach(int points in new[]{0,99,100,101,666,667,3266})
+            foreach(int points in new[]{0,50,99,100,101,200,250,400,600,666,667,668,3266})
             {
                 bool expected=points>=100;
                 pet.Swim=resident.Chao!.Swim=points;
