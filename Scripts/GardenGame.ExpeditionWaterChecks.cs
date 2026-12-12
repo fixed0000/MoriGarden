@@ -16,6 +16,7 @@ public partial class GardenGame
         var follower=team.Members[0];
         follower.Body.Position=bank;
         follower.Body.ResetPhysicsInterpolation();
+        follower.CheckCrossingSwimBoundary(nav,bank);
         follower.Pet.State.Swim=950;
         follower.Pet.State.Initiative=950;
         follower.Pet.State.Intelligence=890;
@@ -107,5 +108,38 @@ public partial class GardenGame
             throw new Exception($"Failed crossing did not retreat safely and record one result (exhausted={tiredInWater}): {follower.Body.Position} {follower.WaterDebug}");
         GD.Print("WATER_RETREAT_OK: exhausted in water, reached a bank and recorded one failed attempt");
 
+    }
+}
+
+internal sealed partial class ExpeditionCompanion
+{
+    // An available short, deep route isolates swimming from wading, jumping and flying.
+    internal void CheckCrossingSwimBoundary(ExpeditionNavigation nav,Vector3 bank)
+    {
+        var state=Pet.State;
+        int originalSwim=state.Swim, originalInitiative=state.Initiative;
+        float originalEnergy=state.Energy;
+        try
+        {
+            state.Energy=100;
+            state.Initiative=950;
+            var far=bank+Vector3.Right*.6f;
+            far.Y=nav.Water.LevelAt(new(far.X,far.Z));
+            var route=new WaterRoute(bank,far,Vector3.Right,.6f,.6f,true,false,180,"swim-boundary");
+            foreach(int points in new[]{0,99,100,101,666,667,3266})
+            {
+                state.Swim=points;
+                bool choseSwim=ChooseCrossing(new WaterTrip(route,far),nav)==WaterChoice.Swim;
+                if(choseSwim!=(points>=100))
+                    throw new InvalidOperationException($"Expedition crossing choice disagrees at Swim {points}");
+            }
+            GD.Print("EXPEDITION_SWIM_BOUNDARIES_OK");
+        }
+        finally
+        {
+            state.Swim=originalSwim;
+            state.Initiative=originalInitiative;
+            state.Energy=originalEnergy;
+        }
     }
 }

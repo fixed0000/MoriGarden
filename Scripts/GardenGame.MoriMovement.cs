@@ -285,10 +285,11 @@ public partial class GardenGame
             pet.Joy=Math.Max(0,pet.Joy-5);
             pet.ObserveEvent(ChaoStateEvent.UnpleasantContact,"hard-landing");
         }
-        if (moving || inWater) chaoGait+=dt*(inWater && pet.Swim<100 ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
-        ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,pet.Swim>=100,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.Flying);
+        bool canSwim=ChaoTraversalProfile.CanSwim(pet);
+        if (moving || inWater) chaoGait+=dt*(inWater && !canSwim ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
+        ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,canSwim,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.Flying);
         chaoMotion.PoseClimb(friendArt);
-        SetSplashes(petSplashes,inWater && (moving || pet.Swim<100),friend.Position.Y);
-        SwimAudio.Paddle(mainSwimSound,dt,inWater && (moving || pet.Swim<100),ref mainSwimBeat);
+        SetSplashes(petSplashes,inWater && (moving || !canSwim),friend.Position.Y);
+        SwimAudio.Paddle(mainSwimSound,dt,inWater && (moving || !canSwim),ref mainSwimBeat);
     }
 }

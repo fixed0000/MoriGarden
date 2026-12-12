@@ -50,7 +50,7 @@ internal sealed class IslandNap
         if (rising.Active)
         {
             rising.Step(art,dt);
-            if (!rising.Active) { ReleaseSpot(); BeginReturn(GD.Randf()<(chao.Swim<100 ? .68f : .42f)); }
+            if (!rising.Active) { ReleaseSpot(); BeginReturn(GD.Randf()<(!ChaoTraversalProfile.CanSwim(chao) ? .68f : .42f)); }
             return true;
         }
         if (landingAge>=0)
@@ -153,8 +153,8 @@ internal sealed class IslandNap
         route.Y=0;
         if (!water && !motion.Airborne) route=walker.Steer(actor,route,dt);
         bool moving=motion.Step(actor,route,chao,false,water,dt,true,out _,directIsland:!useStones);
-        if (moving || water) phase+=dt*(water && chao.Swim<100 ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,water,chao.Swim>=100,false,motion.Airborne,motion.Flying);
+        if (moving || water) phase+=dt*(water && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
+        ImportedChao.MovePose(art,phase,moving,water,ChaoTraversalProfile.CanSwim(chao),false,motion.Airborne,motion.Flying);
         return true;
     }
     private bool Cross(CharacterBody3D actor,Node3D art,float dt)
@@ -223,8 +223,8 @@ internal sealed class IslandNap
         bool wet=motion.IsSwimmingAt(actor.Position);
         bool moving=motion.Step(actor,direction,chao,false,wet,dt,true,out _,
             leavingIsland:returning==ReturnMode.Swimming);
-        phase+=dt*(wet && chao.Swim<100 ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),chao.Swim>=100,
+        phase+=dt*(wet && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
+        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),ChaoTraversalProfile.CanSwim(chao),
             false,motion.Airborne,motion.Flying);
     }
 

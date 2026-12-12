@@ -97,6 +97,36 @@ public partial class GardenGame
                 Check(res.exit>0 && res.exit<25 && res.stillMax<4,$"a resident non-swimmer also reaches the shore ({res.exit:0.0} s)");
             }
 
+            await Fixture();
+            var resident=Residents()[0];
+            var raceArt=ImportedChao.Build(world,pet.Form);
+            foreach(int points in new[]{0,99,100,101,666,667,3266})
+            {
+                bool expected=points>=100;
+                pet.Swim=resident.Chao!.Swim=points;
+                friend.Position=middle;
+                resident.Position=middle+Vector3.Right;
+                chaoMotion.Reset();
+                resident.Motion.Reset();
+                wanderTarget=middle+Vector3.Right*2;
+                wanderTime=60;
+                resident.SetWanderGoal(wanderTarget,60);
+                MoveFriend(dt);
+                resident.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());
+                Check(chaoMotion.IsSwimmingAt(friend.Position) && (friendArt.Position.Y>0)==expected,
+                    $"Mori water pose at Swim {points}");
+                Check(resident.Motion.IsSwimmingAt(resident.Position) && (resident.Visual.Position.Y>0)==expected,
+                    $"resident water pose at Swim {points}");
+                var racer=new RaceEntrant("swim-boundary","Blue",pet,42) { Action=RaceAction.Move };
+                for(int i=0;i<20;i++)ImportedChao.RacingPose(raceArt,racer,RaceSurface.Swim,i*dt,dt);
+                Check((raceArt.Position.Y>0)==expected,$"race water pose at Swim {points}");
+                var outing=new ChaoSwimOuting();
+                var dice=new Random(11);
+                Check(outing.TryStart(pet,()=> (float)dice.NextDouble(),force:true)==expected,
+                    $"leisure swim eligibility at Swim {points}");
+            }
+            raceArt.Free();
+
             // ---- Leisure swims (ChaoSwimOuting) ----
             var rng=new Random(11);Func<float> rnd=()=>(float)rng.NextDouble();
             async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90)

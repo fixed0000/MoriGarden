@@ -26,7 +26,7 @@ internal sealed class ChaoSwimOuting
     // and the Leisure habit all count, so Chao differ in how often they swim.
     internal static float Chance(PetState state)
     {
-        if (state.Swim<100 || state.Energy<45 || state.Fullness<25) return 0;
+        if (!ChaoTraversalProfile.CanSwim(state) || state.Energy<45 || state.Fullness<25) return 0;
         float chance=.06f+.16f*Skill(state);
         if (state.Personality is {} p)
             chance*=Mathf.Clamp(1+p.Energetic*.004f+p.Curious*.003f+p.Carefree*.003f-p.Solitude*.001f,.4f,1.9f);
@@ -37,7 +37,7 @@ internal sealed class ChaoSwimOuting
 
     internal bool TryStart(PetState state,Func<float> random,bool force=false)
     {
-        if (Active || state.Swim<100 || !force && random()>=Chance(state)) return false;
+        if (Active || !ChaoTraversalProfile.CanSwim(state) || !force && random()>=Chance(state)) return false;
         float skill=Skill(state);
         Duration=Mathf.Lerp(7,26,skill)*(.8f+.4f*random());
         waypoints.Clear();
@@ -83,7 +83,7 @@ internal sealed class ChaoSwimOuting
     {
         if (!Active || Leaving) return;
         Leaving=true;
-        if (!trained && Elapsed>1 && state.Swim>=100) { trained=true; state.TrainProgress("Swim",4); }
+        if (!trained && Elapsed>1 && ChaoTraversalProfile.CanSwim(state)) { trained=true; state.TrainProgress("Swim",4); }
     }
 
     internal bool Finished(Vector3 at,bool inWater) =>

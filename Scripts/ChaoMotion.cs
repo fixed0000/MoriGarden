@@ -464,7 +464,7 @@ internal sealed class ChaoMotion
         bool ledges,out bool hardLanding,bool directIsland,bool leavingIsland,bool allowIslandDrift,bool gardenWater)
     {
         hardLanding=false;
-        bool struggling=water && pet.Swim<100;
+        bool struggling=water && !ChaoTraversalProfile.CanSwim(pet);
         shoreRest=Mathf.Max(0,shoreRest-dt);
         var positionOnMap=new Vector3(body.Position.X,0,body.Position.Z);
         if (gardenWater && water && !airborne)

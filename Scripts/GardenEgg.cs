@@ -344,7 +344,7 @@ public partial class GardenEgg : CharacterBody3D
                 var toward=aim-Position; toward.Y=0;
                 bool swimMoving=motion.Step(this,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
                 inWater=motion.IsSwimmingAt(Position);
-                bool swimmer=state.Swim>=100;
+                bool swimmer=ChaoTraversalProfile.CanSwim(state);
                 if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
                 ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.Flying);
                 SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref swimBeat);
@@ -408,7 +408,7 @@ public partial class GardenEgg : CharacterBody3D
         if (cliff is Vector3 rockTarget) target=rockTarget;
         target=motion.RouteOffUpperPlatform(Position,target);
         Vector3 offset=target-Position; offset.Y=0;
-        bool swimming=state.Swim>=100;
+        bool swimming=ChaoTraversalProfile.CanSwim(state);
         if (cliff==null && !inWater)
         {
             if (!called && !motion.LeavingPond && !motion.Airborne)

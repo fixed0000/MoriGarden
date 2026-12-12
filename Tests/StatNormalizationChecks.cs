@@ -30,7 +30,7 @@ internal static class StatNormalizationChecks
             pet.Run=points;
             check(ChaoWalkingPace.Crawls(pet.Run)==(points<50),"Run boundary "+points);
         }
-        foreach(int points in new[]{99,100,101})
+        foreach(int points in new[]{0,99,100,101,666,667,3266})
         {
             pet.Swim=points;
             check(ChaoTraversalProfile.CanSwim(pet)==(points>=100),"Swim boundary "+points);

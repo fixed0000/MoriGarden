@@ -16,7 +16,7 @@ public partial class ImportedChao
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
         art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
-        MovePose(art,gait,moving,water,racer.Pet.Swim>=100,!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air,authoredPhase:water || air,forceCrawl:racer.Winded);
+        MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(racer.Pet),!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air,authoredPhase:water || air,forceCrawl:racer.Winded);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre);
         if(stage==RaceObstaclePhase.FailedFlight){art.alignSoles=false;art.Rotation=new(.45f,0,Mathf.Sin(time*7)*.06f);Express(art,ChaoExpression.Surprised);}
         if(stage==RaceObstaclePhase.Prepare || racer.Action==RaceAction.Ready)
