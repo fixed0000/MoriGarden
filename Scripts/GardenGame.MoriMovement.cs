@@ -295,6 +295,8 @@ public partial class GardenGame
             if (usingGroundRoute || authoredExit) difference=moriWander.Steer(friend,difference,dt);
             difference=ChaoMotion.AvoidNeighbors(friend,difference);
         }
+        // The lawn walk to the foot of the rocks uses the same local obstacle and neighbour avoidance.
+        else if (chaoMotion.CliffApproach && !inWater){difference=moriWander.Steer(friend,difference,dt);difference=ChaoMotion.AvoidNeighbors(friend,difference);}
         bool moving=chaoMotion.Step(friend,difference,pet,false,inWater,dt,zone==GardenZone.Garden,out bool hardLanding,allowIslandDrift:!following);
         if (usingGroundRoute && moriWander.Track(friend,target,wantsGround,dt,ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,false))==WanderStatus.Failed && !following)
             wanderTime=0;

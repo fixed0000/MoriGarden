@@ -83,6 +83,34 @@ public partial class GardenGame
         player.Position=GardenArt.BalconyRampStart+Vector3.Up*.012f;verticalSpeed=0;await frame();
         await PlayerPath(up);
         await PlayerPath(new[]{GardenArt.BalconyEntry,GardenArt.BalconyLandingTurn,GardenArt.BalconyRampEnd+Vector3.Left*.05f,GardenArt.BalconyRampStart+Vector3.Right*.45f});
+        // The whole player route from the foot of the rocks: ordinary walking and the ordinary Space jump only.
+        {
+            var route=GardenArt.Ledges.Select(l=>l.Center+Vector3.Up*l.Size.Y/2).Append(GardenArt.BalconyRampStart).ToArray();
+            player.Position=new(-2,0,-7.2f);verticalSpeed=0;await frame();int jumps=0;
+            foreach(var goal in route)
+            {
+                int f=0;
+                while((FlatDistance(player.Position,goal)>.30f || player.Position.Y<goal.Y-.10f) && f++<900)
+                {
+                    var delta=goal-player.Position;cameraRig.Yaw=Mathf.Atan2(-delta.X,-delta.Z);
+                    Input.ParseInputEvent(new InputEventKey {PhysicalKeycode=Key.W,Keycode=Key.W,Pressed=true});Input.FlushBufferedEvents();
+                    var previous=player.Position;MovePlayer(dt);
+                    // The ordinary TryStepUp mantle moves .43 m up and over an edge in one frame; anything larger is a jump cut.
+                    if(player.Position.DistanceTo(previous)>.6f)throw new Exception($"Player discontinuity on the rocks: {previous} -> {player.Position}, vertical {verticalSpeed}, goal {goal}");
+                    if(goal.Y-player.Position.Y>.3f && FlatDistance(player.Position,previous)<.01f && verticalSpeed==0)
+                    {_UnhandledKeyInput(new InputEventKey {PhysicalKeycode=Key.Space,Pressed=true});if(verticalSpeed>0)jumps++;}
+                    if(f%60==0)await frame();
+                }
+                Input.ParseInputEvent(new InputEventKey {PhysicalKeycode=Key.W,Keycode=Key.W,Pressed=false});Input.FlushBufferedEvents();
+                for(int i=0;i<120 && (i<12 || verticalSpeed!=0);i++)MovePlayer(dt);
+                // The top ledge's centre lies under the foot of the ramp: compare with the real surface there.
+                var surface=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(new(player.Position.X,goal.Y+2,player.Position.Z),new(player.Position.X,goal.Y-1,player.Position.Z),1));
+                float floorY=surface.Count>0 ? ((Vector3)surface["position"]).Y : float.NaN;
+                Check(FlatDistance(player.Position,goal)<.45f && Math.Abs(player.Position.Y-floorY)<.06f && floorY>=goal.Y-.02f,$"player walks and jumps from the foot of the rocks onto {goal} (actual {player.Position}, floor {floorY:0.00})");
+            }
+            await PlayerPath(up);
+            Check(jumps>=route.Length-2 && jumps<=3*route.Length,$"player climb uses the ordinary jump for each rock step ({jumps} jumps)");
+        }
         player.Position=new(40,0,30);
         var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao?.CanAct==true).ToArray();
         Check(residents.Length>=2,"safe copied garden has multiple real Chao models");

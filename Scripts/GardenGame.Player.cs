@@ -229,6 +229,9 @@ public partial class GardenGame
         var support = new KinematicCollision3D();
         if (!player.TestMove(elevated,Vector3.Down*(height+.09f),support) || support.GetNormal().Y<.55f)
             return false;
+        // A ledge whose rim sits right at the capsule's equator after the rise is not swept as a hit;
+        // the probe then starts inside the rock and reports its top. A step is never higher than the rise.
+        if (support.GetPosition().Y>elevated.Origin.Y+.02f) return false;
         player.MoveAndCollide(rise);
         player.MoveAndCollide(motion);
         player.MoveAndCollide(Vector3.Down*(height+.09f));

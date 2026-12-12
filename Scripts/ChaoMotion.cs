@@ -27,6 +27,8 @@ internal sealed class ChaoMotion
     public bool OnCliffRoute => cliffLeg>=0;
     // Read-only route diagnostics and a test hook choosing the next trip type.
     internal int CliffLeg => cliffLeg;
+    // First leg of a rock route: an ordinary walk across the lawn to the foot of the rocks.
+    internal bool CliffApproach => cliffLeg==0 && !airborne && wall==WallMode.None;
     internal static bool TraceClimb;
     internal string ClimbDebug { get; private set; }="";
     internal bool BalconyTrip => balconyTrip;
