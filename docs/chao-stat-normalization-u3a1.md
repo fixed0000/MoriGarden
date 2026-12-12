@@ -47,3 +47,11 @@ ChaoSwimOuting.Skill uses an intentionally calibrated Points curve (Swim-100)/50
 - Godot C# project build succeeded.
 - An accidentally invoked general suite reached the existing TinyGardenSimulationChecks sleep assertion at line 109 and failed. Its relationship to this change was not established. Targeted checks passed independently. The TinyGarden test and behavior were left intact.
 - Isolated game/editor launch and save integrity are recorded below after verification.
+
+## Isolated session verification
+
+On 2026-12-13, launched Godot 4.5.1 and the actual ChaoEditor.cmd from this worktree with MORI_SAVE_DIRECTORY pointing to artifacts/u3a1/live. The copied pet.json and pet.json.bak were SHA-256 verified against the original before launch. The original hashes remained identical after launch. The live snapshot contains Mori and four existing residents with their original stable IDs. Editor connection_state returned Connected against the live heartbeat and game PID. Both actual windows remain open (game PID 19984, editor PID 2876). The game log showed engine initialization without errors at verification.
+
+The Godot asset import created untracked .uid/.import and extracted model textures inside this isolated worktree. Those generated files were excluded from commits. Tracked working files were clean after publication. The concurrent primary checkout and its running session were left alone.
+
+Publication used the GitHub connector because local HTTPS Git credentials were unavailable. Remote and local tree hashes were verified identical. No merge into main was performed.
