@@ -31,12 +31,9 @@ public static class GardenLandscape
         edge.SetMeta("unclimbable",true); edge.SetMeta("no_step",true);
         edge.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(2*GardenArt.GardenHalfWidth+30,48,6) } });
         root.AddChild(edge);
-        foreach(float x in new[]{GardenArt.GardenMinX-1,GardenArt.GardenHalfWidth+1})
-        {
-            var side=new StaticBody3D { Position=new(x,15,10) };
-            side.SetMeta("unclimbable",true); side.SetMeta("no_step",true);
-            side.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(2,40,90) } }); root.AddChild(side);
-        }
+        foreach(float x in new[]{GardenArt.GardenMinX, GardenArt.GardenHalfWidth})
+            GardenHorizon.Fence(root,x,GardenArt.RearBoundary+5,GardenArt.GardenHalfDepth-4);
+        GardenHorizon.Build(root);
         ZoneArt.Solid(root,new(11,12,GardenArt.GardenHalfDepth+1),new(130,30,2));
         // Small island and the broken bridge in the main pond.
         var island=GardenArt.Surface(root,new CylinderMesh {

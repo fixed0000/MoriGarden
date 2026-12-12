@@ -258,7 +258,7 @@ internal static partial class WindfallMeadow
         MeadowDiscoveries.Build(root);
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
             occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
-        DressHabitats(models,Forest,occupied,ruinsFootprint,AddObstacle,bark,stone);
+        DressHabitats(models,Forest,occupied,positions,ruinsFootprint,AddObstacle,bark,stone);
         MeadowObstacles.Build(root,models,AddObstacle,bark,stone);
         foreach(var body in collisionCells.Values)root.AddChild(body);
         models.Flush();

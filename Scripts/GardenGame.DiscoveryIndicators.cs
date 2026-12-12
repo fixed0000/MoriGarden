@@ -1,4 +1,3 @@
-using System.IO;
 using Godot;
 
 namespace Mori;
@@ -9,9 +8,8 @@ public partial class GardenGame
 
     private void AddDiscoveryIndicatorSetting()
     {
-        string path=Path.Combine(Path.GetDirectoryName(savePath)!,"display-settings.cfg");
         using var settings=new ConfigFile();
-        if(settings.Load(path)==Error.Ok)
+        if(settings.Load(DisplaySettingsPath)==Error.Ok)
             discoveryIndicatorsEnabled=settings.GetValue("exploration","discovery_indicators",true).AsBool();
         var toggle=new CheckButton
         {
@@ -25,16 +23,7 @@ public partial class GardenGame
         toggle.Toggled+=enabled=>
         {
             discoveryIndicatorsEnabled=enabled;
-            using var file=new ConfigFile();
-            file.Load(path);
-            file.SetValue("exploration","discovery_indicators",enabled);
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                if(file.Save(path)!=Error.Ok)Notify("Could not save the exploration indicator preference.");
-            }
-            catch(System.Exception error) when(error is IOException or System.UnauthorizedAccessException)
-            { Notify("Could not save the exploration indicator preference."); }
+            SaveDisplaySetting("exploration","discovery_indicators",enabled);
         };
     }
 }

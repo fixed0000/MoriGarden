@@ -158,6 +158,7 @@ public partial class GardenGame : Node3D
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
     private static readonly string[] SmokeProfileArgs =
     {
+        "--garden-display-check",
         "--windfall-meadow-check",
         "--crawl-held-check",
         "--staircase-check",
@@ -326,6 +327,7 @@ public partial class GardenGame : Node3D
         portalCooldown = Math.Max(0, portalCooldown - dt);
         time += dt; saveTimer += dt; messageTime -= dt;
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
+        UpdateHorizon(dt);
         ImportedChao.ApplyDevelopment(friendArt,pet);
         petCooldown = Math.Max(0, petCooldown - dt);
         dashCooldown = Math.Max(0, dashCooldown - dt);
@@ -334,7 +336,7 @@ public partial class GardenGame : Node3D
         if (Held(Key.J)) cameraRig.Yaw += dt * 1.8f;
         if (Held(Key.L)) cameraRig.Yaw -= dt * 1.8f;
         if (Held(Key.I)) cameraRig.Pitch = Math.Min(.7f, cameraRig.Pitch + dt);
-        if (Held(Key.K)) cameraRig.Pitch = Math.Max(-.08f, cameraRig.Pitch - dt);
+        if (Held(Key.K)) cameraRig.Pitch = Math.Max(cameraRig.MinimumPitch, cameraRig.Pitch - dt);
         cameraRig.Follow(racing ? friend.Position : player.Position, dt);
         if (testMode) PoseSmokeFrame();
         MissionPlayerPose();

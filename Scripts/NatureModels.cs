@@ -7,6 +7,7 @@ namespace Mori;
 internal sealed class NatureModels
 {
     private readonly Node3D root;
+    internal Node3D Root=>root;
     private readonly Dictionary<string,(Mesh Mesh,Material Material,List<Transform3D> Poses)> batches=new();
     private readonly float cellSize;
     internal NatureModels(Node3D root,float cellSize=0) { this.root=root;this.cellSize=cellSize; }
@@ -23,9 +24,11 @@ internal sealed class NatureModels
         {
             var multi=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=batch.Mesh,InstanceCount=batch.Poses.Count };
             for(int i=0;i<batch.Poses.Count;i++) multi.SetInstanceTransform(i,batch.Poses[i]);
-            root.AddChild(new MultiMeshInstance3D { Name=key,Multimesh=multi,MaterialOverride=batch.Material,
-                CastShadow=key.Contains("Grass") || key.Contains("Flowers") || key.StartsWith("MeadowDetail",StringComparison.Ordinal) ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
-                VisibilityRangeEnd=key.StartsWith("MeadowDetail",StringComparison.Ordinal) ? 36 : key.Contains("Grass") ? 32 : key.Contains("Flowers") ? 45 : 150 });
+            bool detail=key.StartsWith("MeadowDetail",StringComparison.Ordinal) || key.Contains("Grass") || key.Contains("Flowers");
+            var instance=new MultiMeshInstance3D { Name=key,Multimesh=multi,MaterialOverride=batch.Material,
+                CastShadow=detail ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On };
+            instance.SetMeta("distance_detail",detail);
+            root.AddChild(instance);
         }
     }
     internal static Material Foliage(Color tint) => new ShaderMaterial { Shader=new Shader { Code="""

@@ -113,6 +113,7 @@ public partial class GardenGame
             heldShell.Hold(HandPosition());heldShell.Capture(travel.AreaId(zone));pickupTime=PickupDuration;
         }
         ConfigureSiteMission();
+        ApplyRenderDistance();
         portalCooldown = 1.3f;
         travel.Arrived();
         travel.Detect(zone,player.Position,pet.Expedition);

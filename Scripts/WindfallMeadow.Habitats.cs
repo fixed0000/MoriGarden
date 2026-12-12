@@ -10,7 +10,7 @@ internal static partial class WindfallMeadow
     private enum Habitat { Glade, Woodland, Bank, Highland }
 
     private static void DressHabitats(NatureModels models,Func<Vector2,float> forest,List<(Vector2 Position,float Radius)> occupied,
-        Rect2 ruins,Action<Shape3D,Transform3D> obstacle,Material bark,Material stone)
+        List<Vector2> trees,Rect2 ruins,Action<Shape3D,Transform3D> obstacle,Material bark,Material stone)
     {
         var random=new RandomNumberGenerator { Seed=805123 };
         var groundCover=Enumerable.Range(0,5).Select(NatureModels.Understory).ToArray();
@@ -32,6 +32,7 @@ internal static partial class WindfallMeadow
         var featureTree=NatureModels.Tree(0,954,feature:true);
         var edge=new Rect2(-98,-78,196,156);
         var spots=new HashSet<Vector2I>();
+        var mushroomPatches=new List<(Transform3D Pose,float Suitability)>();
         Vector2 Offset(float radius)
         {
             float angle=random.Randf()*Mathf.Tau;
@@ -130,7 +131,18 @@ internal static partial class WindfallMeadow
                         else Place("MeadowDetailRushes",rushMesh,reeds,p,size,.025f);
                         break;
                     case Habitat.Woodland:
-                        if(j==0) Place("MeadowDetailFungi",fungi,timber,p,size);
+                        if(j==0)
+                        {
+                            float yaw=random.Randf()*Mathf.Tau;
+                            float shade=forest(p);
+                            float moisture=1-Mathf.SmoothStep(1.1f,3.3f,Bank(p));
+                            bool nearWood=trees.Any(tree=>tree.DistanceSquaredTo(p)<12) ||
+                                occupied.Any(wood=>wood.Radius==2.05f && wood.Position.DistanceSquaredTo(p)<14);
+                            // Stable variation leaves pockets of unoccupied woodland even in good habitat.
+                            float variation=.5f+.5f*Mathf.Sin(p.X*17.13f+p.Y*9.21f);
+                            mushroomPatches.Add((new(Basis.FromEuler(new(0,yaw,0)).Scaled(size),
+                                new(p.X,Water.Bed(p.X,p.Y),p.Y)),(nearWood ? .74f : 0)+shade*.25f+moisture*.3f+variation*.65f));
+                        }
                         else if(j==1) Place("MeadowDetailFern",groundCover[1],fern,p,size);
                         else Place("MeadowDetailLeafLitter",groundCover[4],groundLeaves,p,size*1.35f);
                         break;
@@ -146,6 +158,9 @@ internal static partial class WindfallMeadow
                 }
             }
         }
+        foreach(var patch in mushroomPatches.OrderByDescending(p=>p.Suitability).Take(Mathf.RoundToInt(mushroomPatches.Count*.30f)))
+            models.Instance("MeadowDetailFungi",fungi,timber,patch.Pose);
+        models.Root.SetMeta("mushroom_candidate_clusters",mushroomPatches.Count);
     }
 
     private static SurfaceTool MeadowMesh()

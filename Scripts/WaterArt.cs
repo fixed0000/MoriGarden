@@ -14,10 +14,31 @@ internal static class WaterArt
     internal static bool PlayerWet(GardenZone zone,Vector3 at)=>zone switch {
         GardenZone.Garden=>GardenArt.IsPondWater(at),
         _=>Body(zone)?.Contains(at)==true };
+    internal static bool HasWaterColumn(GardenZone zone,Vector3 at)
+    {
+        if(Body(zone) is {} body)return body.Depth(new(at.X,at.Z))>.07f;
+        if(zone!=GardenZone.Garden)return false;
+        at.Y=-.1f;
+        return GardenArt.IsPondWater(at);
+    }
+
+    internal static float CameraSubmersion(GardenZone zone,Vector3 at)
+    {
+        Vector2 point=new(at.X,at.Z);
+        if(Body(zone) is {} body)
+            return body.Depth(point)>.01f ? Mathf.Min(body.Depth(point),body.LevelAt(point)-at.Y) : 0;
+        if(zone!=GardenZone.Garden)return 0;
+        if(!MountainInterior.Contains(at) && point.DistanceTo(new(GardenArt.Pond.X,GardenArt.Pond.Z))<GardenArt.PondRadius+.12f && at.Y>-.46f)
+            return .004f-at.Y;
+        if(at.Y>.43f && point.DistanceTo(new(56,-1))<3.43f)return .525f-at.Y;
+        return 0;
+    }
+
     internal static ShaderMaterial Material(bool waterfall=false,bool transparent=true,bool gardenCutout=false)
     {
         var material=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
+            render_mode cull_disabled;
             uniform bool waterfall=false;
             uniform bool transparent_pond=true;
             uniform bool garden_cutout=false;
@@ -57,6 +78,12 @@ internal static class WaterArt
                     ROUGHNESS=.30; SPECULAR=.2;
                     NORMAL=normalize(NORMAL+vec3(ripple*.014,0.0,cos(world.x*3.2+TIME*.7)*.014));
                 }
+                float underside=waterfall ? 0.0 : smoothstep(-.025,.14,world.y-CAMERA_POSITION_WORLD.y);
+                float ribbons=sin(world.x*3.4+sin(world.z*2.1+TIME*.63)*.74+TIME*.88);
+                float shimmer=smoothstep(.78,.98,ribbons)*(.46+.54*sin(world.z*4.2-TIME*.56)*sin(world.z*4.2-TIME*.56));
+                ALBEDO=mix(ALBEDO,vec3(.23,.51,.55)+shimmer*.17,underside*.54);
+                EMISSION=ALBEDO*underside*(.16+shimmer*.14);
+                ALPHA=mix(ALPHA,max(ALPHA,.43+shimmer*.10),underside);
             }
             """ } };
         material.SetShaderParameter("waterfall",waterfall);
@@ -71,7 +98,7 @@ internal static class WaterArt
     {
         pondShader ??= new Shader { Code="""
             shader_type spatial;
-            render_mode cull_back;
+            render_mode cull_disabled;
             uniform sampler2D water_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
             uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
             uniform vec2 pond_center;
@@ -94,7 +121,7 @@ internal static class WaterArt
                 vec2 dir=away/max(fd,.001);
                 slope+=dir*cos(fd*5.5-TIME*3.4)*exp(-fd*.30)*.55;
                 vec3 nw=normalize(vec3(slope.x*.30,1.0,-slope.y*.30));
-                NORMAL=normalize((VIEW_MATRIX*vec4(nw,0.0)).xyz);
+                NORMAL=normalize((VIEW_MATRIX*vec4(nw*(FRONT_FACING ? 1.0 : -1.0),0.0)).xyz);
                 float deep=1.0-smoothstep(pond_radius-1.7,pond_radius+.3,d);
                 vec3 col=mix(vec3(.34,.70,.68),vec3(.08,.36,.46),deep*.9);
                 float fres=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),4.0);
@@ -108,6 +135,10 @@ internal static class WaterArt
                 float foam=clamp(churn*1.25+lace,0.0,1.0);
                 ALBEDO=mix(col,vec3(.93,.97,.98),foam);
                 ALPHA=clamp(mix(.20,.62,deep)+fres*.30+foam*.7,0.0,.94)*(1.0-smoothstep(pond_radius+.15,reach,d));
+                float underside=smoothstep(-.025,.14,world.y-CAMERA_POSITION_WORLD.y);
+                ALBEDO=mix(ALBEDO,mix(vec3(.17,.40,.46),vec3(.50,.75,.77),fres),underside*.58);
+                EMISSION=ALBEDO*underside*.19;
+                ALPHA=mix(ALPHA,max(ALPHA,.52)*(1.0-smoothstep(pond_radius+.15,reach,d)),underside);
                 ROUGHNESS=mix(.05,.5,foam);
                 SPECULAR=.55;
             }

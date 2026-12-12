@@ -67,7 +67,7 @@ public partial class GardenGame
                 if(!batches.Any(b=>b.Name.ToString().StartsWith(feature,StringComparison.Ordinal)))
                     throw new Exception($"Missing natural scenery: {feature}");
             foreach(var batch in batches.Where(b=>b.Name.ToString().StartsWith("MeadowDetail",StringComparison.Ordinal)))
-                if(batch.CastShadow!=GeometryInstance3D.ShadowCastingSetting.Off || batch.VisibilityRangeEnd>40 ||
+                if(batch.CastShadow!=GeometryInstance3D.ShadowCastingSetting.Off || batch.VisibilityRangeEnd!=278 ||
                     batch.GetChildCount()!=0)
                     throw new Exception("Small decorative vegetation exceeded its rendering or physics budget");
             const float dt=1f/60;
