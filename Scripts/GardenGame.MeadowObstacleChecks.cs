@@ -40,6 +40,33 @@ public partial class GardenGame
         if(Surface(gap)>gap.Y-.35f || WindfallMeadow.Water.Depth(new(gap.X,gap.Z))<.25f)
             throw new Exception("Bridge gap is not open above the river");
 
+        // Check actual geometry with the same body shape used by expedition
+        // companions. This does not activate the prepared bridge as an AI trial.
+        var jumper=new CharacterBody3D {Position=bridge.Takeoffs[0]+Vector3.Up*.012f,
+            CollisionLayer=0,CollisionMask=1};
+        jumper.AddChild(new CollisionShape3D {Position=new(0,.18f,0),Shape=new SphereShape3D {Radius=.17f}});
+        world.AddChild(jumper);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        try
+        {
+            const float dt=1f/60;
+            var novice=new PetState();
+            novice.EnsureStatistics();
+            var profile=ChaoTraversalProfile.WaterJump(novice);
+            if(!ChaoMotion.TryJumpLanding(jumper,profile,Vector3.Right,dt,out var landing) ||
+                landing.X<bridge.Landings[0].X-.05f || Mathf.Abs(landing.Y-gap.Y)>.04f)
+                throw new Exception($"Bridge gap does not have a reachable predicted landing: {landing}");
+            var motion=new ChaoMotion {GardenPond=false};
+            if(!motion.LaunchWaterJump(jumper,Vector3.Right,novice,false))
+                throw new Exception("Bridge lip does not support the launch");
+            for(int step=0;step<180 && motion.Airborne;step++)
+                motion.Step(jumper,Vector3.Right*2,novice,false,false,dt,false,out _);
+            if(motion.Airborne || jumper.Position.X<landing.X-.05f || Mathf.Abs(jumper.Position.Y-landing.Y)>.04f)
+                throw new Exception($"Bridge jump did not land on the predicted deck: {jumper.Position}");
+            GD.Print("MEADOW_BRIDGE_JUMP_OK");
+        }
+        finally { jumper.Free(); }
+
         var savedPosition=player.Position;
         var savedYaw=cameraRig.Yaw;
         team.Discoveries.AutoScan=false;

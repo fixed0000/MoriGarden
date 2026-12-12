@@ -9,6 +9,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--jump-profile-check")>=0){JumpProfileChecks.Run(Check);Console.WriteLine($"JUMP_PROFILE_OK {checks}");return;}
 if(Array.IndexOf(args,"--ground-movement-check")>=0){GroundMovementChecks.Run(Check);Console.WriteLine($"GROUND_MOVEMENT_OK {checks}");return;}
 if(Array.IndexOf(args,"--stat-normalization-check")>=0){StatNormalizationChecks.Run(Check);Console.WriteLine($"STAT_NORMALIZATION_OK {checks}");return;}
 if(Array.IndexOf(args,"--climbing-check")>=0){ClimbingChecks.Run(Check);SportsChecks.Run(Check);Console.WriteLine($"CLIMBING_PURE_OK {checks}");return;}

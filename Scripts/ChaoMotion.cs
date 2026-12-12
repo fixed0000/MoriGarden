@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Godot;
 
@@ -229,8 +230,8 @@ internal sealed class ChaoMotion
         var direction=actor.Position-ChaoRest.Bed;
         direction.Y=0;
         Launch(actor,direction.LengthSquared()>.01f ? direction.Normalized() : Vector3.Back,
-            chao.FlyAbility>=120 && GD.Randf()<.65f,3.4f);
-        vertical=4.3f;
+            chao.FlyAbility>=120 && GD.Randf()<.65f,ChaoTraversalProfile.BedJump.Pace);
+        vertical=ChaoTraversalProfile.BedJump.Impulse;
     }
 
     // A deliberate takeoff from a perch: every Chao spreads its wings and tries. Fly decides the
@@ -252,22 +253,47 @@ internal sealed class ChaoMotion
         if(glide) GlideFromPerch(actor,heading,chao);
         else
         {
-            Launch(actor,heading,false,WaterJumpPace(chao));
-            vertical=WaterJumpRise(chao);
+            var jump=ChaoTraversalProfile.WaterJump(chao);
+            Launch(actor,heading,false,jump.Pace);
+            vertical=jump.Impulse;
             lockedHeading=2;
         }
         return true;
     }
 
-    internal static float WaterJumpPace(PetState chao)=>Mathf.Clamp(ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,true),2,3.2f);
-    internal static float WaterJumpRise(PetState chao)=>chao.PowerAbility>=100 ? 10.6f : 6.9f;
+    // Sweep the same body, in the same vertical-then-horizontal order as
+    // Advance. A blocked candidate can be rejected without moving the actor.
+    internal static bool TryJumpLanding(CharacterBody3D actor,ChaoJump jump,Vector3 heading,
+        float dt,out Vector3 landing,Func<Vector3,bool>? touchesWater=null)
+    {
+        var transform=actor.GlobalTransform;
+        float velocity=jump.Impulse;
+        var horizontal=heading*(jump.Pace*dt);
+        using var collision=new KinematicCollision3D();
+        for(float time=0;time<3;time+=dt)
+        {
+            if(velocity<=0 && touchesWater?.Invoke(transform.Origin)==true)break;
+            velocity=ChaoTraversalProfile.JumpVelocity(velocity,dt);
+            var verticalTravel=Vector3.Up*(velocity*dt);
+            if(actor.TestMove(transform,verticalTravel,collision))
+            {
+                landing=transform.Origin+collision.GetTravel();
+                return velocity<0 && collision.GetNormal().Y>.52f && touchesWater?.Invoke(landing)!=true;
+            }
+            transform.Origin+=verticalTravel;
+            if(actor.TestMove(transform,horizontal,collision))break;
+            transform.Origin+=horizontal;
+        }
+        landing=transform.Origin;
+        return false;
+    }
 
     private void Launch(CharacterBody3D actor,Vector3 heading,bool glide,float pace)
     {
         airborne=true; climbing=false; peak=actor.Position.Y;
         flying=glide;
         airborneJump=true; rebounded=landingTumble=false;
-        vertical=glide ? 3.4f : 2.35f;
+        vertical=glide ? 3.4f : ChaoTraversalProfile.EdgeHop(pace).Impulse;
         airDirection=heading*pace;
     }
 
@@ -524,7 +550,7 @@ internal sealed class ChaoMotion
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);
         Sprinting=!water && ChaoWalkingPace.Sprints(pet.Run,pet.RunAbility,speed) && distance>.32f;
-        float jumpSpeed=pet.PowerAbility>=100 && cliffLeg>=0 ? 10.6f : 6.9f;
+        float jumpSpeed=ChaoTraversalProfile.JumpImpulse(pet,allowPower:cliffLeg>=0);
         bool jumpFromWater=water && !shoreExit && !struggling && !airborne && ledges && cliffLeg>0 && !summitLaunched &&
             climbGoalY-body.Position.Y is >.42f and <1.5f && distance is >.18f and <2.1f;
         if (water && !airborne && !jumpFromWater)
@@ -604,17 +630,18 @@ internal sealed class ChaoMotion
         if (!airborne && supported && !rampApproach && (jumpFromWater || leapToFirstRock) &&
             climbGoalY-body.Position.Y>.40f && distance>.18f && distance<(jumpFromWater ? 2.85f : cliffLeg==1 ? 3.9f : 1.2f))
         {
-            airborne=climbing=true; flying=false; peak=body.Position.Y;
-            airborneJump=true; rebounded=landingTumble=false;
-            float rise=climbGoalY+.08f-body.Position.Y, gravity=18;
-            // Only as high as the step needs (a hop onto a railing, a leap onto the first rock).
-            vertical=jumpFromWater ? jumpSpeed : Mathf.Min(jumpSpeed,Mathf.Sqrt(2*gravity*(rise+(cliffLeg==1 ? .45f : .22f))));
-            // Horizontal pace that carries the leap onto the rock: the body only moves forward once
-            // it is above the rock top, until it comes down onto it.
-            float upper=Mathf.Sqrt(Mathf.Max(0,vertical*vertical-2*gravity*rise))/gravity;
-            float fall=Mathf.Sqrt(2*Mathf.Max(.05f,vertical*vertical/(2*gravity)-rise+.08f)/gravity);
-            airDirection=forward*Mathf.Clamp((distance+.2f)/Mathf.Max(.15f,upper+fall),4.6f,7.5f);
-            clearLedgeBeforeMoving=true;
+            float rise=climbGoalY+.08f-body.Position.Y;
+            var jump=ChaoTraversalProfile.LedgeJump(jumpSpeed,rise,cliffLeg==1,jumpFromWater);
+            if(jump.Apex(dt)>=rise)
+            {
+                airborne=climbing=true; flying=false; peak=body.Position.Y;
+                airborneJump=true; rebounded=landingTumble=false;
+                vertical=jump.Impulse;
+                airDirection=forward*jump.Pace;
+                // Rise vertically until the body clears the lip, then move
+                // across the top using the existing collision-limited motion.
+                clearLedgeBeforeMoving=true;
+            }
         }
         if (!airborne && supported && ledges && !rampApproach && distance>.23f &&
             body.Position.Y>(pet.FlyAbility>=120 ? .31f : .62f) && (cliffLeg<0 || climbGoalY<body.Position.Y+.21f) &&
@@ -649,13 +676,14 @@ internal sealed class ChaoMotion
                     BeginWallClimb(body,outward,stepTop,stand,pet);
                     return;
                 }
+                var hop=ChaoTraversalProfile.ContactHop(jumpSpeed,speed);
                 if (ledges && !rampApproach && hit.GetCollider() is GodotObject stone && stone.HasMeta("stone") && !stone.HasMeta("unclimbable") &&
-                    HasLedge(body,forward,jumpSpeed>7 ? 2.8f : 1.24f))
+                    HasLedge(body,forward,Mathf.Min(hop.Apex(dt),jumpSpeed>7 ? 2.8f : 1.24f)))
                 {
                     airborne=climbing=true; flying=false; peak=body.Position.Y;
                     airborneJump=true; rebounded=landingTumble=false;
                     clearLedgeBeforeMoving=false;
-                    vertical=jumpSpeed; airDirection=forward*Mathf.Clamp(speed,2.0f,3.2f);
+                    vertical=hop.Impulse; airDirection=forward*hop.Pace;
                 }
                 else body.MoveAndCollide(hit.GetRemainder().Slide(hit.GetNormal()));
             }
@@ -666,9 +694,10 @@ internal sealed class ChaoMotion
             var support=body.MoveAndCollide(Vector3.Down*.07f,testOnly:true);
             if (support==null || support.GetNormal().Y<=.52f)
             {
-                airborne=true; peak=body.Position.Y; flying=false; vertical=0;
+                var drop=ChaoTraversalProfile.Drop(speed);
+                airborne=true; peak=body.Position.Y; flying=false; vertical=drop.Impulse;
                 airborneJump=rebounded=landingTumble=false;
-                airDirection=forward*Mathf.Clamp(speed,1.2f,4.2f);
+                airDirection=forward*drop.Pace;
             }
             else
             {
@@ -684,7 +713,7 @@ internal sealed class ChaoMotion
         }
         if (!airborne) return;
         peak=Mathf.Max(peak,body.Position.Y);
-        vertical-=dt*(flying && vertical<0 ? Mathf.Lerp(8f,4f,FlightSkill(pet)) : 18f);
+        vertical=flying && vertical<0 ? vertical-dt*Mathf.Lerp(8f,4f,FlightSkill(pet)) : ChaoTraversalProfile.JumpVelocity(vertical,dt);
         var position=body.Position;
         if (ledges && vertical<=0 && !climbing && GardenArt.IsPondWater(position) &&
             position.Y+vertical*dt<=.025f)

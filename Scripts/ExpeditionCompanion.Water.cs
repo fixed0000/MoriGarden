@@ -141,7 +141,7 @@ internal sealed partial class ExpeditionCompanion
         return new(bank,other,direction,30,depth,false,false,detour.Length>1 ? length : 180,sourceId);
     }
 
-    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav)
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60)
     {
         var p=Pet.State;var profile=p.Personality ?? new ChaoPersonality();var route=trip.Route;
         float energy=p.Energy/100f,skill=p.IntelligenceAbility/990f,initiative=p.Initiative/990f;
@@ -179,15 +179,31 @@ internal sealed partial class ExpeditionCompanion
         }
         if(route.Landable && !ChaoWalkingPace.Crawls(p.Run))
         {
-            float jump=2*ChaoMotion.WaterJumpRise(p)/18*ChaoMotion.WaterJumpPace(p);
+            var jump=ChaoTraversalProfile.WaterJump(p);
             float width=Flat(route.Near,route.Far);
-            if(width<jump*1.4f)
-                Option(WaterChoice.Jump,.57f+active, .38f, jump*guess/width,.60f);
+            var heading=JumpHeading(route.Far);
+            float range=jump.LandingRange(route.Far.Y-Body.Position.Y,dt);
+            bool TouchesWater(Vector3 at)
+            {
+                var point=new Vector2(at.X,at.Z);
+                return ChaoTraversalProfile.InWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
+            }
+            if(range>=Flat(Body.Position,route.Far)-.55f && nav.Safe(route.Far) &&
+                ChaoMotion.TryJumpLanding(Body,jump,heading,dt,out var landing,TouchesWater) &&
+                Flat(landing,route.Far)<.55f && nav.Safe(landing))
+                Option(WaterChoice.Jump,.57f+active,.38f,range*guess/Mathf.Max(.25f,width),.60f);
             float fly=Mathf.Lerp(1.75f,3.6f,ChaoMotion.FlightSkill(p))*(.85f+ChaoMotion.FlightSkill(p)*1.3f);
             if(p.FlyAbility>=100 && width<fly*1.4f)
                 Option(WaterChoice.Fly,.59f+active, .32f, fly*guess/width,.46f);
         }
         return best;
+    }
+
+    private Vector3 JumpHeading(Vector3 target)
+    {
+        var delta=target-Body.Position;
+        delta.Y=0;
+        return delta.Normalized();
     }
 
     private bool StepWater(float dt,ExpeditionNavigation nav,Vector3 player)
@@ -236,7 +252,7 @@ internal sealed partial class ExpeditionCompanion
             if(trip.Time<trip.Stall)return true;
             ImportedChao.EndThink(Art);
             trip.Time=trip.Stall=0;
-            trip.Choice=ChooseCrossing(trip,nav);
+            trip.Choice=ChooseCrossing(trip,nav,dt);
             if(trip.Choice==WaterChoice.Detour)
             {
                 trip.Stage=WaterStage.Detour;
@@ -281,7 +297,8 @@ internal sealed partial class ExpeditionCompanion
         if(!trip.Launched && trip.Choice is WaterChoice.Fly or WaterChoice.Jump)
         {
             trip.Launched=true;
-            if(!motion.LaunchWaterJump(Body,route.Heading,p,trip.Choice==WaterChoice.Fly))
+            bool fly=trip.Choice==WaterChoice.Fly;
+            if(!motion.LaunchWaterJump(Body,fly ? route.Heading : JumpHeading(route.Far),p,fly))
             {trip.Failed=true;BeginRetreat(trip);return true;}
         }
         if(swim)
