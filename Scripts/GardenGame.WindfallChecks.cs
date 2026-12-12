@@ -54,6 +54,15 @@ public partial class GardenGame
                 throw new Exception("The river mesh does not match the terrain and local water level");
             if(world.GetChildren().OfType<DiscoveryInterest>().Count(d=>d.Definition.Id.StartsWith("windfall/",StringComparison.Ordinal))!=7)
                 throw new Exception("A legacy discovery was lost");
+            var batches=world.GetChildren().OfType<MultiMeshInstance3D>().ToArray();
+            foreach(string feature in new[]{"MeadowHollow","MeadowStump","MeadowShelterWood","MeadowBranchFruit",
+                "MeadowScenicStone","MeadowDetailRushes","MeadowDetailFungi","MeadowDetailLeaves","MeadowDetailFlowers"})
+                if(!batches.Any(b=>b.Name.ToString().StartsWith(feature,StringComparison.Ordinal)))
+                    throw new Exception($"Missing natural scenery: {feature}");
+            foreach(var batch in batches.Where(b=>b.Name.ToString().StartsWith("MeadowDetail",StringComparison.Ordinal)))
+                if(batch.CastShadow!=GeometryInstance3D.ShadowCastingSetting.Off || batch.VisibilityRangeEnd>40 ||
+                    batch.GetChildCount()!=0)
+                    throw new Exception("Small decorative vegetation exceeded its rendering or physics budget");
             const float dt=1f/60;
             foreach(var (name,point) in sites)
             {

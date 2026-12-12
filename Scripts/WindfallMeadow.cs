@@ -5,7 +5,7 @@ using Godot;
 
 namespace Mori;
 
-internal static class WindfallMeadow
+internal static partial class WindfallMeadow
 {
     internal static readonly Vector2 Pond=new(13,3);
     internal static readonly Vector2 PondRadii=new(4.9f,3.7f);
@@ -175,7 +175,6 @@ internal static class WindfallMeadow
                 body=new StaticBody3D { Name=$"MeadowObstacles_{key.X}_{key.Y}" };
                 body.SetMeta("no_step",true);
                 collisionCells.Add(key,body);
-                root.AddChild(body);
             }
             body.AddChild(new CollisionShape3D { Shape=shape,Transform=transform });
         }
@@ -183,6 +182,7 @@ internal static class WindfallMeadow
         var treeMeshes=Enumerable.Range(0,9).Select(i=>NatureModels.Tree(i/3,910+i)).ToArray();
         var leafMaterials=new Material[]{NatureModels.Foliage(new("526d3d")),NatureModels.Foliage(new("3f6041")),NatureModels.Foliage(new("698047"))};
         var positions=new List<Vector2>();
+        var occupied=new List<(Vector2 Position,float Radius)>();
         var ruinsFootprint=new Rect2(76,47,10,12);
         void Tree(Vector2 p,int type,float scale,bool solid=true)
         {
@@ -194,6 +194,7 @@ internal static class WindfallMeadow
             models.Instance($"TreeWood{variant}",mesh.Trunk,bark,new(basis,at));
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
             positions.Add(p);
+            occupied.Add((p,scale));
             if(!solid)return;
             AddObstacle(new CapsuleShape3D { Radius=(type==2 ? .18f : .43f)*scale,Height=(type==2 ? 3 : 5.5f)*scale },
                 new(Basis.Identity,at+Vector3.Up*(type==2 ? 1.4f : 2.4f)*scale));
@@ -223,6 +224,7 @@ internal static class WindfallMeadow
             var basis=Basis.FromEuler(new(.08f,rng.Randf()*Mathf.Tau,.12f)).Scaled(size);
             models.Instance($"MeadowRocks{variant}",rocks[variant],stone,new(basis,at));
             if(!solid) return;
+            occupied.Add((p,Mathf.Max(size.X,size.Z)*1.15f));
             var shape=new ConvexPolygonShape3D { Points=rockShapes[variant].Points.Select(point=>basis*point).ToArray() };
             AddObstacle(shape,new(Basis.Identity,at));
         }
@@ -250,36 +252,12 @@ internal static class WindfallMeadow
         }
         foreach(var p in new[]{new Vector2(22,-17),new Vector2(25,-21),new Vector2(17,-22),new Vector2(-22,-5),new Vector2(18,3),new Vector2(9,0),new Vector2(-13,13)})
             if(RouteDistance(p)>2.2f) Rock(p,new(rng.RandfRange(.7f,1.6f),rng.RandfRange(.5f,1.3f),rng.RandfRange(.8f,1.5f)),rng.RandiRange(0,4));
-        var under=Enumerable.Range(0,5).Select(NatureModels.Understory).ToArray();
-        var greens=new[]{NatureModels.Foliage(new("697a44")),NatureModels.Foliage(new("476340")),NatureModels.Foliage(new("53683d")),NatureModels.Foliage(new("c6bea0")),NatureModels.Foliage(new("a89ab0")),NatureModels.Foliage(new("8e7549"))};
-        for(int i=0;i<15000;i++)
-        {
-            var p=new Vector2(rng.RandfRange(-99,99),rng.RandfRange(-79,79));
-            float path=RouteDistance(p),forest=Forest(p),pool=PondDistance(p);
-            if(path<1.45f || pool<1.42f || Water.Depth(p)>.002f || (Mathf.Abs(p.X)<6 && p.Y>20 && p.Y<30)) continue;
-            float patch=.5f+.5f*Mathf.Sin(p.X*.7f+Mathf.Cos(p.Y*.52f)*2)*Mathf.Sin(p.Y*.63f);
-            if(patch<.47f && forest<.6f) continue;
-            int kind=forest>.55f && i%7==0 ? 4 : i%13==0 ? 2 : forest>.5f && i%3==0 ? 1 : i%9==0 ? 3 : 0;
-            float scale=kind==2 ? rng.RandfRange(.65f,1.4f) : rng.RandfRange(.7f,1.3f);
-            var pose=new Transform3D(Basis.FromEuler(new(0,rng.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*scale),new(p.X,Water.Bed(p.X,p.Y)+.01f,p.Y));
-            models.Instance(kind==3 ? $"Flowers{i%2}" : $"MeadowGrass{kind}",under[kind],greens[kind==4 ? 5 : kind==3 ? 3+i%2 : kind],pose);
-            if(i%17==0) Rock(p,new Vector3(.12f,.07f,.16f)*rng.RandfRange(.6f,1.3f),i%5,false);
-        }
-        // Fallen timber and stumps live beneath the trees, away from walking routes.
-        var logMesh=new CylinderMesh { TopRadius=.19f,BottomRadius=.24f,Height=1,RadialSegments=9 };
-        foreach(var p in positions.Where((p,i)=>i%6==0))
-        {
-            var pos=p+new Vector2(1.2f,.9f);
-            if(RouteDistance(pos)<2 || ruinsFootprint.HasPoint(pos) || WaterDistance(pos)<1.3f) continue;
-            models.Instance("FallenBranches",logMesh,bark,new(Basis.FromEuler(new(0,.4f,1.35f)).Scaled(new(.65f,2,.65f)),new(pos.X,Water.Bed(pos.X,pos.Y)+.18f,pos.Y)));
-            models.Instance("TreeStumps",logMesh,bark,new(Basis.Identity.Scaled(new(1,.42f,1)),new(p.X+1,Water.Bed(p.X+1,p.Y)+.21f,p.Y)));
-            AddObstacle(new CapsuleShape3D { Radius=.15f,Height=2 },
-                new(Basis.FromEuler(new(0,.4f,1.35f)),new(pos.X,Water.Bed(pos.X,pos.Y)+.18f,pos.Y)));
-            AddObstacle(new CylinderShape3D { Radius=.24f,Height=.42f },
-                new(Basis.Identity,new(p.X+1,Water.Bed(p.X+1,p.Y)+.21f,p.Y)));
-        }
-        models.Flush();
         MeadowDiscoveries.Build(root);
+        foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
+            occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
+        DressHabitats(models,Forest,occupied,ruinsFootprint,AddObstacle,bark,stone);
+        foreach(var body in collisionCells.Values)root.AddChild(body);
+        models.Flush();
         GreenhouseArt.MeadowEntrance(root);
         foreach(var (p,size) in new[]{(new Vector3(-101,17,0),new Vector3(2,40,164)),(new Vector3(101,17,0),new Vector3(2,40,164)),
             (new Vector3(0,17,-81),new Vector3(204,40,2)),(new Vector3(0,17,81),new Vector3(204,40,2))})

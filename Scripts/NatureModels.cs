@@ -24,8 +24,8 @@ internal sealed class NatureModels
             var multi=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=batch.Mesh,InstanceCount=batch.Poses.Count };
             for(int i=0;i<batch.Poses.Count;i++) multi.SetInstanceTransform(i,batch.Poses[i]);
             root.AddChild(new MultiMeshInstance3D { Name=key,Multimesh=multi,MaterialOverride=batch.Material,
-                CastShadow=key.Contains("Grass") || key.Contains("Flowers") ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
-                VisibilityRangeEnd=key.Contains("Grass") ? 32 : key.Contains("Flowers") ? 45 : 150 });
+                CastShadow=key.Contains("Grass") || key.Contains("Flowers") || key.StartsWith("MeadowDetail",StringComparison.Ordinal) ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                VisibilityRangeEnd=key.StartsWith("MeadowDetail",StringComparison.Ordinal) ? 36 : key.Contains("Grass") ? 32 : key.Contains("Flowers") ? 45 : 150 });
         }
     }
     internal static Material Foliage(Color tint) => new ShaderMaterial { Shader=new Shader { Code="""
@@ -45,7 +45,7 @@ internal sealed class NatureModels
         }
         """ } } .WithTint(tint);
 
-    internal static (Mesh Trunk,Mesh Crown) Tree(int type,int seed)
+    internal static (Mesh Trunk,Mesh Crown) Tree(int type,int seed,bool feature=false)
     {
         var random=new RandomNumberGenerator { Seed=(ulong)seed };
         var wood=new SurfaceTool(); wood.Begin(Mesh.PrimitiveType.Triangles);
@@ -74,6 +74,19 @@ internal sealed class NatureModels
         {
             float a=i*Mathf.Tau/5;
             Tube(wood,new(0,.24f,0),new(Mathf.Cos(a)*.92f,.04f,Mathf.Sin(a)*.92f),.14f,.025f,6);
+        }
+        if(feature)
+        {
+            for(int i=0;i<5;i++)
+            {
+                float a=i*Mathf.Tau/5;
+                var along=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                Tube(wood,new(0,.59f,0),along*.95f+Vector3.Up*.14f,.25f,.13f,7);
+                Tube(wood,along*.95f+Vector3.Up*.14f,along*1.55f-Vector3.Up*.03f,.13f,.019f,6);
+            }
+            Tube(wood,new(0,1.4f,0),new(0,1.68f,1.55f),.15f,.028f,7);
+            for(int i=0;i<6;i++)
+                Leaf(leaves,new(Mathf.Sin(i*2.4f)*.22f,1.68f+i*.021f,1.35f+i*.085f),.27f,i*2.4f,.24f,new(.87f,1,.74f));
         }
         wood.GenerateNormals(); leaves.GenerateNormals(); return (wood.Commit(),leaves.Commit());
     }
