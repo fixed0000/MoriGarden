@@ -245,7 +245,10 @@ internal sealed class ChaoLeisure
             steer.ClearRoute("leisure waypoint reached");
             return true;
         }
-        var aim=steer.Next(actor,goal,arrivalRadius:.24f,authoredLeg:true);
+        // Only legs between authored waypoints are authored geometry. The approach from wherever the
+        // Chao happens to be to the first waypoint is planned (direct or one safe detour), exactly as
+        // Reachability accepted it, instead of walking straight into the bed or a tree first.
+        var aim=steer.Next(actor,goal,arrivalRadius:.24f,authoredLeg:waypoint>0);
         var delta=aim-actor.Position; delta.Y=0;
         var heading=steer.Steer(actor,delta,dt);
         heading=ChaoMotion.AvoidNeighbors(actor,heading);

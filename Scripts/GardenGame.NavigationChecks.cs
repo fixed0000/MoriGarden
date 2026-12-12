@@ -25,11 +25,17 @@ public partial class GardenGame
         public Func<Vector3> Goal=null!;
         public Func<string> Activity=null!;
         public Func<string> Perch=()=>"";
+        public Func<string> Executor=()=>"";
+        public Func<int> Replans=()=>0;
         public Func<bool> IntendedWater=null!;
         public Func<ChaoLeisure> Leisure=null!;
         public int LastSteps=-1, Episodes, Goals, Reached, WaterEntries, InvalidWater, UnsupportedFrames, Frames, LeisureStartOk, LeisureStartFail;
         public float Intent, Stalled, Current, Longest, Travelled, Slow, SlowCurrent, SlowLongest;
         public int SlowEpisodes;
+        // Stall outcomes: resumed with no replan, replanned (walker side step/detour or a new goal), executor stopped;
+        // wander goals reached or abandoned after a stall, and goals that stalled more than once.
+        public int StallsResumed, StallsReplanned, StallsStopped, GoalStalls, GoalsReachedAfterStall, GoalsAbandonedAfterStall, RepeatedStallGoals;
+        public Vector3 StallGoal=new(float.NaN,0,0); public float StallEnded=-1; public int ReplanMark;
         public bool WasWater, InStall, InSlow;
         public readonly Queue<(float T,Vector3 P)> SlowWindow=new();
         public Vector3 LastGoal=new(float.NaN,0,0), LastPosition=new(float.NaN,0,0);
@@ -44,14 +50,16 @@ public partial class GardenGame
             slowProgressEpisodes=SlowEpisodes, slowProgressSeconds=Math.Round(Slow,1), longestSlowProgress=Math.Round(SlowLongest,1),
             stallByActivity=StallByActivity.ToDictionary(p=>p.Key,p=>Math.Round(p.Value,1)),
             wanderGoals=Goals, wanderReached=Reached, waterEntries=WaterEntries, invalidWaterEntries=InvalidWater,
-            unsupportedFrames=UnsupportedFrames, stallLog=StallLog, leisureSucceeded=Leisure().Completions-LeisureStartOk, leisureFailed=Leisure().Failures-LeisureStartFail,
+            unsupportedFrames=UnsupportedFrames, stallLog=StallLog,
+            stallOutcomes=new{resumedSameGoal=StallsResumed,replanned=StallsReplanned,executorStopped=StallsStopped,goalsReachedAfterStall=GoalsReachedAfterStall,
+                goalsAbandonedAfterStall=GoalsAbandonedAfterStall,repeatedStallGoals=RepeatedStallGoals,openGoalStalls=GoalStalls}, leisureSucceeded=Leisure().Completions-LeisureStartOk, leisureFailed=Leisure().Failures-LeisureStartFail,
         };
     }
 
     private NavTrack TrackMori() => new()
     {
         Id="main", Body=friend, Motion=()=>chaoMotion, Goal=()=>wanderTarget, Leisure=()=>moriLeisure,
-        Activity=()=>MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+        Activity=()=>MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None", Executor=()=>MainActivity.Coordinator.CurrentExecutor, Replans=()=>moriWander.ReplanTotal+moriLeisure.ReplanTotal,
         Perch=()=>moriPillar.Active ? " perch "+moriPillar.StageName : chaoMotion.OnCliffRoute ? " rock route" : "",
         IntendedWater=()=>swimmingTrip || chaoMotion.LeavingPond || moriIslandNap.IsVisiting || chaoMotion.OnCliffRoute || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Wander,
     };
@@ -59,13 +67,23 @@ public partial class GardenGame
     private NavTrack TrackResident(GardenEgg egg) => new()
     {
         Id=egg.Data.Id, Body=egg, Motion=()=>egg.Motion, Goal=()=>egg.WanderGoal, Leisure=()=>egg.LeisureExecutor,
-        Activity=()=>egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+        Activity=()=>egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None", Executor=()=>egg.ActivityAdapter.Coordinator.CurrentExecutor, Replans=()=>egg.Wander.ReplanTotal+egg.LeisureExecutor.ReplanTotal,
         Perch=()=>egg.Perch.Active ? " perch "+egg.Perch.StageName : egg.Motion.OnCliffRoute ? " rock route" : "",
         IntendedWater=()=>egg.CalledByPlayer || egg.Motion.OnCliffRoute || egg.ActivityAdapter.Coordinator.SelectedActivity!=ChaoActivity.Wander,
     };
 
     // A true stall: the executor keeps asking for movement for 2.5 s, yet the body neither
     // moves 0.10 m nor turns. Turning in place and slow detours are not stalls.
+    // Resumed with no replan: a temporary block that cleared. Intent ended: the executor stopped asking.
+    private static void EndStall(NavTrack track,float t,bool moving)
+    {
+        track.StallEnded=t;
+        // Replanned: the walker chose a side step or detour, or the owner picked a new goal.
+        if(track.Replans()>track.ReplanMark || track.Goal().DistanceTo(track.StallGoal)>.05f)track.StallsReplanned++;
+        else if(moving)track.StallsResumed++;
+        else track.StallsStopped++;
+    }
+
     private static void ObserveNavigation(NavTrack track,float t,float dt,bool pondWater)
     {
         var motion=track.Motion();var body=track.Body;
@@ -83,12 +101,13 @@ public partial class GardenGame
             bool stalled=t-first.T>=2.45f && first.P.DistanceTo(flat)<.10f && Mathf.Abs(Mathf.AngleDifference(first.Yaw,body.Rotation.Y))<.35f;
             if(stalled)
             {
-                if(!track.InStall){track.InStall=true;track.Episodes++;track.Current=2.5f;track.Stalled+=2.5f;
-                    if(track.StallLog.Count<6)track.StallLog.Add($"t={t:F1} at {flat.X:F2},{flat.Z:F2} yaw {body.Rotation.Y:F2} request {motion.LastRequest.X:F2},{motion.LastRequest.Z:F2} goal {track.Goal().X:F1},{track.Goal().Z:F1} {track.Activity()}{track.Perch()} y {body.Position.Y:F2} speed {motion.GroundSpeed:F2} leg {motion.CliffLeg} {motion.ClimbDebug}");}
+                if(!track.InStall){track.InStall=true;track.Episodes++;track.Current=2.5f;track.Stalled+=2.5f;track.GoalStalls++;track.StallGoal=track.Goal();track.ReplanMark=track.Replans();
+                    if(track.StallLog.Count<6)track.StallLog.Add($"t={t:F1} at {flat.X:F2},{flat.Z:F2} yaw {body.Rotation.Y:F2} request {motion.LastRequest.X:F2},{motion.LastRequest.Z:F2} goal {track.Goal().X:F1},{track.Goal().Z:F1} {track.Activity()}/{track.Executor()}{track.Perch()} y {body.Position.Y:F2} speed {motion.GroundSpeed:F2} leg {motion.CliffLeg} {motion.ClimbDebug}"+
+                        (track.Leisure().Active ? " leisure "+JsonSerializer.Serialize(track.Leisure().Diagnostic()) : ""));}
                 track.Current+=dt;track.Stalled+=dt;track.Longest=Math.Max(track.Longest,track.Current);
                 string key=track.Activity();track.StallByActivity[key]=track.StallByActivity.GetValueOrDefault(key)+dt;
             }
-            else {track.InStall=false;track.Current=0;}
+            else {if(track.InStall)EndStall(track,t,true);track.InStall=false;track.Current=0;}
             // Pressing into an obstacle while sliding a little: < 0.4 m net in 5 s of walking intent.
             track.SlowWindow.Enqueue((t,flat));
             while(track.SlowWindow.Count>1 && t-track.SlowWindow.Peek().T>5f)track.SlowWindow.Dequeue();
@@ -100,11 +119,17 @@ public partial class GardenGame
             }
             else {track.InSlow=false;track.SlowCurrent=0;}
         }
-        else {track.Window.Clear();track.InStall=false;track.Current=0;track.SlowWindow.Clear();track.InSlow=false;track.SlowCurrent=0;}
+        else {if(track.InStall)EndStall(track,t,false);track.Window.Clear();track.InStall=false;track.Current=0;track.SlowWindow.Clear();track.InSlow=false;track.SlowCurrent=0;}
         var goal=track.Goal();
         if(float.IsNaN(track.LastGoal.X) || goal.DistanceTo(track.LastGoal)>.05f)
         {
             if(!float.IsNaN(track.LastGoal.X) && track.MinGoal<.55f)track.Reached++;
+            if(track.GoalStalls>0)
+            {
+                if(track.MinGoal<.55f)track.GoalsReachedAfterStall++;else track.GoalsAbandonedAfterStall++;
+                if(track.GoalStalls>1)track.RepeatedStallGoals++;
+                track.GoalStalls=0;
+            }
             if(!float.IsNaN(track.LastGoal.X))track.Goals++;
             track.LastGoal=goal;track.MinGoal=float.MaxValue;
         }
@@ -398,6 +423,9 @@ public partial class GardenGame
                     invalidWaterEntries=tracks.Sum(t=>t.InvalidWater), waterEntries=tracks.Sum(t=>t.WaterEntries), unsupportedFrames=tracks.Sum(t=>t.UnsupportedFrames),
                     travelled=Math.Round(tracks.Sum(t=>t.Travelled),1),
                     leisureSucceeded=tracks.Sum(t=>t.Leisure().Completions-t.LeisureStartOk), leisureFailed=tracks.Sum(t=>t.Leisure().Failures-t.LeisureStartFail),
+                    stallsResumedSameGoal=tracks.Sum(t=>t.StallsResumed), stallsReplanned=tracks.Sum(t=>t.StallsReplanned), stallsExecutorStopped=tracks.Sum(t=>t.StallsStopped),
+                    goalsReachedAfterStall=tracks.Sum(t=>t.GoalsReachedAfterStall), goalsAbandonedAfterStall=tracks.Sum(t=>t.GoalsAbandonedAfterStall),
+                    repeatedStallGoals=tracks.Sum(t=>t.RepeatedStallGoals), seed,
                 };
                 autoStalls=totals.trueStalls;autoInvalidWater=totals.invalidWaterEntries;autoUnsupported=totals.unsupportedFrames;autoLeisureOk=totals.leisureSucceeded;
                 var report=new{name="four-chao-autonomy",totals,actors=tracks.Select(t=>t.Report()).ToArray()};
