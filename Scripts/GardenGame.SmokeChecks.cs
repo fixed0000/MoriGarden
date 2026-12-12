@@ -700,7 +700,7 @@ public partial class GardenGame
         if (moriDistress.Upset || moriDistress.Busy)
             throw new Exception("Woken Chao did not finish sulking");
         MoveFriend(.02f);
-        if (music == null || music.Stream is not AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward })
+        if (music == null || music.ActiveStream is not AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward })
             throw new Exception("Music loop did not load");
         var orb = friendArt.GetChildren().OfType<EmotionOrb>().Single();
         orb._PhysicsProcess(1f/60);

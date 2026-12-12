@@ -11,6 +11,7 @@ public partial class GardenGame
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
         Key code = key.PhysicalKeycode;
+        if(code==Key.M){music.ToggleMute();GetViewport().SetInputAsHandled();return;}
         if(StadiumBlocking){stadium!.Key(code);return;}
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}
@@ -55,7 +56,6 @@ public partial class GardenGame
         if(code==Key.T && zone!=GardenZone.Expedition){RemoveShell(true);return;}
         if(code==Key.Y && zone!=GardenZone.Expedition){RemoveShell(false);return;}
         if(heldShell!=null && code is Key.F or Key.Q or Key.R)return;
-        if (code == Key.M && music != null) music.StreamPaused = !music.StreamPaused;
         if (code == Key.B) { showBag=!showBag; bagCatalogKey=""; UpdateUi(); }
         if (code == Key.G && CanStoreFruit())
         {

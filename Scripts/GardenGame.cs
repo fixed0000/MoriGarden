@@ -143,7 +143,7 @@ public partial class GardenGame : Node3D
     private bool throwingPose, loweringMori;
     private Vector3 setDownFrom, setDownTo;
     private const float SetDownDuration = .46f;
-    private AudioStreamPlayer music = null!;
+    private WorldMusicController music = null!;
     private AudioStreamPlayer machineChime = null!;
     private Button renameButton = null!;
     private readonly Vector3 kitchen = new(-5,0,4), bed = new(5,0,4);
@@ -210,14 +210,8 @@ public partial class GardenGame : Node3D
     public override void _Ready()
     {
         GetWindow().Title = "Mori: Garden Adventure";
-        var loop = AudioStreamWav.LoadFromFile(ProjectSettings.GlobalizePath("res://Audio/garden-loop.wav"));
-        if (loop != null)
-        {
-            loop.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
-            loop.LoopEnd = loop.GetLength() > 0 ? Mathf.RoundToInt((float)loop.GetLength()*loop.MixRate) : 0;
-            music = new AudioStreamPlayer { Stream=loop, VolumeDb=-18, Autoplay=true };
-            AddChild(music);
-        }
+        music = new WorldMusicController { Name="WorldMusic" };
+        AddChild(music);
         meadowReview=OS.GetCmdlineUserArgs().Contains("--meadow-review") || OS.GetCmdlineUserArgs().Contains("--water-review");
         string? wildlifeMode=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a is "--wildlife-check" or "--wildlife-review" or "--wildlife-inspect");
         string? personalityMode=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a is "--personality-check" or "--personality-review" or "--personality-inspect");
@@ -307,6 +301,7 @@ public partial class GardenGame : Node3D
 
     public override void _Process(double delta)
     {
+        music.Request(WorldMusicController.Context(travel.AreaId(zone),stadium?.Race!=null,stadium?.Fight!=null,stadium?.ResultsReady==true));
         SampleGardenPerformance();
         UpdateFpsCounter(delta);
         UpdateNeedsDebug((float)delta);
