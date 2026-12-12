@@ -85,7 +85,7 @@ internal sealed class ChaoInterests
         {
             case Stage.Approach:
             case Stage.Idea:
-                if (!Available(actor,chao) || elapsed>(chao.Run<50 ? 54 : 24)) { LastFailureReason="Target unavailable or approach timed out";Finish(art); return false; }
+                if (!Available(actor,chao) || elapsed>(ChaoWalkingPace.Crawls(chao.Run) ? 54 : 24)) { LastFailureReason="Target unavailable or approach timed out";Finish(art); return false; }
                 Vector3 target=toy?.Position ?? (tree ? fruit!.Position : fruit!.FruitPosition);
                 Vector3 offset=target-actor.Position;
                 offset.Y=0;
@@ -97,7 +97,7 @@ internal sealed class ChaoInterests
                         bool wet=motion.IsSwimmingAt(actor.Position);
                         bool moving=motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,offset),chao,false,wet,dt,true,out _);
                         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
-                        ImportedChao.MovePose(art,gait,moving,wet,chao.Swim>=100,motion.Sprinting,motion.Airborne,motion.Flying);
+                        ImportedChao.MovePose(art,gait,moving,wet,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.Flying);
                         return true;
                     }
                     Face(actor,offset);

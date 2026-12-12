@@ -30,7 +30,7 @@ public partial class ChaoAnimationReview
     private float GaitSlip(PetState pet,string color,float speed,bool sprint,Func<float,float>? oldPhase)
     {
         var model=GaitModel(pet,color);
-        bool crawler=pet.Run<50;
+        bool crawler=ChaoWalkingPace.Crawls(pet.Run);
         var limbs=(crawler ? new[]{"PaddleL","PaddleR","FootL","FootR"} : new[]{"FootL","FootR"})
             .Select(n=>(Node3D)model.FindChild(n,true,false)).Where(n=>n!=null).ToArray();
         var vertices=limbs.ToDictionary(l=>l,l=>

@@ -11,6 +11,14 @@ public sealed record CompanionWalkDiagnostic(bool Active,string? LeaderId,string
 internal sealed class ChaoCompanionWalkPolicy
 {
     internal const float MinimumDuration=15,MaximumDuration=35,MaximumLag=7;
+    // Expedition companions approach their own targets at walking pace.
+    internal static float ExpeditionTravelSeconds(PetState first,float firstDistance,PetState second,float secondDistance)
+    {
+        float firstPace=ChaoWalkingPace.Evaluate(first.Run,first.RunAbility,false);
+        float secondPace=ChaoWalkingPace.Evaluate(second.Run,second.RunAbility,false);
+        return Math.Min(55,Math.Max(firstDistance/firstPace,secondDistance/secondPace));
+    }
+
     private readonly Dictionary<string,double> pairs=new(StringComparer.Ordinal),actors=new(StringComparer.Ordinal);
     internal double Now {get;private set;}
     internal void Clock(double seconds)

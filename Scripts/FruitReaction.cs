@@ -104,7 +104,7 @@ internal sealed class FruitReaction
                 bool moving=motion.Step(actor,route,chao,true,water,dt,true,out _);
                 water=motion.IsSwimmingAt(actor.Position);
                 gait+=dt*(water ? 7 : 15);
-                ImportedChao.MovePose(art,gait,moving,water,chao.Swim>=100,motion.Sprinting,motion.Airborne,motion.Flying);
+                ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.Flying);
             }
         }
         else if (stage==Stage.Beg)

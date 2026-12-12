@@ -141,7 +141,7 @@ internal sealed partial class ExpeditionCompanion
     private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav)
     {
         var p=Pet.State;var profile=p.Personality ?? new ChaoPersonality();var route=trip.Route;
-        float energy=p.Energy/100f,skill=p.Intelligence/990f,initiative=p.Initiative/990f;
+        float energy=p.Energy/100f,skill=p.IntelligenceAbility/990f,initiative=p.Initiative/990f;
         float experience=p.History.ObjectBias(route.Source,nav.Area);
         var mood=p.Mood.Snapshot;
         float alarm=mood.DominantEmotion==ChaoEmotion.Afraid ? mood.EmotionIntensity*.12f : 0;
@@ -166,7 +166,7 @@ internal sealed partial class ExpeditionCompanion
         if(route.Detour<179)Option(WaterChoice.Detour,.55f+active*.4f,Mathf.Min(2,route.Detour/(run*26)),1,.03f);
         if(route.Depth<.18f && route.Swimmable)
             Option(WaterChoice.Wade,.68f+active+experience*.18f,route.Width/(run*8),.98f,.08f);
-        if(route.Swimmable && p.SwimAbility>=40)
+        if(route.Swimmable && ChaoTraversalProfile.CanSwim(p))
         {
             float reach=(.75f+waterSpeed*(4+energy*9))*guess;
             float success=reach/Mathf.Max(.5f,route.Width)-Mathf.Max(0,route.Far.Y-nav.Water.LevelAt(new(route.Far.X,route.Far.Z))-.2f)*(.48f-p.PowerAbility*.0003f);
@@ -276,7 +276,7 @@ internal sealed partial class ExpeditionCompanion
         bool afloat=depth>.004f && (returning || trip.Choice!=WaterChoice.Wade) && Body.Position.Y<surface+.08f;
         bool moving=motion.Step(Body,delta,p,false,afloat,dt,false,out _,expeditionSurface:surface);
         phase+=motion.GroundSpeed*dt*9;
-        ImportedChao.MovePose(Art,phase,moving,swim,p.Swim>=100,false,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.Flying);
         if(trip.Time>.8f)Orb?.SetIdea(null,false);
         if(!motion.Airborne && !water.Contains(Body.Position) && water.Depth(new(Body.Position.X,Body.Position.Z))<=.004f && delta.Length()<.64f)
         {

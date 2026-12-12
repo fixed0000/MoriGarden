@@ -181,7 +181,7 @@ internal sealed class ChaoBallGame
         var before=hitter.Actor.Position;
         if(!Walk(hitter,goal,dt)){LastFailure=walkers.GetValueOrDefault(hitter.Actor)?.Route.LastFailure ?? "No walker";RouteFailures++;Finish(false);return;}
         stalled=hitter.Actor.Position.DistanceTo(before)<.0001f ? stalled+dt : 0;
-        if(stalled>7 || time>(hitter.Pet.Run<50 ? 54 : 28)){LastFailure=$"Approach stalled {stalled:0.0}s phase {time:0.0}s gap {gap:0.000} goal {goal} actor {hitter.Actor.Position}";RouteFailures++;Finish(false);}
+        if(stalled>7 || time>(ChaoWalkingPace.Crawls(hitter.Pet.Run) ? 54 : 28)){LastFailure=$"Approach stalled {stalled:0.0}s phase {time:0.0}s gap {gap:0.000} goal {goal} actor {hitter.Actor.Position}";RouteFailures++;Finish(false);}
     }
     private Vector3 KickDirection(ChaoIntroductions.Candidate hitter)
     {

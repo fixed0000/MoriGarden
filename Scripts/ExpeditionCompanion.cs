@@ -68,7 +68,7 @@ internal sealed partial class ExpeditionCompanion
         path=Array.Empty<Vector3>(); waypoint=0;
     }
     internal void UpdateGoal(Vector3 goal) { if(Goal.DistanceTo(goal)>(TargetTolerance<.3f ? .05f : .65f)) {Goal=goal; repath=0; path=Array.Empty<Vector3>(); waypoint=0;} }
-    internal void HoldSocial() => Remaining=Mathf.Max(Remaining,8);
+    internal void HoldSocial(float seconds=8) => Remaining=Mathf.Max(Remaining,seconds);
     // Picked up: whatever it was doing (a walk, a thought, a water crossing, resting) simply stops; no
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
     internal void BeginHeld()
