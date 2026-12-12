@@ -56,7 +56,7 @@ internal static class ChaoPerchChoice
     // suit the Chao (fliers like high takeoffs, weak climbers low pillars).
     internal static PerchPlan? Pick(PetState s,Vector3 at,Func<float> random,Node actor,Func<string,bool>? avoid=null,Func<PerchPlan,float>? routeCost=null)
     {
-        float reach=ChaoMotion.ClimbReach(s), fly=ChaoTraversalProfile.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
+        float reach=ChaoTraversalProfile.ClimbReach(s), fly=ChaoTraversalProfile.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
         // Crawling babies head for perches nearer by.
         float range=ChaoWalkingPace.Crawls(s.Run) ? 22 : Range;
         var options=new List<(PerchPlan Plan,float Weight)>();
@@ -65,7 +65,9 @@ internal static class ChaoPerchChoice
         for (int i=0;i<GardenLandscape.SouthPillars.Length;i++)
         {
             var top=GardenLandscape.SouthPillars[i];
-            if (!Suitable(i) || top.Y>reach || !Free(Key(PerchKind.Pillar,i))) continue;
+            // South pillar cylinders are built from the lawn plane. The approach
+            // query then checks the floor at the particular side of the cylinder.
+            if (!Suitable(i) || !ChaoTraversalProfile.CanReachClimbTop(s,0,top.Y) || !Free(Key(PerchKind.Pillar,i))) continue;
             float high=(top.Y-1.7f)/1.8f;
             float w=Near(top)*Mathf.Max(.2f,1+fly*1.2f*high-(1-power)*.7f*high);
             if (w>0) options.Add((new(PerchKind.Pillar,i,$"pillar {i} ({top.Y:0.0} m)"),w));
@@ -107,7 +109,7 @@ internal sealed class ChaoPillarVisit
     private Stage stage;
     private int pillar=-1;
     private Vector3 top, face, heading, stepFrom;
-    private float elapsed, gait, look, clock, rest=8+GD.Randf()*12;
+    private float elapsed, gait, look, clock, footingY, rest=8+GD.Randf()*12;
     private bool fly, routeActive, turningBack, hasHop;
     private Vector3 hop;
     private readonly List<Vector3> legs=new(3);
@@ -177,7 +179,7 @@ internal sealed class ChaoPillarVisit
         if (!force && !freshChoice && decideIn>0) return null;
         decideIn=5+random()*3; Decisions++;
         if (!force && random()>=ChaoPerchChoice.Chance(pet)) return null;
-        if (ChaoPerchChoice.Pick(pet,actor.Position,random,actor,Avoid,plan=>ApproachWeight(actor,plan)) is not PerchPlan plan) return null;
+        if (ChaoPerchChoice.Pick(pet,actor.Position,random,actor,Avoid,plan=>ApproachWeight(actor,plan,pet)) is not PerchPlan plan) return null;
         Chosen++;
         Begin(actor,pet,motion,plan,random);
         return plan;
@@ -193,7 +195,7 @@ internal sealed class ChaoPillarVisit
             RouteRequested=true; requestUntil=clock+10; LastEnd=""; return;
         }
         pillar=plan.Pillar; top=GardenLandscape.SouthPillars[pillar];
-        face=ApproachSide(actor,top);
+        face=ApproachSide(actor,top,pet);
         if(face.IsZeroApprox()){unreachable[ChaoPerchChoice.Key(plan.Kind,plan.Pillar)]=clock+60;End("no safe approach",15);return;}
         stage=Stage.Approach; elapsed=0; turningBack=false; hasHop=false; hopFails=0;
         PlanApproach(actor.Position,new Vector3(top.X,0,top.Z)+face*(ChaoPerchChoice.PillarRadius+.42f));
@@ -246,7 +248,7 @@ internal sealed class ChaoPillarVisit
 
     // The pillar side facing the Chao whose foot is open ground (no pond, no other pillar, slab or
     // tree in the way); turns around the pillar until one is found.
-    private static Vector3 ApproachSide(CharacterBody3D actor,Vector3 top)
+    private static Vector3 ApproachSide(CharacterBody3D actor,Vector3 top,PetState pet)
     {
         var toward=actor.Position-new Vector3(top.X,0,top.Z); toward.Y=0;
         toward=toward.LengthSquared()<.01f ? Vector3.Forward : toward.Normalized();
@@ -256,7 +258,10 @@ internal sealed class ChaoPillarVisit
             var side=toward.Rotated(Vector3.Up,turn);
             var foot=new Vector3(top.X,0,top.Z)+side*(ChaoPerchChoice.PillarRadius+.45f);
             var probe=ChaoGroundNavigation.CheckPoint(actor,foot,NavigationContext.Garden,0,.25f);
-            if(!probe.Ok || TerraceDistance(foot)<TerraceClearance || !FaceClear(actor,top,side)) continue;
+            if(!probe.Ok || TerraceDistance(foot)<TerraceClearance ||
+                !ChaoTraversalProfile.CanReachClimbTop(pet,probe.Floor.Y,top.Y) || !FaceClear(actor,top,side)) continue;
+            var stand=new Vector3(top.X,top.Y+ChaoMotion.StandOffset(actor),top.Z)+side*.18f;
+            if(!ChaoMotion.HasClimbTop(actor,stand))continue;
             float length=ApproachLength(actor,foot);
             if(length<cost){cost=length;best=side;}
             if(float.IsFinite(cost) && cost<actor.Position.DistanceTo(foot)+.1f) break;
@@ -280,12 +285,12 @@ internal sealed class ChaoPillarVisit
         foreach(var end in TerraceEnds) length=Mathf.Min(length,Segment(from,end)+Segment(end,foot));
         return length;
     }
-    private static float ApproachWeight(CharacterBody3D actor,PerchPlan plan)
+    private static float ApproachWeight(CharacterBody3D actor,PerchPlan plan,PetState pet)
     {
         Vector3 foot;
         if(plan.Kind==PerchKind.Pillar)
         {
-            var top=GardenLandscape.SouthPillars[plan.Pillar];var side=ApproachSide(actor,top);
+            var top=GardenLandscape.SouthPillars[plan.Pillar];var side=ApproachSide(actor,top,pet);
             if(side.IsZeroApprox()) return 0;
             foot=new Vector3(top.X,0,top.Z)+side*(ChaoPerchChoice.PillarRadius+.45f);
         }
@@ -396,14 +401,16 @@ internal sealed class ChaoPillarVisit
                 if (k>=1 && new Vector2(actor.Position.X-contact.X,actor.Position.Z-contact.Z).Length()<.02f && Mathf.Abs(Mathf.AngleDifference(actor.Rotation.Y,yaw))<.05f)
                 {
                     var stand=axis+face*.18f; stand.Y=top.Y+ChaoMotion.StandOffset(actor);
-                    motion.BeginWallClimb(actor,face,top.Y,stand,pet);
+                    if(!motion.BeginWallClimb(actor,face,top.Y,stand,pet))
+                    {End(motion.WallFailure,25);return true;}
+                    footingY=actor.Position.Y-ChaoMotion.StandOffset(actor);
                     stage=Stage.Climb; elapsed=0;
                 }
                 return true;
             }
             case Stage.Climb:
                 motion.Step(actor,Vector3.Zero,pet,false,false,dt,false,out _);
-                ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
+                ImportedChao.MovePose(art,gait,false,false,false,false,motion.Airborne,false);
                 motion.PoseClimb(art);
                 if (!motion.WallClimbing)
                 {
@@ -439,7 +446,7 @@ internal sealed class ChaoPillarVisit
                     if (!turningBack) { stage=Stage.Edge; return true; }
                     // Facing the pillar at the rim: back over the edge and down the same side.
                     var hang=axis+face*(ChaoPerchChoice.PillarRadius+ChaoMotion.BodyRadius(actor)+.03f);
-                    motion.BeginWallDescent(actor,face,top.Y,hang,0,pet);
+                    motion.BeginWallDescent(actor,face,top.Y,hang,footingY,pet);
                     stage=Stage.Descend;
                 }
                 return true;
@@ -483,12 +490,12 @@ internal sealed class ChaoPillarVisit
                 return true;
             case Stage.Descend:
                 motion.Step(actor,Vector3.Zero,pet,false,false,dt,false,out _);
-                ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
+                ImportedChao.MovePose(art,gait,false,false,false,false,motion.Airborne,false);
                 motion.PoseClimb(art);
                 if (!motion.WallClimbing)
                 {
-                    ImportedChao.StandForAction(art);
                     if(motion.WallFailure.Length>0){End(motion.WallFailure,25);return true;}
+                    ImportedChao.StandForAction(art);
                     ClimbedDown=true;
                     End("climbed back down",45+GD.Randf()*45);
                 }

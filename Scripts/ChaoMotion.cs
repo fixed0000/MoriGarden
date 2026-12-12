@@ -46,23 +46,13 @@ internal sealed class ChaoMotion
     private enum WallMode { None, Up, Mount, Dismount, Down }
     private WallMode wall;
     private Vector3 wallNormal, wallFrom, wallTo;
-    private float wallTopY, wallGroundY, wallSpeed, wallTime, wallMountSeconds;
+    private float wallTopY, wallGroundY, wallSpeed, wallTime, wallMountSeconds, wallContactLost;
     public bool WallClimbing => wall!=WallMode.None;
     // Climbed distance (drives the hand-over-hand cycle) and pull-up progress (-1 outside it).
     internal float WallPhase { get; private set; }
     internal float MountProgress => wall is WallMode.Mount or WallMode.Dismount ? Mathf.Clamp(wallTime/wallMountSeconds,0,1) : -1;
     internal bool WallDescending => wall is WallMode.Dismount or WallMode.Down;
     internal Vector3 WallNormal => wallNormal;
-    // Shared MoriGarden speed profile; Power improves climbing in the original games.
-    internal static float ClimbSpeed(PetState pet) => ChaoTraversalProfile.ClimbSpeed(pet);
-    // Anything up to about a Chao's own height and a half (a railing, a low stone) is hopped onto;
-    // taller faces are climbed.
-    internal const float ClimbAbove=.6f;
-    // How long a Chao can keep its grip, and so the highest face it will try: stronger and more
-    // enduring Chao manage taller pillars and the higher rock steps.
-    internal static float GripSeconds(PetState pet) => 10+pet.PowerAbility*.04f+pet.StaminaAbility*.01f;
-    internal static float ClimbReach(PetState pet) => ClimbSpeed(pet)*GripSeconds(pet);
-    // MoriGarden normalization, shared with the race traversal profile.
     // Height of the body origin above the floor it stands on (the collider's lowest point on the floor).
     internal static float StandOffset(CharacterBody3D body)
     {
@@ -73,18 +63,25 @@ internal sealed class ChaoMotion
     internal static float BodyRadius(CharacterBody3D body) =>
         body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault()?.Shape switch { CapsuleShape3D c=>c.Radius, SphereShape3D s=>s.Radius, _=>.15f };
     // Where the body origin hangs when its paws reach the top edge (shoulders about .2 above it).
-    private float HangY(CharacterBody3D body) => wallTopY+StandOffset(body)-.27f;
+    private float HangY(CharacterBody3D body) => wallTopY+StandOffset(body)-ChaoTraversalProfile.ClimbHangBelowTop;
 
     // `outward` points out of the face toward the Chao; `stand` is the body position on the top.
-    public void BeginWallClimb(CharacterBody3D body,Vector3 outward,float topY,Vector3 stand,PetState pet)
+    public bool BeginWallClimb(CharacterBody3D body,Vector3 outward,float topY,Vector3 stand,PetState pet)
     {
+        float baseY=body.Position.Y-StandOffset(body);
+        if(!ChaoTraversalProfile.CanReachClimbTop(pet,baseY,topY) || !HasClimbTop(body,stand))
+        {
+            WallFailure="climb exceeds reach or top is blocked";
+            return false;
+        }
         outward.Y=0; wallNormal=outward.LengthSquared()>.0001f ? outward.Normalized() : Vector3.Back;
-        wallTopY=topY; wallTo=stand; wallGroundY=body.Position.Y; wallSpeed=ClimbSpeed(pet);
+        wallTopY=topY; wallTo=stand; wallGroundY=body.Position.Y; wallSpeed=ChaoTraversalProfile.ClimbSpeed(pet);
         wallMountSeconds=ChaoTraversalProfile.MountSeconds(pet);
         wall=body.Position.Y>=HangY(body)-.01f ? WallMode.Mount : WallMode.Up;
-        wallFrom=body.Position; wallTime=0; WallPhase=0; wallStall=0; WallFailure="";
+        wallFrom=body.Position; wallTime=0; WallPhase=0; wallStall=wallContactLost=0; WallFailure="";
         airborne=flying=climbing=false; speed=vertical=0; GroundSpeed=0; BlockedTime=0;
         body.Rotation=new(0,Mathf.Atan2(-wallNormal.X,-wallNormal.Z),0);
+        return true;
     }
 
     // Climbing down: from standing on the top, back over the edge to `hang` (against the face)
@@ -92,15 +89,75 @@ internal sealed class ChaoMotion
     public void BeginWallDescent(CharacterBody3D body,Vector3 outward,float topY,Vector3 hang,float groundY,PetState pet)
     {
         outward.Y=0; wallNormal=outward.LengthSquared()>.0001f ? outward.Normalized() : Vector3.Back;
-        wallTopY=topY; wallGroundY=groundY+StandOffset(body); wallSpeed=ClimbSpeed(pet)*1.3f;
+        wallTopY=topY; wallGroundY=groundY+StandOffset(body); wallSpeed=ChaoTraversalProfile.DescentSpeed(pet);
         wallMountSeconds=ChaoTraversalProfile.MountSeconds(pet);
         wallFrom=body.Position; wallTo=new(hang.X,HangY(body),hang.Z);
-        wall=WallMode.Dismount; wallTime=0; WallPhase=0; wallStall=0; WallFailure="";
+        wall=WallMode.Dismount; wallTime=0; WallPhase=0; wallStall=wallContactLost=0; WallFailure="";
         airborne=flying=climbing=false; speed=vertical=0; GroundSpeed=0;
         body.Rotation=new(0,Mathf.Atan2(-wallNormal.X,-wallNormal.Z),0);
     }
 
-    public void StopWallClimb() => wall=WallMode.None;
+    internal static bool HasClimbTop(CharacterBody3D body,Vector3 stand)
+    {
+        var pose=body.GlobalTransform;
+        pose.Origin=body.GetParent() is Node3D parent ? parent.ToGlobal(stand) : stand;
+        pose.Origin+=Vector3.Up*.06f;
+        using var hit=new KinematicCollision3D();
+        return !body.TestMove(pose,Vector3.Zero,hit,.001f,true) &&
+            body.TestMove(pose,Vector3.Down*.12f,hit) &&
+            hit.GetNormal().Y>=ChaoTraversalProfile.ClimbTopMinUpNormal;
+    }
+
+    private bool FollowWall(CharacterBody3D body,float dt,ref Vector3 target)
+    {
+        var space=body.GetWorld3D().DirectSpaceState;
+        bool Holds(Vector3 normal,GodotObject? collider) =>
+            Math.Abs(normal.Y)<ChaoTraversalProfile.ClimbFaceMaxVerticalNormal &&
+            normal.Dot(wallNormal)>.25f && collider?.HasMeta("unclimbable")!=true;
+
+        var from=body.GlobalPosition+Vector3.Up*.2f;
+        var probe=PhysicsRayQueryParameters3D.Create(from,from-wallNormal*.8f,1);
+        var hit=space.IntersectRay(probe);
+        bool usable=hit.Count>0 && Holds((Vector3)hit["normal"],hit["collider"].AsGodotObject());
+        if(!usable)
+        {
+            // The radius can touch a rounded edge off the centre line. Sweep the
+            // actual body slightly above its feet so the floor cannot mask the grip.
+            var pose=body.GlobalTransform;
+            pose.Origin+=Vector3.Up*.05f;
+            using var contactHit=new KinematicCollision3D();
+            if(body.TestMove(pose,-wallNormal*.22f,contactHit) &&
+                Holds(contactHit.GetNormal(),contactHit.GetCollider()))
+            {
+                wallContactLost=0;
+                return true;
+            }
+
+            wallContactLost+=dt;
+            wallStall+=dt;
+            if(wallContactLost>.25f || wallStall>1.5f) AbortWall(body,"lost contact with climbing surface");
+            return false;
+        }
+
+        wallContactLost=0;
+        var contact=(Vector3)hit["position"]+wallNormal*(BodyRadius(body)+.025f);
+        var correction=contact-body.GlobalPosition;
+        correction.Y=0;
+        target+=correction.LimitLength(wallSpeed*dt);
+        return true;
+    }
+
+    private void AbortWall(CharacterBody3D body,string reason)
+    {
+        WallFailure=RouteFailure=reason;
+        StopCliffRoute();
+        airborne=true;
+        flying=climbing=airborneJump=rebounded=landingTumble=false;
+        peak=body.Position.Y;
+        vertical=0;
+        airDirection=Vector3.Zero;
+        lockedHeading=0;
+    }
 
     internal string WallFailure { get; private set; }="";
     private float wallStall;
@@ -117,7 +174,7 @@ internal sealed class ChaoMotion
     private void StepWall(CharacterBody3D body,float dt)
     {
         var p=body.Position;
-        void Move(Vector3 target)
+        bool Move(Vector3 target)
         {
             bool reached=MoveClimbingBody(body,target);
             if(!reached && wall==WallMode.Up)
@@ -129,7 +186,8 @@ internal sealed class ChaoMotion
             }
             if(reached) wallStall=0;
             else wallStall+=dt;
-            if(wallStall>1.5f) { WallFailure="climbing surface obstructed"; RouteFailure=WallFailure; wall=WallMode.None; StopCliffRoute(); }
+            if(wallStall>1.5f) AbortWall(body,"climbing surface obstructed");
+            return reached;
         }
         switch (wall)
         {
@@ -138,14 +196,7 @@ internal sealed class ChaoMotion
                 float hang=HangY(body);
                 float y=Mathf.MoveToward(p.Y,hang,wallSpeed*dt);
                 var target=new Vector3(p.X,y,p.Z);
-                var from=body.GlobalPosition+Vector3.Up*.2f;
-                var hit=body.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from,from-wallNormal*.8f,1,new(){body.GetRid()}));
-                if(hit.Count>0 && Mathf.Abs(((Vector3)hit["normal"]).Y)<.7f)
-                {
-                    var contact=(Vector3)hit["position"]+wallNormal*(BodyRadius(body)+.025f);
-                    var correction=new Vector3(contact.X-body.GlobalPosition.X,0,contact.Z-body.GlobalPosition.Z);
-                    target+=correction.LimitLength(wallSpeed*dt);
-                }
+                if(!FollowWall(body,dt,ref target)) break;
                 Move(target); WallPhase+=Mathf.Abs(body.Position.Y-p.Y);
                 if (wall!=WallMode.None && body.Position.Y>=hang-.004f) { wall=WallMode.Mount; wallFrom=body.Position; wallTime=0; }
                 break;
@@ -153,30 +204,48 @@ internal sealed class ChaoMotion
             case WallMode.Mount:
             {
                 // Pull up first (the body rises beside the face, clear of the edge), then over it.
-                wallTime+=dt; float k=Mathf.Clamp(wallTime/wallMountSeconds,0,1);
+                if(!HasClimbTop(body,wallTo))
+                {
+                    AbortWall(body,"climb top lost support");
+                    break;
+                }
+                float nextTime=wallTime+dt, k=Mathf.Clamp(nextTime/wallMountSeconds,0,1);
                 float rise=Mathf.SmoothStep(0,1,Mathf.Clamp(k/.55f,0,1)), over=Mathf.SmoothStep(0,1,Mathf.Clamp((k-.45f)/.55f,0,1));
                 float top=wallTo.Y+.02f;
-                Move(new(Mathf.Lerp(wallFrom.X,wallTo.X,over),Mathf.Lerp(wallFrom.Y,top,rise)-(top-wallTo.Y)*over,Mathf.Lerp(wallFrom.Z,wallTo.Z,over)));
-                WallPhase+=dt*.6f;
-                if (k>=1 && body.Position.DistanceTo(wallTo)<.004f) wall=WallMode.None;
+                var target=new Vector3(Mathf.Lerp(wallFrom.X,wallTo.X,over),
+                    Mathf.Lerp(wallFrom.Y,top,rise)-(top-wallTo.Y)*over,
+                    Mathf.Lerp(wallFrom.Z,wallTo.Z,over));
+                if(Move(target)) wallTime=nextTime;
+                WallPhase+=body.Position.DistanceTo(p);
+                if (wall!=WallMode.None && k>=1 && body.Position.DistanceTo(wallTo)<.004f) wall=WallMode.None;
                 break;
             }
             case WallMode.Dismount:
             {
                 // Back over the edge first, then down beside the face.
-                wallTime+=dt; float k=Mathf.Clamp(wallTime/wallMountSeconds,0,1);
+                float nextTime=wallTime+dt, k=Mathf.Clamp(nextTime/wallMountSeconds,0,1);
                 float back=Mathf.SmoothStep(0,1,Mathf.Clamp(k/.55f,0,1)), lower=Mathf.SmoothStep(0,1,Mathf.Clamp((k-.45f)/.55f,0,1));
                 float lift=wallFrom.Y+.02f;
-                Move(new(Mathf.Lerp(wallFrom.X,wallTo.X,back),Mathf.Lerp(wallFrom.Y,lift,back)+(wallTo.Y-lift)*lower,Mathf.Lerp(wallFrom.Z,wallTo.Z,back)));
-                WallPhase+=dt*.6f;
+                var target=new Vector3(Mathf.Lerp(wallFrom.X,wallTo.X,back),
+                    Mathf.Lerp(wallFrom.Y,lift,back)+(wallTo.Y-lift)*lower,
+                    Mathf.Lerp(wallFrom.Z,wallTo.Z,back));
+                if(Move(target)) wallTime=nextTime;
+                WallPhase+=body.Position.DistanceTo(p);
                 if (wall!=WallMode.None && k>=1 && body.Position.DistanceTo(wallTo)<.004f) wall=WallMode.Down;
                 break;
             }
             case WallMode.Down:
             {
                 float y=Mathf.MoveToward(p.Y,wallGroundY,wallSpeed*dt);
-                Move(new(p.X,y,p.Z)); WallPhase+=Mathf.Abs(body.Position.Y-p.Y);
-                if (body.Position.Y<=wallGroundY+.004f) wall=WallMode.None;
+                var target=new Vector3(p.X,y,p.Z);
+                if(!FollowWall(body,dt,ref target)) break;
+                Move(target); WallPhase+=Mathf.Abs(body.Position.Y-p.Y);
+                if (wall!=WallMode.None && body.Position.Y<=wallGroundY+.004f)
+                {
+                    if(body.MoveAndCollide(Vector3.Down*.07f,testOnly:true) is {} floor && floor.GetNormal().Y>.52f)
+                        wall=WallMode.None;
+                    else AbortWall(body,"climb foot lost support");
+                }
                 break;
             }
         }
@@ -635,7 +704,7 @@ internal sealed class ChaoMotion
         // The first rock stands in the pond: every Chao leaps to it from the shore (stronger ones
         // higher). Low steps on the route (the balcony railing) are hopped onto the same way; taller
         // faces are climbed (see the stone contact below), not jumped.
-        bool leapToFirstRock=cliffLeg==1 && !water || cliffLeg>1 && !water && climbGoalY-body.Position.Y<=ClimbAbove+.05f;
+        bool leapToFirstRock=cliffLeg==1 && !water || cliffLeg>1 && !water && climbGoalY-body.Position.Y<=ChaoTraversalProfile.HopLedgeHeight+.05f;
         if (!airborne && supported && !rampApproach && (jumpFromWater || leapToFirstRock) &&
             climbGoalY-body.Position.Y>.40f && distance>.18f && distance<(jumpFromWater ? 2.85f : cliffLeg==1 ? 3.9f : 1.2f))
         {
@@ -675,15 +744,14 @@ internal sealed class ChaoMotion
                 float stepTop=0;
                 if (ledges && !rampApproach && cliffLeg>0 && climbGoalY-body.Position.Y>.35f && hit.GetCollider() is GodotObject face &&
                     face.HasMeta("stone") && !face.HasMeta("unclimbable") && LedgeTop(body,forward,2.4f,out stepTop) &&
-                    stepTop-(body.Position.Y-StandOffset(body))>ClimbAbove && stepTop-(body.Position.Y-StandOffset(body))<=Mathf.Max(.9f,ClimbReach(pet)))
+                    stepTop-(body.Position.Y-StandOffset(body))>ChaoTraversalProfile.HopLedgeHeight)
                 {
                     // A rock step on the route: grip the face and climb it (SA2-style), then pull up.
                     var outward=hit.GetNormal(); outward.Y=0;
                     if (outward.LengthSquared()<.01f) outward=-forward;
                     outward=outward.Normalized();
                     var stand=body.Position-outward*.5f; stand.Y=stepTop+StandOffset(body);
-                    BeginWallClimb(body,outward,stepTop,stand,pet);
-                    return;
+                    if(BeginWallClimb(body,outward,stepTop,stand,pet)) return;
                 }
                 var hop=ChaoTraversalProfile.ContactHop(jumpSpeed,speed);
                 if (ledges && !rampApproach && hit.GetCollider() is GodotObject stone && stone.HasMeta("stone") && !stone.HasMeta("unclimbable") &&
@@ -836,7 +904,7 @@ internal sealed class ChaoMotion
         top=0;
         Vector3 probe=body.Position+direction*.55f;
         var hit=body.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(probe+Vector3.Up*height,probe+Vector3.Up*.1f,1));
-        if (hit.Count==0 || ((Vector3)hit["normal"]).Y<.8f || hit["collider"].AsGodotObject() is not GodotObject surface || surface.HasMeta("unclimbable")) return false;
+        if (hit.Count==0 || ((Vector3)hit["normal"]).Y<ChaoTraversalProfile.ClimbTopMinUpNormal || hit["collider"].AsGodotObject() is not GodotObject surface || surface.HasMeta("unclimbable")) return false;
         top=((Vector3)hit["position"]).Y;
         return true;
     }

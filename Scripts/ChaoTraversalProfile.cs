@@ -64,6 +64,21 @@ internal static class ChaoTraversalProfile
     }
 
     internal const float ClimbPhasePerMetre=14;
+    internal const float HopLedgeHeight=.6f;
+    internal const float ClimbHangBelowTop=.27f;
+    internal const float ClimbFaceMaxVerticalNormal=.7f;
+    internal const float ClimbTopMinUpNormal=.8f;
+
+    internal static float DescentSpeed(PetState pet) => ClimbSpeed(pet)*1.3f;
+
+    // The grip budget filters candidate faces. Supported climbs do not time out on this clock.
+    internal static float GripSeconds(PetState pet) => 10+pet.PowerAbility*.04f+pet.StaminaAbility*.01f;
+    internal static float ClimbReach(PetState pet) => ClimbSpeed(pet)*GripSeconds(pet);
+    internal static bool CanReachClimbTop(PetState pet,float baseY,float topY) =>
+        topY>baseY && topY-baseY<=ClimbReach(pet);
+
+    internal static float ClimbSeconds(PetState pet,float rise) =>
+        Math.Max(0,rise-ClimbHangBelowTop)/ClimbSpeed(pet)+MountSeconds(pet);
     internal static float ClimbSpeed(PetState pet) => .19f+pet.PowerAbility*.0023f;
     internal static float MountSeconds(PetState pet) => Math.Clamp(1.05f-.45f*Math.Clamp(pet.PowerAbility/600f,0,1),.6f,1.05f);
     // Separate action and course gates on the project's legacy Ability scale.

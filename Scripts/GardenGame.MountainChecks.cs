@@ -305,7 +305,7 @@ public partial class GardenGame
                 var weak=Profile(0,0,0);var athlete=Profile(450,450,60);var lazy=Profile(0,0,-80);
                 var rng=new Random(7);float R01()=>(float)rng.NextDouble();
                 var at=new Vector3(6,0,18);
-                double MeanHeight(PetState s,out int tooHigh,out int rockPicks){double sum=0;int n=0;tooHigh=0;rockPicks=0;for(int i=0;i<3000;i++){var p=ChaoPerchChoice.Pick(s,at,R01,friend);if(p is not {} plan)continue;if(plan.Kind!=PerchKind.Pillar){rockPicks++;continue;}float h=GardenLandscape.SouthPillars[plan.Pillar].Y;sum+=h;n++;if(h>ChaoMotion.ClimbReach(s))tooHigh++;}return n==0 ? 0 : sum/n;}
+                double MeanHeight(PetState s,out int tooHigh,out int rockPicks){double sum=0;int n=0;tooHigh=0;rockPicks=0;for(int i=0;i<3000;i++){var p=ChaoPerchChoice.Pick(s,at,R01,friend);if(p is not {} plan)continue;if(plan.Kind!=PerchKind.Pillar){rockPicks++;continue;}float h=GardenLandscape.SouthPillars[plan.Pillar].Y;sum+=h;n++;if(h>ChaoTraversalProfile.ClimbReach(s))tooHigh++;}return n==0 ? 0 : sum/n;}
                 double weakH=MeanHeight(weak,out int weakTooHigh,out _),athleteH=MeanHeight(athlete,out _,out _);
                 float cw=ChaoPerchChoice.Chance(weak),ca=ChaoPerchChoice.Chance(athlete),cl=ChaoPerchChoice.Chance(lazy);
                 Check(weakTooHigh==0,"a weak climber never picks a pillar above its reach");
