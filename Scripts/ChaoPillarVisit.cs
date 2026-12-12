@@ -58,7 +58,7 @@ internal static class ChaoPerchChoice
     {
         float reach=ChaoMotion.ClimbReach(s), fly=ChaoMotion.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
         // Crawling babies head for perches nearer by.
-        float range=s.Run<50 ? 22 : Range;
+        float range=ChaoWalkingPace.Crawls(s.Run) ? 22 : Range;
         var options=new List<(PerchPlan Plan,float Weight)>();
         float Near(Vector3 p) { var d=p-at; d.Y=0; return d.Length()>range ? 0 : 1/(1+d.Length()/9); }
         bool Free(string key) => !Claimed(key,actor) && avoid?.Invoke(key)!=true;
@@ -382,7 +382,7 @@ internal sealed class ChaoPillarVisit
                     wander.ClearRoute(); motion.ClearBlocked(); hasHop=false;
                     if (++hopFails>4) return GiveUp("no way to the pillar");
                 }
-                if (elapsed>(pet.Run<50 ? 200 : 100)) return GiveUp("the pillar is too far");
+                if (elapsed>(ChaoWalkingPace.Crawls(pet.Run) ? 200 : 100)) return GiveUp("the pillar is too far");
                 Move(actor,art,pet,motion,offset,dt);
                 return true;
             }
@@ -509,6 +509,6 @@ internal sealed class ChaoPillarVisit
         bool water=motion.IsSwimmingAt(actor.Position);
         bool moving=motion.Step(actor,direction,pet,false,water,dt,true,out _);
         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
-        ImportedChao.MovePose(art,gait,moving,water,pet.Swim>=100,motion.Sprinting,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(pet),motion.Sprinting,motion.Airborne,motion.Flying);
     }
 }
