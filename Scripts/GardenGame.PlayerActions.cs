@@ -114,7 +114,7 @@ public partial class GardenGame
         { PickUpCompanion(companion); return; }
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is GardenEgg egg)
         {
-            introductions.Cancel(egg); ballGame.Cancel(egg); musicGroup.Cancel(egg); casualSocial.Cancel(egg); companionWalk.Cancel(egg); sharedRest.Cancel(egg);
+            AdapterFor(egg).CancelAction("Picked up by player");
             heldEgg=egg;
             BeginPickup(egg.Position);
             Notify(egg.Data.Hatched ? $"You picked up {egg.Chao?.Name}." : "Hold X to rock the egg. E to set it down or throw while moving.");
@@ -203,7 +203,6 @@ public partial class GardenGame
         {
             MainActivity.CancelAction("Picked up by player");
             CanInGarden?.Cancel(friend);
-            introductions.Cancel(friend); ballGame.Cancel(friend); musicGroup.Cancel(friend); casualSocial.Cancel(friend); companionWalk.Cancel(friend); sharedRest.Cancel(friend);
             courtship.Suspend(friend);
             moriPillar.Cancel(); chaoMotion.StopCliffRoute();
             moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);

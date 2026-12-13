@@ -18,7 +18,7 @@ public partial class GardenGame
     {
         if((offeredResident is null ? friend : offeredResident)==actor && (offerTime>0 || thinkTime>0 || eatTime>0))
         {FinishOffer();offerTime=thinkTime=eatTime=0;}
-        introductions.Cancel(actor);ballGame.Cancel(actor);musicGroup.Cancel(actor);CancelCasualSocial(actor,"Life model replaced");
+        CancelSharedFor(actor,"Life model replaced");
         CanInGarden?.Cancel(actor);courtship.Suspend(actor);AdapterFor(actor).Reset();
         foreach(var toy in GardenToys)toy.CancelPlay(actor);
     }

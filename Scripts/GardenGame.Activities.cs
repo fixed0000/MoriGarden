@@ -25,7 +25,6 @@ public partial class GardenGame
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
     internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
-    internal void CancelCasualSocial(CharacterBody3D actor,string reason){casualSocial.Cancel(actor,reason);companionWalk.Cancel(actor,reason); sharedRest.Cancel(actor,reason);}
     private bool CasualReady(ChaoIntroductions.Candidate c,bool continuing=false,bool initiator=false)
     {
         if(zone!=GardenZone.Garden || !SocialCandidates(true,false,continuing).Any(p=>p.Actor==c.Actor && p.Art==c.Art))return false;
@@ -43,12 +42,12 @@ public partial class GardenGame
             {
                 ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic(),
-                    reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend)}
+                    reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main")}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
-                    reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg)};
+                    reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id)};
             if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
                 rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id));
             return rows;
@@ -117,12 +116,12 @@ public partial class GardenGame
             var peer=eligible.FirstOrDefault(c=>c.Id==chosen);if(peer==null)break;
             eligible.Remove(peer);
             if(SocialLeaseable(peer) && introductions.TryStart(pet,self,peer))
-            {PauseForSocial(self);PauseForSocial(peer);firstIntroductionStarts++;return true;}
+            {firstIntroductionStarts++;return true;}
         }
         var props=GardenToys.Where(t=>activityClaims.Free(t,actor)).ToArray();
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
         if(socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
-        if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){PauseForSocial(self);musicJoinStarts++;return true;}
+        if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
         var rests=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool StartRest()
         {
@@ -132,8 +131,8 @@ public partial class GardenGame
             ChaoMotion Motion(CharacterBody3D body)=>body is GardenEgg egg ? egg.Motion : chaoMotion;
             var permission=RequestSocial(self,peer);if(permission==null)return false;
             if(!sharedRest.TryStart(pet,self,peer,Motion(actor),Motion(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
-            try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);return true;}
-            catch{sharedRest.Cancel();AdapterFor(actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
+            try{socialReactions.Began(pet,self,peer,permission);return true;}
+            catch{sharedRest.Cancel(reason:"Reservation failed",outcome:ChaoActionOutcome.StartFailed);return false;}
         }
         var greetings=raw.Where(c=>
         {
@@ -160,11 +159,11 @@ public partial class GardenGame
             if(!companionWalk.TryStart(pet,self,peer,MotionFor(self.Actor),MotionFor(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),onCompleted:(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
             try
             {
-                PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);
+                socialReactions.Began(pet,self,peer,permission);
                 foreach(var c in new[]{self,peer}){if(c.Actor is GardenEgg resident)resident.Wander.ClearRoute();else moriWander.ClearRoute();}
                 return true;
             }
-            catch{companionWalk.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
+            catch{companionWalk.Cancel(reason:"Reservation failed",outcome:ChaoActionOutcome.StartFailed);return false;}
         }
         bool StartGreeting()
         {
@@ -182,8 +181,8 @@ public partial class GardenGame
             }
             if(peer!=null && permission!=null && casualSocial.TryStart(pet,self,peer,CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b),allowReconciliation:permission.Reconciliation))
             {
-                try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);casualStarts++;return true;}
-                catch{casualSocial.Cancel(reason:"Reservation failed");AdapterFor(self.Actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
+                try{socialReactions.Began(pet,self,peer,permission);casualStarts++;return true;}
+                catch{casualSocial.Cancel(reason:"Reservation failed",outcome:ChaoActionOutcome.StartFailed);return false;}
             }
             return false;
         }

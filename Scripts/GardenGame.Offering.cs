@@ -81,7 +81,7 @@ public partial class GardenGame
                 CharacterBody3D receiver=candidate!=null ? candidate : friend;
                 chaoGreeting.Begin(candidate?.Art ?? friendArt); preparingGift=true; offerLean=0;
                 foreach(var item in GardenToys) item.CancelPlay(receiver);
-                casualSocial.Cancel(receiver); companionWalk.Cancel(receiver); sharedRest.Cancel(receiver); ballGame.Cancel(receiver); musicGroup.Cancel(receiver); CanInGarden?.Cancel(receiver);
+                CancelSharedFor(receiver,"Player offered an item"); CanInGarden?.Cancel(receiver);
 
                 if (candidate!=null) candidate.ReserveForOffer();
                 else
@@ -191,7 +191,7 @@ public partial class GardenGame
                 CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
-                    if (!rejectToy && heldToy.BeginReservedPlay(subject,recipient,null,ChaoIndividualAction.Get(subject)))
+                    if (!rejectToy && heldToy.BeginReservedPlay(subject,recipient,null,GardenGame.ActionSlotOf(subject)))
                         Notify($"{recipient.Name} is playing with the {heldToy.ItemName}.");
                     else
                     {

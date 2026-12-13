@@ -48,7 +48,7 @@ public partial class GardenGame
                         if (machinePet!=null && machineResident==null) machinePet=pet;
                         if (changedArt)
                         {
-                            casualSocial.Cancel(friend, "Visual model replaced"); companionWalk.Cancel(friend, "Visual model replaced"); sharedRest.Cancel(friend, "Visual model replaced");
+                            CancelSharedFor(friend, "Visual model replaced");
                             friendArt.QueueFree();
                             friendArt=BuildLifeArt();
                         }

@@ -51,6 +51,37 @@ def connection_state(snapshot, now_ms=None):
     return "Connecting" if age <= STALE_MS else "Disconnected"
 
 
+def shared_session_lines(shared, chao_id):
+    """Read-only U.4.4 shared session view: role, participants, consent, phase, results, cleanup."""
+    lines = []
+    current = shared.get("Current")
+    if current:
+        lines.append(f"Shared session · {current['Type']} · {current['Id']} · {current['Phase']} · role {current.get('Role') or 'none'}")
+        if current.get("Detail"):
+            lines.append(f"Session phase · {current['Detail']}")
+        for member in current.get("Participants", ()):
+            consent = "consented" if member.get("Consented") else "awaiting consent"
+            state = member.get("Outcome") or member.get("Phase")
+            text = f"Participant · {member['ChaoId']} · {member['Role']} · {consent} · {state} · action {member['ActionId']}"
+            if member.get("Handover"):
+                text += " · handed over"
+            lines.append(text)
+            if member.get("PendingInterruption"):
+                lines.append(f"Interruption pending · {member['ChaoId']} · {member['PendingInterruption']}")
+            if member.get("Outcome"):
+                lines.append(f"Participant result · {member['ChaoId']} · {member['Outcome']} · {member.get('Reason', '')} · cleanup {member.get('Cleanup', '')}")
+    for ended in shared.get("Recent", ())[:1]:
+        if any(m.get("ChaoId") == chao_id for m in ended.get("Participants", ())):
+            lines.append(f"Last shared session · {ended['Type']} · {ended.get('Outcome')} · {ended.get('EndReason', '')}")
+            mine = next(m for m in ended["Participants"] if m.get("ChaoId") == chao_id)
+            lines.append(f"Own result · {mine.get('Role')} · {mine.get('Outcome')} · {mine.get('Reason', '')} · cleanup {mine.get('Cleanup', '')}")
+    registry = shared.get("Registry") or {}
+    if registry.get("Started"):
+        lines.append(f"Sessions · started {registry['Started']} · joins {registry.get('Joins', 0)} · leaves {registry.get('Leaves', 0)} · "
+                     f"refused {registry.get('Refused', 0)} · stale calls {registry.get('StaleCalls', 0)} · active {registry.get('Active', 0)}")
+    return lines
+
+
 class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def __init__(self, window):
         self.window = window
@@ -690,6 +721,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append(f"Last reservation refusal · {reservations['LastRefusal']}")
         if navigation.get("heldItems"):
             lines.append("Held · " + ", ".join(navigation["heldItems"]))
+        lines.extend(shared_session_lines(navigation.get("shared") or {}, self.selected))
         lifecycle = activity.get("lifecycle") or {}
         active_action = lifecycle.get("Active")
         previous_action = lifecycle.get("Last")

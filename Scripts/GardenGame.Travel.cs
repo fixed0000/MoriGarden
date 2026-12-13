@@ -45,6 +45,7 @@ public partial class GardenGame
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
         RememberCarriedCompanion();
+        CancelSharedSessions("Zone changed");
         mainActivity?.Reset();
         foreach(var resident in world.GetChildren().OfType<GardenEgg>())resident.EndGardenActions();
         expeditionTeam?.Discoveries.CancelAll("Location changed");
@@ -53,7 +54,7 @@ public partial class GardenGame
         if (!restoring && previous==GardenZone.Garden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
-        introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel(); sharedRest.Cancel(); socialReactions.ClearPresentation();
+        socialReactions.ClearPresentation();
         CanInGarden?.CancelCurrent();
         CloseRelationships();
         courtship.Clear();
