@@ -9,6 +9,7 @@ internal sealed class ChaoCasualSocial
 {
     internal readonly ChaoCasualSocialRuntime Runtime=new();
     private ChaoIntroductions.Candidate? a,b;
+    private ChaoSharedAction? session;
     private readonly ChaoRising riseA=new(),riseB=new();
     private bool risePrepared;
     private int sounds;
@@ -57,17 +58,27 @@ internal sealed class ChaoCasualSocial
     }
     internal bool TryStart(PetState root,ChaoIntroductions.Candidate x,ChaoIntroductions.Candidate y,bool readyA,bool readyB,Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? onCompleted=null,bool allowReconciliation=false)
     {
-        if(!CanStart(root,x,y,readyA,readyB,allowReconciliation) || !Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation))return false;
-        a=x;b=y;completed=onCompleted;sounds=0;gait=0;risePrepared=false;return true;
+        if(!CanStart(root,x,y,readyA,readyB,allowReconciliation))return false;
+        session=ChaoSharedGarden.StartPair(x,y,allowReconciliation ? "Reconciliation" : "CasualGreeting",nameof(ChaoCasualSocial),
+            (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.ChaoId));
+        if(session==null)return false;
+        if(!Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation))
+        {var failed=session;session=null;failed.Abort("Participant became unavailable");return false;}
+        a=x;b=y;completed=onCompleted;sounds=0;gait=0;risePrepared=false;
+        session.Confirm(ChaoActionPhase.Approaching,Runtime.Phase.ToString());return true;
     }
     internal void Advance(float dt,PetState root,Func<ChaoIntroductions.Candidate,bool> ready)
     {
-        Runtime.Clock(root.GardenSeconds);if(!Active || a==null || b==null)return;
+        Runtime.Clock(root.GardenSeconds);
+        if(!Active){if(session!=null){Cleanup();EndSession(ChaoActionOutcome.Cancelled,Runtime.LastCancellationReason);}return;}
+        if(a==null || b==null)return;
+        session?.Progress(Runtime.Phase<CasualSocialPhase.Exchange ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,
+            Runtime.Phase.ToString());
         if(!Valid(a) || !Valid(b)){Cancel(reason:"Participant disappeared");return;}
         float distance=Flat(a.Actor.Position,b.Actor.Position);
         if(!ready(a) || !ready(b) || !a.Pet.CanAct || !b.Pet.CanAct || a.Pet.Energy<25 || b.Pet.Energy<25 || a.Pet.Fullness<=25 || b.Pet.Fullness<=25 ||
             distance>3 || distance<.45f || Mathf.Abs(a.Actor.Position.Y-b.Actor.Position.Y)>.16f || !Visible(a.Actor,b.Actor) || !SafeSegment(a.Actor,b.Actor.Position,b.Actor))
-        {Cancel(reason:"Participant or direct approach became unavailable");return;}
+        {Cancel(reason:"Participant or direct approach became unavailable",outcome:ChaoActionOutcome.ExecutionFailed);return;}
         availability="Available; pair reserved";
         var direction=b.Actor.Position-a.Actor.Position;direction.Y=0;direction=direction.Normalized();
         Face(a,direction,dt);Face(b,-direction,dt);
@@ -77,7 +88,7 @@ internal sealed class ChaoCasualSocial
         {
             var motion=direction*Mathf.Min(.80f*dt,distance-.80f);
             var result=a.Actor.MoveAndCollide(motion);
-            if(result!=null){Cancel(reason:"Approach collision");return;}
+            if(result!=null){Cancel(reason:"Approach collision",outcome:ChaoActionOutcome.ExecutionFailed);return;}
             gait+=dt*7;
         }
         if(Runtime.Phase==CasualSocialPhase.Face && !risePrepared)
@@ -106,10 +117,23 @@ internal sealed class ChaoCasualSocial
         int successes=Runtime.Successful;
         Runtime.Advance(dt,Flat(a.Actor.Position,b.Actor.Position),!rising);
         if(Runtime.Successful>successes)completed?.Invoke(a,b);
-        if(!Active)Cleanup();
+        if(!Active)
+        {
+            Cleanup();
+            bool success=Runtime.Successful>successes;
+            EndSession(success ? ChaoActionOutcome.Success : ChaoActionOutcome.ExecutionFailed,
+                success ? "Greeting completed" : Runtime.LastCancellationReason);
+        }
     }
-    internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or world transition")
-    {if(!Active || actor!=null && !Uses(actor))return;Runtime.Cancel(reason);Cleanup();}
+    internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or world transition",
+        ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string? requester=null)
+    {
+        if(!Active || actor!=null && !Uses(actor))return;
+        if(requester==null && actor!=null)requester=a?.Actor==actor ? a.Id : b?.Id;
+        Runtime.Cancel(reason);Cleanup();EndSession(outcome,reason,requester);
+    }
+    private void EndSession(ChaoActionOutcome outcome,string reason,string? requester=null)
+    {var ending=session;session=null;ending?.FinishFor(requester,outcome,reason);}
     private void Cleanup()
     {
         riseA.Cancel();riseB.Cancel();

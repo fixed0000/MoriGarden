@@ -17,6 +17,7 @@ internal sealed class ChaoIntroductions
     }
 
     private Meeting? meeting;
+    private ChaoSharedAction? session;
     private float scan;
 
     // Distance between the two Chao when they shake paws: close enough for both paws to meet
@@ -32,24 +33,36 @@ internal sealed class ChaoIntroductions
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {
         if(meeting==null)return;
+        if(meeting.A.Actor==actor && meeting.A.Art!=art || meeting.B.Actor==actor && meeting.B.Art!=art)
+        {Cancel(actor,"Visual model replaced");return;}
         if(meeting.A.Actor==actor)meeting.A=meeting.A with { Pet=state,Art=art };
         if(meeting.B.Actor==actor)meeting.B=meeting.B with { Pet=state,Art=art };
     }
 
-    public void Cancel(CharacterBody3D? actor=null)
+    public void Cancel(CharacterBody3D? actor=null,string reason="Introduction interrupted")=>
+        End(actor,ChaoActionOutcome.Cancelled,reason);
+
+    private void End(CharacterBody3D? actor,ChaoActionOutcome outcome,string reason,string? requester=null)
     {
         if (meeting==null || actor!=null && !Uses(actor)) return;
-        ChaoDecisionEngine.CancelThought(meeting.A.Pet,this,"Introduction interrupted");
-        ChaoDecisionEngine.CancelThought(meeting.B.Pet,this,"Introduction interrupted");
+        if (requester==null && actor!=null) requester=meeting.A.Actor==actor ? meeting.A.Id : meeting.B.Id;
+        ChaoDecisionEngine.CancelThought(meeting.A.Pet,this,reason);
+        ChaoDecisionEngine.CancelThought(meeting.B.Pet,this,reason);
         ResetPose(meeting.A);
         ResetPose(meeting.B);
         meeting=null;
+        var ending=session;session=null;ending?.FinishFor(requester,outcome,reason);
         scan=2.5f;
     }
 
     internal bool CanStart(PetState owner,Candidate a,Candidate b)=>meeting==null && a.Pet.CanAct && b.Pet.CanAct && a.Actor!=b.Actor && owner.SocialLink(a.Id,b.Id)?.Introduced!=true && CanSee(a.Actor,b.Actor);
     internal bool TryStart(PetState owner,Candidate a,Candidate b)
-    {if(!CanStart(owner,a,b))return false;meeting=new(a,b);return true;}
+    {
+        if(!CanStart(owner,a,b))return false;
+        session=ChaoSharedGarden.StartPair(a,b,"Introduction",nameof(ChaoIntroductions),(member,outcome,reason)=>End(null,outcome,reason,member.ChaoId));
+        if(session==null)return false;
+        meeting=new(a,b);session.Confirm(ChaoActionPhase.Approaching,Phase.Look.ToString());return true;
+    }
     public void Advance(float dt,PetState owner,Func<IReadOnlyList<Candidate>> available,Action save,bool allowStart=true)
     {
         if (meeting==null)
@@ -63,16 +76,14 @@ internal sealed class ChaoIntroductions
                 for (int j=i+1;j<candidates.Count;j++)
                 {
                     var a=candidates[i]; var b=candidates[j];
-                    if (owner.SocialLink(a.Id,b.Id)?.Introduced==true || !CanSee(a.Actor,b.Actor)) continue;
-                    meeting=new(a,b);
-                    break;
+                    if(TryStart(owner,a,b))break;
                 }
         }
         if (meeting is not { } pair) return;
         if (!GodotObject.IsInstanceValid(pair.A.Art) || !GodotObject.IsInstanceValid(pair.B.Art) ||
             (!pair.A.Pet.CanAct || !pair.B.Pet.CanAct))
         {
-            Cancel();
+            Cancel(null,"Participant disappeared or cannot act");
             return;
         }
         var aBody=pair.A.Actor;
@@ -80,13 +91,15 @@ internal sealed class ChaoIntroductions
         var between=bBody.Position-aBody.Position;
         between.Y=0;
         float distance=between.Length();
-        if (distance>2.8f || Mathf.Abs(aBody.Position.Y-bBody.Position.Y)>.26f) { Cancel(); return; }
+        if (distance>2.8f || Mathf.Abs(aBody.Position.Y-bBody.Position.Y)>.26f) { End(null,ChaoActionOutcome.ExecutionFailed,"Partner moved out of reach"); return; }
         var toward=distance>.001f ? between/distance : Vector3.Back;
         Face(aBody,toward,dt);
         Face(bBody,-toward,dt);
         ImportedChao.Attend(pair.A.Art,bBody.Position+Vector3.Up*.27f,70);
         ImportedChao.Attend(pair.B.Art,aBody.Position+Vector3.Up*.27f,70);
         pair.Time+=dt;
+        session?.Progress(pair.Stage<=Phase.Approach ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,
+            pair.Stage.ToString());
         switch (pair.Stage)
         {
             case Phase.Look:
@@ -132,7 +145,7 @@ internal sealed class ChaoIntroductions
                 bBody.MoveAndCollide(-step);
                 ImportedChao.MovePose(pair.A.Art,pair.Time*12,true,false,false,false,false,false);
                 ImportedChao.MovePose(pair.B.Art,pair.Time*12,true,false,false,false,false,false);
-                if (pair.Time>2.6f) Cancel();
+                if (pair.Time>2.6f) End(null,ChaoActionOutcome.ExecutionFailed,"Approach timed out");
                 break;
             case Phase.Talk:
                 int voice=Mathf.Min(2,(int)(pair.Time/.35f));
@@ -178,7 +191,7 @@ internal sealed class ChaoIntroductions
                 }
                 break;
             case Phase.Wait:
-                if (pair.Time>=2) Cancel();
+                if (pair.Time>=2) End(null,ChaoActionOutcome.Success,"Handshake completed");
                 break;
         }
     }

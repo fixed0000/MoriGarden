@@ -206,6 +206,8 @@ public partial class GardenGame
     private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates() => SocialCandidates(false);
     private void PauseForSocial(ChaoIntroductions.Candidate candidate)
     {
+        if (IndividualActionFor(candidate.Actor)?.Lifecycle.Current is { SharedSessionId: not null, Outcome: null })
+            return;
         AdapterFor(candidate.Actor).ReserveSocial();
         if(candidate.Actor is GardenEgg egg) egg.PauseForSocial();
         else { moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); ImportedChao.ClearActionPause(friendArt); }

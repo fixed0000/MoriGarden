@@ -15,6 +15,7 @@ internal sealed class ChaoCompanionWalk
         internal Walker(ChaoIntroductions.Candidate chao,ChaoMotion motion){Chao=chao;Motion=motion;}
     }
     private Walker? leader,companion;
+    private ChaoSharedAction? session;
     private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private readonly ChaoCompanionWalkPolicy policy=new();
     private Vector3 goal,followGoal,heading;
@@ -58,6 +59,11 @@ internal sealed class ChaoCompanionWalk
         side=Mathf.Sign((b.Actor.Position-a.Actor.Position).Dot(heading.Cross(Vector3.Up)));if(side==0)side=1;
         elapsed=lag=followClock=pause=goalClock=0;legs=1;pausedOnce=atGoal=false;Phase="Walking";
         if(!UpdateFollowGoal()){Cancel(reason:"No safe companion position");return false;}
+        if((session=ChaoSharedGarden.StartPair(a,b,"CompanionWalk",nameof(ChaoCompanionWalk),
+                (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.ChaoId)))==null)
+        {Cleanup();Phase="Inactive";return false;}
+        // Re-planning the formation or the route later never creates another session.
+        session.Confirm(ChaoActionPhase.Executing,Phase);
         return true;
     }
     // Formation goals are held for >=1 second. No path query for a moving target every frame.
@@ -84,11 +90,11 @@ internal sealed class ChaoCompanionWalk
         var a=leader!;var b=companion!;elapsed+=dt;goalClock-=dt;
         if(!Valid(a.Chao) || !Valid(b.Chao)){Cancel(reason:"Participant disappeared");return;}
         if(!ready(a.Chao) || !ready(b.Chao) || ChaoCompanionWalkPolicy.Critical(a.Chao.Pet) || ChaoCompanionWalkPolicy.Critical(b.Chao.Pet) ||
-            a.Chao.Pet.Energy<30 || b.Chao.Pet.Energy<30){Cancel(reason:"Participant unavailable or needs food/rest");return;}
-        if(elapsed>ChaoCompanionWalkPolicy.MaximumDuration){Cancel(reason:"Maximum duration");return;}
+            a.Chao.Pet.Energy<30 || b.Chao.Pet.Energy<30){Cancel(reason:"Participant unavailable or needs food/rest",outcome:ChaoActionOutcome.Interrupted);return;}
+        if(elapsed>ChaoCompanionWalkPolicy.MaximumDuration){Cancel(reason:"Maximum duration",outcome:ChaoActionOutcome.PeriodElapsed);return;}
         float distance=Flat(a.Chao.Actor.Position-b.Chao.Actor.Position);
         lag=distance>2.3f ? lag+dt : 0;
-        if(distance>6 || lag>ChaoCompanionWalkPolicy.MaximumLag){Cancel(reason:"Companion fell behind");return;}
+        if(distance>6 || lag>ChaoCompanionWalkPolicy.MaximumLag){Cancel(reason:"Companion fell behind",outcome:ChaoActionOutcome.ExecutionFailed);return;}
         if(!pausedOnce && elapsed>=8){pausedOnce=true;pause=1.4f;}
         if(pause>0)
         {
@@ -97,15 +103,16 @@ internal sealed class ChaoCompanionWalk
             ImportedChao.Attend(b.Chao.Art,a.Chao.Actor.Position+Vector3.Up*.25f,55);return;
         }
         Phase=distance>1.6f ? "Wait for companion" : "Walking";
+        session?.Progress(ChaoActionPhase.Executing,Phase);
         followClock-=dt;
-        if(followClock<=0 && !UpdateFollowGoal()){Cancel(reason:"Companion route unavailable");return;}
+        if(followClock<=0 && !UpdateFollowGoal()){Cancel(reason:"Companion route unavailable",outcome:ChaoActionOutcome.ExecutionFailed);return;}
         // The generic Wander arrival radius (.5) is too loose for a formation slot:
         // stopping that early can leave the companion just beyond the leader's wait threshold.
         bool followerWaiting=Flat(followGoal-b.Chao.Actor.Position)<.20f;
-        if(!Walk(b,followGoal,dt,followerWaiting)){Cancel(reason:"Companion route failed");return;}
+        if(!Walk(b,followGoal,dt,followerWaiting)){Cancel(reason:"Companion route failed",outcome:ChaoActionOutcome.ExecutionFailed);return;}
         // A leader waits rather than increasing speed or dragging a slower partner.
         bool wait=distance>1.6f || distance<1.05f && (b.Chao.Actor.Position-a.Chao.Actor.Position).Dot(heading)>0;
-        if(!Walk(a,goal,dt,wait || atGoal)){Cancel(reason:"Leader route failed");return;}
+        if(!Walk(a,goal,dt,wait || atGoal)){Cancel(reason:"Leader route failed",outcome:ChaoActionOutcome.ExecutionFailed);return;}
         atGoal=Flat(goal-a.Chao.Actor.Position)<ChaoWander.ArrivalRadius;
         if(atGoal && elapsed>=ChaoCompanionWalkPolicy.MinimumDuration && distance<=1.6f){Finish();return;}
         if(atGoal && elapsed<12 && legs<3 && goalClock<=0)
@@ -131,12 +138,21 @@ internal sealed class ChaoCompanionWalk
     private static void Stand(Walker w,float dt)
     {w.Motion.Step(w.Chao.Actor,Vector3.Zero,w.Chao.Pet,false,false,dt,false,out _);ImportedChao.MovePose(w.Chao.Art,w.Gait,false,false,false,false,false,false);}
     private void Finish()
-    {policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet);Completed++;completed?.Invoke(leader.Chao,companion.Chao);Phase="Finished";Cleanup();}
-    internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or zone transition")
+    {
+        policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet);
+        Completed++;completed?.Invoke(leader.Chao,companion.Chao);Phase="Finished";
+        Cleanup();EndSession(ChaoActionOutcome.Success,"Walk completed");
+    }
+    internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or zone transition",
+        ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string? requester=null)
     {
         if(!Active || actor!=null && !Uses(actor))return;
-        policy.End(leader!.Chao.Id,companion!.Chao.Id,false);Cancelled++;LastCancellationReason=reason;Phase="Cancelled";Cleanup();
+        if(requester==null && actor!=null)requester=leader!.Chao.Actor==actor ? leader.Chao.Id : companion!.Chao.Id;
+        policy.End(leader!.Chao.Id,companion!.Chao.Id,false);Cancelled++;LastCancellationReason=reason;Phase="Cancelled";
+        Cleanup();EndSession(outcome,reason,requester);
     }
+    private void EndSession(ChaoActionOutcome outcome,string reason,string? requester=null)
+    {var ending=session;session=null;ending?.FinishFor(requester,outcome,reason);}
     private void Cleanup()
     {
         foreach(var w in new[]{leader,companion})if(w!=null)
