@@ -15,6 +15,15 @@ internal sealed class ChaoMusicGroup
     private readonly ChaoMotion motion=new();
     private readonly ChaoWander steer=new();
     private Vector3 stand;
+    // The ensemble is one shared session: the performer's existing play action is handed
+    // over, every visitor joins with its own action and instrument lease.
+    private ChaoSharedAction? session;
+    private ChaoSharedAction.Member? visitorSeat;
+    private readonly Dictionary<ChaoSharedAction.Member,(ToyCar Toy,CharacterBody3D Actor)> players=new();
+    internal Guid? SessionId=>session?.Id;
+    internal bool Inviting(ChaoSharedAction.Member member)=>ReferenceEquals(member,visitorSeat);
+    internal int Handovers {get;private set;}
+    internal int Joins {get;private set;}
     public bool Uses(CharacterBody3D actor) => visitor?.Actor==actor;
     internal bool Active => visitor!=null;
     internal string? LeaderId => leader?.Id;
@@ -50,7 +59,16 @@ internal sealed class ChaoMusicGroup
         return options;
     }
 
-    public void Cancel(CharacterBody3D? actor=null)
+    public void Cancel(CharacterBody3D? actor=null)=>Cancel(actor,ChaoActionOutcome.Cancelled,"Music invitation ended");
+    // Unified cancel from a participant's action owner. A playing member is stopped by its own instrument.
+    private void CancelMember(ChaoSharedAction.Member member,ChaoActionOutcome outcome,string reason)
+    {
+        if(ReferenceEquals(member,visitorSeat)){Cancel(null,outcome,reason);return;}
+        if(players.TryGetValue(member,out var play) && GodotObject.IsInstanceValid(play.Toy))
+            play.Toy.CancelManagedPlay(play.Actor,outcome,reason);
+        players.Remove(member);
+    }
+    private void Cancel(CharacterBody3D? actor,ChaoActionOutcome outcome,string reason)
     {
         if (actor!=null && !Uses(actor)) return;
         if (visitor!=null && GodotObject.IsInstanceValid(visitor.Art))
@@ -64,6 +82,40 @@ internal sealed class ChaoMusicGroup
         {instrument.Toss(Vector3.Zero);instrument.ReleaseReservation(reserved);}
         instrumentReservation=null;
         visitor=leader=null; instrument=leadInstrument=null; scan=4;
+        var leaving=visitorSeat;visitorSeat=null;
+        if(leaving!=null)session?.Leave(leaving,outcome,reason);
+    }
+    private bool OpenSession(ChaoIntroductions.Candidate candidate,JoinOption option)
+    {
+        foreach(var ended in players.Keys.Where(m=>!m.Present).ToArray())players.Remove(ended);
+        if(session is {Phase:>=ChaoSharedPhase.Ending})session=null;
+        if(GardenGame.SessionsOf(candidate.Actor) is not {} registry || GardenGame.ActionSlotOf(candidate.Actor) is not {} slot)return true;
+        var seat=new ChaoSharedSeat(candidate.Id,slot,ChaoSharedRole.Joined,option.Musician.Id,ChaoActivity.Socialize);
+        var lead=option.Lead.ManagedPlayAction;
+        if(lead is {SharedSessionId:{} id} && registry.Active.FirstOrDefault(s=>s.Id==id) is {} existing)
+        {
+            visitorSeat=existing.TryJoin(seat,"Joined the ensemble");
+            if(visitorSeat==null)return false;
+            session=existing;existing.Accept(visitorSeat,ChaoActionPhase.Approaching,"Consider joining");Joins++;
+        }
+        else
+        {
+            var seats=new List<ChaoSharedSeat>();
+            if(lead!=null && option.Lead.ManagedPlayBinding is {} leaderSlot && leaderSlot.Lifecycle.Owns(lead))
+                seats.Add(new(option.Musician.Id,leaderSlot,ChaoSharedRole.Initiator,option.Lead.ItemName,lead.Category ?? ChaoActivity.Play,lead));
+            seats.Add(seat);
+            session=ChaoSharedAction.TryStart(registry,"MusicEnsemble",nameof(ChaoMusicGroup),seats,CancelMember);
+            if(session==null)return false;
+            if(seats.Count>1){Handovers++;option.Lead.FollowReservation();}
+            visitorSeat=session.MemberFor(candidate.Id);
+            session.Confirm(ChaoActionPhase.Approaching,"Consider joining");Joins++;
+        }
+        if(visitorSeat==null || instrumentReservation==null)return false;
+        // The instrument lease taken for the invitation now belongs to the visitor's action.
+        var adopted=registry.Reservations?.AdoptForAction(instrumentReservation,slot.Lifecycle,visitorSeat.Action,nameof(ChaoMusicGroup));
+        if(adopted==null){var failed=visitorSeat;visitorSeat=null;session.Leave(failed,ChaoActionOutcome.StartFailed,"Instrument lease could not be handed over");return false;}
+        instrumentReservation=adopted;
+        return true;
     }
 
     internal bool TryJoin(PetState root,IReadOnlyList<ChaoIntroductions.Candidate> all,
@@ -84,6 +136,11 @@ internal sealed class ChaoMusicGroup
                 if(!option.Lead.CanJoin || !Compatible(root,option.Musician,candidate) || !FreeInstrument(option.Prop,candidate))continue;
                 instrumentReservation=option.Prop.ReserveForEnsemble(candidate.Actor);
                 if(instrumentReservation==null)continue;
+                if(!OpenSession(candidate,option))
+                {
+                    if(option.Prop.OwnsReservation(instrumentReservation))option.Prop.ReleaseReservation(instrumentReservation);
+                    instrumentReservation=null;continue;
+                }
                 visitor=candidate; leader=option.Musician; instrument=option.Prop; leadInstrument=option.Lead;
                 ChaoDecisionEngine.BeginThought(candidate.Pet,this,ChaoDecisionEngine.Deliberate(candidate.Pet,
                     new("ensemble","Consider joining musician",.35f,.65f,0,.21f,.12f,options.Count+1)));
@@ -112,7 +169,7 @@ internal sealed class ChaoMusicGroup
             !instrument.OwnsReservation(reserved) || !GodotObject.IsInstanceValid(visitor.Art) || !GodotObject.IsInstanceValid(leader.Art) ||
             !all.Any(c=>c.Id==leader.Id && c.Actor==leader.Actor) || !all.Any(c=>c.Id==visitor.Id && c.Actor==visitor.Actor) ||
             !leadInstrument.Performing || !visitor.Pet.CanAct || !leader.Pet.CanAct || GardenArt.IsPondWater(visitor.Actor.Position) || (lease-=dt)<=0)
-        { Cancel(); return; }
+        { Cancel(null,ChaoActionOutcome.ExecutionFailed,"Ensemble no longer available to join"); return; }
         time+=dt;
         var orb=visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
         if (stage==0)
@@ -146,14 +203,21 @@ internal sealed class ChaoMusicGroup
         var conductor=leadInstrument;
         var actor=visitor;
         var musicianId=leader.Id;
-        instrument=null; instrumentReservation=null; visitor=leader=null; leadInstrument=null; scan=4;
+        var member=visitorSeat;
+        instrument=null; instrumentReservation=null; visitor=leader=null; leadInstrument=null; scan=4; visitorSeat=null;
         actor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea("",true);
-        if (!propToPlay.BeginReservedPlay(actor.Actor,actor.Pet,reserved))
+        // The visitor's own action continues into its performance (no restart); the instrument ends it.
+        if (!propToPlay.BeginReservedPlay(actor.Actor,actor.Pet,reserved,member?.Slot,member?.Action))
         {
             if(propToPlay.OwnsReservation(reserved))
             {propToPlay.Toss(Vector3.Zero);propToPlay.ReleaseReservation(reserved);}
+            if(member!=null)session?.Leave(member,ChaoActionOutcome.ExecutionFailed,"Instrument could not be played");
         }
-        else { propToPlay.StartWith(conductor,actor.Id,musicianId); propToPlay.PlayPose(actor.Actor,actor.Art); }
+        else
+        {
+            if(member!=null){players[member]=(propToPlay,actor.Actor);session?.Progress(member,ChaoActionPhase.Executing,"Playing in ensemble");}
+            propToPlay.StartWith(conductor,actor.Id,musicianId); propToPlay.PlayPose(actor.Actor,actor.Art);
+        }
     }
 
     private static bool Clear(CharacterBody3D actor,Vector3 to) => actor.GetWorld3D().DirectSpaceState.IntersectRay(

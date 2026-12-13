@@ -89,6 +89,14 @@ public partial class ToyCar : CharacterBody3D
         if(next!=null)playReservation=next;
         return next;
     }
+    // The play lease becomes the lease of a shared participant's action (new id, released by its cleanup).
+    internal ResourceReservation? AdoptPlayback(ResourceReservation prior,ChaoIndividualAction binding,ChaoAction action,string executor)
+    {
+        if(!ReferenceEquals(playReservation,prior) || playRegistry==null)return null;
+        var next=playRegistry.AdoptForAction(prior,binding.Lifecycle,action,executor);
+        if(next!=null)playReservation=next;
+        return next;
+    }
     internal void ReleasePlaybackReservation()
     {
         if(playReservation!=null)playRegistry?.Release(playReservation);
@@ -189,9 +197,19 @@ public partial class ToyCar : CharacterBody3D
         playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
         leader.playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
     }
+    internal ChaoAction? ManagedPlayAction=>playAction;
+    internal ChaoIndividualAction? ManagedPlayBinding=>playBinding;
+    // A handover re-issued the lease under the shared session id; keep the current reference.
+    internal void FollowReservation()
+    {
+        if(playRegistry!=null && playReservation is {} lease && !playRegistry.Owns(lease) &&
+           playRegistry.Find(lease.Request.Key) is {} moved && moved.Owner.ActionId==lease.Owner.ActionId)playReservation=moved;
+    }
     private void HandOffToEnsemble()
     {
         if(playAction==null || playReservation is not {} lease)return;
+        // Already handed over to a shared session: the performer keeps its own action and lease.
+        if(playAction.SharedSessionId!=null){FollowReservation();return;}
         if(TransferPlayback(lease,nameof(ChaoMusicGroup),System.Guid.NewGuid())==null)return;
         SetPlayResult(ChaoActionOutcome.Cancelled,"Transferred to musical ensemble");EndManagedPlay();
     }
@@ -207,7 +225,7 @@ public partial class ToyCar : CharacterBody3D
         foreach(var member in group)
         {
             if (!IsInstanceValid(member) || member==this || member.player==null) continue;
-            if(successful)member.CompleteLearnedPlay();
+            if(successful){member.CompleteLearnedPlay();member.SetPlayResult(ChaoActionOutcome.Success,"Ensemble finished together");}
             member.placementFrom=member.Position; member.placementRotation=member.Rotation; member.placementTurn=member.Quaternion.Normalized();
             member.placementTo=member.PlacementPoint(member.player);
             member.playing=member.PlayDuration;

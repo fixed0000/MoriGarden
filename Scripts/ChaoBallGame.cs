@@ -78,13 +78,29 @@ internal sealed class ChaoBallGame
     internal string LastFailure {get;private set;}="";
     public bool Uses(CharacterBody3D actor)=>a?.Actor==actor || b?.Actor==actor;
     private ResourceReservation? ballReservation;
-    private Guid? sharedReservation;
-    internal void CancelToy(ToyCar toy){if(ReferenceEquals(ball,toy))Cancel();}
+    // One shared session from the solo start to the end: the partner joins and leaves it,
+    // the initiator's action (and the ball lease it owns) keeps its identity throughout.
+    private ChaoSharedAction? session;
+    private ChaoSharedAction.Member? initiatorSeat,partnerSeat;
+    internal Guid? SessionId=>session?.Id;
+    internal void CancelToy(ToyCar toy){if(ReferenceEquals(ball,toy))Cancel(ChaoActionOutcome.Cancelled,"Player took the ball");}
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {if(a?.Actor==actor)a=a with{Pet=state,Art=art};if(b?.Actor==actor)b=b with{Pet=state,Art=art};}
     public void Cancel(CharacterBody3D? actor=null)
     {
         if(actor!=null && !Uses(actor))return;
+        // A partner leaving ends only its own participation; the initiator plays on alone.
+        if(actor!=null && b?.Actor==actor && a?.Actor!=actor){ReleasePeer(ChaoActionOutcome.Cancelled,"Partner left the ball game");Resume();return;}
+        Cancel(ChaoActionOutcome.Cancelled,"Ball play interrupted");
+    }
+    // Unified cancel from a participant's action owner (player pickup, command, zone, model, deletion).
+    private void CancelMember(ChaoSharedAction.Member member,ChaoActionOutcome outcome,string reason)
+    {
+        if(ReferenceEquals(member,partnerSeat)){ReleasePeer(outcome,reason);if(a!=null)Resume();return;}
+        Cancel(outcome,reason);
+    }
+    private void Cancel(ChaoActionOutcome outcome,string reason)
+    {
         bool ballValid=ball!=null && GodotObject.IsInstanceValid(ball) &&
             (ball.PlayReservation==null || ReferenceEquals(ball.PlayReservation,ballReservation));
         if(ballValid)ball!.AwaitCatch(null,null);
@@ -97,7 +113,9 @@ internal sealed class ChaoBallGame
             {ChaoGrip.For(member.Art).Release(this,member.Art);ImportedChao.ClearBallReaction(member.Art);ChaoThought.Clear(member.Art,member.Pet,this);ImportedChao.PauseAfterAction(member.Art);}
         }
         if(ballValid){ball!.SetBallBodies(Array.Empty<(CharacterBody3D,Node3D)>());ball.BallManaged=false;ball.FinishBall();}
-        a=b=null;ball=null;ballReservation=null;sharedReservation=null;walkers.Clear();
+        a=b=null;ball=null;ballReservation=null;walkers.Clear();
+        var ended=session;session=null;initiatorSeat=partnerSeat=null;
+        ended?.Finish(outcome,reason);
     }
     public void Advance(float dt,PetState owner,IReadOnlyList<ChaoIntroductions.Candidate> all,
         IReadOnlyList<ChaoIntroductions.Candidate> available,IEnumerable<ToyCar> toys,Action<ChaoIntroductions.Candidate>? reserve=null,ChaoSocialReactions? reception=null)
@@ -118,13 +136,15 @@ internal sealed class ChaoBallGame
             if(variant==null)
             {
                 LastFailure="No physically available ball variant";
-                Cancel();
+                Cancel(ChaoActionOutcome.StartFailed,LastFailure);
                 return;
             }
             Variant=variant.Value;
-            if(ballReservation is not {} prior || ball.TransferPlayback(prior,nameof(ChaoBallGame)) is not {} transferred)
-            {Cancel();return;}
-            ballReservation=transferred;
+            if(!OpenSession(out var refusal)){LastFailure=refusal;Cancel(ChaoActionOutcome.StartFailed,refusal);return;}
+            var transferred=ballReservation is not {} prior ? null : initiatorSeat is {} holder
+                ? ball.AdoptPlayback(prior,holder.Slot,holder.Action,nameof(ChaoBallGame)) : ball.TransferPlayback(prior,nameof(ChaoBallGame));
+            if(transferred==null){Cancel(ChaoActionOutcome.StartFailed,"Ball reservation could not be handed to the game");return;}
+            ballReservation=transferred;session?.Confirm(ChaoActionPhase.Approaching,Phase.Consider.ToString());
             ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=decided=ending=endingSuccess=false;
             duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
@@ -133,12 +153,15 @@ internal sealed class ChaoBallGame
             Next(Phase.Consider);
         }
         if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor ||
-            !ReferenceEquals(ball.PlayReservation,ballReservation) || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}
-        if(b!=null && (!Valid(b) || !all.Any(c=>c.Actor==b.Actor))){ReleasePeer();Resume();}
+            !ReferenceEquals(ball.PlayReservation,ballReservation) || !all.Any(c=>c.Actor==a.Actor))
+        {Cancel(ChaoActionOutcome.Cancelled,"Ball, its reservation or the player became unavailable");return;}
+        if(b!=null && (!Valid(b) || !all.Any(c=>c.Actor==b.Actor))){ReleasePeer(ChaoActionOutcome.Cancelled,"Partner became unavailable");Resume();}
         total+=dt;time+=dt;
         if(Variant==BallVariant.Toss)ball.SetBallBodies(b==null ? new[]{(a.Actor,a.Art)} : new[]{(a.Actor,a.Art),(b.Actor,b.Art)});
-        if(Critical(a.Pet) || b!=null && phase is not (Phase.Offer or Phase.Refuse) && Critical(b.Pet) || GardenArt.IsPondWater(ball.Position) || total>100)
-        {Finish(false);return;}
+        if(Critical(a.Pet) || b!=null && phase is not (Phase.Offer or Phase.Refuse) && Critical(b.Pet))
+        {Finish(false,ChaoActionOutcome.Interrupted,"Urgent need during ball play");return;}
+        if(GardenArt.IsPondWater(ball.Position) || total>100)
+        {Finish(false,ChaoActionOutcome.ExecutionFailed,total>100 ? "Ball play exceeded its time limit" : "Ball rolled into the pond");return;}
         if(!ending && (total>=duration && passes>=(b==null ? 2 : 4) || a.Pet.Fun>=98 || b?.Pet.Fun>=98 || total>duration+25))
         {ending=true;endingSuccess=passes>=2;}
         if(ending && Variant==BallVariant.Ground){Finish(endingSuccess);return;}
@@ -179,18 +202,16 @@ internal sealed class ChaoBallGame
                 if(b.Art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(Mathf.Sin(time*9)*.18f,0,0);
                 if(time-dt<=0)
                 {
-                    if(ballReservation is {} lease)
-                    {
-                        sharedReservation??=Guid.NewGuid();
-                        ballReservation=ball.TransferPlayback(lease,nameof(ChaoBallGame),sharedReservation) ?? lease;
-                    }
+                    // Consent: the partner's own action starts now. The ball lease already belongs
+                    // to the session through the initiator's action, so nothing is re-reserved.
+                    if(partnerSeat!=null)session?.Accept(partnerSeat,ChaoActionPhase.Approaching,Phase.Answer.ToString());
                     Accepted++;ChaoSounds.Play(b.Art,"voice");
                 }
                 if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));if(Variant==BallVariant.Ground)Next(Phase.Fetch);else Resume();}break;
             case Phase.Refuse:
                 Present(a);ImportedChao.BallReaction(b!.Art,time,false,true,false);Face(b,b.Actor.Position+(b.Actor.Position-a.Actor.Position),dt);
                 if(time-dt<=0){Refused++;ChaoSounds.Play(b.Art,"voice");}
-                if(time>=1.2f){ReleasePeer();Resume();}break;
+                if(time>=1.2f){ReleasePeer(ChaoActionOutcome.Declined,"Declined the ball invitation");Resume();}break;
             case Phase.Solo:
                 // Natural pause: the ball lies still before the next approach. Scanning for a
                 // partner here never interrupts the play or brings the thinking stage back.
@@ -319,8 +340,15 @@ internal sealed class ChaoBallGame
         var answer=policy.Invite(owner,inviter.Id,inviter.Pet,peer.Id,peer.Pet,true,true,ChaoToyAutonomy.For(inviter.Pet).Random,ChaoToyAutonomy.For(peer.Pet).Random,peer.Pet.GardenActivity?.MinimumRemaining>0 ? .7f : 1,true);
         LastInvitationReason=policy.LastReception?.Reason ?? "No reception";
         if(!policy.RecipientResponded)return false;
+        // The answer is known; the invited Chao joins the existing session as an unconfirmed
+        // participant before the invitation is shown. Availability is checked again here.
+        if(session!=null)
+        {
+            partnerSeat=ChaoSharedGarden.Seat(peer,ChaoSharedRole.Invited,inviter.Id,consented:false) is {} seat ? session.TryJoin(seat,"Invited to ball play") : null;
+            if(partnerSeat==null){LastInvitationReason="Partner became unavailable after the answer";return false;}
+        }
         Invitations++;ChaoToyAutonomy.For(inviter.Pet).Asked(inviter.Pet);
-        b=peer;acceptedInvitation=answer!=null;reserve?.Invoke(peer);towardB=false;
+        b=peer;acceptedInvitation=answer!=null;if(session==null)reserve?.Invoke(peer);towardB=false;
         bool known=owner.SocialLink(peer.Id,inviter.Id)?.Met==true;
         ChaoDecisionEngine.BeginThought(peer.Pet,this,ChaoDecisionEngine.Deliberate(peer.Pet,new(
             "ball invitation","Consider social invitation",known ? .18f : .72f,known ? .82f : .28f,
@@ -349,7 +377,7 @@ internal sealed class ChaoBallGame
         var before=hitter.Actor.Position;
         if(!Walk(hitter,goal,dt)){Fail(hitter);return;}
         stalled=hitter.Actor.Position.DistanceTo(before)<.0001f ? stalled+dt : 0;
-        if(stalled>7 || time>(ChaoWalkingPace.Crawls(hitter.Pet.Run) ? 54 : 28)){LastFailure=$"Approach stalled {stalled:0.0}s phase {time:0.0}s gap {gap:0.000} goal {goal} actor {hitter.Actor.Position}";RouteFailures++;Finish(false);}
+        if(stalled>7 || time>(ChaoWalkingPace.Crawls(hitter.Pet.Run) ? 54 : 28)){LastFailure=$"Approach stalled {stalled:0.0}s phase {time:0.0}s gap {gap:0.000} goal {goal} actor {hitter.Actor.Position}";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,"Approach stalled");}
     }
     // Toss variant pickup: approach (walk), Prepare (bend, paws open), Reach (paws to the
     // contacts), contact and grab. The ball stays where its own physics left it until then.
@@ -359,7 +387,7 @@ internal sealed class ChaoBallGame
         var grip=ChaoGrip.For(picker.Art);
         var toward=prop.Position-picker.Actor.Position;toward.Y=0;
         float fit=ToyCar.GroundStand(picker.Actor,picker.Art);
-        if(float.IsNaN(fit)){LastFailure="Body cannot hold the ball";RouteFailures++;Finish(false);return;}
+        if(float.IsNaN(fit)){LastFailure="Body cannot hold the ball";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,LastFailure);return;}
         float stand=fit*ToyCar.BodySize(picker.Art).Z;
         // Reach only for a ball at rest; if it rolls on (or toward the body) while the paws come
         // down, let go of the pose and come round again rather than pulling it in.
@@ -390,7 +418,7 @@ internal sealed class ChaoBallGame
                 }
                 else if(!Walk(picker,spot,dt)){Fail(picker);return;}
                 stalled=picker.Actor.Position.DistanceTo(before)<.0001f ? stalled+dt : 0;
-                if(stalled>7 || time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure=$"Pickup approach stalled {stalled:0.0}s phase {time:0.0}s stand {stand:0.000} ball {toward.Length():0.000} spot {Flat(spot-picker.Actor.Position):0.000} grip {grip.Stage} releases {grip.Releases}";RouteFailures++;Finish(false);}
+                if(stalled>7 || time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure=$"Pickup approach stalled {stalled:0.0}s phase {time:0.0}s stand {stand:0.000} ball {toward.Length():0.000} spot {Flat(spot-picker.Actor.Position):0.000} grip {grip.Stage} releases {grip.Releases}";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,"Pickup approach stalled");}
                 return;
             }
             if(!grip.Claim(this)){Fail(picker);return;}
@@ -412,7 +440,7 @@ internal sealed class ChaoBallGame
         // Not quite within the paws: let go of the pose and step again (never pull the ball over).
         LastFailure=$"Paws short by {ChaoGrip.Shortfall(picker.Art,left,right):0.000}";
         grip.Release(this,picker.Art);
-        if(time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure="Ball out of paw reach";RouteFailures++;Finish(false);}
+        if(time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure="Ball out of paw reach";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,LastFailure);}
     }
     // The ball's centre is carried by the paws; the paws are placed on the contacts of that centre.
     private void HoldPose(ChaoIntroductions.Candidate holder,Vector3 centre,float lean,bool walking=false)
@@ -509,7 +537,7 @@ internal sealed class ChaoBallGame
     }
     private void Fail(ChaoIntroductions.Candidate c)
     {
-        LastFailure=walkers.GetValueOrDefault(c.Actor)?.Route.LastFailure ?? LastFailure;RouteFailures++;Finish(false);
+        LastFailure=walkers.GetValueOrDefault(c.Actor)?.Route.LastFailure ?? LastFailure;RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,"Route failed: "+LastFailure);
     }
     private Vector3 KickDirection(ChaoIntroductions.Candidate hitter)
     {
@@ -593,7 +621,7 @@ internal sealed class ChaoBallGame
     private static bool CanRoute(CharacterBody3D actor,Vector3 point)=>
         ChaoGroundNavigation.CheckPoint(actor,point,NavigationContext.Garden,actor.Position.Y).Ok &&
         (ChaoGroundNavigation.CheckSegment(actor,actor.Position,point,NavigationContext.Garden)==GroundRejection.None || ChaoGroundNavigation.FindDetour(actor,actor.Position,point,NavigationContext.Garden)!=null);
-    private void ReleasePeer()
+    private void ReleasePeer(ChaoActionOutcome outcome,string reason)
     {
         if(b!=null && phase==Phase.Offer)
         {
@@ -605,14 +633,15 @@ internal sealed class ChaoBallGame
             if(ball!=null && GodotObject.IsInstanceValid(ball) && GodotObject.IsInstanceValid(b.Actor)){ball.DropBall(b.Actor);if(ball.AwaitingCatchBy(b.Actor))ball.AwaitCatch(null,null);}
             if(GodotObject.IsInstanceValid(b.Art)){ChaoGrip.For(b.Art).Release(this,b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
         }
-        if(sharedReservation!=null && ball!=null && GodotObject.IsInstanceValid(ball) && ballReservation is {} lease &&
-            ball.TransferPlayback(lease,nameof(ChaoBallGame)) is {} solo)
-        {ballReservation=solo;sharedReservation=null;}
+        // Only the partner's participation ends; the ball lease stays with the initiator's action.
+        var leaving=partnerSeat;partnerSeat=null;
+        if(leaving!=null)session?.Leave(leaving,outcome,reason);
         b=null;towardB=false;
     }
-    private void Finish(bool successful)
+    private void Finish(bool successful,ChaoActionOutcome failure=ChaoActionOutcome.ExecutionFailed,string reason="")
     {
-        if(successful && passes>=2 && a!=null && ball!=null)
+        bool rewarded=successful && passes>=2 && a!=null && ball!=null;
+        if(rewarded)
         {
             ball.CompleteLearnedPlay();a.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"beach-ball");
             if(b!=null)
@@ -621,9 +650,23 @@ internal sealed class ChaoBallGame
                 b.Pet.LearnedPreferences.Credit(LearnedItemGroup.Toy,"beach-ball",b.Pet.History.Seconds,contactSession+":peer");
                 b.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"shared-ball");SharedCompleted++;
             }
-            else{ball.CompleteSoloHabit();SoloCompleted++;}
+            else{ball!.CompleteSoloHabit();SoloCompleted++;}
         }
-        Cancel();
+        Cancel(rewarded ? ChaoActionOutcome.Success : failure,rewarded ? (b!=null ? "Shared ball play completed" : "Ball play completed") :
+            reason.Length>0 ? reason : "Ball play ended with too few passes");
+    }
+    private bool OpenSession(out string refusal)
+    {
+        refusal="";
+        if(GardenGame.SessionsOf(a!.Actor) is not {} registry)return true;
+        var slot=GardenGame.ActionSlotOf(a.Actor);
+        if(slot==null)return true;
+        var category=slot.Coordinator.SelectedActivity==ChaoActivity.Socialize ? ChaoActivity.Socialize : ChaoActivity.Play;
+        session=ChaoSharedAction.TryStart(registry,"BallPlay",nameof(ChaoBallGame),
+            new[]{new ChaoSharedSeat(a.Id,slot,ChaoSharedRole.Initiator,"beach ball",category)},CancelMember);
+        if(session==null){refusal="Shared session refused: "+registry.LastRefusal;return false;}
+        initiatorSeat=session.MemberFor(a.Id);
+        return true;
     }
     private static bool Critical(PetState p)=>p.Energy<28 || p.Fullness<25 || !p.CanAct || p.Mood.Sleeping;
     private static bool Valid(ChaoIntroductions.Candidate c)=>GodotObject.IsInstanceValid(c.Actor) && c.Actor.IsInsideTree() && !c.Actor.IsQueuedForDeletion() && GodotObject.IsInstanceValid(c.Art) && c.Pet.CanAct;
@@ -653,6 +696,9 @@ internal sealed class ChaoBallGame
     private void Next(Phase next)
     {
         if(next==Phase.Consider){ConsiderEntries++;if(decided)RepeatedThinking++;}
+        // Play phases execute for every consented participant; invitation phases keep their state.
+        if(next is not (Phase.Consider or Phase.Offer or Phase.Answer or Phase.Refuse))
+            session?.Progress(ChaoActionPhase.Executing,next.ToString());
         phase=next;time=0;stalled=0;if(next is Phase.Solo or Phase.Fetch)soloDirection=Vector3.Zero;
     }
 }
