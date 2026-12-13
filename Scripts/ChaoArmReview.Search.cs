@@ -33,7 +33,9 @@ public partial class ChaoArmReview
         GD.Print($"SEARCH inside: body centre {mori.Solid.Inside(new(0,.10f,0))}, head centre {mori.Solid.Inside(new(0,.27f,.0f))}, foot {mori.Solid.Inside(new(-.046f,.02f,.0f))}, front air {mori.Solid.Inside(new(0,.10f,.20f))}, side air {mori.Solid.Inside(new(.2f,.15f,0))}");
         GD.Print($"SEARCH shoulders Mori {mori.ShoulderL} {mori.ShoulderR} reach {mori.Reach:0.000}; power {bodies[1].ShoulderL} reach {bodies[1].Reach:0.000} size {bodies[1].Size}");
         string mode=OS.GetEnvironment("MORI_SEARCH") ?? "guitar";
-        if(mode=="guitar")SearchGuitar(bodies);else if(mode=="synth")SearchSynth(bodies);else SearchRattle(bodies);
+        if(mode=="ball")SearchBall(Forms.Select(Measure).ToArray());
+        else if(mode=="ballpick")SearchBallPick(Forms.Select(Measure).ToArray());
+        else if(mode=="guitar")SearchGuitar(bodies);else if(mode=="synth")SearchSynth(bodies);else SearchRattle(bodies);
         GetTree().Quit();
     }
 
@@ -84,6 +86,63 @@ public partial class ChaoArmReview
         GD.Print($"SEARCH guitar candidates without penetration: {results.Count}");
     }
 
+    // Beach ball held in both paws (sphere of the real ball radius): centre in front of the body
+    // in body units, paws on its sides (contact direction given by drop/back from the equator).
+    private void SearchBall(Body[] bodies)
+    {
+        var points=LocalPoints(new ToyCar{IsBeachBall=true}).Select(p=>p-Vector3.Up*ToyCar.BallRadius).ToList();
+        var results=new List<(float Score,string Text)>();
+        foreach(float hy in new[]{.13f,.15f,.17f,.19f,.21f,.23f,.25f,.27f,.29f,.31f})
+        foreach(float hz in new[]{.16f,.18f,.20f,.22f,.24f,.26f})
+        foreach(float drop in new[]{-.5f,-.25f,0f,.25f})
+        foreach(float back in new[]{.5f,.75f,1f,1.25f,1.5f,2f,3f})
+        {
+            float worst=0;bool hit=false;string detail="";
+            foreach(var body in bodies)
+            {
+                var centre=new Vector3(0,hy*body.Size.Y,hz*body.Size.Z);
+                if(points.Any(p=>body.Solid.Inside(centre+p))){hit=true;break;}
+                var (minus,plus)=ToyCar.PawContacts(centre,Vector3.Right,Vector3.Up,Vector3.Back,drop,back);
+                var (l,r)=body.ShoulderL.X<body.ShoulderR.X ? (minus,plus) : (plus,minus);
+                float g=Mathf.Max(Gap(body.ShoulderL,body.Reach,l),Gap(body.ShoulderR,body.Reach,r));
+                worst=Mathf.Max(worst,g);detail+=$" [{g:0.000}]";
+            }
+            if(hit)continue;
+            results.Add((worst,$"centre ({hy},{hz}) drop {drop} back {back} gaps{detail}"));
+        }
+        foreach(var r in results.OrderBy(r=>r.Score).Take(20))GD.Print($"SEARCH ball {r.Score:0.000} {r.Text}");
+        foreach(var level in results.GroupBy(r=>r.Text.Substring(0,r.Text.IndexOf(',')))) {var best=level.OrderBy(r=>r.Score).First();GD.Print($"SEARCH ball-level {best.Score:0.000} {best.Text}");}
+        GD.Print($"SEARCH ball candidates without penetration: {results.Count}; reaches {string.Join(" ",bodies.Select(b=>b.Reach.ToString("0.000")))}");
+    }
+    // Picking the ball up from the ground: the body bends forward by `lean` about the feet; the
+    // ball lies on the floor at `d` body units in front. Tested in the body's own frame.
+    private void SearchBallPick(Body[] bodies)
+    {
+        // 8% larger than the ball: a clearance margin for heads and bodies that differ a little from the test forms.
+        var points=LocalPoints(new ToyCar{IsBeachBall=true}).Select(p=>(p-Vector3.Up*ToyCar.BallRadius)*1.08f).ToList();
+        var results=new List<(float Score,string Text)>();
+        foreach(float lean in new[]{0f,.03f,.06f,.10f,.14f,.18f,.22f})
+        foreach(float d in new[]{.23f,.24f,.25f,.26f,.27f,.28f,.30f})
+        foreach(float drop in new[]{-.75f,-.5f,-.25f,0f})
+        foreach(float back in new[]{1.5f,2f,3f})
+        {
+            float worst=0;bool hit=false;string detail="";var toBody=new Basis(Vector3.Right,-lean);
+            foreach(var body in bodies)
+            {
+                var world=new Vector3(0,ToyCar.BallRadius,d*body.Size.Z);var centre=toBody*world;
+                if(points.Any(p=>body.Solid.Inside(centre+toBody*p))){hit=true;break;}
+                var (minus,plus)=ToyCar.PawContacts(world,Vector3.Right,Vector3.Up,Vector3.Back,drop,back);
+                minus=toBody*minus;plus=toBody*plus;
+                var (l,r)=body.ShoulderL.X<body.ShoulderR.X ? (minus,plus) : (plus,minus);
+                float g=Mathf.Max(Gap(body.ShoulderL,body.Reach,l),Gap(body.ShoulderR,body.Reach,r));
+                worst=Mathf.Max(worst,g);detail+=$" [{g:0.000}]";
+            }
+            if(hit)continue;
+            results.Add((worst,$"lean {lean} d {d} drop {drop} back {back} gaps{detail}"));
+        }
+        foreach(var r in results.OrderBy(r=>r.Score).ThenByDescending(r=>r.Text).Take(25))GD.Print($"SEARCH ballpick {r.Score:0.000} {r.Text}");
+        GD.Print($"SEARCH ballpick candidates without penetration: {results.Count}");
+    }
     private void SearchRattle(Body[] bodies)
     {
         var points=LocalPoints(new ToyCar{IsRattle=true});

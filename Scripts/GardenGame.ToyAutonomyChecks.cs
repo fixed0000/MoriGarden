@@ -37,7 +37,7 @@ public partial class GardenGame
             ChaoToyAutonomy.For(pet).Bind("solo-fixture");pet.Run=300;pet.Fullness=pet.Energy=85;pet.Fun=25;pet.SocialNeed=65;ImportedChao.ApplyDevelopment(friendArt,pet);
             var initiator=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
             Check(prop.BeginPlay(friend,pet),"existing toy starter accepts a reachable ground ball");
-            var solo=new ChaoBallGame();Vector3 original=prop.Position;
+            var solo=new ChaoBallGame(null,BallVariant.Ground);Vector3 original=prop.Position;
             solo.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});
             Check(prop.Position.DistanceTo(original)<.001f,"starting ball play never teleports the prop into paws");
             int firstHit=-1;float movedBefore=0;
@@ -54,11 +54,15 @@ public partial class GardenGame
             GD.Print($"SOLO_DEBUG first={firstHit} hits={solo.PhysicalHits} completed={solo.SoloCompleted} route={solo.RouteFailures} stage={solo.Stage} actor={friend.Position} ball={prop.Position} drift={movedBefore}");
             Check(firstHit>=0 && solo.PhysicalHits>=2 && solo.SoloCompleted==1 && movedBefore<.025f,"solo Chao approaches, makes visible contacts, watches rolls and chases the current ball");
             Check(!solo.Active && prop.PlayActor==null,"solo play has a bounded successful ending");
+            prop=await TossChecks(Check,Shot,initiator);
+            // The zone-change check rebuilt the garden: take the current resident nodes.
+            residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao?.CanAct==true).ToArray();
+            foreach(var e in residents)e.Position=new(35,0,25);
             var peer=residents[0];peer.Position=new(21.4f,0,14);friend.Position=new(20,0,14);prop.Position=new(20,0,14.38f);prop.StopRolling();
             foreach(var state in new[]{pet,peer.Chao!}){state.Run=300;state.Fullness=state.Energy=85;state.Fun=15;state.Joy=85;state.SocialNeed=80;state.Sociability=100;state.Personality!.Solitude=-100;}
             var link=pet.SocialLink("main",peer.Data.Id,true)!;link.Met=link.Introduced=true;link.Score=60;
             var visitor=new ChaoIntroductions.Candidate(peer.Data.Id,peer,peer.Art,peer.Chao!);ChaoToyAutonomy.For(pet).Bind("fixture-social");ChaoToyAutonomy.For(peer.Chao!).Bind("fixture-peer");
-            bool invitationShot=false,sharedShot=false;bool accepted=false;var shared=new ChaoBallGame();int contactsBefore=prop.BallContacts;
+            bool invitationShot=false,sharedShot=false;bool accepted=false;var shared=new ChaoBallGame(null,BallVariant.Ground);int contactsBefore=prop.BallContacts;
             for(int attempt=0;attempt<8 && !accepted;attempt++)
             {
                 pet.History.Advance(100);peer.Chao!.History.Advance(100);pet.GardenSeconds+=100;pet.Fun=peer.Chao.Fun=15;
@@ -95,12 +99,12 @@ public partial class GardenGame
             {
                 pet.History.Advance(100);peer.Chao!.History.Advance(100);pet.GardenSeconds+=100;pet.Fun=peer.Chao.Fun=15;pet.Energy=85;peer.Chao.Energy=35;
                 friend.Position=new(20,0,14);peer.Position=new(21.4f,0,14);prop.Position=new(20,0,14.38f);prop.StopRolling();prop.BeginPlay(friend,pet);
-                var refusal=new ChaoBallGame();
+                var refusal=new ChaoBallGame(null,BallVariant.Ground);
                 for(int f=0;f<1500 && !refused;f++){prop.Advance(1f/30);refusal.Advance(1f/30,pet,new[]{initiator,visitor},new[]{visitor},new[]{prop});refused=refusal.Refused>0;if(f>1 && !refusal.Active)break;}
                 refusal.Cancel();
             }
             Check(refused && relationsBefore==JsonSerializer.Serialize(pet.SocialLinks),"actual tired receiver refuses visibly without a friendship reward or penalty");
-            pet.Fun=15;pet.Energy=85;prop.Position=friend.Position+Vector3.Back*.38f;prop.BeginPlay(friend,pet);var interrupted=new ChaoBallGame();interrupted.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});prop.TakeFromPlay();interrupted.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});
+            pet.Fun=15;pet.Energy=85;prop.Position=friend.Position+Vector3.Back*.38f;prop.BeginPlay(friend,pet);var interrupted=new ChaoBallGame(null,BallVariant.Ground);interrupted.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});prop.TakeFromPlay();interrupted.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});
             Check(!interrupted.Active && prop.PlayActor==null && !prop.BallManaged,"taking the ball cancels the existing executor and releases every owner");
             if(seconds==0)
             {

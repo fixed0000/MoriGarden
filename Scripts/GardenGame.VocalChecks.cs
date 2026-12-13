@@ -63,7 +63,7 @@ public partial class GardenGame
             Check(true,"existing real shared ball and instrument scenarios pass unchanged");
             GD.Seed(914);friend.Position=new(20,0,14);residents[0].Position=new(20.6f,0,14);pet.Fun=states[1].Fun=0;pet.Energy=states[1].Energy=90;pet.Joy=states[1].Joy=80;pet.Sociability=80;
             var beach=world.GetNode<ToyCar>("BeachBall");beach.FinishBall();Check(beach.BeginPlay(friend,pet),"actual bound pair takes beach ball");
-            var sharedBall=new ChaoBallGame();bool sawToss=false;int pairVoices=D(0).SpecialCount+D(1).SpecialCount;
+            var sharedBall=new ChaoBallGame(null,BallVariant.Ground);bool sawToss=false;int pairVoices=D(0).SpecialCount+D(1).SpecialCount;
             for(int f=0;f<2400;f++)
             {sharedBall.Advance(1f/30,pet,both,both,new[]{beach});for(int i=0;i<2;i++){states[i].AdvanceCurrentState(1f/30,false);models[i].StepVocal(states[i],false,1f/30,true);models[i]._PhysicsProcess(1f/30);}sawToss|=sharedBall.Stage=="Toss";if(f%200==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(f>2 && !sharedBall.Active)break;}
             Check(sawToss && D(0).SpecialCount+D(1).SpecialCount>pairVoices && beach.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stream is AudioStreamWav,"actual ball pair uses personal voices while ball retains its own WAV channel");sharedBall.Cancel();Idle();

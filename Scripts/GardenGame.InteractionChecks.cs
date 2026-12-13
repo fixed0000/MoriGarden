@@ -42,6 +42,8 @@ public partial class GardenGame
         var ball=world.GetNode<ToyCar>("BeachBall"); ball.FinishBall();
         var link=pet.SocialLink("main",guest.Data.Id,true)!; link.Met=link.Introduced=true;
         if(!ball.BeginPlay(friend,pet)) throw new Exception("Leader cannot start ball play");
+        // The candidate selector is checked on the ground game (a crawling leader never offers shared toss play).
+        ballGame=new ChaoBallGame(null,BallVariant.Ground);
         bool tossing=false;
         for(int i=0;i<2000;i++)
         {
@@ -50,7 +52,7 @@ public partial class GardenGame
             if(ballGame.Stage=="Toss" && ballGame.Active) { tossing=true; break; }
         }
         if(!tossing) throw new Exception("The garden's actual candidate selector never started shared ball play");
-        ballGame.Cancel(); moriLeisure.Cancel(friendArt);
+        ballGame.Cancel(); ballGame=new ChaoBallGame(); moriLeisure.Cancel(friendArt);
         friend.Position=new(22,0,15); ImportedChao.ClearActionPause(friendArt);
         var quick=new ChaoGreeting(); ImportedChao.StandForAction(friendArt);
         ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);

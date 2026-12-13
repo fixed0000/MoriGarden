@@ -36,6 +36,8 @@ public partial class ImportedChao : Node3D
     private Vector3 development=Vector3.One;
     private bool crawls, wasCrawling;
     internal static bool IsCrawling(Node3D art) => art is ImportedChao model && model.wasCrawling;
+    // The model crawls instead of walking (young Chao); it cannot stand to hold a large item.
+    internal static bool CrawlsByNature(Node3D art) => art is ImportedChao model && model.crawls;
     private float poseHeading,turnGait;
     internal static void StandForAction(Node3D art) { if (art is ImportedChao model) model.wasCrawling=false; }
     // Held in the player's arms (SADX/SA2B style): upright body, level head, legs hanging

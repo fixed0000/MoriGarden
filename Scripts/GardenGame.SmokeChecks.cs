@@ -1301,7 +1301,7 @@ public partial class GardenGame
         }
         GD.Seed(914);ChaoToyAutonomy.For(first).Bind("ball-smoke-a");ChaoToyAutonomy.For(second).Bind("fixture-peer");
         Setup();prop.Position=friend.Position+Vector3.Back*.38f;second.SocialNeed=first.SocialNeed=80;first.Sociability=100;
-        var test=new ChaoBallGame(_=>true);
+        var test=new ChaoBallGame(_=>true,BallVariant.Ground);
         bool thought=false,roll=false,chase=false,hit=false;
         for(int i=0;i<3000;i++)
         {
@@ -1313,7 +1313,7 @@ public partial class GardenGame
             throw new Exception($"Ground ball session failed: thought={thought}, roll={roll}, chase={chase}, hit={hit}, stage={test.Stage}, passes={test.CompletedPasses}, invites={test.Invitations}, accepted={test.Accepted}, refused={test.Refused}, free={test.FreePeersSeen}, eligible={test.EligiblePeersSeen}, reason={test.LastInvitationReason}");
         foreach(int response in new[]{0,1,2})
         {
-            Setup();prop.Position=friend.Position+Vector3.Back*.38f;test=new ChaoBallGame(_=>true);
+            Setup();prop.Position=friend.Position+Vector3.Back*.38f;test=new ChaoBallGame(_=>true,BallVariant.Ground);
             if(response==0)link.SetScoreFrom("b",-30);
             else{second.Energy=35;second.Joy=20;second.Manners=response==1 ? 90 : 10;}
             bool refused=false;string relations=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks);
@@ -1325,7 +1325,7 @@ public partial class GardenGame
             if((!refused && response!=0) || test.SharedCompleted>0 || test.Active || relations!=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks))
                 throw new Exception("Receiver refusal must remain visible, bounded and relationship-neutral: "+response);
         }
-        Setup();test=new ChaoBallGame();test.Advance(.1f,root,both,both,new[]{prop});
+        Setup();test=new ChaoBallGame(null,BallVariant.Ground);test.Advance(.1f,root,both,both,new[]{prop});
         prop.TakeFromPlay();test.Advance(.1f,root,both,both,new[]{prop});
         if(test.Active)throw new Exception("Taking the ball did not free both Chao");
         foreach (string name in new[]{"ElectricGuitar","Synthesizer"})

@@ -85,7 +85,7 @@ public partial class GardenGame
             if(lostState.LearnedPreferences.ToyPreferences.Count!=0)throw new Exception("A disappeared actor earned play credit");
             var beach=new ToyCar{IsBeachBall=true};world.AddChild(beach);pet.Fun=5;beach.Position=friend.Position;
             int soloHabitBefore=pet.ActivityHabits.Entries.TryGetValue("Play",out var playHabit) ? playHabit.ExperienceCount : 0;
-            beach.BeginPlay(friend,pet);var solo=new ChaoBallGame();var candidate=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
+            beach.BeginPlay(friend,pet);var solo=new ChaoBallGame(null,BallVariant.Ground);var candidate=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
             for(int n=0;n<180;n++){pet.Tick(.05f,false);solo.Advance(.05f,pet,new[]{candidate},Array.Empty<ChaoIntroductions.Candidate>(),new[]{beach});}
             if(pet.LearnedPreferences.ToyPreferences["beach-ball"].ExperienceCount!=1)throw new Exception("Natural solo ball completion did not teach the ball type");
             if(!pet.ActivityHabits.Entries.TryGetValue("Play",out var soloHabit) || soloHabit.ExperienceCount!=soloHabitBefore+1 || pet.ActivityHabits.Entries.ContainsKey("Socialize"))

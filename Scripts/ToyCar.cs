@@ -289,6 +289,7 @@ public partial class ToyCar : CharacterBody3D
         GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stop();
         if (IsInstanceValid(playArt)) { playArt!.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false); ImportedChao.PauseAfterAction(playArt); }
         if (strap!=null) strap.Hide();
+        if (IsBeachBall) DropBall();
         player=null;
         playChao=null;
         playArt=null;
@@ -307,16 +308,19 @@ public partial class ToyCar : CharacterBody3D
     public void Hold(Vector3 at)
     {
         if (strap!=null) strap.Hide();
-        held=true;ballVelocity=Vector3.Zero;
+        held=true;ballVelocity=Vector3.Zero;ballTossed=false;ballHolder=null;catcher=null;catchWindow=null;
         Position=at;
     }
 
     public void Toss(Vector3 impulse)
     {
-        held=false;ballVelocity=Vector3.Zero;
+        if (strap!=null) strap.Hide();
+        held=false;ballHolder=null;catcher=null;catchWindow=null;
+        // The beach ball has its own physics (one motion owner): released, it bounces as a tossed ball.
+        if(IsBeachBall){inFlight=false;ballVelocity=impulse;ballTossed=true;BallOnGround=false;return;}
+        ballVelocity=Vector3.Zero;
         inFlight=true;
         velocity=impulse; bounces=0;
-        if (strap!=null) strap.Hide();
     }
 
     public void HoldByChao(CharacterBody3D actor,Node3D art)

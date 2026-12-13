@@ -143,7 +143,7 @@ public partial class GardenGame
             for(int seed=0;seed<500;seed++)for(int i=0;i<3;i++)
             {
                 ClearLeases();actors[i].Pet.Fun=5;actors[i].Pet.SocialSelection=new(new Random(seed+2011));
-                var picker=new ChaoBallGame(_=>true);beach.BeginPlay(actors[i].Actor,actors[i].Pet);picker.Advance(ChaoThought.Minimum,pet,actors,actors,new[]{beach});
+                var picker=new ChaoBallGame(_=>true,BallVariant.Ground);beach.BeginPlay(actors[i].Actor,actors[i].Pet);picker.Advance(ChaoThought.Minimum,pet,actors,actors,new[]{beach});
                 int selected=Array.FindIndex(actors,c=>c.Id==picker.PartnerId);if(selected<0 || selected==i)throw new Exception("Ball partner identity/eligibility failed");
                 ballCounts[i][selected]++;picker.Cancel();
             }
@@ -160,7 +160,7 @@ public partial class GardenGame
                 // Otherwise their independent coordinator may legitimately begin an atomic
                 // activity during consideration, leaving no eligible receiver.
                 beach.Position=inviter.Actor.Position+inviter.Actor.Basis.Z*.38f;
-                ballGame=new ChaoBallGame(_=>true);var groundGame=ballGame;
+                ballGame=new ChaoBallGame(_=>true,BallVariant.Ground);var groundGame=ballGame;
                 groundGame.Advance(ChaoThought.Minimum,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
                 if(groundGame.PartnerId!=invited.Id)throw new Exception("Idle ball receiver was not eligible");
                 bool finalNeed=false;float reliefA=0,reliefB=0;string favorites=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument;var innate=inviter.Pet.Personality!.Copy();
