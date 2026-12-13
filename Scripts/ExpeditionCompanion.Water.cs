@@ -146,71 +146,145 @@ internal sealed partial class ExpeditionCompanion
         return new(bank,other,direction,30,depth,false,false,detour.Length>0 ? length : 180,sourceId);
     }
 
-    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60) =>
-        ChooseCrossing(trip,nav,dt,out _,out _);
+    private sealed record WaterFacts(string? Blocked,float Effort,float Seconds,float Success,float Danger);
 
-    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt,out int alternatives,out float perceivedRisk)
+    private WaterFacts CrossingFacts(WaterChoice choice,WaterTrip trip,ExpeditionNavigation nav,float dt)
     {
-        var p=Pet.State;var profile=p.Personality ?? new ChaoPersonality();var route=trip.Route;
-        float energy=p.Energy/100f,skill=p.IntelligenceAbility/990f,initiative=p.Initiative/990f;
-        float experience=p.History.ObjectBias(route.Source,nav.Area);
-        var mood=p.Mood.Snapshot;
-        float alarm=mood.DominantEmotion==ChaoEmotion.Afraid ? mood.EmotionIntensity*.12f : 0;
-        float risk=Mathf.Clamp(.5f+alarm-profile.Carefree*.002f+profile.Naive*.0015f-experience*.55f,.12f,.88f);
-        float guess=1+(float)(Random.NextDouble()-.5)*.76f*(1-Mathf.Clamp(skill,0,1));
-        float active=energy*.40f+initiative*.25f+profile.Energetic*.0012f+profile.Skillful*.0008f+Mathf.Clamp(mood.Valence,-1,1)*.035f+
-            Mathf.Clamp(p.Bond/100f,-1,1)*.13f+(profile.Curious/100f+DiscoveryDecisions.Curiosity(p)-.5f)*.045f;
-        float social=Mathf.Clamp(p.Sociability/100f+(p.Manners-50)*.001f-profile.Solitude*.003f+profile.Kindness*.0015f,0,1);
+        var p=Pet.State;var route=trip.Route;
         float run=ChaoWalkingPace.Evaluate(p.Run,p.RunAbility,true);
         float waterSpeed=ChaoTraversalProfile.FreeSwimPace(p);
         float swimSeconds=ChaoTraversalProfile.WaterTravelSeconds(route.Width,waterSpeed);
-        float preference=p.History.Confidence*.10f+(p.SwimAbility-Math.Max(p.RunAbility,p.FlyAbility))*.00012f;
-        var best=WaterChoice.Refuse;float score=float.NegativeInfinity;int count=0;
-        void Option(WaterChoice choice,float appeal,float effort,float success,float danger)
+        bool SafeBank()=>nav.Safe(route.Far);
+        bool TouchesWater(Vector3 at)
         {
-            count++;
-            float value=appeal-.37f*effort+Mathf.Clamp(success,0,1)*.30f-risk*danger+
-                (float)(Random.NextDouble()-.5)*(.08f+Mathf.Max(0,profile.Fickle)*.0007f);
-            if(value>score){best=choice;score=value;}
+            var point=new Vector2(at.X,at.Z);
+            return ChaoTraversalProfile.InWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
         }
-        Option(WaterChoice.Refuse,.43f+(1-energy)*.45f,0,1,0);
-        Option(WaterChoice.Wait,.29f+social*.42f+(trip.Peer!=null ? .17f : 0),0,.61f,.01f);
-        Option(WaterChoice.Call,.39f+social*.27f+(1-initiative)*.17f,0,.65f,.01f);
-        if(route.Detour<179)Option(WaterChoice.Detour,.55f+active*.4f,Mathf.Min(2,route.Detour/(run*26)),1,.03f);
-        if(route.Depth<.18f && route.Swimmable)
-            Option(WaterChoice.Wade,.68f+active+experience*.18f,route.Width/(run*8),.98f,.08f);
-        if(ChaoTraversalProfile.CanStartSwimCrossing(p,route.Swimmable,nav.Safe(route.Far),swimSeconds))
+        switch(choice)
         {
-            float reach=(.75f+waterSpeed*(4+energy*9))*guess;
-            float success=reach/Mathf.Max(.5f,route.Width)-Mathf.Max(0,route.Far.Y-nav.Water.LevelAt(new(route.Far.X,route.Far.Z))-.2f)*(.48f-p.PowerAbility*.0003f);
-            Option(WaterChoice.Swim,.43f+active+experience*.48f+preference,swimSeconds/16,success,.58f);
-            if(trip.Peer!=null)Option(WaterChoice.FollowPeer,.46f+active*.68f+social*.46f,swimSeconds/17,success,.44f);
+            case WaterChoice.Refuse:return new(null,0,0,1,0);
+            case WaterChoice.Wait:return new(null,0,5,.61f,.01f);
+            case WaterChoice.Call:return new(null,0,7,.65f,.01f);
+            case WaterChoice.Detour:
+                return new(route.Detour<179 && SafeBank() ? null : "No safe dry bypass",
+                    Mathf.Min(2,route.Detour/(run*26)),route.Detour/run,1,.03f);
+            case WaterChoice.Wade:
+                return new(route.Depth<.18f && route.Swimmable && SafeBank() ? null : "Not a shallow clear route to a safe bank",
+                    route.Width/(run*8),route.Width/run,.98f,.08f);
+            case WaterChoice.Swim:
+            case WaterChoice.FollowPeer:
+                var peer=trip.Peer;
+                bool together=choice==WaterChoice.FollowPeer;
+                bool peerAvailable=peer!=null && GodotObject.IsInstanceValid(peer.Body) && !peer.Held &&
+                    peer.Pet.State.CanAct && peer.waterTrip is { Stage:WaterStage.Cross } activePeer &&
+                    activePeer.Route.Source==route.Source;
+                bool swim=ChaoTraversalProfile.CanStartSwimCrossing(p,route.Swimmable,SafeBank(),swimSeconds);
+                float reach=.75f+waterSpeed*(4+p.Energy/100f*9);
+                float bank=nav.Water.LevelAt(new(route.Far.X,route.Far.Z));
+                float success=reach/Mathf.Max(.5f,route.Width)-Mathf.Max(0,route.Far.Y-bank-.2f)*(.48f-p.PowerAbility*.0003f);
+                return new(!swim ? "Swimming capability, energy or safe bank requirement failed" :
+                    together && !peerAvailable ? "No available crossing partner" : null,
+                    swimSeconds/(together ? 17 : 16),swimSeconds,success,together ? .44f : .58f);
+            case WaterChoice.Jump:
+                var jump=ChaoTraversalProfile.WaterJump(p);
+                float range=jump.LandingRange(route.Far.Y-Body.Position.Y,dt);
+                bool jumpSafe=!ChaoWalkingPace.Crawls(p.Run) && route.Landable && SafeBank()
+                    && range>=Flat(Body.Position,route.Far)-.55f
+                    && ChaoMotion.TryJumpLanding(Body,jump,JumpHeading(route.Far),dt,out var landing,TouchesWater)
+                    && Flat(landing,route.Far)<.55f && nav.Safe(landing);
+                return new(jumpSafe ? null : "No physically reachable safe jump landing",.38f,jumpSafe ? jump.DescendingTime(route.Far.Y-Body.Position.Y,dt) : 0,
+                    range/Mathf.Max(.25f,Flat(route.Near,route.Far)),.60f);
+            case WaterChoice.Fly:
+                var landed=Body.Position;
+                var flightProfile=ChaoTraversalProfile.Flight(p);
+                bool flight=!ChaoWalkingPace.Crawls(p.Run) && ChaoTraversalProfile.CanConsiderCrossingFlight(p) && SafeBank()
+                    && ChaoMotion.TryFlightLanding(Body,flightProfile,JumpHeading(route.Far),dt,out landed,TouchesWater)
+                    && Flat(landed,route.Far)<.55f && nav.Safe(landed);
+                return new(flight ? null : "No physically reachable safe flight landing",.32f,flight ? flightProfile.Landing(route.Far.Y-Body.Position.Y,dt).Seconds : 0,
+                    Flat(Body.Position,landed)/Mathf.Max(.25f,Flat(route.Near,route.Far)),.46f);
+            default:throw new ArgumentOutOfRangeException(nameof(choice));
         }
-        if(!ChaoWalkingPace.Crawls(p.Run))
+    }
+
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60) =>
+        ChooseCrossing(trip,nav,dt,out _);
+
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt,out ChaoDecisionSnapshot decision)
+    {
+        var p=Pet.State;var route=trip.Route;
+        var traits=ChaoPersonalityActivityWeights.Normalize(p.Personality);
+        float energy=p.Energy/100f,initiative=p.Initiative/990f;
+        float experience=p.History.ObjectBias(route.Source,nav.Area);
+        var mood=p.Mood.Snapshot;
+        float risk=Mathf.Clamp(.5f+(mood.DominantEmotion==ChaoEmotion.Afraid ? mood.EmotionIntensity*.12f : 0),.12f,.88f);
+        float temperament=traits.Energetic*.12f+(traits.Curious+DiscoveryDecisions.Curiosity(p)-.5f)*.045f;
+        float social=Mathf.Clamp(p.Sociability/100f+(p.Manners-50)*.001f-traits.Solitude*.30f+traits.Kindness*.15f,0,1);
+        float attraction=Mathf.Clamp(mood.Valence,-1,1)*.035f+Mathf.Clamp(p.Bond/100f,-1,1)*.13f;
+        float familiarity=Mathf.Clamp(Mathf.Abs(experience)*2,0,1);
+        const float scale=1f/4;
+        var rows=new List<ChaoOptionScore>();
+        var variation=new Dictionary<string,float>();
+        ChaoOptionScore? best=null;
+        float bestValue=float.NegativeInfinity;
+
+        void Option(WaterChoice choice,float baseline,float active=0,float socialWeight=0,float learned=0)
         {
-            var jump=ChaoTraversalProfile.WaterJump(p);
-            float width=Flat(route.Near,route.Far);
-            var heading=JumpHeading(route.Far);
-            float range=jump.LandingRange(route.Far.Y-Body.Position.Y,dt);
-            bool TouchesWater(Vector3 at)
-            {
-                var point=new Vector2(at.X,at.Z);
-                return ChaoTraversalProfile.InWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
-            }
-            if(route.Landable && range>=Flat(Body.Position,route.Far)-.55f && nav.Safe(route.Far) &&
-                ChaoMotion.TryJumpLanding(Body,jump,heading,dt,out var landing,TouchesWater) &&
-                Flat(landing,route.Far)<.55f && nav.Safe(landing))
-                Option(WaterChoice.Jump,.57f+active,.38f,range*guess/Mathf.Max(.25f,width),.60f);
-            if(ChaoTraversalProfile.CanConsiderCrossingFlight(p) && nav.Safe(route.Far) &&
-                ChaoMotion.TryFlightLanding(Body,ChaoTraversalProfile.Flight(p),heading,dt,out var flightLanding,TouchesWater) &&
-                Flat(flightLanding,route.Far)<.55f && nav.Safe(flightLanding))
-            {
-                float reach=Flat(Body.Position,flightLanding);
-                Option(WaterChoice.Fly,.59f+active,.32f,reach*guess/Mathf.Max(.25f,width),.46f);
-            }
+            var facts=CrossingFacts(choice,trip,nav,dt);
+            bool attempt=choice is WaterChoice.Wade or WaterChoice.Swim or WaterChoice.FollowPeer or WaterChoice.Jump or WaterChoice.Fly;
+            var option=new ChaoOption(choice.ToString(),route.Source,
+                facts.Blocked!=null ? ChaoFeasibility.Unavailable : attempt ? ChaoFeasibility.Attemptable : ChaoFeasibility.Routine,
+                facts.Blocked ?? "Mandatory route checks passed",facts.Blocked!=null ? 0 : facts.Seconds,
+                attempt ? Mathf.Clamp(facts.Effort,0,1) : null,
+                facts.Blocked!=null ? null : facts.Effort,attempt ? risk : null,1-familiarity,
+                SocialValue:socialWeight,ExpectedOutcome:"Reach safe bank or stay on shore",
+                EstimatedSuccess:attempt ? Mathf.Clamp(facts.Success,0,1) : null,
+                PhysicalDanger:attempt ? facts.Danger : null);
+            var assessment=ChaoDecisionEngine.Assess(option,p.IntelligenceAbility,traits,p.History.Confidence,AssessmentRandom);
+            var factors=new ChaoDecisionFactors(1+baseline+attraction*active-.37f*(float.IsFinite(facts.Effort) ? facts.Effort : 0)+
+                (attempt ? .15f : .30f*facts.Success-risk*facts.Danger),
+                active*energy*.40f,active*temperament+socialWeight*social,
+                Experience:learned*experience,Initiative:active*initiative*.25f);
+            var row=ChaoDecisionEngine.Evaluate(option,ChaoDecisionEngine.Scale(factors,scale),
+                assessment:assessment,weights:new(.30f*scale,facts.Danger*scale,0,.06f*scale));
+            rows.Add(row);
+            if(facts.Blocked!=null)return;
+            float jitter=traits.Fickle>0 ? ChaoDecisionEngine.Variation(ChoiceVariation,.035f*traits.Fickle*scale) : 0;
+            variation.Add(option.ActionId,jitter);
+            float value=row.FinalScore+jitter;
+            if(value>bestValue){best=row;bestValue=value;}
         }
-        alternatives=count;perceivedRisk=risk;
-        return best;
+        Option(WaterChoice.Refuse,.43f+(1-energy)*.45f);
+        Option(WaterChoice.Wait,.29f+(trip.Peer!=null ? .17f : 0),socialWeight:.42f);
+        Option(WaterChoice.Call,.39f+(1-initiative)*.17f,socialWeight:.27f);
+        Option(WaterChoice.Detour,.55f,.4f);
+        Option(WaterChoice.Wade,.68f,1,learned:.18f);
+        Option(WaterChoice.Swim,.43f,1,learned:.48f);
+        Option(WaterChoice.FollowPeer,.46f,.68f,.46f);
+        Option(WaterChoice.Jump,.57f,1);
+        Option(WaterChoice.Fly,.59f,1);
+        var thought=ChaoDecisionEngine.Deliberate(p,new(route.Source,"Evaluate crossing",1-familiarity,
+            familiarity,experience,best?.Assessment?.Difficulty ?? best?.Option.Difficulty ?? .15f,
+            best?.Assessment?.Risk ?? 0,variation.Count));
+        decision=new("Water crossing",new(best?.Option,"Highest eligible crossing score"),rows.AsReadOnly(),
+            thought,new System.Collections.ObjectModel.ReadOnlyDictionary<string,float>(variation));
+        return best==null ? WaterChoice.Refuse : Enum.Parse<WaterChoice>(best.Option.ActionId);
+    }
+
+    private static bool ClearCrossingWater(WaterRoute route,ExpeditionNavigation nav)
+    {
+        float length=Flat(route.Near,route.Far);
+        int samples=Math.Max(1,(int)MathF.Ceiling(length/.25f));
+        for(int i=0;i<=samples;i++)
+        {
+            var point=route.Near.Lerp(route.Far,i/(float)samples);
+            var xz=new Vector2(point.X,point.Z);
+            float depth=nav.Water.Depth(xz);
+            if(depth<=.018f)continue;
+            if(depth>.18f && route.Depth<.18f)return false;
+            point.Y=nav.Water.LevelAt(xz)-.08f;
+            if(!nav.ClearWaterLine(point))return false;
+        }
+        return true;
     }
 
     private Vector3 JumpHeading(Vector3 target)
@@ -255,13 +329,9 @@ internal sealed partial class ExpeditionCompanion
             }
             trip.Stage=WaterStage.Think;
             trip.Time=0;
-            trip.Choice=ChooseCrossing(trip,nav,dt,out int alternatives,out float risk);
-            float experience=p.History.ObjectBias(route.Source,nav.Area);
-            float familiarity=Mathf.Clamp(Mathf.Abs(experience)*2,0,1);
-            ChaoDecisionEngine.BeginThought(p,ChaoDecisionEngine.Deliberate(p,new(route.Source,
-                "Evaluate crossing",1-familiarity,familiarity,experience,
-                Mathf.Clamp(route.Width/12,.15f,1),risk,alternatives)));
-
+            trip.Choice=ChooseCrossing(trip,nav,dt,out var decision);
+            p.ExpeditionDecision=decision;
+            ChaoDecisionEngine.BeginThought(p,decision.Thought!);
         }
         if(trip.Stage==WaterStage.Think)
         {
@@ -277,6 +347,18 @@ internal sealed partial class ExpeditionCompanion
                 return true;
             }
             ChaoThought.Clear(Art);
+            string? blocked=CrossingFacts(trip.Choice,trip,nav,dt).Blocked;
+            if(blocked==null && trip.Choice==WaterChoice.Detour && nav.Plan(Body,route.Far,null,out _).Length==0)
+                blocked="Dry bypass is no longer reachable";
+            if(blocked==null && trip.Choice is WaterChoice.Wade or WaterChoice.Swim or WaterChoice.FollowPeer)
+                blocked=ClearCrossingWater(route,nav) ? null : "The water corridor is no longer clear";
+            if(blocked!=null)
+            {
+                if(p.ExpeditionDecision is {} decision)
+                    p.ExpeditionDecision=decision with { Decision=decision.Decision with { Reason="Cancelled: "+blocked } };
+                EndWater(trip,nav,false);
+                return false;
+            }
             trip.Time=trip.Stall=0;
             if(trip.Choice==WaterChoice.Detour)
             {

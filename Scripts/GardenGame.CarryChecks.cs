@@ -80,8 +80,18 @@ public partial class GardenGame
             Check(!pal.Held && (pal.Intent!=ExpeditionIntent.Observe || pal.Remaining>0) && pal.Body.Position.IsFinite(),$"autonomy resumes after the set-down ({pal.Intent})");
 
             // ---- Pick up while following the player; set down on a slope.
-            pal.SetIntent(ExpeditionIntent.Follow,player.Position,8);await Frames(20);
-            player.Position=pal.Body.Position+Vector3.Forward*1.0f;player.ResetPhysicsInterpolation();Face(pal.Body.Position);
+            team.Command("Follow",player.Position);await Frames(20);
+            // Autonomy can leave the follower on a different bank. Approach
+            // from a supported side and verify the normal interaction target.
+            foreach(var direction in new[]{Vector3.Forward,Vector3.Back,Vector3.Left,Vector3.Right})
+            {
+                var atBank=pal.Body.Position+direction;
+                atBank.Y=nav.Height(atBank.X,atBank.Z);
+                if(!nav.Safe(atBank))continue;
+                player.Position=atBank;player.ResetPhysicsInterpolation();Face(pal.Body.Position);
+                if(NearestPickup()==pal.Body)break;
+            }
+            Check(pal.Intent==ExpeditionIntent.Follow && NearestPickup()==pal.Body,"following companion is the selected pickup");
             Interact();await Frames((int)(PickupDuration/dt)+10);
             Check(pal.Held,"a following companion is picked up");
             Vector3? slope=null;

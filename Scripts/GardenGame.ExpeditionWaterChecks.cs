@@ -28,7 +28,7 @@ public partial class GardenGame
         player.Position=goal;
         player.ResetPhysicsInterpolation();
         team.Command("Call",goal);
-        bool thought=false,wet=false,thoughtShot=false,swimShot=false;
+        bool thought=false,wet=false,thoughtShot=false,swimShot=false,published=false;
         bool graphical=DisplayServer.GetName()!="headless";
         async Task Shot(string name)
         {
@@ -46,6 +46,19 @@ public partial class GardenGame
             maxStep=Mathf.Max(maxStep,ExpeditionCompanion.Flat(previous,follower.Body.Position));
             thought|=follower.WaterDebug.StartsWith("Think",StringComparison.Ordinal);
             wet|=WindfallMeadow.Water.Contains(follower.Body.Position);
+            if(thought && !published)
+            {
+                published=true;
+                var roster=ExpeditionRoster.Available(pet).ToDictionary(entry=>entry.Id,entry=>entry.State);
+                if(!roster.ContainsKey("main"))roster["main"]=pet;
+                var views=team.Members.ToDictionary(member=>member.Pet.Id,member=>member.NavigationDiagnostic);
+                var bridge=new ChaoEditorBridge(System.IO.Path.GetDirectoryName(savePath)!);
+                bridge.Poll(roster,false,navigation:views,canCreate:false);
+                var snapshot=follower.Pet.State.ExpeditionDecision;
+                if(snapshot?.Options.Count!=9 || snapshot.Thought!=follower.Pet.State.Deliberation?.Profile ||
+                    !snapshot.Options.Any(r=>r.Assessment!=null))
+                    throw new Exception("The crossing diagnostic is missing the committed choice or its actual estimates");
+            }
             if(graphical && thought && !thoughtShot){thoughtShot=true;await Shot("shore-thought");}
             if(graphical && wet && !swimShot){swimShot=true;await Shot("pond-crossing");}
             if(i%600==0)GD.Print($"WATER_TRACE {i}: {follower.Body.Position} {follower.WaterDebug} {follower.RouteDebug}");
@@ -130,6 +143,29 @@ public partial class GardenGame
             throw new Exception($"Accidental entry did not yield physical paddling to shore: {novice.Body.Position} {novice.WaterDebug}");
         GD.Print("WATER_ACCIDENTAL_ENTRY_OK: non-swimmer flailed and paddled to land without relocation");
 
+        // Give a second swimmer an opportunity to choose the existing peer
+        // crossing while the first one is in the water on the same route.
+        var peer=team.Members[2];
+        team.Reposition(bank);
+        follower.Body.Position=bank;
+        follower.Pet.State.Energy=100;follower.Pet.State.Swim=3266;
+        follower.StageLeadCrossingFixture(nav,goal);
+        peer.Pet.State.Energy=100;peer.Pet.State.Fullness=90;peer.Pet.State.Swim=950;
+        peer.Pet.State.Initiative=950;peer.Pet.State.Intelligence=990;
+        peer.Pet.State.Sociability=100;peer.Pet.State.Manners=100;peer.Pet.State.Bond=90;
+        peer.Pet.State.Personality=new ChaoPersonality { Solitude=-100,Kindness=100,Energetic=60,Carefree=85 };
+        peer.StagePeerCrossingFixture(follower,goal);
+        bool followedPeer=false;
+        for(int i=0;i<3600 && !(followedPeer && peer.Body.Position.X>16.5f && peer.WaterDebug=="none");i++)
+        {
+            team.Step(1f/60,goal,camera);
+            followedPeer|=peer.WaterDebug.StartsWith("Cross/FollowPeer",StringComparison.Ordinal);
+            if(i%120==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
+        if(!followedPeer || peer.Body.Position.X<=16.5f || !peer.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Valence>0))
+            throw new Exception($"The candidate did not choose and finish the real peer crossing: {peer.WaterDebug}");
+        GD.Print("EXPEDITION_FOLLOW_PEER_OK: accepted the live swimmer and reached land");
+
         // An isolated ledge on the departure bank gives the flight fixture
         // enough height to cross the real pond at the existing flight pace.
         var ledge=new StaticBody3D { Position=new(8.05f,2.79f,z) };
@@ -150,6 +186,27 @@ public partial class GardenGame
 
 internal sealed partial class ExpeditionCompanion
 {
+    internal void StageLeadCrossingFixture(ExpeditionNavigation nav,Vector3 goal)
+    {
+        if(FindWater(nav,goal) is not {} route || !route.Swimmable)
+            throw new InvalidOperationException("The fixture requires a real swimmable route");
+        SetIntent(ExpeditionIntent.Follow,route.Far,45);
+        Body.Position=route.Near;
+        Body.ResetPhysicsInterpolation();
+        waterTrip=new(route,goal){ Stage=WaterStage.Cross,Choice=WaterChoice.Swim };
+    }
+
+    internal void StagePeerCrossingFixture(ExpeditionCompanion leader,Vector3 goal)
+    {
+        if(leader.waterTrip is not { Stage:WaterStage.Cross } lead)
+            throw new InvalidOperationException("The fixture requires an actively crossing partner");
+        ResetWaterTravel();
+        Body.Position=lead.Route.Near;
+        Body.ResetPhysicsInterpolation();
+        SetIntent(ExpeditionIntent.Follow,lead.Route.Near,45);
+        waterTrip=new(lead.Route,goal){ Peer=leader };
+    }
+
     internal void CheckActualCrossingFlight(ExpeditionNavigation nav)
     {
         const float dt=1f/60;

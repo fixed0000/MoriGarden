@@ -174,6 +174,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
         self.walk_rows = {chao["id"]: chao.get("companionWalk") for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
+        self.expedition_decision_rows = {
+            chao["id"]: (chao.get("navigation") or {}).get("decision")
+            for chao in snapshot.get("chao", [])
+        }
         self.thought_rows = {chao["id"]: (chao.get("currentState") or {}).get("deliberation") for chao in snapshot.get("chao", [])}
         self.decision_rows = {chao["id"]: (chao.get("currentState") or {}).get("activity") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
@@ -666,6 +670,32 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             if reason:
                 lines.append(reason)
             lines.append("")
+        expedition = getattr(self, "expedition_decision_rows", {}).get(self.selected)
+        if expedition:
+            picked = expedition.get("Decision") or {}
+            chosen = picked.get("Selected") or {}
+            lines.append(f"{expedition['Context']} · {chosen.get('ActionId', 'None')} · {picked.get('Reason', '')}")
+            variation = expedition.get("Variation") or {}
+            for row in expedition.get("Options", []):
+                option = row["Option"]
+                name = option["ActionId"]
+                if option["Feasibility"] == 0:
+                    lines.append(f"{name} · unavailable · {option['AvailabilityReason']}")
+                    continue
+                factors = row["Factors"]
+                scores = " · ".join(f"{key.lower()} {factors[key]:+.3f}" for key in (
+                    "Baseline", "Need", "Personality", "Initiative", "Habit", "Preference", "Experience"))
+                jitter = variation.get(name, 0)
+                lines.append(f"{name} · score {row['FinalScore'] + jitter:.3f} · variation {jitter:+.3f}\n    {scores}")
+                for label, data, keys in (
+                    ("Objective", option, ("DurationSeconds", "Difficulty", "Effort", "PhysicalDanger", "EstimatedSuccess", "Novelty")),
+                    ("Perceived", row.get("Assessment") or {}, ("Difficulty", "Risk", "Success", "Confidence")),
+                ):
+                    values = [f"{key} {data[key]:.2f}" for key in keys if data.get(key) is not None]
+                    if values:
+                        lines.append(f"    {label} · " + " · ".join(values))
+            self.decision_text.set("\n".join(lines))
+            return
         if not decision:
             lines.append("No garden decision recorded for this Chao.")
             self.decision_text.set("\n".join(lines))

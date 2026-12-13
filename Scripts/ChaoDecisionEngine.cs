@@ -9,18 +9,22 @@ public sealed record ChaoOption(
     string ActionId, string? TargetId, ChaoFeasibility Feasibility, string AvailabilityReason,
     float DurationSeconds, float? Difficulty=null, float? Effort=null, float? Risk=null,
     float? Novelty=null, float? NeedSatisfaction=null, float? SocialValue=null,
-    string? ExpectedOutcome=null, float? EstimatedSuccess=null);
+    string? ExpectedOutcome=null, float? EstimatedSuccess=null, float? PhysicalDanger=null);
 
 public sealed record ChaoDecisionFactors(float Baseline, float Need, float Personality,
     float Habit=0, float Preference=0, float Experience=0, float Rhythm=0, float Initiative=0);
 
 public sealed record ChaoAssessment(float? Difficulty, float? Risk, float? Success,
     float Confidence, float MaximumError);
+public sealed record ChaoAssessmentWeights(float Success, float Risk, float Difficulty, float Confidence);
 
 public sealed record ChaoOptionScore(ChaoOption Option, ChaoDecisionFactors Factors,
     ChaoAssessment? Assessment, float BeforeRepeat, float RepeatPenalty, float FinalScore);
 
 public sealed record ChaoDecision(ChaoOption? Selected, string Reason);
+public sealed record ChaoDecisionSnapshot(string Context, ChaoDecision Decision,
+    IReadOnlyList<ChaoOptionScore> Options, ChaoDeliberationProfile? Thought=null,
+    IReadOnlyDictionary<string,float>? Variation=null);
 
 public sealed record ChaoDeliberationContext(string Action, string Reason, float Novelty,
     float Familiarity, float Experience, float Difficulty, float PerceivedRisk, int Alternatives,
@@ -80,14 +84,16 @@ public static class ChaoDecisionEngine
             pet.Deliberation = thought with { Remaining = 0, State = "Cancelled", EndReason = reason };
     }
     public static ChaoOptionScore Evaluate(ChaoOption option, ChaoDecisionFactors factors,
-        float repeatPenalty=0, ChaoAssessment? assessment=null)
+        float repeatPenalty=0, ChaoAssessment? assessment=null,ChaoAssessmentWeights? weights=null)
     {
         if(option.Feasibility==ChaoFeasibility.Unavailable)
             return new(option,factors,null,0,0,0);
         float baseScore=factors.Baseline+factors.Need;
         float perceived=assessment==null ? 0 :
-            .12f*((assessment.Success ?? .5f)-.5f)-.12f*(assessment.Risk ?? 0)
-            -.08f*(assessment.Difficulty ?? 0)+.06f*assessment.Confidence;
+            (weights?.Success ?? .12f)*((assessment.Success ?? .5f)-.5f)
+            -(weights?.Risk ?? .12f)*(assessment.Risk ?? 0)
+            -(weights?.Difficulty ?? .08f)*(assessment.Difficulty ?? 0)
+            +(weights?.Confidence ?? .06f)*assessment.Confidence;
         float beforeRepeat=Math.Clamp(baseScore+factors.Personality+factors.Habit+factors.Rhythm
             +factors.Preference+factors.Experience+factors.Initiative+perceived,0,1);
         return new(option,factors,assessment,beforeRepeat,repeatPenalty,Math.Max(0,beforeRepeat-repeatPenalty));
@@ -119,8 +125,31 @@ public static class ChaoDecisionEngine
     internal static T PickWeighted<T>(IReadOnlyList<T> options,Func<T,float> weight,
         float total,Random random)
     {
+        if(options.Count==0 || !float.IsFinite(total) || total<=0)return default!;
         float draw=(float)random.NextDouble()*total;
-        foreach(var option in options){draw-=weight(option);if(draw<=0)return option;}
-        return options[^1];
+        T last=default!;
+        foreach(var option in options)
+        {
+            float value=weight(option);
+            if(!float.IsFinite(value) || value<=0)continue;
+            last=option;draw-=value;
+            if(draw<=0)return option;
+        }
+        return last;
     }
+
+    internal static ChaoOptionScore? PickWeighted(IReadOnlyList<ChaoOptionScore> options,Random random)
+    {
+        float total=0;
+        foreach(var row in options)total+=EligibleWeight(row);
+        return PickWeighted(options,EligibleWeight,total,random);
+    }
+
+    private static float EligibleWeight(ChaoOptionScore row) =>
+        row.Option.Feasibility==ChaoFeasibility.Unavailable ? 0 : row.FinalScore;
+
+    internal static ChaoDecisionFactors Scale(ChaoDecisionFactors factors,float scale) => new(
+        factors.Baseline*scale,factors.Need*scale,factors.Personality*scale,
+        factors.Habit*scale,factors.Preference*scale,factors.Experience*scale,
+        factors.Rhythm*scale,factors.Initiative*scale);
 }

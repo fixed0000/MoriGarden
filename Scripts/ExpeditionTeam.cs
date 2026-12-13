@@ -69,10 +69,16 @@ internal sealed class ExpeditionTeam
             member.Partner=null;
             member.CancelWaterPlanning();
             if(command=="Call")member.NoteWaterCall();
-            if(command=="Wait")member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,3);
+            var intent=command=="Wait" ? ExpeditionIntent.Observe : ExpeditionIntent.Follow;
+            float seconds=command=="Wait" ? 3 : command=="Call" ? 14 : 5;
+            member.Pet.State.ExpeditionDecision=new("Expedition command",
+                new(new(intent.ToString(),null,ChaoFeasibility.Routine,"Accepted command",seconds),command),
+                System.Array.Empty<ChaoOptionScore>());
+            if(command=="Wait")member.SetIntent(intent,member.Body.Position,seconds);
             else
             {
-                member.SetIntent(ExpeditionIntent.Follow,Formation(member,player),command=="Call" ? 14 : 5);
+                member.SetIntent(intent,Formation(member,player),seconds);
+                member.HonorFollowOrder(seconds);
                 member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();
                 ChaoSounds.Play(member.Art,"voice");
             }
@@ -169,10 +175,11 @@ internal sealed class ExpeditionTeam
     {
         m.Partner=null;
         var friends=Members.Where(n=>n!=m && !n.Busy && n.Partner==null && ExpeditionCompanion.Flat(n.Body.Position,m.Body.Position)<9 &&
-            owner.SocialLink(m.Pet.Id,n.Pet.Id) is { Met:true } link && link.ScoreFrom(m.Pet.Id)>=0 && link.ScoreFrom(n.Pet.Id)>=0).ToArray();
-        var intent=ExpeditionDecisions.Choose(m.Pet.State,friends.Length>0,m.Random);
+            owner.SocialLink(m.Pet.Id,n.Pet.Id) is { Met:true } link && link.ScoreFrom(m.Pet.Id)>=0 && link.ScoreFrom(n.Pet.Id)>=0).OrderBy(n=>n.Pet.Id,System.StringComparer.Ordinal).ToArray();
+        var intent=ExpeditionDecisions.Choose(m.Pet.State,friends.Length>0,m.Random,nav.Safe(m.Body.Position),
+            Order==ExpeditionOrder.Follow,Order==ExpeditionOrder.Follow && playerSpeed>1.2f,out var decision);
+        m.Pet.State.ExpeditionDecision=decision;
         var center=Order==ExpeditionOrder.Wait ? anchor : player;
-        if(Order==ExpeditionOrder.Follow && playerSpeed>1.2f)intent=ExpeditionIntent.Follow;
         if(intent==ExpeditionIntent.Social && friends.Length>0)
         {
             var other=friends.OrderByDescending(f=>m.Random.NextDouble()*(1+m.Pet.State.History.PartnerBias(f.Pet.Id))).First();
@@ -184,9 +191,13 @@ internal sealed class ExpeditionTeam
             if(ExpeditionCompanion.Flat(point,beside)<.75f || occupied.Any(p=>ExpeditionCompanion.Flat(p,beside)<1.1f))
                 beside=Spawn(point,1,occupied.Append(point));
             float duration=25+PairTravelSeconds(m,point,other,beside);
-            if(!float.IsFinite(duration))
-            {m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3);return;}
-            m.SetIntent(resting ? ExpeditionIntent.Rest : intent,point,duration,true);
+            if(!float.IsFinite(duration) || !nav.Safe(point) || !nav.Safe(beside))
+            {
+                m.Pet.State.ExpeditionDecision=decision with { Decision=new(null,"Social route no longer reachable") };
+                m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3);return;
+            }
+            intent=resting ? ExpeditionIntent.Rest : intent;
+            m.SetIntent(intent,point,duration,true,DescribeIntent(m,intent,decision,other.Pet.Id,duration));
             other.SetIntent(resting ? ExpeditionIntent.Rest : intent,beside,duration,true);
             m.Partner=other;other.Partner=m;
             ChaoSounds.Play(m.Art,"voice");return;
@@ -211,7 +222,21 @@ internal sealed class ExpeditionTeam
         else if(intent==ExpeditionIntent.Follow)goal=Formation(m,player);
         float seconds=intent==ExpeditionIntent.Sleep ? 30 : intent==ExpeditionIntent.Rest ? 22 : 9+(float)m.Random.NextDouble()*13;
         if(intent==ExpeditionIntent.Observe)seconds+=(100-m.Pet.State.Curiosity)*.035f;
-        m.SetIntent(intent,goal,seconds,intent==ExpeditionIntent.Explore);
+        var thought=DescribeIntent(m,intent,decision,null,seconds);
+        m.SetIntent(intent,goal,seconds,intent==ExpeditionIntent.Explore,thought);
+    }
+
+    private static ChaoDeliberationProfile? DescribeIntent(ExpeditionCompanion member,ExpeditionIntent intent,
+        ChaoDecisionSnapshot decision,string? target,float duration)
+    {
+        var selected=decision.Decision.Selected;
+        if(selected!=null)selected=selected with { TargetId=target,DurationSeconds=duration,ExpectedOutcome=target!=null && intent==ExpeditionIntent.Rest ? "Shared rest" : null };
+        var thought=intent==ExpeditionIntent.Explore || target!=null
+            ? ChaoDecisionEngine.Deliberate(member.Pet.State,new(intent.ToString(),"Choose expedition intent",
+                selected?.Novelty ?? .45f,1-(selected?.Novelty ?? .45f),0,
+                selected?.Difficulty ?? .25f,selected?.Risk ?? .12f,decision.Options.Count(row=>row.FinalScore>0))) : null;
+        member.Pet.State.ExpeditionDecision=decision with { Decision=decision.Decision with { Selected=selected },Thought=thought };
+        return thought;
     }
     // The player picks a companion up: its discovery (if any) and partner are released first.
     internal void Hold(ExpeditionCompanion m)

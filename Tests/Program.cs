@@ -3,11 +3,18 @@ using System.IO;
 using Mori;
 
 if(args.Length==3 && args[0]=="--audit-recovery") { SaveRecoveryChecks.Audit(args[1],args[2]);return; }
+if(Array.IndexOf(args,"--expedition-distribution")>=0){Console.WriteLine(ExpeditionDecisionDistribution.Run());return;}
 int checks = 0;
 void Check(bool condition, string label)
 {
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
+}
+if(Array.IndexOf(args,"--expedition-core-check")>=0)
+{
+    ExpeditionCoreChecks.Run(Check);
+    DiscoveryChecks.Run(Check); GreenhouseChecks.Run(Check);
+    Console.WriteLine($"EXPEDITION_CORE_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--deliberation-check")>=0)
 {
@@ -190,6 +197,7 @@ try {
         ReferenceEquals(ExpeditionRoster.Available(read)[1].State,read.GardenEggs.Find(e=>e.Id=="black")!.Chao),"Team survives save/load and rebinds existing identities");
 } finally { if(Directory.Exists(teamDir))Directory.Delete(teamDir,true); }
 Check(ExpeditionRoster.Resolve(new PetState(),null).Count==0,"Old saves require no new party fields");
+ExpeditionCoreChecks.Run(Check);
 DiscoveryChecks.Run(Check);
 GreenhouseChecks.Run(Check);
 WildlifeChecks.Run(Check);

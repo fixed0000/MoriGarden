@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using Godot;
@@ -71,7 +72,9 @@ public partial class GardenGame
                     if(step%300==0)history+=$"\n{step}: {first.Intent} / {other.Intent}, partners {first.Partner?.Pet.Id}/{other.Partner?.Pet.Id}, contact {first.SocialContact}/{other.SocialContact}, gap {ExpeditionCompanion.Flat(first.Body.Position,first.Goal)}/{ExpeditionCompanion.Flat(other.Body.Position,other.Goal)}";
                 }
                 if(!walked)throw new Exception($"Friends never transitioned from looking to a short shared walk: {size}, {socialStart}; {first.Intent}, {first.Remaining}, {first.Body.Position}, {first.RouteDebug}; other {other.Intent}, {other.Remaining}, {other.Body.Position}, {other.RouteDebug}; {history}");
-                first.Partner=other.Partner=null;first.Pet.State.Energy=other.Pet.State.Energy=20;
+                first.Partner=other.Partner=null;
+                // Exercise voluntary shared rest above the critical-fatigue band.
+                first.Pet.State.Energy=other.Pet.State.Energy=36;
                 for(int attempt=0;attempt<64 && first.Partner!=other;attempt++)
                 {
                     first.SetIntent(ExpeditionIntent.Observe,first.Body.Position,0);other.SetIntent(ExpeditionIntent.Observe,other.Body.Position,12);
@@ -107,6 +110,8 @@ public partial class GardenGame
                 team.RefreshStates(editedOwner);
                 if(!ReferenceEquals(team.Members[0].Pet.State,editedOwner))throw new Exception("Editor replacement detached the main companion");
             }
+            if(size==3 && OS.GetCmdlineUserArgs().Contains("--expedition-core-long"))
+                SimulateExpeditionDecisionProfiles(team);
             foreach(var member in team.Members) { world.RemoveChild(member.Body);member.Body.QueueFree(); }
         }
         if(owner.GardenEggs.Where((egg,i)=>(egg.X,egg.Y,egg.Z)!=homes[i]).Any())throw new Exception("Expedition changed home coordinates");
@@ -121,4 +126,48 @@ public partial class GardenGame
             throw new Exception("World transition restored detached companion states");
         GD.Print("EXPEDITION_TEAM_OK: 1/2/3, live identities, motion, separation, wait/call/follow, sleep, social pairs, dry hill/forest routes, homes");
     }
+    private void SimulateExpeditionDecisionProfiles(ExpeditionTeam team)
+    {
+        const int seconds=600;
+        var personalities=new[]{
+            new ChaoPersonality{Curious=85,Energetic=65,Carefree=35},
+            new ChaoPersonality{Curious=-70,Solitude=70,Naive=60},
+            new ChaoPersonality{Chatty=80,Kindness=50,Curious=35}};
+        var decisions=new System.Collections.Generic.Dictionary<string,int>[3];
+        var previous=new ChaoDecisionSnapshot?[3];
+        for(int k=0;k<3;k++)
+        {
+            var member=team.Members[k];var state=member.Pet.State;
+            state.PersonalitySchemaVersion=1;state.Personality=personalities[k].Copy();
+            state.Intelligence=k*490;state.Initiative=990-k*490;
+            state.Energy=85;state.Fullness=90;
+            decisions[k]=new();
+        }
+        Vector3 observer=new(0,0,9);
+        team.Command("Wait",observer);
+        for(int tick=0;tick<seconds*30;tick++)
+        {
+            if(tick==180*30)team.Command("Follow",observer);
+            if(tick==420*30)team.Command("Wait",observer);
+            if(tick>=180*30 && tick<420*30)
+                observer=new Vector3(Mathf.Sin(tick/650f)*8,0,9+Mathf.Cos(tick/650f)*4);
+            team.Step(1f/30,observer,camera);
+            for(int k=0;k<3;k++)
+            {
+                var member=team.Members[k];var snapshot=member.Pet.State.ExpeditionDecision;
+                if(!member.Body.Position.IsFinite())throw new Exception("Companion entered an invalid position in extended simulation");
+                if(snapshot==null || ReferenceEquals(previous[k],snapshot))continue;
+                previous[k]=snapshot;
+                var action=snapshot.Decision.Selected?.ActionId ?? "Cancelled";
+                decisions[k][action]=decisions[k].GetValueOrDefault(action)+1;
+            }
+        }
+        for(int k=0;k<3;k++)
+        {
+            if(decisions[k].Values.Sum()<4 || !personalities[k].Equals(team.Members[k].Pet.State.Personality))
+                throw new Exception("Extended expedition autonomy stalled or modified a personality");
+            GD.Print($"EXPEDITION_CORE_LONG {seconds}s profile {k}: {string.Join(", ",decisions[k].Select(p=>$"{p.Key}={p.Value}"))}");
+        }
+    }
+
 }

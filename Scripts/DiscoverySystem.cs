@@ -58,7 +58,7 @@ internal sealed class DiscoverySystem
             if(!scanAt.ContainsKey(id)){scanAt[id]=Now+.65+index*.37;continue;}
             if(Now<scanAt[id] || Now<deferred.GetValueOrDefault(id))continue;
             scanAt[id]=Now+1.1+index*.17;
-            if(sessions.ContainsKey(id) || pet.Busy || !pet.ReadyForDiscovery || !pet.Pet.State.CanAct || pet.Pet.State.Energy<20 ||
+            if(sessions.ContainsKey(id) || pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || !pet.Pet.State.CanAct || pet.Pet.State.Energy<20 ||
                 pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>5 || Now-Memory(pet).LastFinished<45)continue;
             Scan(pet,waitAnchor);
         }
@@ -71,12 +71,11 @@ internal sealed class DiscoverySystem
             (waitAnchor==null || ExpeditionCompanion.Flat(waitAnchor.Value,item.GlobalPosition)<4) &&
             Now>=occluded.GetValueOrDefault((pet.Pet.Id,item.Definition.Id)) && memory.CanConsider(item.Definition,Now))
             .Select(item=>(Item:item,Score:DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,memory,Now)/(1+.035f*pet.Body.Position.DistanceTo(item.GlobalPosition))))
-            .Where(p=>p.Score>.06f).OrderByDescending(p=>p.Score).ToArray();
+            .Where(p=>p.Score>.06f).OrderByDescending(p=>p.Score).ThenBy(p=>p.Item.Definition.Id,StringComparer.Ordinal).ToArray();
         if(candidates.Length==0)return;
         var target=candidates[0].Item;
         if(!Perception.Visible(pet,target)) { occluded[(pet.Pet.Id,target.Definition.Id)]=Now+6;return; }
-        var plan=DiscoveryDecisions.Choose(target.Definition,pet.Pet.State,memory,Now,pet.Random);
-        plan=target.Interaction?.Prepare(plan,pet) ?? plan;
+        var plan=Choose(pet,target,ranked:true);
         bool novel=memory.Find(target.Definition.Id)==null;
         if(target.Interaction is WildAnimal animal)
         {
@@ -86,7 +85,18 @@ internal sealed class DiscoverySystem
         if(plan.Choice==DiscoveryChoice.Ignore){memory.Notice(target.Definition.Id,Now,target.Definition.Revision);Log(pet,target,"ignored");deferred[pet.Pet.Id]=Now+8;return;}
         Start(pet,target,plan,novel);
     }
-    internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false)
+    private DiscoveryPlan Choose(ExpeditionCompanion pet,DiscoveryInterest item,bool invited=false,bool requested=false,bool ranked=false)
+    {
+        var actor=pet.Pet.State;
+        bool safe=Reservations.Reserve(item,pet,nav,team,commit:false)!=null;
+        var interaction=item.Interaction;
+        var plan=DiscoveryDecisions.Choose(item.Definition,actor,Memory(pet),Now,pet.Random,invited,
+            safe,pet.AssessmentRandom,interaction?.Difficulty ?? .35f,
+            interaction?.Risk ?? .12f,interaction?.Familiarity(actor),requested,ranked);
+        actor.ExpeditionDecision=plan.Decision;
+        return plan;
+    }
+    internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false,bool ranked=false)
     {
         bool firstStudyInvitation=invited && Memory(pet).Find(item.Definition.Id)?.Visits==0;
         if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || !item.Usable(owner()) ||
@@ -102,11 +112,13 @@ internal sealed class DiscoverySystem
         if(pet.Sleeping || pet.Pet.State.Energy<15 || pet.Pet.State.Joy<10 || pet.Pet.State.RelationshipWith()<-50 ||
             item.Interaction==null || !Perception.Visible(pet,item,false))return false;
         if(sessions.ContainsKey(pet.Pet.Id))Cancel(pet,"player request");
-        var plan=item.Interaction.Prepare(new(DiscoveryChoice.Approach,DiscoveryDecisions.Thought(item.Definition,pet.Pet.State,Memory(pet),Now),false,true),pet) with { Choice=DiscoveryChoice.Approach,SharePlayer=false };
+        var plan=Choose(pet,item,requested:true);
         return Start(pet,item,plan,false,requested:true);
     }
     internal void Present(ExpeditionCompanion pet,Vector3 player,float dt)
     { if(!pet.Transitioning && sessions.TryGetValue(pet.Pet.Id,out var session))DiscoveryPresentation.Pose(session,player,dt); }
+    internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
+        nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;
     internal bool Complete(DiscoverySession session)
     {
         var pet=session.Pet;var item=session.Item.Definition;
@@ -150,15 +162,14 @@ internal sealed class DiscoverySystem
     {
         bool Watching(ExpeditionCompanion p)=>sessions.TryGetValue(p.Pet.Id,out var s) && s.Item==source.Item && s.Plan.Choice==DiscoveryChoice.Observe && s.Phase==DiscoveryPhase.Observe;
         foreach(var peer in team.Where(p=>p!=source.Pet && (!p.Busy && !sessions.ContainsKey(p.Pet.Id) || Watching(p)) && p.ReadyForDiscovery &&
-            p.Pet.State.Energy>30 && ExpeditionCompanion.Flat(p.Body.Position,source.Pet.Body.Position)<7)
+            !p.FollowingOrder && p.Pet.State.Energy>30 && ExpeditionCompanion.Flat(p.Body.Position,source.Pet.Body.Position)<7)
             .OrderByDescending(p=>p.Pet.State.Sociability+p.Pet.State.Curiosity))
         {
             var relation=owner().SocialLink(source.Pet.Pet.Id,peer.Pet.Id);
             if(relation?.Met!=true || relation.ScoreFrom(source.Pet.Pet.Id)<0 || relation.ScoreFrom(peer.Pet.Id)<0 ||
                 Now-Memory(peer).LastInvitation<90 || !(Memory(peer).Find(source.Item.Definition.Id)?.Visits==0 || Memory(peer).CanConsider(source.Item.Definition,Now)) || !Perception.Visible(peer,source.Item,false))continue;
             Memory(peer).LastInvitation=Now;
-            var plan=DiscoveryDecisions.Choose(source.Item.Definition,peer.Pet.State,Memory(peer),Now,peer.Random,true) with { SharePlayer=false,InvitePeer=false };
-            plan=source.Item.Interaction?.Prepare(plan,peer) ?? plan;
+            var plan=Choose(peer,source.Item,true) with { SharePlayer=false,InvitePeer=false };
             bool novel=Memory(peer).Find(source.Item.Definition.Id)==null;
             if(plan.Choice==DiscoveryChoice.Ignore){Memory(peer).Notice(source.Item.Definition.Id,Now,source.Item.Definition.Revision);Log(peer,source.Item,"declined invitation");return true;}
             source.NoticePeer(peer.Body.Position+Vector3.Up*.3f);
@@ -179,6 +190,8 @@ internal sealed class DiscoverySystem
     {
         if(!sessions.Remove(pet.Pet.Id,out var session))return;
         ChaoDecisionEngine.CancelThought(pet.Pet.State,reason);
+        if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
+            pet.Pet.State.ExpeditionDecision=planned with { Decision=planned.Decision with { Reason="Cancelled: "+reason } };
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);

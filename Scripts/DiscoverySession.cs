@@ -35,6 +35,13 @@ internal sealed class DiscoverySession
         DiscoveryPresentation.Clear(Pet);Phase=phase;PhaseTime=0;
         Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : Pet.Body.Position);
     }
+    private void FinishThought(DiscoverySystem system)
+    {
+        if(Plan.Choice==DiscoveryChoice.Approach && !system.CanReach(this))
+            system.Cancel(Pet,"blocked");
+        else Enter(AfterThought);
+    }
+
     // Returning true releases the intent back to the existing team planner.
     internal bool Advance(float dt,Vector3 player,DiscoverySystem system)
     {
@@ -47,11 +54,16 @@ internal sealed class DiscoverySession
                 if(PhaseTime>=1.5f)
                 {
                     ChaoDecisionEngine.BeginThought(Pet.Pet.State,Plan.Thought);
-                    Enter(Plan.ThoughtSeconds>0 ? DiscoveryPhase.Think : AfterThought);
+                    if(Plan.ThoughtSeconds>0)Enter(DiscoveryPhase.Think);
+                    else FinishThought(system);
                 }
                 break;
             case DiscoveryPhase.Think:
-                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,dt))Enter(AfterThought);break;
+                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,dt))
+                {
+                    FinishThought(system);
+                }
+                break;
             case DiscoveryPhase.Travel:
                 if(ExpeditionCompanion.Flat(Pet.Body.Position,Spot)<(Item.Interaction==null ? .6f : .3f))
                 {

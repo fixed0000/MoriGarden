@@ -25,24 +25,81 @@ public static class ExpeditionRoster
 public enum ExpeditionIntent { Observe, Explore, Rest, Sleep, Social, Follow, Investigate }
 public static class ExpeditionDecisions
 {
-    // Continuous parameters and a weighted draw, followed by a committed action window.
-    public static double Weight(ExpeditionIntent action,PetState pet,bool hasCompany)
+    private static readonly ExpeditionIntent[] Actions=Enum.GetValues<ExpeditionIntent>();
+    private const float WeightScale=1f/10;
+
+    private static ChaoDecisionFactors Factors(ExpeditionIntent action,PetState pet)
     {
-        double curiosity=(pet.Curiosity+100)/200d, initiative=pet.Initiative/990d;
-        return action switch {
-            ExpeditionIntent.Explore=>.5+curiosity*3+initiative*2,
-            ExpeditionIntent.Observe=>1.2+(1-curiosity)*2,
-            ExpeditionIntent.Rest=>.35+(100-pet.Energy)/22d,
-            ExpeditionIntent.Sleep=>pet.Energy<40 ? (40-pet.Energy)/5d : 0,
-            ExpeditionIntent.Social=>hasCompany ? .1+pet.Sociability/22d+(pet.Kindness+100)/160d-(pet.Aggressiveness+100)/300d : 0,
-            _=>.6+Math.Clamp(pet.Bond,0,100)/35d+(1-initiative)
+        var traits=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        float curiosity=(pet.Curiosity+100)/200f,initiative=pet.Initiative/990f;
+        return action switch
+        {
+            ExpeditionIntent.Explore=>new(.5f,0,curiosity*3+.45f*traits.Curious+.3f*traits.Energetic,Initiative:initiative*2),
+            ExpeditionIntent.Observe=>new(1.2f,0,(1-curiosity)*2-.25f*traits.Energetic),
+            ExpeditionIntent.Rest=>new(.35f,(100-pet.Energy)/22f,-.18f*traits.Energetic),
+            ExpeditionIntent.Sleep=>new(0,Math.Max(0,(40-pet.Energy)/5f),0),
+            ExpeditionIntent.Social=>new(.1f,.15f*pet.SocialNeed/100,
+                pet.Sociability/22f+(pet.Kindness+100)/160f-(pet.Aggressiveness+100)/300f
+                +.45f*traits.Chatty-.6f*traits.Solitude),
+            ExpeditionIntent.Follow=>new(.6f+Math.Clamp(pet.Bond,0,100)/35f,0,0,Initiative:1-initiative),
+            _=>new(0,0,0)
         };
     }
-    public static ExpeditionIntent Choose(PetState pet,bool company,Random random)
+
+    private static string? Blocked(ExpeditionIntent action,PetState pet,bool company,bool safeRest,bool allowFollow,bool critical) =>
+        action switch
+        {
+            ExpeditionIntent.Investigate=>"Requires a concrete discovery target",
+            ExpeditionIntent.Sleep when pet.Energy>=40=>"Not tired enough to sleep",
+            ExpeditionIntent.Rest or ExpeditionIntent.Sleep when !safeRest=>"No safe resting surface",
+            ExpeditionIntent.Social when !company=>"No available mutual acquaintance",
+            ExpeditionIntent.Follow when !allowFollow=>"Wait order limits activity to the anchor",
+            ExpeditionIntent.Explore or ExpeditionIntent.Social when critical=>"Critical physiological need",
+            _=>null
+        };
+
+    public static double Weight(ExpeditionIntent action,PetState pet,bool hasCompany)
     {
-        var actions=Enum.GetValues<ExpeditionIntent>().Where(a=>a!=ExpeditionIntent.Investigate).ToArray();
-        double total=actions.Sum(a=>Math.Max(0,Weight(a,pet,company))), draw=random.NextDouble()*total;
-        foreach(var action in actions) { draw-=Math.Max(0,Weight(action,pet,company)); if(draw<=0)return action; }
-        return ExpeditionIntent.Observe;
+        var factors=Factors(action,pet);
+        return Blocked(action,pet,hasCompany,true,true,false)==null
+            ? Math.Max(0,factors.Baseline+factors.Need+factors.Personality+factors.Initiative) : 0;
+    }
+
+    public static ExpeditionIntent Choose(PetState pet,bool company,Random random) =>
+        Choose(pet,company,random,true,true,false,out _);
+
+    internal static ExpeditionIntent Choose(PetState pet,bool company,Random random,
+        bool safeRest,bool allowFollow,bool forcedFollow,out ChaoDecisionSnapshot snapshot)
+    {
+        var priorities=pet.Needs.Evaluate().Priorities;
+        bool tired=priorities.Any(p=>p.Need==ChaoNeed.Fatigue && p.Level==NeedUrgency.Critical);
+        bool critical=tired || priorities.Any(p=>p.Need==ChaoNeed.Hunger && p.Level==NeedUrgency.Critical);
+        var rows=Actions.Select(action=>
+        {
+            string? blocked=Blocked(action,pet,company,safeRest,allowFollow,critical);
+            float seconds=action switch
+            {
+                ExpeditionIntent.Sleep=>30,ExpeditionIntent.Rest=>22,ExpeditionIntent.Social=>25,
+                ExpeditionIntent.Investigate=>0,_=>15.5f
+            };
+            bool explore=action==ExpeditionIntent.Explore;
+            return ChaoDecisionEngine.Evaluate(new(action.ToString(),null,
+                blocked==null ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,blocked ?? "Available",
+                seconds,explore ? .25f : null,Risk:explore ? .12f : null,Novelty:explore ? .45f : null,
+                NeedSatisfaction:action is ExpeditionIntent.Sleep or ExpeditionIntent.Rest ? pet.Needs.Fatigue/100 : null,
+                SocialValue:action==ExpeditionIntent.Social ? pet.Needs.SocialNeed/100 : null),
+                ChaoDecisionEngine.Scale(Factors(action,pet),WeightScale));
+        }).ToArray();
+        ChaoOptionScore Row(ExpeditionIntent intent)=>rows[(int)intent];
+        var selected=forcedFollow && Row(ExpeditionIntent.Follow).FinalScore>0 ? Row(ExpeditionIntent.Follow) :
+            tired && Row(ExpeditionIntent.Sleep).FinalScore>0 ? Row(ExpeditionIntent.Sleep) :
+            tired && Row(ExpeditionIntent.Rest).FinalScore>0 ? Row(ExpeditionIntent.Rest) :
+            ChaoDecisionEngine.PickWeighted(rows,random);
+        string reason=selected==null ? "No positive available option" :
+            forcedFollow && selected==Row(ExpeditionIntent.Follow) ? "Follow order while player is moving" :
+            tired && (selected==Row(ExpeditionIntent.Sleep) || selected==Row(ExpeditionIntent.Rest)) ? "Critical fatigue on a safe surface" :
+            "Weighted companion intent";
+        snapshot=new(allowFollow ? "Expedition / Follow" : "Expedition / Wait",new(selected?.Option,reason),Array.AsReadOnly(rows));
+        return selected==null ? ExpeditionIntent.Observe : Enum.Parse<ExpeditionIntent>(selected.Option.ActionId);
     }
 }

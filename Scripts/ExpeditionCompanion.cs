@@ -21,13 +21,15 @@ internal sealed partial class ExpeditionCompanion
     internal bool Held { get; private set; }
     internal bool Busy=>Held || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
+    internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
+    internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
     internal bool Sleeping=>Intent==ExpeditionIntent.Sleep && resting>2 && !rising.Active;
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
     internal int Recoveries { get; private set; }
-    internal readonly Random Random;
+    internal readonly Random Random, AssessmentRandom, ChoiceVariation;
     private readonly ChaoMotion motion=new() { GardenPond=false };
     private readonly ChaoWander steering=new() { GardenLandmarks=false };
     private readonly ChaoRising rising=new();
@@ -35,12 +37,12 @@ internal sealed partial class ExpeditionCompanion
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
     private readonly Dictionary<(long,long),float> blockedEdges=new();
     private bool CompanionThinking => Pet.State.Deliberation is { State:"Thinking", Profile.Context.Reason:"Choose expedition intent" };
-    private float nextPlan, clock, elapsed, phase, resting;
+    private float nextPlan, clock, elapsed, phase, resting, followOrderUntil;
     private bool lying, sitRest;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
     internal object NavigationDiagnostic=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",
-        activity=Intent.ToString(), wander=new { target=Goal.ToString(), status=route.Status.ToString(),
+        activity=Intent.ToString(), decision=Pet.State.ExpeditionDecision, wander=new { target=Goal.ToString(), status=route.Status.ToString(),
             waypoint=route.Waypoint?.ToString() ?? "none", remainingWaypoints=route.Remaining,
             replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,
             noProgressTime=route.Progress.NoProgressTime, stallTime=route.Progress.StallTime, lastFailure=route.Failure } };
@@ -48,6 +50,7 @@ internal sealed partial class ExpeditionCompanion
     internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot)
     {
         Pet=pet;int seed=17;foreach(char letter in pet.Id)seed=unchecked(seed*31+letter);Random=new Random(seed);
+        AssessmentRandom=new Random(seed^0x31A82D);ChoiceVariation=new Random(seed^0x427B91);
         Body=new CharacterBody3D { Name="ExpeditionChao"+slot,Position=at,CollisionLayer=0,CollisionMask=1,FloorSnapLength=.18f };
         Body.AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });
         parent.AddChild(Body); Body.AddToGroup("GardenChao");
@@ -63,13 +66,14 @@ internal sealed partial class ExpeditionCompanion
         lying=false;rising.Cancel();
         if(!ControllingWaterGoal)SetIntent(ExpeditionIntent.Observe,Body.Position,3);
     }
-    internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false)
+    internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null)
     {
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
+        followOrderUntil=0;
         Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0;
         ChaoDecisionEngine.CancelThought(Pet.State,"Intent replaced");
-        if(idea)ChaoDecisionEngine.BeginThought(Pet.State,ChaoDecisionEngine.Deliberate(Pet.State,
+        if(idea)ChaoDecisionEngine.BeginThought(Pet.State,thought ?? ChaoDecisionEngine.Deliberate(Pet.State,
             new(intent.ToString(),"Choose expedition intent",.45f,.55f,0,.25f,.12f,2)));
         TargetTolerance=.45f;
         sitRest=intent==ExpeditionIntent.Rest && Random.NextDouble()<.6;
