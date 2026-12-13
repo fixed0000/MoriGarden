@@ -17,6 +17,11 @@ if(Array.IndexOf(args,"--decision-integration-check")>=0)
     ChaoDeliberationChecks.Run(Check);ExpeditionCoreChecks.Run(Check);GardenDecisionChecks.Run(Check);
     Console.WriteLine($"DECISION_INTEGRATION_OK {checks}");return;
 }
+if(Array.IndexOf(args,"--action-lifecycle-check")>=0)
+{
+    ChaoActionLifecycleChecks.Run(Check);
+    Console.WriteLine($"ACTION_LIFECYCLE_OK {checks}");return;
+}
 if(Array.IndexOf(args,"--garden-core-check")>=0)
 {
     GardenDecisionChecks.Run(Check);

@@ -26,6 +26,7 @@
     <Compile Include="../Scripts/ChaoPersonalityActivityWeights.cs" Link="ChaoPersonalityActivityWeights.cs" />
     <Compile Include="../Scripts/ChaoDecisionEngine.cs" Link="ChaoDecisionEngine.cs" />
     <Compile Include="../Scripts/ChaoActivityCoordinator.cs" Link="ChaoActivityCoordinator.cs" />
+    <Compile Include="../Scripts/ChaoActionLifecycle.cs" Link="ChaoActionLifecycle.cs" />
     <Compile Include="../Scripts/ChaoStateDiagnostics.cs" Link="ChaoStateDiagnostics.cs" />
     <Compile Include="../Scripts/ChaoNeeds.cs" Link="ChaoNeeds.cs" />
     <Compile Include="../Scripts/ChaoMood.cs" Link="ChaoMood.cs" />

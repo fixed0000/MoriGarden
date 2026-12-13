@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+
+namespace Mori;
+
+internal enum ChaoActionPhase { Planning, Preparing, Reserved, Approaching, Executing, Evaluating, Recovering, Completed, Failed, Cancelled }
+internal enum ChaoActionOutcome { Success, PeriodElapsed, StartFailed, ExecutionFailed, Declined, Cancelled, Interrupted }
+
+internal sealed class ChaoAction
+{
+    internal Guid Id { get; }=Guid.NewGuid();
+    internal string ChaoId { get; }
+    internal Guid SessionId { get; }
+    internal Guid? SharedSessionId { get; }
+    internal string Area { get; }
+    internal string Type { get; }
+    internal string Target { get; set; }
+    internal string Owner { get; }
+    internal ChaoDecision? Decision { get; }
+    internal double StartedAt { get; }
+    internal bool Confirmed { get; set; }
+    internal string StartReason { get; }
+    internal ChaoActionPhase Phase { get; set; }
+    internal ActivityInterruptibility Interruptibility { get; set; }
+    internal ChaoActionOutcome? Outcome { get; set; }
+    internal string EndReason { get; set; }="";
+    internal string? PendingInterruption { get; set; }
+    internal string Cleanup { get; set; }="Not started";
+    internal string Navigation { get; set; }="";
+    internal int NavigationReplans { get; set; }
+    internal readonly List<Action> Resources=new();
+    internal ChaoAction(string chaoId,Guid sessionId,Guid? sharedSessionId,string area,string type,string target,
+        string owner,ChaoDecision? decision,ActivityInterruptibility interruptibility,double now,string reason)
+    {
+        ChaoId=chaoId;SessionId=sessionId;SharedSessionId=sharedSessionId;Area=area;Type=type;Target=target;
+        Owner=owner;Decision=decision;Interruptibility=interruptibility;StartedAt=now;StartReason=reason;
+    }
+    internal object Snapshot()=>new{Id,ChaoId,SessionId,SharedSessionId,Area,Type,Target,Owner,Decision,
+        Phase=Phase.ToString(),Interruptibility=Interruptibility.ToString(),StartedAt,Confirmed,StartReason,
+        PendingInterruption,Outcome=Outcome?.ToString(),EndReason,Cleanup,Navigation,NavigationReplans};
+}
+
+// One slot per stable actor in the live session. Executors keep their physical state machines.
+internal sealed class ChaoActionLifecycle
+{
+    private readonly string chaoId;
+    private readonly Guid sessionId;
+    private bool cleaning;
+    internal ChaoAction? Current { get; private set; }
+    internal ChaoAction? Last { get; private set; }
+    internal ChaoActionLifecycle(string chaoId,Guid sessionId){this.chaoId=chaoId;this.sessionId=sessionId;}
+    internal bool Owns(ChaoAction? action)=>action!=null && ReferenceEquals(Current,action) && action.Outcome==null;
+    internal ChaoAction? TryPlan(string area,string type,string target,string owner,ChaoDecision? decision,
+        ActivityInterruptibility interruptibility,double now,string reason,Guid? sharedSession=null)
+    {
+        if(Current!=null)return null;
+        return Current=new(chaoId,sessionId,sharedSession,area,type,target,owner,decision,interruptibility,now,reason);
+    }
+    internal bool Transition(ChaoAction action,ChaoActionPhase next)
+    {
+        if(!Owns(action) || next>=ChaoActionPhase.Completed)return false;
+        var from=action.Phase;
+        bool cycle=(from is ChaoActionPhase.Approaching or ChaoActionPhase.Executing or ChaoActionPhase.Evaluating) &&
+            (next is ChaoActionPhase.Approaching or ChaoActionPhase.Executing or ChaoActionPhase.Evaluating);
+        if(next<from && !cycle)return false;
+        action.Phase=next;
+        return true;
+    }
+    internal bool Confirm(ChaoAction action,ChaoActionPhase firstExecutionPhase)
+    {
+        if(action.Confirmed || firstExecutionPhase is not (ChaoActionPhase.Approaching or ChaoActionPhase.Executing) ||
+           !Transition(action,firstExecutionPhase))return false;
+        action.Confirmed=true;return true;
+    }
+    internal bool AddCleanup(ChaoAction action,Action cleanup)
+    {
+        if(!Owns(action))return false;
+        action.Resources.Add(cleanup);return true;
+    }
+    internal bool Interrupt(ChaoAction action,string reason,bool mandatory=false)
+    {
+        if(!Owns(action))return false;
+        if(!mandatory && action.Interruptibility==ActivityInterruptibility.Atomic)return false;
+        if(!mandatory && action.Interruptibility==ActivityInterruptibility.ShortSafe)
+        {action.PendingInterruption??=reason;return false;}
+        return End(action,ChaoActionOutcome.Interrupted,reason);
+    }
+    internal bool SafePoint(ChaoAction action)=>Owns(action) && action.PendingInterruption is {} reason &&
+        End(action,ChaoActionOutcome.Interrupted,reason);
+    internal bool End(ChaoAction action,ChaoActionOutcome outcome,string reason)
+    {
+        if(!Owns(action))return false;
+        if((outcome is ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed) &&
+           (!action.Confirmed || action.Phase<ChaoActionPhase.Executing))return false;
+        action.Outcome=outcome;action.EndReason=reason;action.PendingInterruption=null;
+        action.Phase=outcome switch
+        {
+            ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed=>ChaoActionPhase.Completed,
+            ChaoActionOutcome.StartFailed or ChaoActionOutcome.ExecutionFailed=>ChaoActionPhase.Failed,
+            _=>ChaoActionPhase.Cancelled
+        };
+        Last=action;
+        RetryCleanup(action);
+        return true;
+    }
+    internal bool RetryCleanup(ChaoAction action)
+    {
+        if(!ReferenceEquals(Current,action) || action.Outcome==null || cleaning)return false;
+        cleaning=true;action.Cleanup="Running";
+        try
+        {
+            // Remove only confirmed operations. Failed operations retain the slot until retried.
+            for(int i=action.Resources.Count-1;i>=0;i--)
+            {
+                try{action.Resources[i]();action.Resources.RemoveAt(i);}
+                catch(Exception){/* The executor may retry this operation without repeating the others. */}
+            }
+            action.Cleanup=action.Resources.Count==0 ? "Released" : $"Pending ({action.Resources.Count})";
+            if(action.Resources.Count!=0)return false;
+            Current=null;return true;
+        }
+        finally{cleaning=false;}
+    }
+    internal object Snapshot()=>new{Active=Current?.Snapshot(),Last=Last?.Snapshot()};
+}

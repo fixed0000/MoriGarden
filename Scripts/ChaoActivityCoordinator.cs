@@ -25,7 +25,7 @@ public sealed record ActivityScore(ActivityAvailability Availability,float Score
 }
 public sealed record ActivityCompletion(ChaoActivity Activity,double At);
 
-// Selection and ownership only. No Godot dependency, targets, animation, movement,
+// Category selection and commitment. No Godot dependency, targets, animation, movement,
 // memories or relationships. Personality scoring is a separate pure component.
 public sealed class ChaoActivityCoordinator
 {
@@ -153,7 +153,38 @@ public sealed class ChaoActivityCoordinator
             ? DecisionScores.First(row=>row.Availability.Activity==activity).Assessment?.Option : null,reason);
     }
 
+    internal ChaoActionLifecycle? Lifecycle { get; set; }
+    private ChaoAction? lastAppliedAction;
+    private bool ExecutionOwned=>Lifecycle?.Current!=null ||
+        Lifecycle?.Last is {} last && !ReferenceEquals(last,lastAppliedAction);
+    internal bool ApplyActionResult(ChaoAction action)
+    {
+        if(Lifecycle?.Current!=null || !ReferenceEquals(Lifecycle?.Last,action) ||
+            ReferenceEquals(lastAppliedAction,action) || action.Outcome==null)return false;
+        lastAppliedAction=action;
+        var expected=action.Type=="Wander" ? ChaoActivity.Wander : ChaoActivity.Leisure;
+        if(SelectedActivity!=expected)return false;
+        switch(action.Outcome)
+        {
+            case ChaoActionOutcome.Success:
+            case ChaoActionOutcome.PeriodElapsed:Complete();break;
+            case ChaoActionOutcome.ExecutionFailed:
+            case ChaoActionOutcome.StartFailed:Fail(action.EndReason);break;
+            case ChaoActionOutcome.Interrupted:Interrupt(action.EndReason);break;
+            default:Suspend(action.EndReason);break;
+        }
+        return true;
+    }
     public void Adopt(ChaoActivity activity,string executor,ActivityInterruptibility interruptibility)
+    {
+        if(ExecutionOwned && SelectedActivity!=activity)return;
+        SetExecutor(activity,executor,interruptibility);
+    }
+    internal void AdoptManaged(ChaoAction action,ChaoActivity category)
+    {
+        if(Lifecycle?.Owns(action)==true)SetExecutor(category,action.Owner,action.Interruptibility);
+    }
+    private void SetExecutor(ChaoActivity activity,string executor,ActivityInterruptibility interruptibility)
     {
         if(SelectedActivity!=activity)
         {
@@ -182,24 +213,24 @@ public sealed class ChaoActivityCoordinator
         return false;
     }
     public void Interrupt(string reason)
-    {SetOutcome("Cancelled",reason);LastCancellation=reason;Interruptions++;Clear();}
+    {if(ExecutionOwned)return;SetOutcome("Cancelled",reason);LastCancellation=reason;Interruptions++;Clear();}
     public void Complete()
     {
-        if(SelectedActivity is not {} a)return;
+        if(ExecutionOwned || SelectedActivity is not {} a)return;
         SetOutcome("Completed","Executor completed");
         if(history.LastOrDefault()?.Activity==a)CompletedRepeats++;
         history.Enqueue(new(a,Now));while(history.Count>5)history.Dequeue();failures.Remove(a);Clear();
     }
     public void Fail(string reason)
     {
-        if(SelectedActivity is not {} a)return;
+        if(ExecutionOwned || SelectedActivity is not {} a)return;
         SetOutcome("Failed",reason);
         FailedAttempts++;
         var old=failures.GetValueOrDefault(a);int count=old.Reason==reason ? old.Count+1 : 1;
         failures[a]=(reason,count,Now+(count>=3 ? 12 : 4));LastFailureReason=$"{a}: {reason}";Clear();
     }
     public double RetryAt(ChaoActivity a)=>failures.TryGetValue(a,out var f) ? f.Until : 0;
-    public void Suspend(string reason){SetOutcome("Cancelled",reason);LastCancellation=reason;Clear();}
+    public void Suspend(string reason){if(ExecutionOwned)return;SetOutcome("Cancelled",reason);LastCancellation=reason;Clear();}
     private void Clear(){SelectedActivity=null;CurrentExecutor="";MinimumCommitment=0;Interruptibility=ActivityInterruptibility.LongOptional;}
     public string Describe()=>
         $"\nActivity: {SelectedActivity?.ToString() ?? "Idle"}\nExecutor: {CurrentExecutor}\nCommitment left: {MinimumRemaining:0.0}s\n"+
