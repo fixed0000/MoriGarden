@@ -54,6 +54,7 @@ public partial class GardenGame
             GD.Print($"SOLO_DEBUG first={firstHit} hits={solo.PhysicalHits} completed={solo.SoloCompleted} route={solo.RouteFailures} stage={solo.Stage} actor={friend.Position} ball={prop.Position} drift={movedBefore}");
             Check(firstHit>=0 && solo.PhysicalHits>=2 && solo.SoloCompleted==1 && movedBefore<.025f,"solo Chao approaches, makes visible contacts, watches rolls and chases the current ball");
             Check(!solo.Active && prop.PlayActor==null,"solo play has a bounded successful ending");
+            Check(solo.RepeatedThinking==0 && solo.ConsiderEntries==1 && solo.Kicks==solo.PhysicalHits,"solo ground play decides once and never returns to the thinking stage");
             prop=await TossChecks(Check,Shot,initiator);
             // The zone-change check rebuilt the garden: take the current resident nodes.
             residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao?.CanAct==true).ToArray();
@@ -145,14 +146,15 @@ public partial class GardenGame
                     if(ballGame.Uses(actors[i].Actor))ballSeconds[i]+=dt;
                     if(owned!=null && owned!=lastProps[i])starts[i]++;lastProps[i]=owned;
                 }
-                if(f%600==0)GD.Print($"TOY_SIM seed={seed} seconds={f/10} ball={ballGame.SessionsStarted} invites={ballGame.Invitations} accepted={ballGame.Accepted} completed={ballGame.SharedCompleted} music={musicSeconds.Sum():0} scan={ballGame.InvitationScans}/{ballGame.InterestedScans}/{ballGame.FreePeersSeen}/{ballGame.EligiblePeersSeen} reason={ballGame.LastInvitationReason} failure={ballGame.LastFailure}");
+                if(f%600==0)GD.Print($"TOY_SIM seed={seed} seconds={f/10} ball={ballGame.SessionsStarted} invites={ballGame.Invitations} accepted={ballGame.Accepted} completed={ballGame.SharedCompleted} ground={ballGame.GroundSessions} toss={ballGame.TossSessions} catches={ballGame.Catches}/{ballGame.Tosses} music={musicSeconds.Sum():0} scan={ballGame.InvitationScans}/{ballGame.InterestedScans}/{ballGame.FreePeersSeen}/{ballGame.EligiblePeersSeen} reason={ballGame.LastInvitationReason} failure={ballGame.LastFailure}");
                 if(f%100==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             }
             Check(actors.Select((c,i)=>c.Pet.Personality!.Equals(traits[i])).All(x=>x),"long autonomy run preserves every innate trait");
             var results=actors.Select((c,i)=>new{c.Id,c.Pet.Name,MusicSeconds=musicSeconds[i],BallSeconds=ballSeconds[i],ToyStarts=starts[i],Activity=metrics[i].Result(c.Pet)}).ToArray();
-            var stats=new{seed,seconds,checks,ballGame.SessionsStarted,ballGame.Invitations,ballGame.Accepted,ballGame.Refused,ballGame.SoloCompleted,ballGame.SharedCompleted,ballGame.PhysicalHits,ballGame.RouteFailures,ballGame.LastFailure,Actors=results};
+            var stats=new{seed,seconds,checks,ballGame.SessionsStarted,ballGame.Invitations,ballGame.Accepted,ballGame.Refused,ballGame.SoloCompleted,ballGame.SharedCompleted,ballGame.PhysicalHits,ballGame.RouteFailures,ballGame.LastFailure,ballGame.GroundSessions,ballGame.TossSessions,ballGame.Kicks,ballGame.Tosses,ballGame.Catches,ballGame.MissedCatches,ballGame.Pickups,ballGame.ConsiderEntries,ballGame.RepeatedThinking,Actors=results};
             File.WriteAllText(Path.Combine(dir,"toy-autonomy-check.json"),JsonSerializer.Serialize(stats,new JsonSerializerOptions{WriteIndented=true}));
             GD.Print("TOY_SIM_RESULT "+JsonSerializer.Serialize(stats));
+            Check(ballGame.RepeatedThinking==0 && ballGame.ConsiderEntries<=ballGame.SessionsStarted,"long run: every ball session decides once and never returns to the thinking stage");
             if(seconds>=1800)Check(ballGame.SessionsStarted>=3 && ballGame.PhysicalHits>=6 && ballGame.Invitations>=1 && ballGame.Accepted>=1 && ballGame.SharedCompleted>=1,"unforced long garden run visibly includes solo/shared ball play and invitations");
             ballGame.Cancel();Save();var loaded=SaveStore.Load(savePath,out _);
             Check(loaded.GardenEggs.Where(e=>e.Hatched).Select(e=>e.Id).Prepend("main").Order().SequenceEqual(ids.Order()),"saving the long simulation retains Mori and every existing resident");
