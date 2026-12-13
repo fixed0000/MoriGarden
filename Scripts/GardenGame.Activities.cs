@@ -61,7 +61,8 @@ public partial class GardenGame
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
     }
-    private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main");
+    internal System.Guid ActionSession { get; }=System.Guid.NewGuid();
+    private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main",ActionSession);
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),GardenToys,activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;

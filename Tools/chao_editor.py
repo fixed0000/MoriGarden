@@ -680,6 +680,20 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
         decision = activity.get("LastDecision")
         lines = []
+        lifecycle = activity.get("lifecycle") or {}
+        active_action = lifecycle.get("Active")
+        previous_action = lifecycle.get("Last")
+        if active_action:
+            lines.append(f"Runtime · {active_action['Type']} · {active_action['Id']} · {active_action['Owner']}")
+            lines.append(f"{active_action['Phase']} · {active_action['Target']} · {active_action['Interruptibility']}")
+            lines.append(active_action["StartReason"])
+            if active_action.get("Navigation"):
+                lines.append(f"Route · {active_action['Navigation']} · replans {active_action.get('NavigationReplans', 0)}")
+            if active_action.get("PendingInterruption"):
+                lines.append(f"Interruption pending · {active_action['PendingInterruption']}")
+        if previous_action:
+            lines.append(f"Runtime result · {previous_action['Type']} · {previous_action['Outcome']} · {previous_action['EndReason']}")
+            lines.append(f"Cleanup · {previous_action['Cleanup']}")
         current = activity.get("SelectedActivity")
         if current is not None:
             executor = activity.get("CurrentExecutor") or "pending"

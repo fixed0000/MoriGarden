@@ -188,6 +188,7 @@ public partial class GardenGame
             {
                 adapter.Reset();adapter.Begin(0,st,ActivityContext,false,false,false,false);
                 adapter.Coordinator.Adopt(ChaoActivity.Wander,"navigation check",ActivityInterruptibility.LongOptional);
+                adapter.Begin(0,st,ActivityContext,false,false,false,false);
             }
 
             // ---- Scripted Mori scenarios; residents are parked far away and not advanced. ----
@@ -247,6 +248,9 @@ public partial class GardenGame
                 var track=TrackMori();int okBefore=moriLeisure.Completions,failBefore=moriLeisure.Failures;
                 string history=JsonSerializer.Serialize(new{pet.History,pet.ActivityHabits});
                 moriLeisure.BeginRoute(routeIndex);
+                var routeAction=MainActivity.Coordinator.Lifecycle!.Current;
+                if(routeAction is not {Type:"Leisure route",Phase:ChaoActionPhase.Approaching})
+                    throw new InvalidOperationException("Leisure itinerary did not acquire its runtime action");
                 float t=0;int maxWaypoint=0;Vector3? lastAim=null;
                 for(int f=0;t<seconds && moriLeisure.Active;f++,t+=dt)
                 {
@@ -257,6 +261,9 @@ public partial class GardenGame
                     if(f%400==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
                 bool succeeded=moriLeisure.Completions>okBefore,failed=moriLeisure.Failures>failBefore;
+                if(succeeded && (routeAction.Outcome!=ChaoActionOutcome.Success || moriLeisure.Completions!=okBefore+1) ||
+                    failed && routeAction.Outcome!=ChaoActionOutcome.ExecutionFailed)
+                    throw new InvalidOperationException("Leisure executor and runtime history disagree");
                 bool learned=history!=JsonSerializer.Serialize(new{pet.History,pet.ActivityHabits});
                 var endAt=friend.Position;var endAim=lastAim;string blocker="none";
                 if(endAim is Vector3 aimPoint)
@@ -352,6 +359,35 @@ public partial class GardenGame
             void Integration(string name,bool ok,string detail){integration.Add(new{name,ok,detail});if(!ok)probeFailures.Add(name);GD.Print($"NAV_INTEGRATION: {(ok ? "PASS" : "FAIL")} {name} ({detail})");}
             await Fixture();
             {
+                var resident=Residents()[0];
+                var state=resident.Chao!;
+                var adapter=resident.ActivityAdapter;
+                Calm(state);
+                adapter.Begin(0,state,ActivityContext,false,false,false,false);
+                adapter.Coordinator.Adopt(ChaoActivity.Wander,"ChaoWander",ActivityInterruptibility.LongOptional);
+                adapter.Begin(0,state,ActivityContext,false,false,false,false);
+                var wanderAction=adapter.Coordinator.Lifecycle!.Current;
+                adapter.Begin(5.1f,state,ActivityContext,false,false,false,false);
+                adapter.Select(true);
+                Integration("Resident can finish a Wander period without arriving",
+                    wanderAction?.Outcome==ChaoActionOutcome.PeriodElapsed && wanderAction.Navigation!="Arrived",
+                    wanderAction?.Outcome.ToString() ?? "No runtime action");
+
+                adapter.Reset();
+                adapter.Begin(0,state,ActivityContext,false,false,false,false);
+                adapter.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
+                resident.LeisureExecutor.BeginRoute(0);
+                var routeAction=adapter.Coordinator.Lifecycle.Current;
+                string before=JsonSerializer.Serialize(new{state.History,state.ActivityHabits});
+                resident.Hold(resident.Position+Vector3.Up,false,0);
+                Integration("Resident pickup cancels the itinerary without visit credit",
+                    routeAction is {Outcome:ChaoActionOutcome.Cancelled,Cleanup:"Released"} &&
+                    before==JsonSerializer.Serialize(new{state.History,state.ActivityHabits}),
+                    routeAction?.EndReason ?? "No runtime action");
+                resident.Release(Vector3.Zero,false);
+            }
+            await Fixture();
+            {
                 foreach(var egg in Residents())egg.Position=new(60,0,40);
                 friend.Position=new(20,0,14);
                 var box=new[]{Wall(new(20,.6f,13.4f),new(1.5f,1.2f,.2f)),Wall(new(20,.6f,14.6f),new(1.5f,1.2f,.2f)),Wall(new(19.4f,.6f,14),new(.2f,1.2f,1.5f)),Wall(new(20.6f,.6f,14),new(.2f,1.2f,1.5f))};
@@ -389,6 +425,7 @@ public partial class GardenGame
             await StartWalk(new(18,0,14),new(28,0,18));
             {
                 await Walk(2);var goalBefore=moriWander.CurrentGoal;
+                var runtimeBefore=MainActivity.Coordinator.Lifecycle!.Current;
                 var old=pet;
                 var roster=new Dictionary<string,PetState>{{"main",old}};
                 var editorDirectory=Path.Combine(directory,"navigation-editor-rebind");
@@ -401,9 +438,12 @@ public partial class GardenGame
                     ["patch"]=new System.Text.Json.Nodes.JsonObject{["Name"]="Navigation rebind"}};
                 File.WriteAllText(Path.Combine(editorDirectory,"chao-editor-request.json"),request.ToJsonString());
                 pet=bridge.Poll(roster,true) ?? throw new Exception("Editor did not apply navigation fixture edit");
+                navigationWanderOnly=false;
                 RebindGardenExecutors("main",pet);
+                navigationWanderOnly=true;
                 Integration("Editor edit retains runtime clock and activity",pet.Name=="Navigation rebind" &&
-                    pet.GardenSeconds==old.GardenSeconds && ReferenceEquals(old.GardenActivity,pet.GardenActivity),
+                    pet.GardenSeconds==old.GardenSeconds && ReferenceEquals(old.GardenActivity,pet.GardenActivity) &&
+                    runtimeBefore is {Type:"Wander"} && ReferenceEquals(runtimeBefore,pet.GardenActivity?.Lifecycle?.Current),
                     $"clock {old.GardenSeconds:F1} -> {pet.GardenSeconds:F1}");
                 float moved=await Walk(4);
                 Integration("Editor rebind keeps the executor walking with the new PetState",moved>.8f && moriWander.CurrentGoal==goalBefore,$"moved {moved:F1} m");

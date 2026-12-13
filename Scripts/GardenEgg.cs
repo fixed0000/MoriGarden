@@ -49,7 +49,9 @@ public partial class GardenEgg : CharacterBody3D
     private readonly ChaoMotion motion=new();
     private readonly ChaoDistress distress=new();
     private GardenActivityAdapter? activityAdapter;
-    internal GardenActivityAdapter ActivityAdapter=>activityAdapter ??=new(this,()=>visual,interests,rest,leisure,motion,Data.Id);
+    internal GardenActivityAdapter ActivityAdapter=>activityAdapter ??=new(this,()=>visual,interests,rest,leisure,motion,Data.Id,
+        IsInsideTree() ? (GetTree().CurrentScene as GardenGame)?.ActionSession : null);
+    internal void EndGardenActions()=>activityAdapter?.Reset();
     internal void PrepareActivityFrame(float dt)
     {
         if(Chao is {} state && GetTree().CurrentScene is GardenGame game)
@@ -111,6 +113,7 @@ public partial class GardenEgg : CharacterBody3D
         {
             if (!held)
             {
+                activityAdapter?.CancelAction("Picked up by player");
                 GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
                 Courtship?.Suspend(this);
                 interests.Cancel(this,visual);
@@ -160,6 +163,7 @@ public partial class GardenEgg : CharacterBody3D
     {
         if (Chao is not { CanAct:true, RespondsToCall:true } || InFlight || reserved || interests.HasMeal ||
             Position.DistanceTo(at)>16) return;
+        activityAdapter?.CancelAction("Called by player");
         GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
         interests.Cancel(this,visual);
         pillar.Cancel();
@@ -425,7 +429,7 @@ public partial class GardenEgg : CharacterBody3D
         bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
         if(ordinaryWalk && ActivityAdapter.Allows(ChaoActivity.Wander) && GetTree().CurrentScene is GardenGame pauseGame &&
             wanderPause.Step(state,Data.Id,new Vector2(Position.X-wanderTarget.X,Position.Z-wanderTarget.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
-        {usingGroundRoute=true;motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
+        {ActivityAdapter.PauseWander();usingGroundRoute=true;motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
         var ordinaryGoal=ordinaryWalk && GetTree().CurrentScene is GardenGame game ? game.SocialWanderGoal(this,visual,state,Data.Id,wanderTarget,wander) : wanderTarget;
         Vector3 goal=cliff ?? (called ? callTarget : ordinaryGoal);
         var exit=motion.RouteOffUpperPlatform(Position,goal);
@@ -443,8 +447,15 @@ public partial class GardenEgg : CharacterBody3D
         // and neighbour avoidance (the trail marker post, the bed, trees), not a straight press.
         else if (motion.CliffApproach && !inWater){offset=wander.Steer(this,offset,dt);offset=ChaoMotion.AvoidNeighbors(this,offset);}
         bool moving=motion.Step(this,offset,state,false,inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
-        if (usingGroundRoute && wander.Track(this,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false))==WanderStatus.Failed && !called)
-            roam=0;
+        if(usingGroundRoute)
+        {
+            var routeStatus=wander.Track(this,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));
+            if(!called)
+            {
+                ActivityAdapter.ObserveWander(wander.CurrentGoal,routeStatus,wander.Replans);
+                if(routeStatus==WanderStatus.Failed)roam=0;
+            }
+        }
         if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(Position))usingGroundRoute=false;
         inWater=motion.IsSwimmingAt(Position);
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
@@ -522,6 +533,7 @@ public partial class GardenEgg : CharacterBody3D
 
     public void RefreshArt()
     {
+        activityAdapter?.CancelAction("Physical state changed");
         interests.Cancel(this,visual);leisure.Cancel(visual);rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();rising.Cancel();touch.Cancel();
         fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
 

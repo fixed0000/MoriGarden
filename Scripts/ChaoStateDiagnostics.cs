@@ -20,7 +20,7 @@ public static class ChaoStateDiagnostics
         placePreferences=pet.PlacePreferenceDiagnostics(),
         socialPartners=new{pet.SocialSelection.LastInteraction,pet.SocialSelection.LastChosenPartner,pet.SocialSelection.LastCompletedPartner,pet.SocialSelection.LastCandidates},
         priorities=pet.Needs.Evaluate(NeedActionContext.LongOptional).Priorities,
-        activity=pet.GardenActivity==null ? null : new{pet.GardenActivity.SelectedActivity,pet.GardenActivity.StartedAt,pet.GardenActivity.MinimumRemaining,pet.GardenActivity.LastFailureReason,pet.GardenActivity.CurrentExecutor,pet.GardenActivity.Scores,pet.GardenActivity.History,pet.GardenActivity.LastFinishedActivity,pet.GardenActivity.LastOutcome,pet.GardenActivity.LastOutcomeReason,pet.GardenActivity.LastDecision,pet.GardenActivity.DecisionScores},
+        activity=pet.GardenActivity==null ? null : new{pet.GardenActivity.SelectedActivity,pet.GardenActivity.StartedAt,pet.GardenActivity.MinimumRemaining,pet.GardenActivity.LastFailureReason,pet.GardenActivity.CurrentExecutor,pet.GardenActivity.Scores,pet.GardenActivity.History,pet.GardenActivity.LastFinishedActivity,pet.GardenActivity.LastOutcome,pet.GardenActivity.LastOutcomeReason,pet.GardenActivity.LastDecision,pet.GardenActivity.DecisionScores,lifecycle=pet.GardenActivity.Lifecycle?.Snapshot()},
         reactions=pet.Mood.ActiveReactions.Select(r=>new{r.Emotion,r.Intensity,r.Source,r.Priority,
             r.Duration,r.ExpiresAt,Remaining=Math.Max(0,r.ExpiresAt-pet.Mood.Now)}).ToArray()
     };

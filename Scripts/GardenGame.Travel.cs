@@ -45,7 +45,9 @@ public partial class GardenGame
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
         RememberCarriedCompanion();
-        mainActivity?.Reset();activityClaims=new();
+        mainActivity?.Reset();
+        foreach(var resident in world.GetChildren().OfType<GardenEgg>())resident.EndGardenActions();
+        activityClaims=new();
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
         if (!restoring && previous==GardenZone.Garden)

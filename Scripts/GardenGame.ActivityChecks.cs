@@ -90,8 +90,14 @@ public partial class GardenGame
             var changed=SaveStore.Snapshot(pet);changed.Fun=10;changed.KeepCurrentRuntimeFrom(pet);pet=changed;RebindGardenExecutors("main",pet);Simulate(1);
             if(pet.Fun<=10 || !ReferenceEquals(performing.PlayState,pet))throw new Exception("Playing executor kept the obsolete PetState after an editor replacement");
             // Actual urgent interruption of an existing route, not a synthetic mover.
-            Fixture(State("Walker",80,80,80));moriLeisure.BeginRoute(0);MoveFriend(.02f);pet.Energy=5;MoveFriend(.02f);
-            if(moriLeisure.Active || pet.GardenActivity?.SelectedActivity!=ChaoActivity.Sleep)throw new Exception("Critical fatigue did not safely cancel optional leisure into rest");
+            Fixture(State("Walker",80,80,80));
+            MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
+            moriLeisure.BeginRoute(0);MoveFriend(.02f);
+            var activeRoute=MainActivity.Coordinator.Lifecycle!.Current;
+            pet.Energy=5;MoveFriend(.02f);
+            if(activeRoute is not {Type:"Leisure route",Outcome:ChaoActionOutcome.Interrupted} ||
+                moriLeisure.Active || pet.GardenActivity?.SelectedActivity!=ChaoActivity.Sleep)
+                throw new Exception("Critical fatigue did not safely cancel optional leisure into rest");
             // Shared introduction owns both actors, and both receive real contact relief.
             Fixture(State("Social",80,80,80,90),new GardenEggState{Id="social-peer",Hatched=true,Color="White",X=21.2f,Z=14,Chao=State("Peer",80,80,80,80)});
             Simulate(.1f,true);

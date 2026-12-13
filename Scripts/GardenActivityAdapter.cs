@@ -41,26 +41,76 @@ internal sealed class GardenActivityAdapter
     private ActivityAvailability[] available=Array.Empty<ActivityAvailability>();
     private int lastLevels=-1;
     private double nextScoreRefresh;
-    internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,ChaoInterests interests,ChaoRest rest,ChaoLeisure leisure,ChaoMotion motion,string id)
+    private Vector3? observedWanderGoal;
+    private WanderStatus? observedWanderStatus;
+    private ChaoActionLifecycle Lifecycle=>Coordinator.Lifecycle!;
+    internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,ChaoInterests interests,ChaoRest rest,ChaoLeisure leisure,ChaoMotion motion,string id,Guid? session=null)
     {
         stableId=id;phaseOffset=GardenRhythmContext.OffsetFor(id);this.actor=actor;this.art=art;this.interests=interests;this.rest=rest;this.leisure=leisure;this.motion=motion;
         int seed=17;foreach(char c in id)seed=unchecked(seed*31+c);Coordinator=new(new Random(seed));
+        Coordinator.Lifecycle=new(id,session ?? Guid.NewGuid());leisure.BindLifecycle(Coordinator.Lifecycle,art);
     }
     internal void RebindState(PetState updated)
     {
         pet=updated;
         interests.RebindState(updated);
+        leisure.RebindState(updated);
     }
 
     internal bool Allows(ChaoActivity activity)=>Coordinator.SelectedActivity==activity;
+    private void StartWander()
+    {
+        var action=Lifecycle.TryPlan(context.AreaId,"Wander","Free roaming","ChaoWander",Coordinator.LastDecision,
+            ActivityInterruptibility.LongOptional,context.GardenSeconds,"Coordinator granted a roaming period");
+        if(action!=null)
+        {
+            observedWanderGoal=null;observedWanderStatus=null;
+            Lifecycle.Confirm(action,ChaoActionPhase.Executing);
+        }
+    }
+    internal void ObserveWander(Vector3? goal,WanderStatus status,int replans)
+    {
+        if(Lifecycle.Current is not {Type:"Wander",Outcome:null} action)return;
+        if(goal!=observedWanderGoal)
+        {
+            observedWanderGoal=goal;
+            if(goal is {} target)action.Target=$"{target.X:F2}, {target.Z:F2}";
+        }
+        if(status!=observedWanderStatus || action.Navigation=="Paused")
+        {observedWanderStatus=status;action.Navigation=status.ToString();}
+        action.NavigationReplans=replans;
+    }
+    internal void PauseWander()
+    {if(Lifecycle.Current is {Type:"Wander",Outcome:null} action)action.Navigation="Paused";}
+    private void ObserveResult()
+    {
+        if(Lifecycle.Current is {Outcome:not null} pending && !Lifecycle.RetryCleanup(pending))return;
+        if(Lifecycle.Last is {} result && Coordinator.ApplyActionResult(result))
+        {started=socialBall=false;if(result.Type!="Wander")nextScan=0;}
+    }
+    internal void CancelAction(string reason,bool physiological=false)
+    {
+        if(Lifecycle.Current is {Outcome:null} action)
+        {
+            if(action.Type=="Leisure route")leisure.Cancel(art(),reason,physiological);
+            else Lifecycle.End(action,physiological ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled,reason);
+        }
+        ObserveResult();
+    }
     internal bool CanUseTarget(Node3D target)=>Usable(target);
     internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure)
     {
         pet=state;ChaoToyAutonomy.For(pet).Bind(stableId);context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
         leisure.BindContext(state,scene.AreaId,stableId,scene.World,scene.GardenSeconds);
-        if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
         pet.GardenActivity=Coordinator;Coordinator.Advance(dt);asleep=sleeping;extra=extraLeisure;social=shared;
+        ObserveResult();
+        if(Lifecycle.Current is {Outcome:not null})return;
+        if(controlled || shared || interests.Busy || sleeping || rest.Requested || extraLeisure)
+            CancelAction(controlled ? "Player interaction or call" : "Executor took over");
+        if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
+        ObserveResult();
+        if(Lifecycle.Current is {Outcome:not null})return;
         if(controlled){context.Claims.Release(actor);Coordinator.Suspend("Player interaction or call");started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
         if(shared)
@@ -71,8 +121,15 @@ internal sealed class GardenActivityAdapter
         if(ownToy!=null){Coordinator.Adopt(socialBall || Coordinator.SelectedActivity==ChaoActivity.Socialize ? ChaoActivity.Socialize : ChaoActivity.Play,"ToyCar / "+ownToy.ItemName,ActivityInterruptibility.Atomic);started=true;return;}
         if(sleeping || rest.Requested){Coordinator.Adopt(ChaoActivity.Sleep,"ChaoRest",ActivityInterruptibility.Atomic);started=true;return;}
         if(extraLeisure){Coordinator.Adopt(ChaoActivity.Leisure,"existing garden excursion",ActivityInterruptibility.Atomic);started=true;return;}
-        if(leisure.Active){Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",leisure.Interruptibility);started=true;return;}
-        if(Coordinator.SelectedActivity==ChaoActivity.Wander)Coordinator.Adopt(ChaoActivity.Wander,"ChaoWander",ActivityInterruptibility.LongOptional);
+        if(leisure.Active)
+        {
+            if(Lifecycle.Current is {Type:"Leisure route",Outcome:null} action)
+            {action.Interruptibility=leisure.Interruptibility;Coordinator.AdoptManaged(action,ChaoActivity.Leisure);}
+            else Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",leisure.Interruptibility);
+            started=true;return;
+        }
+        if(Coordinator.SelectedActivity==ChaoActivity.Wander)
+        {Coordinator.Adopt(ChaoActivity.Wander,"ChaoWander",ActivityInterruptibility.LongOptional);if(Lifecycle.Current==null)StartWander();}
         if(started && Coordinator.SelectedActivity is {} a && a!=ChaoActivity.Wander)
         {
             // Rising/settling is already guarded by callers; do not complete it early.
@@ -84,7 +141,7 @@ internal sealed class GardenActivityAdapter
     }
     internal void Select(bool mayChoose)
     {
-        if(!mayChoose || asleep || social)return;
+        if(!mayChoose || asleep || social || Lifecycle.Current is {Outcome:not null})return;
         int levels=pet.Needs.UrgencySignature(out bool urgent);
         if(Coordinator.Now>=nextScan || available.Length==0 || Coordinator.SelectedActivity==null || levels!=lastLevels)
         {available=Probe();lastLevels=levels;nextScan=Coordinator.Now+1+phaseOffset/80;}
@@ -92,11 +149,19 @@ internal sealed class GardenActivityAdapter
         if(refreshScore) nextScoreRefresh=Coordinator.Now+.25;
         if(refreshScore && Coordinator.ShouldInterrupt(pet,available,Rhythm))
         {
+            bool migrated=Lifecycle.Current!=null;
+            CancelAction("Urgent physiological need",physiological:true);
             interests.Cancel(actor,art());leisure.Cancel(art());context.Claims.Release(actor);
-            Coordinator.Interrupt("Urgent physiological need");started=socialBall=false;
+            if(!migrated)Coordinator.Interrupt("Urgent physiological need");
+            started=socialBall=false;
         }
         if(Coordinator.SelectedActivity==ChaoActivity.Wander && Coordinator.MinimumRemaining<=0)
-        {Coordinator.Complete();started=false;}
+        {
+            if(Lifecycle.Current is {Type:"Wander"} action)
+            {Lifecycle.End(action,ChaoActionOutcome.PeriodElapsed,"Roaming period elapsed");ObserveResult();}
+            else Coordinator.Complete();
+            started=false;
+        }
         if(Coordinator.SelectedActivity!=null)return;
         // A failed starter cools down only its category; immediately consider another.
         for(int attempt=0;attempt<6;attempt++)
@@ -117,6 +182,7 @@ internal sealed class GardenActivityAdapter
                         new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
                 started=true;
                 Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
+                if(choice==ChaoActivity.Wander)StartWander();
                 return;
             }
             context.Claims.Release(actor);Coordinator.Fail("Target became unavailable before start");available=Probe();
@@ -185,6 +251,6 @@ internal sealed class GardenActivityAdapter
         return true;
     }
     internal void ReserveSocial()
-    {interests.Cancel(actor,art());leisure.Cancel(art());context?.Claims.Release(actor);Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
-    internal void Reset(){if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}context?.Claims.Release(actor);Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
+    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());context?.Claims.Release(actor);Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
+    internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}context?.Claims.Release(actor);Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
 }

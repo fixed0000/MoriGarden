@@ -104,6 +104,7 @@ public partial class GardenGame
                 Notify("Mori is not ready to come when called. Try feeding or hugging him.");
                 return;
             }
+            mainActivity?.CancelAction("Called by player");
             CanInGarden?.Cancel(friend);
             if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
             leapAfterRising=sleeping && !moriRest.GroundRest;

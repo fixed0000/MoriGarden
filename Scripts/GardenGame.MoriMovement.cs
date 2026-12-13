@@ -275,7 +275,7 @@ public partial class GardenGame
 
         bool ordinaryWalk=!following && !swimmingTrip && cliff==null && !chaoMotion.LeavingPond && !chaoMotion.Airborne && !inWater;
         if(GardenActivitiesEnabled && ordinaryWalk && MainActivity.Allows(ChaoActivity.Wander) && moriWanderPause.Step(pet,"main",FlatDistance(target,friend.Position)<.35f,pet.GardenSeconds))
-        {usingGroundRoute=true;chaoMotion.Step(friend,Vector3.Zero,pet,false,false,dt,false,out _);ImportedChao.MovePose(friendArt,chaoGait,false,false,false,false,false,false);return;}
+        {MainActivity.PauseWander();usingGroundRoute=true;chaoMotion.Step(friend,Vector3.Zero,pet,false,false,dt,false,out _);ImportedChao.MovePose(friendArt,chaoGait,false,false,false,false,false,false);return;}
         // Authored exits and water own motion until they release it.
         if(ordinaryWalk)target=KeepInGarden(SocialWanderGoal(friend,friendArt,pet,"main",target,moriWander));
         if(zone==GardenZone.CoastalCove)target=CoastalCove.LandPoint(target);
@@ -298,8 +298,15 @@ public partial class GardenGame
         // The lawn walk to the foot of the rocks uses the same local obstacle and neighbour avoidance.
         else if (chaoMotion.CliffApproach && !inWater){difference=moriWander.Steer(friend,difference,dt);difference=ChaoMotion.AvoidNeighbors(friend,difference);}
         bool moving=chaoMotion.Step(friend,difference,pet,false,inWater,dt,zone==GardenZone.Garden,out bool hardLanding,allowIslandDrift:!following);
-        if (usingGroundRoute && moriWander.Track(friend,target,wantsGround,dt,ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,false))==WanderStatus.Failed && !following)
-            wanderTime=0;
+        if(usingGroundRoute)
+        {
+            var routeStatus=moriWander.Track(friend,target,wantsGround,dt,ChaoWalkingPace.Evaluate(pet.Run,pet.RunAbility,false));
+            if(!following)
+            {
+                MainActivity.ObserveWander(moriWander.CurrentGoal,routeStatus,moriWander.Replans);
+                if(routeStatus==WanderStatus.Failed)wanderTime=0;
+            }
+        }
         if (chaoMotion.Airborne || chaoMotion.WallClimbing || chaoMotion.IsSwimmingAt(friend.Position))usingGroundRoute=false;
         if (!inWater && chaoMotion.BlockedTime>.7f && swimmingTrip && !leavingWater) leavingWater=true;
         inWater=zone==GardenZone.Garden && chaoMotion.IsSwimmingAt(friend.Position);

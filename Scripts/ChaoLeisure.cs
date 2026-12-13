@@ -50,6 +50,7 @@ internal sealed class ChaoLeisure
     }
     private void Publish()
     {if(owner!=null)owner.LeisureSelection=new(area,CurrentDestinationId,recentRoute,recentSky,outcome,scores);}
+    internal void RebindState(PetState state){owner=state;Publish();}
     private float delay=4+GD.Randf()*5, pause, elapsed, gait, restTime;
     private int waypoint;
     internal int ReplanTotal => steer.ReplanTotal;
@@ -120,9 +121,21 @@ internal sealed class ChaoLeisure
         return true;
     }
     internal static int AvailableTargets(CharacterBody3D actor,string zone=LeisureDestinationCatalog.Area)=>Reachability(actor,zone).Length;
-    public void Cancel(Node3D art,string reason="Interrupted")
+    private ChaoActionLifecycle? lifecycle;
+    private System.Func<Node3D>? currentArt;
+    private ChaoAction? routeAction;
+    internal void BindLifecycle(ChaoActionLifecycle owner,System.Func<Node3D> art)
+    {lifecycle=owner;currentArt=art;}
+    private bool FinishRoute(Node3D art,ChaoActionOutcome result,string reason)
     {
-        bool active=Active;Cleanup(art);
+        if(routeAction is not {} action){Cleanup(art);return true;}
+        return lifecycle!.End(action,result,reason);
+    }
+    public void Cancel(Node3D art,string reason="Interrupted",bool physiological=false)
+    {
+        bool active=Active;
+        if(!FinishRoute(art,LastFailureReason.Length>0 ? ChaoActionOutcome.ExecutionFailed : physiological ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled,
+            LastFailureReason.Length>0 ? LastFailureReason : reason))return;
         if(active)outcome=LastFailureReason.Length>0 ? "Failed: "+LastFailureReason : reason;
         if(active && LastFailureReason.Length>0)Failures++;
         Publish();
@@ -134,28 +147,44 @@ internal sealed class ChaoLeisure
         // Only a finished outing in the area it began in counts as a pleasant experience of that place.
         var destination=LeisureDestinationCatalog.Find(currentId);
         bool valid=destination!=null && startArea==area && destination.Area==area;
+        var completedId=currentId;
+        var session=habitSession;
+        if(!FinishRoute(art,valid ? ChaoActionOutcome.Success : ChaoActionOutcome.Cancelled,
+            valid ? "Reached final waypoint and completed the stop" : "No garden context"))return;
         if(valid)
         {
-            ChaoLeisurePreferenceScorer.RecordSuccess(state.History,area,currentId!);
-            state.ActivityHabits.Credit(ChaoActivity.Leisure,state.History.Seconds,habitSession);
-            if(destination!.Type==LeisureDestinationType.Route)recentRoute=currentId;else recentSky=currentId;
+            ChaoLeisurePreferenceScorer.RecordSuccess(state.History,area,completedId!);
+            state.ActivityHabits.Credit(ChaoActivity.Leisure,state.History.Seconds,session);
+            if(destination!.Type==LeisureDestinationType.Route)recentRoute=completedId;else recentSky=completedId;
             Completions++;
         }
-        Cleanup(art);outcome=valid ? "Succeeded" : "Interrupted: no garden context";Publish();
+        outcome=valid ? "Succeeded" : "Interrupted: no garden context";Publish();
     }
     private void Cleanup(Node3D art)
     {
         if (Active) { ImportedChao.MovePose(art,0,false,false,false,false,false,false); ImportedChao.CloseEyes(art,false); }
         Observation.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
         steer.ClearRoute("leisure action changed");
-        habitSession="";
+        habitSession="";routeAction=null;
     }
-    private void Begin(LeisureDestinationType type,string destinationZone,Vector3[] at,string? id)
+    private bool Begin(LeisureDestinationType type,string destinationZone,Vector3[] at,string? id,ChaoDecision? decision=null)
     {
+        if(routeAction!=null)return false;
+        if(type==LeisureDestinationType.Route && lifecycle is {} owner)
+        {
+            var action=owner.TryPlan(destinationZone,"Leisure route",id ?? "Itinerary","ChaoLeisure",decision,
+                ActivityInterruptibility.LongOptional,this.owner?.DailyRhythm?.GardenSeconds ?? 0,"Selected an accessible itinerary");
+            if(action==null)return false;
+            routeAction=action;
+            owner.AddCleanup(action,()=>Cleanup(currentArt!()));
+            owner.Confirm(action,ChaoActionPhase.Approaching);
+        }
         kind=type;destinationArea=destinationZone;points=at;waypoint=0;goal=points[0];pause=elapsed=restTime=0;steer.ClearRoute("leisure action changed");
         habitSession=System.Guid.NewGuid().ToString("N");currentId=id;startArea=area;LastFailureReason="";Publish();
+        return true;
     }
-    internal void Begin(LeisureDestination destination)=>Begin(destination.Type,destination.Area,destination.Points.Select(p=>LeisureAreas.Ground(destination.Area,p)).ToArray(),destination.Id);
+    internal bool Begin(LeisureDestination destination,ChaoDecision? decision=null)=>Begin(destination.Type,destination.Area,
+        destination.Points.Select(p=>LeisureAreas.Ground(destination.Area,p)).ToArray(),destination.Id,decision);
     // Mori Garden entry points kept for the existing callers and checks.
     internal void BeginSky(Vector3 target)
     {
@@ -216,7 +245,7 @@ internal sealed class ChaoLeisure
             if(choice!=null)state.RecordGardenDecision(GardenDecisionStage.Leisure,decision);
             Publish();
             if(choice==null)return false;
-            Begin(LeisureDestinationCatalog.Find(choice.Id)!);
+            if(!Begin(LeisureDestinationCatalog.Find(choice.Id)!,decision.Decision))return false;
         }
         elapsed+=dt;
         if (elapsed>300) { LastFailureReason="Leisure route timed out";Cancel(art); return false; }
@@ -235,6 +264,7 @@ internal sealed class ChaoLeisure
                 if (sky) { rising.Begin(art); return true; }
                 if (view || ++waypoint>=points.Length) { Complete(actor,art,state); ImportedChao.PauseAfterAction(art); return true; }
                 goal=points[waypoint]; steer.ClearRoute("leisure waypoint changed");
+                if(routeAction is {} leg)lifecycle!.Transition(leg,ChaoActionPhase.Approaching);
             }
             return true;
         }
@@ -243,6 +273,7 @@ internal sealed class ChaoLeisure
         if(Flat(goal-actor.Position)<.24f && Mathf.Abs(goal.Y-actor.Position.Y)<.6f)
         {
             pause=sky ? 24 : view ? ViewDuration(state) : 1.3f+GD.Randf()*1.4f;
+            if(routeAction is {} stop)lifecycle!.Transition(stop,ChaoActionPhase.Executing);
             if(view){look=LeisureAreas.SeaFocus(actor.Position);restTime=0;}
             steer.ClearRoute("leisure waypoint reached");
             return true;

@@ -199,6 +199,7 @@ public partial class GardenGame
         }
         if (pickup==friend && pet.CanAct)
         {
+            MainActivity.CancelAction("Picked up by player");
             CanInGarden?.Cancel(friend);
             introductions.Cancel(friend); ballGame.Cancel(friend); musicGroup.Cancel(friend); casualSocial.Cancel(friend); companionWalk.Cancel(friend); sharedRest.Cancel(friend);
             courtship.Suspend(friend);
