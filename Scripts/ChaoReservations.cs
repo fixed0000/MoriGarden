@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Mori;
+
+internal readonly record struct ResourceKey(Guid SessionId,string Area,string Kind,string Identity);
+internal readonly record struct ReservationOwner(Guid SessionId,string ChaoId,Guid ActionId,string Executor,Guid? SharedSessionId=null)
+{
+    internal static ReservationOwner For(ChaoAction action)=>new(action.SessionId,action.ChaoId,action.Id,action.Owner,action.SharedSessionId);
+}
+internal sealed record ResourceRequest(ResourceKey Key,object? Data=null,Func<bool>? Valid=null,
+    Func<ResourceReservation,bool>? Conflicts=null);
+internal sealed record ResourceReservation(Guid ReservationId,ReservationOwner Owner,ResourceRequest Request);
+internal enum ReservationRelease { Released, Missing, Stale }
+
+internal sealed class ChaoReservations
+{
+    private readonly Dictionary<ResourceKey,ResourceReservation> current=new();
+    private readonly Dictionary<string,string> lastRefusal=new();
+    private void RememberRefusal(string chaoId,string reason)
+    {
+        if(lastRefusal.Count>=64 && !lastRefusal.ContainsKey(chaoId))lastRefusal.Remove(lastRefusal.Keys.First());
+        lastRefusal[chaoId]=reason;
+    }
+    internal Guid SessionId { get; }=Guid.NewGuid();
+    internal int Acquired { get; private set; }
+    internal int Released { get; private set; }
+    internal int Transferred { get; private set; }
+    internal int Rejected { get; private set; }
+    internal int Invalidated { get; private set; }
+    internal ResourceKey Key(string area,string kind,string identity)=>new(SessionId,area,kind,identity);
+    internal ReservationOwner Begin(string chaoId,string executor,Guid? shared=null)=>new(SessionId,chaoId,Guid.NewGuid(),executor,shared);
+    internal IEnumerable<ResourceReservation> Entries=>current.Values;
+    internal ResourceReservation? Find(ResourceKey key)=>current.GetValueOrDefault(key);
+    internal bool Owns(ResourceReservation lease)=>ReferenceEquals(Find(lease.Request.Key),lease);
+    internal bool IsAvailable(ResourceRequest request,ReservationOwner? owner=null)=>
+        request.Key.SessionId==SessionId && request.Valid?.Invoke()!=false &&
+        (!current.TryGetValue(request.Key,out var existing) || existing.Owner==owner) &&
+        (request.Conflicts==null || !current.Values.Any(other=>other.Request.Key!=request.Key &&
+            other.Request.Key.Area==request.Key.Area && request.Conflicts(other)));
+
+    internal ResourceReservation? Acquire(ResourceRequest request,ReservationOwner owner)
+    {
+        if(owner.SessionId!=SessionId || !IsAvailable(request,owner))
+        {
+            Rejected++;RememberRefusal(owner.ChaoId,$"{request.Key.Kind}: occupied or unavailable");
+            return null;
+        }
+        if(current.TryGetValue(request.Key,out var existing))return existing;
+        var lease=new ResourceReservation(Guid.NewGuid(),owner,request);
+        current.Add(request.Key,lease);Acquired++;return lease;
+    }
+
+    internal IReadOnlyList<ResourceReservation>? AcquireGroup(IEnumerable<ResourceRequest> requests,ReservationOwner owner)
+    {
+        var added=new List<ResourceReservation>();
+        var leases=new List<ResourceReservation>();
+        bool committed=false;
+        try
+        {
+            foreach(var request in requests)
+            {
+                var previous=Find(request.Key);
+                var lease=Acquire(request,owner);
+                if(lease==null)return null;
+                if(previous==null)added.Add(lease);
+                if(!leases.Contains(lease))leases.Add(lease);
+            }
+            committed=true;return leases.AsReadOnly();
+        }
+        finally{if(!committed)foreach(var lease in added)Release(lease);}
+    }
+
+    internal ResourceReservation? AcquireForAction(ResourceRequest request,ChaoActionLifecycle lifecycle,ChaoAction action)
+    {
+        if(!lifecycle.Owns(action))return null;
+        var previous=Find(request.Key);
+        var lease=Acquire(request,ReservationOwner.For(action));
+        if(lease==null || ReferenceEquals(lease,previous))return lease;
+        // Missing and stale both confirm that this action no longer owns this key.
+        if(lifecycle.AddCleanup(action,()=>
+        {
+            var result=Release(lease);
+            if(Owns(lease))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({result})");
+        }))return lease;
+        Release(lease);return null;
+    }
+
+    internal ResourceReservation? Transfer(ResourceReservation from,ReservationOwner to,Func<bool>? valid=null)
+    {
+        if(to.SessionId!=SessionId || !Owns(from) || from.Request.Valid?.Invoke()==false || valid?.Invoke()==false)
+        {
+            Rejected++;RememberRefusal(to.ChaoId,$"{from.Request.Key.Kind}: transfer refused");
+            return null;
+        }
+        if(from.Owner==to)return from;
+        var next=new ResourceReservation(Guid.NewGuid(),to,from.Request);
+        current[from.Request.Key]=next;Transferred++;return next;
+    }
+
+    internal ReservationRelease Release(ResourceReservation lease)
+    {
+        if(!current.TryGetValue(lease.Request.Key,out var actual))return ReservationRelease.Missing;
+        if(!ReferenceEquals(lease,actual))return ReservationRelease.Stale;
+        current.Remove(lease.Request.Key);Released++;return ReservationRelease.Released;
+    }
+
+    internal void InvalidateUnavailable(Action<ResourceReservation>? notify=null)
+    {
+        foreach(var lease in current.Values.Where(row=>row.Request.Valid?.Invoke()==false).ToArray())
+        {
+            if(Release(lease)!=ReservationRelease.Released)continue;
+            Invalidated++;RememberRefusal(lease.Owner.ChaoId,$"{lease.Request.Key.Kind}: resource disappeared");
+            notify?.Invoke(lease);
+        }
+    }
+
+    internal object Metrics()=>new{Acquired,Released,Transferred,Rejected,Invalidated,Remaining=current.Count};
+
+    internal object Diagnostic(string chaoId)=>new
+    {
+        Active=current.Values.Where(row=>row.Owner.ChaoId==chaoId).Select(row=>new
+        {
+            row.ReservationId,row.Request.Key,row.Owner,
+            Scope=row.Owner.SharedSessionId==null ? "Individual" : "Shared session",
+            Cleanup="Held"
+        }).ToArray(),
+        LastRefusal=lastRefusal.GetValueOrDefault(chaoId)
+    };
+}

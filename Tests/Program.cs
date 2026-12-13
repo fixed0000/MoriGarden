@@ -22,6 +22,11 @@ if(Array.IndexOf(args,"--action-lifecycle-check")>=0)
     ChaoActionLifecycleChecks.Run(Check);
     Console.WriteLine($"ACTION_LIFECYCLE_OK {checks}");return;
 }
+if(Array.IndexOf(args,"--reservation-check")>=0)
+{
+    ChaoReservationChecks.Run(Check);
+    Console.WriteLine($"RESERVATION_OK {checks}");return;
+}
 if(Array.IndexOf(args,"--garden-core-check")>=0)
 {
     GardenDecisionChecks.Run(Check);
