@@ -5,13 +5,14 @@ namespace Mori;
 internal static class ChaoThought
 {
     public const float Minimum=4;
-    internal static void Present(Node3D art, PetState pet)
+    internal static void Present(Node3D art, PetState pet,object owner)
     {
-        if (pet.Deliberation is { State: "Thinking" } thought)
+        if (ChaoDecisionEngine.OwnsThought(pet,owner) && pet.Deliberation is {} thought)
             ImportedChao.ThinkPose(art,(float)thought.Remaining);
     }
-    internal static void Clear(Node3D art)
+    internal static void Clear(Node3D art,PetState pet,object owner)
     {
+        if(ChaoDecisionEngine.ForeignThought(pet,owner))return;
         ImportedChao.EndThink(art);
         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
     }

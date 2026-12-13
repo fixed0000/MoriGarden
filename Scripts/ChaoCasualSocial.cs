@@ -16,6 +16,7 @@ internal sealed class ChaoCasualSocial
     private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private string availability="Inactive";
     internal bool Active=>Runtime.Active;
+    internal string LastAvailability=>availability;
     internal int AuthoredSignals=>sounds;
     internal bool Uses(CharacterBody3D actor)=>Active && (a?.Actor==actor || b?.Actor==actor);
     private static bool Valid(ChaoIntroductions.Candidate c)=>GodotObject.IsInstanceValid(c.Actor) && c.Actor.IsInsideTree() && !c.Actor.IsQueuedForDeletion() && GodotObject.IsInstanceValid(c.Art) && c.Art.IsInsideTree() && !c.Art.IsQueuedForDeletion();

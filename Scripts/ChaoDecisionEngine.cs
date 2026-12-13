@@ -24,7 +24,7 @@ public sealed record ChaoOptionScore(ChaoOption Option, ChaoDecisionFactors Fact
 public sealed record ChaoDecision(ChaoOption? Selected, string Reason);
 public sealed record ChaoDecisionSnapshot(string Context, ChaoDecision Decision,
     IReadOnlyList<ChaoOptionScore> Options, ChaoDeliberationProfile? Thought=null,
-    IReadOnlyDictionary<string,float>? Variation=null,string? Measure=null,float? Probability=null,IReadOnlyDictionary<string,float>? UsedWeights=null);
+    IReadOnlyDictionary<string,float>? Variation=null,string? Measure=null,float? Probability=null,IReadOnlyDictionary<string,float>? UsedWeights=null,string Status="Committed",string Outcome="");
 internal enum GardenDecisionStage { Leisure, Observation, PerchStart, Perch, Summit, Swim, Item, Ball, Social }
 
 public sealed record ChaoDeliberationContext(string Action, string Reason, float Novelty,
@@ -66,23 +66,38 @@ public static class ChaoDecisionEngine
         return false;
     }
 
-    internal static void BeginThought(PetState pet, ChaoDeliberationProfile profile) =>
-        pet.Deliberation = new(profile, profile.Seconds, profile.Seconds > 0 ? "Thinking" : "Direct", "");
+    internal static bool OwnsThought(PetState pet,object owner) =>
+        pet.Deliberation is { State:"Thinking" } && ReferenceEquals(pet.ThoughtOwner,owner);
 
-    internal static bool AdvanceThought(PetState pet, float dt)
+    internal static bool ForeignThought(PetState pet,object owner) =>
+        pet.Deliberation is { State:"Thinking" } && !ReferenceEquals(pet.ThoughtOwner,owner);
+
+    internal static bool BeginThought(PetState pet,object owner,ChaoDeliberationProfile profile)
     {
-        if (pet.Deliberation is not { State: "Thinking" } thought) return true;
-        double left = Math.Max(0, thought.Remaining - dt);
-        bool done = left <= .00001;
-        pet.Deliberation = thought with { Remaining = done ? 0 : left,
-            State = done ? "Resolved" : "Thinking" };
+        if(ForeignThought(pet,owner))return false;
+        if(OwnsThought(pet,owner))return true; // Idempotent within a committed decision.
+        pet.ThoughtOwner=profile.Seconds>0 ? owner : null;
+        pet.Deliberation=new(profile,profile.Seconds,profile.Seconds>0 ? "Thinking" : "Direct","");
+        return true;
+    }
+
+    internal static bool AdvanceThought(PetState pet,object owner,float dt)
+    {
+        if(pet.Deliberation is not { State:"Thinking" } thought)return true;
+        if(!OwnsThought(pet,owner))return false;
+        double left=Math.Max(0,thought.Remaining-dt);
+        bool done=left<=.00001;
+        pet.Deliberation=thought with { Remaining=done ? 0 : left,State=done ? "Resolved" : "Thinking" };
+        if(done)pet.ThoughtOwner=null;
         return done;
     }
 
-    internal static void CancelThought(PetState pet, string reason)
+    internal static bool CancelThought(PetState pet,object owner,string reason)
     {
-        if (pet.Deliberation is { State: "Thinking" } thought)
-            pet.Deliberation = thought with { Remaining = 0, State = "Cancelled", EndReason = reason };
+        if(!OwnsThought(pet,owner))return false;
+        pet.Deliberation=pet.Deliberation! with { Remaining=0,State="Cancelled",EndReason=reason };
+        pet.ThoughtOwner=null;
+        return true;
     }
     public static ChaoOptionScore Evaluate(ChaoOption option, ChaoDecisionFactors factors,
         float repeatPenalty=0, ChaoAssessment? assessment=null,ChaoAssessmentWeights? weights=null)

@@ -20,33 +20,34 @@ internal static class ChaoDeliberationChecks
             ChaoDecisionEngine.Deliberate(chao,context with { PerceivedRisk=.1f }).Seconds,"Perceived risk adds time");
         check(ChaoDecisionEngine.Deliberate(chao,context with { Novelty=.1f,Familiarity=.9f,Experience=.4f }).Seconds<
             ChaoDecisionEngine.Deliberate(chao,context with { Experience=-.4f }).Seconds,"Familiar success shortens deliberation");
+        var owner=new object();
         var routine=ChaoDecisionEngine.Deliberate(chao,new("eat","Familiar fruit",.05f,.95f,0,.05f,.05f,1));
-        ChaoDecisionEngine.BeginThought(chao,routine);
-        check(routine.Seconds==0 && ChaoDecisionEngine.AdvanceThought(chao,0) &&
+        ChaoDecisionEngine.BeginThought(chao,owner,routine);
+        check(routine.Seconds==0 && ChaoDecisionEngine.AdvanceThought(chao,owner,0) &&
             chao.Deliberation?.State=="Direct","Routine action needs neither a thought tick nor a pose");
 
         foreach (int hz in new[]{20,60,144})
         {
             float step=1f/hz;
             double elapsed=0;
-            ChaoDecisionEngine.BeginThought(chao,baseline);
+            ChaoDecisionEngine.BeginThought(chao,owner,baseline);
             do
             {
                 var snapshot=chao.Deliberation;
                 _=JsonSerializer.Serialize(snapshot);
                 checkSnapshot(snapshot);
                 elapsed+=step;
-            } while(!ChaoDecisionEngine.AdvanceThought(chao,step));
+            } while(!ChaoDecisionEngine.AdvanceThought(chao,owner,step));
             check(elapsed>=baseline.Seconds-.00002 && elapsed<=baseline.Seconds+step+.00002 &&
                 chao.Deliberation?.State=="Resolved","Resolution is within one fixed simulation step");
             var resolved=chao.Deliberation;
-            ChaoDecisionEngine.AdvanceThought(chao,60);
+            ChaoDecisionEngine.AdvanceThought(chao,owner,60);
             check(ReferenceEquals(chao.Deliberation,resolved),"Repeated execution ticks cannot restart thought");
         }
-        ChaoDecisionEngine.BeginThought(chao,baseline);
-        ChaoDecisionEngine.CancelThought(chao,"Goal unavailable");
+        ChaoDecisionEngine.BeginThought(chao,owner,baseline);
+        ChaoDecisionEngine.CancelThought(chao,owner,"Goal unavailable");
         check(chao.Deliberation is {State:"Cancelled",Remaining:0,EndReason:"Goal unavailable"} &&
-            ChaoDecisionEngine.AdvanceThought(chao,1),"Cancellation records reason and clears the timer");
+            ChaoDecisionEngine.AdvanceThought(chao,owner,1),"Cancellation records reason and clears the timer");
         check(!JsonSerializer.Serialize(chao).Contains("\"Deliberation\""),"Deliberation is runtime only");
         void checkSnapshot(ChaoDeliberationSnapshot? snapshot)
         {

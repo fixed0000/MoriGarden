@@ -46,6 +46,12 @@ internal sealed class GardenActivityAdapter
         stableId=id;phaseOffset=GardenRhythmContext.OffsetFor(id);this.actor=actor;this.art=art;this.interests=interests;this.rest=rest;this.leisure=leisure;this.motion=motion;
         int seed=17;foreach(char c in id)seed=unchecked(seed*31+c);Coordinator=new(new Random(seed));
     }
+    internal void RebindState(PetState updated)
+    {
+        pet=updated;
+        interests.RebindState(updated);
+    }
+
     internal bool Allows(ChaoActivity activity)=>Coordinator.SelectedActivity==activity;
     internal bool CanUseTarget(Node3D target)=>Usable(target);
     internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure)
@@ -107,7 +113,7 @@ internal sealed class GardenActivityAdapter
             if(success)
             {
                 if(choice is ChaoActivity.Wander or ChaoActivity.Sleep)
-                    ChaoDecisionEngine.BeginThought(pet,ChaoDecisionEngine.Deliberate(pet,
+                    ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,
                         new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
                 started=true;
                 Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);

@@ -39,8 +39,8 @@ internal sealed class ChaoIntroductions
     public void Cancel(CharacterBody3D? actor=null)
     {
         if (meeting==null || actor!=null && !Uses(actor)) return;
-        ChaoDecisionEngine.CancelThought(meeting.A.Pet,"Introduction interrupted");
-        ChaoDecisionEngine.CancelThought(meeting.B.Pet,"Introduction interrupted");
+        ChaoDecisionEngine.CancelThought(meeting.A.Pet,this,"Introduction interrupted");
+        ChaoDecisionEngine.CancelThought(meeting.B.Pet,this,"Introduction interrupted");
         ResetPose(meeting.A);
         ResetPose(meeting.B);
         meeting=null;
@@ -95,7 +95,7 @@ internal sealed class ChaoIntroductions
                 {
                     void Consider(Candidate candidate,Candidate peer)
                     {
-                        ChaoDecisionEngine.BeginThought(candidate.Pet,ChaoDecisionEngine.Deliberate(candidate.Pet,
+                        ChaoDecisionEngine.BeginThought(candidate.Pet,this,ChaoDecisionEngine.Deliberate(candidate.Pet,
                             new("introduction","Recognize nearby Chao",.85f,.15f,
                                 candidate.Pet.History.PartnerBias(peer.Id),.45f,.22f,2)));
                     }
@@ -104,10 +104,10 @@ internal sealed class ChaoIntroductions
                 }
                 break;
             case Phase.Recognition:
-                bool readyA=ChaoDecisionEngine.AdvanceThought(pair.A.Pet,dt);
-                bool readyB=ChaoDecisionEngine.AdvanceThought(pair.B.Pet,dt);
-                if(readyA)ChaoThought.Clear(pair.A.Art);else ChaoThought.Present(pair.A.Art,pair.A.Pet);
-                if(readyB)ChaoThought.Clear(pair.B.Art);else ChaoThought.Present(pair.B.Art,pair.B.Pet);
+                bool readyA=ChaoDecisionEngine.AdvanceThought(pair.A.Pet,this,dt);
+                bool readyB=ChaoDecisionEngine.AdvanceThought(pair.B.Pet,this,dt);
+                if(readyA)ChaoThought.Clear(pair.A.Art,pair.A.Pet,this);else ChaoThought.Present(pair.A.Art,pair.A.Pet,this);
+                if(readyB)ChaoThought.Clear(pair.B.Art,pair.B.Pet,this);else ChaoThought.Present(pair.B.Art,pair.B.Pet,this);
                 if(readyA && readyB)Next(pair,Phase.Alert);
                 break;
             case Phase.Alert:

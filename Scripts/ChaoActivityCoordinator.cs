@@ -53,6 +53,15 @@ public sealed class ChaoActivityCoordinator
     public int FailedAttempts { get; private set; }
     public int CompletedRepeats { get; private set; }
     public string LastCancellation { get; private set; }="";
+    public ChaoActivity? LastFinishedActivity { get; private set; }
+    public string LastOutcome { get; private set; }="";
+    public string LastOutcomeReason { get; private set; }="";
+
+    private void SetOutcome(string outcome,string reason)
+    {
+        if(SelectedActivity is not {} activity)return;
+        LastFinishedActivity=activity;LastOutcome=outcome;LastOutcomeReason=reason;
+    }
     public ChaoActivityCoordinator(Random random) => this.random=random;
     public void Advance(float seconds)
     {if(!float.IsFinite(seconds) || seconds<0)throw new ArgumentException("Invalid activity interval");Now+=seconds;}
@@ -173,22 +182,24 @@ public sealed class ChaoActivityCoordinator
         return false;
     }
     public void Interrupt(string reason)
-    {LastCancellation=reason;Interruptions++;Clear();}
+    {SetOutcome("Cancelled",reason);LastCancellation=reason;Interruptions++;Clear();}
     public void Complete()
     {
         if(SelectedActivity is not {} a)return;
+        SetOutcome("Completed","Executor completed");
         if(history.LastOrDefault()?.Activity==a)CompletedRepeats++;
         history.Enqueue(new(a,Now));while(history.Count>5)history.Dequeue();failures.Remove(a);Clear();
     }
     public void Fail(string reason)
     {
         if(SelectedActivity is not {} a)return;
+        SetOutcome("Failed",reason);
         FailedAttempts++;
         var old=failures.GetValueOrDefault(a);int count=old.Reason==reason ? old.Count+1 : 1;
         failures[a]=(reason,count,Now+(count>=3 ? 12 : 4));LastFailureReason=$"{a}: {reason}";Clear();
     }
     public double RetryAt(ChaoActivity a)=>failures.TryGetValue(a,out var f) ? f.Until : 0;
-    public void Suspend(string reason){LastCancellation=reason;Clear();}
+    public void Suspend(string reason){SetOutcome("Cancelled",reason);LastCancellation=reason;Clear();}
     private void Clear(){SelectedActivity=null;CurrentExecutor="";MinimumCommitment=0;Interruptibility=ActivityInterruptibility.LongOptional;}
     public string Describe()=>
         $"\nActivity: {SelectedActivity?.ToString() ?? "Idle"}\nExecutor: {CurrentExecutor}\nCommitment left: {MinimumRemaining:0.0}s\n"+

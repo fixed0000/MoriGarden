@@ -4,9 +4,9 @@ namespace Mori;
 
 internal static class DiscoveryPresentation
 {
-    internal static void Clear(ExpeditionCompanion pet)
+    internal static void Clear(DiscoverySession session)
     {
-        ImportedChao.EndThink(pet.Art);pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
+        ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
     }
     internal static void Look(ExpeditionCompanion pet,Vector3 target,float dt)
     {
@@ -27,7 +27,7 @@ internal static class DiscoveryPresentation
         switch(session.Phase)
         {
             case DiscoveryPhase.Notice: orb?.SetIdea(session.Novel ? "!" : null,false);break;
-            case DiscoveryPhase.Think: ChaoThought.Present(pet.Art,pet.Pet.State);break;
+            case DiscoveryPhase.Think: ChaoThought.Present(pet.Art,pet.Pet.State,session);break;
             case DiscoveryPhase.Inspect:
                 if(item.Interaction!=null)item.Interaction.Pose(pet,session.PhaseTime);
                 else if((item.Definition.Reactions & DiscoveryReaction.Touch)!=0)

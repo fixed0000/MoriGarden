@@ -75,6 +75,9 @@ public static class DiscoveryDecisions
             selected?.Assessment?.Risk ?? (choice==DiscoveryChoice.Observe ? .04f : risk),
             rows.Count(row=>row.FinalScore>0),changed));
         return new(choice,thought,share,invite) { Decision=new(requested ? "Discovery request" : invited ? "Discovery invitation" : "Discovery",
-            new(selected?.Option,requested ? safeApproach ? "Player requested a reachable study" : "Requested study has no reachable position" : "Weighted choice of response"),rows.AsReadOnly(),choice==DiscoveryChoice.Ignore ? null : thought) };
+            new(selected?.Option,requested ? safeApproach ? "Player requested a reachable study" : "Requested study has no reachable position" : "Weighted choice of response"),
+            rows.AsReadOnly(),choice==DiscoveryChoice.Ignore ? null : thought,
+            Status:choice==DiscoveryChoice.Ignore ? "Completed" : "Committed",
+            Outcome:choice==DiscoveryChoice.Ignore ? "Object ignored" : "") };
     }
 }

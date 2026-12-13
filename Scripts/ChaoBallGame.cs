@@ -86,11 +86,11 @@ internal sealed class ChaoBallGame
         if(ballValid)ball!.AwaitCatch(null,null);
         foreach(var member in new[]{a,b})if(member!=null)
         {
-            ChaoDecisionEngine.CancelThought(member.Pet,"Ball play interrupted");
+            ChaoDecisionEngine.CancelThought(member.Pet,this,"Ball play interrupted");
             // Interrupted with the ball in the paws: it leaves them and falls under its own physics.
             if(ballValid && GodotObject.IsInstanceValid(member.Actor))ball!.DropBall(member.Actor);
             if(GodotObject.IsInstanceValid(member.Art))
-            {ChaoGrip.For(member.Art).Release(this,member.Art);ImportedChao.ClearBallReaction(member.Art);ImportedChao.EndThink(member.Art);Orb(member)?.SetIdea(null,false);ImportedChao.PauseAfterAction(member.Art);}
+            {ChaoGrip.For(member.Art).Release(this,member.Art);ImportedChao.ClearBallReaction(member.Art);ChaoThought.Clear(member.Art,member.Pet,this);ImportedChao.PauseAfterAction(member.Art);}
         }
         if(ballValid){ball!.SetBallBodies(Array.Empty<(CharacterBody3D,Node3D)>());ball.BallManaged=false;ball.FinishBall();}
         a=b=null;ball=null;walkers.Clear();
@@ -120,7 +120,7 @@ internal sealed class ChaoBallGame
             ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=decided=ending=endingSuccess=false;
             duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
-            ChaoDecisionEngine.BeginThought(a.Pet,ChaoDecisionEngine.Deliberate(a.Pet,new(
+            ChaoDecisionEngine.BeginThought(a.Pet,this,ChaoDecisionEngine.Deliberate(a.Pet,new(
                 "ball","Consider opening play",.16f,.84f,0,.12f,.08f,groundRoom && tossRoom && !forcedVariant.HasValue ? 2 : 1)));
             Next(Phase.Consider);
         }
@@ -144,8 +144,8 @@ internal sealed class ChaoBallGame
         {
             case Phase.Consider:
                 Watch(a);
-                bool openingReady=ChaoDecisionEngine.AdvanceThought(a.Pet,dt);
-                Orb(a)?.SetThinking(!openingReady);
+                bool openingReady=ChaoDecisionEngine.AdvanceThought(a.Pet,this,dt);
+                if(!ChaoDecisionEngine.ForeignThought(a.Pet,this))Orb(a)?.SetThinking(!openingReady);
                 // Keep the established opening observation of the ball independent
                 // from the choice. No thought pose or question mark after resolution.
                 if(!openingReady || time<1.2f)return;
@@ -157,11 +157,11 @@ internal sealed class ChaoBallGame
                 if(!Holds(a))ImportedChao.ReceivePose(a.Art,.8f);
                 ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.25f,70);
                 if(time-dt<=0)ChaoSounds.Play(a.Art,"voice");
-                bool answered=ChaoDecisionEngine.AdvanceThought(b.Pet,dt);
-                Orb(b)?.SetThinking(!answered);
+                bool answered=ChaoDecisionEngine.AdvanceThought(b.Pet,this,dt);
+                if(!ChaoDecisionEngine.ForeignThought(b.Pet,this))Orb(b)?.SetThinking(!answered);
                 if(time>=1.6f && answered)
                 {
-                    ChaoThought.Clear(b.Art);
+                    ChaoThought.Clear(b.Art,b.Pet,this);
                     Next(acceptedInvitation ? Phase.Answer : Phase.Refuse);
                 }
                 break;
@@ -305,7 +305,7 @@ internal sealed class ChaoBallGame
         Invitations++;ChaoToyAutonomy.For(inviter.Pet).Asked(inviter.Pet);
         b=peer;acceptedInvitation=answer!=null;reserve?.Invoke(peer);towardB=false;
         bool known=owner.SocialLink(peer.Id,inviter.Id)?.Met==true;
-        ChaoDecisionEngine.BeginThought(peer.Pet,ChaoDecisionEngine.Deliberate(peer.Pet,new(
+        ChaoDecisionEngine.BeginThought(peer.Pet,this,ChaoDecisionEngine.Deliberate(peer.Pet,new(
             "ball invitation","Consider social invitation",known ? .18f : .72f,known ? .82f : .28f,
             peer.Pet.History.PartnerBias(inviter.Id),.22f,.15f,2)));
         Next(Phase.Offer);
@@ -580,8 +580,8 @@ internal sealed class ChaoBallGame
     {
         if(b!=null && phase==Phase.Offer)
         {
-            ChaoDecisionEngine.CancelThought(b.Pet,"Ball invitation interrupted");
-            if(GodotObject.IsInstanceValid(b.Art))ChaoThought.Clear(b.Art);
+            ChaoDecisionEngine.CancelThought(b.Pet,this,"Ball invitation interrupted");
+            if(GodotObject.IsInstanceValid(b.Art))ChaoThought.Clear(b.Art,b.Pet,this);
         }
         if(b!=null)
         {

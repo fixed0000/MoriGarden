@@ -32,7 +32,7 @@ internal sealed class DiscoverySession
     private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
     private void Enter(DiscoveryPhase phase)
     {
-        DiscoveryPresentation.Clear(Pet);Phase=phase;PhaseTime=0;
+        DiscoveryPresentation.Clear(this);Phase=phase;PhaseTime=0;
         Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : Pet.Body.Position);
     }
     private void FinishThought(DiscoverySystem system)
@@ -53,13 +53,14 @@ internal sealed class DiscoverySession
             case DiscoveryPhase.Notice:
                 if(PhaseTime>=1.5f)
                 {
-                    ChaoDecisionEngine.BeginThought(Pet.Pet.State,Plan.Thought);
+                    if(!ChaoDecisionEngine.BeginThought(Pet.Pet.State,this,Plan.Thought))
+                    {system.Cancel(Pet,"another decision owns the thought");return false;}
                     if(Plan.ThoughtSeconds>0)Enter(DiscoveryPhase.Think);
                     else FinishThought(system);
                 }
                 break;
             case DiscoveryPhase.Think:
-                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,dt))
+                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,this,dt))
                 {
                     FinishThought(system);
                 }

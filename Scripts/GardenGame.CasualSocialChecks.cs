@@ -11,6 +11,14 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private GreetingAudit? greetingAudit;
+    private sealed class GreetingAudit
+    {
+        public int Candidates,Eligible,Opportunities,Choices,Invitations,Accepted,Refused;
+        public Dictionary<string,int> Rejections { get; }=new();
+        internal void Reject(string reason)=>Rejections[reason]=Rejections.GetValueOrDefault(reason)+1;
+        public object Capture()=>new{Candidates,Eligible,Opportunities,Choices,Invitations,Accepted,Refused,Rejections};
+    }
     private bool casualCheckStarted;
     private int casualCheckFrames;
     private void RunCasualSocialChecks(){if(casualCheckStarted || ++casualCheckFrames<3)return;casualCheckStarted=true;CheckCasualSocialScene();}
@@ -116,22 +124,35 @@ public partial class GardenGame
             await Fixture();pet.Run=0;ImportedChao.ApplyDevelopment(friendArt,pet);ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);
             Start();for(int f=0;f<600 && casualSocial.Active;f++)Step();Check(casualSocial.Runtime.Phase==CasualSocialPhase.Finish && casualSocial.Runtime.Elapsed<10,"crawler uses existing rising animation and finishes below hard limit");
             await Fixture(fixedDraw:false);int prior=casualSocial.Runtime.Successful,priorCancels=casualSocial.Runtime.Cancelled;int socialFrames=0,ordinaryFrames=0,musicFrames=0,ballFrames=0,introFrames=0;
+            greetingAudit=new GreetingAudit();
+            var cancellationReasons=new Dictionary<string,int>();int seenCancelled=priorCancels;
             int priorChoices=socialStartAttempts,priorStarts=casualStarts,priorIntro=firstIntroductionStarts,priorMusic=musicJoinStarts,ballStarts=0;bool ballWasActive=false;
             actors[2].Actor.Position=new(20,0,15.4f);actors[3].Actor.Position=new(21.3f,0,15.4f);
             for(int f=0;f<6000;f++)
             {
                 const float dt=.05f;pet.GardenSeconds+=dt;pet.Tick(dt,false);_PhysicsProcess(dt);
                 if(casualSocial.Active)socialFrames++;else ordinaryFrames++;
+                if(casualSocial.Runtime.Cancelled!=seenCancelled)
+                {
+                    seenCancelled=casualSocial.Runtime.Cancelled;
+                    string reason=casualSocial.Runtime.LastCancellationReason;
+                    cancellationReasons[reason]=cancellationReasons.GetValueOrDefault(reason)+1;
+                }
                 if(musicGroup.Active)musicFrames++;if(ballGame.Active){ballFrames++;if(!ballWasActive)ballStarts++;}ballWasActive=ballGame.Active;if(introductions.Active)introFrames++;
                 if(f%120==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(f%600==0)GD.Print($"CASUAL_AUTONOMY_PROGRESS: {f*.05f:F0}s, greetings {casualSocial.Runtime.Successful-prior}, active {casualSocial.Active}");
             }
             int autoDone=casualSocial.Runtime.Successful-prior;
-            Check(autoDone>0 && ordinaryFrames>socialFrames && actors.All(c=>c.Pet.CanAct),"300-second normal four-Chao autonomy produces real greetings and remains mostly ordinary activity");
-            var report=new{passed=true,checks,autonomySeconds=300,autoDone,autoCancelled=casualSocial.Runtime.Cancelled-priorCancels,socialFrames,ordinaryFrames,musicFrames,ballFrames,introFrames,
+            bool passed=autoDone>0 && ordinaryFrames>socialFrames && actors.All(c=>c.Pet.CanAct);
+            var opportunities=greetingAudit!.Capture();
+            greetingAudit=null;
+            var report=new{passed,opportunities,cancellationReasons,checks,autonomySeconds=300,autoDone,autoCancelled=casualSocial.Runtime.Cancelled-priorCancels,socialFrames,ordinaryFrames,musicFrames,ballFrames,introFrames,
                 socialChoices=socialStartAttempts-priorChoices,greetingStarts=casualStarts-priorStarts,introductionStarts=firstIntroductionStarts-priorIntro,musicJoinStarts=musicJoinStarts-priorMusic,ballStarts,
                 socialSelections=actors.Select(c=>new{c.Id,selections=AdapterFor(c.Actor).Coordinator.Selections}),current=CasualSocialDiagnostics};
-            File.WriteAllText(Path.Combine(directory,"casual-social-check.json"),JsonSerializer.Serialize(report));GD.Print("CASUAL_SOCIAL_SCENE_OK: "+JsonSerializer.Serialize(report));GetTree().Quit();
+            File.WriteAllText(Path.Combine(directory,"casual-social-check.json"),JsonSerializer.Serialize(report));
+            GD.Print("CASUAL_GREETING_AUDIT: "+JsonSerializer.Serialize(report));
+            Check(passed,"300-second normal four-Chao autonomy produces real greetings and remains mostly ordinary activity");
+            GD.Print("CASUAL_SOCIAL_SCENE_OK");GetTree().Quit();
         }
         catch(Exception e){GD.PushError("CASUAL_SOCIAL_SCENE_FAILED: "+e);GetTree().Quit(1);}
     }

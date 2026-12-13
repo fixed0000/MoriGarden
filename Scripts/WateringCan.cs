@@ -117,19 +117,19 @@ public partial class WateringCan : Node3D
                 if (elapsed>=.57f)
                 {
                     thinkingPet=pet;
-                    ChaoDecisionEngine.BeginThought(pet,ChaoDecisionEngine.Deliberate(pet,new(
+                    ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,new(
                         "watering can","Consider watering route",.45f,.55f,0,.48f,.1f,2)));
                     Next(Stage.Think);
                 }
                 break;
             case Stage.Think:
                 Hold(actor,0,0);
-                if (ChaoDecisionEngine.AdvanceThought(pet,dt))
+                if (ChaoDecisionEngine.AdvanceThought(pet,this,dt))
                 {
-                    ChaoThought.Clear(art);
+                    ChaoThought.Clear(art,pet,this);
                     Next(Stage.Pond);
                 }
-                else art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                else if(ChaoDecisionEngine.OwnsThought(pet,this))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
                 break;
             case Stage.Pond:
                 if (CarryTo(actor,art,pet,motion,PondBank,dt))
@@ -180,6 +180,13 @@ public partial class WateringCan : Node3D
         return true;
     }
 
+    internal void RebindPlayer(CharacterBody3D actor,PetState updated,Node3D art)
+    {
+        if(owner!=actor)return;
+        ownerArt=art;
+        if(thinkingPet!=null)thinkingPet=updated;
+    }
+
     public bool IsUsing(CharacterBody3D actor) => owner==actor;
 
     public void Cancel(CharacterBody3D actor)
@@ -190,9 +197,13 @@ public partial class WateringCan : Node3D
     private PetState? thinkingPet;
     private void Finish()
     {
-        if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,"Watering interrupted");
+        if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,this,"Watering interrupted");
+        if (IsInstanceValid(ownerArt))
+        {
+            if(thinkingPet!=null)ChaoThought.Clear(ownerArt!,thinkingPet,this);
+            ImportedChao.PauseAfterAction(ownerArt!);
+        }
         thinkingPet=null;
-        if (IsInstanceValid(ownerArt)) { ChaoThought.Clear(ownerArt!); ImportedChao.PauseAfterAction(ownerArt!); }
         if (IsInstanceValid(owner) && stage!=Stage.Approach && stage!=Stage.SetDown)
             Position=Floor(owner!.Position+owner.Basis.Z*.55f);
         Rotation=new(0,Rotation.Y,0);

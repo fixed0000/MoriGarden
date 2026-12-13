@@ -11,6 +11,12 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--decision-integration-check")>=0)
+{
+    ChaoDecisionIntegrationChecks.Run(Check);
+    ChaoDeliberationChecks.Run(Check);ExpeditionCoreChecks.Run(Check);GardenDecisionChecks.Run(Check);
+    Console.WriteLine($"DECISION_INTEGRATION_OK {checks}");return;
+}
 if(Array.IndexOf(args,"--garden-core-check")>=0)
 {
     GardenDecisionChecks.Run(Check);

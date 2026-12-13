@@ -99,7 +99,7 @@ internal sealed class ChaoSwimOuting
     internal Vector3 Target(Vector3 at,bool inWater,PetState state,float dt)
     {
         if (inWater) Elapsed+=dt;
-        if (!Leaving && (Elapsed>=Duration || state.Energy<25 || state.Fullness<15)) Leave(state);
+        if (!Leaving && (Elapsed>=Duration || !ChaoTraversalProfile.CanSwim(state) || state.Energy<25 || state.Fullness<15)) Leave(state);
         if (Leaving || waypoints.Count==0) { Leave(state); return GardenArt.SwimExit; }
         var goal=waypoints[index];
         if (new Vector2(at.X-goal.X,at.Z-goal.Z).Length()<.6f) index=(index+1)%waypoints.Count;

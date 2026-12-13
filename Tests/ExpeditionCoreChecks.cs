@@ -37,9 +37,10 @@ internal static class ExpeditionCoreChecks
         var row=planned.Decision!.Options.Last();
         check(planned.Thought.Context.PerceivedRisk==row.Assessment!.Risk &&
             planned.Thought.Context.Difficulty==row.Assessment.Difficulty,"Thought consumes the selected estimate");
-        ChaoDecisionEngine.BeginThought(curious,planned.Thought);
+        var owner=new object();
+        ChaoDecisionEngine.BeginThought(curious,owner,planned.Thought);
         var diagnostic=JsonSerializer.Serialize(planned.Decision);
-        ChaoDecisionEngine.AdvanceThought(curious,10);
+        ChaoDecisionEngine.AdvanceThought(curious,owner,10);
         check(planned.Choice==DiscoveryChoice.Approach && curious.Deliberation?.State=="Resolved" &&
             diagnostic==JsonSerializer.Serialize(planned.Decision),"Resolution and diagnostics keep the committed action and assessment");
 

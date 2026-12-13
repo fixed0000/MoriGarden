@@ -189,15 +189,15 @@ internal sealed class DiscoverySystem
     internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true)
     {
         if(!sessions.Remove(pet.Pet.Id,out var session))return;
-        ChaoDecisionEngine.CancelThought(pet.Pet.State,reason);
+        ChaoDecisionEngine.CancelThought(pet.Pet.State,session,reason);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
-            pet.Pet.State.ExpeditionDecision=planned with { Decision=planned.Decision with { Reason="Cancelled: "+reason } };
+            pet.Pet.State.ExpeditionDecision=planned with { Status="Cancelled",Outcome=reason };
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
             ImportedChao.Express(pet.Art,ChaoExpression.Sad,2);
         }
-        Reservations.Release(pet.Pet.Id);DiscoveryPresentation.Clear(pet);Log(pet,session.Item,"cancelled: "+reason);deferred[pet.Pet.Id]=Now+12;
+        Reservations.Release(pet.Pet.Id);DiscoveryPresentation.Clear(session);Log(pet,session.Item,"cancelled: "+reason);deferred[pet.Pet.Id]=Now+12;
         if(restore)resume(pet);
     }
     internal bool HasSession(ExpeditionCompanion pet)=>sessions.ContainsKey(pet.Pet.Id);
@@ -209,6 +209,9 @@ internal sealed class DiscoverySystem
     private void Finish(ExpeditionCompanion pet)
     {
         var session=sessions[pet.Pet.Id];Reservations.Release(pet.Pet.Id);sessions.Remove(pet.Pet.Id);
-        DiscoveryPresentation.Clear(pet);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+45;resume(pet);
+        if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
+            pet.Pet.State.ExpeditionDecision=planned with { Status="Completed",
+                Outcome=session.Completed ? "Study completed" : "Observation session ended" };
+        DiscoveryPresentation.Clear(session);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+45;resume(pet);
     }
 }

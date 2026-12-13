@@ -52,7 +52,9 @@ public partial class GardenGame
         if(!GardenActivitiesEnabled)return;
         CharacterBody3D? actor=id=="main" ? friend : GardenResidents.FirstOrDefault(e=>e.Data.Id==id);
         if(actor==null)return;Node3D art=actor is GardenEgg egg ? egg.Art : friendArt;
+        AdapterFor(actor).RebindState(updated);
         foreach(var toy in GardenToys)toy.RebindPlayer(actor,updated,art);
+        CanInGarden?.RebindPlayer(actor,updated,art);
         ballGame.RebindPlayer(actor,updated,art);musicGroup.RebindPlayer(actor,updated,art);
         introductions.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
@@ -115,7 +117,20 @@ public partial class GardenGame
             try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);return true;}
             catch{sharedRest.Cancel();AdapterFor(actor).Coordinator.Suspend("Reservation failed");AdapterFor(peer.Actor).Coordinator.Suspend("Reservation failed");return false;}
         }
-        var greetings=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true)).ToList();
+        var greetings=raw.Where(c=>
+        {
+            if(c.Actor==actor)return false;
+            if(greetingAudit!=null)greetingAudit.Candidates++;
+            if(!InvitationAvailable(self,c)){greetingAudit?.Reject("Invitation gate");return false;}
+            bool canStart=casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true);
+            if(!canStart)greetingAudit?.Reject(casualSocial.LastAvailability);
+            return canStart;
+        }).ToList();
+        if(greetingAudit is {} audit)
+        {
+            audit.Eligible+=greetings.Count;
+            if(greetings.Count>0)audit.Opportunities++;
+        }
         var walks=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool StartWalk()
         {
@@ -138,7 +153,15 @@ public partial class GardenGame
             greetings.RemoveAll(c=>!InvitationAvailable(self,c));if(greetings.Count==0)return false;
             string? chosen=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,greetings.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"CasualGreeting");
             var peer=greetings.FirstOrDefault(c=>c.Id==chosen);
+            if(greetingAudit!=null)greetingAudit.Choices++;
             var permission=peer==null ? null : RequestSocial(self,peer);
+            if(peer!=null && greetingAudit is {} audit)
+            {
+                if(socialReactions.Policy.RecipientResponded)audit.Invitations++;
+                if(permission!=null)audit.Accepted++;
+                else if(socialReactions.Policy.RecipientResponded)audit.Refused++;
+                if(permission==null)audit.Reject(socialReactions.Policy.LastReception?.Reason ?? "No invitation");
+            }
             if(peer!=null && permission!=null && casualSocial.TryStart(pet,self,peer,CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b),allowReconciliation:permission.Reconciliation))
             {
                 try{PauseForSocial(self);PauseForSocial(peer);socialReactions.Began(pet,self,peer,permission);casualStarts++;return true;}

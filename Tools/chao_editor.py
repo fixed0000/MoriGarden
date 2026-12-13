@@ -680,6 +680,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
         decision = activity.get("LastDecision")
         lines = []
+        current = activity.get("SelectedActivity")
+        if current is not None:
+            executor = activity.get("CurrentExecutor") or "pending"
+            lines.append(f"Active activity · {current} · {executor}")
+        if activity.get("LastOutcome"):
+            kind = activity.get("LastFinishedActivity")
+            lines.append(f"Last activity outcome · {kind} · {activity['LastOutcome']} · {activity.get('LastOutcomeReason', '')}")
         thought = getattr(self, "thought_rows", {}).get(self.selected)
         if thought:
             profile = thought["Profile"]
@@ -748,6 +755,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if chosen.get("TargetId"):
             name += f" → {chosen['TargetId']}"
         lines = [f"{snapshot['Context']} · {name} · {picked.get('Reason', '')}"]
+        if snapshot.get("Status"):
+            lines.append(f"Decision status · {snapshot['Status']}" + (f" · {snapshot['Outcome']}" if snapshot.get("Outcome") else ""))
         measure = snapshot.get("Measure")
         if measure:
             lines.append(measure)

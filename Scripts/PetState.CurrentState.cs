@@ -21,6 +21,7 @@ public sealed partial class PetState
     private readonly System.Collections.Generic.Dictionary<GardenDecisionStage,ChaoDecisionSnapshot> gardenDecisions=new();
     internal void RecordGardenDecision(GardenDecisionStage stage,ChaoDecisionSnapshot snapshot) => gardenDecisions[stage]=snapshot;
     internal object GardenDecisionDiagnostics() => gardenDecisions.ToDictionary(entry=>entry.Key.ToString(),entry=>entry.Value);
+    internal object? ThoughtOwner { get; set; }
     [JsonIgnore] public ChaoDeliberationSnapshot? Deliberation { get; internal set; }
     [JsonIgnore] public ChaoActivityCoordinator? GardenActivity { get; internal set; }
     [JsonIgnore] public GardenRhythmContext? DailyRhythm { get; internal set; }
@@ -39,7 +40,7 @@ public sealed partial class PetState
         LearnedPreferences.KeepRuntimeFrom(source.LearnedPreferences);LeisureSelection=source.LeisureSelection;SocialSelection=source.SocialSelection;
         ActivityHabits.KeepRuntimeFrom(source.ActivityHabits);
         vocalSignals=source.vocalSignals;
-        Deliberation=source.Deliberation; ExpeditionDecision=source.ExpeditionDecision;
+        Deliberation=source.Deliberation; ThoughtOwner=source.ThoughtOwner; ExpeditionDecision=source.ExpeditionDecision;
         foreach(var entry in source.gardenDecisions)gardenDecisions[entry.Key]=entry.Value;
         needs=source.needs?.CopyFor(this);mood=source.mood?.CopyFor(this);GardenActivity=source.GardenActivity;DailyRhythm=source.DailyRhythm;GardenSleepAvailability=source.GardenSleepAvailability;contactSequence=source.contactSequence;
         foreach(var id in source.contactOrder){contactOrder.Enqueue(id);contacts.Add(id);}

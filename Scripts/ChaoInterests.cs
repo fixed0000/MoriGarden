@@ -24,6 +24,11 @@ internal sealed class ChaoInterests
         fruit=food; toy=null; tree=false; stage=Stage.Meal; elapsed=0; meal=progress; mealGiver=PetState.CurrentHero;
     }
 
+    internal void RebindState(PetState state)
+    {
+        if(thinkingPet!=null)thinkingPet=state;
+    }
+
     public void Reconsider() => delay=0;
 
     public bool Busy => stage!=Stage.Idle;
@@ -127,7 +132,7 @@ internal sealed class ChaoInterests
                             toy.PreferenceId,chao.History.Seconds);
                     }
                     if(toy?.IsBeachBall!=true) // The ball session considers the variant once.
-                        ChaoDecisionEngine.BeginThought(chao,ChaoDecisionEngine.Deliberate(chao,new(
+                        ChaoDecisionEngine.BeginThought(chao,this,ChaoDecisionEngine.Deliberate(chao,new(
                             toy?.PreferenceId ?? fruit!.Kind,"Consider garden item",1-familiarity,familiarity,
                             experience,tree ? .4f : .15f,.10f,1)));
                     if (art.Basis.Y.Normalized().Dot(Vector3.Up)<.8f) { rising.Begin(art); return true; }
@@ -135,17 +140,17 @@ internal sealed class ChaoInterests
                 }
                 if (offset.Length()>reach+.20f || motion.IsSwimmingAt(actor.Position))
                 {
-                    ChaoDecisionEngine.CancelThought(chao,"Item moved out of reach");
-                    ChaoThought.Clear(art);
+                    ChaoDecisionEngine.CancelThought(chao,this,"Item moved out of reach");
+                    ChaoThought.Clear(art,chao,this);
                     Next(Stage.Approach);
                     return true;
                 }
-                if (toy?.IsBeachBall!=true && !ChaoDecisionEngine.AdvanceThought(chao,dt))
+                if (toy?.IsBeachBall!=true && !ChaoDecisionEngine.AdvanceThought(chao,this,dt))
                 {
-                    ChaoThought.Present(art,chao);
+                    ChaoThought.Present(art,chao,this);
                     return true;
                 }
-                ChaoThought.Clear(art);
+                ChaoThought.Clear(art,chao,this);
                 Face(actor,offset);
                 ImportedChao.MovePose(art,0,false,false,false,false,false,false);
                 if (toy!=null)
@@ -274,8 +279,12 @@ internal sealed class ChaoInterests
 
     private void Finish(Node3D art)
     {
-        if(thinkingPet?.Deliberation?.Profile.Context.Reason=="Consider garden item")ChaoDecisionEngine.CancelThought(thinkingPet,
-            string.IsNullOrEmpty(LastFailureReason) ? "Item activity ended" : LastFailureReason);
+        if(thinkingPet!=null)
+        {
+            ChaoDecisionEngine.CancelThought(thinkingPet,this,
+                string.IsNullOrEmpty(LastFailureReason) ? "Item activity ended" : LastFailureReason);
+            ChaoThought.Clear(art,thinkingPet,this);
+        }
         thinkingPet=null;
         rising.Cancel();
         approach.ClearRoute("item action ended");
@@ -288,8 +297,7 @@ internal sealed class ChaoInterests
         tree=favorite=false;
         Orb(art)?.SetMealUpset(false);
         Orb(art)?.SetMealHappy(false);
-        Orb(art)?.SetIdea(null,false);
-        ImportedChao.EndThink(art);
+
     }
 
     private void Next(Stage next) { stage=next; elapsed=0; }

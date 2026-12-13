@@ -69,7 +69,7 @@ public partial class GardenGame
         shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<ChaoShellPolicy.WearChance(state,ShellMinimumIntelligence);
         var profile=ChaoDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
             .55f,.45f,0,.3f,.12f,2));
-        ChaoDecisionEngine.BeginThought(state,profile);
+        ChaoDecisionEngine.BeginThought(state,offeringThought,profile);
         thinkTime=profile.Seconds+(shellAccepted ? 1.25f : 0);
         shellDressFrom=heldShell.GlobalTransform;
     }
@@ -77,7 +77,7 @@ public partial class GardenGame
     {
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
-        {art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        {if(ChaoDecisionEngine.OwnsThought(offeredResident?.Chao ?? pet,offeringThought))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
         ImportedChao.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));
         var target=ChaoShellAttachment.Target(art,heldShell.Top);

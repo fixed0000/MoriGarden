@@ -53,9 +53,8 @@ internal sealed class ChaoMusicGroup
         if (actor!=null && !Uses(actor)) return;
         if (visitor!=null && GodotObject.IsInstanceValid(visitor.Art))
         {
-            ChaoDecisionEngine.CancelThought(visitor.Pet,"Music invitation ended");
-            ImportedChao.EndThink(visitor.Art);
-            visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
+            ChaoDecisionEngine.CancelThought(visitor.Pet,this,"Music invitation ended");
+            ChaoThought.Clear(visitor.Art,visitor.Pet,this);
             ImportedChao.MovePose(visitor.Art,0,false,false,false,false,false,false);
         }
         if (instrument!=null && GodotObject.IsInstanceValid(instrument)) instrument.Toss(Vector3.Zero);
@@ -79,7 +78,7 @@ internal sealed class ChaoMusicGroup
                 options.RemoveAll(o=>o.Musician.Id==id);
                 if(!option.Lead.CanJoin || !Compatible(root,option.Musician,candidate) || !FreeInstrument(option.Prop,candidate))continue;
                 visitor=candidate; leader=option.Musician; instrument=option.Prop; leadInstrument=option.Lead;
-                ChaoDecisionEngine.BeginThought(candidate.Pet,ChaoDecisionEngine.Deliberate(candidate.Pet,
+                ChaoDecisionEngine.BeginThought(candidate.Pet,this,ChaoDecisionEngine.Deliberate(candidate.Pet,
                     new("ensemble","Consider joining musician",.35f,.65f,0,.21f,.12f,options.Count+1)));
                 instrument.Hold(instrument.Position); stage=0; time=0; lease=90; motion.Reset();
                 stand=leader.Actor.Position+leader.Actor.Basis.X*(candidate.Actor.Position.X<leader.Actor.Position.X ? -.78f : .78f);
@@ -110,12 +109,12 @@ internal sealed class ChaoMusicGroup
         var orb=visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
         if (stage==0)
         {
-            if(!ChaoDecisionEngine.AdvanceThought(visitor.Pet,dt))
+            if(!ChaoDecisionEngine.AdvanceThought(visitor.Pet,this,dt))
             {
-                ChaoThought.Present(visitor.Art,visitor.Pet);
+                ChaoThought.Present(visitor.Art,visitor.Pet,this);
                 return;
             }
-            ChaoThought.Clear(visitor.Art);
+            ChaoThought.Clear(visitor.Art,visitor.Pet,this);
             stage=1; time=0;
         }
         var target=stage==1 ? instrument.Position : stand;

@@ -7,6 +7,7 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private readonly object offeringThought=new();
     private void UpdateOffering(float dt)
     {
         if ((offerTime>0 || thinkTime>0 || eatTime>0) &&
@@ -151,7 +152,7 @@ public partial class GardenGame
                             itemId,recipient.History.Seconds);
                         var profile=ChaoDecisionEngine.Deliberate(recipient,new(itemId,
                             "Consider offered toy",1-familiarity,familiarity,experience,.15f,.08f,rejectToy ? 2 : 1));
-                        ChaoDecisionEngine.BeginThought(recipient,profile);
+                        ChaoDecisionEngine.BeginThought(recipient,offeringThought,profile);
                         thinkTime=Math.Max(float.Epsilon,profile.Seconds);
                         if(profile.Seconds>0)art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
                     }
@@ -168,7 +169,7 @@ public partial class GardenGame
         {
             thinkTime=Math.Max(0,thinkTime-dt);
             if(heldToy!=null || heldShell!=null)
-                ChaoDecisionEngine.AdvanceThought(recipient,dt);
+                ChaoDecisionEngine.AdvanceThought(recipient,offeringThought,dt);
             Vector3 item=subject.Position+new Vector3(-.085f,.16f,.14f).Rotated(Vector3.Up,subject.Rotation.Y);
             heldToy?.Hold(item);
             if (heldAnimal!=null)
@@ -180,13 +181,13 @@ public partial class GardenGame
                 else
                 {
                     heldToy?.HoldByChao(subject,art);
-                    if(recipient.Deliberation is { State:"Thinking" })
+                    if(ChaoDecisionEngine.OwnsThought(recipient,offeringThought))
                         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
                 }
             }
             else
             {
-                ChaoThought.Clear(art);
+                ChaoThought.Clear(art,recipient,offeringThought);
                 CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
@@ -272,8 +273,8 @@ public partial class GardenGame
             var receiver=offeredResident?.Chao ?? pet;
             if(receiver.Deliberation?.Profile.Context.Reason is "Consider offered toy" or "Consider offered shell")
             {
-                ChaoDecisionEngine.CancelThought(receiver,"Handoff interrupted");
-                ChaoThought.Clear(art);
+                ChaoDecisionEngine.CancelThought(receiver,offeringThought,"Handoff interrupted");
+                ChaoThought.Clear(art,receiver,offeringThought);
             }
         }
         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);

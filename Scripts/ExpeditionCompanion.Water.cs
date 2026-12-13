@@ -20,6 +20,7 @@ internal sealed partial class ExpeditionCompanion
         internal float Time,Stall;
         internal bool Launched,Entered,Failed,Called,Guided,Together,RecordedObservation;
         internal bool RecoveryOnly,TriedAlternateExit;
+        internal ChaoDecisionSnapshot? Decision;
         internal Vector3 LastPlayer;
         internal Vector3 ReturnPoint;
         internal ExpeditionCompanion? Peer;
@@ -32,8 +33,12 @@ internal sealed partial class ExpeditionCompanion
     private bool waterCall;
     internal void ResetWaterTravel()
     {
-        if(waterTrip?.Stage==WaterStage.Think)
-            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing interrupted");
+        if(waterTrip is {} previous)
+        {
+            ChaoDecisionEngine.CancelThought(Pet.State,previous,"Crossing interrupted");
+            FinishCrossingDecision(previous,"Cancelled","Crossing interrupted");
+            ChaoThought.Clear(Art,Pet.State,previous);
+        }
         waterTrip=null;
         ResetGroundRoute("water and ground route reset");
         blockedEdges.Clear();
@@ -42,7 +47,6 @@ internal sealed partial class ExpeditionCompanion
         waterCall=false;
         lastWaterResult=default;
         motion.Reset();
-        ImportedChao.EndThink(Art);
     }
     internal void NoteWaterCall()=>waterCall=true;
     private Vector3 lastWaterTarget;
@@ -51,11 +55,12 @@ internal sealed partial class ExpeditionCompanion
     internal bool ControllingWaterGoal=>waterTrip!=null;
     internal void CancelWaterPlanning()
     {
-        if(waterTrip?.Stage is WaterStage.Approach or WaterStage.Think or WaterStage.Wait or WaterStage.Detour)
+        if(waterTrip is { Stage:WaterStage.Approach or WaterStage.Think or WaterStage.Wait or WaterStage.Detour } prior)
         {
-            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing plan cancelled");
+            ChaoDecisionEngine.CancelThought(Pet.State,prior,"Crossing plan cancelled");
+            FinishCrossingDecision(prior,"Cancelled","Crossing plan cancelled");
             waterTrip=null;
-            ChaoThought.Clear(Art);
+            ChaoThought.Clear(Art,Pet.State,prior);
         }
         waterCheck=0;waterCall=false;
     }
@@ -310,7 +315,7 @@ internal sealed partial class ExpeditionCompanion
                 ImportedChao.MovePose(Art,phase,false,true,ChaoTraversalProfile.CanSwim(Pet.State),false,false,false);
                 return true;
             }
-            ImportedChao.EndThink(Art);
+            if(Pet.State.Deliberation is not {State:"Thinking"})ImportedChao.EndThink(Art);
             var bank=nav.Nearest(Body.Position);
             var rescue=new WaterRoute(bank,bank,Vector3.Zero,Flat(Body.Position,bank),depth,false,false,180,"");
             waterTrip=new WaterTrip(rescue,player){Stage=WaterStage.Retreat,ReturnPoint=bank,RecoveryOnly=true};
@@ -330,8 +335,12 @@ internal sealed partial class ExpeditionCompanion
             trip.Stage=WaterStage.Think;
             trip.Time=0;
             trip.Choice=ChooseCrossing(trip,nav,dt,out var decision);
-            p.ExpeditionDecision=decision;
-            ChaoDecisionEngine.BeginThought(p,decision.Thought!);
+            p.ExpeditionDecision=trip.Decision=decision;
+            if(!ChaoDecisionEngine.BeginThought(p,trip,decision.Thought!))
+            {
+                EndWater(trip,nav,false);
+                return false;
+            }
         }
         if(trip.Stage==WaterStage.Think)
         {
@@ -341,12 +350,12 @@ internal sealed partial class ExpeditionCompanion
                 return false;
             }
             Face(trip.Peer?.Body.Position ?? route.Far,dt);
-            if(!ChaoDecisionEngine.AdvanceThought(p,dt))
+            if(!ChaoDecisionEngine.AdvanceThought(p,trip,dt))
             {
-                ChaoThought.Present(Art,p);
+                ChaoThought.Present(Art,p,trip);
                 return true;
             }
-            ChaoThought.Clear(Art);
+            ChaoThought.Clear(Art,p,trip);
             string? blocked=CrossingFacts(trip.Choice,trip,nav,dt).Blocked;
             if(blocked==null && trip.Choice==WaterChoice.Detour && nav.Plan(Body,route.Far,null,out _).Length==0)
                 blocked="Dry bypass is no longer reachable";
@@ -354,8 +363,7 @@ internal sealed partial class ExpeditionCompanion
                 blocked=ClearCrossingWater(route,nav) ? null : "The water corridor is no longer clear";
             if(blocked!=null)
             {
-                if(p.ExpeditionDecision is {} decision)
-                    p.ExpeditionDecision=decision with { Decision=decision.Decision with { Reason="Cancelled: "+blocked } };
+                FinishCrossingDecision(trip,"Cancelled",blocked);
                 EndWater(trip,nav,false);
                 return false;
             }
@@ -398,6 +406,12 @@ internal sealed partial class ExpeditionCompanion
         RecordObservation(trip,nav);
         var water=nav.Water;
         bool returning=trip.Stage==WaterStage.Retreat;
+        if(!returning && trip.Choice is (WaterChoice.Swim or WaterChoice.FollowPeer) && !ChaoTraversalProfile.CanSwim(p))
+        {
+            trip.Failed=true;
+            BeginRetreat(trip);
+            returning=true;
+        }
         var destination=returning ? trip.ReturnPoint : route.Far;
         var delta=destination-Body.Position;delta.Y=0;
         bool swim=ChaoTraversalProfile.InDeepWater(depth,Body.Position.Y,surface);
@@ -501,10 +515,22 @@ internal sealed partial class ExpeditionCompanion
         return true;
     }
 
+    private void FinishCrossingDecision(WaterTrip trip,string status,string reason)
+    {
+        if(trip.Decision is {} decision && ReferenceEquals(decision,Pet.State.ExpeditionDecision))
+            Pet.State.ExpeditionDecision=decision with { Status=status,Outcome=reason };
+    }
+
     private void EndWater(WaterTrip trip,ExpeditionNavigation nav,bool success)
     {
+        bool bypass=trip.Stage==WaterStage.Detour && Flat(Body.Position,Goal)<.55f;
+        bool completed=success || bypass || trip.Stage==WaterStage.Wait;
+        FinishCrossingDecision(trip,completed ? "Completed" : trip.Failed ? "Failed" : "Cancelled",
+            success ? "Reached the far bank" : bypass ? "Completed the dry bypass" :
+            trip.Stage==WaterStage.Wait ? "Shore response ended" :
+            trip.Failed ? "Returned to a safe bank" : "Crossing conditions changed");
         if(trip.Stage==WaterStage.Think)
-            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing conditions changed");
+            ChaoDecisionEngine.CancelThought(Pet.State,trip,"Crossing conditions changed");
         if(!trip.RecoveryOnly && trip.Stage is WaterStage.Cross or WaterStage.Retreat && (success || trip.Entered || trip.Launched))
         {
             var memory=Pet.State.History;
@@ -523,7 +549,6 @@ internal sealed partial class ExpeditionCompanion
         waterTrip=null;
         TargetTolerance=.45f;
         waterCheck=25;
-        ImportedChao.EndThink(Art);
-        Orb?.SetIdea(null,false);
+        ChaoThought.Clear(Art,Pet.State,trip);
     }
 }
