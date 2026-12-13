@@ -212,11 +212,118 @@ public partial class GardenGame
         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         shortCrossing.CheckShortCrossings(nav,camera);
         shortCrossing.Body.QueueFree();
+        await CheckJumpAcceptance();
+    }
+
+    private async Task CheckJumpAcceptance()
+    {
+        const float dt=1f/60, height=40, startX=-.43f;
+        foreach(string scenario in new[]{"Jump","Short reach","Blocked bank","Changed bank","Another choice"})
+        {
+            var fixture=new Node3D();
+            world.AddChild(fixture);
+            var state=new PetState{Run=1100,Power=scenario=="Short reach" ? 0 : 1200,
+                Energy=100,Fullness=100,Initiative=900,Intelligence=950};
+            var strong=new PetState{Run=1100,Power=1200};
+            float predicted=ChaoTraversalProfile.WaterJump(strong).LandingRange(0,dt);
+            float farEdge=Mathf.Floor((startX+predicted-.53f)*4)/4;
+            if(scenario=="Another choice"){state.Initiative=0;state.Energy=30;state.Bond=0;}
+            const float depth=.9f;
+            float level=height-.03f;
+            Vector3 start=new(startX,height+.025f,0), goal=new(farEdge+.9f,height+.025f,0);
+            StaticBody3D Box(Vector3 center,Vector3 size)
+            {
+                var body=new StaticBody3D{Position=center};
+                body.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=size}});
+                fixture.AddChild(body);
+                return body;
+            }
+            Box(new(-3,height-.5f,0),new(6,1,8));
+            Box(new(farEdge+3,height-.5f,0),new(6,1,8));
+            Box(new(farEdge/2,level-depth-.5f,0),new(farEdge,1,8));
+            void BlockBank()=>Box(new(farEdge+.57f,height+.4f,0),new(.17f,.8f,2));
+            if(scenario=="Blocked bank")BlockBank();
+            var crossing=new ExpeditionCompanion(fixture,new("jump-acceptance","White",state),start,0);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            var bounds=new Rect2(-5,-3,farEdge+10,6);
+            float Floor(float x,float z)=>x>0 && x<farEdge ? level-depth : height;
+            var water=new NaturalWaterBody("jump-acceptance",bounds,level,(_,_)=>level-depth,
+                Area:at=>at.X>0 && at.X<farEdge);
+            var nav=new ExpeditionNavigation(fixture,WorldCatalog.Meadow,bounds,water,Floor);
+            await crossing.CheckJumpAcceptance(nav,camera,goal,scenario,BlockBank,
+                async ()=>{await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);});
+            fixture.QueueFree();
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        }
     }
 }
 
 internal sealed partial class ExpeditionCompanion
 {
+    internal async Task CheckJumpAcceptance(ExpeditionNavigation nav,Camera3D camera,Vector3 goal,
+        string scenario,Action blockBank,Func<Task> syncPhysics)
+    {
+        const float dt=1f/60;
+        bool blocked=scenario is "Short reach" or "Blocked bank";
+        void Require(bool ok,string reason)
+        {
+            if(!ok)throw new InvalidOperationException($"{scenario}: {reason}; {WaterDebug}; {Body.Position}; {Pet.State.ExpeditionDecision?.Outcome}");
+        }
+        ConsiderWater(dt,nav,goal,new[]{this},Pet.State);
+        if(scenario=="Blocked bank" && waterTrip==null)
+        {
+            GD.Print("JUMP_ACCEPTANCE: Blocked bank rejected at discovery");
+            return;
+        }
+        Require(waterTrip!=null,"Water obstacle was discovered");
+        var trip=waterTrip!;
+        Step(dt,nav,camera,goal);
+        var decision=Pet.State.ExpeditionDecision!;
+        var jump=decision.Options.Single(row=>row.Option.ActionId=="Jump");
+        Require((jump.FinalScore==0)==blocked,"Jump feasibility disagreed with the real bank or jump range");
+        string? selected=decision.Decision.Selected?.ActionId;
+        if(blocked)
+        {
+            Require(selected!="Jump","An unavailable jump was selected");
+            GD.Print($"JUMP_ACCEPTANCE: {scenario} rejected ({jump.Option.AvailabilityReason})");
+            return;
+        }
+        if(scenario=="Another choice")
+        {
+            Require(selected=="Refuse","The low-energy Chao did not prefer staying on shore");
+            for(int tick=0;tick<600 && waterTrip!=null;tick++)
+            {
+                Step(dt,nav,camera,goal);
+                Require(!motion.Airborne && !nav.Water.Contains(Body.Position),"Refusal entered the water");
+            }
+            Require(waterTrip==null,"Refusal never resolved");
+            GD.Print($"JUMP_ACCEPTANCE: {scenario}, selected={selected}, jumpScore={jump.FinalScore:F3}, stayed dry");
+            return;
+        }
+        else Require(selected=="Jump",$"Expected Jump, selected {selected}");
+        Require(ChaoDecisionEngine.OwnsThought(Pet.State,trip),"Crossing kept its committed decision during thought");
+        if(scenario=="Changed bank")
+        {
+            blockBank();
+            await syncPhysics();
+        }
+        bool airborne=false,landed=false;
+        for(int tick=0;tick<600 && waterTrip!=null;tick++)
+        {
+            Step(dt,nav,camera,goal);
+            airborne|=motion.Airborne;
+            landed|=airborne && !motion.Airborne && nav.Safe(Body.Position);
+        }
+        var result=Pet.State.ExpeditionDecision!;
+        Require(ReferenceEquals(result.Decision,decision.Decision),"The committed action was replaced");
+        if(scenario=="Changed bank")
+            Require(!airborne && result.Status=="Cancelled","Recheck did not cancel before launch");
+        else
+            Require(result.Status=="Completed" && !nav.Water.Contains(Body.Position) && landed,"Crossing did not reach a safe landing");
+        GD.Print($"JUMP_ACCEPTANCE: {scenario}, selected={selected}, jumpScore={jump.FinalScore:F3}, status={result.Status}, airborne={airborne}, landed={landed}");
+    }
+
     internal void CheckDryBypass(ExpeditionNavigation nav,Camera3D camera,Vector3 goal)
     {
         if(FindWater(nav,goal) is not {} route || route.Detour>=179)

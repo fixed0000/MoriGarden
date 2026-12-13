@@ -66,6 +66,24 @@ public partial class GardenGame
             var metrics=pets.Select(_=>new DecisionMetrics()).ToArray();
             bool ensembleFixture=OS.GetCmdlineUserArgs().Contains("--ensemble-fixture");
             int seconds=int.TryParse(OS.GetEnvironment("MORI_GARDEN_DECISION_SECONDS"),out var length) ? length : ensembleFixture ? 180 : 600;
+            bool auditGreetings=OS.GetCmdlineUserArgs().Contains("--greeting-acceptance");
+            var greetingCancellations=new Dictionary<string,int>();
+            if(auditGreetings)
+            {
+                greetingAudit=new GreetingAudit();
+                pets[0].SocialNeed=94;pets[1].SocialNeed=86;pets[2].SocialNeed=72;
+                pets[0].Energy=92;pets[1].Energy=79;pets[2].Energy=64;
+                var pair=pet.SocialLink("main","decision-social",true)!;
+                pair.Met=pair.Introduced=true;pair.Score=30;
+                var other=pet.SocialLink("main","decision-playful",true)!;
+                other.Met=other.Introduced=true;other.Score=5;
+                if(OS.GetCmdlineUserArgs().Contains("--greeting-familiar"))
+                {
+                    var familiar=pet.SocialLink("decision-social","decision-playful",true)!;
+                    familiar.Met=familiar.Introduced=true;familiar.Score=22;
+                    pets[2].SocialNeed=92;pets[2].Energy=88;
+                }
+            }
             if(ensembleFixture)
             {
                 foreach(var state in pets)state.SocialNeed=70;
@@ -84,7 +102,13 @@ public partial class GardenGame
                 const float dt=1f/30;
                 pet.GardenSeconds+=dt;
                 pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
+                int priorCancels=casualSocial.Runtime.Cancelled;
                 _PhysicsProcess(dt);
+                if(auditGreetings && casualSocial.Runtime.Cancelled!=priorCancels)
+                {
+                    string reason=casualSocial.Runtime.LastCancellationReason;
+                    greetingCancellations[reason]=greetingCancellations.GetValueOrDefault(reason)+1;
+                }
                 for(int i=0;i<3;i++)metrics[i].Sample(pets[i],dt);
                 if(frame%1800==0)GD.Print($"PERSONALITY_GARDEN_PROGRESS: {frame/30}s");
                 if(frame%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -93,6 +117,10 @@ public partial class GardenGame
             if(pets.Any(p=>p.GardenActivity==null || p.GardenActivity.Selections<2 || p.GardenActivity.Selections>Math.Max(180,seconds*3/10)))throw new Exception("Live decision cycles stalled or thrashed");
             string directory=Path.GetDirectoryName(savePath)!;
             var results=pets.Select((p,i)=>metrics[i].Result(p)).ToArray();
+            if(auditGreetings)
+                File.WriteAllText(Path.Combine(directory,"greeting-acceptance.json"),JsonSerializer.Serialize(
+                    new{Seed=seed,Seconds=seconds,SocialChoices=socialStartAttempts,Started=casualStarts,Completed=casualSocial.Runtime.Successful,
+                        Cancelled=casualSocial.Runtime.Cancelled,CancellationReasons=greetingCancellations,Audit=greetingAudit!.Capture()}));
             File.WriteAllText(Path.Combine(directory,"personality-decisions.json"),JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,EnsembleFixture=ensembleFixture,Actors=results,PersonalityUnchanged=true,ballGame.SessionsStarted,ballGame.SoloCompleted,ballGame.SharedCompleted,ballGame.Refused,ballGame.RepeatedThinking,ballGame.RouteFailures,
                 Greetings=casualSocial.Runtime.Successful,GreetingCancels=casualSocial.Runtime.Cancelled},new JsonSerializerOptions{WriteIndented=true}));
             GD.Print("PERSONALITY_GARDEN_STATS: "+JsonSerializer.Serialize(results));

@@ -16,8 +16,9 @@ public partial class GardenGame
     {
         public int Candidates,Eligible,Opportunities,Choices,Invitations,Accepted,Refused;
         public Dictionary<string,int> Rejections { get; }=new();
+        public List<object> SubtypeDraws { get; }=new();
         internal void Reject(string reason)=>Rejections[reason]=Rejections.GetValueOrDefault(reason)+1;
-        public object Capture()=>new{Candidates,Eligible,Opportunities,Choices,Invitations,Accepted,Refused,Rejections};
+        public object Capture()=>new{Candidates,Eligible,Opportunities,Choices,Invitations,Accepted,Refused,Rejections,SubtypeDraws};
     }
     private bool casualCheckStarted;
     private int casualCheckFrames;

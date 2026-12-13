@@ -19,6 +19,7 @@ internal sealed class ExpeditionNavigation
     private readonly float grid;
     private readonly Rect2 bounds;
     private readonly NaturalWaterBody water;
+    private readonly Func<float,float,float> height;
     private static readonly Vector2I[] NeighborSteps={new(1,0),new(0,1),new(1,1),new(1,-1)};
     private readonly Node3D world;
     internal string Area { get; }
@@ -30,14 +31,19 @@ internal sealed class ExpeditionNavigation
         probe.Transform=new(Basis.Identity,at+Vector3.Up*.32f);
         return world.GetWorld3D().DirectSpaceState.IntersectShape(probe,1).Count==0;
     }
-    internal float Height(float x,float z)=>ExpeditionArt.Height(x,z,Area);
+    internal float Height(float x,float z)=>height(x,z);
     private readonly PhysicsShapeQueryParameters3D probe=new() { Shape=new SphereShape3D { Radius=.25f },CollisionMask=1 };
-    public ExpeditionNavigation(Node3D world)
+    public ExpeditionNavigation(Node3D world) : this(world,ExpeditionArt.Area(world)) {}
+    private ExpeditionNavigation(Node3D world,string area) : this(world,area,ExpeditionArt.Bounds(area),
+        ExpeditionArt.Water(area),(x,z)=>ExpeditionArt.Height(x,z,area)) {}
+
+    internal ExpeditionNavigation(Node3D world,string area,Rect2 bounds,NaturalWaterBody water,Func<float,float,float> height)
     {
         this.world=world;
-        Area=ExpeditionArt.Area(world);
-        bounds=ExpeditionArt.Bounds(Area);
-        water=ExpeditionArt.Water(Area);
+        Area=area;
+        this.bounds=bounds;
+        this.water=water;
+        this.height=height;
         Ground=new(false,bounds,Water:p=>water.Depth(new(p.X,p.Z))>.015f);
         grid=Area==WorldCatalog.Meadow ? 1.6f : 1.1f;
         var space=world.GetWorld3D().DirectSpaceState;

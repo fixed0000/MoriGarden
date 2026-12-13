@@ -37,6 +37,15 @@ internal static class GardenDecisionChecks
         check(social.Count==3 && social.Distinct().Count()==3 &&
             ChaoSocialActivityChoice.Order(p,Array.Empty<ChaoSocialActivityKind>(),new Random(4)).Count==0,
             "Social fallback is a bounded weighted order without replacement");
+        var kinds=Enum.GetValues<ChaoSocialActivityKind>();
+        var weights=ChaoSocialActivityChoice.Evaluate(p,kinds);
+        const int draws=12000;
+        var random=new Random(463);
+        var counts=kinds.ToDictionary(kind=>kind,_=>0);
+        for(int i=0;i<draws;i++)counts[ChaoSocialActivityChoice.Order(p,kinds,random)[0]]++;
+        float total=weights.Sum(row=>row.Weight);
+        check(weights.All(row=>Math.Abs(counts[row.Kind]/(double)draws-row.Weight/total)<.016),
+            "The first social option follows the relative weights over 12000 deterministic draws");
         var before=JsonSerializer.Serialize(p.GardenDecisionDiagnostics());
         var copy=new PetState();
         copy.KeepCurrentRuntimeFrom(p);
