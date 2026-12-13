@@ -29,6 +29,7 @@ internal sealed class DiscoverySession
         pet.Partner=null;pet.SetIntent(ExpeditionIntent.Investigate,pet.Body.Position,150);
         if(item.Interaction!=null)pet.TargetTolerance=.2f;
     }
+    private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
     private void Enter(DiscoveryPhase phase)
     {
         DiscoveryPresentation.Clear(Pet);Phase=phase;PhaseTime=0;
@@ -43,9 +44,14 @@ internal sealed class DiscoverySession
         switch(Phase)
         {
             case DiscoveryPhase.Notice:
-                if(PhaseTime>=1.5f)Enter(DiscoveryPhase.Think);break;
+                if(PhaseTime>=1.5f)
+                {
+                    ChaoDecisionEngine.BeginThought(Pet.Pet.State,Plan.Thought);
+                    Enter(Plan.ThoughtSeconds>0 ? DiscoveryPhase.Think : AfterThought);
+                }
+                break;
             case DiscoveryPhase.Think:
-                if(PhaseTime>=Plan.ThoughtSeconds)Enter(Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe);break;
+                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,dt))Enter(AfterThought);break;
             case DiscoveryPhase.Travel:
                 if(ExpeditionCompanion.Flat(Pet.Body.Position,Spot)<(Item.Interaction==null ? .6f : .3f))
                 {

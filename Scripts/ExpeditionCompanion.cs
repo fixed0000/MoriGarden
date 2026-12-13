@@ -19,8 +19,8 @@ internal sealed partial class ExpeditionCompanion
     internal bool AtGoal=>route.Status==ChaoRouteStatus.Arrived;
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     internal bool Held { get; private set; }
-    internal bool Busy=>Held || waterTrip!=null ||rising.Active || think>0 || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && think<=0 && !ImportedChao.Pausing(Art);
+    internal bool Busy=>Held || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
@@ -34,7 +34,8 @@ internal sealed partial class ExpeditionCompanion
     private readonly ChaoVocal voice=new();
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
     private readonly Dictionary<(long,long),float> blockedEdges=new();
-    private float nextPlan, clock, elapsed, phase, think, resting;
+    private bool CompanionThinking => Pet.State.Deliberation is { State:"Thinking", Profile.Context.Reason:"Choose expedition intent" };
+    private float nextPlan, clock, elapsed, phase, resting;
     private bool lying, sitRest;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
@@ -66,7 +67,10 @@ internal sealed partial class ExpeditionCompanion
     {
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
-        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0; think=idea ? 6.5f : 0;
+        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0;
+        ChaoDecisionEngine.CancelThought(Pet.State,"Intent replaced");
+        if(idea)ChaoDecisionEngine.BeginThought(Pet.State,ChaoDecisionEngine.Deliberate(Pet.State,
+            new(intent.ToString(),"Choose expedition intent",.45f,.55f,0,.25f,.12f,2)));
         TargetTolerance=.45f;
         sitRest=intent==ExpeditionIntent.Rest && Random.NextDouble()<.6;
         SocialContact=SocialApproach=0;WalkedTogether=false;
@@ -92,7 +96,7 @@ internal sealed partial class ExpeditionCompanion
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
     internal void BeginHeld()
     {
-        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; think=0; resting=0;
+        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0; ChaoDecisionEngine.CancelThought(Pet.State,"Picked up");
         ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(false);
         ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
         ResetGroundRoute("picked up"); blockedEdges.Clear();
@@ -118,13 +122,21 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
-        if(think>0)
+        if (CompanionThinking)
         {
-            think-=dt; Face(Goal,dt);
-            if(think>2.5f)ImportedChao.ThinkPose(Art,think);
-            else { ImportedChao.EndThink(Art); Orb?.SetIdea(think>2 ? null : "!",think<=2); }
-            if(think<=0) { ImportedChao.EndThink(Art); Orb?.SetIdea(null,false); Orb?.SetMealHappy(true); }
-            return;
+            if(ChaoDecisionEngine.CriticalNeed(state))
+            {
+                ChaoDecisionEngine.CancelThought(state,"Critical physiological need");
+                SetIntent(ExpeditionIntent.Observe,Body.Position,0);
+                return;
+            }
+            Face(Goal,dt);
+            if (!ChaoDecisionEngine.AdvanceThought(state,dt))
+            {
+                ChaoThought.Present(Art,state);
+                return;
+            }
+            ChaoThought.Clear(Art);
         }
         if(StepWater(dt,nav,player))
         {

@@ -27,7 +27,7 @@ internal static class DiscoveryPresentation
         switch(session.Phase)
         {
             case DiscoveryPhase.Notice: orb?.SetIdea(session.Novel ? "!" : null,false);break;
-            case DiscoveryPhase.Think: ImportedChao.ThinkPose(pet.Art,session.Plan.ThoughtSeconds-session.PhaseTime);break;
+            case DiscoveryPhase.Think: ChaoThought.Present(pet.Art,pet.Pet.State);break;
             case DiscoveryPhase.Inspect:
                 if(item.Interaction!=null)item.Interaction.Pose(pet,session.PhaseTime);
                 else if((item.Definition.Reactions & DiscoveryReaction.Touch)!=0)

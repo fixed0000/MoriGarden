@@ -174,6 +174,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
         self.walk_rows = {chao["id"]: chao.get("companionWalk") for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
+        self.thought_rows = {chao["id"]: (chao.get("currentState") or {}).get("deliberation") for chao in snapshot.get("chao", [])}
         self.decision_rows = {chao["id"]: (chao.get("currentState") or {}).get("activity") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
@@ -650,11 +651,27 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             return
         activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
         decision = activity.get("LastDecision")
+        lines = []
+        thought = getattr(self, "thought_rows", {}).get(self.selected)
+        if thought:
+            profile = thought["Profile"]
+            context = profile["Context"]
+            lines.extend((
+                f"{thought['State']} · {context['Action']} · {context['Reason']}",
+                f"Duration {profile['Seconds']:.2f}s · remaining {thought['Remaining']:.2f}s",
+                f"Initiative {profile['InitiativeAdjustment']:+.2f}s · personality {profile['PersonalityAdjustment']:+.2f}s",
+                f"Novelty {context['Novelty']:.2f} · familiarity {context['Familiarity']:.2f} · risk {context['PerceivedRisk']:.2f}",
+            ))
+            reason = thought["EndReason"] or profile["DirectReason"]
+            if reason:
+                lines.append(reason)
+            lines.append("")
         if not decision:
-            self.decision_text.set("No garden decision recorded for this Chao.")
+            lines.append("No garden decision recorded for this Chao.")
+            self.decision_text.set("\n".join(lines))
             return
         selected = decision.get("Selected") or {}
-        lines = [f"Last choice · {selected.get('ActionId', 'None')}  |  {decision['Reason']}"]
+        lines.append(f"Last choice · {selected.get('ActionId', 'None')}  |  {decision['Reason']}")
         for row in activity.get("DecisionScores", []):
             evaluation = row.get("Assessment") or {}
             option = evaluation.get("Option") or {}

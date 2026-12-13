@@ -5,7 +5,7 @@ namespace Mori;
 
 public partial class WateringCan : Node3D
 {
-    private enum Stage { Approach, PickUp, Think, Pond, Dip, ThinkAgain, Tree, Pour, Away, SetDown }
+    private enum Stage { Approach, PickUp, Think, Pond, Dip, Tree, Pour, Away, SetDown }
     private static readonly Vector3 Home=new(2.2f,0,1.4f);
     private static readonly Vector3 PondSide=(GardenArt.SwimExit-GardenArt.Pond).Normalized();
     private static readonly Vector3 PondBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+.38f);
@@ -114,18 +114,22 @@ public partial class WateringCan : Node3D
                 Bend(art,Mathf.Sin(Smooth(elapsed/.57f)*Mathf.Pi)*.62f);
                 Position=lowerFrom.Lerp(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.14f,lift);
                 Rotation=new(0,actor.Rotation.Y,0);
-                if (elapsed>=.57f) Next(Stage.Think);
+                if (elapsed>=.57f)
+                {
+                    thinkingPet=pet;
+                    ChaoDecisionEngine.BeginThought(pet,ChaoDecisionEngine.Deliberate(pet,new(
+                        "watering can","Consider watering route",.45f,.55f,0,.48f,.1f,2)));
+                    Next(Stage.Think);
+                }
                 break;
             case Stage.Think:
-            case Stage.ThinkAgain:
-                ImportedChao.ThinkPose(art,elapsed);
                 Hold(actor,0,0);
-                float thought=ChaoThought.WithIntelligence(pet);
-                if (elapsed>=thought)
+                if (ChaoDecisionEngine.AdvanceThought(pet,dt))
                 {
-                    ImportedChao.EndThink(art);
-                    Next(stage==Stage.Think ? Stage.Pond : Stage.Tree);
+                    ChaoThought.Clear(art);
+                    Next(Stage.Pond);
                 }
+                else art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
                 break;
             case Stage.Pond:
                 if (CarryTo(actor,art,pet,motion,PondBank,dt))
@@ -139,7 +143,7 @@ public partial class WateringCan : Node3D
                 Bend(art,dip*.72f);
                 Hold(actor,dip*1.02f,dip);
                 if (elapsed>=1) water.Show();
-                if (elapsed>=2) Next(Stage.ThinkAgain);
+                if (elapsed>=2) Next(Stage.Tree);
                 break;
             case Stage.Tree:
                 if (CarryTo(actor,art,pet,motion,treeRoute[treeWaypoint],dt,followWaypoints:true) &&
@@ -183,9 +187,12 @@ public partial class WateringCan : Node3D
         if (owner==actor) Finish();
     }
 
+    private PetState? thinkingPet;
     private void Finish()
     {
-        if (IsInstanceValid(ownerArt)) { ImportedChao.EndThink(ownerArt!); ImportedChao.PauseAfterAction(ownerArt!); }
+        if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,"Watering interrupted");
+        thinkingPet=null;
+        if (IsInstanceValid(ownerArt)) { ChaoThought.Clear(ownerArt!); ImportedChao.PauseAfterAction(ownerArt!); }
         if (IsInstanceValid(owner) && stage!=Stage.Approach && stage!=Stage.SetDown)
             Position=Floor(owner!.Position+owner.Basis.Z*.55f);
         Rotation=new(0,Rotation.Y,0);

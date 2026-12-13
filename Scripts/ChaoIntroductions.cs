@@ -7,7 +7,7 @@ namespace Mori;
 internal sealed class ChaoIntroductions
 {
     internal sealed record Candidate(string Id,CharacterBody3D Actor,Node3D Art,PetState Pet);
-    private enum Phase { Look, Think, Alert, Approach, Talk, Raise, Shake, Lower, Wait }
+    private enum Phase { Look, Recognition, Alert, Approach, Talk, Raise, Shake, Lower, Wait }
     private sealed class Meeting(Candidate a,Candidate b)
     {
         public Candidate A=a, B=b;
@@ -29,9 +29,18 @@ internal sealed class ChaoIntroductions
 
     public bool Uses(CharacterBody3D actor) => meeting!=null && (meeting.A.Actor==actor || meeting.B.Actor==actor);
 
+    internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
+    {
+        if(meeting==null)return;
+        if(meeting.A.Actor==actor)meeting.A=meeting.A with { Pet=state,Art=art };
+        if(meeting.B.Actor==actor)meeting.B=meeting.B with { Pet=state,Art=art };
+    }
+
     public void Cancel(CharacterBody3D? actor=null)
     {
         if (meeting==null || actor!=null && !Uses(actor)) return;
+        ChaoDecisionEngine.CancelThought(meeting.A.Pet,"Introduction interrupted");
+        ChaoDecisionEngine.CancelThought(meeting.B.Pet,"Introduction interrupted");
         ResetPose(meeting.A);
         ResetPose(meeting.B);
         meeting=null;
@@ -82,12 +91,24 @@ internal sealed class ChaoIntroductions
         {
             case Phase.Look:
                 Normal(pair.A); Normal(pair.B);
-                if (pair.Time>=3) Next(pair,Phase.Think);
+                if (pair.Time>=3)
+                {
+                    void Consider(Candidate candidate,Candidate peer)
+                    {
+                        ChaoDecisionEngine.BeginThought(candidate.Pet,ChaoDecisionEngine.Deliberate(candidate.Pet,
+                            new("introduction","Recognize nearby Chao",.85f,.15f,
+                                candidate.Pet.History.PartnerBias(peer.Id),.45f,.22f,2)));
+                    }
+                    Consider(pair.A,pair.B);Consider(pair.B,pair.A);
+                    Next(pair,Phase.Recognition);
+                }
                 break;
-            case Phase.Think:
-                ImportedChao.IdeaPose(pair.A.Art); ImportedChao.IdeaPose(pair.B.Art);
-                Mood(pair.A,"?"); Mood(pair.B,"?");
-                if (pair.Time>=ChaoThought.Minimum) Next(pair,Phase.Alert);
+            case Phase.Recognition:
+                bool readyA=ChaoDecisionEngine.AdvanceThought(pair.A.Pet,dt);
+                bool readyB=ChaoDecisionEngine.AdvanceThought(pair.B.Pet,dt);
+                if(readyA)ChaoThought.Clear(pair.A.Art);else ChaoThought.Present(pair.A.Art,pair.A.Pet);
+                if(readyB)ChaoThought.Clear(pair.B.Art);else ChaoThought.Present(pair.B.Art,pair.B.Pet);
+                if(readyA && readyB)Next(pair,Phase.Alert);
                 break;
             case Phase.Alert:
                 ImportedChao.IdeaPose(pair.A.Art); ImportedChao.IdeaPose(pair.B.Art);

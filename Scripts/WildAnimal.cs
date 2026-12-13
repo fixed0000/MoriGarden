@@ -112,8 +112,15 @@ internal partial class WildAnimal : TrainingAnimal,IDiscoveryInteraction
         AnimateWild(dt,Mathf.Min(actual,2),clock,Species.Skill=="Fly" && actual>.2f);
     }
     public Vector3? ApproachPoint=>Position+GlobalBasis.Z*.95f;
-    public DiscoveryPlan Prepare(DiscoveryPlan plan,ExpeditionCompanion pet)=>plan with { ThoughtSeconds=Mathf.Max(4,plan.ThoughtSeconds-(pet.Pet.State.History.KnowsAnimal(Species.Id) ? 1 : 0)-1.5f*pet.Pet.State.IntelligenceAbility/990f) };
-    public float InspectSeconds(PetState state)=>AnimalEncounterRules.Thought(state);
+    public DiscoveryPlan Prepare(DiscoveryPlan plan,ExpeditionCompanion pet)
+    {
+        var state=pet.Pet.State;
+        bool familiar=state.History.KnowsAnimal(Species.Id);
+        return plan with { Thought=ChaoDecisionEngine.Deliberate(state,new("animal-"+Species.Id,
+            "Assess wild animal",familiar ? .15f : 1,familiar ? .85f : 0,
+            plan.Thought.Context.Experience,.32f,.30f,2)) };
+    }
+    public float InspectSeconds(PetState state)=>4;
     public bool Inspected(ExpeditionCompanion pet,bool requested)
     {
         if(!Present || Fleeing || Flat(Position,pet.Body.Position)>1.9f || helpCooldown>0)return false;

@@ -49,7 +49,12 @@ internal static class GreenhouseChecks
         var beginner=new PetState { Curiosity=-50,Initiative=0,Intelligence=0,Energy=90 };
         var expert=new PetState { Curiosity=90,Initiative=900,Intelligence=950,Energy=90 };
         check(PuzzleReasoning.ActionChance(beginner)>.05f && PuzzleReasoning.ActionChance(expert)>PuzzleReasoning.ActionChance(beginner)*3,"Even inexperienced Chao can try; intelligence and initiative strongly influence independent actions");
-        check(PuzzleReasoning.ThoughtSeconds(expert)<PuzzleReasoning.ThoughtSeconds(beginner) && PuzzleReasoning.ThoughtSeconds(expert)>=4,"Intelligent Chao understand mechanisms faster without skipping thought");
+        var learned=new PetState { Intelligence=950,Initiative=beginner.Initiative,Energy=beginner.Energy,Curiosity=beginner.Curiosity };
+        check(PuzzleReasoning.Deliberation(learned).Seconds==PuzzleReasoning.Deliberation(beginner).Seconds &&
+            PuzzleReasoning.Deliberation(expert).Seconds<PuzzleReasoning.Deliberation(beginner).Seconds,
+            "Mechanism timing depends on initiative at fixed context, not intelligence");
+        check(PuzzleReasoning.ActionChance(learned)>PuzzleReasoning.ActionChance(beginner),
+            "Intelligence improves mechanism reasoning at fixed initiative");
         var memory=new DiscoveryMemory();var mechanism=new DiscoveryDefinition("greenhouse/switch",DiscoveryKind.Unknown,new(0,0,0),10,1,DiscoveryReaction.Inspect);
         memory.Complete(mechanism,beginner,0);
         var changed=mechanism with { Revision=1 };

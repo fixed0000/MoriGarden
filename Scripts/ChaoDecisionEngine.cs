@@ -22,9 +22,63 @@ public sealed record ChaoOptionScore(ChaoOption Option, ChaoDecisionFactors Fact
 
 public sealed record ChaoDecision(ChaoOption? Selected, string Reason);
 
+public sealed record ChaoDeliberationContext(string Action, string Reason, float Novelty,
+    float Familiarity, float Experience, float Difficulty, float PerceivedRisk, int Alternatives,
+    bool Changed=false);
+
+public sealed record ChaoDeliberationProfile(ChaoDeliberationContext Context, float Seconds,
+    float InitiativeAdjustment, float PersonalityAdjustment, float ReadinessAdjustment, string DirectReason);
+
+public sealed record ChaoDeliberationSnapshot(ChaoDeliberationProfile Profile, double Remaining,
+    string State, string EndReason);
+
 /// <summary>Pure scoring and sampling. Callers own availability, leases and decision lifetime.</summary>
 public static class ChaoDecisionEngine
 {
+    public static ChaoDeliberationProfile Deliberate(PetState pet, ChaoDeliberationContext context)
+    {
+        var traits = ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        float initiative = -.9f * Math.Clamp(pet.Initiative / 990f, 0, 1);
+        float personality = -.32f * traits.Energetic
+            - context.PerceivedRisk * (.55f * traits.Carefree - .3f * traits.Naive)
+            + .25f * context.Novelty * traits.Curious - .24f * traits.Skillful;
+        float readiness = .65f * (1 - Math.Clamp(pet.Energy / 100f, 0, 1));
+        if (!context.Changed && context.Familiarity >= .65f && context.Novelty <= .25f
+            && context.PerceivedRisk <= .2f && context.Difficulty <= .25f && context.Alternatives <= 1)
+            return new(context, 0, 0, 0, 0, "Familiar, low-risk action with no competing option");
+        float seconds = .65f + 1.45f * context.Novelty + 1.85f * context.Difficulty
+            + 1.35f * context.PerceivedRisk + .38f * Math.Clamp(context.Alternatives - 1, 0, 4)
+            + (context.Changed ? .45f : 0) - .75f * context.Familiarity - .45f * context.Experience
+            + initiative + personality + readiness;
+        return new(context, Math.Clamp(seconds, .35f, 7), initiative, personality, readiness, "");
+    }
+
+    internal static bool CriticalNeed(PetState pet)
+    {
+        foreach(var priority in pet.Needs.Evaluate().Priorities)
+            if(priority.Level==NeedUrgency.Critical && priority.Need is ChaoNeed.Hunger or ChaoNeed.Fatigue)
+                return true;
+        return false;
+    }
+
+    internal static void BeginThought(PetState pet, ChaoDeliberationProfile profile) =>
+        pet.Deliberation = new(profile, profile.Seconds, profile.Seconds > 0 ? "Thinking" : "Direct", "");
+
+    internal static bool AdvanceThought(PetState pet, float dt)
+    {
+        if (pet.Deliberation is not { State: "Thinking" } thought) return true;
+        double left = Math.Max(0, thought.Remaining - dt);
+        bool done = left <= .00001;
+        pet.Deliberation = thought with { Remaining = done ? 0 : left,
+            State = done ? "Resolved" : "Thinking" };
+        return done;
+    }
+
+    internal static void CancelThought(PetState pet, string reason)
+    {
+        if (pet.Deliberation is { State: "Thinking" } thought)
+            pet.Deliberation = thought with { Remaining = 0, State = "Cancelled", EndReason = reason };
+    }
     public static ChaoOptionScore Evaluate(ChaoOption option, ChaoDecisionFactors factors,
         float repeatPenalty=0, ChaoAssessment? assessment=null)
     {

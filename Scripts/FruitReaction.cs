@@ -54,13 +54,13 @@ internal sealed class FruitReaction
         remaining-=dt;
         if (stage==Stage.Confused)
         {
-            ImportedChao.ThinkPose(art,remaining);
+            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             if (remaining<=0) Interrupt(art);
             return true;
         }
         if (stage==Stage.Waiting)
         {
-            ImportedChao.ThinkPose(art,remaining);
+            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             if (remaining<=0) Disappoint(chao,art);
             return true;
         }

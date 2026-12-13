@@ -1677,25 +1677,15 @@ public partial class GardenGame
             choices.Step(friend,friendArt,curious,walker,0,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
         }
         if(choices.Target!=rattle) throw new Exception("The favorite rattle was never drawn in 40 tries");
-        // The draw above already brought the Chao to its idea (thinking time 0), as the old 5 s first step did.
         Advance(0);
-        if (!HasGlyph("?") || rattle.PlayedBy(friend)) throw new Exception("A favorite should prompt thought before play");
-        Advance(3.99f);
-        if (!HasGlyph("?")) throw new Exception("The Chao did not think for four seconds");
-        Advance(.02f);
-        if (HasGlyph("?") || HasGlyph("!") || !eye.Visible)
-            throw new Exception("The orb did not return to normal between thought and discovery");
-        Advance(.50f);
-        if (!HasGlyph("!") || friendArt is not ImportedChao { Expression:ChaoExpression.Happy } || rattle.PlayedBy(friend))
-            throw new Exception("The idea did not produce a happy exclamation before play");
-        Advance(1.98f);
-        if (rattle.PlayedBy(friend)) throw new Exception("Chao started playing before the two-second reaction");
-        Advance(.02f);
-        if (HasGlyph("!") || eye.Visible || rattle.PlayedBy(friend))
-            throw new Exception("Chao did not lower the thinking paw before playing");
-        Advance(.20f);
-        if (!rattle.PlayedBy(friend) || car.PlayedBy(friend) || eye.Visible || HasGlyph("!"))
-            throw new Exception("Chao did not choose the favorite rattle and keep happy eyes while playing");
+        if (curious.Deliberation is not { State:"Thinking" } thought || !HasGlyph("?") || rattle.PlayedBy(friend))
+            throw new Exception("An unfamiliar toy should prompt thought before play");
+        Advance(thought.Profile.Seconds-.02f);
+        if (!HasGlyph("?") || rattle.PlayedBy(friend))
+            throw new Exception("Toy play started before the recorded deliberation ended");
+        Advance(.03f);
+        if (HasGlyph("?") || HasGlyph("!") || !rattle.PlayedBy(friend) || car.PlayedBy(friend))
+            throw new Exception("The chosen toy did not start immediately after thought cleared");
         rattle.Advance(5);
         AdvanceVisualCheck(friendArt,.8f);
         if (!eye.Visible) throw new Exception("Happy eyes remained after the interaction ended");

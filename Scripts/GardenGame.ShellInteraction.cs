@@ -63,17 +63,21 @@ public partial class GardenGame
         }
         foreach(var key in shellContacts.Keys.Where(k=>!GodotObject.IsInstanceValid(k) || !actors.Contains(k)).ToArray())shellContacts.Remove(key);
     }
-    private void BeginShellThought(PetState state,Node3D art)
+    private void BeginShellThought(PetState state)
     {
         string id=offeredResident?.Data.Id ?? "main";
         shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<ChaoShellPolicy.WearChance(state,ShellMinimumIntelligence);
-        thinkTime=2.4f;shellDressFrom=heldShell.GlobalTransform;ImportedChao.ThinkPose(art,thinkTime);
+        var profile=ChaoDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
+            .55f,.45f,0,.3f,.12f,2));
+        ChaoDecisionEngine.BeginThought(state,profile);
+        thinkTime=profile.Seconds+(shellAccepted ? 1.25f : 0);
+        shellDressFrom=heldShell.GlobalTransform;
     }
     private void ShellThoughtPose(Node3D art,CharacterBody3D actor)
     {
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
-        {ImportedChao.ThinkPose(art,thinkTime);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        {art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
         ImportedChao.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));
         var target=ChaoShellAttachment.Target(art,heldShell.Top);

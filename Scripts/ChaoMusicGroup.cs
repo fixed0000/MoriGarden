@@ -53,6 +53,7 @@ internal sealed class ChaoMusicGroup
         if (actor!=null && !Uses(actor)) return;
         if (visitor!=null && GodotObject.IsInstanceValid(visitor.Art))
         {
+            ChaoDecisionEngine.CancelThought(visitor.Pet,"Music invitation ended");
             ImportedChao.EndThink(visitor.Art);
             visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
             ImportedChao.MovePose(visitor.Art,0,false,false,false,false,false,false);
@@ -78,6 +79,8 @@ internal sealed class ChaoMusicGroup
                 options.RemoveAll(o=>o.Musician.Id==id);
                 if(!option.Lead.CanJoin || !Compatible(root,option.Musician,candidate) || !FreeInstrument(option.Prop,candidate))continue;
                 visitor=candidate; leader=option.Musician; instrument=option.Prop; leadInstrument=option.Lead;
+                ChaoDecisionEngine.BeginThought(candidate.Pet,ChaoDecisionEngine.Deliberate(candidate.Pet,
+                    new("ensemble","Consider joining musician",.35f,.65f,0,.21f,.12f,options.Count+1)));
                 instrument.Hold(instrument.Position); stage=0; time=0; lease=90; motion.Reset();
                 stand=leader.Actor.Position+leader.Actor.Basis.X*(candidate.Actor.Position.X<leader.Actor.Position.X ? -.78f : .78f);
                 return true;
@@ -107,10 +110,13 @@ internal sealed class ChaoMusicGroup
         var orb=visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
         if (stage==0)
         {
-            ImportedChao.IdeaPose(visitor.Art);
-            orb?.SetIdea(ChaoThought.Glyph(time),ChaoThought.Inspired(time));
-            if (time>=ChaoThought.IdeaEnd) { ImportedChao.EndThink(visitor.Art); orb?.SetIdea("",true); stage=1; time=0; }
-            return;
+            if(!ChaoDecisionEngine.AdvanceThought(visitor.Pet,dt))
+            {
+                ChaoThought.Present(visitor.Art,visitor.Pet);
+                return;
+            }
+            ChaoThought.Clear(visitor.Art);
+            stage=1; time=0;
         }
         var target=stage==1 ? instrument.Position : stand;
         var delta=target-visitor.Actor.Position; delta.Y=0;

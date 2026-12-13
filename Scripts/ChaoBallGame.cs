@@ -86,6 +86,7 @@ internal sealed class ChaoBallGame
         if(ballValid)ball!.AwaitCatch(null,null);
         foreach(var member in new[]{a,b})if(member!=null)
         {
+            ChaoDecisionEngine.CancelThought(member.Pet,"Ball play interrupted");
             // Interrupted with the ball in the paws: it leaves them and falls under its own physics.
             if(ballValid && GodotObject.IsInstanceValid(member.Actor))ball!.DropBall(member.Actor);
             if(GodotObject.IsInstanceValid(member.Art))
@@ -109,6 +110,8 @@ internal sealed class ChaoBallGame
             // The variant is chosen once for the whole session from traits and the space around the ball.
             Variant=forcedVariant ?? ChaoToyAutonomy.For(a.Pet).ChooseBallVariant(a.Pet,GroundRoom(a),TossRoom(a));
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
+            ChaoDecisionEngine.BeginThought(a.Pet,ChaoDecisionEngine.Deliberate(a.Pet,new(
+                "ball","Consider opening play",.16f,.84f,0,.12f,.08f,forcedVariant.HasValue ? 1 : 2)));
             Next(Phase.Consider);
         }
         if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}
@@ -130,17 +133,28 @@ internal sealed class ChaoBallGame
         switch(phase)
         {
             case Phase.Consider:
-                Watch(a);Orb(a)?.SetIdea("?",true);
-                if(time<1.2f)return;
-                Orb(a)?.SetIdea(null,false);decided=true;
+                Watch(a);
+                bool openingReady=ChaoDecisionEngine.AdvanceThought(a.Pet,dt);
+                Orb(a)?.SetThinking(!openingReady);
+                // Keep the established opening observation of the ball independent
+                // from the choice. No thought pose or question mark after resolution.
+                if(!openingReady || time<1.2f)return;
+                decided=true;
                 if(!asked && ScanForPartner(owner,available,policy,reserve))return;
                 Resume();break;
             case Phase.Offer:
                 Present(a);Watch(b!);Face(a,b!.Actor.Position,dt);Face(b,a.Actor.Position,dt);
                 if(!Holds(a))ImportedChao.ReceivePose(a.Art,.8f);
-                ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.25f,70);Orb(b)?.SetIdea("?",false);
+                ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.25f,70);
                 if(time-dt<=0)ChaoSounds.Play(a.Art,"voice");
-                if(time>=1.6f){Orb(b)?.SetIdea(null,false);Next(acceptedInvitation ? Phase.Answer : Phase.Refuse);}break;
+                bool answered=ChaoDecisionEngine.AdvanceThought(b.Pet,dt);
+                Orb(b)?.SetThinking(!answered);
+                if(time>=1.6f && answered)
+                {
+                    ChaoThought.Clear(b.Art);
+                    Next(acceptedInvitation ? Phase.Answer : Phase.Refuse);
+                }
+                break;
             case Phase.Answer:
                 Present(a);Watch(b!);ImportedChao.ReceivePose(b!.Art,.62f);Orb(b)?.SetIdea("",true);
                 if(b.Art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(Mathf.Sin(time*9)*.18f,0,0);
@@ -279,7 +293,12 @@ internal sealed class ChaoBallGame
         LastInvitationReason=policy.LastReception?.Reason ?? "No reception";
         if(!policy.RecipientResponded)return false;
         Invitations++;ChaoToyAutonomy.For(inviter.Pet).Asked(inviter.Pet);
-        b=peer;acceptedInvitation=answer!=null;reserve?.Invoke(peer);towardB=false;Next(Phase.Offer);
+        b=peer;acceptedInvitation=answer!=null;reserve?.Invoke(peer);towardB=false;
+        bool known=owner.SocialLink(peer.Id,inviter.Id)?.Met==true;
+        ChaoDecisionEngine.BeginThought(peer.Pet,ChaoDecisionEngine.Deliberate(peer.Pet,new(
+            "ball invitation","Consider social invitation",known ? .18f : .72f,known ? .82f : .28f,
+            peer.Pet.History.PartnerBias(inviter.Id),.22f,.15f,2)));
+        Next(Phase.Offer);
         return true;
     }
     private bool PauseScan(PetState owner,IReadOnlyList<ChaoIntroductions.Candidate> available,ChaoSocialReactions policy,Action<ChaoIntroductions.Candidate>? reserve)
@@ -549,6 +568,11 @@ internal sealed class ChaoBallGame
         (ChaoGroundNavigation.CheckSegment(actor,actor.Position,point,NavigationContext.Garden)==GroundRejection.None || ChaoGroundNavigation.FindDetour(actor,actor.Position,point,NavigationContext.Garden)!=null);
     private void ReleasePeer()
     {
+        if(b!=null && phase==Phase.Offer)
+        {
+            ChaoDecisionEngine.CancelThought(b.Pet,"Ball invitation interrupted");
+            if(GodotObject.IsInstanceValid(b.Art))ChaoThought.Clear(b.Art);
+        }
         if(b!=null)
         {
             if(ball!=null && GodotObject.IsInstanceValid(ball) && GodotObject.IsInstanceValid(b.Actor)){ball.DropBall(b.Actor);if(ball.AwaitingCatchBy(b.Actor))ball.AwaitCatch(null,null);}

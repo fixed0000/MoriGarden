@@ -18,10 +18,16 @@ public sealed class ChaoPersonalityActivityWeights
     private readonly Dictionary<ChaoActivity,(float Adjustment,IReadOnlyList<PersonalityContribution> Terms)> weights=new();
     public ChaoPersonalityActivityWeights(ChaoPersonality? personality)
     {
-        personality?.Validate();var p=personality ?? new ChaoPersonality();
-        Traits=new(p.Curious/100f,p.Kindness/100f,p.Energetic/100f,p.Naive/100f,p.Solitude/100f,
-            p.Vitality/100f,p.BigEater/100f,p.Regain/100f,p.Skillful/100f,p.Charm/100f,p.Chatty/100f,p.Carefree/100f,p.Fickle/100f);
+        personality?.Validate();Traits=Normalize(personality);
         foreach(var activity in Enum.GetValues<ChaoActivity>())weights[activity]=Build(activity);
+    }
+    internal static NormalizedChaoPersonality Normalize(ChaoPersonality? personality)
+    {
+        var p=personality ?? new ChaoPersonality();
+        static float Unit(int value) => Math.Clamp(value/100f,-1,1);
+        return new(Unit(p.Curious),Unit(p.Kindness),Unit(p.Energetic),Unit(p.Naive),
+            Unit(p.Solitude),Unit(p.Vitality),Unit(p.BigEater),Unit(p.Regain),Unit(p.Skillful),
+            Unit(p.Charm),Unit(p.Chatty),Unit(p.Carefree),Unit(p.Fickle));
     }
     public float MaximumVariation=>.03f*Math.Max(0,Traits.Fickle);
     public PersonalityActivityScore Evaluate(ChaoActivity activity,float baseScore,NeedUrgency urgency=NeedUrgency.Low)

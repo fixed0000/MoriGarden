@@ -24,7 +24,7 @@ public partial class GardenGame
             if(c!=null)LastSelections=c.Selections;
             HungerSum+=p.Needs.Hunger;FatigueSum+=p.Needs.Fatigue;BoredomSum+=p.Needs.Boredom;SocialSum+=p.SocialNeed;Samples++;
         }
-        public object Result(PetState p)=>new{p.Name,Choices,Seconds,p.GardenActivity!.Selections,p.GardenActivity.FailedAttempts,
+        public object Result(PetState p)=>new{p.Name,p.IntelligenceAbility,p.Initiative,Choices,Seconds,p.GardenActivity!.Selections,p.GardenActivity.FailedAttempts,
             p.GardenActivity.Interruptions,p.GardenActivity.CompletedRepeats,p.GardenActivity.LastFailureReason,
             AverageNeeds=new{Hunger=HungerSum/Samples,Fatigue=FatigueSum/Samples,Boredom=BoredomSum/Samples,SocialNeed=SocialSum/Samples}};
     }
@@ -40,6 +40,12 @@ public partial class GardenGame
             pet.GardenEggs.Clear();
             pet.GardenEggs.Add(new(){Id="decision-social",Hatched=true,Color="White",X=21.5f,Z=14,Chao=Actor("Social",new(){Chatty=90,Solitude=-70,Curious=20,Energetic=40})});
             pet.GardenEggs.Add(new(){Id="decision-playful",Hatched=true,Color="Yellow",X=23,Z=14,Chao=Actor("Playful",new(){Energetic=90,Carefree=85,Curious=20})});
+            if(OS.GetCmdlineUserArgs().Contains("--deliberation-fixture"))
+            {
+                pet.Intelligence=0;pet.Initiative=950;
+                pet.GardenEggs[0].Chao!.Intelligence=950;pet.GardenEggs[0].Chao!.Initiative=0;
+                pet.GardenEggs[1].Chao!.Intelligence=495;pet.GardenEggs[1].Chao!.Initiative=495;
+            }
             petZone=GardenZone.Garden;carrying=false;callTime=0;mainActivity=null;
             SwitchZone(GardenZone.Garden,restoring:true);friend.Position=new(20,0,14);friend.Visible=true;
             player.Position=new(35,0,25);wanderTarget=friend.Position;wanderTime=0;

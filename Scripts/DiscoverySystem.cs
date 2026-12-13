@@ -44,6 +44,8 @@ internal sealed class DiscoverySystem
             var pet=session.Pet;
             if(!sessions.TryGetValue(pet.Pet.Id,out var current) || !ReferenceEquals(current,session))continue;
             if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);continue; }
+            if(session.Phase==DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
+            { Cancel(pet,"Critical physiological need");continue; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner())) { Cancel(pet,"unavailable");continue; }
             if(pet.Pet.State.Energy<15 || ExpeditionCompanion.Flat(pet.Body.Position,player)>19 || session.Age>110)
             { Cancel(pet,pet.Pet.State.Energy<15 ? "tired" : "group left");continue; }
@@ -100,7 +102,7 @@ internal sealed class DiscoverySystem
         if(pet.Sleeping || pet.Pet.State.Energy<15 || pet.Pet.State.Joy<10 || pet.Pet.State.RelationshipWith()<-50 ||
             item.Interaction==null || !Perception.Visible(pet,item,false))return false;
         if(sessions.ContainsKey(pet.Pet.Id))Cancel(pet,"player request");
-        var plan=item.Interaction.Prepare(new(DiscoveryChoice.Approach,4,false,true),pet) with { Choice=DiscoveryChoice.Approach,SharePlayer=false };
+        var plan=item.Interaction.Prepare(new(DiscoveryChoice.Approach,DiscoveryDecisions.Thought(item.Definition,pet.Pet.State,Memory(pet),Now),false,true),pet) with { Choice=DiscoveryChoice.Approach,SharePlayer=false };
         return Start(pet,item,plan,false,requested:true);
     }
     internal void Present(ExpeditionCompanion pet,Vector3 player,float dt)
@@ -176,6 +178,7 @@ internal sealed class DiscoverySystem
     internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true)
     {
         if(!sessions.Remove(pet.Pet.Id,out var session))return;
+        ChaoDecisionEngine.CancelThought(pet.Pet.State,reason);
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);

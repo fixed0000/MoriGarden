@@ -54,6 +54,7 @@ public partial class GardenGame
         if(actor==null)return;Node3D art=actor is GardenEgg egg ? egg.Art : friendArt;
         foreach(var toy in GardenToys)toy.RebindPlayer(actor,updated,art);
         ballGame.RebindPlayer(actor,updated,art);musicGroup.RebindPlayer(actor,updated,art);
+        introductions.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);

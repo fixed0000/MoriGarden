@@ -134,12 +134,27 @@ public partial class GardenGame
                 heldFruit?.Hold(pawGrip);
                 if (heldToy!=null) heldToy.HoldByChao(subject,art);
                 if (heldAnimal!=null) heldAnimal.Position=pawGrip;
-                if(heldShell!=null)BeginShellThought(recipient,art);
+                if(heldShell!=null)BeginShellThought(recipient);
                 else if (heldAnimal!=null || heldToy!=null)
                 {
-                    thinkTime=heldAnimal!=null ? 2 : ChaoThought.Minimum;
-                    if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
-                    else { ImportedChao.ThinkPose(art,thinkTime); heldToy?.HoldByChao(subject,art); }
+                    if (heldAnimal!=null)
+                    {
+                        thinkTime=2; // Petting animation after the handoff.
+                        ImportedChao.PetAnimalPose(art,thinkTime);
+                    }
+                    else
+                    {
+                        string itemId=heldToy!.PreferenceId;
+                        float familiarity=recipient.LearnedPreferences.ToyPreferences.TryGetValue(itemId,out var learned)
+                            ? Mathf.Clamp(.55f+.13f*learned.ExperienceCount,0,1) : .4f;
+                        float experience=recipient.LearnedPreferences.EffectiveBias(LearnedItemGroup.Toy,
+                            itemId,recipient.History.Seconds);
+                        var profile=ChaoDecisionEngine.Deliberate(recipient,new(itemId,
+                            "Consider offered toy",1-familiarity,familiarity,experience,.15f,.08f,rejectToy ? 2 : 1));
+                        ChaoDecisionEngine.BeginThought(recipient,profile);
+                        thinkTime=Math.Max(float.Epsilon,profile.Seconds);
+                        if(profile.Seconds>0)art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                    }
                 }
                 else if (heldFruit!=null)
                 {
@@ -152,6 +167,8 @@ public partial class GardenGame
         else if (thinkTime>0)
         {
             thinkTime=Math.Max(0,thinkTime-dt);
+            if(heldToy!=null || heldShell!=null)
+                ChaoDecisionEngine.AdvanceThought(recipient,dt);
             Vector3 item=subject.Position+new Vector3(-.085f,.16f,.14f).Rotated(Vector3.Up,subject.Rotation.Y);
             heldToy?.Hold(item);
             if (heldAnimal!=null)
@@ -160,11 +177,16 @@ public partial class GardenGame
             {
                 if(heldShell!=null)ShellThoughtPose(art,subject);
                 else if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
-                else { ImportedChao.ThinkPose(art,thinkTime); heldToy?.HoldByChao(subject,art); }
+                else
+                {
+                    heldToy?.HoldByChao(subject,art);
+                    if(recipient.Deliberation is { State:"Thinking" })
+                        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                }
             }
             else
             {
-                ImportedChao.EndThink(art);
+                ChaoThought.Clear(art);
                 CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
@@ -245,6 +267,15 @@ public partial class GardenGame
         if(!completed){heldShell?.ResetHeldMesh();shellAccepted=false;}
         preparingGift=false;
         var art=offeredResident?.Art ?? friendArt;
+        if(!completed)
+        {
+            var receiver=offeredResident?.Chao ?? pet;
+            if(receiver.Deliberation?.Profile.Context.Reason is "Consider offered toy" or "Consider offered shell")
+            {
+                ChaoDecisionEngine.CancelThought(receiver,"Handoff interrupted");
+                ChaoThought.Clear(art);
+            }
+        }
         art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
         if (completed) { ImportedChao.PauseAfterAction(art); if (offeredResident==null) wanderTime=0; }
         offeredResident?.FinishOffer();

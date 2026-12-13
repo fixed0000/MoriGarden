@@ -16,6 +16,7 @@ public sealed partial class PetState
     internal ChaoVocalSignals VocalSignals=>vocalSignals;
     private readonly System.Collections.Generic.Queue<string> contactOrder=new();
     private readonly System.Collections.Generic.HashSet<string> contacts=new(StringComparer.Ordinal);
+    [JsonIgnore] public ChaoDeliberationSnapshot? Deliberation { get; internal set; }
     [JsonIgnore] public ChaoActivityCoordinator? GardenActivity { get; internal set; }
     [JsonIgnore] public GardenRhythmContext? DailyRhythm { get; internal set; }
     [JsonIgnore] public string GardenSleepAvailability { get; internal set; }="Not probed in an active garden";
@@ -33,6 +34,7 @@ public sealed partial class PetState
         LearnedPreferences.KeepRuntimeFrom(source.LearnedPreferences);LeisureSelection=source.LeisureSelection;SocialSelection=source.SocialSelection;
         ActivityHabits.KeepRuntimeFrom(source.ActivityHabits);
         vocalSignals=source.vocalSignals;
+        Deliberation=source.Deliberation;
         needs=source.needs?.CopyFor(this);mood=source.mood?.CopyFor(this);GardenActivity=source.GardenActivity;DailyRhythm=source.DailyRhythm;GardenSleepAvailability=source.GardenSleepAvailability;contactSequence=source.contactSequence;
         foreach(var id in source.contactOrder){contactOrder.Enqueue(id);contacts.Add(id);}
     }

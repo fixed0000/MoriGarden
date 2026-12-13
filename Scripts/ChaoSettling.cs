@@ -5,10 +5,16 @@ namespace Mori;
 internal static class ChaoThought
 {
     public const float Minimum=4;
-    public const float IdeaEnd=Minimum+2.7f;
-    public static string Glyph(float elapsed) => elapsed<Minimum ? "?" : elapsed<Minimum+.5f ? "" : "!";
-    public static bool Inspired(float elapsed) => elapsed>=Minimum+.5f;
-    public static float WithIntelligence(PetState chao) => Minimum+Mathf.Clamp((240-chao.IntelligenceAbility)/55f,0,3);
+    internal static void Present(Node3D art, PetState pet)
+    {
+        if (pet.Deliberation is { State: "Thinking" } thought)
+            ImportedChao.ThinkPose(art,(float)thought.Remaining);
+    }
+    internal static void Clear(Node3D art)
+    {
+        ImportedChao.EndThink(art);
+        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
+    }
 }
 
 internal sealed class ChaoSettling

@@ -32,6 +32,8 @@ internal sealed partial class ExpeditionCompanion
     private bool waterCall;
     internal void ResetWaterTravel()
     {
+        if(waterTrip?.Stage==WaterStage.Think)
+            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing interrupted");
         waterTrip=null;
         ResetGroundRoute("water and ground route reset");
         blockedEdges.Clear();
@@ -51,8 +53,9 @@ internal sealed partial class ExpeditionCompanion
     {
         if(waterTrip?.Stage is WaterStage.Approach or WaterStage.Think or WaterStage.Wait or WaterStage.Detour)
         {
+            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing plan cancelled");
             waterTrip=null;
-            ImportedChao.EndThink(Art);
+            ChaoThought.Clear(Art);
         }
         waterCheck=0;waterCall=false;
     }
@@ -143,7 +146,10 @@ internal sealed partial class ExpeditionCompanion
         return new(bank,other,direction,30,depth,false,false,detour.Length>0 ? length : 180,sourceId);
     }
 
-    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60)
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt=1f/60) =>
+        ChooseCrossing(trip,nav,dt,out _,out _);
+
+    private WaterChoice ChooseCrossing(WaterTrip trip,ExpeditionNavigation nav,float dt,out int alternatives,out float perceivedRisk)
     {
         var p=Pet.State;var profile=p.Personality ?? new ChaoPersonality();var route=trip.Route;
         float energy=p.Energy/100f,skill=p.IntelligenceAbility/990f,initiative=p.Initiative/990f;
@@ -159,9 +165,10 @@ internal sealed partial class ExpeditionCompanion
         float waterSpeed=ChaoTraversalProfile.FreeSwimPace(p);
         float swimSeconds=ChaoTraversalProfile.WaterTravelSeconds(route.Width,waterSpeed);
         float preference=p.History.Confidence*.10f+(p.SwimAbility-Math.Max(p.RunAbility,p.FlyAbility))*.00012f;
-        var best=WaterChoice.Refuse;float score=float.NegativeInfinity;
+        var best=WaterChoice.Refuse;float score=float.NegativeInfinity;int count=0;
         void Option(WaterChoice choice,float appeal,float effort,float success,float danger)
         {
+            count++;
             float value=appeal-.37f*effort+Mathf.Clamp(success,0,1)*.30f-risk*danger+
                 (float)(Random.NextDouble()-.5)*(.08f+Mathf.Max(0,profile.Fickle)*.0007f);
             if(value>score){best=choice;score=value;}
@@ -202,6 +209,7 @@ internal sealed partial class ExpeditionCompanion
                 Option(WaterChoice.Fly,.59f+active,.32f,reach*guess/Mathf.Max(.25f,width),.46f);
             }
         }
+        alternatives=count;perceivedRisk=risk;
         return best;
     }
 
@@ -247,18 +255,29 @@ internal sealed partial class ExpeditionCompanion
             }
             trip.Stage=WaterStage.Think;
             trip.Time=0;
-            // Thought duration follows initiative and temperament. Intelligence only affects estimates.
-            float deliberation=1.45f-p.Initiative/990f*.7f-(p.Personality?.Energetic ?? 0)*.004f-(p.Personality?.Carefree ?? 0)*.003f;
-            trip.Stall=Mathf.Clamp(deliberation+route.Width*.075f-p.History.ObjectBias(route.Source,nav.Area)*.65f,.48f,3.2f);
+            trip.Choice=ChooseCrossing(trip,nav,dt,out int alternatives,out float risk);
+            float experience=p.History.ObjectBias(route.Source,nav.Area);
+            float familiarity=Mathf.Clamp(Mathf.Abs(experience)*2,0,1);
+            ChaoDecisionEngine.BeginThought(p,ChaoDecisionEngine.Deliberate(p,new(route.Source,
+                "Evaluate crossing",1-familiarity,familiarity,experience,
+                Mathf.Clamp(route.Width/12,.15f,1),risk,alternatives)));
+
         }
         if(trip.Stage==WaterStage.Think)
         {
-            Face(trip.Peer?.Body.Position ?? (trip.Time<trip.Stall*.74f ? route.Far : player),dt);
-            ImportedChao.ThinkPose(Art,trip.Stall-trip.Time);
-            if(trip.Time<trip.Stall)return true;
-            ImportedChao.EndThink(Art);
+            if(ChaoDecisionEngine.CriticalNeed(p) || Flat(Body.Position,route.Near)>.65f)
+            {
+                EndWater(trip,nav,false);
+                return false;
+            }
+            Face(trip.Peer?.Body.Position ?? route.Far,dt);
+            if(!ChaoDecisionEngine.AdvanceThought(p,dt))
+            {
+                ChaoThought.Present(Art,p);
+                return true;
+            }
+            ChaoThought.Clear(Art);
             trip.Time=trip.Stall=0;
-            trip.Choice=ChooseCrossing(trip,nav,dt);
             if(trip.Choice==WaterChoice.Detour)
             {
                 trip.Stage=WaterStage.Detour;
@@ -402,6 +421,8 @@ internal sealed partial class ExpeditionCompanion
 
     private void EndWater(WaterTrip trip,ExpeditionNavigation nav,bool success)
     {
+        if(trip.Stage==WaterStage.Think)
+            ChaoDecisionEngine.CancelThought(Pet.State,"Crossing conditions changed");
         if(!trip.RecoveryOnly && trip.Stage is WaterStage.Cross or WaterStage.Retreat && (success || trip.Entered || trip.Launched))
         {
             var memory=Pet.State.History;

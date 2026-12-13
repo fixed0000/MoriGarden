@@ -9,6 +9,7 @@ public static class ChaoStateDiagnostics
     public static object Capture(PetState pet,ChaoExpressionDiagnostic? expression=null) => new
     {
         expression,
+        deliberation=pet.Deliberation,
         dailyRhythm=ChaoDailyRhythmScorer.Capture(pet,pet.DailyRhythm),
         meters=new {pet.Fullness,Hunger=pet.Needs.Hunger,pet.Energy,Fatigue=pet.Needs.Fatigue,
             pet.Fun,Boredom=pet.Needs.Boredom,pet.Joy,pet.SocialNeed},

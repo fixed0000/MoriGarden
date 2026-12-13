@@ -104,7 +104,15 @@ internal sealed class GardenActivityAdapter
                 ChaoActivity.Leisure=>StartLeisure(),
                 _=>true
             };
-            if(success){started=true;Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);return;}
+            if(success)
+            {
+                if(choice is ChaoActivity.Wander or ChaoActivity.Sleep)
+                    ChaoDecisionEngine.BeginThought(pet,ChaoDecisionEngine.Deliberate(pet,
+                        new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
+                started=true;
+                Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
+                return;
+            }
             context.Claims.Release(actor);Coordinator.Fail("Target became unavailable before start");available=Probe();
         }
     }

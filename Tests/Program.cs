@@ -9,6 +9,12 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--deliberation-check")>=0)
+{
+    ChaoDeliberationChecks.Run(Check);
+    DiscoveryChecks.Run(Check); GreenhouseChecks.Run(Check);
+    Console.WriteLine($"DELIBERATION_OK {checks}");return;
+}
 if(Array.IndexOf(args,"--decision-engine-check")>=0)
 {
     ChaoDecisionChecks.Run(Check);

@@ -68,8 +68,8 @@ internal partial class PuzzleElement : Node3D,IDiscoveryInteraction
         else if(Kind==PuzzleElementKind.Plate)return Pressed;
         Changed(this,chao);ChaoSounds.Play(this,"mood");return true;
     }
-    public DiscoveryPlan Prepare(DiscoveryPlan plan,ExpeditionCompanion pet)=>plan with { ThoughtSeconds=PuzzleReasoning.ThoughtSeconds(pet.Pet.State) };
-    public float InspectSeconds(PetState state)=>Kind==PuzzleElementKind.Plate ? 20 : 4+(1-state.IntelligenceAbility/990f)*3;
+    public DiscoveryPlan Prepare(DiscoveryPlan plan,ExpeditionCompanion pet)=>plan with { Thought=PuzzleReasoning.Deliberation(pet.Pet.State,Id,plan.Thought.Context.Familiarity,plan.Thought.Context.Experience) };
+    public float InspectSeconds(PetState state)=>Kind==PuzzleElementKind.Plate ? 20 : 4;
     public Vector3? ApproachPoint=>Kind==PuzzleElementKind.Plate ? null : GlobalPosition+GlobalBasis.Z*.92f+Vector3.Up*.02f;
     public bool Inspected(ExpeditionCompanion pet,bool requested)
     {

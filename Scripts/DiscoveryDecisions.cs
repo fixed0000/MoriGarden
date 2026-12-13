@@ -4,7 +4,13 @@ using System.Collections.Generic;
 namespace Mori;
 
 public enum DiscoveryChoice { Ignore, Observe, Approach }
-public readonly record struct DiscoveryPlan(DiscoveryChoice Choice,float ThoughtSeconds,bool SharePlayer,bool InvitePeer);
+public readonly record struct DiscoveryPlan(DiscoveryChoice Choice,ChaoDeliberationProfile Thought,bool SharePlayer,bool InvitePeer)
+{
+    public float ThoughtSeconds => Thought.Seconds;
+    internal DiscoveryPlan(DiscoveryChoice choice,float fixtureSeconds,bool sharePlayer,bool invitePeer)
+        : this(choice,new ChaoDeliberationProfile(new("fixture","Scripted check",0,0,0,0,0,1),fixtureSeconds,0,0,0,""),sharePlayer,invitePeer) {}
+
+}
 public static class DiscoveryDecisions
 {
     public static float Curiosity(PetState pet)=>(pet.Curiosity+100)/200f;
@@ -16,6 +22,13 @@ public static class DiscoveryDecisions
         float novelty=known==DiscoveryKnowledge.Unknown ? 1 : known==DiscoveryKnowledge.Noticed ? .65f : known==DiscoveryKnowledge.Familiar ? .16f : .3f;
         return item.Appeal*novelty*(.35f+.65f*Curiosity(pet))*(.55f+.45f*pet.Initiative/990f)*(.2f+.8f*pet.Energy/100)*(1+pet.History.ObjectBias(item.Id,item.AreaId))*
             (1+.35f*memory.Affinity.GetValueOrDefault(item.Kind));
+    }
+    internal static ChaoDeliberationProfile Thought(DiscoveryDefinition item,PetState pet,DiscoveryMemory memory,double now)
+    {
+        var known=memory.Knowledge(item.Id,now);
+        float novelty=known==DiscoveryKnowledge.Unknown ? 1 : known==DiscoveryKnowledge.Noticed ? .65f : .2f;
+        return ChaoDecisionEngine.Deliberate(pet,new(item.Id,"Discovery",novelty,1-novelty,
+            pet.History.ObjectBias(item.Id,item.AreaId),.35f,.12f,3));
     }
     public static DiscoveryPlan Choose(DiscoveryDefinition item,PetState pet,DiscoveryMemory memory,double now,Random random,bool invited=false)
     {
@@ -33,6 +46,6 @@ public static class DiscoveryDecisions
         bool share=novel && pet.Bond>=PetState.CallBondThreshold && (item.Reactions & DiscoveryReaction.Share)!=0 &&
             random.NextDouble()<Math.Clamp(pet.Bond/100f,0,1)*.7f+s*.12f;
         bool invite=random.NextDouble()<s*(.25f+.55f*c)*(1-Math.Max(0,pet.Aggressiveness)/200f);
-        return new(choice,4+(1-c)*(1-i)*3+(1-e)*1.5f-familiarity*.5f+Math.Max(0,-experience)*4,share,invite);
+        return new(choice,Thought(item,pet,memory,now),share,invite);
     }
 }
