@@ -98,6 +98,20 @@ internal sealed class ChaoReservations
         var next=new ResourceReservation(Guid.NewGuid(),to,from.Request);
         current[from.Request.Key]=next;Transferred++;return next;
     }
+    internal ResourceReservation? TransferForAction(ResourceReservation from,ChaoActionLifecycle lifecycle,
+        ChaoAction action,string executor)
+    {
+        if(!lifecycle.Owns(action) || from.Owner.ActionId!=action.Id)return null;
+        ResourceReservation? next=null;
+        if(!lifecycle.AddCleanup(action,()=>
+        {
+            if(next==null)return;
+            var release=Release(next);
+            if(Owns(next))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({release})");
+        }))return null;
+        next=Transfer(from,from.Owner with {Executor=executor});
+        return next;
+    }
 
     internal ReservationRelease Release(ResourceReservation lease)
     {

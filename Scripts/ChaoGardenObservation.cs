@@ -14,6 +14,9 @@ internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D
 // A short branch of ChaoLeisure, using the same navigation and motion, not a second AI.
 internal sealed class ChaoGardenObservation
 {
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    internal void BindLifecycle(ChaoIndividualAction binding)=>individual=binding;
     private Node3D? world;
     private string area="";
     private Random random=new(2791);
@@ -147,12 +150,21 @@ internal sealed class ChaoGardenObservation
             : rows[random.Next(rows.Length)];
         var choice=options[Array.IndexOf(rows,picked)];
         if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out _) || !Reachable(actor,choice.Goal))return false;
+        var decision=new ChaoDecision(picked.Option,"Selected reachable scenery");
+        if(individual!=null)
+        {
+            action=individual.Plan(nameof(ChaoGardenObservation),"Observation",choice.Source.Name.ToString(),ChaoActivity.Leisure,
+                ActivityInterruptibility.LongOptional,"Selected reachable scenery",(result,reason)=>Cancel(art,reason,result),
+                decision,replaceWander:true);
+            if(action==null)return false;
+            individual.Confirm(action,ChaoActionPhase.Approaching);
+        }
         // The fish get a little longer to follow the school. This is presentation, not another choice.
         target=choice;elapsed=watch=gait=verify=0;
         duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);
         Phase="Notice";LastReason="None";
         state.RecordGardenDecision(GardenDecisionStage.Observation,new("Observation target",
-            new(picked.Option,"Selected reachable scenery"),Array.AsReadOnly(rows),Measure:"Relative weight",Probability:probability));
+            decision,Array.AsReadOnly(rows),Measure:"Relative weight",Probability:probability));
         state.Mood.React(ChaoEmotion.Curious,.22f,Math.Min(12,duration+3),"garden-observation",20);return true;
     }
     internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)
@@ -168,21 +180,23 @@ internal sealed class ChaoGardenObservation
         if(target==null)return false;
         elapsed+=dt;verify-=dt;
         if(!Valid(target.Source) || elapsed>30 || state.Fullness<=20 || state.Energy<=20 || motion.Airborne || motion.IsSwimmingAt(actor.Position))
-        {Cancel(art,"Unavailable target or urgent physical state");return false;}
+        {Cancel(art,"Unavailable target or urgent physical state",ChaoActionOutcome.ExecutionFailed);return false;}
         if(verify<=0)
         {
             verify=.8f;
             if(!ChaoGroundNavigation.CheckPoint(actor,actor.Position,Ground,actor.Position.Y).Ok || Watching && !Visible(actor,target.Source,Focus))
-            {Cancel(art,"Observation no longer safe or visible");return false;}
+            {Cancel(art,"Observation no longer safe or visible",ChaoActionOutcome.ExecutionFailed);return false;}
         }
         if(Phase=="Notice" && elapsed>=.65f)Phase="Approach";
         if(Phase=="Approach" && Flat(target.Goal-actor.Position)<.22f)Phase="Observe";
+        individual?.Progress(action,Watching ? ChaoActionPhase.Executing : ChaoActionPhase.Approaching,Phase,
+            Watching ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional);
         if(Phase=="Approach")
         {
             var aim=route.Next(actor,target.Goal);var toward=aim-actor.Position;toward.Y=0;toward=ChaoMotion.AvoidNeighbors(actor,route.Steer(actor,toward,dt));
             bool moved=motion.Step(actor,toward,state,false,false,dt,false,out _);gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
             ImportedChao.MovePose(art,gait,moved,false,false,false,false,false);
-            if(route.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false))==WanderStatus.Failed){Cancel(art,"Observation approach blocked");return false;}
+            if(route.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false))==WanderStatus.Failed){Cancel(art,"Observation approach blocked",ChaoActionOutcome.ExecutionFailed);return false;}
         }
         else
         {
@@ -199,7 +213,7 @@ internal sealed class ChaoGardenObservation
             // Gone out of sight range (flown off, swum away): end calmly, never chase it.
             if(Flat(focus-actor.Position)>(target.Kind==GardenObservationKind.Fish ? 9.5f : 6.5f))
             {
-                if(watch>=2){Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;nextAllowed=now+75+random.NextDouble()*40;End(art);LastReason="Succeeded (animal moved on)";return false;}
+                if(watch>=2){Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;nextAllowed=now+75+random.NextDouble()*40;End(art,ChaoActionOutcome.Success,"Animal moved on after being watched");LastReason="Succeeded (animal moved on)";return false;}
                 Cancel(art,"Animal moved out of sight");return false;
             }
         }
@@ -208,11 +222,16 @@ internal sealed class ChaoGardenObservation
         if(watch>=duration)
         {
             Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;
-            nextAllowed=now+75+random.NextDouble()*40;End(art);LastReason="Succeeded";return false;
+            nextAllowed=now+75+random.NextDouble()*40;End(art,ChaoActionOutcome.Success,"Finished watching");LastReason="Succeeded";return false;
         }
         return true;
     }
-    internal void Cancel(Node3D art,string reason="Interrupted")
-    {if(!Active)return;Cancelled++;nextAllowed=Math.Max(nextAllowed,now+45);LastReason=reason;End(art);}
-    private void End(Node3D art){target=null;route.ClearRoute();cacheUntil=0;cached=Array.Empty<GardenObservationTarget>();Phase="Inactive";if(Valid(art))ImportedChao.MovePose(art,0,false,false,false,false,false,false);}
+    internal void Cancel(Node3D art,string reason="Interrupted",ChaoActionOutcome result=ChaoActionOutcome.Cancelled)
+    {if(!Active)return;Cancelled++;nextAllowed=Math.Max(nextAllowed,now+45);LastReason=reason;End(art,result,reason);}
+    private void End(Node3D art,ChaoActionOutcome result,string reason)
+    {
+        target=null;route.ClearRoute();cacheUntil=0;cached=Array.Empty<GardenObservationTarget>();Phase="Inactive";
+        if(Valid(art))ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+        individual?.End(action,result,reason);action=null;
+    }
 }

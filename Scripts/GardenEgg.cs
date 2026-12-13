@@ -312,9 +312,11 @@ public partial class GardenEgg : CharacterBody3D
             {
                 leapAfterRising=false;
                 rising.Cancel();
+                rest.Cancel(ChaoActionOutcome.Interrupted,"Rising interrupted by loss of support");
                 return false;
             }
             rising.Step(visual,dt);
+            if(!rising.Active)rest.FinishWake();
             if (!rising.Active && leapAfterRising) { leapAfterRising=false; motion.LeapFromBed(this,state); }
             return false;
         }
@@ -343,7 +345,7 @@ public partial class GardenEgg : CharacterBody3D
             napRemaining-=dt;
             if (napRemaining<=0 && state.Energy>=100)
             {
-                Asleep=false; rising.Begin(visual); leapAfterRising=!rest.GroundRest; rest.Cancel(); sleepDelay=18;
+                Asleep=false; rising.Begin(visual); leapAfterRising=!rest.GroundRest; rest.Wake(); sleepDelay=18;
             }
             return false;
         }
@@ -382,7 +384,7 @@ public partial class GardenEgg : CharacterBody3D
                 if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
                 ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.Flying);
                 SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref swimBeat);
-                if (swimOuting.Finished(Position,inWater)) { swimOuting.End("returned to the shore"); roam=0; }
+                if (swimOuting.Finished(Position,inWater)) { swimOuting.ArrivedOnShore(); roam=0; }
                 return swimLanding;
             }
         }
@@ -423,7 +425,7 @@ public partial class GardenEgg : CharacterBody3D
             leisure.Step(this,visual,state,motion,dt,coordinatedLeisure && !called && !rest.Requested && !islandNap.IsVisiting && !pillar.Active && !interests.Busy))
             return false;
         roam-=dt;
-        if (roam<=0 && cliff==null && !called && coordinatedLeisure && !inWater && swimOuting.TryStart(state,GD.Randf)) return false;
+        if (roam<=0 && cliff==null && !called && coordinatedLeisure && !inWater && swimOuting.TryStart(state,GD.Randf,binding:ActivityAdapter.Individual)) return false;
         if (roam<=0)
         {
             var pick=wander.Pick(this,Position,4.7f);

@@ -16,6 +16,10 @@ internal sealed class IslandNap
         new(-12.73f,.32f,-11.24f),new(-13.67f,.32f,-11.24f)};
     internal ChaoReservations Spaces { get; set; }=new();
     private ResourceReservation? spotReservation;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    private void FinishAction(ChaoActionOutcome outcome,string reason)
+    {individual?.End(action,outcome,reason);action=null;}
     private ResourceKey NapKey(int index)=>Spaces.Key(LeisureDestinationCatalog.Area,"Island nap slot",index.ToString());
     private int slot=-1;
     internal Vector3 NapSpot => NapPlaces[slot<0 ? 0 : slot];
@@ -33,7 +37,7 @@ internal sealed class IslandNap
     public bool IsNapping => remaining>0;
     public bool IsVisiting => settling.Active || rising.Active || landingAge>=0 || approach>0 || stone>=0 || IsNapping || returning!=ReturnMode.None || islandWalk>0;
 
-    public void Cancel(Node3D art)
+    public void Cancel(Node3D art,ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Island visit interrupted")
     {
         if (IsNapping)
         {
@@ -45,12 +49,14 @@ internal sealed class IslandNap
         approach=remaining=hopTime=islandWalk=0;
         returning=ReturnMode.None;
         stone=-1;
+        FinishAction(outcome,reason);
     }
 
     public bool Step(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,float dt)
     {
         if (rising.Active)
         {
+            individual?.Progress(action,ChaoActionPhase.Recovering,"Waking on island",ActivityInterruptibility.Atomic);
             rising.Step(art,dt);
             if (!rising.Active) { ReleaseSpot(); BeginReturn(GD.Randf()<(!ChaoTraversalProfile.CanSwim(chao) ? .68f : .42f)); }
             return true;
@@ -67,12 +73,13 @@ internal sealed class IslandNap
         }
         if (settling.Active)
         {
-            if (chao.Energy>=100) { settling.Cancel(); ReleaseSpot(); return false; }
+            if (chao.Energy>=100) { settling.Cancel(); ReleaseSpot(); FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
             if (settling.Step(actor,art,chao.Manners,dt)) remaining=NapDuration;
             return true;
         }
         if (remaining>0)
         {
+            individual?.Progress(action,ChaoActionPhase.Executing,"Island nap",ActivityInterruptibility.Atomic);
             ImportedChao.SleepPose(art,NapDuration-remaining,chao.Manners);
             remaining=Mathf.Max(0,remaining-dt);
             if (remaining<=0)
@@ -103,7 +110,7 @@ internal sealed class IslandNap
             Walk(actor,art,chao,motion,strollTarget,dt);
             if (islandWalk<=0)
             {
-                if (chao.Energy<91 && ReserveSpot(actor)) { approach=15; useStones=false; }
+                if (chao.Energy<91 && ReserveSpot(actor,art)) { approach=15; useStones=false; }
                 else BeginReturn(GD.Randf()<.5f);
             }
             return true;
@@ -113,7 +120,7 @@ internal sealed class IslandNap
         if (approach<=0)
         {
             cooldown=Mathf.Max(0,cooldown-dt);
-            if (cooldown>0 || chao.Energy>=99 || direction.Length()>90 || !ReserveSpot(actor)) return false;
+            if (cooldown>0 || chao.Energy>=99 || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
             direction=NapSpot-actor.Position;
             approach=70;
             useStones=!motion.IsSwimmingAt(actor.Position);
@@ -130,17 +137,18 @@ internal sealed class IslandNap
             }
             approach=0;
             exploredIsland=true;
-            if (chao.Energy>=100) { ReleaseSpot(); return false; }
+            if (chao.Energy>=100) { ReleaseSpot();FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
             var support=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
                 actor.Position+Vector3.Up*.4f,actor.Position-Vector3.Up*.5f,1));
             if (support.Count>0) actor.Position=new(actor.Position.X,((Vector3)support["position"]).Y,actor.Position.Z);
             settling.Begin(actor);
+            individual?.Progress(action,ChaoActionPhase.Executing,"Settling on island",ActivityInterruptibility.Atomic);
             return true;
         }
         if (stone>=0) return Cross(actor,art,dt);
         if (approach<=0 || motion.BlockedTime>2.7f)
         {
-            approach=0; cooldown=55; ReleaseSpot();
+            approach=0; cooldown=55; ReleaseSpot();FinishAction(ChaoActionOutcome.ExecutionFailed,"Island approach blocked or timed out");
             return false;
         }
         bool water=motion.IsSwimmingAt(actor.Position);
@@ -161,6 +169,8 @@ internal sealed class IslandNap
     }
     private bool Cross(CharacterBody3D actor,Node3D art,float dt)
     {
+        individual?.Progress(action,returning!=ReturnMode.None ? ChaoActionPhase.Recovering : ChaoActionPhase.Approaching,
+            returning!=ReturnMode.None ? "Returning over stones" : "Crossing to island",ActivityInterruptibility.Atomic);
         var steps=GardenLandscape.IslandSteps;
         bool reverse=returning==ReturnMode.Stones;
         Vector3 target=reverse ? (stone<steps.Length ? steps[stone] : GardenLandscape.IslandBank) :
@@ -187,6 +197,7 @@ internal sealed class IslandNap
 
     internal void BeginReturn(bool viaStones)
     {
+        individual?.Progress(action,ChaoActionPhase.Recovering,"Returning to shore",ActivityInterruptibility.Atomic);
         returning=viaStones ? ReturnMode.Stones : ReturnMode.WaterEntry;
         stone=-1;
         hopTime=0;
@@ -235,9 +246,10 @@ internal sealed class IslandNap
         returning=ReturnMode.None;
         stone=-1;
         cooldown=62;
+        FinishAction(ChaoActionOutcome.Success,"Island nap and return completed");
     }
 
-    private bool ReserveSpot(CharacterBody3D actor)
+    private bool ReserveSpot(CharacterBody3D actor,Node3D art)
     {
         if (slot>=0) return true;
         float nearest=float.MaxValue;
@@ -253,9 +265,19 @@ internal sealed class IslandNap
             nearest=distance; slot=i;
         }
         if (slot<0) return false;
-        spotReservation=Spaces.Acquire(new(NapKey(slot),Valid:()=>GodotObject.IsInstanceValid(actor) && actor.IsInsideTree() &&
-            !actor.IsQueuedForDeletion()),Spaces.Begin(GardenActivityClaims.ActorId(actor),nameof(IslandNap)));
-        if(spotReservation==null){slot=-1;return false;}
+        individual=ChaoIndividualAction.Get(actor);
+        if(individual?.Lifecycle.SessionId==Spaces.SessionId)
+        {
+            action=individual.Plan(nameof(IslandNap),"Island nap","Island slot "+slot,ChaoActivity.Leisure,
+                ActivityInterruptibility.Atomic,"Selected an open spot on the island",(outcome,reason)=>Cancel(art,outcome,reason));
+            if(action==null){slot=-1;return false;}
+        }
+        var request=new ResourceRequest(NapKey(slot),Valid:()=>GodotObject.IsInstanceValid(actor) && actor.IsInsideTree() &&
+            !actor.IsQueuedForDeletion());
+        spotReservation=action==null ? Spaces.Acquire(request,Spaces.Begin(GardenActivityClaims.ActorId(actor),nameof(IslandNap))) :
+            Spaces.AcquireForAction(request,individual!.Lifecycle,action);
+        if(spotReservation==null){slot=-1;FinishAction(ChaoActionOutcome.StartFailed,"Island spot was taken");return false;}
+        if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
         return true;
     }
     private void ReleaseSpot()

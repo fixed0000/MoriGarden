@@ -35,8 +35,10 @@ internal static class ChaoPerchChoice
         var reservation=game.Reservations.Find(Request(game.Reservations,key,actor).Key);
         return reservation!=null && reservation.Owner.ChaoId!=GardenActivityClaims.ActorId((CharacterBody3D)actor);
     }
-    internal static ResourceReservation? Claim(string key,CharacterBody3D actor,ChaoReservations registry)=>
-        registry.Acquire(Request(registry,key,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(ChaoPillarVisit)));
+    internal static ResourceReservation? Claim(string key,CharacterBody3D actor,ChaoReservations registry,
+        ChaoActionLifecycle? lifecycle=null,ChaoAction? action=null)=>action==null ?
+        registry.Acquire(Request(registry,key,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(ChaoPillarVisit))) :
+        registry.AcquireForAction(Request(registry,key,actor),lifecycle!,action);
     internal static ChaoReservations Registry(Node actor)=>Game(actor)?.Reservations ?? new();
 
     // Chance, when the Chao picks what to do next in its free time, that it heads for a perch.
@@ -151,6 +153,10 @@ internal sealed class ChaoPillarVisit
     private Stage stage;
     private ChaoReservations? registry;
     private ResourceReservation? reservation;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    private void FinishAction(ChaoActionOutcome outcome,string reason)
+    {individual?.End(action,outcome,reason);action=null;}
     private void Release(){if(reservation!=null)registry?.Release(reservation);reservation=null;}
     private int pillar=-1;
     private Vector3 top, face, heading, stepFrom;
@@ -170,7 +176,6 @@ internal sealed class ChaoPillarVisit
     // A rock route chosen and waiting for the owner to start it through ChaoMotion.CliffTarget.
     internal bool RouteRequested { get; private set; }
     internal void RouteStarted() { RouteRequested=false; routeActive=true; }
-    private Node? owner;
     private Func<float> random=GD.Randf;
     private readonly Dictionary<string,float> unreachable=new();
     public bool Active => stage!=Stage.Idle;
@@ -184,26 +189,36 @@ internal sealed class ChaoPillarVisit
 
     public void Cancel()
     {
-        if (stage!=Stage.Idle || RouteRequested || routeActive) End("cancelled",8);
+        if (stage!=Stage.Idle || RouteRequested || routeActive) End("cancelled",8,ChaoActionOutcome.Cancelled);
     }
 
-    private void End(string why,float pause)
+    private void End(string why,float pause,ChaoActionOutcome outcome=ChaoActionOutcome.ExecutionFailed)
     {
         stage=Stage.Idle; RouteRequested=routeActive=false; LastEnd=why; wander.ClearRoute(why); rest=Mathf.Max(rest,pause);
         Release();
+        FinishAction(outcome,why);
     }
 
     // Every frame from the owner: perch rest, and the end of a rock route it started.
     internal void Tick(Node actor,ChaoMotion motion,float dt)
     {
-        clock+=dt; rest=Mathf.Max(0,rest-dt); decideIn=Mathf.Max(0,decideIn-dt); owner=actor;
-        if (RouteRequested && clock>requestUntil) { RouteRequested=false; LastEnd="rock route request expired"; rest=Mathf.Max(rest,15); Release(); }
+        clock+=dt; rest=Mathf.Max(0,rest-dt); decideIn=Mathf.Max(0,decideIn-dt);
+        if (RouteRequested && clock>requestUntil)
+        {RouteRequested=false; LastEnd="rock route request expired"; rest=Mathf.Max(rest,15); Release();FinishAction(ChaoActionOutcome.ExecutionFailed,LastEnd);}
+        if(routeActive && motion.OnCliffRoute)
+            individual?.Progress(action,motion.CliffApproach ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,
+                motion.Flying ? "Flying from summit" : motion.CliffApproach ? "Approaching rocks" : $"Rock route leg {motion.CliffLeg}");
         if (routeActive && !motion.OnCliffRoute)
         {
             routeActive=false; rest=Mathf.Max(rest,45+GD.Randf()*45);
             LastEnd=motion.RouteFailure.Length>0 ? "rock route: "+motion.RouteFailure : "rock route done";
             if (motion.RouteFailure.Length>0) unreachable["rocks"]=clock+150;
-            if (stage==Stage.Idle) Release();
+            if (stage==Stage.Idle)
+            {
+                Release();
+                FinishAction(motion.CliffRouteCompleted ? ChaoActionOutcome.Success : ChaoActionOutcome.ExecutionFailed,
+                    motion.CliffRouteCompleted ? "Cliff itinerary ended at its destination" : "Cliff route ended before its destination");
+            }
         }
     }
 
@@ -241,20 +256,32 @@ internal sealed class ChaoPillarVisit
     {
         if(reservation!=null)return false;
         registry=ChaoPerchChoice.Registry(actor);
-        reservation=ChaoPerchChoice.Claim(ChaoPerchChoice.Key(plan.Kind,plan.Pillar),actor,registry);
-        if(reservation==null)return false;
-        owner=actor; this.random=random;
+        individual=ChaoIndividualAction.Get(actor);
+        if(individual?.Lifecycle.SessionId==registry.SessionId)
+        {
+            action=individual.Plan(nameof(ChaoPillarVisit),"Perch visit",plan.Reason,ChaoActivity.Leisure,
+                ActivityInterruptibility.Atomic,"Selected a reachable perch",
+                (outcome,reason)=>{motion.StopCliffRoute();End(reason,8,outcome);},
+                pet.GardenDecisionAt(GardenDecisionStage.Perch)?.Decision,replaceWander:true);
+            if(action==null)return false;
+        }
+        reservation=ChaoPerchChoice.Claim(ChaoPerchChoice.Key(plan.Kind,plan.Pillar),actor,registry,individual?.Lifecycle,action);
+        if(reservation==null){FinishAction(ChaoActionOutcome.StartFailed,"Perch reservation rejected");return false;}
+        this.random=random;
         fly=ChaoPerchChoice.WantsToFly(pet,random); Flew=ClimbedDown=false; LastEnd="";
         if (plan.Kind!=PerchKind.Pillar)
         {
             motion.ChooseNextTrip(plan.Kind==PerchKind.Balcony); motion.PlanSummitFlight(fly);
-            RouteRequested=true; requestUntil=clock+10; LastEnd=""; return true;
+            RouteRequested=true; requestUntil=clock+10; LastEnd="";
+            if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
+            return true;
         }
         pillar=plan.Pillar; top=GardenLandscape.SouthPillars[pillar];
         face=ApproachSide(actor,top,pet);
-        if(face.IsZeroApprox()){unreachable[ChaoPerchChoice.Key(plan.Kind,plan.Pillar)]=clock+60;End("no safe approach",15);return true;}
+        if(face.IsZeroApprox()){unreachable[ChaoPerchChoice.Key(plan.Kind,plan.Pillar)]=clock+60;End("no safe approach",15,ChaoActionOutcome.StartFailed);return true;}
         stage=Stage.Approach; elapsed=0; turningBack=false; hasHop=false; hopFails=0;
         PlanApproach(actor.Position,new Vector3(top.X,0,top.Z)+face*(ChaoPerchChoice.PillarRadius+.42f));
+        if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
         return true;
     }
 
@@ -397,9 +424,11 @@ internal sealed class ChaoPillarVisit
     public bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,float dt)
     {
         if (stage==Stage.Idle) return false;
-        owner=actor; elapsed+=dt;
+        elapsed+=dt;
+        individual?.Progress(action,stage==Stage.Approach ? ChaoActionPhase.Approaching :
+            stage is Stage.Flight or Stage.Descend ? ChaoActionPhase.Recovering : ChaoActionPhase.Executing,stage.ToString());
         if(stage==Stage.Approach && (pet.Energy<20 || pet.Fullness<15))
-        {wander.ClearRoute();End("needs take priority",20);return false;}
+        {wander.ClearRoute();End("needs take priority",20,ChaoActionOutcome.Interrupted);return false;}
         var axis=new Vector3(top.X,0,top.Z);
         switch (stage)
         {
@@ -541,7 +570,7 @@ internal sealed class ChaoPillarVisit
                 if (!motion.Airborne && elapsed>.2f)
                 {
                     ImportedChao.Express(art,ChaoExpression.Happy,1.5f,FlightJoy(pet));
-                    End("landed after flying",45+GD.Randf()*45);
+                    End("landed after flying",45+GD.Randf()*45,ChaoActionOutcome.Success);
                 }
                 else if (elapsed>30) End("long flight",45);
                 return true;
@@ -554,7 +583,7 @@ internal sealed class ChaoPillarVisit
                     if(motion.WallFailure.Length>0){End(motion.WallFailure,25);return true;}
                     ImportedChao.StandForAction(art);
                     ClimbedDown=true;
-                    End("climbed back down",45+GD.Randf()*45);
+                    End("climbed back down",45+GD.Randf()*45,ChaoActionOutcome.Success);
                 }
                 return true;
             default:

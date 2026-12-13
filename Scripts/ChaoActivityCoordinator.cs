@@ -162,7 +162,7 @@ public sealed class ChaoActivityCoordinator
         if(Lifecycle?.Current!=null || !ReferenceEquals(Lifecycle?.Last,action) ||
             ReferenceEquals(lastAppliedAction,action) || action.Outcome==null)return false;
         lastAppliedAction=action;
-        var expected=action.Type=="Wander" ? ChaoActivity.Wander : ChaoActivity.Leisure;
+        var expected=action.Category ?? (action.Type=="Wander" ? ChaoActivity.Wander : ChaoActivity.Leisure);
         if(SelectedActivity!=expected)return false;
         switch(action.Outcome)
         {

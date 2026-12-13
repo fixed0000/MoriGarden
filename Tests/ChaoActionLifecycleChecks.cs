@@ -49,5 +49,18 @@ internal static class ChaoActionLifecycleChecks
         check(peer.TryPlan("garden","Wander","route","executor",null,ActivityInterruptibility.LongOptional,7,"Selected")!=null &&
             slot.End(fourth,ChaoActionOutcome.StartFailed,"Reservation refused") && peer.Current!=null &&
             fourth.Phase==ChaoActionPhase.Failed,"Partial start failure does not affect a different Chao");
+        coordinator.ApplyActionResult(fourth);
+        var sleep=slot.TryPlan("garden","Sleep","Bed slot","ChaoRest",null,ActivityInterruptibility.Atomic,10,"Tired")!;
+        sleep.Category=ChaoActivity.Sleep;
+        coordinator.AdoptManaged(sleep,ChaoActivity.Sleep);
+        slot.Confirm(sleep,ChaoActionPhase.Approaching);
+        slot.Transition(sleep,ChaoActionPhase.Executing);
+        coordinator.Complete();
+        check(coordinator.SelectedActivity==ChaoActivity.Sleep && slot.Owns(sleep),
+            "Reaching the bed cannot complete the managed sleep category");
+        slot.Transition(sleep,ChaoActionPhase.Recovering);
+        check(slot.End(sleep,ChaoActionOutcome.Success,"Woke naturally") && coordinator.ApplyActionResult(sleep) &&
+            !coordinator.ApplyActionResult(sleep) && coordinator.History.Count(c=>c.Activity==ChaoActivity.Sleep)==1,
+            "Only the waking result completes Sleep, exactly once");
     }
 }

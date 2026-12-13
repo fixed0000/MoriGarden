@@ -11,12 +11,17 @@ public partial class ToyCar : CharacterBody3D
     private ChaoReservations? playRegistry;
     private ChaoReservations? standaloneReservations;
     private ResourceReservation? playReservation,offeredReservation;
+    private ChaoIndividualAction? offeredBinding,playBinding;
+    private ChaoAction? offeredAction,playAction;
+    private ChaoActionOutcome playResult=ChaoActionOutcome.Cancelled;
+    private string playReason="Play interrupted";
     internal ResourceReservation? PlayReservation=>playReservation;
-    internal bool BeginReservedPlay(CharacterBody3D actor,PetState state,ResourceReservation? reservation)
+    internal bool BeginReservedPlay(CharacterBody3D actor,PetState state,ResourceReservation? reservation,
+        ChaoIndividualAction? binding=null,ChaoAction? action=null)
     {
-        offeredReservation=reservation;
+        offeredReservation=reservation;offeredBinding=binding;offeredAction=action;
         try{return BeginPlay(actor,state);}
-        finally{offeredReservation=null;}
+        finally{offeredReservation=null;offeredBinding=null;offeredAction=null;}
     }
     private GardenGame? ReservationGame=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
     private ChaoReservations Registry=>ReservationGame?.Reservations ?? (standaloneReservations??=new());
@@ -41,12 +46,39 @@ public partial class ToyCar : CharacterBody3D
         var owner=registry.Begin(GardenActivityClaims.ActorId(actor),GetType().Name);
         var key=PlayKey(registry);
         var previous=offeredReservation ?? playReservation;
-        var lease=previous!=null
+        var action=offeredAction;
+        var binding=IsBeachBall ? null : offeredBinding;
+        bool direct=binding!=null && action==null;
+        if(direct)
+        {
+            action=binding!.Plan(GetType().Name,"Individual toy",Name.ToString(),ChaoActivity.Play,ActivityInterruptibility.Atomic,
+                "Player offered this toy",(outcome,reason)=>CancelManagedPlay(actor,outcome,reason),replaceWander:true);
+            if(action==null)return false;
+        }
+        var lease=binding!=null && action!=null
+            ? previous==null ? registry.AcquireForAction(PlayRequest(registry,actor),binding.Lifecycle,action)
+                : registry.TransferForAction(previous,binding.Lifecycle,action,GetType().Name)
+            : previous!=null
             ? previous.Request.Key==key && previous.Owner.ChaoId==owner.ChaoId ? registry.Transfer(previous,owner) : null
             : registry.Acquire(PlayRequest(registry,actor),owner);
-        if(lease==null)return false;
+        if(lease==null)
+        {if(direct)binding!.End(action,ChaoActionOutcome.StartFailed,"Could not reserve the offered toy");return false;}
         playRegistry=registry;playReservation=lease;
+        playBinding=binding;playAction=action;playResult=ChaoActionOutcome.Cancelled;playReason="Play interrupted";
+        if(direct)binding!.Confirm(action!,ChaoActionPhase.Executing);
         return true;
+    }
+    internal void CancelManagedPlay(CharacterBody3D actor,ChaoActionOutcome outcome,string reason)
+    {
+        if(!PlayedBy(actor))return;
+        SetPlayResult(outcome,reason);CancelPlay(actor);
+    }
+    private protected void SetPlayResult(ChaoActionOutcome result,string reason)
+    {playResult=result;playReason=reason;}
+    private void EndManagedPlay()
+    {
+        playBinding?.End(playAction,playResult,playReason);
+        playBinding=null;playAction=null;
     }
     internal ResourceReservation? TransferPlayback(ResourceReservation prior,string executor,System.Guid? shared=null)
     {
@@ -62,7 +94,7 @@ public partial class ToyCar : CharacterBody3D
         if(playReservation!=null)playRegistry?.Release(playReservation);
         playReservation=null;
     }
-    public override void _ExitTree()=>ReleasePlaybackReservation();
+    public override void _ExitTree(){ReleasePlaybackReservation();EndManagedPlay();}
     private protected PetState? playChao;
     private protected Node3D? playArt;
     private protected float playing, cooldown;
@@ -148,6 +180,7 @@ public partial class ToyCar : CharacterBody3D
     internal bool CanJoin => IsInstrument && Performing && playing<50;
     internal void StartWith(ToyCar leader,string? visitorId=null,string? leaderId=null)
     {
+        leader.HandOffToEnsemble();
         socialActorId=visitorId;leader.socialActorId=leaderId ?? leader.socialActorId;
         phraseOffset=leader.playing%1.20f; lastShake=-1;
         ensemble=leader.ensemble ?? new System.Collections.Generic.HashSet<ToyCar> { leader };
@@ -155,6 +188,12 @@ public partial class ToyCar : CharacterBody3D
         string contact=System.Guid.NewGuid().ToString("N");
         playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
         leader.playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
+    }
+    private void HandOffToEnsemble()
+    {
+        if(playAction==null || playReservation is not {} lease)return;
+        if(TransferPlayback(lease,nameof(ChaoMusicGroup),System.Guid.NewGuid())==null)return;
+        SetPlayResult(ChaoActionOutcome.Cancelled,"Transferred to musical ensemble");EndManagedPlay();
     }
     private void FinishEnsemble(bool successful=false)
     {
@@ -296,6 +335,7 @@ public partial class ToyCar : CharacterBody3D
         if (player==null) return;
         if (!IsInstanceValid(player) || player.Position.DistanceTo(playOrigin)>1)
         {
+            SetPlayResult(ChaoActionOutcome.ExecutionFailed,"Player or toy moved out of reach");
             EndPlay();
             return;
         }
@@ -305,6 +345,7 @@ public partial class ToyCar : CharacterBody3D
         if (playing<PlayDuration) return;
         if (before<PlayDuration)
         {
+            SetPlayResult(ChaoActionOutcome.Success,"Finished prescribed play time");
             bool shared=ensemble!=null;
             playChao?.ObserveEvent(ChaoStateEvent.PlayFinished,ItemName);
             CompleteLearnedPlay();
@@ -353,6 +394,7 @@ public partial class ToyCar : CharacterBody3D
         held=false;
         cooldown=18;
         ReleasePlaybackReservation();
+        EndManagedPlay();
     }
 
     public bool TakeFromPlay(System.Action? stopSharedSession=null)

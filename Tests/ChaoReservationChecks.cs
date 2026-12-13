@@ -65,5 +65,21 @@ internal static class ChaoReservationChecks
         check(lifecycle.End(action,ChaoActionOutcome.Cancelled,"test") && !registry.Owns(controlled) &&
             lifecycle.Current==action && lifecycle.RetryCleanup(action) && cleanup==2,
             "Reservation cleanup runs even if another operation fails and is not repeated after confirmation");
+        var play=lifecycle.TryPlan("garden","Individual toy","rattle","Approach",null,ActivityInterruptibility.Atomic,1,"fixture")!;
+        lifecycle.Confirm(play,ChaoActionPhase.Approaching);
+        var approach=registry.AcquireForAction(new(registry.Key("garden","Toy","rattle")),lifecycle,play)!;
+        var execution=registry.TransferForAction(approach,lifecycle,play,"ToyCar")!;
+        check(execution.Owner.ActionId==play.Id && registry.Release(approach)==ReservationRelease.Stale && registry.Owns(execution),
+            "Approach hands its property to playback without replacing the action");
+        var performance=registry.Begin("Mori","Ensemble",Guid.NewGuid());
+        var ensemble=registry.Transfer(execution,performance)!;
+        check(lifecycle.End(play,ChaoActionOutcome.Cancelled,"Handed to ensemble") && registry.Owns(ensemble) &&
+            registry.Release(ensemble)==ReservationRelease.Released,"Old action cleanup cannot release ensemble playback");
+        var next=lifecycle.TryPlan("garden","Individual toy","rattle","Approach",null,ActivityInterruptibility.Atomic,2,"fixture")!;
+        lifecycle.Confirm(next,ChaoActionPhase.Executing);
+        var newApproach=registry.AcquireForAction(approach.Request,lifecycle,next)!;
+        var currentPlay=registry.TransferForAction(newApproach,lifecycle,next,"ToyCar")!;
+        check(lifecycle.End(next,ChaoActionOutcome.Success,"Completed play") && !registry.Owns(currentPlay) &&
+            !lifecycle.End(play,ChaoActionOutcome.Success,"Late callback"),"Completion releases the current transfer exactly once");
     }
 }

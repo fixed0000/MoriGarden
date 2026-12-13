@@ -236,6 +236,8 @@ public partial class BuildingBlocks : ToyCar
         // Only a standing tower counts as an enjoyable success; a fall is never a negative credit.
         if(successes>0)CompleteLearnedPlay();
         CompleteSoloHabit();
+        SetPlayResult(successes>0 ? ChaoActionOutcome.Success : ChaoActionOutcome.PeriodElapsed,
+            successes>0 ? "Finished a standing tower" : "Finished playing without a standing tower");
         step=Step.Done;EndPlay();
     }
     private void CancelSession()

@@ -81,6 +81,8 @@ public partial class GardenGame
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),GardenToys,activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;
+    internal ChaoIndividualAction? IndividualActionFor(CharacterBody3D actor)=>
+        GardenActivitiesEnabled && (actor==friend || actor is GardenEgg) ? AdapterFor(actor).Individual : null;
     private System.Collections.Generic.IReadOnlyList<ChaoIntroductions.Candidate> BallInviteCandidates()=>
         SocialCandidates(true,false).Where(c=>
         {

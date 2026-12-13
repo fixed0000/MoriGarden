@@ -117,9 +117,11 @@ public partial class GardenGame
             {
                 leapAfterRising=false;
                 moriRising.Cancel();
+                moriRest.Cancel(ChaoActionOutcome.Interrupted,"Rising interrupted by loss of support");
                 return;
             }
             moriRising.Step(friendArt,dt);
+            if(!moriRising.Active)moriRest.FinishWake();
             if (!moriRising.Active && leapAfterRising) { leapAfterRising=false; chaoMotion.LeapFromBed(friend,pet); }
             return;
         }
@@ -157,7 +159,7 @@ public partial class GardenGame
             napRemaining-=dt;
             if (napRemaining<=0 && pet.Energy>=100)
             {
-                sleeping=false; moriRising.Begin(friendArt); leapAfterRising=!moriRest.GroundRest; moriRest.Cancel(); wanderTime=0;
+                sleeping=false; moriRising.Begin(friendArt); leapAfterRising=!moriRest.GroundRest; moriRest.Wake(); wanderTime=0;
             }
             return;
         }
@@ -245,7 +247,7 @@ public partial class GardenGame
             leavingWater = !moriSwim.Active || moriSwim.Leaving;
             if (moriSwim.Active ? moriSwim.Finished(friend.Position,inWater) : !inWater && FlatDistance(friend.Position,GardenArt.SwimExit)<.6f)
             {
-                moriSwim.End("returned to the shore");
+                moriSwim.ArrivedOnShore();
                 swimmingTrip = false;
                 wanderTarget = friend.Position;
                 wanderTime = 4;
@@ -258,7 +260,7 @@ public partial class GardenGame
             {
                 activity++;
                 // Some Chao like to swim: skill, character, mood, needs and habit decide how often.
-                if (zone==GardenZone.Garden && coordinatedLeisure && moriSwim.TryStart(pet,GD.Randf))
+                if (zone==GardenZone.Garden && coordinatedLeisure && moriSwim.TryStart(pet,GD.Randf,binding:MainActivity.Individual))
                 {
                     swimmingTrip=true;
                     leavingWater=false;

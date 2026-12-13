@@ -12,6 +12,9 @@ internal sealed class ChaoSwimOuting
     private readonly List<Vector3> waypoints=new(6);
     private int index;
     private bool trained;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    private bool earlyExit,interruptionRequested;
     internal bool Active { get; private set; }
     internal bool Leaving { get; private set; }
     internal float Elapsed { get; private set; }
@@ -55,13 +58,26 @@ internal sealed class ChaoSwimOuting
     private static float Probability(ChaoOption option,ChaoDecisionFactors factors) =>
         ChaoDecisionEngine.Probability(option,factors.Baseline+factors.Need+factors.Personality+factors.Habit,0,.45f);
 
-    internal bool TryStart(PetState state,Func<float> random,bool force=false)
+    internal bool TryStart(PetState state,Func<float> random,bool force=false,ChaoIndividualAction? binding=null)
     {
         if(Active || !ChaoTraversalProfile.CanSwim(state))return false;
         var option=Option(state);
         var factors=Factors(state,option);
         float chance=Probability(option,factors);
         if(!force && !ChaoDecisionEngine.PassesProbability(random(),chance))return false;
+        var decision=!force ? ChaoDecisionEngine.ProbabilityDecision(
+            "Swim outing",option,factors,chance,true,"Voluntary roll passed") : null;
+        if(!force && binding!=null)
+        {
+            individual=binding;
+            action=binding.Plan(nameof(ChaoSwimOuting),"Swim outing","Main pond",ChaoActivity.Leisure,
+                ActivityInterruptibility.Atomic,"Voluntary swim",(outcome,reason)=>
+                {
+                    if(outcome==ChaoActionOutcome.Interrupted)interruptionRequested=true;
+                    else End(reason);
+                },decision!.Decision);
+            if(action==null)return false;
+        }
         float skill=Skill(state);
         Duration=Mathf.Lerp(7,26,skill)*(.8f+.4f*random());
         waypoints.Clear();
@@ -76,11 +92,11 @@ internal sealed class ChaoSwimOuting
             if (waypoints.Count>0 && waypoints[^1].DistanceTo(point)<2.2f) continue;
             waypoints.Add(point);
         }
-        if (waypoints.Count==0) return false;
-        Active=true;Leaving=false;Elapsed=0;index=0;trained=false;LastEnd="";
-        if(!force)
-            state.RecordGardenDecision(GardenDecisionStage.Swim,ChaoDecisionEngine.ProbabilityDecision(
-                "Swim outing",option,factors,chance,true,"Voluntary roll passed"));
+        if (waypoints.Count==0)
+        {individual?.End(action,ChaoActionOutcome.StartFailed,"No safe swim waypoints");action=null;return false;}
+        Active=true;Leaving=false;Elapsed=0;index=0;trained=earlyExit=interruptionRequested=false;LastEnd="";
+        if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
+        if(decision!=null)state.RecordGardenDecision(GardenDecisionStage.Swim,decision);
         return true;
     }
 
@@ -98,8 +114,12 @@ internal sealed class ChaoSwimOuting
     // existing safe outlet (ChaoMotion then follows its shore-exit path).
     internal Vector3 Target(Vector3 at,bool inWater,PetState state,float dt)
     {
-        if (inWater) Elapsed+=dt;
-        if (!Leaving && (Elapsed>=Duration || !ChaoTraversalProfile.CanSwim(state) || state.Energy<25 || state.Fullness<15)) Leave(state);
+        if (inWater)
+        {
+            Elapsed+=dt;
+            if(!Leaving)individual?.Progress(action,ChaoActionPhase.Executing,"Swimming");
+        }
+        if (!Leaving && (interruptionRequested || Elapsed>=Duration || !ChaoTraversalProfile.CanSwim(state) || state.Energy<25 || state.Fullness<15)) Leave(state);
         if (Leaving || waypoints.Count==0) { Leave(state); return GardenArt.SwimExit; }
         var goal=waypoints[index];
         if (new Vector2(at.X-goal.X,at.Z-goal.Z).Length()<.6f) index=(index+1)%waypoints.Count;
@@ -110,11 +130,19 @@ internal sealed class ChaoSwimOuting
     {
         if (!Active || Leaving) return;
         Leaving=true;
+        earlyExit=Elapsed<Duration;
+        individual?.Progress(action,ChaoActionPhase.Recovering,"Returning to shore",ActivityInterruptibility.Atomic);
         if (!trained && Elapsed>1 && ChaoTraversalProfile.CanSwim(state)) { trained=true; state.TrainProgress("Swim",4); }
     }
 
     internal bool Finished(Vector3 at,bool inWater) =>
         Active && Leaving && !inWater && new Vector2(at.X-GardenArt.SwimExit.X,at.Z-GardenArt.SwimExit.Z).Length()<.6f;
 
-    internal void End(string reason) { if (!Active) return; Active=Leaving=false; LastEnd=reason; }
+    internal void ArrivedOnShore()=>End("returned to the shore",earlyExit ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Success);
+    internal void End(string reason,ChaoActionOutcome result=ChaoActionOutcome.Cancelled)
+    {
+        if(!Active)return;
+        Active=Leaving=false;LastEnd=reason;
+        individual?.End(action,result,reason);action=null;
+    }
 }

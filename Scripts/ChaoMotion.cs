@@ -283,6 +283,7 @@ internal sealed class ChaoMotion
     // Climb route watchdog: the last reason a climb was abandoned (diagnostics only).
     internal const float RouteGiveUp=8;
     internal string RouteFailure { get; private set; }="";
+    internal bool CliffRouteCompleted { get; private set; }
     private float routeStall;
     private Vector3 routeAnchor;
     // Pressed against the edge right next to the target (e.g. the ramp end meeting the balcony):
@@ -382,11 +383,11 @@ internal sealed class ChaoMotion
             balconyExitLeg=-1;
             cliffLeg=0; balconyTrip=nextBalcony; nextBalcony=!nextBalcony;
             cliffTime=balconyTrip ? 80 : 34; approachTime=0; summitLaunched=false; summitPause=0;
-            routeStall=0; routeAnchor=at; RouteFailure="";
+            routeStall=0; routeAnchor=at; RouteFailure="";CliffRouteCompleted=false;
         }
         if (cliffLeg<0) return null;
         // After the leap from the summit the trip is over once the Chao is down (on land or in water).
-        if (summitLaunched && !airborne && at.Y<summitLaunchY-.4f) { summitLaunched=false; StopCliffRoute(); return null; }
+        if (summitLaunched && !airborne && at.Y<summitLaunchY-.4f) { summitLaunched=false; StopCliffRoute();CliffRouteCompleted=true; return null; }
         // The trip's time runs on the rocks themselves (not while climbing a face); the walk to
         // the shore has its own, longer limit, so slow walkers do not run out on the first rock.
         if (cliffLeg==0) { approachTime+=dt; if (approachTime>120) { RouteFailure="too far from the rocks"; StopCliffRoute(); return null; } }
@@ -408,7 +409,7 @@ internal sealed class ChaoMotion
         bool high=cliffLeg is 0 or 5 || at.Y>=target.Y-.16f;
         if (!airborne && high && (delta.Length()<.46f || NearlyThere(delta.Length()))) { cliffLeg++; routeStall=0; }
         // Out of time ends the trip, but never in mid-air: the summit flight lands first.
-        if (cliffTime<=0 && !airborne || cliffLeg>5) { cliffLeg=-1; return null; }
+        if (cliffTime<=0 && !airborne || cliffLeg>5) { CliffRouteCompleted=cliffLeg>5;cliffLeg=-1; return null; }
         return target;
     }
 
@@ -441,6 +442,7 @@ internal sealed class ChaoMotion
         if (cliffTime>0 && cliffLeg<=rail+1 && (cliffLeg<=rail || offset.Length()>.39f)) return target;
         // Keep the takeoff target until the Chao leaves the railing.
         if (balconyJump) return GardenArt.BalconyRail+Vector3.Back*3.8f;
+        CliffRouteCompleted=cliffTime>0 && cliffLeg>=rail+1;
         cliffLeg=-1; rampApproach=false;
         return null;
     }

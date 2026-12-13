@@ -17,6 +17,9 @@ internal sealed class ChaoAction
     internal string Target { get; set; }
     internal string Owner { get; }
     internal ChaoDecision? Decision { get; }
+    internal ChaoActivity? Category { get; set; }
+    internal string ExecutionPhase { get; set; }="";
+    internal Action<ChaoActionOutcome,string>? CancelExecutor { get; set; }
     internal double StartedAt { get; }
     internal bool Confirmed { get; set; }
     internal string StartReason { get; }
@@ -35,7 +38,7 @@ internal sealed class ChaoAction
         ChaoId=chaoId;SessionId=sessionId;SharedSessionId=sharedSessionId;Area=area;Type=type;Target=target;
         Owner=owner;Decision=decision;Interruptibility=interruptibility;StartedAt=now;StartReason=reason;
     }
-    internal object Snapshot()=>new{Id,ChaoId,SessionId,SharedSessionId,Area,Type,Target,Owner,Decision,
+    internal object Snapshot()=>new{Id,ChaoId,SessionId,SharedSessionId,Area,Type,Target,Owner,Decision,Category,ExecutionPhase,
         Phase=Phase.ToString(),Interruptibility=Interruptibility.ToString(),StartedAt,Confirmed,StartReason,
         PendingInterruption,Outcome=Outcome?.ToString(),EndReason,Cleanup,Navigation,NavigationReplans};
 }
@@ -45,9 +48,12 @@ internal sealed class ChaoActionLifecycle
 {
     private readonly string chaoId;
     private readonly Guid sessionId;
+    internal Guid SessionId=>sessionId;
     private bool cleaning;
     internal ChaoAction? Current { get; private set; }
     internal ChaoAction? Last { get; private set; }
+    internal int ConfirmedStarts { get; private set; }
+    internal Dictionary<ChaoActionOutcome,int> Results { get; }=new();
     internal ChaoActionLifecycle(string chaoId,Guid sessionId){this.chaoId=chaoId;this.sessionId=sessionId;}
     internal bool Owns(ChaoAction? action)=>action!=null && ReferenceEquals(Current,action) && action.Outcome==null;
     internal ChaoAction? TryPlan(string area,string type,string target,string owner,ChaoDecision? decision,
@@ -70,7 +76,7 @@ internal sealed class ChaoActionLifecycle
     {
         if(action.Confirmed || firstExecutionPhase is not (ChaoActionPhase.Approaching or ChaoActionPhase.Executing) ||
            !Transition(action,firstExecutionPhase))return false;
-        action.Confirmed=true;return true;
+        action.Confirmed=true;ConfirmedStarts++;return true;
     }
     internal bool AddCleanup(ChaoAction action,Action cleanup)
     {
@@ -100,6 +106,8 @@ internal sealed class ChaoActionLifecycle
             _=>ChaoActionPhase.Cancelled
         };
         Last=action;
+        Results[outcome]=Results.GetValueOrDefault(outcome)+1;
+        action.CancelExecutor=null;
         RetryCleanup(action);
         return true;
     }

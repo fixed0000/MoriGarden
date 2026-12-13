@@ -13,9 +13,13 @@ public partial class WateringCan : Node3D
     private CharacterBody3D? owner;
     private ChaoReservations? registry;
     private ResourceReservation? reservation;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    private bool poured;
     private void ReleaseReservation()
     {if(reservation!=null)registry?.Release(reservation);reservation=null;}
-    public override void _ExitTree()=>ReleaseReservation();
+    public override void _ExitTree()
+    {ReleaseReservation();individual?.End(action,ChaoActionOutcome.Cancelled,"Watering can left the location");action=null;}
     private Node3D? ownerArt;
     private Stage stage;
     private readonly ChaoWander detour=new();
@@ -75,7 +79,8 @@ public partial class WateringCan : Node3D
         if (owner==null) { delay=Mathf.Max(0,delay-dt); return; }
         lease-=dt;
         tripTime-=dt;
-        if (lease<=0 || tripTime<=0 || !IsInstanceValid(owner) || reservation==null || registry?.Owns(reservation)!=true) Finish();
+        if (lease<=0 || tripTime<=0 || !IsInstanceValid(owner) || reservation==null || registry?.Owns(reservation)!=true)
+            Finish(ChaoActionOutcome.ExecutionFailed,"Watering interrupted by timeout or unavailable resource");
     }
 
     internal bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,float dt,bool available)
@@ -90,11 +95,20 @@ public partial class WateringCan : Node3D
             if (trees.Length==0) return false;
             var game=GetTree().CurrentScene as GardenGame;
             registry=game?.Reservations ?? (registry??=new());
-            reservation=registry.Acquire(new(registry.Key(game?.ReservationArea ?? "fixture","Watering can",GetInstanceId().ToString()),
+            individual=ChaoIndividualAction.Get(actor);
+            if(individual?.Lifecycle.SessionId==registry.SessionId)
+            {
+                action=individual.Plan(nameof(WateringCan),"Watering","Watering can",ChaoActivity.Leisure,
+                    ActivityInterruptibility.Atomic,"Watering executor accepted a qualified actor",Finish);
+                if(action==null)return false;
+            }
+            var request=new ResourceRequest(registry.Key(game?.ReservationArea ?? "fixture","Watering can",GetInstanceId().ToString()),
                 Valid:()=>IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion() &&
-                    IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion()),
-                registry.Begin(GardenActivityClaims.ActorId(actor),nameof(WateringCan)));
-            if(reservation==null)return false;
+                    IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion());
+            reservation=action==null ? registry.Acquire(request,registry.Begin(GardenActivityClaims.ActorId(actor),nameof(WateringCan))) :
+                registry.AcquireForAction(request,individual!.Lifecycle,action);
+            if(reservation==null)
+            {individual?.End(action,ChaoActionOutcome.StartFailed,"Watering can reservation failed");action=null;return false;}
             tree=trees[GD.RandRange(0,trees.Length-1)].Position;
             var approach=PondBank-tree; approach.Y=0;
             approach=approach.Normalized();
@@ -106,9 +120,11 @@ public partial class WateringCan : Node3D
             ownerArt=art;
             stage=Stage.Approach;
             tripTime=155;
+            poured=false;
+            if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
         }
         if (owner!=actor) return false;
-        if (!Qualified(pet)) { Finish(); return false; }
+        if (!Qualified(pet)) { Finish(ChaoActionOutcome.Interrupted,"Chao no longer qualifies to water"); return false; }
         lease=.45f;
         elapsed+=dt;
         switch (stage)
@@ -172,7 +188,7 @@ public partial class WateringCan : Node3D
                 drops.Direction=GlobalBasis.Inverse()*Vector3.Down;
                 drops.Emitting=elapsed is >.45f and <2.7f;
                 if (elapsed>=2.7f) water.Hide();
-                if (elapsed>=3.2f) Next(Stage.Away);
+                if (elapsed>=3.2f) {poured=true;Next(Stage.Away);}
                 break;
             case Stage.Away:
                 if (CarryTo(actor,art,pet,motion,putAway,dt))
@@ -186,7 +202,8 @@ public partial class WateringCan : Node3D
                 Bend(art,Mathf.Sin(lower*Mathf.Pi)*.56f);
                 Position=lowerFrom.Lerp(Floor(actor.Position+actor.Basis.Z*.52f),lower);
                 Rotation=new(0,actor.Rotation.Y,0);
-                if (elapsed>=.62f) Finish();
+                if (elapsed>=.62f) Finish(poured ? ChaoActionOutcome.Success : ChaoActionOutcome.ExecutionFailed,
+                    poured ? "Watered tree and put away can" : "Can returned without watering");
                 break;
         }
         return true;
@@ -208,7 +225,7 @@ public partial class WateringCan : Node3D
 
     internal void CancelCurrent(){if(owner!=null)Finish();}
     private PetState? thinkingPet;
-    private void Finish()
+    private void Finish(ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Watering interrupted")
     {
         if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,this,"Watering interrupted");
         if (IsInstanceValid(ownerArt))
@@ -223,12 +240,18 @@ public partial class WateringCan : Node3D
         owner=null;
         ownerArt=null;
         ReleaseReservation();
+        individual?.End(action,outcome,reason);action=null;
         water.Hide();
         drops.Emitting=false;
         delay=130+GD.Randf()*115;
     }
 
-    private void Next(Stage next) { stage=next; elapsed=0; }
+    private void Next(Stage next)
+    {
+        stage=next;elapsed=0;
+        individual?.Progress(action,next==Stage.Think ? ChaoActionPhase.Evaluating :
+            next is Stage.Away or Stage.SetDown ? ChaoActionPhase.Recovering : ChaoActionPhase.Executing,next.ToString());
+    }
     private static float Smooth(float t) => Mathf.SmoothStep(0,1,Mathf.Clamp(t,0,1));
 
     private bool WalkTo(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 destination,float dt,bool followWaypoints=false)

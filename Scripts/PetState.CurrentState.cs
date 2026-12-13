@@ -20,6 +20,7 @@ public sealed partial class PetState
     [JsonIgnore] public ChaoDecisionSnapshot? ExpeditionDecision { get; internal set; }
     private readonly System.Collections.Generic.Dictionary<GardenDecisionStage,ChaoDecisionSnapshot> gardenDecisions=new();
     internal void RecordGardenDecision(GardenDecisionStage stage,ChaoDecisionSnapshot snapshot) => gardenDecisions[stage]=snapshot;
+    internal ChaoDecisionSnapshot? GardenDecisionAt(GardenDecisionStage stage)=>gardenDecisions.TryGetValue(stage,out var snapshot) ? snapshot : null;
     internal object GardenDecisionDiagnostics() => gardenDecisions.ToDictionary(entry=>entry.Key.ToString(),entry=>entry.Value);
     internal object? ThoughtOwner { get; set; }
     [JsonIgnore] public ChaoDeliberationSnapshot? Deliberation { get; internal set; }

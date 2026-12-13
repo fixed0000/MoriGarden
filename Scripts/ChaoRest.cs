@@ -15,6 +15,37 @@ internal sealed class ChaoRest
     internal CharacterBody3D? Actor { get; set; }
     private ResourceReservation? spotReservation;
     private ChaoReservations? groundRegistry;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    internal void BindLifecycle(ChaoIndividualAction binding)=>individual=binding;
+    private bool Plan(string target,ChaoDecision? decision)
+    {
+        if(individual==null)return true;
+        action=individual.Plan(nameof(ChaoRest),"Sleep",target,ChaoActivity.Sleep,ActivityInterruptibility.Atomic,
+            "Requested a safe rest place",(outcome,reason)=>Cancel(outcome,reason),decision,replaceWander:true);
+        return action!=null;
+    }
+    private void ConfirmApproach()
+    {
+        if(action==null)return;
+        individual!.Confirm(action,ChaoActionPhase.Approaching);
+        individual.Progress(action,ChaoActionPhase.Approaching,"Approach rest place");
+    }
+    private void FailStart()
+    {
+        individual?.End(action,ChaoActionOutcome.StartFailed,"Rest place could not be reserved");action=null;
+    }
+    private void SleepStarted()=>individual?.Progress(action,ChaoActionPhase.Executing,"Sleeping");
+    internal void Wake()
+    {
+        ReleasePlace();
+        individual?.Progress(action,ChaoActionPhase.Recovering,"Rising after natural sleep");
+    }
+    internal void FinishWake()
+    {
+        if(action is not {Phase:ChaoActionPhase.Recovering})return;
+        individual?.End(action,ChaoActionOutcome.Success,"Natural sleep and rising completed");action=null;
+    }
     internal bool HasBedReservation=>spotReservation!=null && groundRegistry==null && Spaces.Owns(spotReservation);
     private ResourceKey BedKey(int index)=>Spaces.Key(LeisureDestinationCatalog.Area,"Bed slot",index.ToString());
     internal void AdoptGroundReservation(ChaoReservations registry,ResourceReservation lease)
@@ -35,7 +66,7 @@ internal sealed class ChaoRest
     private readonly ChaoMotion walk=new();
     public bool Requested { get; private set; }
 
-    public void Request(Vector3 actor)
+    public void Request(Vector3 actor,ChaoDecision? decision=null)
     {
         if (Requested || spotReservation!=null) return;
         GroundRest=false;LastFailureReason="";
@@ -47,11 +78,13 @@ internal sealed class ChaoRest
             slot=i; nearest=distance;
         }
         if (slot<0) return;
+        if(!Plan("Bed slot "+slot,decision)){slot=-1;return;}
         var actorNode=Actor;
-        spotReservation=Spaces.Acquire(new(BedKey(slot),Valid:actorNode==null ? null :
-            ()=>GodotObject.IsInstanceValid(actorNode) && actorNode.IsInsideTree() && !actorNode.IsQueuedForDeletion()),
-            Spaces.Begin(ChaoId ?? "rest fixture",nameof(ChaoRest)));
-        if(spotReservation==null){slot=-1;return;}
+        var request=new ResourceRequest(BedKey(slot),Valid:actorNode==null ? null :
+            ()=>GodotObject.IsInstanceValid(actorNode) && actorNode.IsInsideTree() && !actorNode.IsQueuedForDeletion());
+        spotReservation=action==null ? Spaces.Acquire(request,Spaces.Begin(ChaoId ?? "rest fixture",nameof(ChaoRest))) :
+            Spaces.AcquireForAction(request,individual!.Lifecycle,action);
+        if(spotReservation==null){slot=-1;FailStart();return;}
         Vector3 direction=actor-Bed;
         direction.Y=0;
         direction=direction.LengthSquared()<.02f ? Vector3.Back : direction.Normalized();
@@ -61,21 +94,28 @@ internal sealed class ChaoRest
         walk.Reset();
         timeout=35;
         Requested=true;
+        ConfirmApproach();
     }
-    internal bool RequestGround(CharacterBody3D actor,GardenActivityClaims? claims=null)
+    internal bool RequestGround(CharacterBody3D actor,GardenActivityClaims? claims=null,ChaoDecision? decision=null)
     {
         if(Requested || spotReservation!=null || !GardenActivityAdapter.SafeRestFloor(actor))return false;
         claims??=(actor.GetTree().CurrentScene as GardenGame)?.GroundRestClaims ??
             new GardenActivityClaims(Spaces,()=>LeisureDestinationCatalog.Area);
-        var lease=claims.ReserveRest(actor);
-        if(lease==null)return false;
+        if(!Plan("Ground rest",decision))return false;
+        var lease=action==null ? claims.ReserveRest(actor) : claims.ReserveRest(actor,individual!.Lifecycle,action);
+        if(lease==null){FailStart();return false;}
         claims.AssignGroundRest(this,lease);
-        GroundRest=true;LastFailureReason="";approach=destination=actor.Position;hop=0;landed=true;settling.Cancel();timeout=35;Requested=true;return true;
+        GroundRest=true;LastFailureReason="";approach=destination=actor.Position;hop=0;landed=true;settling.Cancel();timeout=35;Requested=true;ConfirmApproach();return true;
     }
 
-    public void Cancel()
+    public void Cancel(ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Rest interrupted")
     {
         Requested=false; hop=0; settling.Cancel(); fallingFromRest=false; detour.ClearRoute("rest released");
+        ReleasePlace();
+        individual?.End(action,outcome,reason);action=null;
+    }
+    private void ReleasePlace()
+    {
         if(spotReservation!=null)(groundRegistry ?? Spaces).Release(spotReservation);
         spotReservation=null;groundRegistry=null;
         slot=-1;
@@ -84,12 +124,13 @@ internal sealed class ChaoRest
     internal bool KeepSupport(CharacterBody3D actor, ChaoMotion motion, PetState state, Node3D art,
         float dt, bool sleeping)
     {
+        if(sleeping && action is {Phase:ChaoActionPhase.Approaching})SleepStarted();
         bool water = motion.IsSwimmingAt(actor.Position);
         motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
         water = motion.IsSwimmingAt(actor.Position);
         if (!motion.Airborne && !water) return true;
 
-        Cancel();
+        Cancel(ChaoActionOutcome.Interrupted,"Lost support while resting; physical recovery took over");
         fallingFromRest = motion.Airborne;
         ImportedChao.CloseEyes(art, false);
         ShowDisplacedPose(art, motion, state, water);
@@ -118,10 +159,10 @@ internal sealed class ChaoRest
         reached=false;
         if (!Requested) return false;
         timeout-=dt;
-        if (timeout<=0) { LastFailureReason="Rest approach timed out";Cancel(); return false; }
+        if (timeout<=0) { LastFailureReason="Rest approach timed out";Cancel(ChaoActionOutcome.ExecutionFailed,LastFailureReason); return false; }
         if(GroundRest)
         {
-            if(settling.Step(actor,art,chao.Manners,dt)){Requested=false;reached=true;}
+            if(settling.Step(actor,art,chao.Manners,dt)){Requested=false;reached=true;SleepStarted();}
             return true;
         }
         Vector3 delta=approach-actor.Position; delta.Y=0;
@@ -137,7 +178,7 @@ internal sealed class ChaoRest
             if (ground) route=detour.Steer(actor,route,dt);
             walk.Step(actor,route,chao,false,water,dt,true,out _);
             if(ground && detour.Track(actor,target,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.19f)==WanderStatus.Failed)
-            {LastFailureReason="Rest approach blocked";Cancel();return false;}
+            {LastFailureReason="Rest approach blocked";Cancel(ChaoActionOutcome.ExecutionFailed,LastFailureReason);return false;}
             if (route.LengthSquared()>.01f)
                 actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(route.X,route.Z),1-Mathf.Exp(-9*dt)),0);
             return true;
@@ -164,7 +205,7 @@ internal sealed class ChaoRest
             if (hit.Count>0) actor.Position=(Vector3)hit["position"];
             landed=true;
         }
-        if (settling.Step(actor,art,chao.Manners,dt)) { Requested=false; hop=0; reached=true; }
+        if (settling.Step(actor,art,chao.Manners,dt)) { Requested=false; hop=0; reached=true;SleepStarted(); }
         return true;
     }
 }

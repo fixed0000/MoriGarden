@@ -122,10 +122,11 @@ internal sealed class ChaoLeisure
     }
     internal static int AvailableTargets(CharacterBody3D actor,string zone=LeisureDestinationCatalog.Area)=>Reachability(actor,zone).Length;
     private ChaoActionLifecycle? lifecycle;
+    private ChaoIndividualAction? individual;
     private System.Func<Node3D>? currentArt;
     private ChaoAction? routeAction;
-    internal void BindLifecycle(ChaoActionLifecycle owner,System.Func<Node3D> art)
-    {lifecycle=owner;currentArt=art;}
+    internal void BindLifecycle(ChaoIndividualAction binding,System.Func<Node3D> art)
+    {individual=binding;lifecycle=binding.Lifecycle;currentArt=art;Observation.BindLifecycle(binding);}
     private bool FinishRoute(Node3D art,ChaoActionOutcome result,string reason)
     {
         if(routeAction is not {} action){Cleanup(art);return true;}
@@ -170,14 +171,17 @@ internal sealed class ChaoLeisure
     private bool Begin(LeisureDestinationType type,string destinationZone,Vector3[] at,string? id,ChaoDecision? decision=null)
     {
         if(routeAction!=null)return false;
-        if(type==LeisureDestinationType.Route && lifecycle is {} owner)
+        if(individual is {} binding)
         {
-            var action=owner.TryPlan(destinationZone,"Leisure route",id ?? "Itinerary","ChaoLeisure",decision,
-                ActivityInterruptibility.LongOptional,this.owner?.DailyRhythm?.GardenSeconds ?? 0,"Selected an accessible itinerary");
+            string activity=type==LeisureDestinationType.Route ? "Leisure route" :
+                type==LeisureDestinationType.Sky ? "Sky watching" : "Sea view rest";
+            var action=binding.Plan(nameof(ChaoLeisure),activity,id ?? activity,ChaoActivity.Leisure,
+                ActivityInterruptibility.LongOptional,"Selected an accessible leisure destination",
+                (result,reason)=>Cancel(currentArt!(),reason,result==ChaoActionOutcome.Interrupted),decision);
             if(action==null)return false;
             routeAction=action;
-            owner.AddCleanup(action,()=>Cleanup(currentArt!()));
-            owner.Confirm(action,ChaoActionPhase.Approaching);
+            lifecycle!.AddCleanup(action,()=>Cleanup(currentArt!()));
+            binding.Confirm(action,ChaoActionPhase.Approaching);
         }
         kind=type;destinationArea=destinationZone;points=at;waypoint=0;goal=points[0];pause=elapsed=restTime=0;steer.ClearRoute("leisure action changed");
         habitSession=System.Guid.NewGuid().ToString("N");currentId=id;startArea=area;LastFailureReason="";Publish();
@@ -261,10 +265,10 @@ internal sealed class ChaoLeisure
             else ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             if (pause<=0)
             {
-                if (sky) { rising.Begin(art); return true; }
+                if (sky) { rising.Begin(art);individual?.Progress(routeAction,ChaoActionPhase.Recovering,"Rising after sky watching",ActivityInterruptibility.Atomic);return true; }
                 if (view || ++waypoint>=points.Length) { Complete(actor,art,state); ImportedChao.PauseAfterAction(art); return true; }
                 goal=points[waypoint]; steer.ClearRoute("leisure waypoint changed");
-                if(routeAction is {} leg)lifecycle!.Transition(leg,ChaoActionPhase.Approaching);
+                individual?.Progress(routeAction,ChaoActionPhase.Approaching,"Next itinerary stop",Interruptibility);
             }
             return true;
         }
@@ -273,7 +277,7 @@ internal sealed class ChaoLeisure
         if(Flat(goal-actor.Position)<.24f && Mathf.Abs(goal.Y-actor.Position.Y)<.6f)
         {
             pause=sky ? 24 : view ? ViewDuration(state) : 1.3f+GD.Randf()*1.4f;
-            if(routeAction is {} stop)lifecycle!.Transition(stop,ChaoActionPhase.Executing);
+            individual?.Progress(routeAction,ChaoActionPhase.Executing,sky ? "Watching the sky" : view ? "Resting by the sea" : "Itinerary stop",Interruptibility);
             if(view){look=LeisureAreas.SeaFocus(actor.Position);restTime=0;}
             steer.ClearRoute("leisure waypoint reached");
             return true;

@@ -9,6 +9,31 @@ internal sealed class ChaoInterests
 {
     internal ResourceReservation? ReservedTarget { get; set; }
     private ResourceReservation? startedPlayback;
+    private ChaoIndividualAction? individual;
+    private ChaoAction? action;
+    internal void BindLifecycle(ChaoIndividualAction binding)=>individual=binding;
+    internal void ForgetFinishedPlayback(Node3D art)
+    {if(stage==Stage.Play && action is {Outcome:not null})Finish(art);}
+    internal bool ConfirmSelected(CharacterBody3D actor,Node3D art,GardenActivityClaims claims,ChaoDecision? decision)
+    {
+        if(individual==null || Target is not {} target)return false;
+        var planned=individual.Plan(nameof(ChaoInterests),toy!=null ? "Individual toy" : tree ? "Harvest fruit" : "Eat fruit",
+            target.Name.ToString(),Category,Interruptibility,"Coordinator chose an available item",
+            (outcome,reason)=>Cancel(actor,art,outcome,reason),decision);
+        if(planned==null){Finish(art);return false;}
+        action=planned;
+        ReservedTarget=claims.Acquire(target,actor,individual.Lifecycle,planned);
+        if(ReservedTarget==null){Finish(art,ChaoActionOutcome.StartFailed,"Item reservation rejected");return false;}
+        individual.Confirm(planned,ChaoActionPhase.Approaching);
+        PublishPhase();
+        return true;
+    }
+    private void PublishPhase()=>individual?.Progress(action,stage switch
+        {
+            Stage.Approach=>ChaoActionPhase.Approaching,
+            Stage.Idea=>ChaoActionPhase.Evaluating,
+            _=>ChaoActionPhase.Executing
+        },stage.ToString(),Interruptibility);
     private enum Stage { Idle, Approach, Idea, Play, Meal, Shake }
     private Stage stage;
     private ToyCar? toy;
@@ -23,6 +48,7 @@ internal sealed class ChaoInterests
     private readonly ChaoWander approach=new();
     internal void ContinueGivenMeal(FruitTree food,FruitMeal progress)
     {
+        // The player-offering session owns the handoff; the existing bite schedule continues.
         fruit=food; toy=null; tree=false; stage=Stage.Meal; elapsed=0; meal=progress; mealGiver=PetState.CurrentHero;
     }
 
@@ -54,7 +80,7 @@ internal sealed class ChaoInterests
         if (!HasMeal) return null;
         var taken=fruit;
         chao.ChangeRelationship(-.65f);
-        Finish(art);
+        Finish(art,ChaoActionOutcome.Interrupted,"Player took the meal");
         return taken;
     }
 
@@ -64,16 +90,16 @@ internal sealed class ChaoInterests
         var at=actor.Position+actor.Basis.Z*.55f;
         var floor=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.5f,at-Vector3.Up,1));
         fruit.Place((floor.Count>0 ? (Vector3)floor["position"] : at)+Vector3.Up*.18f);
-        Finish(art); return true;
+        Finish(art,ChaoActionOutcome.Interrupted,"Player interrupted the meal"); return true;
     }
 
-    public void Cancel(CharacterBody3D actor,Node3D art)
+    public void Cancel(CharacterBody3D actor,Node3D art,ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Item activity interrupted")
     {
         if (stage==Stage.Idle) return;
         if (HasMeal) fruit?.Release(Vector3.Zero);
         if(stage==Stage.Play && GodotObject.IsInstanceValid(toy) && ReferenceEquals(toy!.PlayReservation,startedPlayback))
-            toy.CancelPlay(actor);
-        Finish(art);
+            toy.CancelManagedPlay(actor,outcome,reason);
+        Finish(art,outcome,reason);
     }
 
     public bool Step(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,float dt,
@@ -96,7 +122,7 @@ internal sealed class ChaoInterests
         {
             case Stage.Approach:
             case Stage.Idea:
-                if (!Available(actor,chao) || elapsed>(ChaoWalkingPace.Crawls(chao.Run) ? 54 : 24)) { LastFailureReason="Target unavailable or approach timed out";Finish(art); return false; }
+                if (!Available(actor,chao) || elapsed>(ChaoWalkingPace.Crawls(chao.Run) ? 54 : 24)) { LastFailureReason="Target unavailable or approach timed out";Finish(art,ChaoActionOutcome.ExecutionFailed,LastFailureReason); return false; }
                 Vector3 target=toy?.Position ?? (tree ? fruit!.Position : fruit!.FruitPosition);
                 Vector3 offset=target-actor.Position;
                 offset.Y=0;
@@ -116,7 +142,7 @@ internal sealed class ChaoInterests
                         else if(approach.CurrentGoal.HasValue)approach.ClearRoute("special item approach");
                         bool moving=motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,toward),chao,false,wet,dt,true,out _);
                         if(ground && approach.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.09f)==WanderStatus.Failed)
-                        {LastFailureReason="Item approach blocked";Finish(art);return true;}
+                        {LastFailureReason="Item approach blocked";Finish(art,ChaoActionOutcome.ExecutionFailed,LastFailureReason);return true;}
                         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
                         ImportedChao.MovePose(art,gait,moving,wet,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.Flying);
                         return true;
@@ -158,7 +184,8 @@ internal sealed class ChaoInterests
                 ImportedChao.MovePose(art,0,false,false,false,false,false,false);
                 if (toy!=null)
                 {
-                    if (!toy.BeginReservedPlay(actor,chao,ReservedTarget)) { Finish(art); return false; }
+                    if (!toy.BeginReservedPlay(actor,chao,ReservedTarget,individual,action))
+                    { Finish(art,ChaoActionOutcome.ExecutionFailed,"Toy could not begin play"); return false; }
                     startedPlayback=toy.PlayReservation;
                     Next(Stage.Play);
                     toy.PlayPose(actor,art);
@@ -178,7 +205,7 @@ internal sealed class ChaoInterests
             case Stage.Play:
                 if (GodotObject.IsInstanceValid(toy) && toy!.PlayedBy(actor) && ReferenceEquals(toy.PlayReservation,startedPlayback))
                     return true;
-                Finish(art);
+                Finish(art,ChaoActionOutcome.ExecutionFailed,"Toy executor ended without a result");
                 return false;
             case Stage.Shake:
                 if (elapsed<FruitTree.ShakeDuration)
@@ -186,9 +213,13 @@ internal sealed class ChaoInterests
                     ImportedChao.ReceivePose(art,.82f+.13f*Mathf.Sin(elapsed*22));
                     return true;
                 }
-                Finish(art);
+                bool harvested=GodotObject.IsInstanceValid(fruit) && fruit!.HasFruitOnGround;
+                Finish(art,harvested ? ChaoActionOutcome.Success : ChaoActionOutcome.ExecutionFailed,
+                    harvested ? "Fruit obtained from tree" : "Tree did not drop fruit");
                 return false;
             case Stage.Meal:
+                if(!GodotObject.IsInstanceValid(fruit))
+                {Finish(art,ChaoActionOutcome.ExecutionFailed,"Fruit was removed");return false;}
                 var mouth=actor.Position+new Vector3(0,.225f,.135f).Rotated(Vector3.Up,actor.Rotation.Y);
                 int previousBites=fruit!.Bites;
                 meal.Advance(dt,fruit!,chao,art,mouth);
@@ -196,7 +227,8 @@ internal sealed class ChaoInterests
                 if (!meal.Rejected && fruit!.Bites<FruitTree.BiteCount) return true;
                 if (meal.Rejected) meal.ThrowBehind(fruit!,actor,art);
                 else fruit!.Regrow();
-                Finish(art);
+                Finish(art,meal.Rejected ? ChaoActionOutcome.Declined : ChaoActionOutcome.Success,
+                    meal.Rejected ? meal.RejectedForTaste ? "Fruit rejected for taste" : "Stopped eating before the last bite" : "Finished eating fruit");
                 changed=true;
                 return true;
             default:
@@ -282,8 +314,10 @@ internal sealed class ChaoInterests
         GodotObject.IsInstanceValid(toy) ? toy!.Available(actor,chao) :
         GodotObject.IsInstanceValid(fruit) && (tree ? fruit!.CanShake : FoodAvailable(fruit!,actor,chao));
 
-    private void Finish(Node3D art)
+    private void Finish(Node3D art,ChaoActionOutcome result=ChaoActionOutcome.Cancelled,string reason="Item activity interrupted")
     {
+        individual?.End(action,result,reason);
+        action=null;
         if(thinkingPet!=null)
         {
             ChaoDecisionEngine.CancelThought(thinkingPet,this,
@@ -307,7 +341,7 @@ internal sealed class ChaoInterests
 
     }
 
-    private void Next(Stage next) { stage=next; elapsed=0; }
+    private void Next(Stage next) { stage=next; elapsed=0;if(next!=Stage.Idle)PublishPhase(); }
 
     private static EmotionOrb? Orb(Node3D art) => art.GetNodeOrNull<EmotionOrb>("MoodOrb");
 

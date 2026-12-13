@@ -191,7 +191,8 @@ public partial class GardenGame
                 CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
-                    if (!rejectToy && heldToy.BeginPlay(subject,recipient)) Notify($"{recipient.Name} is playing with the {heldToy.ItemName}.");
+                    if (!rejectToy && heldToy.BeginReservedPlay(subject,recipient,null,ChaoIndividualAction.Get(subject)))
+                        Notify($"{recipient.Name} is playing with the {heldToy.ItemName}.");
                     else
                     {
                         heldToy.Hold(subject.Position-subject.GlobalBasis.Z*.25f+Vector3.Up*.38f);

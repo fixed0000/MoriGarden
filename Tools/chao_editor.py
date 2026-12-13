@@ -696,6 +696,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if active_action:
             lines.append(f"Runtime · {active_action['Type']} · {active_action['Id']} · {active_action['Owner']}")
             lines.append(f"{active_action['Phase']} · {active_action['Target']} · {active_action['Interruptibility']}")
+            if active_action.get("ExecutionPhase"):
+                lines.append(f"Executor phase · {active_action['ExecutionPhase']}")
             lines.append(active_action["StartReason"])
             if active_action.get("Navigation"):
                 lines.append(f"Route · {active_action['Navigation']} · replans {active_action.get('NavigationReplans', 0)}")

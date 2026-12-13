@@ -123,9 +123,13 @@ public partial class GardenGame
             else if (racing) Notify("Finish the race first.");
             else
             {
-                if (!carrying) moriRest.Request(friend.Position);
+                if (!carrying && !moriRest.Requested && !sleeping)
+                {
+                    MainActivity.CancelAction("Player requested rest");
+                    moriRest.Request(friend.Position);
+                }
                 following=false; callTime=0; swimmingTrip=false;
-                Notify("Mori is heading to the resting spot.");
+                Notify(moriRest.Requested || sleeping ? "Mori is heading to the resting spot." : "Mori could not start resting.");
             }
         }
         GetViewport().SetInputAsHandled();
