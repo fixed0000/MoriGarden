@@ -43,7 +43,7 @@ public partial class GardenGame
                 foreach(var n in temporary)if(IsInstanceValid(n))n.Free();temporary.Clear();
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
-                moriPillar.Cancel();ChaoPerchChoice.ReleaseAll();
+                moriPillar.Cancel();
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
                 foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
                 {st.Energy=100;st.Fullness=100;st.Fun=60;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
@@ -327,8 +327,8 @@ public partial class GardenGame
                 Check(athleteH>weakH+.4,$"strong fliers prefer high takeoffs ({athleteH:0.00} m vs {weakH:0.00} m)");
                 Check(ca>cw && cw>cl && cl>0 && ca<=.55f,$"chance at a stroll decision follows abilities and character (athlete {ca:0.000}, weak {cw:0.000}, lazy {cl:0.000})");
                 var tired=Profile(450,450,60);tired.Energy=30;Check(ChaoPerchChoice.Chance(tired)==0,"a tired Chao does not go climbing");
-                ChaoPerchChoice.Claim("pillar0",friend);int taken=0;var egg=Residents()[0];for(int i=0;i<2000;i++)if(ChaoPerchChoice.Pick(weak,at,R01,egg) is {Kind:PerchKind.Pillar,Pillar:0})taken++;
-                Check(taken==0,"a pillar another Chao is heading for is not chosen");ChaoPerchChoice.ReleaseAll();
+                var occupied=ChaoPerchChoice.Claim("pillar0",friend,Reservations)!;int taken=0;var egg=Residents()[0];for(int i=0;i<2000;i++)if(ChaoPerchChoice.Pick(weak,at,R01,egg) is {Kind:PerchKind.Pillar,Pillar:0})taken++;
+                Check(taken==0,"a pillar another Chao is heading for is not chosen");Reservations.Release(occupied);
                 int fliesWeak=0,fliesAthlete=0;for(int i=0;i<2000;i++){if(ChaoPerchChoice.WantsToFly(weak,R01))fliesWeak++;if(ChaoPerchChoice.WantsToFly(athlete,R01))fliesAthlete++;}
                 Check(fliesWeak>600 && fliesWeak<1700 && fliesAthlete>fliesWeak,$"not every climb ends in a flight; weak fliers try too ({fliesWeak}/2000 vs {fliesAthlete}/2000)");
                 reports.Add(new{name="choice",weakChance=cw,athleteChance=ca,lazyChance=cl,weakMeanHeight=weakH,athleteMeanHeight=athleteH,fliesWeak,fliesAthlete});

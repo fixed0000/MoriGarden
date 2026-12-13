@@ -78,6 +78,7 @@ public partial class BuildingBlocks : ToyCar
     public override bool BeginPlay(CharacterBody3D actor,PetState chao)
     {
         if(GardenArt.IsPondWater(actor.Position) || chao.Fun>=100 || player!=null || !IsInsideTree())return false;
+        if(!ReservePlayback(actor))return false;
         player=actor;playChao=chao;playing=0;
         preferenceSession=Guid.NewGuid().ToString("N");habitSession=preferenceSession;
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);playOrigin=actor.Position;

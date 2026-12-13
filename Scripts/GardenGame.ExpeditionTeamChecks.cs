@@ -13,6 +13,7 @@ public partial class GardenGame
         for(int i=0;i<2;i++)owner.GardenEggs.Add(new() { Id="team-test-"+i,Hatched=true,Color=i==0 ? "Black" : "Yellow",
             X=5+i,Y=0,Z=4,Chao=new PetState { Name="Companion "+i,Bond=i==0 ? 0 : 70,Run=140,Energy=85,Sociability=90,Curiosity=-80,Initiative=10 } });
         var homes=owner.GardenEggs.Select(e=>(e.X,e.Y,e.Z)).ToArray();
+        expeditionTeam!.Discoveries.CancelAll("Team fixture replaced");
         foreach(var existing in expeditionTeam!.Members) { world.RemoveChild(existing.Body);existing.Body.QueueFree(); }
         expeditionTeam=null;
         for(int size=1;size<=3;size++)
@@ -112,6 +113,7 @@ public partial class GardenGame
             }
             if(size==3 && OS.GetCmdlineUserArgs().Contains("--expedition-core-long"))
                 SimulateExpeditionDecisionProfiles(team);
+            team.Discoveries.CancelAll("Team fixture ended");
             foreach(var member in team.Members) { world.RemoveChild(member.Body);member.Body.QueueFree(); }
         }
         if(owner.GardenEggs.Where((egg,i)=>(egg.X,egg.Y,egg.Z)!=homes[i]).Any())throw new Exception("Expedition changed home coordinates");

@@ -14,7 +14,9 @@ internal sealed class IslandNap
     private bool exploredIsland;
     private static readonly Vector3[] NapPlaces={new(-12.73f,.32f,-10.36f),new(-13.67f,.32f,-10.36f),
         new(-12.73f,.32f,-11.24f),new(-13.67f,.32f,-11.24f)};
-    public System.Collections.Generic.Dictionary<int,IslandNap> Spaces { get; set; }=new();
+    internal ChaoReservations Spaces { get; set; }=new();
+    private ResourceReservation? spotReservation;
+    private ResourceKey NapKey(int index)=>Spaces.Key(LeisureDestinationCatalog.Area,"Island nap slot",index.ToString());
     private int slot=-1;
     internal Vector3 NapSpot => NapPlaces[slot<0 ? 0 : slot];
     private readonly ChaoSettling settling=new();
@@ -241,7 +243,7 @@ internal sealed class IslandNap
         float nearest=float.MaxValue;
         for(int i=0;i<NapPlaces.Length;i++)
         {
-            if (Spaces.ContainsKey(i)) continue;
+            if (Spaces.Find(NapKey(i))!=null) continue;
             bool occupied=false;
             foreach(var node in actor.GetTree().GetNodesInGroup("GardenChao"))
                 if (node is Node3D other && other!=actor && other.Visible && Flat(other.GlobalPosition-NapPlaces[i]).Length()<.56f &&
@@ -251,11 +253,15 @@ internal sealed class IslandNap
             nearest=distance; slot=i;
         }
         if (slot<0) return false;
-        Spaces[slot]=this; return true;
+        spotReservation=Spaces.Acquire(new(NapKey(slot),Valid:()=>GodotObject.IsInstanceValid(actor) && actor.IsInsideTree() &&
+            !actor.IsQueuedForDeletion()),Spaces.Begin(GardenActivityClaims.ActorId(actor),nameof(IslandNap)));
+        if(spotReservation==null){slot=-1;return false;}
+        return true;
     }
     private void ReleaseSpot()
     {
-        if (slot>=0 && Spaces.TryGetValue(slot,out var owner) && owner==this) Spaces.Remove(slot);
+        if(spotReservation!=null)Spaces.Release(spotReservation);
+        spotReservation=null;
         slot=-1;
     }
 

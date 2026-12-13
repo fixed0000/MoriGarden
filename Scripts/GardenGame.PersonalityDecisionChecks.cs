@@ -130,6 +130,15 @@ public partial class GardenGame
                 RefreshNeedsDebug();await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,"personality-decisions.png"));
             }
+            if(OS.GetCmdlineUserArgs().Contains("--reservation-audit"))
+            {
+                var beforeExit=Reservations.Metrics();
+                SwitchZone(GardenZone.Lobby);
+                var audit=new{Seed=seed,Seconds=seconds,beforeExit,afterExit=Reservations.Metrics()};
+                File.WriteAllText(Path.Combine(directory,"reservations.json"),JsonSerializer.Serialize(audit));
+                GD.Print("GARDEN_RESERVATIONS: "+JsonSerializer.Serialize(audit));
+                if(Reservations.Entries.Any())throw new Exception("Garden exit retained reservations after the owners cancelled");
+            }
             GD.Print($"PERSONALITY_GARDEN_OK: three live personalities, {seconds}s existing executors, metrics, unchanged innate data and save; ensemble fixture={ensembleFixture}");GetTree().Quit();
         }
         catch(Exception error){GD.PushError("PERSONALITY_GARDEN_FAILED: "+error);GetTree().Quit(1);}

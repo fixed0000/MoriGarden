@@ -120,13 +120,13 @@ public partial class GardenGame : Node3D
     private ToyCar? heldToy;
     private readonly Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]> fruitGrowth=new();
     private GardenEgg? offeredResident;
-    private readonly ChaoRest moriRest=new();
+    private readonly ChaoRest moriRest=new(){ChaoId="main"};
     private readonly ChaoLeisure moriLeisure=new();
     private readonly IslandNap moriIslandNap=new();
     private readonly ChaoDistress moriDistress=new();
     private readonly ChaoVocal moriVoice=new();
-    private readonly Dictionary<int,ChaoRest> bedSpaces=new();
-    private readonly Dictionary<int,IslandNap> islandSpaces=new();
+    private ChaoReservations bedSpaces=>Reservations;
+    private ChaoReservations islandSpaces=>Reservations;
     private readonly FruitReaction moriFruitReaction=new();
     private GardenSky gardenSky=null!;
     private Vector3? FruitCarrier => heldFruit!=null && offerTime<=0 && eatTime<=0
@@ -247,7 +247,7 @@ public partial class GardenGame : Node3D
         AddChild(environment);
         gardenSky=new GardenSky(environment.Environment);
         AddChild(gardenSky);
-        moriRest.Spaces=bedSpaces; moriIslandNap.Spaces=islandSpaces;
+        moriRest.Spaces=bedSpaces; moriRest.Actor=friend; moriIslandNap.Spaces=islandSpaces;
         EnsureGardenTrees();
         world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         PopulateEggs();
@@ -356,12 +356,15 @@ public partial class GardenGame : Node3D
         MeasureGardenPhase("hud",profileStart);
     }
 
+    private double reservationSweep;
     public override void _PhysicsProcess(double delta)
     {
         long profileStart;
         PauseIdleGesturePresentations(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         if(OS.GetCmdlineUserArgs().Contains("--personality-review")){ReviewPersonalityPhysics((float)delta);return;}
         if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
+        reservationSweep-=delta;
+        if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
         if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)

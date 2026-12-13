@@ -680,6 +680,16 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
         decision = activity.get("LastDecision")
         lines = []
+        navigation = getattr(self, "navigation_rows", {}).get(self.selected) or {}
+        reservations = navigation.get("reservations") or {}
+        for lease in reservations.get("Active", ()):
+            key, owner = lease["Key"], lease["Owner"]
+            lines.append(f"Reserved · {key['Kind']} · {key['Area']} / {key['Identity']} · {lease['Scope']}")
+            lines.append(f"{owner['Executor']} · action {owner['ActionId']} · reservation {lease['ReservationId']} · {lease['Cleanup']}")
+        if reservations.get("LastRefusal"):
+            lines.append(f"Last reservation refusal · {reservations['LastRefusal']}")
+        if navigation.get("heldItems"):
+            lines.append("Held · " + ", ".join(navigation["heldItems"]))
         lifecycle = activity.get("lifecycle") or {}
         active_action = lifecycle.get("Active")
         previous_action = lifecycle.get("Last")

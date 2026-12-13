@@ -11,6 +11,11 @@ public partial class WateringCan : Node3D
     private static readonly Vector3 PondBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+.38f);
     private static readonly Vector3 OuterBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+1.48f);
     private CharacterBody3D? owner;
+    private ChaoReservations? registry;
+    private ResourceReservation? reservation;
+    private void ReleaseReservation()
+    {if(reservation!=null)registry?.Release(reservation);reservation=null;}
+    public override void _ExitTree()=>ReleaseReservation();
     private Node3D? ownerArt;
     private Stage stage;
     private readonly ChaoWander detour=new();
@@ -70,7 +75,7 @@ public partial class WateringCan : Node3D
         if (owner==null) { delay=Mathf.Max(0,delay-dt); return; }
         lease-=dt;
         tripTime-=dt;
-        if (lease<=0 || tripTime<=0 || !IsInstanceValid(owner)) Finish();
+        if (lease<=0 || tripTime<=0 || !IsInstanceValid(owner) || reservation==null || registry?.Owns(reservation)!=true) Finish();
     }
 
     internal bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,float dt,bool available)
@@ -83,6 +88,13 @@ public partial class WateringCan : Node3D
             var trees=GetParent().GetChildren().OfType<FruitTree>()
                 .Where(candidate=>!candidate.IsFeeder && !GardenArt.IsPondWater(candidate.Position)).ToArray();
             if (trees.Length==0) return false;
+            var game=GetTree().CurrentScene as GardenGame;
+            registry=game?.Reservations ?? (registry??=new());
+            reservation=registry.Acquire(new(registry.Key(game?.ReservationArea ?? "fixture","Watering can",GetInstanceId().ToString()),
+                Valid:()=>IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion() &&
+                    IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion()),
+                registry.Begin(GardenActivityClaims.ActorId(actor),nameof(WateringCan)));
+            if(reservation==null)return false;
             tree=trees[GD.RandRange(0,trees.Length-1)].Position;
             var approach=PondBank-tree; approach.Y=0;
             approach=approach.Normalized();
@@ -194,6 +206,7 @@ public partial class WateringCan : Node3D
         if (owner==actor) Finish();
     }
 
+    internal void CancelCurrent(){if(owner!=null)Finish();}
     private PetState? thinkingPet;
     private void Finish()
     {
@@ -209,6 +222,7 @@ public partial class WateringCan : Node3D
         Rotation=new(0,Rotation.Y,0);
         owner=null;
         ownerArt=null;
+        ReleaseReservation();
         water.Hide();
         drops.Emitting=false;
         delay=130+GD.Randf()*115;

@@ -142,7 +142,8 @@ public partial class GardenGame
         var secondRest=new ChaoRest { Spaces=bedSpaces };
         moriRest.Request(ChaoRest.Bed+Vector3.Back*1.9f);
         secondRest.Request(ChaoRest.Bed+Vector3.Back*1.9f);
-        if (bedSpaces.Count!=2) throw new Exception("Two Chao reserved the same bed space");
+        if (bedSpaces.Entries.Count(row=>row.Request.Key.Kind=="Bed slot")!=2)
+            throw new Exception("Two Chao reserved the same bed space");
         moriRest.Cancel(); moriLeisure.Cancel(friendArt);
         secondRest.Cancel();
         foreach (float height in new[]{.9f,2.4f,3.3f})
@@ -1048,7 +1049,7 @@ public partial class GardenGame
         foreach(var actor in neighbors) { world.RemoveChild(actor); actor.QueueFree(); }
         var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=GardenLandscape.IslandLanding+Vector3.Right*.45f };
         world.AddChild(guest);
-        var places=new Dictionary<int,IslandNap>();
+        var places=new ChaoReservations();
         var firstNap=new IslandNap { Spaces=places }; var secondNap=new IslandNap { Spaces=places };
         var firstMotion=new ChaoMotion(); var secondMotion=new ChaoMotion();
         var sleepyA=new PetState { Energy=45 }; var sleepyB=new PetState { Energy=45 };

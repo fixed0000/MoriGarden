@@ -77,12 +77,16 @@ internal sealed class ChaoBallGame
     internal int RouteFailures {get;private set;}
     internal string LastFailure {get;private set;}="";
     public bool Uses(CharacterBody3D actor)=>a?.Actor==actor || b?.Actor==actor;
+    private ResourceReservation? ballReservation;
+    private Guid? sharedReservation;
+    internal void CancelToy(ToyCar toy){if(ReferenceEquals(ball,toy))Cancel();}
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {if(a?.Actor==actor)a=a with{Pet=state,Art=art};if(b?.Actor==actor)b=b with{Pet=state,Art=art};}
     public void Cancel(CharacterBody3D? actor=null)
     {
         if(actor!=null && !Uses(actor))return;
-        bool ballValid=ball!=null && GodotObject.IsInstanceValid(ball);
+        bool ballValid=ball!=null && GodotObject.IsInstanceValid(ball) &&
+            (ball.PlayReservation==null || ReferenceEquals(ball.PlayReservation,ballReservation));
         if(ballValid)ball!.AwaitCatch(null,null);
         foreach(var member in new[]{a,b})if(member!=null)
         {
@@ -93,7 +97,7 @@ internal sealed class ChaoBallGame
             {ChaoGrip.For(member.Art).Release(this,member.Art);ImportedChao.ClearBallReaction(member.Art);ChaoThought.Clear(member.Art,member.Pet,this);ImportedChao.PauseAfterAction(member.Art);}
         }
         if(ballValid){ball!.SetBallBodies(Array.Empty<(CharacterBody3D,Node3D)>());ball.BallManaged=false;ball.FinishBall();}
-        a=b=null;ball=null;walkers.Clear();
+        a=b=null;ball=null;ballReservation=null;sharedReservation=null;walkers.Clear();
     }
     public void Advance(float dt,PetState owner,IReadOnlyList<ChaoIntroductions.Candidate> all,
         IReadOnlyList<ChaoIntroductions.Candidate> available,IEnumerable<ToyCar> toys,Action<ChaoIntroductions.Candidate>? reserve=null,ChaoSocialReactions? reception=null)
@@ -105,6 +109,7 @@ internal sealed class ChaoBallGame
             if(ball==null)return;
             a=all.FirstOrDefault(c=>c.Actor==ball.PlayActor);
             if(a==null){ball.FinishBall();ball=null;return;}
+            ballReservation=ball.PlayReservation;
             // Forced variants belong to scripted fixtures. Ordinary sessions
             // must fit at least one execution method before acquiring the ball.
             bool groundRoom=forcedVariant.HasValue || GroundRoom(a);
@@ -117,6 +122,9 @@ internal sealed class ChaoBallGame
                 return;
             }
             Variant=variant.Value;
+            if(ballReservation is not {} prior || ball.TransferPlayback(prior,nameof(ChaoBallGame)) is not {} transferred)
+            {Cancel();return;}
+            ballReservation=transferred;
             ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=decided=ending=endingSuccess=false;
             duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
@@ -124,7 +132,8 @@ internal sealed class ChaoBallGame
                 "ball","Consider opening play",.16f,.84f,0,.12f,.08f,groundRoom && tossRoom && !forcedVariant.HasValue ? 2 : 1)));
             Next(Phase.Consider);
         }
-        if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}
+        if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor ||
+            !ReferenceEquals(ball.PlayReservation,ballReservation) || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}
         if(b!=null && (!Valid(b) || !all.Any(c=>c.Actor==b.Actor))){ReleasePeer();Resume();}
         total+=dt;time+=dt;
         if(Variant==BallVariant.Toss)ball.SetBallBodies(b==null ? new[]{(a.Actor,a.Art)} : new[]{(a.Actor,a.Art),(b.Actor,b.Art)});
@@ -168,7 +177,15 @@ internal sealed class ChaoBallGame
             case Phase.Answer:
                 Present(a);Watch(b!);ImportedChao.ReceivePose(b!.Art,.62f);Orb(b)?.SetIdea("",true);
                 if(b.Art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(Mathf.Sin(time*9)*.18f,0,0);
-                if(time-dt<=0){Accepted++;ChaoSounds.Play(b.Art,"voice");}
+                if(time-dt<=0)
+                {
+                    if(ballReservation is {} lease)
+                    {
+                        sharedReservation??=Guid.NewGuid();
+                        ballReservation=ball.TransferPlayback(lease,nameof(ChaoBallGame),sharedReservation) ?? lease;
+                    }
+                    Accepted++;ChaoSounds.Play(b.Art,"voice");
+                }
                 if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));if(Variant==BallVariant.Ground)Next(Phase.Fetch);else Resume();}break;
             case Phase.Refuse:
                 Present(a);ImportedChao.BallReaction(b!.Art,time,false,true,false);Face(b,b.Actor.Position+(b.Actor.Position-a.Actor.Position),dt);
@@ -588,6 +605,9 @@ internal sealed class ChaoBallGame
             if(ball!=null && GodotObject.IsInstanceValid(ball) && GodotObject.IsInstanceValid(b.Actor)){ball.DropBall(b.Actor);if(ball.AwaitingCatchBy(b.Actor))ball.AwaitCatch(null,null);}
             if(GodotObject.IsInstanceValid(b.Art)){ChaoGrip.For(b.Art).Release(this,b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
         }
+        if(sharedReservation!=null && ball!=null && GodotObject.IsInstanceValid(ball) && ballReservation is {} lease &&
+            ball.TransferPlayback(lease,nameof(ChaoBallGame)) is {} solo)
+        {ballReservation=solo;sharedReservation=null;}
         b=null;towardB=false;
     }
     private void Finish(bool successful)

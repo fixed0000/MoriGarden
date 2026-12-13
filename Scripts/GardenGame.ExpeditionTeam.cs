@@ -23,6 +23,7 @@ public partial class GardenGame
     }
     private void RestoreExpeditionTeam()
     {
+        expeditionTeam?.Discoveries.CancelAll("Team replaced");
         expeditionTeam=null;
         if(zone!=GardenZone.Expedition)return;
         pet.Expedition.LastTeamIds=ExpeditionRoster.Resolve(pet,pet.Expedition.LastTeamIds);

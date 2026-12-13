@@ -103,7 +103,8 @@ public partial class GardenGame
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
         {
             heldToy=toy;
-            if (toy.TakeFromPlay()) Save();
+            CancelItemApproach(toy);
+            if (toy.TakeFromPlay(()=>ballGame.CancelToy(toy))) Save();
             BeginPickup(toy.Position);
             toy.Hold(pickupStart);
             Notify($"Face a Chao to offer the {toy.ItemName}.");
@@ -177,6 +178,7 @@ public partial class GardenGame
         }
         if (zone == GardenZone.Garden && !carrying && pickup is FruitTree tree)
         {
+            CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)
             {
                 shakingTree=tree;

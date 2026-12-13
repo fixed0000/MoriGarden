@@ -9,6 +9,7 @@ internal sealed class DiscoverySession
     internal DiscoveryInterest Item { get; }
     internal DiscoveryPlan Plan { get; }
     internal Vector3 Spot { get; }
+    internal ResourceReservation? Reservation { get; init; }
     internal bool Novel { get; }
     internal bool Requested { get; }
     internal ExpeditionCompanion? Guide { get; set; }

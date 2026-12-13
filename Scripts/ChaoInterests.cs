@@ -7,6 +7,8 @@ namespace Mori;
 
 internal sealed class ChaoInterests
 {
+    internal ResourceReservation? ReservedTarget { get; set; }
+    private ResourceReservation? startedPlayback;
     private enum Stage { Idle, Approach, Idea, Play, Meal, Shake }
     private Stage stage;
     private ToyCar? toy;
@@ -69,7 +71,8 @@ internal sealed class ChaoInterests
     {
         if (stage==Stage.Idle) return;
         if (HasMeal) fruit?.Release(Vector3.Zero);
-        if (stage==Stage.Play) toy?.CancelPlay(actor);
+        if(stage==Stage.Play && GodotObject.IsInstanceValid(toy) && ReferenceEquals(toy!.PlayReservation,startedPlayback))
+            toy.CancelPlay(actor);
         Finish(art);
     }
 
@@ -155,7 +158,8 @@ internal sealed class ChaoInterests
                 ImportedChao.MovePose(art,0,false,false,false,false,false,false);
                 if (toy!=null)
                 {
-                    if (!toy.BeginPlay(actor,chao)) { Finish(art); return false; }
+                    if (!toy.BeginReservedPlay(actor,chao,ReservedTarget)) { Finish(art); return false; }
+                    startedPlayback=toy.PlayReservation;
                     Next(Stage.Play);
                     toy.PlayPose(actor,art);
                 }
@@ -172,7 +176,8 @@ internal sealed class ChaoInterests
                 }
                 return true;
             case Stage.Play:
-                if (GodotObject.IsInstanceValid(toy) && toy!.PlayedBy(actor)) return true;
+                if (GodotObject.IsInstanceValid(toy) && toy!.PlayedBy(actor) && ReferenceEquals(toy.PlayReservation,startedPlayback))
+                    return true;
                 Finish(art);
                 return false;
             case Stage.Shake:
@@ -286,6 +291,8 @@ internal sealed class ChaoInterests
             ChaoThought.Clear(art,thinkingPet,this);
         }
         thinkingPet=null;
+        ReservedTarget=null;
+        startedPlayback=null;
         rising.Cancel();
         approach.ClearRoute("item action ended");
         if (stage is Stage.Meal or Stage.Shake) ImportedChao.PauseAfterAction(art);

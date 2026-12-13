@@ -16,7 +16,6 @@ internal static class ChaoPerchChoice
     internal const float PillarRadius=.65f;
     internal static readonly Vector3 RockStart=new(1.6f,0,-9.4f);
     private const float Range=34;
-    private static readonly Dictionary<string,ulong> claims=new();
 
     // A pillar standing in the terrace's slab band has no open foot to climb from.
     internal static bool Suitable(int pillar)
@@ -25,18 +24,20 @@ internal static class ChaoPerchChoice
         return ChaoPillarVisit.TerraceDistance(p)>=1.8f;
     }
     internal static string Key(PerchKind kind,int pillar) => kind==PerchKind.Pillar ? "pillar"+pillar : "rocks";
+    private static GardenGame? Game(Node actor)=>actor.IsInsideTree() ? actor.GetTree().CurrentScene as GardenGame : null;
+    private static ResourceRequest Request(ChaoReservations registry,string key,Node actor)=>new(
+        registry.Key(LeisureDestinationCatalog.Area,"Perch",key),Valid:()=>GodotObject.IsInstanceValid(actor) &&
+            actor.IsInsideTree() && !actor.IsQueuedForDeletion());
     internal static bool Claimed(string key,Node actor)
     {
-        if (!claims.TryGetValue(key,out var id) || id==actor.GetInstanceId()) return false;
-        if (GodotObject.InstanceFromId(id) is not Node owner || !GodotObject.IsInstanceValid(owner) || !owner.IsInsideTree()) { claims.Remove(key); return false; }
-        return true;
+        var game=Game(actor);
+        if(game==null)return false;
+        var reservation=game.Reservations.Find(Request(game.Reservations,key,actor).Key);
+        return reservation!=null && reservation.Owner.ChaoId!=GardenActivityClaims.ActorId((CharacterBody3D)actor);
     }
-    internal static void Claim(string key,Node actor) => claims[key]=actor.GetInstanceId();
-    internal static void ReleaseAll() => claims.Clear(); // test fixtures
-    internal static void Release(Node actor)
-    {
-        foreach (var key in claims.Where(c=>c.Value==actor.GetInstanceId()).Select(c=>c.Key).ToArray()) claims.Remove(key);
-    }
+    internal static ResourceReservation? Claim(string key,CharacterBody3D actor,ChaoReservations registry)=>
+        registry.Acquire(Request(registry,key,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(ChaoPillarVisit)));
+    internal static ChaoReservations Registry(Node actor)=>Game(actor)?.Reservations ?? new();
 
     // Chance, when the Chao picks what to do next in its free time, that it heads for a perch.
     internal static float Chance(PetState state) => Chance(state,out _);
@@ -148,6 +149,9 @@ internal sealed class ChaoPillarVisit
 {
     private enum Stage { Idle, Approach, Align, Climb, Look, Turn, Edge, Crouch, Flight, Descend }
     private Stage stage;
+    private ChaoReservations? registry;
+    private ResourceReservation? reservation;
+    private void Release(){if(reservation!=null)registry?.Release(reservation);reservation=null;}
     private int pillar=-1;
     private Vector3 top, face, heading, stepFrom;
     private float elapsed, gait, look, clock, footingY, rest=8+GD.Randf()*12;
@@ -186,20 +190,20 @@ internal sealed class ChaoPillarVisit
     private void End(string why,float pause)
     {
         stage=Stage.Idle; RouteRequested=routeActive=false; LastEnd=why; wander.ClearRoute(why); rest=Mathf.Max(rest,pause);
-        if (owner!=null) ChaoPerchChoice.Release(owner);
+        Release();
     }
 
     // Every frame from the owner: perch rest, and the end of a rock route it started.
     internal void Tick(Node actor,ChaoMotion motion,float dt)
     {
         clock+=dt; rest=Mathf.Max(0,rest-dt); decideIn=Mathf.Max(0,decideIn-dt); owner=actor;
-        if (RouteRequested && clock>requestUntil) { RouteRequested=false; LastEnd="rock route request expired"; rest=Mathf.Max(rest,15); ChaoPerchChoice.Release(actor); }
+        if (RouteRequested && clock>requestUntil) { RouteRequested=false; LastEnd="rock route request expired"; rest=Mathf.Max(rest,15); Release(); }
         if (routeActive && !motion.OnCliffRoute)
         {
             routeActive=false; rest=Mathf.Max(rest,45+GD.Randf()*45);
             LastEnd=motion.RouteFailure.Length>0 ? "rock route: "+motion.RouteFailure : "rock route done";
             if (motion.RouteFailure.Length>0) unreachable["rocks"]=clock+150;
-            if (stage==Stage.Idle) ChaoPerchChoice.Release(actor);
+            if (stage==Stage.Idle) Release();
         }
     }
 
@@ -224,29 +228,34 @@ internal sealed class ChaoPillarVisit
         float? chance=force ? null : ChaoPerchChoice.Chance(pet,out start);
         if(chance is float probability && !ChaoDecisionEngine.PassesProbability(random(),probability))return null;
         if (ChaoPerchChoice.Pick(pet,actor.Position,random,actor,Avoid,plan=>ApproachWeight(actor,plan,pet),chance) is not PerchPlan plan) return null;
+        if(!Begin(actor,pet,motion,plan,random))return null;
         Chosen++;
         if(start!=null)
             pet.RecordGardenDecision(GardenDecisionStage.PerchStart,new("Perch start",
                 new(start.Option,"Voluntary roll passed"),System.Array.AsReadOnly(new[]{start}),
                 Measure:"Absolute probability",Probability:chance));
-        Begin(actor,pet,motion,plan,random);
         return plan;
     }
 
-    internal void Begin(CharacterBody3D actor,PetState pet,ChaoMotion motion,PerchPlan plan,Func<float> random)
+    internal bool Begin(CharacterBody3D actor,PetState pet,ChaoMotion motion,PerchPlan plan,Func<float> random)
     {
-        owner=actor; this.random=random; ChaoPerchChoice.Claim(ChaoPerchChoice.Key(plan.Kind,plan.Pillar),actor);
+        if(reservation!=null)return false;
+        registry=ChaoPerchChoice.Registry(actor);
+        reservation=ChaoPerchChoice.Claim(ChaoPerchChoice.Key(plan.Kind,plan.Pillar),actor,registry);
+        if(reservation==null)return false;
+        owner=actor; this.random=random;
         fly=ChaoPerchChoice.WantsToFly(pet,random); Flew=ClimbedDown=false; LastEnd="";
         if (plan.Kind!=PerchKind.Pillar)
         {
             motion.ChooseNextTrip(plan.Kind==PerchKind.Balcony); motion.PlanSummitFlight(fly);
-            RouteRequested=true; requestUntil=clock+10; LastEnd=""; return;
+            RouteRequested=true; requestUntil=clock+10; LastEnd=""; return true;
         }
         pillar=plan.Pillar; top=GardenLandscape.SouthPillars[pillar];
         face=ApproachSide(actor,top,pet);
-        if(face.IsZeroApprox()){unreachable[ChaoPerchChoice.Key(plan.Kind,plan.Pillar)]=clock+60;End("no safe approach",15);return;}
+        if(face.IsZeroApprox()){unreachable[ChaoPerchChoice.Key(plan.Kind,plan.Pillar)]=clock+60;End("no safe approach",15);return true;}
         stage=Stage.Approach; elapsed=0; turningBack=false; hasHop=false; hopFails=0;
         PlanApproach(actor.Position,new Vector3(top.X,0,top.Z)+face*(ChaoPerchChoice.PillarRadius+.42f));
+        return true;
     }
 
     // Waypoints of the approach: round the terrace band when the straight way crosses it, then the

@@ -68,12 +68,19 @@ public partial class GardenGame
             MoveFriend(.02f);
             if(pet.GardenActivity!.SelectedActivity==ChaoActivity.Eat || pet.GardenActivity.Scores.Single(s=>s.Availability.Activity==ChaoActivity.Eat).Score!=0)throw new Exception("Food behind a physical wall was counted as reachable");
             Fixture(State("Full bed",80,5,80));friend.Position=new(5,0,6.1f);
-            for(int i=0;i<4;i++)bedSpaces[i]=new ChaoRest();Simulate(5);
+            var bedBlockers=Enumerable.Range(0,4).Select(_=>new ChaoRest{Spaces=bedSpaces}).ToArray();
+            foreach(var blocker in bedBlockers)blocker.Request(ChaoRest.Bed);
+            Simulate(5);
+            foreach(var blocker in bedBlockers)blocker.Cancel();
             if(!sleeping || !moriRest.GroundRest || pet.GardenActivity!.Selections!=1)throw new Exception("Occupied bed caused repeated claims instead of safe free rest");
             Fixture(State("Toy A",80,80,5),new GardenEggState{Id="toy-peer",Hatched=true,X=21.2f,Z=14,Chao=State("Toy B",80,80,5)});
             world.GetChildren().OfType<ToyCar>().First(t=>t.IsRattle).Position=new(20.6f,.02f,14);Simulate(.1f);
             var toyPeer=world.GetChildren().OfType<GardenEgg>().Single();
             if(new[]{pet.GardenActivity!.SelectedActivity,toyPeer.Chao!.GardenActivity!.SelectedActivity}.Count(a=>a==ChaoActivity.Play)!=1)throw new Exception("One free toy was reserved by two actors");
+            var reservedRattle=world.GetChildren().OfType<ToyCar>().First(t=>t.IsRattle);
+            var approachLease=Reservations.Find(GardenActivityClaims.Key(Reservations,ReservationArea,reservedRattle));
+            if(approachLease==null || approachLease.Owner.Executor!=nameof(ChaoInterests))
+                throw new Exception("Toy selection omitted its approach reservation");
             Fixture(State("Edited player",80,80,5));
             world.GetChildren().OfType<ToyCar>().First(t=>t.IsRattle).Position=new(20.6f,.02f,14);
             ToyCar? performing=null;
@@ -87,8 +94,25 @@ public partial class GardenGame
             }
             if(performing==null)throw new Exception("Editor rebind fixture did not start a real toy interaction: position="+friend.Position+", pose="+(friendArt as ImportedChao)?.PoseKind+", busy="+moriInterests.Busy+", interest failure="+moriInterests.LastFailureReason+"\n"+ChaoStateDiagnostics.Describe(pet));
             GD.Print($"ACTIVITY_REBIND_START: real rattle playing at {rebindStart:0.0}s");
+            var playingLease=performing.PlayReservation ?? throw new Exception("Real performance has no reservation");
+            if(!Reservations.Owns(playingLease) || playingLease.Owner.Executor!=nameof(ToyCar) || Reservations.Owns(approachLease))
+                throw new Exception("Toy handoff or zone teardown left an approach token active");
             var changed=SaveStore.Snapshot(pet);changed.Fun=10;changed.KeepCurrentRuntimeFrom(pet);pet=changed;RebindGardenExecutors("main",pet);Simulate(1);
-            if(pet.Fun<=10 || !ReferenceEquals(performing.PlayState,pet))throw new Exception("Playing executor kept the obsolete PetState after an editor replacement");
+            if(pet.Fun<=10 || !ReferenceEquals(performing.PlayState,pet) || !ReferenceEquals(performing.PlayReservation,playingLease))
+                throw new Exception("Playing executor lost its state or reservation after an editor replacement");
+            player.Position=performing.Position+Vector3.Right*.35f;
+            Interact();
+            if(heldToy!=performing || performing.PlayActor!=null || Reservations.Owns(playingLease))
+                throw new Exception("Player pickup did not end the physical toy session and release its reservation");
+            heldToy=null;pickingItem=false;performing.Toss(Vector3.Zero);
+            Fixture(State("Hungry A",5,90,80),new GardenEggState{Id="fruit-peer",Hatched=true,X=21.3f,Z=14,Chao=State("Hungry B",5,90,80)});
+            var disputedFruit=new FruitTree{IsFeeder=true,SingleUse=true};world.AddChild(disputedFruit);disputedFruit.Place(new(20.65f,.18f,14));
+            Simulate(.1f);
+            var fruitLease=Reservations.Find(GardenActivityClaims.Key(Reservations,ReservationArea,disputedFruit));
+            var fruitPeer=GardenResidents.Single();
+            if(fruitLease==null || activityClaims.Acquire(disputedFruit,fruitLease.Owner.ChaoId=="main" ? fruitPeer : friend)!=null)
+                throw new Exception("Two hungry actors could reserve the same fruit");
+            GD.Print("RESOURCE_SCENE_OK: toy contention, handoff, rebind, player pickup, fruit contention");
             // Actual urgent interruption of an existing route, not a synthetic mover.
             Fixture(State("Walker",80,80,80));
             MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);

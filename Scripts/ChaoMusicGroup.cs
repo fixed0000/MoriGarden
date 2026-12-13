@@ -9,6 +9,7 @@ internal sealed class ChaoMusicGroup
 {
     private ChaoIntroductions.Candidate? visitor,leader;
     private ToyCar? instrument,leadInstrument;
+    private ResourceReservation? instrumentReservation;
     private int stage;
     private float time,scan=3,lease;
     private readonly ChaoMotion motion=new();
@@ -34,7 +35,8 @@ internal sealed class ChaoMusicGroup
     private sealed record JoinOption(ChaoIntroductions.Candidate Musician,ToyCar Lead,ToyCar Prop);
     private static bool FreeInstrument(ToyCar prop,ChaoIntroductions.Candidate candidate)=>
         ChaoToyAutonomy.For(candidate.Pet).CanChooseMusic(candidate.Pet) && GodotObject.IsInstanceValid(prop) && prop.IsInstrument && prop.CanPickUp && prop.PlayActor==null &&
-        prop.Position.DistanceTo(candidate.Actor.Position)<8 && !GardenArt.IsPondWater(prop.Position) && Clear(candidate.Actor,prop.Position);
+        prop.ReservationFree() && prop.Position.DistanceTo(candidate.Actor.Position)<8 &&
+        !GardenArt.IsPondWater(prop.Position) && Clear(candidate.Actor,prop.Position);
     private static List<JoinOption> Options(PetState root,ChaoIntroductions.Candidate candidate,IReadOnlyList<ChaoIntroductions.Candidate> all,ToyCar[] props)
     {
         var options=new List<JoinOption>();
@@ -57,7 +59,10 @@ internal sealed class ChaoMusicGroup
             ChaoThought.Clear(visitor.Art,visitor.Pet,this);
             ImportedChao.MovePose(visitor.Art,0,false,false,false,false,false,false);
         }
-        if (instrument!=null && GodotObject.IsInstanceValid(instrument)) instrument.Toss(Vector3.Zero);
+        if(instrument!=null && GodotObject.IsInstanceValid(instrument) && instrumentReservation is {} reserved &&
+            instrument.OwnsReservation(reserved))
+        {instrument.Toss(Vector3.Zero);instrument.ReleaseReservation(reserved);}
+        instrumentReservation=null;
         visitor=leader=null; instrument=leadInstrument=null; scan=4;
     }
 
@@ -77,6 +82,8 @@ internal sealed class ChaoMusicGroup
                 var option=options.FirstOrDefault(o=>o.Musician.Id==id);if(option==null)break;
                 options.RemoveAll(o=>o.Musician.Id==id);
                 if(!option.Lead.CanJoin || !Compatible(root,option.Musician,candidate) || !FreeInstrument(option.Prop,candidate))continue;
+                instrumentReservation=option.Prop.ReserveForEnsemble(candidate.Actor);
+                if(instrumentReservation==null)continue;
                 visitor=candidate; leader=option.Musician; instrument=option.Prop; leadInstrument=option.Lead;
                 ChaoDecisionEngine.BeginThought(candidate.Pet,this,ChaoDecisionEngine.Deliberate(candidate.Pet,
                     new("ensemble","Consider joining musician",.35f,.65f,0,.21f,.12f,options.Count+1)));
@@ -101,7 +108,8 @@ internal sealed class ChaoMusicGroup
             reserve?.Invoke(visitor!);
         }
         if (visitor==null || leader==null || instrument==null || leadInstrument==null) return;
-        if (!GodotObject.IsInstanceValid(visitor.Art) || !GodotObject.IsInstanceValid(leader.Art) ||
+        if (!GodotObject.IsInstanceValid(instrument) || instrumentReservation is not {} reserved ||
+            !instrument.OwnsReservation(reserved) || !GodotObject.IsInstanceValid(visitor.Art) || !GodotObject.IsInstanceValid(leader.Art) ||
             !all.Any(c=>c.Id==leader.Id && c.Actor==leader.Actor) || !all.Any(c=>c.Id==visitor.Id && c.Actor==visitor.Actor) ||
             !leadInstrument.Performing || !visitor.Pet.CanAct || !leader.Pet.CanAct || GardenArt.IsPondWater(visitor.Actor.Position) || (lease-=dt)<=0)
         { Cancel(); return; }
@@ -138,9 +146,13 @@ internal sealed class ChaoMusicGroup
         var conductor=leadInstrument;
         var actor=visitor;
         var musicianId=leader.Id;
-        instrument=null; visitor=leader=null; leadInstrument=null; scan=4;
+        instrument=null; instrumentReservation=null; visitor=leader=null; leadInstrument=null; scan=4;
         actor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea("",true);
-        if (!propToPlay.BeginPlay(actor.Actor,actor.Pet)) propToPlay.Toss(Vector3.Zero);
+        if (!propToPlay.BeginReservedPlay(actor.Actor,actor.Pet,reserved))
+        {
+            if(propToPlay.OwnsReservation(reserved))
+            {propToPlay.Toss(Vector3.Zero);propToPlay.ReleaseReservation(reserved);}
+        }
         else { propToPlay.StartWith(conductor,actor.Id,musicianId); propToPlay.PlayPose(actor.Actor,actor.Art); }
     }
 

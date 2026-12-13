@@ -41,7 +41,8 @@ internal sealed partial class ExpeditionCompanion
     private bool lying, sitRest;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
-    internal object NavigationDiagnostic=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",
+    internal object NavigationDiagnostic=>NavigationView();
+    internal object NavigationView(object? reservations=null)=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",reservations,
         activity=Intent.ToString(), decision=Pet.State.ExpeditionDecision, wander=new { target=Goal.ToString(), status=route.Status.ToString(),
             waypoint=route.Waypoint?.ToString() ?? "none", remainingWaypoints=route.Remaining,
             replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,

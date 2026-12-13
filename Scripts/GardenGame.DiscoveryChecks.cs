@@ -9,6 +9,7 @@ public partial class GardenGame
     private void CheckDiscoveries()
     {
         var original=expeditionTeam!;
+        original.Discoveries.CancelAll("Discovery fixture replaced");
         foreach(var member in original.Members){world.RemoveChild(member.Body);member.Body.QueueFree();}expeditionTeam=null;
         var interests=world.GetChildren().OfType<DiscoveryInterest>().ToArray();
         var flower=interests.First(i=>i.Definition.Kind==DiscoveryKind.Plant);
@@ -28,7 +29,11 @@ public partial class GardenGame
         {
             for(int count=1;count<=3;count++)
             {
-                if(team!=null)foreach(var m in team.Members){world.RemoveChild(m.Body);m.Body.QueueFree();}
+                if(team!=null)
+                {
+                    team.Discoveries.CancelAll("Discovery fixture changed");
+                    foreach(var m in team.Members){world.RemoveChild(m.Body);m.Body.QueueFree();}
+                }
                 owner=new PetState { Curiosity=100,Initiative=900,Run=200,Bond=100,Sociability=100 };owner.GardenEggs.Clear();
                 for(int i=1;i<count;i++)owner.GardenEggs.Add(new() { Id="discovery-peer-"+i,Hatched=true,Color=i==1 ? "Black" : "Yellow",
                     Chao=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
@@ -54,6 +59,7 @@ public partial class GardenGame
                     if(count==1 && !rebound && first!=null && ChaoDecisionEngine.OwnsThought(owner,first))
                     {
                         var thought=owner.Deliberation;
+                        var reservation=first.Reservation;
                         var spot=first.Spot;
                         var edited=SaveStore.Snapshot(owner);
                         edited.Name="Edited explorer";
@@ -63,7 +69,8 @@ public partial class GardenGame
                         rebound=ReferenceEquals(team.Discoveries.Sessions.Single(),first) &&
                             ReferenceEquals(edited.Deliberation,thought) && ChaoDecisionEngine.OwnsThought(edited,first) &&
                             ReferenceEquals(team.Members[0].Pet.State,edited) && team.Members[0].Pet.Id=="main" &&
-                            first.Spot==spot && team.Discoveries.Reservations.Count==1;
+                            first.Spot==spot && reservation!=null && ReferenceEquals(first.Reservation,reservation) &&
+                            team.Discoveries.Reservations.Owns(reservation) && team.Discoveries.Reservations.Count==1;
                         if(!rebound)throw new Exception("Discovery rebind lost the reserved spot or active thought");
                     }
                     if(first?.Phase==DiscoveryPhase.AwaitPlayer)called=true;
@@ -169,11 +176,46 @@ public partial class GardenGame
                 }
                 if(team.Members.Select(m=>m.Pet.Id).Distinct().Count()!=count || !ReferenceEquals(team.Members[0].Pet.State,owner))throw new Exception("Research duplicated a pet or detached its live state");
             }
+            if(OS.GetCmdlineUserArgs().Contains("--reservation-audit") && team!=null)
+            {
+                team.Discoveries.CancelAll("End of focused discovery checks");
+                var nav=team.Navigation;
+                for(int i=0;i<interests.Length;i++)interests[i].Available=available[i];
+                var survey=nav.Nearest(flower.Position+new Vector3(1.6f,0,1.2f));
+                for(int i=0;i<team.Members.Count;i++)
+                {
+                    var member=team.Members[i];
+                    member.Pet.State.Personality=new(){Curious=100-i*25,Chatty=55-i*20};
+                    member.Pet.State.Initiative=900-i*200;
+                    member.Pet.State.Energy=member.Pet.State.Fullness=95;
+                    owner.Expedition.Memory(member.Pet.Id).Objects.Clear();
+                    float a=i*Mathf.Tau/3;
+                    member.Body.Position=nav.Nearest(flower.Position+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*2.6f);
+                    member.Body.Rotation=new(0,Mathf.Atan2(flower.Position.X-member.Body.Position.X,flower.Position.Z-member.Body.Position.Z),0);
+                }
+                owner.Expedition.ExplorationSeconds+=120;
+                team.Command("Wait",survey);
+                team.Discoveries.AutoScan=true;
+                int acquired=Reservations.Acquired,released=Reservations.Released,peak=0;
+                for(int tick=0;tick<18000;tick++)
+                {
+                    team.Step(1f/30,survey,camera);
+                    peak=Math.Max(peak,team.Discoveries.Reservations.Count);
+                }
+                int beforeCancel=team.Discoveries.Reservations.Count;
+                team.Discoveries.CancelAll("End of discovery simulation");
+                GD.Print($"DISCOVERY_RESERVATIONS: 600s, acquired={Reservations.Acquired-acquired}, released={Reservations.Released-released}, peak={peak}, active before cancel={beforeCancel}, remaining={team.Discoveries.Reservations.Count}");
+                if(team.Discoveries.Reservations.Count!=0)throw new Exception("Discovery cancellation retained a slot");
+            }
             GD.Print("DISCOVERY_OK: 1/2/3, physical research, shared slots/experience, attention/acknowledgement, commands, fatigue, distance, availability, FOV, occlusion, ray budget, live IDs");
         }
         finally
         {
-            if(team!=null)foreach(var m in team.Members){world.RemoveChild(m.Body);m.Body.QueueFree();}
+            if(team!=null)
+            {
+                team.Discoveries.CancelAll("Discovery fixture ended");
+                foreach(var m in team.Members){world.RemoveChild(m.Body);m.Body.QueueFree();}
+            }
             for(int i=0;i<interests.Length;i++)interests[i].Available=available[i];
             RestoreExpeditionTeam();
         }

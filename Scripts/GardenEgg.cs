@@ -40,8 +40,8 @@ public partial class GardenEgg : CharacterBody3D
     private readonly IslandNap islandNap=new();
     private readonly ChaoVocal voice=new();
     private readonly FruitReaction fruitReaction=new();
-    internal System.Collections.Generic.Dictionary<int,ChaoRest> BedSpaces { set => rest.Spaces=value; }
-    internal System.Collections.Generic.Dictionary<int,IslandNap> IslandSpaces { set => islandNap.Spaces=value; }
+    internal ChaoReservations BedSpaces { set=>rest.Spaces=value; }
+    internal ChaoReservations IslandSpaces { set => islandNap.Spaces=value; }
     internal void ConfuseOverOffer() => fruitReaction.Confuse();
     internal bool CanAcceptFruit => Chao!=null && fruitReaction.CanAcceptFruit(Chao);
     internal bool AnticipatesFruit => fruitReaction.AnticipatesFruit;
@@ -51,7 +51,11 @@ public partial class GardenEgg : CharacterBody3D
     private GardenActivityAdapter? activityAdapter;
     internal GardenActivityAdapter ActivityAdapter=>activityAdapter ??=new(this,()=>visual,interests,rest,leisure,motion,Data.Id,
         IsInsideTree() ? (GetTree().CurrentScene as GardenGame)?.ActionSession : null);
-    internal void EndGardenActions()=>activityAdapter?.Reset();
+    internal void EndGardenActions()
+    {
+        activityAdapter?.Reset();rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();
+    }
+    internal void CancelItemApproach(Node3D item)=>activityAdapter?.CancelTarget(item);
     internal void PrepareActivityFrame(float dt)
     {
         if(Chao is {} state && GetTree().CurrentScene is GardenGame game)
@@ -95,6 +99,8 @@ public partial class GardenEgg : CharacterBody3D
 
     public override void _Ready()
     {
+        rest.Actor=this;
+        rest.ChaoId=Data.Id;
         CollisionLayer=0;
         AddToGroup("GardenChao");
         AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });

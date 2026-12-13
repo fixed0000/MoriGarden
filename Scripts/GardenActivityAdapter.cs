@@ -7,15 +7,32 @@ namespace Mori;
 
 internal sealed class GardenActivityClaims
 {
-    private readonly Dictionary<ulong,CharacterBody3D> targets=new();
-    private readonly Dictionary<CharacterBody3D,Vector3> resting=new();
-    internal bool Free(Node3D target,CharacterBody3D actor)=>!targets.TryGetValue(target.GetInstanceId(),out var owner) || !GodotObject.IsInstanceValid(owner) || owner==actor;
-    internal bool Acquire(Node3D target,CharacterBody3D actor)
-    {if(!Free(target,actor))return false;targets[target.GetInstanceId()]=actor;return true;}
-    internal bool RestFree(CharacterBody3D actor)=>!resting.Any(e=>e.Key!=actor && GodotObject.IsInstanceValid(e.Key) && e.Value.DistanceTo(actor.Position)<.72f);
-    internal void ReserveRest(CharacterBody3D actor)=>resting[actor]=actor.Position;
-    internal void Release(CharacterBody3D actor)
-    {foreach(var key in targets.Where(p=>p.Value==actor || !GodotObject.IsInstanceValid(p.Value)).Select(p=>p.Key).ToArray())targets.Remove(key);resting.Remove(actor);}
+    private readonly ChaoReservations registry;
+    private readonly Func<string> area;
+    internal GardenActivityClaims(ChaoReservations registry,Func<string> area){this.registry=registry;this.area=area;}
+    internal static string ActorId(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.Data.Id :
+        actor.IsInsideTree() && actor.GetTree().CurrentScene is GardenGame game && game.IsMoriActor(actor) ? "main" : "actor-"+actor.GetInstanceId();
+    internal static ResourceKey Key(ChaoReservations registry,string area,Node3D target)=>
+        registry.Key(area,target is ToyCar ? "Toy" : "Fruit",target.GetInstanceId().ToString());
+    internal bool Free(Node3D target,CharacterBody3D actor)
+    {
+        var lease=registry.Find(Key(registry,area(),target));
+        return lease==null || lease.Owner.ChaoId==ActorId(actor);
+    }
+    internal ResourceReservation? Acquire(Node3D target,CharacterBody3D actor)=>
+        registry.Acquire(new(Key(registry,area(),target),Valid:()=>Live(target) && Live(actor)),
+            registry.Begin(ActorId(actor),"ChaoInterests"));
+    private static bool Live(Node node)=>GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
+    private ResourceRequest Rest(CharacterBody3D actor)=>new(registry.Key(area(),"Ground rest",actor.GetInstanceId().ToString()),
+        actor.Position,()=>Live(actor),other=>other.Request.Key.Kind=="Ground rest" &&
+            other.Request.Data is Vector3 point && point.DistanceTo(actor.Position)<.72f);
+    internal bool RestFree(CharacterBody3D actor)=>registry.IsAvailable(Rest(actor),registry.Find(Rest(actor).Key)?.Owner);
+    internal ResourceReservation? ReserveRest(CharacterBody3D actor)=>registry.Acquire(Rest(actor),registry.Begin(ActorId(actor),"ChaoRest"));
+    internal void Release(ResourceReservation? lease){if(lease!=null)registry.Release(lease);}
+    internal bool IsTarget(ResourceReservation lease,Node3D target)=>registry.Owns(lease) &&
+        lease.Request.Key==Key(registry,area(),target);
+    internal void AssignGroundRest(ChaoRest rest,ResourceReservation lease)=>rest.AdoptGroundReservation(registry,lease);
+
 }
 internal sealed record GardenActivityContext(Node3D World,bool MainGarden,string AreaId,IEnumerable<FruitTree> Fruits,IEnumerable<ToyCar> Toys,
     GardenActivityClaims Claims,Func<CharacterBody3D,int> SocialTargets,Func<CharacterBody3D,bool> StartSocial,double GardenSeconds=0,bool UseGardenTime=false);
@@ -36,6 +53,8 @@ internal sealed class GardenActivityAdapter
     internal readonly ChaoActivityCoordinator Coordinator;
     private GardenActivityContext context=null!;
     private PetState pet=null!;
+    private ResourceReservation? claim;
+    private void ReleaseClaim(){context?.Claims.Release(claim);claim=null;}
     private bool started,extra,asleep,social,socialBall;
     private double nextScan;
     private ActivityAvailability[] available=Array.Empty<ActivityAvailability>();
@@ -47,6 +66,7 @@ internal sealed class GardenActivityAdapter
     internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,ChaoInterests interests,ChaoRest rest,ChaoLeisure leisure,ChaoMotion motion,string id,Guid? session=null)
     {
         stableId=id;phaseOffset=GardenRhythmContext.OffsetFor(id);this.actor=actor;this.art=art;this.interests=interests;this.rest=rest;this.leisure=leisure;this.motion=motion;
+        rest.Actor=actor;
         int seed=17;foreach(char c in id)seed=unchecked(seed*31+c);Coordinator=new(new Random(seed));
         Coordinator.Lifecycle=new(id,session ?? Guid.NewGuid());leisure.BindLifecycle(Coordinator.Lifecycle,art);
     }
@@ -58,6 +78,11 @@ internal sealed class GardenActivityAdapter
     }
 
     internal bool Allows(ChaoActivity activity)=>Coordinator.SelectedActivity==activity;
+    internal void CancelTarget(Node3D target)
+    {
+        if(claim==null || !context.Claims.IsTarget(claim,target) || interests.Target!=target)return;
+        interests.Cancel(actor,art());ReleaseClaim();Coordinator.Fail("Player took the reserved item");started=socialBall=false;
+    }
     private void StartWander()
     {
         var action=Lifecycle.TryPlan(context.AreaId,"Wander","Free roaming","ChaoWander",Coordinator.LastDecision,
@@ -111,7 +136,7 @@ internal sealed class GardenActivityAdapter
         if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
         ObserveResult();
         if(Lifecycle.Current is {Outcome:not null})return;
-        if(controlled){context.Claims.Release(actor);Coordinator.Suspend("Player interaction or call");started=false;return;}
+        if(controlled){ReleaseClaim();Coordinator.Suspend("Player interaction or call");started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
         if(shared)
         {Coordinator.Adopt(Coordinator.SelectedActivity==ChaoActivity.Play ? ChaoActivity.Play : ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;return;}
@@ -135,7 +160,7 @@ internal sealed class GardenActivityAdapter
             // Rising/settling is already guarded by callers; do not complete it early.
             if(art() is ImportedChao model && model.PoseKind==ChaoPoseKind.Rise)return;
             string reason=a is ChaoActivity.Eat or ChaoActivity.Play ? interests.LastFailureReason : a==ChaoActivity.Sleep ? rest.LastFailureReason : a==ChaoActivity.Leisure ? leisure.LastFailureReason : "";
-            context.Claims.Release(actor);if(reason.Length>0)Coordinator.Fail(reason);else Coordinator.Complete();
+            ReleaseClaim();if(reason.Length>0)Coordinator.Fail(reason);else Coordinator.Complete();
             started=socialBall=false;nextScan=0;
         }
     }
@@ -151,7 +176,7 @@ internal sealed class GardenActivityAdapter
         {
             bool migrated=Lifecycle.Current!=null;
             CancelAction("Urgent physiological need",physiological:true);
-            interests.Cancel(actor,art());leisure.Cancel(art());context.Claims.Release(actor);
+            interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();
             if(!migrated)Coordinator.Interrupt("Urgent physiological need");
             started=socialBall=false;
         }
@@ -185,15 +210,15 @@ internal sealed class GardenActivityAdapter
                 if(choice==ChaoActivity.Wander)StartWander();
                 return;
             }
-            context.Claims.Release(actor);Coordinator.Fail("Target became unavailable before start");available=Probe();
+            ReleaseClaim();Coordinator.Fail("Target became unavailable before start");available=Probe();
         }
     }
     private bool StartLeisure()=>leisure.Reconsider(actor);
     private bool BeginInterest(ChaoActivity activity)
     {
         if(!interests.BeginSelected(activity,actor,pet,context.Fruits,context.Toys,Usable))return false;
-        if(interests.Target is {} target && context.Claims.Acquire(target,actor))
-        {if(target is ToyCar {IsBeachBall:true} ball && ball.BeginPlay(actor,pet))interests.Cancel(actor,art());return true;}
+        if(interests.Target is {} target && (claim=context.Claims.Acquire(target,actor))!=null)
+        {interests.ReservedTarget=claim;if(target is ToyCar {IsBeachBall:true} ball && ball.BeginReservedPlay(actor,pet,claim))interests.Cancel(actor,art());return true;}
         interests.Cancel(actor,art());return false;
     }
     internal bool TrySocialBall()=>BeginSocialBall();
@@ -201,15 +226,15 @@ internal sealed class GardenActivityAdapter
     {
         if(context.SocialTargets(actor)<=0)return false;
         bool ok=interests.BeginSelected(ChaoActivity.Play,actor,pet,Array.Empty<FruitTree>(),context.Toys.Where(t=>t.IsBeachBall),Usable);
-        if(ok && interests.Target is {} target && context.Claims.Acquire(target,actor)){if(target is ToyCar ball && ball.BeginPlay(actor,pet))interests.Cancel(actor,art());socialBall=true;return true;}
+        if(ok && interests.Target is {} target && (claim=context.Claims.Acquire(target,actor))!=null)
+        {interests.ReservedTarget=claim;if(target is ToyCar ball && ball.BeginReservedPlay(actor,pet,claim))interests.Cancel(actor,art());socialBall=true;return true;}
         if(ok)interests.Cancel(actor,art());return false;
     }
     private bool BeginRest()
     {
         if(context.MainGarden && rest.FreeSlots>0 && actor.Position.DistanceTo(ChaoRest.Bed)<10)
         {rest.Request(actor.Position);return rest.Requested;}
-        if(!context.Claims.RestFree(actor) || !rest.RequestGround(actor))return false;
-        context.Claims.ReserveRest(actor);return true;
+        return context.Claims.RestFree(actor) && rest.RequestGround(actor,context.Claims);
     }
     private ActivityAvailability[] Probe()
     {
@@ -251,6 +276,6 @@ internal sealed class GardenActivityAdapter
         return true;
     }
     internal void ReserveSocial()
-    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());context?.Claims.Release(actor);Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
-    internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}context?.Claims.Release(actor);Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
+    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
+    internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}ReleaseClaim();Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
 }

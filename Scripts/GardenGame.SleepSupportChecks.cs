@@ -36,14 +36,14 @@ public partial class GardenGame
                 body.Position = bed;
                 start();
                 step();
-                Require(asleep() && bedSpaces.ContainsValue(rest), "sleep and reservation persist on the mattress");
+                Require(asleep() && rest.HasBedReservation, "sleep and reservation persist on the mattress");
                 body.MoveAndCollide(Vector3.Right * .12f);
                 step();
                 Require(asleep(), "small movement on the mattress preserves sleep");
                 body.MoveAndCollide(Vector3.Back * 1.5f);
                 float leavingHeight = body.Position.Y;
                 step();
-                Require(!asleep() && airborne() && !bedSpaces.ContainsValue(rest), "loss of support wakes, releases and falls");
+                Require(!asleep() && airborne() && !rest.HasBedReservation, "loss of support wakes, releases and falls");
                 for (int frame = 0; frame < 90 && airborne(); frame++)
                 {
                     step();
@@ -60,7 +60,7 @@ public partial class GardenGame
                 step();
                 Require(asleep() && !airborne(), "ground sleep persists");
                 pickup();
-                Require(!asleep() && !bedSpaces.ContainsValue(rest), "pickup wakes and clears the reservation");
+                Require(!asleep() && !rest.HasBedReservation, "pickup wakes and clears the reservation");
             }
 
             Exercise(friend, moriRest, () => sleeping, () => chaoMotion.Airborne,

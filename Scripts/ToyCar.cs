@@ -8,6 +8,61 @@ public partial class ToyCar : CharacterBody3D
     private static readonly Vector3 Home=new(10,0,5);
     // Shared with toy subclasses (BuildingBlocks) so they use the same play session, credit and cooldown.
     private protected CharacterBody3D? player;
+    private ChaoReservations? playRegistry;
+    private ChaoReservations? standaloneReservations;
+    private ResourceReservation? playReservation,offeredReservation;
+    internal ResourceReservation? PlayReservation=>playReservation;
+    internal bool BeginReservedPlay(CharacterBody3D actor,PetState state,ResourceReservation? reservation)
+    {
+        offeredReservation=reservation;
+        try{return BeginPlay(actor,state);}
+        finally{offeredReservation=null;}
+    }
+    private GardenGame? ReservationGame=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
+    private ChaoReservations Registry=>ReservationGame?.Reservations ?? (standaloneReservations??=new());
+    private ResourceKey PlayKey(ChaoReservations registry)=>GardenActivityClaims.Key(registry,ReservationGame?.ReservationArea ?? "fixture",this);
+    private ResourceRequest PlayRequest(ChaoReservations registry,CharacterBody3D actor)=>new(PlayKey(registry),
+        Valid:()=>IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion() &&
+            IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion());
+    internal bool ReservationFree()=>ReservationGame is {} game ?
+        game.Reservations.Find(PlayKey(game.Reservations))==null :
+        standaloneReservations==null || standaloneReservations.Find(PlayKey(standaloneReservations))==null;
+    internal ResourceReservation? ReserveForEnsemble(CharacterBody3D actor)
+    {
+        var registry=Registry;
+        return registry.Acquire(PlayRequest(registry,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(ChaoMusicGroup)));
+    }
+    internal bool OwnsReservation(ResourceReservation lease)=>Registry.Owns(lease);
+    internal void ReleaseReservation(ResourceReservation lease)=>Registry.Release(lease);
+    private protected bool ReservePlayback(CharacterBody3D actor)
+    {
+        if(!IsInsideTree() || player!=null && player!=actor)return false;
+        var registry=Registry;
+        var owner=registry.Begin(GardenActivityClaims.ActorId(actor),GetType().Name);
+        var key=PlayKey(registry);
+        var previous=offeredReservation ?? playReservation;
+        var lease=previous!=null
+            ? previous.Request.Key==key && previous.Owner.ChaoId==owner.ChaoId ? registry.Transfer(previous,owner) : null
+            : registry.Acquire(PlayRequest(registry,actor),owner);
+        if(lease==null)return false;
+        playRegistry=registry;playReservation=lease;
+        return true;
+    }
+    internal ResourceReservation? TransferPlayback(ResourceReservation prior,string executor,System.Guid? shared=null)
+    {
+        if(!ReferenceEquals(playReservation,prior) || playRegistry==null)return null;
+        var owner=prior.Owner.Executor==executor ? prior.Owner with { SharedSessionId=shared } :
+            playRegistry.Begin(prior.Owner.ChaoId,executor,shared);
+        var next=playRegistry.Transfer(prior,owner);
+        if(next!=null)playReservation=next;
+        return next;
+    }
+    internal void ReleasePlaybackReservation()
+    {
+        if(playReservation!=null)playRegistry?.Release(playReservation);
+        playReservation=null;
+    }
+    public override void _ExitTree()=>ReleasePlaybackReservation();
     private protected PetState? playChao;
     private protected Node3D? playArt;
     private protected float playing, cooldown;
@@ -44,6 +99,8 @@ public partial class ToyCar : CharacterBody3D
     public bool IsInstrument => IsFlute || IsElectricGuitar || IsSynthesizer || IsDrums;
     internal bool IsGroundToy => !IsInstrument && !IsRattle && !IsBeachBall;
     internal CharacterBody3D? PlayActor => player;
+    internal bool PhysicallyHeldBy(CharacterBody3D actor)=>IsBeachBall ? ballHolder==actor :
+        player==actor && playArt!=null && playing<PlayDuration && (IsRattle || IsInstrument);
     internal PetState? PlayState => playChao;
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {if(player==actor){playChao=state;playArt=art;}}
@@ -295,13 +352,15 @@ public partial class ToyCar : CharacterBody3D
         playArt=null;
         held=false;
         cooldown=18;
+        ReleasePlaybackReservation();
     }
 
-    public bool TakeFromPlay()
+    public bool TakeFromPlay(System.Action? stopSharedSession=null)
     {
         if (playChao==null) return false;
         playChao.ChangeRelationship(-.55f);
-        EndPlay();
+        stopSharedSession?.Invoke();
+        if(player!=null)EndPlay();
         return true;
     }
 
@@ -369,6 +428,7 @@ public partial class ToyCar : CharacterBody3D
     public virtual bool BeginPlay(CharacterBody3D actor,PetState chao)
     {
         if (GardenArt.IsPondWater(actor.Position) || (!IsRattle && !IsInstrument && !IsBeachBall && !chao.EnjoysToyCars) || chao.Fun>=100) return false;
+        if(!ReservePlayback(actor))return false;
         player=actor; playChao=chao; socialActorId=null;playing=phraseOffset=0; held=inFlight=false;
         preferenceSession=System.Guid.NewGuid().ToString("N");
         habitSession=preferenceSession;

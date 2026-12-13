@@ -47,13 +47,14 @@ public partial class GardenGame
         RememberCarriedCompanion();
         mainActivity?.Reset();
         foreach(var resident in world.GetChildren().OfType<GardenEgg>())resident.EndGardenActions();
-        activityClaims=new();
+        expeditionTeam?.Discoveries.CancelAll("Location changed");
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
         if (!restoring && previous==GardenZone.Garden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         introductions.Cancel(); ballGame.Cancel(); musicGroup.Cancel(); casualSocial.Cancel(); companionWalk.Cancel(); sharedRest.Cancel(); socialReactions.ClearPresentation();
+        CanInGarden?.CancelCurrent();
         CloseRelationships();
         courtship.Clear();
         moriPillar.Cancel();
@@ -67,7 +68,7 @@ public partial class GardenGame
         heldFruit = null;
         heldEgg = null; recentHatch=null; recentCardTime=0; shopOpen=false; machineLoad=0; moriRest.Cancel(); moriLeisure.Cancel(friendArt);
         petSession=false; pettedResident=null; pettingTime=0; moriTouch.Cancel(); moriRising.Cancel(); leapAfterRising=false;
-        bedSpaces.Clear(); islandSpaces.Clear(); sleeping=false; moriFruitReaction.Interrupt(friendArt);
+        sleeping=false; moriFruitReaction.Interrupt(friendArt);
         moriIslandNap.Cancel(friendArt);
         offerTime = eatTime = thinkTime = 0;
         pickingItem=false; releaseObject=null;

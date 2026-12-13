@@ -6,7 +6,17 @@ namespace Mori;
 public partial class GardenGame
 {
     private GardenActivityAdapter? mainActivity;
-    private GardenActivityClaims activityClaims=new();
+    internal ChaoReservations Reservations { get; }=new();
+    internal bool IsMoriActor(CharacterBody3D actor)=>actor==friend;
+    internal string ReservationArea=>travel.AreaId(zone);
+    private void CancelItemApproach(Node3D item)
+    {
+        mainActivity?.CancelTarget(item);
+        foreach(var resident in GardenResidents)resident.CancelItemApproach(item);
+    }
+    private GardenActivityClaims? claims;
+    private GardenActivityClaims activityClaims=>claims ??=new(Reservations,()=>travel.AreaId(zone));
+    internal GardenActivityClaims GroundRestClaims=>activityClaims;
     private readonly ChaoCasualSocial casualSocial=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
@@ -23,6 +33,8 @@ public partial class GardenGame
         return continuing || coordinator.CanJoinSocial || initiator && coordinator.SelectedActivity==ChaoActivity.Socialize && coordinator.CurrentExecutor=="pending start";
     }
     // Read-only navigation snapshot per Chao for the editor; never saved.
+    private string[] HeldItems(CharacterBody3D actor)=>GardenToys.Where(toy=>toy.PhysicallyHeldBy(actor))
+        .Select(toy=>toy.ItemName).ToArray();
     private System.Collections.Generic.Dictionary<string,object> NavigationDiagnostics
     {
         get
@@ -30,12 +42,15 @@ public partial class GardenGame
             var rows=new System.Collections.Generic.Dictionary<string,object>
             {
                 ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
-                    wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic()}
+                    wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic(),
+                    reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
-                    wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic()};
-            if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)rows[member.Pet.Id]=member.NavigationDiagnostic;
+                    wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
+                    reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg)};
+            if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
+                rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id));
             return rows;
         }
     }
@@ -61,7 +76,7 @@ public partial class GardenGame
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
     }
-    internal System.Guid ActionSession { get; }=System.Guid.NewGuid();
+    internal System.Guid ActionSession=>Reservations.SessionId;
     private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main",ActionSession);
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),GardenToys,activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);

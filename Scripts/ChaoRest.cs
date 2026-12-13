@@ -10,7 +10,15 @@ internal sealed class ChaoRest
     private static readonly Vector3[] Slots={
         new(-.39f,0,.33f),new(.39f,0,.33f),new(-.39f,0,-.36f),new(.39f,0,-.36f)
     };
-    public System.Collections.Generic.Dictionary<int,ChaoRest> Spaces { get; set; }=new();
+    internal ChaoReservations Spaces { get; set; }=new();
+    internal string? ChaoId { get; set; }
+    internal CharacterBody3D? Actor { get; set; }
+    private ResourceReservation? spotReservation;
+    private ChaoReservations? groundRegistry;
+    internal bool HasBedReservation=>spotReservation!=null && groundRegistry==null && Spaces.Owns(spotReservation);
+    private ResourceKey BedKey(int index)=>Spaces.Key(LeisureDestinationCatalog.Area,"Bed slot",index.ToString());
+    internal void AdoptGroundReservation(ChaoReservations registry,ResourceReservation lease)
+    {groundRegistry=registry;spotReservation=lease;}
     private int slot=-1;
     private Vector3 approach;
     private Vector3 destination;
@@ -21,7 +29,7 @@ internal sealed class ChaoRest
     private bool landed, fallingFromRest;
     internal bool GroundRest { get; private set; }
     internal string LastFailureReason { get; private set; }="";
-    internal int FreeSlots=>Enumerable.Range(0,Slots.Length).Count(i=>!Spaces.ContainsKey(i));
+    internal int FreeSlots=>Enumerable.Range(0,Slots.Length).Count(i=>Spaces.Find(BedKey(i))==null);
     private readonly ChaoWander detour=new();
     public bool HandlesPose => GroundRest || hop>0;
     private readonly ChaoMotion walk=new();
@@ -29,17 +37,21 @@ internal sealed class ChaoRest
 
     public void Request(Vector3 actor)
     {
-        if (Requested || slot>=0) return;
+        if (Requested || spotReservation!=null) return;
         GroundRest=false;LastFailureReason="";
         float nearest=float.MaxValue;
         for (int i=0;i<Slots.Length;i++)
         {
             float distance=actor.DistanceSquaredTo(Bed+Slots[i]);
-            if (Spaces.ContainsKey(i) || distance>=nearest) continue;
+            if (Spaces.Find(BedKey(i))!=null || distance>=nearest) continue;
             slot=i; nearest=distance;
         }
         if (slot<0) return;
-        Spaces[slot]=this;
+        var actorNode=Actor;
+        spotReservation=Spaces.Acquire(new(BedKey(slot),Valid:actorNode==null ? null :
+            ()=>GodotObject.IsInstanceValid(actorNode) && actorNode.IsInsideTree() && !actorNode.IsQueuedForDeletion()),
+            Spaces.Begin(ChaoId ?? "rest fixture",nameof(ChaoRest)));
+        if(spotReservation==null){slot=-1;return;}
         Vector3 direction=actor-Bed;
         direction.Y=0;
         direction=direction.LengthSquared()<.02f ? Vector3.Back : direction.Normalized();
@@ -50,16 +62,22 @@ internal sealed class ChaoRest
         timeout=35;
         Requested=true;
     }
-    internal bool RequestGround(CharacterBody3D actor)
+    internal bool RequestGround(CharacterBody3D actor,GardenActivityClaims? claims=null)
     {
-        if(Requested || !GardenActivityAdapter.SafeRestFloor(actor))return false;
+        if(Requested || spotReservation!=null || !GardenActivityAdapter.SafeRestFloor(actor))return false;
+        claims??=(actor.GetTree().CurrentScene as GardenGame)?.GroundRestClaims ??
+            new GardenActivityClaims(Spaces,()=>LeisureDestinationCatalog.Area);
+        var lease=claims.ReserveRest(actor);
+        if(lease==null)return false;
+        claims.AssignGroundRest(this,lease);
         GroundRest=true;LastFailureReason="";approach=destination=actor.Position;hop=0;landed=true;settling.Cancel();timeout=35;Requested=true;return true;
     }
 
     public void Cancel()
     {
         Requested=false; hop=0; settling.Cancel(); fallingFromRest=false; detour.ClearRoute("rest released");
-        if (slot>=0 && Spaces.TryGetValue(slot,out var owner) && owner==this) Spaces.Remove(slot);
+        if(spotReservation!=null)(groundRegistry ?? Spaces).Release(spotReservation);
+        spotReservation=null;groundRegistry=null;
         slot=-1;
     }
 
