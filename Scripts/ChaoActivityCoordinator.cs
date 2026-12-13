@@ -13,6 +13,7 @@ public sealed record ActivityAvailability(ChaoActivity Activity,bool Available,s
     ActivityInterruptibility Interruptibility,int AvailableTargetCount);
 public sealed record ActivityScore(ActivityAvailability Availability,float Score)
 {
+    public ChaoOptionScore? Assessment { get; init; }
     public float BaseScore { get; init; }
     public float PersonalityAdjustment { get; init; }
     public float HabitAdjustment { get; init; }
@@ -44,6 +45,8 @@ public sealed class ChaoActivityCoordinator
     public string CurrentExecutor { get; private set; }="";
     public ActivityInterruptibility Interruptibility { get; private set; }=ActivityInterruptibility.LongOptional;
     public IReadOnlyList<ActivityScore> Scores { get; private set; }=Array.Empty<ActivityScore>();
+    public ChaoDecision? LastDecision { get; private set; }
+    public IReadOnlyList<ActivityScore> DecisionScores { get; private set; }=Array.Empty<ActivityScore>();
     public IReadOnlyList<ActivityCompletion> History=>history.ToArray();
     public int Selections { get; private set; }
     public int Interruptions { get; private set; }
@@ -64,23 +67,36 @@ public sealed class ChaoActivityCoordinator
         var previous=history.LastOrDefault();
         Scores=options.Select(a=>
         {
-            if(!a.Available || a.AvailableTargetCount<=0)return new ActivityScore(a,0);
+            ActivityScore Unavailable(ActivityAvailability status,string reason) => new(status,0) {
+                Assessment=ChaoDecisionEngine.Evaluate(
+                    new(a.Activity.ToString(),null,ChaoFeasibility.Unavailable,reason,a.EstimatedDuration),
+                    new(0,0,0)) };
+            if(!a.Available || a.AvailableTargetCount<=0)
+                return Unavailable(a,!a.Available ? a.Reason : "No available targets");
             if(failures.TryGetValue(a.Activity,out var failure) && Now<failure.Until)
-                return new ActivityScore(a with{Available=false,Reason=$"Retry at {failure.Until:0.0}s: {failure.Reason}"},0);
+            {
+                string reason=$"Retry at {failure.Until:0.0}s: {failure.Reason}";
+                return Unavailable(a with{Available=false,Reason=reason},reason);
+            }
             ChaoNeed? need=NeedFor(a.Activity);
-            float score=a.Activity switch
-            {ChaoActivity.Leisure=>.15f+needs[ChaoNeed.Boredom].Weight*.25f,ChaoActivity.Wander=>.15f,
-                _=>(a.Activity==ChaoActivity.Play ? .12f : .10f)+needs[need!.Value].Weight*.75f};
+            float baseline=a.Activity switch {ChaoActivity.Leisure or ChaoActivity.Wander=>.15f,ChaoActivity.Play=>.12f,_=>.10f};
+            float needWeight=a.Activity==ChaoActivity.Leisure ? needs[ChaoNeed.Boredom].Weight*.25f :
+                need is {} activeNeed ? needs[activeNeed].Weight*.75f : 0;
+            float score=baseline+needWeight;
             bool criticalPhysiology=a.Activity is ChaoActivity.Eat or ChaoActivity.Sleep && needs[need!.Value].Level==NeedUrgency.Critical;
             bool alternatives=options.Any(o=>o.Activity!=a.Activity && o.Available && o.AvailableTargetCount>0 && (!failures.TryGetValue(o.Activity,out var f) || f.Until<=Now));
             var personality=personalityWeights.Evaluate(a.Activity,score,need is {} n ? needs[n].Level : NeedUrgency.Low);
             float habit=pet.ActivityHabits.EffectiveBias(a.Activity,pet.History.Seconds);
             float daily=ChaoDailyRhythmScorer.Evaluate(a.Activity,rhythm).Adjustment;
-            float beforeRepeat=Math.Clamp(score+personality.Adjustment+habit+daily,0,1);
             float penalty=previous?.Activity==a.Activity && !criticalPhysiology && alternatives ? .15f : 0;
-            return new ActivityScore(a,Math.Max(0,beforeRepeat-penalty))
-            {BaseScore=score,PersonalityAdjustment=personality.Adjustment,HabitAdjustment=habit,RhythmAdjustment=daily,FinalScore=beforeRepeat,
-                RepeatPenalty=penalty,Contributions=personality.Contributions};
+            var option=new ChaoOption(a.Activity.ToString(),null,ChaoFeasibility.Routine,a.Reason,a.EstimatedDuration,
+                NeedSatisfaction:need is {} relevant ? needs[relevant].Weight :
+                    a.Activity==ChaoActivity.Leisure ? needs[ChaoNeed.Boredom].Weight : null);
+            var factors=new ChaoDecisionFactors(baseline,needWeight,personality.Adjustment,Habit:habit,Rhythm:daily);
+            var evaluated=ChaoDecisionEngine.Evaluate(option,factors,penalty);
+            return new ActivityScore(a,evaluated.FinalScore)
+            {Assessment=evaluated,BaseScore=score,PersonalityAdjustment=personality.Adjustment,HabitAdjustment=habit,RhythmAdjustment=daily,
+                FinalScore=evaluated.BeforeRepeat,RepeatPenalty=penalty,Contributions=personality.Contributions};
         }).ToArray();
         return Scores;
     }
@@ -95,26 +111,39 @@ public sealed class ChaoActivityCoordinator
             .OrderByDescending(n=>n.Weight).ThenBy(n=>n.Need).Select(n=>n.Need==ChaoNeed.Hunger ? ChaoActivity.Eat : ChaoActivity.Sleep)
             .Select(a=>Scores.FirstOrDefault(s=>s.Availability.Activity==a && s.Availability.Available && s.Score>0)).FirstOrDefault(s=>s!=null);
         ActivityAvailability selected;
-        if(critical!=null)selected=critical.Availability;
+        string reason;
+        if(critical!=null){selected=critical.Availability;reason="Critical physiological need";}
         else
         {
             var close=Scores.Where(s=>s.Availability.Available && s.Score>0 && best-s.Score<=.12f+.000001f).ToArray();
-            if(close.Length==0)return null;
-            if(close.Length==1)selected=close[0].Availability;
+            if(close.Length==0)
+            {
+                RecordDecision(null,"No eligible action with a positive score");
+                return null;
+            }
+            if(close.Length==1){selected=close[0].Availability;reason="Only candidate within the close-choice window";}
             else
             {
                 float baseBest=Scores.Where(s=>s.Availability.Available).Max(s=>s.BaseScore);
                 close=close.Select(s=>s with{RandomVariation=baseBest-s.BaseScore<=.10f+.000001f && personalityWeights.MaximumVariation>0
-                    ? ((float)random.NextDouble()*2-1)*personalityWeights.MaximumVariation : 0}).ToArray();
+                    ? ChaoDecisionEngine.Variation(random,personalityWeights.MaximumVariation) : 0}).ToArray();
                 Scores=Scores.Select(s=>close.FirstOrDefault(c=>c.Availability.Activity==s.Availability.Activity) ?? s).ToArray();
-                float total=close.Sum(s=>Math.Max(.000001f,s.Score+s.RandomVariation)),pick=(float)random.NextDouble()*total;
-                selected=close[^1].Availability;
-                foreach(var score in close){pick-=Math.Max(.000001f,score.Score+score.RandomVariation);if(pick<=0){selected=score.Availability;break;}}
+                float Weight(ActivityScore row)=>Math.Max(.000001f,row.Score+row.RandomVariation);
+                selected=ChaoDecisionEngine.PickWeighted(close,Weight,close.Sum(Weight),random).Availability;
+                reason="Weighted choice among close candidates";
             }
         }
+        RecordDecision(selected.Activity,reason);
         Adopt(selected.Activity,"pending start",selected.Interruptibility);
         return SelectedActivity;
     }
+    private void RecordDecision(ChaoActivity? selected,string reason)
+    {
+        DecisionScores=Array.AsReadOnly(Scores.ToArray());
+        LastDecision=new(selected is {} activity
+            ? DecisionScores.First(row=>row.Availability.Activity==activity).Assessment?.Option : null,reason);
+    }
+
     public void Adopt(ChaoActivity activity,string executor,ActivityInterruptibility interruptibility)
     {
         if(SelectedActivity!=activity)

@@ -9,6 +9,16 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--decision-engine-check")>=0)
+{
+    ChaoDecisionChecks.Run(Check);
+    PersonalityModelChecks.Run(Check); PersonalityDecisionChecks.Run(Check);
+    ActivitySelectionChecks.Run(Check); ActivityHabitChecks.Run(Check); DailyRhythmChecks.Run(Check);
+    SocialReactionChecks.Run(Check); ChaoCompanionWalkChecks.Run(Check); ToyAutonomyChecks.Run(Check);
+    ChaoGroundNavigationChecks.Run(Check); PersonalityEditorChecks.Run(Check); EditorFixChecks.Run(Check);
+    Console.WriteLine($"DECISION_ENGINE_OK {checks}");return;
+}
+if(Array.IndexOf(args,"--garden-decision-baseline")>=0){Console.WriteLine(GardenDecisionBaseline.Run());return;}
 if(Array.IndexOf(args,"--navigation-check")>=0){ChaoGroundNavigationChecks.Run(Check);Console.WriteLine($"NAVIGATION_OK {checks}");return;}
 if(Array.IndexOf(args,"--jump-profile-check")>=0){JumpProfileChecks.Run(Check);Console.WriteLine($"JUMP_PROFILE_OK {checks}");return;}
 if(Array.IndexOf(args,"--ground-movement-check")>=0){GroundMovementChecks.Run(Check);Console.WriteLine($"GROUND_MOVEMENT_OK {checks}");return;}

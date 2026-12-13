@@ -174,6 +174,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
         self.walk_rows = {chao["id"]: chao.get("companionWalk") for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
+        self.decision_rows = {chao["id"]: (chao.get("currentState") or {}).get("activity") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
         if self.selected not in self.list_ids and not self.editor_dirty():
@@ -206,6 +207,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_casual_social()
             self.refresh_companion_walk()
             self.refresh_navigation()
+            self.refresh_decisions()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
                 if not self.editor_dirty():
@@ -587,6 +589,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.navigation_label.pack(anchor="w", fill="x")
         navigation.bind("<Configure>", lambda e: self.navigation_label.configure(wraplength=max(240,e.width-12)))
         self.refresh_navigation()
+        decisions = ttk.Frame(sections, padding=6)
+        sections.add(decisions, text="Decisions")
+        self.decision_text = tk.StringVar()
+        decision_label = ttk.Label(decisions, textvariable=self.decision_text, wraplength=650, justify="left")
+        decision_label.pack(anchor="nw", fill="x")
+        decisions.bind("<Configure>", lambda e: decision_label.configure(wraplength=max(240, e.width-12)))
+        self.refresh_decisions()
         section_choice.configure(values=[sections.tab(t, "text") for t in sections.tabs()])
         section_choice.current(0)
         section_choice.bind("<<ComboboxSelected>>", lambda _e: sections.select(section_choice.current()))
@@ -635,6 +644,42 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                   "PairCooldownRemaining": "Pair cooldown (s)", "ActorCooldownRemaining": "Actor cooldown (s)", "LastCancellationReason": "Last cancellation reason",
                   "SuccessfulEncounters": "Successful encounters (executor)", "CancelledEncounters": "Cancelled encounters (executor)"}
         self.casual_text.set("Casual social encounters — read-only\n"+"\n".join(f"{label}: {data.get(key, 'Unavailable')}" for key,label in labels.items()))
+
+    def refresh_decisions(self):
+        if not hasattr(self, "decision_text"):
+            return
+        activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
+        decision = activity.get("LastDecision")
+        if not decision:
+            self.decision_text.set("No garden decision recorded for this Chao.")
+            return
+        selected = decision.get("Selected") or {}
+        lines = [f"Last choice · {selected.get('ActionId', 'None')}  |  {decision['Reason']}"]
+        for row in activity.get("DecisionScores", []):
+            evaluation = row.get("Assessment") or {}
+            option = evaluation.get("Option") or {}
+            factors = evaluation.get("Factors") or {}
+            name = option.get("ActionId", row["Availability"]["Activity"])
+            target = option.get("TargetId")
+            if target:
+                name += f" → {target}"
+            if option.get("Feasibility") == 0:
+                lines.append(f"{name} · unavailable · {option.get('AvailabilityReason', '')}")
+                continue
+            lines.append(
+                f"{name} · base {row['BaseScore']:.3f} (needs {factors.get('Need', 0):+.3f})  "
+                f"personality {row['PersonalityAdjustment']:+.3f}  habit {row['HabitAdjustment']:+.3f}  "
+                f"preference {factors.get('Preference', 0):+.3f}  experience {factors.get('Experience', 0):+.3f}\n"
+                f"    rhythm {row['RhythmAdjustment']:+.3f}  repeat −{row['RepeatPenalty']:.3f}  "
+                f"choice score {row['Score']:.3f}  Fickle {row['RandomVariation']:+.3f}"
+            )
+            perception = evaluation.get("Assessment")
+            if perception:
+                values = [f"{key.lower()} {perception[key]:.2f}" for key in ("Risk", "Success", "Difficulty")
+                          if perception.get(key) is not None]
+                if values:
+                    lines.append("    Perceived " + " · ".join(values))
+        self.decision_text.set("\n".join(lines))
 
     def refresh_navigation(self):
         if not hasattr(self, "navigation_text"):
