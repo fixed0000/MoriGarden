@@ -66,6 +66,7 @@ public partial class ChaoArmReview : Node3D
         new("garden climb and pull-up",150,60,r=>r.WallClimb()),
         new("karate meditation",120,60,r=>r.Plain((a,f)=>ImportedChao.MeditationPose(a,f*Dt,false))),
         new("ball hit",90,9,r=>r.BallHit()),
+        new("ball held, raised for a toss and lowered",150,60,r=>r.BallHold()),
         new("eating",90,30,r=>r.Plain((a,f)=>ImportedChao.EatPose(a,f*Dt))),
         new("receiving an item",60,30,r=>r.Plain((a,f)=>ImportedChao.ReceivePose(a,.85f))),
         new("held by the player",90,45,r=>r.Plain((a,f)=>ImportedChao.HeldPose(a,f*Dt))),
@@ -170,6 +171,23 @@ public partial class ChaoArmReview : Node3D
     {
         var ball=actor.Position+actor.GlobalBasis.Z*.26f+Vector3.Up*.17f;
         return new Run{Step=f=>ImportedChao.BallHitPose(art,ball+Vector3.Up*.02f*Mathf.Sin(f*.2f),(f%40)/30f),End=()=>ImportedChao.StandForAction(art)};
+    }
+    // The vertical-ball hold with the game's own geometry: both paws on the ball, swung between
+    // the carry and the raised (toss/catch) points; the ball is tested against the body surfaces.
+    private Run BallHold()
+    {
+        var ball=new ToyCar{IsBeachBall=true};AddChild(ball);
+        // As in the game, the eyes are already on the ball (ChaoGrip.Look during the pickup)
+        // before it is held: the head settles on the clamped gaze first.
+        for(int f=0;f<20;f++){ImportedChao.MovePose(art,0,false,false,false,false,false,false);ChaoGrip.Look(art,ToyCar.HoldCentre(actor,art,false),70);Frame(art);}
+        return new Run{Prop=ball,Step=f=>
+        {
+            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            float k=.5f-.5f*Mathf.Cos(f*.07f);
+            var centre=ToyCar.HoldCentre(actor,art,false).Lerp(ToyCar.HoldCentre(actor,art,true),k);
+            ball.Position=centre-Vector3.Up*ToyCar.BallRadius;
+            var (l,r)=ToyCar.HoldContacts(actor,art,centre);ChaoGrip.TwoPaws(art,l,r,1);ChaoGrip.Look(art,centre,70);
+        },End=()=>{RemoveChild(ball);ball.QueueFree();ImportedChao.StandForAction(art);}};
     }
     // Pillar/rock climbing in the garden: up the face, then the pull-up over the edge.
     private Run WallClimb()

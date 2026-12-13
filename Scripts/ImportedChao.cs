@@ -756,18 +756,20 @@ public partial class ImportedChao : Node3D
                 paw.Rotation=new(-1.14f*reach,0,side*.30f*reach);
     }
 
+    // Two-paw hold of an item (instruments, shells, karate and racing grips). The same shared
+    // reach as the beach-ball grip (ChaoGrip). Arms owned by a grip session (a Chao holding the
+    // ball) are left to their owner, so no second writer moves them.
     public static void InstrumentHands(Node3D art,Vector3 leftGrip,Vector3 rightGrip)
     {
-        Pose(art,ChaoPoseKind.Grip);Attend(art,(leftGrip+rightGrip)*.5f,65);
-        foreach(var (suffix,grip) in new[]{("L",leftGrip),("R",rightGrip)})
-            if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw) ReachPaw(art,paw,grip,1);
+        if (ChaoGrip.Owned(art)) return;
+        Attend(art,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1);
     }
 
     // One paw holds an item (a rattle); the other keeps the pose it already has.
     internal static void OnePawGrip(Node3D art,Vector3 grip,bool right=true)
     {
-        Pose(art,ChaoPoseKind.Grip);Attend(art,grip,65);
-        if (art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw) ReachPaw(art,paw,grip,1);
+        if (ChaoGrip.Owned(art)) return;
+        Attend(art,grip,65);ChaoGrip.OnePaw(art,grip,right,1);
     }
 
     // ---- Reaching with the model's own paw (no added geometry, no stretching) ----

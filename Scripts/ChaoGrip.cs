@@ -75,6 +75,12 @@ internal sealed class ChaoGrip
         if(art.FindChild("PaddleR",true,false) is Node3D r)gap=Mathf.Max(gap,ImportedChao.ReachPaw(art,r,right,weight));
         return gap;
     }
+    // One paw toward a contact (a rattle handle); the other paw keeps its pose.
+    internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight)
+    {
+        ImportedChao.Pose(art,ChaoPoseKind.Grip);
+        return art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? ImportedChao.ReachPaw(art,paw,contact,weight) : 0;
+    }
     // Bends the body forward about the feet (rotation only, nothing scaled) so the shoulders
     // come down toward a low item, and lets the head follow the item.
     internal static void Bend(Node3D art,float lean,Vector3 look)
