@@ -389,7 +389,22 @@ public partial class GardenGame
             await StartWalk(new(18,0,14),new(28,0,18));
             {
                 await Walk(2);var goalBefore=moriWander.CurrentGoal;
-                var rebound=SaveStore.Load(input,out _);Calm(rebound);pet=rebound;RebindGardenExecutors("main",pet);
+                var old=pet;
+                var roster=new Dictionary<string,PetState>{{"main",old}};
+                var editorDirectory=Path.Combine(directory,"navigation-editor-rebind");
+                var bridge=new ChaoEditorBridge(editorDirectory);
+                bridge.Poll(roster,true);
+                var snapshot=System.Text.Json.Nodes.JsonNode.Parse(
+                    File.ReadAllText(Path.Combine(editorDirectory,"chao-editor-state.json")))!;
+                var request=new System.Text.Json.Nodes.JsonObject{
+                    ["session"]=snapshot["session"]!.DeepClone(),["id"]="navigation-name-edit",["target"]="main",
+                    ["patch"]=new System.Text.Json.Nodes.JsonObject{["Name"]="Navigation rebind"}};
+                File.WriteAllText(Path.Combine(editorDirectory,"chao-editor-request.json"),request.ToJsonString());
+                pet=bridge.Poll(roster,true) ?? throw new Exception("Editor did not apply navigation fixture edit");
+                RebindGardenExecutors("main",pet);
+                Integration("Editor edit retains runtime clock and activity",pet.Name=="Navigation rebind" &&
+                    pet.GardenSeconds==old.GardenSeconds && ReferenceEquals(old.GardenActivity,pet.GardenActivity),
+                    $"clock {old.GardenSeconds:F1} -> {pet.GardenSeconds:F1}");
                 float moved=await Walk(4);
                 Integration("Editor rebind keeps the executor walking with the new PetState",moved>.8f && moriWander.CurrentGoal==goalBefore,$"moved {moved:F1} m");
             }

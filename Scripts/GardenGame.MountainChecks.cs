@@ -90,12 +90,26 @@ public partial class GardenGame
                 float maxY=0,startedAt=-1,endedAt=-1,landedAt=-1,longestStill=0,still=0,climbSeconds=0,wallGapMin=9,wallGapMax=-9,flightDistance=0,flightSeconds=0;
                 var trace=new List<string>();var jumps=new List<string>();bool airPrev=false,flyPrev=false;float jumpPeak=0,jumpStart=0;Vector3 flightFrom=default;var previous=body.GlobalPosition;
                 var captured=new HashSet<string>();
-                bool started=false,ended=false,glided=false,jumped=false,afterInWater=false;string afterActivity="";var oddFrames=new List<string>();float lastGap=0;var stages=new List<string>();
+                bool started=false,ended=false,glided=false,jumped=false,afterInWater=false,rebound=false;string afterActivity="";var oddFrames=new List<string>();float lastGap=0;var stages=new List<string>();
                 bool Busy()=>motion.OnCliffRoute || perch.Active || perch.RouteRequested;
                 for(int f=0;f<seconds/dt;f++)
                 {
                     float t=f*dt;pet.GardenSeconds+=dt;step();
                     var at=body.GlobalPosition;
+                    if(name=="mori-pillar-strong" && !rebound && motion.WallClimbing)
+                    {
+                        var phaseBefore=(perch.Active,perch.StageName,motion.CliffLeg,at);
+                        var coordinator=pet.GardenActivity;
+                        var edited=SaveStore.Snapshot(pet);
+                        edited.Name="Edited climber";
+                        edited.KeepCurrentRuntimeFrom(pet);
+                        pet=edited;
+                        RebindGardenExecutors("main",edited);
+                        Check(ReferenceEquals(edited.GardenActivity,coordinator) && motion.WallClimbing &&
+                            phaseBefore==(perch.Active,perch.StageName,motion.CliffLeg,body.GlobalPosition),
+                            "Mori's active perch visit retains the phase and route when its state is replaced");
+                        rebound=true;
+                    }
                     if(OS.GetEnvironment("MORI_MOUNTAIN_CAPTURE")=="1" && motion.WallClimbing)
                     {
                         string moment=motion.MountProgress>=0 ? "mount" : "climb";
@@ -149,6 +163,7 @@ public partial class GardenGame
                     if(landedAt>=0 && t-landedAt>4){afterActivity=activity();afterInWater=motion.IsSwimmingAt(at) || motion.LeavingPond;break;}
                     if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
+                if(name=="mori-pillar-strong")Check(rebound,"perch rebind was exercised during physical climbing");
                 var report=new{name,balcony,started,startedAt=Math.Round(startedAt,1),ended,endedAt=Math.Round(endedAt,1),legs,maxY=Math.Round(maxY,2),jumped,glided,
                     landedAt=Math.Round(landedAt,1),finalY=Math.Round(body.GlobalPosition.Y,2),teleports,insideFrames,ledgeTooLow,floatFrames,longestStill=Math.Round(longestStill,1),
                     climbSeconds=Math.Round(climbSeconds,1),wallFrames,wallGapMin=Math.Round(wallGapMin,3),wallGapMax=Math.Round(wallGapMax,3),

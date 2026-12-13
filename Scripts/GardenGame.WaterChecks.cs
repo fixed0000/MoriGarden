@@ -129,7 +129,7 @@ public partial class GardenGame
 
             // ---- Leisure swims (ChaoSwimOuting) ----
             var rng=new Random(11);Func<float> rnd=()=>(float)rng.NextDouble();
-            async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90)
+            async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90,bool rebind=false)
             {
                 await Fixture();foreach(var e in Residents())e.Position=new(60,0,40);
                 pet.Swim=swim;pet.Energy=energy;friend.Position=GardenArt.SwimExit+new Vector3(1.5f,0,1.5f);wanderTarget=friend.Position;wanderTime=200;
@@ -140,6 +140,18 @@ public partial class GardenGame
                 {
                     float t=f*dt;pet.GardenSeconds+=dt;during?.Invoke(t);MoveFriend(dt);
                     var p=friend.Position;bool wet=GardenArt.IsPondWater(p);float moved=new Vector2(p.X-prev.X,p.Z-prev.Z).Length();prev=p;
+                    if(rebind && wet && entered<0)
+                    {
+                        var before=(moriSwim.Elapsed,moriSwim.Duration,moriSwim.Waypoints,friend.Position);
+                        var edited=SaveStore.Snapshot(pet);
+                        edited.Name="Edited swimmer";
+                        edited.KeepCurrentRuntimeFrom(pet);
+                        pet=edited;
+                        RebindGardenExecutors("main",edited);
+                        Check(moriSwim.Active && swimmingTrip &&
+                            before==(moriSwim.Elapsed,moriSwim.Duration,moriSwim.Waypoints,friend.Position),
+                            "Mori's live swim retains the active route and timer after state replacement");
+                    }
                     if(wet){if(entered<0)entered=t;sum+=moved/dt;n++;still=moved<.0008f ? still+dt : 0;stillMax=Math.Max(stillMax,still);}
                     if(entered>=0 && exit<0 && !wet && !chaoMotion.Airborne)exit=t;
                     if(finished<0 && !swimmingTrip){finished=t;at0=p;wanderTime=0;}
@@ -154,7 +166,7 @@ public partial class GardenGame
             var beginner=await MoriSwim("mori-outing-swim-130",130,90);
             Check(beginner.entered>=0 && beginner.exit>0 && beginner.finished>0,$"a beginner swims and returns to the shore by itself (in {beginner.entered:0.0} s, out {beginner.exit:0.0} s)");
             Check(beginner.stillMax<4 && beginner.resumed,"the beginner does not freeze in the water and walks on afterwards");
-            var expert=await MoriSwim("mori-outing-swim-600",600,90);
+            var expert=await MoriSwim("mori-outing-swim-600",600,90,rebind:true);
             Check(expert.exit>0 && expert.finished>0 && expert.resumed,"an experienced swimmer returns to the shore and walks on");
             Check(expert.duration>beginner.duration && expert.exit-expert.entered>beginner.exit-beginner.entered,$"experienced swimmers stay longer ({expert.exit-expert.entered:0.0} vs {beginner.exit-beginner.entered:0.0} s)");
             Check(expert.speed>beginner.speed,$"experienced swimmers swim faster ({expert.speed:0.00} vs {beginner.speed:0.00} m/s)");

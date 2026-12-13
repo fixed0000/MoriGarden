@@ -58,6 +58,28 @@ public partial class GardenGame
                 if(snapshot?.Options.Count!=9 || snapshot.Thought!=follower.Pet.State.Deliberation?.Profile ||
                     !snapshot.Options.Any(r=>r.Assessment!=null))
                     throw new Exception("The crossing diagnostic is missing the committed choice or its actual estimates");
+                var prior=follower.Pet.State;
+                var priorThought=prior.Deliberation;
+                var goalBefore=follower.Goal;
+                var requestDirectory=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"water-rebind");
+                var requestBridge=new ChaoEditorBridge(requestDirectory);
+                requestBridge.Poll(roster,true);
+                var header=System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(
+                    System.IO.Path.Combine(requestDirectory,"chao-editor-state.json")))!;
+                var request=new System.Text.Json.Nodes.JsonObject{
+                    ["session"]=header["session"]!.DeepClone(),["id"]="water-name-edit",["target"]=follower.Pet.Id,
+                    ["patch"]=new System.Text.Json.Nodes.JsonObject{["Name"]="Edited swimmer"}};
+                System.IO.File.WriteAllText(System.IO.Path.Combine(requestDirectory,"chao-editor-request.json"),request.ToJsonString());
+                var edited=requestBridge.Poll(roster,true) ?? throw new Exception("Crossing editor edit was not applied");
+                if(follower.Pet.Id=="main")pet=edited;
+                else pet.GardenEggs.Single(egg=>egg.Id==follower.Pet.Id).Chao=edited;
+                team.RefreshStates(pet);
+                if(ReferenceEquals(prior,follower.Pet.State) || !ReferenceEquals(priorThought,edited.Deliberation) ||
+                    !ReferenceEquals(snapshot,edited.ExpeditionDecision) || !ReferenceEquals(prior.ThoughtOwner,edited.ThoughtOwner) ||
+                    follower.Goal!=goalBefore)
+                    throw new Exception("Crossing rebind replaced the trajectory, decision or thought owner");
+                GD.Print("EXPEDITION_WATER_REBIND_OK");
+
             }
             if(graphical && thought && !thoughtShot){thoughtShot=true;await Shot("shore-thought");}
             if(graphical && wet && !swimShot){swimShot=true;await Shot("pond-crossing");}
@@ -180,12 +202,94 @@ public partial class GardenGame
         flier.Body.QueueFree();
         ledge.QueueFree();
 
-
+        var detour=new ExpeditionCompanion(world,new("detour-fixture","White",new PetState {
+            Run=900,Energy=100,Fullness=100,Initiative=950,Bond=90 }),bank,team.Members.Count);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        detour.CheckDryBypass(nav,camera,goal);
+        detour.Body.QueueFree();
+        var shortCrossing=new ExpeditionCompanion(world,new("short-water-fixture","White",new PetState {
+            Run=1100,Power=1200,Energy=100,Fullness=100,Initiative=950 }),bank,team.Members.Count);
+        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+        shortCrossing.CheckShortCrossings(nav,camera);
+        shortCrossing.Body.QueueFree();
     }
 }
 
 internal sealed partial class ExpeditionCompanion
 {
+    internal void CheckDryBypass(ExpeditionNavigation nav,Camera3D camera,Vector3 goal)
+    {
+        if(FindWater(nav,goal) is not {} route || route.Detour>=179)
+            throw new InvalidOperationException("A real dry bypass is required");
+        Body.Position=route.Near;
+        SetIntent(ExpeditionIntent.Follow,route.Near,130);
+        waterTrip=new(route,goal);
+        bool selected=false;
+        for(int i=0;i<4800 && waterTrip!=null;i++)
+        {
+            Step(1f/60,nav,camera,goal);
+            selected|=waterTrip?.Stage==WaterStage.Detour;
+            if(nav.Water.Contains(Body.Position))
+                throw new InvalidOperationException("An expedition bypass entered water");
+        }
+        if(!selected || Pet.State.ExpeditionDecision is not { Status:"Completed",Decision.Selected.ActionId:"Detour" })
+            throw new InvalidOperationException($"A dry bypass was not selected and completed ({WaterDebug}; {Pet.State.ExpeditionDecision?.Decision})");
+        GD.Print("EXPEDITION_DETOUR_OK: evaluated, chose and walked the pond bypass");
+    }
+
+    internal void CheckShortCrossings(ExpeditionNavigation nav,Camera3D camera)
+    {
+        const float dt=1f/60;
+        foreach(var method in new[]{WaterChoice.Wade,WaterChoice.Jump})
+        {
+            bool tested=false;
+            int feasible=0;
+            for(float z=-5;z<=9 && !tested;z+=.5f)
+            for(float x=5;x<=20 && !tested;x+=.5f)
+            foreach(var direction in new[]{Vector3.Right,Vector3.Back,Vector3.Left,Vector3.Forward})
+            {
+                var from=new Vector3(x,nav.Height(x,z)+.025f,z);
+                if(nav.Water.Depth(new(x,z))>.004f || !nav.Safe(from))continue;
+                float depth=0;Vector3? far=null;
+                for(float metres=.25f;metres<=4;metres+=.25f)
+                {
+                    var at=from+direction*metres;
+                    float wet=nav.Water.Depth(new(at.X,at.Z));
+                    if(wet>.018f)depth=Mathf.Max(depth,wet);
+                    else if(depth>0)
+                    {
+                        at.Y=nav.Height(at.X,at.Z)+.025f;
+                        if(metres>=1.15f && nav.Safe(at))far=at;
+                        break;
+                    }
+                }
+                if(far is not {} goal || (method==WaterChoice.Wade ? depth>=.18f : depth<.18f))continue;
+                ResetWaterTravel();Body.Position=from;Body.ResetPhysicsInterpolation();
+                if(FindWater(nav,goal) is not {} route)continue;
+                Body.Position=route.Near;Body.ResetPhysicsInterpolation();
+                var candidate=new WaterTrip(route,goal);
+                if(CrossingFacts(method,candidate,nav,dt).Blocked!=null)continue;
+                feasible++;
+                var previous=Pet.State.ExpeditionDecision;
+                SetIntent(ExpeditionIntent.Follow,route.Near,45);
+                waterTrip=candidate;
+                for(int tick=0;tick<1800 && waterTrip!=null;tick++)
+                {
+                    Step(dt,nav,camera,goal);
+                    var current=Pet.State.ExpeditionDecision;
+                    if(!ReferenceEquals(previous,current) && current?.Decision.Selected?.ActionId!=method.ToString())break;
+                }
+                if(Pet.State.ExpeditionDecision?.Decision.Selected?.ActionId!=method.ToString())continue;
+                if(Pet.State.ExpeditionDecision is not { Status:"Completed",Decision.Selected: {} selected } ||
+                    selected.ActionId!=method.ToString())
+                    throw new InvalidOperationException($"A real {method} failed to execute ({WaterDebug}; {Pet.State.ExpeditionDecision?.Outcome})");
+                GD.Print($"EXPEDITION_{method.ToString().ToUpperInvariant()}_OK: evaluated and crossed the real shore");
+                tested=true;break;
+            }
+            if(!tested)GD.Print($"EXPEDITION_COVERAGE_LIMIT: {feasible} objectively available {method} routes, none selected in this fixture");
+        }
+    }
+
     internal void StageLeadCrossingFixture(ExpeditionNavigation nav,Vector3 goal)
     {
         if(FindWater(nav,goal) is not {} route || !route.Swimmable)

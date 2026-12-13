@@ -47,14 +47,30 @@ public partial class GardenGame
                 }
                 if(team.Discoveries.Reservations.Count!=count || team.Discoveries.Sessions.Select(s=>s.Spot).Distinct().Count()!=count)
                     throw new Exception("Shared discovery reservations overlap");
-                bool called=false,acknowledged=false;
+                bool called=false,acknowledged=false,rebound=false;
                 for(int step=0;step<3000;step++)
                 {
                     var first=team.Discoveries.Sessions.FirstOrDefault(s=>s.Pet==team.Members[0]);
+                    if(count==1 && !rebound && first!=null && ChaoDecisionEngine.OwnsThought(owner,first))
+                    {
+                        var thought=owner.Deliberation;
+                        var spot=first.Spot;
+                        var edited=SaveStore.Snapshot(owner);
+                        edited.Name="Edited explorer";
+                        edited.KeepCurrentRuntimeFrom(owner);
+                        team.RefreshStates(edited);
+                        owner=edited;
+                        rebound=ReferenceEquals(team.Discoveries.Sessions.Single(),first) &&
+                            ReferenceEquals(edited.Deliberation,thought) && ChaoDecisionEngine.OwnsThought(edited,first) &&
+                            ReferenceEquals(team.Members[0].Pet.State,edited) && team.Members[0].Pet.Id=="main" &&
+                            first.Spot==spot && team.Discoveries.Reservations.Count==1;
+                        if(!rebound)throw new Exception("Discovery rebind lost the reserved spot or active thought");
+                    }
                     if(first?.Phase==DiscoveryPhase.AwaitPlayer)called=true;
                     team.Step(1f/60,called ? flower.Position+Vector3.Back*2 : observer,camera);
                     if(team.Discoveries.Sessions.Any(s=>s.Phase==DiscoveryPhase.Acknowledge))acknowledged=true;
                 }
+                if(count==1 && !rebound)throw new Exception("Discovery rebind did not run during an active thought");
                 if(!called || !acknowledged || team.Members.Any(m=>owner.Expedition.Memory(m.Pet.Id).Find(flower.Definition.Id)?.Visits!=1 || m.Recoveries!=0))
                     throw new Exception($"Discovery sequence / attention / identity failed for {count}: {string.Join(';',team.Discoveries.Events)}");
                 if(team.Discoveries.Reservations.Count!=0)throw new Exception("Finished discoveries retained interaction slots");
