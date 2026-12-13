@@ -9,6 +9,7 @@ public partial class GardenGame
     private void CheckSocialAndAnimationCorrections()
     {
         introductions.Cancel(); musicGroup.Cancel(); ballGame.Cancel();
+        MainActivity.CancelAction("Shared play fixture setup");
         moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); moriFruitReaction.Interrupt(friendArt);
         moriRest.Cancel(); moriIslandNap.Cancel(friendArt); moriPillar.Cancel(); moriDistress.Reset();
         sleeping=carrying=moriInFlight=swimmingTrip=false; callTime=pettingTime=releasePose=0;
@@ -37,6 +38,7 @@ public partial class GardenGame
         friend.Position=new(22,0,15); guest.Position=new(24,0,15);
         player.Position=new(28,0,17); ImportedChao.ClearActionPause(friendArt);
         moriLeisure.BeginRoute(0);
+        MainActivity.Coordinator.Advance(8);
         if(!SocialCandidates(true).Any(c=>c.Actor==friend) || !SocialCandidates(true).Any(c=>c.Actor==guest))
             throw new Exception("Walking Chao are still unavailable for shared play");
         var ball=world.GetNode<ToyCar>("BeachBall"); ball.FinishBall();

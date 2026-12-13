@@ -1049,7 +1049,8 @@ public partial class GardenGame
         foreach(var actor in neighbors) { world.RemoveChild(actor); actor.QueueFree(); }
         var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=GardenLandscape.IslandLanding+Vector3.Right*.45f };
         world.AddChild(guest);
-        var places=new ChaoReservations();
+        MainActivity.CancelAction("Island rest fixture setup");
+        var places=Reservations;
         var firstNap=new IslandNap { Spaces=places }; var secondNap=new IslandNap { Spaces=places };
         var firstMotion=new ChaoMotion(); var secondMotion=new ChaoMotion();
         var sleepyA=new PetState { Energy=45 }; var sleepyB=new PetState { Energy=45 };
@@ -1065,6 +1066,16 @@ public partial class GardenGame
         if (!firstNap.IsNapping || !secondNap.IsNapping || !settledA || !settledB ||
             firstNap.NapSpot==secondNap.NapSpot || FlatDistance(friend.Position,guest.Position)<.60f)
             throw new Exception($"Island naps did not reserve separate places: {friend.Position}/{guest.Position}, settling={settledA}/{settledB}");
+        var islandAction=MainActivity.Coordinator.Lifecycle!.Current;
+        bool releasedWhileReturning=false;
+        for(int frames=0;frames<7200 && firstNap.IsVisiting;frames++)
+        {
+            firstNap.Step(friend,friendArt,sleepyA,firstMotion,1f/60);
+            if(islandAction is {Phase:ChaoActionPhase.Recovering,Outcome:null} &&
+                !Reservations.Entries.Any(lease=>lease.Owner.ActionId==islandAction.Id))releasedWhileReturning=true;
+        }
+        if(!releasedWhileReturning || islandAction is not {Type:"Island nap",Outcome:ChaoActionOutcome.Success})
+            throw new Exception("Island nap did not release its spot and retain ownership until returning");
         firstNap.Cancel(friendArt); secondNap.Cancel(guest.Art);
         var fullNap=new IslandNap(); var fullMotion=new ChaoMotion(); var rested=new PetState { Energy=100 };
         for(int i=0;i<600;i++)
@@ -1721,6 +1732,7 @@ public partial class GardenGame
         if (bedJump.Airborne || friend.Position.Y>.12f || FlatDistance(friend.Position,ChaoRest.Bed)<1.55f)
             throw new Exception($"Chao did not jump clear of the bed: {friend.Position}");
         var can=CanInGarden ?? throw new Exception("Watering can is missing");
+        MainActivity.CancelAction("Watering fixture setup");
         friend.Position=can.Position+Vector3.Back;
         var route=new ChaoMotion();
         can.Advance(200);
@@ -1730,13 +1742,17 @@ public partial class GardenGame
         var inside=can.GetNode<Node3D>("WaterInside");
         var drops=can.GetNode<CpuParticles3D>("WateringDrops");
         bool filled=false, poured=false, done=false;
+        ChaoAction? wateringAction=null;
         for (int i=0;i<4800;i++)
         {
             can.Advance(1f/30);
             if (!can.Step(friend,friendArt,gardener,route,1f/30,true)) { done=true; break; }
+            wateringAction??=MainActivity.Coordinator.Lifecycle!.Current;
             filled|=inside.Visible;
             poured|=drops.Emitting;
         }
+        if(wateringAction is not {Type:"Watering",Outcome:ChaoActionOutcome.Success})
+            throw new Exception("Watering did not publish its successful runtime outcome");
         if (!filled || !poured || !done || inside.Visible || can.Position.DistanceTo(friend.Position)<.43f)
             throw new Exception($"Watering trip did not finish: filled={filled}, poured={poured}, done={done}, can={can.Position}, Chao={friend.Position}");
     }

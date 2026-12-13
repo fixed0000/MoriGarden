@@ -33,6 +33,8 @@ public partial class GardenGame
         }
         public object Result(PetState p)=>new{p.Name,p.IntelligenceAbility,p.Initiative,Choices,Seconds,p.GardenActivity!.Selections,Completions,p.GardenActivity.FailedAttempts,
             p.GardenActivity.Interruptions,p.GardenActivity.CompletedRepeats,p.GardenActivity.LastFailureReason,
+            RuntimeStarts=p.GardenActivity.Lifecycle?.ConfirmedStarts,RuntimeResults=p.GardenActivity.Lifecycle?.Results,
+            RuntimePendingCleanup=p.GardenActivity.Lifecycle?.Current is {Outcome:not null},
             AverageNeeds=new{Hunger=HungerSum/Samples,Fatigue=FatigueSum/Samples,Boredom=BoredomSum/Samples,SocialNeed=SocialSum/Samples}};
     }
     private async void RunPersonalityDecisionCheck()

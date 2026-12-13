@@ -129,11 +129,22 @@ public partial class GardenGame
 
             // ---- Leisure swims (ChaoSwimOuting) ----
             var rng=new Random(11);Func<float> rnd=()=>(float)rng.NextDouble();
-            async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90,bool rebind=false)
+            async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90,bool rebind=false,bool managed=false)
             {
-                await Fixture();foreach(var e in Residents())e.Position=new(60,0,40);
+                await Fixture(wanderOnly:!managed);foreach(var e in Residents())e.Position=new(60,0,40);
                 pet.Swim=swim;pet.Energy=energy;friend.Position=GardenArt.SwimExit+new Vector3(1.5f,0,1.5f);wanderTarget=friend.Position;wanderTime=200;
-                if(!moriSwim.TryStart(pet,rnd,force:true))throw new Exception("swim did not start");swimmingTrip=true;leavingWater=false;
+                ChaoAction? swimAction=null;
+                if(managed)
+                {
+                    MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
+                    bool firstRoll=true;
+                    float VoluntaryRoll(){if(!firstRoll)return rnd();firstRoll=false;return 0;}
+                    if(!moriSwim.TryStart(pet,VoluntaryRoll,binding:MainActivity.Individual))
+                        throw new Exception("voluntary swim did not start");
+                    swimAction=MainActivity.Coordinator.Lifecycle!.Current;
+                }
+                else if(!moriSwim.TryStart(pet,rnd,force:true))throw new Exception("swim did not start");
+                swimmingTrip=true;leavingWater=false;
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 float entered=-1,exit=-1,finished=-1,still=0,stillMax=0,sum=0;int n=0;var prev=friend.Position;bool resumed=false;Vector3 at0=default;
                 for(int f=0;f<seconds/dt;f++)
@@ -149,6 +160,7 @@ public partial class GardenGame
                         pet=edited;
                         RebindGardenExecutors("main",edited);
                         Check(moriSwim.Active && swimmingTrip &&
+                            (!managed || swimAction is {Type:"Swim outing"} && ReferenceEquals(swimAction,edited.GardenActivity?.Lifecycle?.Current)) &&
                             before==(moriSwim.Elapsed,moriSwim.Duration,moriSwim.Waypoints,friend.Position),
                             "Mori's live swim retains the active route and timer after state replacement");
                     }
@@ -161,6 +173,8 @@ public partial class GardenGame
                 var r=new{name,swim,entered=Math.Round(entered,1),exit=Math.Round(exit,1),finished=Math.Round(finished,1),planned=Math.Round(moriSwim.Duration,1),waypoints=moriSwim.Waypoints,
                     speed=Math.Round(n>0 ? sum/n : 0,2),stillMax=Math.Round(stillMax,1),resumed,end=moriSwim.LastEnd};
                 GD.Print("WATER_SWIM: "+JsonSerializer.Serialize(r));reports.Add(r);
+                if(managed)Check(swimAction is {Outcome:ChaoActionOutcome.Success} && exit>0,
+                    "voluntary swim reports success only after reaching shore");
                 return (entered,exit,finished,(float)moriSwim.Duration,n>0 ? sum/n : 0,stillMax,resumed);
             }
             var beginner=await MoriSwim("mori-outing-swim-130",130,90);
@@ -170,6 +184,7 @@ public partial class GardenGame
             Check(expert.exit>0 && expert.finished>0 && expert.resumed,"an experienced swimmer returns to the shore and walks on");
             Check(expert.duration>beginner.duration && expert.exit-expert.entered>beginner.exit-beginner.entered,$"experienced swimmers stay longer ({expert.exit-expert.entered:0.0} vs {beginner.exit-beginner.entered:0.0} s)");
             Check(expert.speed>beginner.speed,$"experienced swimmers swim faster ({expert.speed:0.00} vs {beginner.speed:0.00} m/s)");
+            await MoriSwim("mori-managed-voluntary-swim",600,90,rebind:true,managed:true);
             float tiredAt=-1;
             var tired=await MoriSwim("mori-outing-critical-fatigue",600,90,t=>{if(tiredAt<0 && GardenArt.IsPondWater(friend.Position) && t>14){tiredAt=t;pet.Energy=12;}});
             Check(tiredAt>0 && tired.exit>tiredAt && tired.exit-tiredAt<18,$"critical fatigue in the water sends the swimmer out ({tired.exit-tiredAt:0.0} s after)");
