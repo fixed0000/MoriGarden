@@ -4,11 +4,18 @@ using Mori;
 
 if(args.Length==3 && args[0]=="--audit-recovery") { SaveRecoveryChecks.Audit(args[1],args[2]);return; }
 if(Array.IndexOf(args,"--expedition-distribution")>=0){Console.WriteLine(ExpeditionDecisionDistribution.Run());return;}
+if(Array.IndexOf(args,"--garden-subtype-distribution")>=0){GardenSubtypeDistribution.Run();return;}
 int checks = 0;
 void Check(bool condition, string label)
 {
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
+}
+if(Array.IndexOf(args,"--garden-core-check")>=0)
+{
+    GardenDecisionChecks.Run(Check);
+    IndividualityChecks.Run(Check);ObservationChecks.Run(Check);ToyAutonomyChecks.Run(Check);EggShellEquipmentChecks.Run(Check);
+    Console.WriteLine($"GARDEN_CORE_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--expedition-core-check")>=0)
 {

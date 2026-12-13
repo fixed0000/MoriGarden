@@ -39,63 +39,104 @@ internal static class ChaoPerchChoice
     }
 
     // Chance, when the Chao picks what to do next in its free time, that it heads for a perch.
-    internal static float Chance(PetState s)
+    internal static float Chance(PetState state) => Chance(state,out _);
+
+    internal static float Chance(PetState state,out ChaoOptionScore score)
     {
-        if (!s.CanAct || s.Energy<45 || s.Fullness<25) return 0;
-        float power=Mathf.Clamp(s.PowerAbility/400f,0,1), fly=ChaoTraversalProfile.FlightSkill(s);
-        float chance=.24f+.12f*power+.10f*fly;
-        if (s.Personality is {} p)
-            chance*=Mathf.Clamp(1+p.Energetic*.004f+p.Curious*.003f+p.Carefree*.002f+p.Skillful*.002f-p.Solitude*.001f,.4f,1.9f);
-        chance*=Mathf.Lerp(.6f,1.15f,Mathf.Clamp(s.Joy/100f,0,1));
-        chance*=Mathf.Lerp(.55f,1.1f,Mathf.Clamp((s.Energy-45)/55f,0,1));
-        chance*=Mathf.Clamp(1+s.ActivityHabits.EffectiveBias(ChaoActivity.Leisure,s.History.Seconds)*2,.5f,1.6f);
-        return Mathf.Clamp(chance,0,.55f);
+        var option=PerchOption(state);
+        score=ChaoDecisionEngine.Evaluate(option,PerchFactors(state));
+        return ChaoDecisionEngine.Probability(option,score.FinalScore,0,.55f);
+    }
+
+    private static ChaoOption PerchOption(PetState state)
+    {
+        bool ready=state.CanAct && state.Energy>=45 && state.Fullness>=25;
+        float effort=ChaoTraversalProfile.ClimbSeconds(state,1.7f);
+        return new("Perch visit",null,ready ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+            ready ? "Needs allow a perch visit" : "Busy or urgent needs",effort,Effort:effort);
+    }
+
+    private static ChaoDecisionFactors PerchFactors(PetState state)
+    {
+        var traits=ChaoPersonalityActivityWeights.Normalize(state.Personality);
+        float climb=ChaoTraversalProfile.ClimbSeconds(state,1.7f);
+        float saved=Mathf.Clamp(1-climb/8.6f,0,1);
+        float baseline=.24f+.12f*saved;
+        float character=baseline*Mathf.Clamp(1+.4f*traits.Energetic+.3f*traits.Curious+
+            .2f*traits.Carefree+.2f*traits.Skillful-.1f*traits.Solitude,.4f,1.9f);
+        float current=character*Mathf.Lerp(.6f,1.15f,Mathf.Clamp(state.Joy/100f,0,1))*
+            Mathf.Lerp(.55f,1.1f,Mathf.Clamp((state.Energy-45)/55f,0,1));
+        float final=current*Mathf.Clamp(1+state.ActivityHabits.EffectiveBias(ChaoActivity.Leisure,state.History.Seconds)*2,.5f,1.6f);
+        return new(baseline,current-character,character-baseline,Habit:final-current);
     }
 
     // A weighted pick among free, reachable perches within range: nearer ones, and heights that
     // suit the Chao (fliers like high takeoffs, weak climbers low pillars).
-    internal static PerchPlan? Pick(PetState s,Vector3 at,Func<float> random,Node actor,Func<string,bool>? avoid=null,Func<PerchPlan,float>? routeCost=null)
+    internal static PerchPlan? Pick(PetState s,Vector3 at,Func<float> random,Node actor,Func<string,bool>? avoid=null,Func<PerchPlan,float>? routeCost=null,float? startChance=null)
     {
-        float reach=ChaoTraversalProfile.ClimbReach(s), fly=ChaoTraversalProfile.FlightSkill(s), power=Mathf.Clamp(s.PowerAbility/400f,0,1);
+        float reach=ChaoTraversalProfile.ClimbReach(s);
         // Crawling babies head for perches nearer by.
         float range=ChaoWalkingPace.Crawls(s.Run) ? 22 : Range;
-        var options=new List<(PerchPlan Plan,float Weight)>();
-        float Near(Vector3 p) { var d=p-at; d.Y=0; return d.Length()>range ? 0 : 1/(1+d.Length()/9); }
+        var options=new List<ChaoOptionScore>();
+        var plans=new List<PerchPlan>();
+        void Add(PerchPlan plan,Vector3 point,float height,float appeal,bool possible,string blocked)
+        {
+            var delta=point-at;delta.Y=0;
+            float distance=delta.Length();
+            float route=possible && distance<=range ? routeCost?.Invoke(plan) ?? 1 : 0;
+            bool available=route>0;
+            if(possible && !available)blocked=distance>range ? "Out of stroll range" : "No safe approach";
+            float effort=ChaoTraversalProfile.ClimbSeconds(s,height);
+            var option=new ChaoOption(plan.Kind.ToString(),Key(plan.Kind,plan.Pillar),
+                available ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+                available ? "Free reachable perch" : blocked,effort,Effort:effort);
+            float weight=appeal/(1+distance/9)*route/(1+effort*.08f);
+            options.Add(ChaoDecisionEngine.Evaluate(option,new(weight*.5f,0,0)));
+            plans.Add(plan);
+        }
         bool Free(string key) => !Claimed(key,actor) && avoid?.Invoke(key)!=true;
-        for (int i=0;i<GardenLandscape.SouthPillars.Length;i++)
+        for(int i=0;i<GardenLandscape.SouthPillars.Length;i++)
         {
             var top=GardenLandscape.SouthPillars[i];
-            // South pillar cylinders are built from the lawn plane. The approach
-            // query then checks the floor at the particular side of the cylinder.
-            if (!Suitable(i) || !ChaoTraversalProfile.CanReachClimbTop(s,0,top.Y) || !Free(Key(PerchKind.Pillar,i))) continue;
-            float high=(top.Y-1.7f)/1.8f;
-            float w=Near(top)*Mathf.Max(.2f,1+fly*1.2f*high-(1-power)*.7f*high);
-            if (w>0) options.Add((new(PerchKind.Pillar,i,$"pillar {i} ({top.Y:0.0} m)"),w));
+            bool free=Free(Key(PerchKind.Pillar,i));
+            Add(new(PerchKind.Pillar,i,$"pillar {i} ({top.Y:0.0} m)"),top,top.Y,1,
+                free && Suitable(i) && ChaoTraversalProfile.CanReachClimbTop(s,0,top.Y),
+                free ? "No suitable face within climb reach" : "Claimed or recently blocked");
         }
-        if (Free("rocks") && reach>=1.5f)
-        {
-            float w=Near(RockStart);
-            if (w>0) options.Add((new(PerchKind.Rocks,-1,"rock steps"),w*1.1f));
-            if (w>0) options.Add((new(PerchKind.Balcony,-1,"rock steps to the summit"),w*(.25f+.6f*fly+.4f*power)));
-        }
-        if(routeCost!=null)
-            options=options.Select(o=>(o.Plan,Weight:o.Weight*routeCost(o.Plan))).Where(o=>o.Weight>0).ToList();
-        float total=options.Sum(o=>o.Weight);
-        if (total<=0) return null;
-        float roll=random()*total;
-        foreach (var o in options) { roll-=o.Weight; if (roll<=0) return o.Plan; }
-        return options[^1].Plan;
+        bool rocks=Free("rocks") && reach>=1.5f;
+        Add(new(PerchKind.Rocks,-1,"rock steps"),RockStart,1.5f,1.1f,rocks,"Rock approach claimed or outside climb reach");
+        Add(new(PerchKind.Balcony,-1,"rock steps to the summit"),RockStart,2.3f,.65f,rocks,"Rock approach claimed or outside climb reach");
+        var selected=ChaoDecisionEngine.PickRelative(options,o=>o.FinalScore,()=>random());
+        if(selected==null)return null;
+        s.RecordGardenDecision(GardenDecisionStage.Perch,new("Perch destination",new(selected.Option,"Weighted reachable destination"),
+            options.AsReadOnly(),Measure:"Relative weight",Probability:startChance));
+        return plans[options.IndexOf(selected)];
     }
 
     // At the top: most Chao try to fly, more often the better they fly and the bolder they are;
     // the others stay a while and climb back down.
     internal static bool WantsToFly(PetState s,Func<float> random)
     {
-        if(s.Energy<40 || s.Fullness<20) return false;
-        float chance=.40f+.30f*ChaoTraversalProfile.FlightSkill(s);
-        if (s.Personality is {} p) chance+=p.Energetic*.0015f+p.Carefree*.0015f-p.Naive*.001f;
-        chance*=Mathf.Lerp(.65f,1.05f,s.Energy/100f)*Mathf.Lerp(.8f,1.05f,s.Joy/100f);
-        return random()<Mathf.Clamp(chance,.15f,.85f);
+        var traits=ChaoPersonalityActivityWeights.Normalize(s.Personality);
+        bool ready=s.Energy>=40 && s.Fullness>=20;
+        float success=ChaoTraversalProfile.FlightSkill(s);
+        var option=new ChaoOption("Attempt flight",null,ready ? ChaoFeasibility.Attemptable : ChaoFeasibility.Unavailable,
+            ready ? "Launch requires a clear edge and landing" : "Needs preclude flight",0,
+            Difficulty:1-success,Risk:.35f,EstimatedSuccess:success);
+        var assessment=ChaoDecisionEngine.Assess(option,s.IntelligenceAbility,traits,s.History.Confidence,
+            ChaoToyAutonomy.For(s).AssessmentRandom);
+        float personality=.15f*traits.Energetic;
+        float stateScale=Mathf.Lerp(.65f,1.05f,s.Energy/100f)*Mathf.Lerp(.8f,1.05f,s.Joy/100f);
+        var evaluated=ChaoDecisionEngine.Evaluate(option,new(.62f,.62f*(stateScale-1),personality*stateScale),
+            assessment:assessment,weights:new(.30f*stateScale,.20f*stateScale,0,.10f*stateScale));
+        var probability=ChaoDecisionEngine.Probability(option,evaluated.FinalScore,.15f,.85f);
+        bool fly=ready && ChaoDecisionEngine.PassesProbability(random(),probability);
+        var descend=new ChaoOption("Descend",null,ChaoFeasibility.Routine,"Existing descent or short drop",0);
+        s.RecordGardenDecision(GardenDecisionStage.Summit,new("Summit exit",new(fly ? option : descend,
+            fly ? "Attempt flight if landing remains safe" : "Use the existing descent or short drop"),
+            System.Array.AsReadOnly(new[]{evaluated,ChaoDecisionEngine.Evaluate(descend,new(1-probability,0,0))}),
+            Measure:"Absolute flight probability",Probability:probability));
+        return fly;
     }
 }
 
@@ -179,9 +220,15 @@ internal sealed class ChaoPillarVisit
         if (Active || rest>0 || RouteRequested || routeActive || motion.OnCliffRoute || motion.Airborne || !pet.CanAct) return null;
         if (!force && !freshChoice && decideIn>0) return null;
         decideIn=5+random()*3; Decisions++;
-        if (!force && random()>=ChaoPerchChoice.Chance(pet)) return null;
-        if (ChaoPerchChoice.Pick(pet,actor.Position,random,actor,Avoid,plan=>ApproachWeight(actor,plan,pet)) is not PerchPlan plan) return null;
+        ChaoOptionScore? start=null;
+        float? chance=force ? null : ChaoPerchChoice.Chance(pet,out start);
+        if(chance is float probability && !ChaoDecisionEngine.PassesProbability(random(),probability))return null;
+        if (ChaoPerchChoice.Pick(pet,actor.Position,random,actor,Avoid,plan=>ApproachWeight(actor,plan,pet),chance) is not PerchPlan plan) return null;
         Chosen++;
+        if(start!=null)
+            pet.RecordGardenDecision(GardenDecisionStage.PerchStart,new("Perch start",
+                new(start.Option,"Voluntary roll passed"),System.Array.AsReadOnly(new[]{start}),
+                Measure:"Absolute probability",Probability:chance));
         Begin(actor,pet,motion,plan,random);
         return plan;
     }
@@ -192,7 +239,7 @@ internal sealed class ChaoPillarVisit
         fly=ChaoPerchChoice.WantsToFly(pet,random); Flew=ClimbedDown=false; LastEnd="";
         if (plan.Kind!=PerchKind.Pillar)
         {
-            motion.ChooseNextTrip(plan.Kind==PerchKind.Balcony); motion.PlanSummitFlight(random);
+            motion.ChooseNextTrip(plan.Kind==PerchKind.Balcony); motion.PlanSummitFlight(fly);
             RouteRequested=true; requestUntil=clock+10; LastEnd=""; return;
         }
         pillar=plan.Pillar; top=GardenLandscape.SouthPillars[pillar];
@@ -428,7 +475,7 @@ internal sealed class ChaoPillarVisit
                 ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
                 if (elapsed>=look)
                 {
-                    fly=ChaoPerchChoice.WantsToFly(pet,random);
+                    fly=fly && pet.Energy>=40 && pet.Fullness>=20;
                     heading=fly ? FreeHeading(actor,top,pet,dt,random) : face;
                     stage=Stage.Turn; elapsed=0;
                 }

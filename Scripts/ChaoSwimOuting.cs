@@ -22,22 +22,46 @@ internal sealed class ChaoSwimOuting
     // 0 = just learned to swim (Swim 100), 1 = experienced (Swim 600+).
     internal static float Skill(PetState state) => Mathf.Clamp((state.Swim-100)/500f,0,1);
 
-    // Chance to choose a swim when the Chao picks its next stroll: skill, character, mood, needs
-    // and the Leisure habit all count, so Chao differ in how often they swim.
+    // A fixed reference outing makes the advantage measurable in world seconds.
+    // The actual outing still uses its existing skill-dependent route and duration.
+    private static ChaoOption Option(PetState state)
+    {
+        bool available=ChaoTraversalProfile.CanSwim(state) && state.Energy>=45 && state.Fullness>=25;
+        float seconds=ChaoTraversalProfile.WaterTravelSeconds(8,ChaoTraversalProfile.FreeSwimPace(state));
+        return new("Swim outing",null,available ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+            available ? "Can swim and needs allow an outing" : "Swimming capability or needs",seconds,Effort:seconds);
+    }
+
+    private static ChaoDecisionFactors Factors(PetState state,ChaoOption option)
+    {
+        var traits=ChaoPersonalityActivityWeights.Normalize(state.Personality);
+        // Approximately 18 s at acquisition, 6 s for the faster reference swim.
+        float saving=Mathf.Clamp((18-option.DurationSeconds)/12,0,1);
+        float baseline=.06f+.16f*saving;
+        float personality=baseline*Mathf.Clamp(1+.4f*traits.Energetic+.3f*traits.Curious+
+            .3f*traits.Carefree-.1f*traits.Solitude,.4f,1.9f);
+        float current=personality*Mathf.Lerp(.6f,1.15f,Mathf.Clamp(state.Joy/100,0,1));
+        float final=current*Mathf.Clamp(1+state.ActivityHabits.EffectiveBias(ChaoActivity.Leisure,state.History.Seconds)*2,.5f,1.6f);
+        return new(baseline,current-personality,personality-baseline,Habit:final-current);
+    }
+
     internal static float Chance(PetState state)
     {
-        if (!ChaoTraversalProfile.CanSwim(state) || state.Energy<45 || state.Fullness<25) return 0;
-        float chance=.06f+.16f*Skill(state);
-        if (state.Personality is {} p)
-            chance*=Mathf.Clamp(1+p.Energetic*.004f+p.Curious*.003f+p.Carefree*.003f-p.Solitude*.001f,.4f,1.9f);
-        chance*=Mathf.Lerp(.6f,1.15f,Mathf.Clamp(state.Joy/100f,0,1));
-        chance*=Mathf.Clamp(1+state.ActivityHabits.EffectiveBias(ChaoActivity.Leisure,state.History.Seconds)*2,.5f,1.6f);
-        return Mathf.Clamp(chance,0,.45f);
+        var option=Option(state);
+        var factors=Factors(state,option);
+        return Probability(option,factors);
     }
+
+    private static float Probability(ChaoOption option,ChaoDecisionFactors factors) =>
+        ChaoDecisionEngine.Probability(option,factors.Baseline+factors.Need+factors.Personality+factors.Habit,0,.45f);
 
     internal bool TryStart(PetState state,Func<float> random,bool force=false)
     {
-        if (Active || !ChaoTraversalProfile.CanSwim(state) || !force && random()>=Chance(state)) return false;
+        if(Active || !ChaoTraversalProfile.CanSwim(state))return false;
+        var option=Option(state);
+        var factors=Factors(state,option);
+        float chance=Probability(option,factors);
+        if(!force && !ChaoDecisionEngine.PassesProbability(random(),chance))return false;
         float skill=Skill(state);
         Duration=Mathf.Lerp(7,26,skill)*(.8f+.4f*random());
         waypoints.Clear();
@@ -54,6 +78,9 @@ internal sealed class ChaoSwimOuting
         }
         if (waypoints.Count==0) return false;
         Active=true;Leaving=false;Elapsed=0;index=0;trained=false;LastEnd="";
+        if(!force)
+            state.RecordGardenDecision(GardenDecisionStage.Swim,ChaoDecisionEngine.ProbabilityDecision(
+                "Swim outing",option,factors,chance,true,"Voluntary roll passed"));
         return true;
     }
 

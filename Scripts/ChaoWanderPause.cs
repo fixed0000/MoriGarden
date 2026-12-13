@@ -9,9 +9,13 @@ internal sealed class ChaoWanderPause
     private double until,nextAllowed,lastNow;
     private bool travelled;
     internal int Stops {get;private set;}
-    internal static float Duration(PetState state,double variation)=>Math.Clamp(.75f-.45f*(state.Personality?.Energetic ?? 0)/100f+
-        .20f*(state.Personality?.Carefree ?? 0)/100f+.15f*(1-state.Mood.Snapshot.Arousal)+((float)variation-.5f)*.24f,.20f,1.6f);
-    internal static double Interval(PetState state,double variation)=>Math.Clamp(12+4*(state.Personality?.Energetic ?? 0)/100d+variation*3,8,19);
+    internal static float Duration(PetState state,double variation)
+    {
+        var traits=ChaoPersonalityActivityWeights.Normalize(state.Personality);
+        return Math.Clamp(.75f-.45f*traits.Energetic+.20f*traits.Carefree+
+            .15f*(1-state.Mood.Snapshot.Arousal)+((float)variation-.5f)*.24f,.20f,1.6f);
+    }
+    internal static double Interval(PetState state,double variation)=>Math.Clamp(12+4*ChaoPersonalityActivityWeights.Normalize(state.Personality).Energetic+variation*3,8,19);
     internal bool Step(PetState state,string id,bool nearGoal,double now)
     {
         if(!double.IsFinite(now) || now<0)return false;

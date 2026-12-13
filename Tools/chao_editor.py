@@ -174,6 +174,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.relationship_rows = {chao["id"]: chao.get("relationships", []) for chao in snapshot.get("chao", [])}
         self.walk_rows = {chao["id"]: chao.get("companionWalk") for chao in snapshot.get("chao", [])}
         self.casual_rows = {chao["id"]: chao.get("casualSocial") for chao in snapshot.get("chao", [])}
+        self.garden_decision_rows = {
+            chao["id"]: (chao.get("currentState") or {}).get("gardenDecisions") or {}
+            for chao in snapshot.get("chao", [])
+        }
         self.expedition_decision_rows = {
             chao["id"]: (chao.get("navigation") or {}).get("decision")
             for chao in snapshot.get("chao", [])
@@ -597,9 +601,29 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         decisions = ttk.Frame(sections, padding=6)
         sections.add(decisions, text="Decisions")
         self.decision_text = tk.StringVar()
-        decision_label = ttk.Label(decisions, textvariable=self.decision_text, wraplength=650, justify="left")
-        decision_label.pack(anchor="nw", fill="x")
-        decisions.bind("<Configure>", lambda e: decision_label.configure(wraplength=max(240, e.width-12)))
+        self.garden_decision_view = ttk.Combobox(decisions, state="readonly", width=27)
+        self.garden_decision_view.pack(anchor="nw", pady=(0, 4))
+        self.garden_decision_view.bind("<<ComboboxSelected>>", lambda _e: self.refresh_decisions())
+        decision_panel = ttk.Frame(decisions)
+        decision_panel.pack(fill="both", expand=True)
+        decision_body = tk.Text(decision_panel, width=1, height=12, wrap="word", state="disabled")
+        decision_scroll = ttk.Scrollbar(decision_panel, orient="vertical", command=decision_body.yview)
+        decision_body.configure(yscrollcommand=decision_scroll.set)
+        decision_scroll.pack(side="right", fill="y")
+        decision_body.pack(side="left", fill="both", expand=True)
+
+        def render_decision(*_args):
+            current = self.decision_text.get()
+            if decision_body.get("1.0", "end-1c") == current:
+                return
+            position = decision_body.yview()[0]
+            decision_body.configure(state="normal")
+            decision_body.delete("1.0", "end")
+            decision_body.insert("1.0", current)
+            decision_body.configure(state="disabled")
+            decision_body.yview_moveto(position)
+
+        self.decision_text.trace_add("write", render_decision)
         self.refresh_decisions()
         section_choice.configure(values=[sections.tab(t, "text") for t in sections.tabs()])
         section_choice.current(0)
@@ -671,30 +695,18 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 lines.append(reason)
             lines.append("")
         expedition = getattr(self, "expedition_decision_rows", {}).get(self.selected)
-        if expedition:
-            picked = expedition.get("Decision") or {}
-            chosen = picked.get("Selected") or {}
-            lines.append(f"{expedition['Context']} · {chosen.get('ActionId', 'None')} · {picked.get('Reason', '')}")
-            variation = expedition.get("Variation") or {}
-            for row in expedition.get("Options", []):
-                option = row["Option"]
-                name = option["ActionId"]
-                if option["Feasibility"] == 0:
-                    lines.append(f"{name} · unavailable · {option['AvailabilityReason']}")
-                    continue
-                factors = row["Factors"]
-                scores = " · ".join(f"{key.lower()} {factors[key]:+.3f}" for key in (
-                    "Baseline", "Need", "Personality", "Initiative", "Habit", "Preference", "Experience"))
-                jitter = variation.get(name, 0)
-                lines.append(f"{name} · score {row['FinalScore'] + jitter:.3f} · variation {jitter:+.3f}\n    {scores}")
-                for label, data, keys in (
-                    ("Objective", option, ("DurationSeconds", "Difficulty", "Effort", "PhysicalDanger", "EstimatedSuccess", "Novelty")),
-                    ("Perceived", row.get("Assessment") or {}, ("Difficulty", "Risk", "Success", "Confidence")),
-                ):
-                    values = [f"{key} {data[key]:.2f}" for key in keys if data.get(key) is not None]
-                    if values:
-                        lines.append(f"    {label} · " + " · ".join(values))
-            self.decision_text.set("\n".join(lines))
+        garden = getattr(self, "garden_decision_rows", {}).get(self.selected) or {}
+        snapshot = expedition
+        view = getattr(self, "garden_decision_view", None)
+        if view is not None:
+            choices = ("Expedition",) if expedition else ("Category", *sorted(garden))
+            view.configure(values=choices)
+            if view.get() not in choices:
+                view.current(0)
+            if not expedition:
+                snapshot = garden.get(view.get())
+        if snapshot:
+            self.decision_text.set("\n".join(lines + self.describe_decision_snapshot(snapshot)))
             return
         if not decision:
             lines.append("No garden decision recorded for this Chao.")
@@ -727,6 +739,45 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 if values:
                     lines.append("    Perceived " + " · ".join(values))
         self.decision_text.set("\n".join(lines))
+
+    @staticmethod
+    def describe_decision_snapshot(snapshot):
+        picked = snapshot.get("Decision") or {}
+        chosen = picked.get("Selected") or {}
+        name = chosen.get("ActionId", "None")
+        if chosen.get("TargetId"):
+            name += f" → {chosen['TargetId']}"
+        lines = [f"{snapshot['Context']} · {name} · {picked.get('Reason', '')}"]
+        measure = snapshot.get("Measure")
+        if measure:
+            lines.append(measure)
+        chance = snapshot.get("Probability")
+        if chance is not None:
+            lines.append(f"Absolute probability {chance:.1%}")
+        variation = snapshot.get("Variation") or {}
+        weights = snapshot.get("UsedWeights") or {}
+        for row in snapshot.get("Options", []):
+            option = row["Option"]
+            name = option["ActionId"]
+            target = option.get("TargetId")
+            label = f"{name} → {target}" if target else name
+            if option["Feasibility"] == 0:
+                lines.append(f"{label} · unavailable · {option['AvailabilityReason']}")
+                continue
+            factors = row["Factors"]
+            scores = " · ".join(f"{key.lower()} {factors[key]:+.3f}" for key in (
+                "Baseline", "Need", "Personality", "Initiative", "Habit", "Preference", "Experience"))
+            jitter = variation.get(name, 0)
+            used = f" · draw weight {weights[target]:.5g}" if target in weights else ""
+            lines.append(f"{label} · score {row['FinalScore'] + jitter:.4f}{used} · variation {jitter:+.3f}\n    {scores}")
+            for title, data, keys in (
+                ("Objective", option, ("DurationSeconds", "Difficulty", "Effort", "Risk", "PhysicalDanger", "EstimatedSuccess", "Novelty")),
+                ("Perceived", row.get("Assessment") or {}, ("Difficulty", "Risk", "Success", "Confidence")),
+            ):
+                values = [f"{key} {data[key]:.2f}" for key in keys if data.get(key) is not None]
+                if values:
+                    lines.append(f"    {title} · " + " · ".join(values))
+        return lines
 
     def refresh_navigation(self):
         if not hasattr(self, "navigation_text"):

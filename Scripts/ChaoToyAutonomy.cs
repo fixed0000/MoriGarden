@@ -17,9 +17,10 @@ internal sealed class ChaoToyAutonomy
     // A separate stream for the per-session ball variant, so choosing it never shifts the
     // invitation/reception draws of the main stream.
     internal Random VariantRandom {get;private set;}=new();
+    internal Random AssessmentRandom {get;private set;}=new(721);
     private bool bound;
     internal void Bind(string id)
-    {if(bound)return;bound=true;uint seed=2166136261;foreach(char c in id){seed^=c;seed*=16777619;}Random=new(unchecked((int)seed));VariantRandom=new(unchecked((int)(seed^0x5bd1e995u)));}
+    {if(bound)return;bound=true;uint seed=2166136261;foreach(char c in id){seed^=c;seed*=16777619;}Random=new(unchecked((int)seed));VariantRandom=new(unchecked((int)(seed^0x5bd1e995u)));AssessmentRandom=new(unchecked((int)(seed^0x3284ce1fu)));}
     internal double InstrumentUntil {get;private set;}
     internal double InvitationUntil {get;private set;}
     internal bool CanChooseMusic(PetState pet)=>pet.History.Seconds>=InstrumentUntil;
@@ -33,9 +34,27 @@ internal sealed class ChaoToyAutonomy
     // Leaning toward vertical toss-and-catch rather than ground kicking: skilful, curious and
     // dexterous Chao like handling the ball, energetic ones like chasing a rolling ball, clumsy
     // ones prefer the ground. Stats and abilities are only read, never changed.
-    internal static float TossLeaning(PetState pet)=>Math.Clamp(.5f+.0022f*(pet.Personality?.Skillful ?? 0)+.001f*(pet.Personality?.Curious ?? 0)-.0015f*(pet.Personality?.Energetic ?? 0)+
-        (pet.Dexterous ? .12f : 0)-(pet.Clumsy ? .15f : 0),.2f,.8f);
-    // Chosen once when a ball session starts; space decides when only one variant fits.
-    internal BallVariant ChooseBallVariant(PetState pet,bool groundRoom,bool tossRoom)=>
-        !tossRoom ? BallVariant.Ground : !groundRoom ? BallVariant.Toss : VariantRandom.NextDouble()<TossLeaning(pet) ? BallVariant.Toss : BallVariant.Ground;
+    internal static float TossLeaning(PetState pet)
+    {
+        var p=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.5f+.22f*p.Skillful+.1f*p.Curious-.15f*p.Energetic+
+            (pet.Dexterous ? .12f : 0)-(pet.Clumsy ? .15f : 0),.2f,.8f);
+    }
+
+    internal BallVariant? ChooseBallVariant(PetState pet,bool groundRoom,bool tossRoom)
+    {
+        float tossChance=TossLeaning(pet);
+        bool toss=tossRoom && (!groundRoom || ChaoDecisionEngine.PassesProbability(VariantRandom.NextDouble(),tossChance));
+        var ground=new ChaoOption(nameof(BallVariant.Ground),null,groundRoom ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+            groundRoom ? "Clear rolling corridor" : "No safe rolling corridor",0);
+        var vertical=new ChaoOption(nameof(BallVariant.Toss),null,tossRoom ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+            tossRoom ? "Clear toss and usable grip" : "No safe toss space or grip",0);
+        var rows=new[]{
+            ChaoDecisionEngine.Evaluate(ground,new(.5f,0,groundRoom && tossRoom ? .5f-tossChance : .5f)),
+            ChaoDecisionEngine.Evaluate(vertical,new(.5f,0,groundRoom && tossRoom ? tossChance-.5f : .5f))};
+        pet.RecordGardenDecision(GardenDecisionStage.Ball,new("Ball session variant",new(toss ? vertical : groundRoom ? ground : null,
+            groundRoom && tossRoom ? "Dedicated variant roll" : groundRoom || tossRoom ? "Only physically available variant" : "Both variants blocked"),
+            System.Array.AsReadOnly(rows),Measure:"Absolute toss chance",Probability:groundRoom && tossRoom ? tossChance : null));
+        return toss ? BallVariant.Toss : groundRoom ? BallVariant.Ground : null;
+    }
 }

@@ -10,8 +10,9 @@ public static class ChaoShellPolicy
     public static double WearChance(PetState pet,int minimumIntelligence=DefaultMinimumIntelligence)
     {
         if(!pet.CanAct || pet.Intelligence<minimumIntelligence)return 0;
-        var p=pet.Personality ?? new ChaoPersonality();
-        return Math.Clamp(.50+.16*p.Curious/100.0+.10*p.Carefree/100.0+.06*p.Fickle/100.0+(pet.Joy-50)*.0015,.15,.85);
+        var p=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        var option=new ChaoOption("Wear shell",null,ChaoFeasibility.Routine,"Intelligence threshold met",0);
+        return ChaoDecisionEngine.Probability(option,.50+.16*p.Curious+.10*p.Carefree+.06*p.Fickle+(pet.Joy-50)*.0015,.15,.85);
     }
     public static bool CanRemove(EggShellHalfState half,double now,double window=DefaultRemovalWindow) =>
         half.OwnerId!=null && half.WornAtSeconds is {} at && double.IsFinite(now) && double.IsFinite(window) && window>0 && now>=at && now-at<window;

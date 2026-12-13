@@ -260,13 +260,11 @@ internal sealed class ChaoMotion
         ImportedChao.WallClimbPose(model,WallPhase*ChaoTraversalProfile.ClimbPhasePerMetre,MountProgress,WallDescending);
     }
 
-    // Resolve the optional flight at the summit using the current needs and the owner's random stream.
+    // Carry the committed exit plan to the summit and verify needs there.
     private bool summitFlight, summitLaunched;
-    private System.Func<float>? summitRandom;
     private float summitPause;
-    internal void PlanSummitFlight(System.Func<float> random) => summitRandom=random;
     private float summitLaunchY;
-    internal void PlanSummitFlight(bool fly) { summitFlight=fly; summitRandom=null; }
+    internal void PlanSummitFlight(bool fly) => summitFlight=fly;
 
     public void Reset()
     {
@@ -691,7 +689,8 @@ internal sealed class ChaoMotion
             summitPause+=dt; speed=0;
             var lookDirection=balconyTrip ? Vector3.Back : WaterfallHeading(body.Position);
             body.Rotation=new(0,Mathf.RotateToward(body.Rotation.Y,Mathf.Atan2(lookDirection.X,lookDirection.Z),dt*1.5f),0);
-            if(summitPause>=2.5f && summitRandom!=null) summitFlight=ChaoPerchChoice.WantsToFly(pet,summitRandom);
+            if(summitPause>=2.5f)
+                summitFlight=summitFlight && pet.Energy>=40 && pet.Fullness>=20;
             return;
         }
         if (!airborne && supported && balconyJump)

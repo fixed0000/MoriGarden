@@ -35,20 +35,36 @@ public static class ChaoLeisurePreferenceScorer
     }
     public static LeisurePlaceScore? WeightedChoice(IEnumerable<LeisurePlaceScore> candidates,Random random)
     {
-        var items=candidates.Where(c=>c.Available && float.IsFinite(c.SelectionWeight) && c.SelectionWeight>0).ToArray();
-        if(items.Length==0)return null;
-        double pick=random.NextDouble()*items.Sum(c=>(double)c.SelectionWeight);
-        foreach(var item in items){pick-=item.SelectionWeight;if(pick<0)return item;}return items[^1];
+        var items=candidates.ToArray();
+        var rows=items.Select(DecisionRow).ToArray();
+        var selected=ChaoDecisionEngine.PickRelative(rows,row=>row.FinalScore,random.NextDouble);
+        return selected==null ? null : items[Array.IndexOf(rows,selected)];
     }
-    public static LeisurePlaceScore? Choose(IReadOnlyList<LeisurePlaceScore> candidates,Random random)
+    private static ChaoOptionScore DecisionRow(LeisurePlaceScore place)
     {
-        // A walk or a calm stop (garden sky watching, coastal sea view) at the existing .32 share.
-        bool routes=candidates.Any(c=>c.Available && c.Type==LeisureDestinationType.Route);
-        var calm=candidates.Where(c=>c.Available && c.Type!=LeisureDestinationType.Route).Select(c=>c.Type).Distinct().ToArray();
-        if(!routes && calm.Length==0)return null;
-        if(calm.Length>0 && (!routes || random.NextDouble()<.32))
-            return WeightedChoice(candidates.Where(c=>c.Type!=LeisureDestinationType.Route),random);
-        return WeightedChoice(candidates.Where(c=>c.Type==LeisureDestinationType.Route),random);
+        var option=new ChaoOption(place.Type.ToString(),place.Id,
+            place.Available && float.IsFinite(place.SelectionWeight) && place.SelectionWeight>0 ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+            place.Available ? "Reachable in current area" : "Unavailable in current area",0);
+        float repeat=float.IsFinite(place.SelectionWeight) ? Math.Max(0,1+place.TotalBias-place.SelectionWeight)*.5f : 0;
+        return ChaoDecisionEngine.Evaluate(option,new(place.Available && float.IsFinite(place.SelectionWeight) ? place.SelectionWeight*.5f+repeat-place.TotalBias*.5f : 0,0,0,
+            Preference:place.LearnedBias*.5f,Experience:(place.TotalBias-place.LearnedBias)*.5f),repeat);
+    }
+    public static LeisurePlaceScore? Choose(IReadOnlyList<LeisurePlaceScore> candidates,Random random) =>
+        Choose(candidates,random,out _);
+    internal static LeisurePlaceScore? Choose(IReadOnlyList<LeisurePlaceScore> candidates,Random random,out ChaoDecisionSnapshot snapshot)
+    {
+        var rows=candidates.Select(DecisionRow).ToArray();
+        bool Eligible(ChaoOptionScore row)=>row.FinalScore>0;
+        bool IsRoute(ChaoOptionScore row)=>row.Option.ActionId==nameof(LeisureDestinationType.Route);
+        bool routes=rows.Any(row=>Eligible(row) && IsRoute(row));
+        bool calm=rows.Any(row=>Eligible(row) && !IsRoute(row));
+        bool quiet=calm && (!routes || ChaoDecisionEngine.PassesProbability(random.NextDouble(),.32));
+        var selected=ChaoDecisionEngine.PickRelative(rows,row=>IsRoute(row)!=quiet ? row.FinalScore : 0,random.NextDouble);
+        snapshot=new("Leisure destination",new(selected?.Option,quiet ? "Calm activity" : routes ? "Walking route" : "No reachable destination"),
+            Array.AsReadOnly(rows),Measure:"Relative weight within subtype",Probability:routes && calm ? .32f : null,
+            UsedWeights:new System.Collections.ObjectModel.ReadOnlyDictionary<string,float>(
+                rows.GroupBy(row=>row.Option.TargetId!).ToDictionary(group=>group.Key,group=>IsRoute(group.First())!=quiet ? group.First().FinalScore : 0)));
+        return selected==null ? null : candidates[Array.IndexOf(rows,selected)];
     }
     public static bool RecordSuccess(ChaoMemory memory,string area,string id)
     {

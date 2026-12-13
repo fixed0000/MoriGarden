@@ -36,6 +36,16 @@ public partial class GardenGame
             var prop=world.GetChildren().OfType<ToyCar>().First(t=>t.IsBeachBall);prop.Position=new(20,0,14.6f);
             ChaoToyAutonomy.For(pet).Bind("solo-fixture");pet.Run=300;pet.Fullness=pet.Energy=85;pet.Fun=25;pet.SocialNeed=65;ImportedChao.ApplyDevelopment(friendArt,pet);
             var initiator=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
+            var inaccessible=new ChaoBallGame();
+            var dryBall=prop.Position;float beforeFun=pet.Fun;
+            prop.Position=GardenArt.Pond;
+            Check(prop.BeginPlay(friend,pet),"the blocked-variant fixture reserves the ball for an opening attempt");
+            inaccessible.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});
+            Check(!inaccessible.Active && inaccessible.SessionsStarted==0 && !prop.BallManaged &&
+                prop.PlayActor==null && !ChaoGrip.OwnedBy(friendArt,inaccessible) && pet.Fun==beforeFun,
+                "both blocked variants release the ball and grip without reward or session start");
+            prop.Position=dryBall;
+            ImportedChao.ClearActionPause(friendArt);
             Check(prop.BeginPlay(friend,pet),"existing toy starter accepts a reachable ground ball");
             var solo=new ChaoBallGame(null,BallVariant.Ground);Vector3 original=prop.Position;
             solo.Advance(.1f,pet,new[]{initiator},Array.Empty<ChaoIntroductions.Candidate>(),new[]{prop});

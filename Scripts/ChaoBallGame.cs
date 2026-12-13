@@ -105,13 +105,23 @@ internal sealed class ChaoBallGame
             if(ball==null)return;
             a=all.FirstOrDefault(c=>c.Actor==ball.PlayActor);
             if(a==null){ball.FinishBall();ball=null;return;}
+            // Forced variants belong to scripted fixtures. Ordinary sessions
+            // must fit at least one execution method before acquiring the ball.
+            bool groundRoom=forcedVariant.HasValue || GroundRoom(a);
+            bool tossRoom=forcedVariant.HasValue || TossRoom(a);
+            var variant=forcedVariant ?? ChaoToyAutonomy.For(a.Pet).ChooseBallVariant(a.Pet,groundRoom,tossRoom);
+            if(variant==null)
+            {
+                LastFailure="No physically available ball variant";
+                Cancel();
+                return;
+            }
+            Variant=variant.Value;
             ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=decided=ending=endingSuccess=false;
             duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");
-            // The variant is chosen once for the whole session from traits and the space around the ball.
-            Variant=forcedVariant ?? ChaoToyAutonomy.For(a.Pet).ChooseBallVariant(a.Pet,GroundRoom(a),TossRoom(a));
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
             ChaoDecisionEngine.BeginThought(a.Pet,ChaoDecisionEngine.Deliberate(a.Pet,new(
-                "ball","Consider opening play",.16f,.84f,0,.12f,.08f,forcedVariant.HasValue ? 1 : 2)));
+                "ball","Consider opening play",.16f,.84f,0,.12f,.08f,groundRoom && tossRoom && !forcedVariant.HasValue ? 2 : 1)));
             Next(Phase.Consider);
         }
         if(!Valid(a) || ball==null || !GodotObject.IsInstanceValid(ball) || ball.PlayActor!=a.Actor || !all.Any(c=>c.Actor==a.Actor)) {Cancel();return;}

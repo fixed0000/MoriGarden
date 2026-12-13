@@ -133,29 +133,35 @@ internal sealed class ChaoGardenObservation
         Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
         cached=found.ToArray();return cached;
     }
-    // Pond animals draw curious Chao more than the still scenery; without them the choice is uniform as before.
-    private GardenObservationTarget Pick(GardenObservationTarget[] options,PetState state)
+    internal bool TryBegin(CharacterBody3D actor,Node3D art,PetState state,GardenObservationKind? specific=null,float? probability=null)
     {
-        if(!options.Any(o=>o.Animal))return options[random.Next(options.Length)];
-        float curious=Math.Clamp((state.Personality?.Curious ?? 0)/100f,-1,1);
-        var weights=options.Select(o=>o.Animal ? 1.4f+.8f*curious : 1f).ToArray();
-        double pick=random.NextDouble()*weights.Sum();
-        for(int i=0;i<options.Length;i++){pick-=weights[i];if(pick<0)return options[i];}
-        return options[^1];
-    }
-    internal bool TryBegin(CharacterBody3D actor,Node3D art,PetState state,GardenObservationKind? specific=null)
-    {
-        if(Active || !Ready || ChaoObservationPolicy.Probability(state)<=0)return false;
+        if(Active || !Ready || (probability ?? ChaoObservationPolicy.Probability(state))<=0)return false;
         var options=Targets(actor).Where(t=>specific==null || t.Kind==specific).ToArray();
         if(options.Length==0)return false;
-        var choice=Pick(options,state);
+        float curious=ChaoPersonalityActivityWeights.Normalize(state.Personality).Curious;
+        var rows=options.Select(option=>ChaoDecisionEngine.Evaluate(
+            new(option.Kind.ToString(),option.Source.Name,ChaoFeasibility.Routine,"Candidate passed observation route checks",0),
+            new((option.Animal ? 1.4f : 1)*.25f,0,option.Animal ? .2f*curious : 0))).ToArray();
+        var picked=options.Any(o=>o.Animal)
+            ? ChaoDecisionEngine.PickRelative(rows,row=>row.FinalScore,random.NextDouble,rows.Sum(row=>row.FinalScore))!
+            : rows[random.Next(rows.Length)];
+        var choice=options[Array.IndexOf(rows,picked)];
         if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out _) || !Reachable(actor,choice.Goal))return false;
-        // Calm (carefree) Chao watch a little longer, energetic ones go back to their business sooner (policy);
-        // the fish get a moment more, since following a school takes a while.
-        target=choice;elapsed=watch=gait=verify=0;duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);Phase="Notice";LastReason="None";
+        // The fish get a little longer to follow the school. This is presentation, not another choice.
+        target=choice;elapsed=watch=gait=verify=0;
+        duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);
+        Phase="Notice";LastReason="None";
+        state.RecordGardenDecision(GardenDecisionStage.Observation,new("Observation target",
+            new(picked.Option,"Selected reachable scenery"),Array.AsReadOnly(rows),Measure:"Relative weight",Probability:probability));
         state.Mood.React(ChaoEmotion.Curious,.22f,Math.Min(12,duration+3),"garden-observation",20);return true;
     }
-    internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)=>Ready && random.NextDouble()<ChaoObservationPolicy.Probability(state) && TryBegin(actor,art,state);
+    internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)
+    {
+        if(!Ready)return false;
+        float probability=ChaoObservationPolicy.Probability(state);
+        return ChaoDecisionEngine.PassesProbability(random.NextDouble(),probability) &&
+            TryBegin(actor,art,state,probability:probability);
+    }
     // Returns false only once the branch has ended; completion does not credit memory or habits.
     internal bool Step(CharacterBody3D actor,Node3D art,PetState state,ChaoMotion motion,float dt)
     {

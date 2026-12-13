@@ -150,8 +150,17 @@ public partial class GardenGame
         if(greetings.Count>0)available.Add(ChaoSocialActivityKind.Greeting);
         if(walks.Count>0)available.Add(ChaoSocialActivityKind.Walk);
         if(rests.Count>0)available.Add(ChaoSocialActivityKind.Rest);
-        foreach(var kind in ChaoSocialActivityChoice.Order(self.Pet,available,self.Pet.SocialSelection.RandomFor(self.Id)))
-            if(kind switch{ChaoSocialActivityKind.Greeting=>StartGreeting(),ChaoSocialActivityKind.Walk=>StartWalk(),_=>StartRest()})return true;
+        var ordered=ChaoSocialActivityChoice.Order(self.Pet,available,self.Pet.SocialSelection.RandomFor(self.Id),out var scores);
+        foreach(var kind in ordered)
+        {
+            if(!(kind switch { ChaoSocialActivityKind.Greeting=>StartGreeting(),
+                ChaoSocialActivityKind.Walk=>StartWalk(),_=>StartRest() }))continue;
+            var selected=scores.First(row=>row.Option.ActionId==kind.ToString()).Option;
+            self.Pet.RecordGardenDecision(GardenDecisionStage.Social,new("Social activity subtype",
+                new(selected,"First successful start in weighted order: "+string.Join(", ",ordered)),
+                System.Array.AsReadOnly(scores.ToArray()),Measure:"Relative weight without replacement"));
+            return true;
+        }
         return false;
     }
 }

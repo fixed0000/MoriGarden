@@ -212,7 +212,9 @@ internal sealed class ChaoLeisure
             if(Observation.MaybeBegin(actor,art,state)){outcome="Observing "+Observation.Kind;Publish();return true;}
             var available=allowed ?? Reachability(actor,Zone);
             scores=ChaoLeisurePreferenceScorer.Candidates(state.History,area,available,recentRoute,recentSky);
-            var choice=ChaoLeisurePreferenceScorer.Choose(scores,destinationRandom);Publish();
+            var choice=ChaoLeisurePreferenceScorer.Choose(scores,destinationRandom,out var decision);
+            if(choice!=null)state.RecordGardenDecision(GardenDecisionStage.Leisure,decision);
+            Publish();
             if(choice==null)return false;
             Begin(LeisureDestinationCatalog.Find(choice.Id)!);
         }

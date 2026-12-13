@@ -15,16 +15,23 @@ public partial class GardenGame
         public Dictionary<ChaoActivity,int> Choices { get; }=new();
         public Dictionary<ChaoActivity,double> Seconds { get; }=new();
         public double HungerSum, FatigueSum, BoredomSum, SocialSum;
-        public int Samples, LastSelections;
+        public int Samples, LastSelections, Completions;
+        private ActivityCompletion? lastCompletion;
         public void Sample(PetState p,float dt)
         {
             var c=p.GardenActivity;
             if(c?.SelectedActivity is {} a)
             {Seconds[a]=Seconds.GetValueOrDefault(a)+dt;if(c.Selections!=LastSelections)Choices[a]=Choices.GetValueOrDefault(a)+c.Selections-LastSelections;}
-            if(c!=null)LastSelections=c.Selections;
+            if(c!=null)
+            {
+                LastSelections=c.Selections;
+                var completion=c.History.LastOrDefault();
+                if(completion!=null && !ReferenceEquals(completion,lastCompletion))Completions++;
+                lastCompletion=completion;
+            }
             HungerSum+=p.Needs.Hunger;FatigueSum+=p.Needs.Fatigue;BoredomSum+=p.Needs.Boredom;SocialSum+=p.SocialNeed;Samples++;
         }
-        public object Result(PetState p)=>new{p.Name,p.IntelligenceAbility,p.Initiative,Choices,Seconds,p.GardenActivity!.Selections,p.GardenActivity.FailedAttempts,
+        public object Result(PetState p)=>new{p.Name,p.IntelligenceAbility,p.Initiative,Choices,Seconds,p.GardenActivity!.Selections,Completions,p.GardenActivity.FailedAttempts,
             p.GardenActivity.Interruptions,p.GardenActivity.CompletedRepeats,p.GardenActivity.LastFailureReason,
             AverageNeeds=new{Hunger=HungerSum/Samples,Fatigue=FatigueSum/Samples,Boredom=BoredomSum/Samples,SocialNeed=SocialSum/Samples}};
     }
@@ -34,7 +41,7 @@ public partial class GardenGame
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
-            SetPhysicsProcess(false);GD.Seed(1450);GetWindow().Title="MoriGarden — GENERATED PERSONALITY DECISION TEST";
+            SetPhysicsProcess(false);var seed=ulong.TryParse(OS.GetEnvironment("MORI_GARDEN_DECISION_SEED"),out var value) ? value : 1450;GD.Seed(seed);GetWindow().Title="MoriGarden — GENERATED PERSONALITY DECISION TEST";
             PetState Actor(string name,ChaoPersonality traits)=>new(){Name=name,Run=180,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,Personality=traits,FavoriteToy="Rattle"};
             pet=Actor("Explorer",new(){Curious=90,Energetic=65,Carefree=30,Chatty=-30,Solitude=40});
             pet.GardenEggs.Clear();
@@ -58,7 +65,7 @@ public partial class GardenGame
             var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)).ToArray();var traits=pets.Select(p=>p.Personality!.Copy()).ToArray();
             var metrics=pets.Select(_=>new DecisionMetrics()).ToArray();
             bool ensembleFixture=OS.GetCmdlineUserArgs().Contains("--ensemble-fixture");
-            int seconds=ensembleFixture ? 180 : 600;
+            int seconds=int.TryParse(OS.GetEnvironment("MORI_GARDEN_DECISION_SECONDS"),out var length) ? length : ensembleFixture ? 180 : 600;
             if(ensembleFixture)
             {
                 foreach(var state in pets)state.SocialNeed=70;
@@ -75,24 +82,26 @@ public partial class GardenGame
             for(int frame=0;frame<seconds*30;frame++)
             {
                 const float dt=1f/30;
+                pet.GardenSeconds+=dt;
                 pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
-                foreach(var toy in world.GetChildren().OfType<ToyCar>())toy.Advance(dt);
-                musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
-                ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
-                UpdateEggs(dt);MoveFriend(dt);introductions.Advance(dt,pet,SocialCandidates,()=>{},allowStart:false);ResolveChaoContacts();
+                _PhysicsProcess(dt);
                 for(int i=0;i<3;i++)metrics[i].Sample(pets[i],dt);
                 if(frame%1800==0)GD.Print($"PERSONALITY_GARDEN_PROGRESS: {frame/30}s");
                 if(frame%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             }
             if(pets.Where((p,i)=>!p.Personality!.Equals(traits[i])).Any())throw new Exception("Innate personality changed during real actions");
-            if(pets.Any(p=>p.GardenActivity==null || p.GardenActivity.Selections<2 || p.GardenActivity.Selections>180))throw new Exception("Live decision cycles stalled or thrashed");
+            if(pets.Any(p=>p.GardenActivity==null || p.GardenActivity.Selections<2 || p.GardenActivity.Selections>Math.Max(180,seconds*3/10)))throw new Exception("Live decision cycles stalled or thrashed");
             string directory=Path.GetDirectoryName(savePath)!;
             var results=pets.Select((p,i)=>metrics[i].Result(p)).ToArray();
-            File.WriteAllText(Path.Combine(directory,"personality-decisions.json"),JsonSerializer.Serialize(new{Seconds=seconds,EnsembleFixture=ensembleFixture,Actors=results,PersonalityUnchanged=true},new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(Path.Combine(directory,"personality-decisions.json"),JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,EnsembleFixture=ensembleFixture,Actors=results,PersonalityUnchanged=true,ballGame.SessionsStarted,ballGame.SoloCompleted,ballGame.SharedCompleted,ballGame.Refused,ballGame.RepeatedThinking,ballGame.RouteFailures,
+                Greetings=casualSocial.Runtime.Successful,GreetingCancels=casualSocial.Runtime.Cancelled},new JsonSerializerOptions{WriteIndented=true}));
             GD.Print("PERSONALITY_GARDEN_STATS: "+JsonSerializer.Serialize(results));
             Save();var loaded=SaveStore.Load(savePath,out _);if(!loaded.Personality!.Equals(traits[0]) || loaded.GardenEggs.Count!=2 || loaded.GardenEggs.Where((e,i)=>!e.Chao!.Personality!.Equals(traits[i+1])).Any())throw new Exception("Save changed roster/personality");
-            RefreshNeedsDebug();await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,"personality-decisions.png"));
+            if(DisplayServer.GetName()!="headless")
+            {
+                RefreshNeedsDebug();await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,"personality-decisions.png"));
+            }
             GD.Print($"PERSONALITY_GARDEN_OK: three live personalities, {seconds}s existing executors, metrics, unchanged innate data and save; ensemble fixture={ensembleFixture}");GetTree().Quit();
         }
         catch(Exception error){GD.PushError("PERSONALITY_GARDEN_FAILED: "+error);GetTree().Quit(1);}

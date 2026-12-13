@@ -12,29 +12,57 @@ internal static class ChaoSocialActivityChoice
 {
     internal static IReadOnlyList<ChaoSocialActivityWeight> Evaluate(PetState state,IEnumerable<ChaoSocialActivityKind> available)
     {
-        var p=state.Personality;float energetic=(p?.Energetic ?? 0)/100f,chatty=(p?.Chatty ?? 0)/100f,
-            solitude=(p?.Solitude ?? 0)/100f,curious=(p?.Curious ?? 0)/100f,carefree=(p?.Carefree ?? 0)/100f,fickle=Math.Max(0,(p?.Fickle ?? 0)/100f);
+        return Scores(state,available).Where(row=>row.FinalScore>0)
+            .Select(row=>new ChaoSocialActivityWeight(Enum.Parse<ChaoSocialActivityKind>(row.Option.ActionId),row.FinalScore*4)).ToArray();
+    }
+
+    private static IReadOnlyList<ChaoOptionScore> Scores(PetState state,IEnumerable<ChaoSocialActivityKind> available)
+    {
+        var valid=available.ToHashSet();
+        var p=ChaoPersonalityActivityWeights.Normalize(state.Personality);
         var mood=state.Mood.Snapshot;
-        return available.Distinct().Select(kind=>
+        return Enum.GetValues<ChaoSocialActivityKind>().Select(kind=>
         {
-            float w=kind switch
+            float character=kind switch
             {
-                ChaoSocialActivityKind.Greeting=>1+.45f*chatty-.15f*solitude+.15f*mood.Valence,
-                ChaoSocialActivityKind.Walk=>1+.55f*energetic+.25f*curious+.15f*mood.Arousal,
-                _=>1-.55f*energetic+.25f*carefree+.20f*(1-state.Energy/100)+.20f*(1-mood.Arousal)
+                ChaoSocialActivityKind.Greeting=>.45f*p.Chatty-.15f*p.Solitude,
+                ChaoSocialActivityKind.Walk=>.55f*p.Energetic+.25f*p.Curious,
+                _=>-.55f*p.Energetic+.25f*p.Carefree
             };
-            bool recent=state.SocialSelection.LastInteraction==(kind switch{ChaoSocialActivityKind.Greeting=>"CasualGreeting",ChaoSocialActivityKind.Walk=>"CompanionWalk",_=>"SharedRest"});
-            return new ChaoSocialActivityWeight(kind,Math.Clamp(w,.25f,2.5f)*(recent ? 1-.25f*fickle : 1));
+            float stateBias=kind switch
+            {
+                ChaoSocialActivityKind.Greeting=>.15f*mood.Valence,
+                ChaoSocialActivityKind.Walk=>.15f*mood.Arousal,
+                _=>.20f*(1-state.Energy/100)+.20f*(1-mood.Arousal)
+            };
+            float weight=Math.Clamp(1+character+stateBias,.25f,2.5f)*.25f;
+            bool recent=state.SocialSelection.LastInteraction==(kind switch
+            {
+                ChaoSocialActivityKind.Greeting=>"CasualGreeting",
+                ChaoSocialActivityKind.Walk=>"CompanionWalk",
+                _=>"SharedRest"
+            });
+            var option=new ChaoOption(kind.ToString(),null,valid.Contains(kind) ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+                valid.Contains(kind) ? "Eligible partner candidates" : "No eligible partners",0);
+            return ChaoDecisionEngine.Evaluate(option,new(weight-(character+stateBias)*.25f,stateBias*.25f,character*.25f),
+                recent ? weight*.25f*Math.Max(0,p.Fickle) : 0);
         }).ToArray();
     }
-    internal static IReadOnlyList<ChaoSocialActivityKind> Order(PetState state,IEnumerable<ChaoSocialActivityKind> available,Random random)
+
+    internal static IReadOnlyList<ChaoSocialActivityKind> Order(PetState state,IEnumerable<ChaoSocialActivityKind> available,Random random) =>
+        Order(state,available,random,out _);
+
+    internal static IReadOnlyList<ChaoSocialActivityKind> Order(PetState state,IEnumerable<ChaoSocialActivityKind> available,
+        Random random,out IReadOnlyList<ChaoOptionScore> scores)
     {
-        var options=Evaluate(state,available).ToList();var result=new List<ChaoSocialActivityKind>();
-        while(options.Count>0)
+        scores=Scores(state,available);
+        var options=scores.Where(row=>row.FinalScore>0).ToList();
+        var result=new List<ChaoSocialActivityKind>(options.Count);
+        while(ChaoDecisionEngine.PickRelative(options,row=>row.FinalScore,random.NextDouble,
+            options.Sum(row=>row.FinalScore)) is {} selected)
         {
-            double draw=random.NextDouble()*options.Sum(s=>s.Weight);int index=options.Count-1;
-            for(int i=0;i<options.Count;i++){draw-=options[i].Weight;if(draw<0){index=i;break;}}
-            result.Add(options[index].Kind);options.RemoveAt(index);
+            result.Add(Enum.Parse<ChaoSocialActivityKind>(selected.Option.ActionId));
+            options.Remove(selected);
         }
         return result;
     }

@@ -194,41 +194,67 @@ internal sealed class ChaoInterests
         }
     }
 
+    private sealed record ItemCandidate(Node3D Node,ChaoOptionScore Row,bool Favorite,bool Shake=false);
+
     private void Choose(CharacterBody3D actor,PetState chao,IEnumerable<FruitTree> fruits,IEnumerable<ToyCar> toys,ChaoActivity? category=null,System.Func<Node3D,bool>? usable=null)
     {
-        float best=0;
-        var targets=new List<(ToyCar Item,float Score,bool Preferred)>();
-        foreach (var item in toys)
+        var targets=new List<ItemCandidate>();
+        var foods=new List<ItemCandidate>();
+        const float scale=1f/512;
+        void Add(List<ItemCandidate> list,Node3D node,ChaoActivity action,string id,bool available,bool preferred,
+            float motivation,float distance,float family,float learned,bool shake=false)
         {
-            if (category==ChaoActivity.Eat || !item.Available(actor,chao) || usable?.Invoke(item)==false) continue;
-            bool preferred=item.IsFavorite(chao);
-            float score=(100-chao.Fun)*(preferred ? 2.15f : 1)/
-                (1+actor.Position.DistanceTo(item.Position)*.19f)*chao.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,item.PreferenceId,chao.History.Seconds)*ChaoToyAutonomy.TargetMultiplier(chao,item.IsInstrument,item.IsBeachBall);
-            targets.Add((item,score,preferred));
+            float baseWeight=family/(1+distance*.19f);
+            float preferredWeight=baseWeight*(preferred ? 2.15f : 1);
+            float motivated=motivation*preferredWeight;
+            var option=new ChaoOption(action.ToString(),$"{id}/{node.Name}",
+                available ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
+                available ? "Usable, reachable and free" : "Unavailable, reserved or wrong activity",0,Effort:distance);
+            var factors=category==null
+                ? new ChaoDecisionFactors(baseWeight,(motivation-1)*preferredWeight,0,
+                    Preference:preferredWeight-baseWeight+motivated*(learned-1))
+                : new ChaoDecisionFactors(baseWeight,0,0,Preference:preferredWeight*learned-baseWeight);
+            // Scores have one binary scale, so the distance and preference ratios
+            // survive the normalization and the squared toy transformation.
+            list.Add(new(node,ChaoDecisionEngine.Evaluate(option,ChaoDecisionEngine.Scale(factors,scale)),preferred,shake));
         }
-        if(targets.Count>0)
+        foreach(var item in toys)
         {
-            float high=targets.Max(t=>t.Score);
-            var close=targets.Where(t=>t.Score>=high*.45f && t.Score>0).ToArray();
-            int instruments=Math.Max(1,close.Count(t=>t.Item.IsInstrument));
-            float Weight((ToyCar Item,float Score,bool Preferred) t)=>t.Score*t.Score/(t.Item.IsInstrument ? instruments : 1);
-            double pick=ChaoToyAutonomy.For(chao).Random.NextDouble()*close.Sum(Weight);
-            foreach(var t in close){pick-=Weight(t);if(pick>0)continue;best=t.Score;toy=t.Item;fruit=null;favorite=t.Preferred;tree=false;break;}
+            if(category==ChaoActivity.Eat)break;
+            bool available=item.Available(actor,chao) && usable?.Invoke(item)!=false && chao.Fun<100;
+            Add(targets,item,ChaoActivity.Play,item.PreferenceId,available,item.IsFavorite(chao),
+                100-chao.Fun,actor.Position.DistanceTo(item.Position),
+                ChaoToyAutonomy.TargetMultiplier(chao,item.IsInstrument,item.IsBeachBall),
+                chao.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,item.PreferenceId,chao.History.Seconds));
         }
-        foreach (var food in fruits)
+        float high=targets.Select(t=>t.Row.FinalScore).DefaultIfEmpty(0).Max();
+        var close=targets.Where(t=>t.Row.FinalScore>0 && t.Row.FinalScore>=high*.45f).ToArray();
+        int instruments=Math.Max(1,close.Count(t=>t.Node is ToyCar { IsInstrument:true }));
+        float Weight(ItemCandidate t)=>t.Row.FinalScore*t.Row.FinalScore/(t.Node is ToyCar {IsInstrument:true} ? instruments : 1);
+        var selected=ChaoDecisionEngine.PickRelative(close,t=>Weight(t),ChaoToyAutonomy.For(chao).Random.NextDouble,
+            close.Sum(Weight),inclusive:true);
+        foreach(var food in fruits)
         {
-            if(category==ChaoActivity.Play || usable?.Invoke(food)==false)continue;
-            bool preferred=IsFavorite(food,chao);
-            bool loose=FoodAvailable(food,actor,chao);
-            bool canShake=CanShake(food,actor,chao);
-            if (!loose && !canShake) continue;
-            float distance=actor.Position.DistanceTo(loose ? food.FruitPosition : food.Position);
-            float score=(100-chao.Fullness)*(loose ? 1.15f : .74f)*(preferred ? 2.15f : 1)/(1+distance*.19f)*
-                chao.LearnedPreferences.Multiplier(LearnedItemGroup.Fruit,food.Kind,chao.History.Seconds);
-            if (score<=best) continue;
-            best=score; fruit=food; toy=null; favorite=preferred; tree=canShake;
+            if(category==ChaoActivity.Play)break;
+            bool loose=FoodAvailable(food,actor,chao),canShake=CanShake(food,actor,chao);
+            bool available=(loose || canShake) && usable?.Invoke(food)!=false;
+            Add(foods,food,ChaoActivity.Eat,food.Kind,available,IsFavorite(food,chao),
+                100-chao.Fullness,actor.Position.DistanceTo(loose ? food.FruitPosition : food.Position),loose ? 1.15f : .74f,
+                chao.LearnedPreferences.Multiplier(LearnedItemGroup.Fruit,food.Kind,chao.History.Seconds),canShake);
         }
-        if (best>0) Next(Stage.Approach);
+        foreach(var food in foods)
+            if(food.Row.FinalScore>(selected?.Row.FinalScore ?? 0))selected=food;
+        if(selected==null)return;
+        toy=selected.Node as ToyCar;fruit=selected.Node as FruitTree;favorite=selected.Favorite;tree=selected.Shake;
+        var weights=new Dictionary<string,float>();
+        foreach(var candidate in targets)
+            weights[candidate.Row.Option.TargetId!]=candidate.Row.FinalScore>0 && candidate.Row.FinalScore>=high*.45f
+                ? Weight(candidate) : 0;
+        chao.RecordGardenDecision(GardenDecisionStage.Item,new("Garden item target",
+            new(selected.Row.Option,selected.Node is ToyCar ? "Weighted draw among close toys" : "Highest fruit score"),
+            Array.AsReadOnly(targets.Concat(foods).Select(t=>t.Row).ToArray()),
+            Measure:"Toy draw weight or maximum fruit score",UsedWeights:new System.Collections.ObjectModel.ReadOnlyDictionary<string,float>(weights)));
+        Next(Stage.Approach);
     }
 
     private static bool IsFavorite(FruitTree fruit,PetState chao) =>

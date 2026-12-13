@@ -24,7 +24,8 @@ public sealed record ChaoOptionScore(ChaoOption Option, ChaoDecisionFactors Fact
 public sealed record ChaoDecision(ChaoOption? Selected, string Reason);
 public sealed record ChaoDecisionSnapshot(string Context, ChaoDecision Decision,
     IReadOnlyList<ChaoOptionScore> Options, ChaoDeliberationProfile? Thought=null,
-    IReadOnlyDictionary<string,float>? Variation=null);
+    IReadOnlyDictionary<string,float>? Variation=null,string? Measure=null,float? Probability=null,IReadOnlyDictionary<string,float>? UsedWeights=null);
+internal enum GardenDecisionStage { Leisure, Observation, PerchStart, Perch, Summit, Swim, Item, Ball, Social }
 
 public sealed record ChaoDeliberationContext(string Action, string Reason, float Novelty,
     float Familiarity, float Experience, float Difficulty, float PerceivedRisk, int Alternatives,
@@ -152,4 +153,40 @@ public static class ChaoDecisionEngine
         factors.Baseline*scale,factors.Need*scale,factors.Personality*scale,
         factors.Habit*scale,factors.Preference*scale,factors.Experience*scale,
         factors.Rhythm*scale,factors.Initiative*scale);
+
+    internal static float Probability(ChaoOption option,float proposal,float minimum,float maximum) =>
+        option.Feasibility==ChaoFeasibility.Unavailable ? 0 : Math.Clamp(proposal,minimum,maximum);
+
+    internal static double Probability(ChaoOption option,double proposal,double minimum,double maximum) =>
+        option.Feasibility==ChaoFeasibility.Unavailable ? 0 : Math.Clamp(proposal,minimum,maximum);
+
+    // Absolute chance is independent of the number of options in any other decision.
+    internal static bool PassesProbability(double sample,double probability) => sample<probability;
+
+    internal static ChaoDecisionSnapshot ProbabilityDecision(string context,ChaoOption option,
+        ChaoDecisionFactors factors,float probability,bool selected,string reason) =>
+        new(context,new(selected ? option : null,reason),Array.AsReadOnly(new[]{Evaluate(option,factors)}),
+            Measure:"Absolute probability",Probability:probability);
+
+    internal static T? PickRelative<T>(IReadOnlyList<T> options,Func<T,double> weight,
+        Func<double> random,double? total=null,bool inclusive=false) where T:class
+    {
+        double Eligible(T row)
+        {
+            var value=weight(row);
+            return double.IsFinite(value) && value>0 ? value : 0;
+        }
+        double sum=total ?? System.Linq.Enumerable.Sum(options,Eligible);
+        if(options.Count==0 || !double.IsFinite(sum) || sum<=0)return null;
+        double draw=random()*sum;
+        T? last=null;
+        foreach(var option in options)
+        {
+            double value=Eligible(option);
+            if(value<=0)continue;
+            last=option;draw-=value;
+            if(draw<0 || inclusive && draw==0)return option;
+        }
+        return last;
+    }
 }

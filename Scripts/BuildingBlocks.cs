@@ -83,9 +83,9 @@ public partial class BuildingBlocks : ToyCar
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);playOrigin=actor.Position;
         int seed=17;foreach(char c in preferenceSession)seed=unchecked(seed*31+c);random=new Random(seed);
         // Character: energetic Chao work faster and stop sooner; curious ones try again more often.
-        var p=chao.Personality;float energetic=(p?.Energetic ?? 0)/100f,curious=(p?.Curious ?? 0)/100f;
+        var p=ChaoPersonalityActivityWeights.Normalize(chao.Personality);float energetic=p.Energetic,curious=p.Curious;
         tempo=Mathf.Clamp(1-.28f*energetic,.7f,1.3f);
-        maxBuilds=1+(random.NextDouble()<.30+.35*curious-.15*energetic ? 1 : 0);
+        maxBuilds=1+(ChaoDecisionEngine.PassesProbability(random.NextDouble(),.30+.35*curious-.15*energetic) ? 1 : 0);
         builds=successes=falls=0;LastOutcome="";
         chao.Fun=Mathf.Min(100,chao.Fun+.5f);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
         StartBuild(actor);
