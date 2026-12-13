@@ -113,6 +113,43 @@ internal sealed class ChaoReservations
         return next;
     }
 
+    // A held lease (for example an item claim taken before the action existed) becomes the
+    // action's lease: new reservation id, released by the action's cleanup.
+    internal ResourceReservation? AdoptForAction(ResourceReservation from,ChaoActionLifecycle lifecycle,ChaoAction action,string executor)
+    {
+        if(!lifecycle.Owns(action) || !Owns(from) || from.Owner.ChaoId!=action.ChaoId)return null;
+        ResourceReservation? next=null;
+        if(!lifecycle.AddCleanup(action,()=>
+        {
+            if(next==null)return;
+            var release=Release(next);
+            if(Owns(next))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({release})");
+        }))return null;
+        next=Transfer(from,ReservationOwner.For(action) with {Executor=executor});
+        return next;
+    }
+    // After a handover the action's existing leases carry its shared session id. The old
+    // cleanup closures see a stale lease and do nothing; the new ones release once.
+    internal IReadOnlyList<(ResourceReservation From,ResourceReservation To)> RebindForAction(ChaoActionLifecycle lifecycle,ChaoAction action)
+    {
+        var moved=new List<(ResourceReservation,ResourceReservation)>();
+        if(!lifecycle.Owns(action))return moved;
+        foreach(var lease in current.Values.Where(row=>row.Owner.ActionId==action.Id && row.Owner.SharedSessionId!=action.SharedSessionId).ToArray())
+        {
+            ResourceReservation? next=null;
+            if(!lifecycle.AddCleanup(action,()=>
+            {
+                if(next==null)return;
+                var release=Release(next);
+                if(Owns(next))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({release})");
+            }))break;
+            next=Transfer(lease,lease.Owner with {SharedSessionId=action.SharedSessionId});
+            if(next!=null){moved.Add((lease,next));Moved?.Invoke(lease,next);}
+        }
+        return moved;
+    }
+    // Holders of a lease reference (toys) follow a handover transfer.
+    internal event Action<ResourceReservation,ResourceReservation>? Moved;
     internal ReservationRelease Release(ResourceReservation lease)
     {
         if(!current.TryGetValue(lease.Request.Key,out var actual))return ReservationRelease.Missing;

@@ -157,6 +157,7 @@ public sealed class ChaoActivityCoordinator
     private ChaoAction? lastAppliedAction;
     private bool ExecutionOwned=>Lifecycle?.Current!=null ||
         Lifecycle?.Last is {} last && !ReferenceEquals(last,lastAppliedAction);
+    internal bool Applied(ChaoAction action)=>ReferenceEquals(lastAppliedAction,action);
     internal bool ApplyActionResult(ChaoAction action)
     {
         if(Lifecycle?.Current!=null || !ReferenceEquals(Lifecycle?.Last,action) ||

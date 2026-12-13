@@ -265,7 +265,7 @@ internal sealed class IslandNap
             nearest=distance; slot=i;
         }
         if (slot<0) return false;
-        individual=ChaoIndividualAction.Get(actor);
+        individual=GardenGame.ActionSlotOf(actor);
         if(individual?.Lifecycle.SessionId==Spaces.SessionId)
         {
             action=individual.Plan(nameof(IslandNap),"Island nap","Island slot "+slot,ChaoActivity.Leisure,

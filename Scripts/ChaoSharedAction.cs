@@ -1,0 +1,376 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Mori;
+
+internal enum ChaoSharedRole { Initiator, Invited, Joined }
+internal enum ChaoSharedPhase { Forming, Active, Ending, Ended }
+
+// One seat in a start or join request. Existing hands over an action that the
+// participant already owns (it keeps its ActionId and becomes shared).
+internal sealed record ChaoSharedSeat(string ChaoId,ChaoIndividualAction Slot,ChaoSharedRole Role,string Target,
+    ChaoActivity Category,ChaoAction? Existing=null,bool Consented=true);
+
+// Index of live shared sessions for one garden visit plus bounded counters.
+// Membership and roles live in each session; individual actions stay in their
+// lifecycle slots and resources stay in ChaoReservations.
+internal sealed class ChaoSharedSessions
+{
+    private readonly List<ChaoSharedAction> active=new();
+    private readonly Queue<object> recent=new();
+    internal ChaoSharedSessions(Guid actionSession,ChaoReservations? reservations=null)
+    {ActionSession=actionSession;Reservations=reservations;}
+    internal Guid ActionSession { get; }
+    internal ChaoReservations? Reservations { get; }
+    // Frees the participant's previous activity once every participant was found
+    // available. Returns whether the slot became free. Null: lifecycle-only yield.
+    internal Func<string,ChaoIndividualAction,string,bool>? Yield { get; set; }
+    internal IReadOnlyList<ChaoSharedAction> Active=>active;
+    internal int Started { get; private set; }
+    internal int Refused { get; private set; }
+    internal int RolledBack { get; private set; }
+    internal int Handovers { get; private set; }
+    internal int Joins { get; private set; }
+    internal int JoinsRefused { get; private set; }
+    internal int Leaves { get; private set; }
+    internal int StaleCalls { get; private set; }
+    internal int CleanupFailures { get; private set; }
+    internal int OwnershipConflicts { get; private set; }
+    internal Dictionary<ChaoActionOutcome,int> Results { get; }=new();
+    internal string LastRefusal { get; private set; }="";
+    // Set while the garden cancels whole sessions (zone change, recall): every participant gets the same outcome and reason.
+    internal bool Broadcasting { get; private set; }
+    internal void Broadcast(Action cancel){bool was=Broadcasting;Broadcasting=true;try{cancel();}finally{Broadcasting=was;}}
+    internal ChaoSharedAction? For(string chaoId)=>active.FirstOrDefault(s=>s.MemberFor(chaoId)!=null);
+    internal void Refuse(string reason){Refused++;LastRefusal=reason;}
+    internal void CountRollback()=>RolledBack++;
+    internal void CountHandover()=>Handovers++;
+    internal void CountJoin(bool ok,string reason=""){if(ok)Joins++;else{JoinsRefused++;LastRefusal=reason;}}
+    internal void CountLeave()=>Leaves++;
+    internal void CountStale()=>StaleCalls++;
+    internal void CountCleanupFailure()=>CleanupFailures++;
+    internal void CountConflict()=>OwnershipConflicts++;
+    internal void Add(ChaoSharedAction session){active.Add(session);Started++;}
+    internal void Ended(ChaoSharedAction session)
+    {
+        if(!active.Remove(session))return;
+        if(session.Outcome is {} outcome)Results[outcome]=Results.GetValueOrDefault(outcome)+1;
+        recent.Enqueue(session.Snapshot());while(recent.Count>8)recent.Dequeue();
+    }
+    // Sessions whose participants still hold unconfirmed cleanup retry without forcing removal.
+    internal void RetryCleanup(){foreach(var session in active.ToArray())session.RetryCleanup();}
+    // Once per frame: observe participants ended by their own executor and retry pending cleanup.
+    internal void Tick(){foreach(var session in active.ToArray()){session.Sync();session.RetryCleanup();}}
+    internal object Metrics()=>new{Started,Refused,RolledBack,Handovers,Joins,JoinsRefused,Leaves,StaleCalls,CleanupFailures,
+        OwnershipConflicts,Results=Results.ToDictionary(r=>r.Key.ToString(),r=>r.Value),Active=active.Count,LastRefusal};
+    internal object Diagnostic(string chaoId)=>new
+    {
+        Current=For(chaoId)?.Snapshot(chaoId),
+        Recent=recent.ToArray().Reverse().Take(3).ToArray(),
+        Registry=Metrics()
+    };
+}
+
+internal sealed class ChaoSharedAction
+{
+    internal sealed class Member
+    {
+        internal Member(string chaoId,ChaoIndividualAction slot,ChaoAction action,ChaoSharedRole role,bool handover)
+        {ChaoId=chaoId;Slot=slot;Action=action;Role=role;Handover=handover;}
+        internal string ChaoId { get; }
+        internal ChaoIndividualAction Slot { get; }
+        internal ChaoAction Action { get; }
+        internal ChaoSharedRole Role { get; set; }
+        internal bool Handover { get; }
+        internal bool Consented { get; set; }
+        internal ChaoActionOutcome? Outcome { get; set; }
+        internal string Reason { get; set; }="";
+        internal bool Present=>Outcome==null;
+        internal object Snapshot()=>new{ChaoId,ActionId=Action.Id,Role=Role.ToString(),Handover,Consented,
+            Phase=Action.Phase.ToString(),Action.ExecutionPhase,Outcome=Outcome?.ToString(),Reason,Action.PendingInterruption,Action.Cleanup};
+    }
+
+    private readonly ChaoSharedSessions registry;
+    private readonly List<Member> members=new();
+    private readonly Action<Member,ChaoActionOutcome,string> cancel;
+    private readonly ActivityInterruptibility policy;
+    private bool ending;
+    internal Guid Id { get; }=Guid.NewGuid();
+    internal string Type { get; }
+    internal string Executor { get; }
+    internal ChaoSharedPhase Phase { get; private set; }=ChaoSharedPhase.Forming;
+    internal ChaoActionOutcome? Outcome { get; private set; }
+    internal string EndReason { get; private set; }="";
+    internal string Detail { get; private set; }="";
+    internal int RoleChanges { get; private set; }
+    internal IReadOnlyList<Member> Members=>members;
+    internal IEnumerable<Member> Present=>members.Where(m=>m.Present);
+    internal Member? MemberFor(string chaoId)=>members.FirstOrDefault(m=>m.ChaoId==chaoId && m.Present);
+    internal bool Includes(ChaoAction? action)=>action!=null && members.Any(m=>ReferenceEquals(m.Action,action) && m.Present);
+
+    private ChaoSharedAction(ChaoSharedSessions registry,string type,string executor,
+        Action<Member,ChaoActionOutcome,string> cancel,ActivityInterruptibility policy)
+    {this.registry=registry;Type=type;Executor=executor;this.cancel=cancel;this.policy=policy;}
+
+    // Availability only: never changes any participant.
+    internal static string? Unavailable(ChaoSharedSessions registry,IReadOnlyList<ChaoSharedSeat> seats)
+    {
+        if(seats.Count==0)return "No participants";
+        if(seats.Select(s=>s.ChaoId).Distinct().Count()!=seats.Count ||
+           seats.Select(s=>s.Slot.Lifecycle).Distinct().Count()!=seats.Count)return "Duplicate participant";
+        foreach(var seat in seats)if(SeatUnavailable(registry,seat) is {} reason)return seat.ChaoId+": "+reason;
+        return null;
+    }
+    private static string? SeatUnavailable(ChaoSharedSessions registry,ChaoSharedSeat seat)
+    {
+        var slot=seat.Slot.Lifecycle;
+        if(slot.SessionId!=registry.ActionSession)return "Different action session";
+        if(registry.For(seat.ChaoId)!=null)return "Already in a shared session";
+        if(seat.Existing is {} existing)
+            return slot.Owns(existing) && existing.SharedSessionId==null ? null : "Existing action not transferable";
+        return slot.Current switch
+        {
+            null=>null,
+            {Outcome:not null}=>"Previous cleanup pending",
+            {SharedSessionId:not null}=>"Already in a shared session",
+            {Interruptibility:ActivityInterruptibility.Atomic}=>"Current action is protected",
+            _=>null
+        };
+    }
+
+    // Transactional start: availability → yield previous optional activities →
+    // plan or hand over individual actions → register. Executors confirm afterwards.
+    internal static ChaoSharedAction? TryStart(ChaoSharedSessions registry,string type,string executor,
+        IReadOnlyList<ChaoSharedSeat> seats,Action<Member,ChaoActionOutcome,string> cancel,
+        ActivityInterruptibility policy=ActivityInterruptibility.Atomic,string reason="Shared start accepted")
+    {
+        if(Unavailable(registry,seats) is {} refusal){registry.Refuse(refusal);return null;}
+        var session=new ChaoSharedAction(registry,type,executor,cancel,policy);
+        foreach(var seat in seats.Where(s=>s.Existing==null))
+            if(!session.YieldSeat(seat)){session.Rollback("Previous activity did not release");return null;}
+        foreach(var seat in seats.Where(s=>s.Existing==null))
+            if(!session.PlanSeat(seat,reason)){session.Rollback("Participant slot unavailable");return null;}
+        // A handover cannot be undone, so it runs only after every new seat is planned.
+        foreach(var seat in seats.Where(s=>s.Existing!=null))
+            if(!session.Attach(seat)){session.Rollback("Handover refused");return null;}
+        registry.Add(session);
+        return session;
+    }
+
+    private bool YieldSeat(ChaoSharedSeat seat)
+    {
+        var lifecycle=seat.Slot.Lifecycle;
+        // The initiator chose this activity itself; there is nothing of its own to yield.
+        if(seat.Role==ChaoSharedRole.Initiator && lifecycle.Current==null)return true;
+        if(registry.Yield is {} yield)return yield(seat.ChaoId,seat.Slot,"Shared activity took over") && lifecycle.Current==null;
+        if(lifecycle.Current is {Outcome:null} previous)
+        {
+            if(previous.CancelExecutor is {} stop)stop(ChaoActionOutcome.Cancelled,"Shared activity took over");
+            else lifecycle.End(previous,ChaoActionOutcome.Cancelled,"Shared activity took over");
+        }
+        seat.Slot.ObserveResult();
+        return lifecycle.Current==null;
+    }
+
+    private bool PlanSeat(ChaoSharedSeat seat,string reason)
+    {
+        Member? member=null;
+        var action=seat.Slot.Plan(Executor,Type,seat.Target,seat.Category,policy,reason,
+            (outcome,why)=>RequestCancel(member,outcome,why),sharedSession:Id);
+        if(action==null)return false;
+        action.SharedRole=seat.Role.ToString();
+        seat.Slot.Progress(action,ChaoActionPhase.Preparing,"Joining "+Type);
+        member=new(seat.ChaoId,seat.Slot,action,seat.Role,false){Consented=seat.Consented};
+        members.Add(member);return true;
+    }
+
+    private bool Attach(ChaoSharedSeat seat)
+    {
+        var action=seat.Existing!;
+        var lifecycle=seat.Slot.Lifecycle;
+        var previousCancel=action.CancelExecutor;
+        Member? member=null;
+        if(!lifecycle.AttachShared(action,Id))return false;
+        registry.Reservations?.RebindForAction(lifecycle,action);
+        action.SharedRole=seat.Role.ToString();
+        // The executor that already runs the action keeps its own stop; the session
+        // records the participant result after that executor ends the action.
+        action.CancelExecutor=(outcome,why)=>
+        {
+            if(member==null || !member.Present){registry.CountStale();return;}
+            previousCancel?.Invoke(outcome,why);
+            if(member.Present && !lifecycle.Owns(action))Record(member,outcome,why);
+            else if(member.Present)RequestCancel(member,outcome,why);
+        };
+        member=new(seat.ChaoId,seat.Slot,action,seat.Role,true){Consented=true};
+        members.Add(member);registry.CountHandover();
+        return true;
+    }
+
+    private void Rollback(string reason)
+    {
+        registry.Refuse(reason);registry.CountRollback();
+        ending=true;
+        foreach(var member in members.Where(m=>m.Present && !m.Handover))
+        {member.Outcome=ChaoActionOutcome.StartFailed;member.Reason=reason;EndAction(member,ChaoActionOutcome.StartFailed,reason);}
+        Outcome=ChaoActionOutcome.StartFailed;EndReason=reason;Phase=ChaoSharedPhase.Ended;
+    }
+
+    // The executor confirms once its own preparation (reservations, runtime) succeeded.
+    internal bool Confirm(ChaoActionPhase firstPhase,string detail)
+    {
+        if(Phase!=ChaoSharedPhase.Forming || ending)return false;
+        foreach(var member in Present.Where(m=>m.Consented && !m.Action.Confirmed))
+        {
+            member.Slot.Confirm(member.Action,firstPhase);
+            member.Slot.Progress(member.Action,firstPhase,detail);
+        }
+        Phase=ChaoSharedPhase.Active;Detail=detail;return true;
+    }
+    // Preparation failed after the start: only the new attempt is rolled back.
+    internal void Abort(string reason)=>Finish(ChaoActionOutcome.StartFailed,reason);
+
+    internal Member? TryJoin(ChaoSharedSeat seat,string reason="Joined shared activity")
+    {
+        if(ending || Phase>=ChaoSharedPhase.Ending){registry.CountJoin(false,"Session ending");return null;}
+        var refusal=seat.Existing!=null ? "Handover on join" : SeatUnavailable(registry,seat);
+        if(refusal!=null){registry.CountJoin(false,refusal);return null;}
+        if(!YieldSeat(seat)){registry.CountJoin(false,"Previous activity did not release");return null;}
+        if(!PlanSeat(seat,reason)){registry.CountJoin(false,"Participant slot unavailable");return null;}
+        registry.CountJoin(true);
+        return members[^1];
+    }
+    // Consent arrived for an invited participant: it starts its own action now.
+    internal bool Accept(Member member,ChaoActionPhase phase,string detail)
+    {
+        if(!member.Present || ending){registry.CountStale();return false;}
+        member.Consented=true;
+        if(member.Action.Confirmed)return true;
+        member.Slot.Confirm(member.Action,phase);
+        member.Slot.Progress(member.Action,phase,detail);
+        return true;
+    }
+
+    internal void Progress(ChaoActionPhase phase,string detail,ActivityInterruptibility? next=null)
+    {
+        if(ending || Phase>=ChaoSharedPhase.Ending)return;
+        Detail=detail;
+        // Handed-over actions keep the phase reported by their own executor.
+        foreach(var member in Present.Where(m=>m.Consented && !m.Handover))member.Slot.Progress(member.Action,phase,detail,next);
+    }
+    internal void Progress(Member? member,ChaoActionPhase phase,string detail)
+    {
+        if(member==null || !member.Present || ending)return;
+        member.Slot.Progress(member.Action,phase,detail);
+    }
+
+    // Unified cancel entry from the individual action owner. Stale tokens do nothing.
+    private void RequestCancel(Member? member,ChaoActionOutcome outcome,string reason)
+    {
+        if(member==null || !member.Present || ending){registry.CountStale();return;}
+        cancel(member,outcome,reason);
+        // A mandatory cancel always ends this participant even if the executor kept it.
+        if(member.Present)Leave(member,outcome,reason);
+    }
+
+    // One participant ends; the others continue. The last leaving participant ends the session.
+    internal bool Leave(Member? member,ChaoActionOutcome outcome,string reason)
+    {
+        if(member==null || !member.Present || !members.Contains(member)){registry.CountStale();return false;}
+        if(ending)return false;
+        Record(member,outcome,reason);
+        EndAction(member,outcome,reason);
+        registry.CountLeave();
+        if(!Present.Any()){Close(outcome,reason);return true;}
+        // The remaining participants continue; the longest-standing one leads from now on.
+        Promote(member);
+        return true;
+    }
+    // The remaining participants continue; the longest-standing one leads from now on.
+    private void Promote(Member left)
+    {
+        if(left.Role!=ChaoSharedRole.Initiator || Present.FirstOrDefault() is not {} next)return;
+        next.Role=ChaoSharedRole.Initiator;next.Action.SharedRole=next.Role.ToString();RoleChanges++;
+    }
+    private void Record(Member member,ChaoActionOutcome outcome,string reason){member.Outcome=outcome;member.Reason=reason;}
+    private void Observed(Member member)
+    {
+        Record(member,member.Action.Outcome ?? ChaoActionOutcome.Cancelled,
+            member.Action.Outcome==null ? "Action left its lifecycle slot" : member.Action.EndReason);
+        member.Slot.ObserveResult();
+    }
+    // Records participants whose own executor already ended their action (for example
+    // an instrument that finished its prescribed time). The last one closes the session.
+    internal void Sync()
+    {
+        if(ending || Phase>=ChaoSharedPhase.Ending)return;
+        foreach(var member in members.Where(m=>m.Present && !m.Slot.Lifecycle.Owns(m.Action)).ToArray())
+        {Observed(member);registry.CountLeave();if(Present.Any())Promote(member);}
+        if(members.Count>0 && !Present.Any())
+        {var last=members[^1];Close(last.Outcome ?? ChaoActionOutcome.Cancelled,last.Reason);}
+    }
+
+    // Idempotent: reason → block conflicts → executor already stopped physically →
+    // individual outcomes (each slot runs its cleanup) → session outcome → index removal.
+    internal bool Finish(ChaoActionOutcome outcome,string reason,Func<Member,ChaoActionOutcome?>? perMember=null)
+    {
+        if(ending || Phase>=ChaoSharedPhase.Ending){registry.CountStale();return false;}
+        ending=true;Phase=ChaoSharedPhase.Ending;
+        foreach(var member in members.Where(m=>m.Present).ToArray())
+        {
+            if(!member.Slot.Lifecycle.Owns(member.Action)){Observed(member);continue;}
+            var result=perMember?.Invoke(member) ?? outcome;
+            Record(member,result,reason);
+            EndAction(member,result,reason);
+        }
+        Close(outcome,reason);
+        return true;
+    }
+    // Pair activities: the participant whose action was cancelled gets the cancel outcome,
+    // the partner is interrupted. Without a requester every participant gets the outcome.
+    internal bool FinishFor(string? requester,ChaoActionOutcome outcome,string reason)=>
+        Finish(outcome,reason,requester==null || registry.Broadcasting ? null : m=>m.ChaoId==requester ? outcome :
+            outcome is ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed ? outcome : ChaoActionOutcome.Interrupted);
+    private void Close(ChaoActionOutcome outcome,string reason)
+    {
+        ending=true;Outcome=outcome;EndReason=reason;Phase=ChaoSharedPhase.Ending;
+        RetryCleanup();
+    }
+    internal void RetryCleanup()
+    {
+        if(Outcome==null)return;
+        foreach(var member in members)
+            if(member.Slot.Lifecycle.Current is {} current && ReferenceEquals(current,member.Action) && current.Outcome!=null &&
+               member.Slot.Lifecycle.RetryCleanup(current))member.Slot.ObserveResult();
+        if(members.Any(m=>ReferenceEquals(m.Slot.Lifecycle.Current,m.Action)))return;
+        Phase=ChaoSharedPhase.Ended;registry.Ended(this);
+    }
+
+    private void EndAction(Member member,ChaoActionOutcome outcome,string reason)
+    {
+        var lifecycle=member.Slot.Lifecycle;
+        if(!lifecycle.Owns(member.Action))return;
+        try
+        {
+            if(!member.Slot.End(member.Action,outcome,reason))
+            {
+                // Success is refused for a participant that never executed: record it as a cancellation.
+                var fallback=outcome is ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed
+                    ? ChaoActionOutcome.Cancelled : ChaoActionOutcome.ExecutionFailed;
+                member.Outcome=fallback;member.Reason=reason+" (participant had not started)";
+                member.Slot.End(member.Action,fallback,member.Reason);
+            }
+            // The participant's category result is applied now, once (the coordinator guards repeats).
+            member.Slot.ObserveResult();
+        }
+        catch(Exception){registry.CountCleanupFailure();}
+    }
+
+    internal object Snapshot(string? viewer=null)=>new
+    {
+        Id,Type,Executor,Phase=Phase.ToString(),Detail,Outcome=Outcome?.ToString(),EndReason,
+        Role=viewer==null ? null : members.LastOrDefault(m=>m.ChaoId==viewer)?.Role.ToString(),
+        Participants=members.Select(m=>m.Snapshot()).ToArray()
+    };
+}

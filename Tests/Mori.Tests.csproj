@@ -28,6 +28,8 @@
     <Compile Include="../Scripts/ChaoActivityCoordinator.cs" Link="ChaoActivityCoordinator.cs" />
     <Compile Include="../Scripts/ChaoActionLifecycle.cs" Link="ChaoActionLifecycle.cs" />
     <Compile Include="../Scripts/ChaoReservations.cs" Link="ChaoReservations.cs" />
+    <Compile Include="../Scripts/ChaoIndividualAction.cs" Link="ChaoIndividualAction.cs" />
+    <Compile Include="../Scripts/ChaoSharedAction.cs" Link="ChaoSharedAction.cs" />
     <Compile Include="../Scripts/ChaoStateDiagnostics.cs" Link="ChaoStateDiagnostics.cs" />
     <Compile Include="../Scripts/ChaoNeeds.cs" Link="ChaoNeeds.cs" />
     <Compile Include="../Scripts/ChaoMood.cs" Link="ChaoMood.cs" />

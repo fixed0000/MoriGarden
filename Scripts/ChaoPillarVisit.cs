@@ -256,7 +256,7 @@ internal sealed class ChaoPillarVisit
     {
         if(reservation!=null)return false;
         registry=ChaoPerchChoice.Registry(actor);
-        individual=ChaoIndividualAction.Get(actor);
+        individual=GardenGame.ActionSlotOf(actor);
         if(individual?.Lifecycle.SessionId==registry.SessionId)
         {
             action=individual.Plan(nameof(ChaoPillarVisit),"Perch visit",plan.Reason,ChaoActivity.Leisure,

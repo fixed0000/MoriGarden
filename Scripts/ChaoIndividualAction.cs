@@ -1,5 +1,4 @@
 using System;
-using Godot;
 
 namespace Mori;
 
@@ -12,18 +11,17 @@ internal sealed class ChaoIndividualAction
     internal ChaoIndividualAction(ChaoActivityCoordinator coordinator,Func<(string,double)> context)
     {this.coordinator=coordinator;this.context=context;}
 
-    internal static ChaoIndividualAction? Get(CharacterBody3D actor)=>
-        actor.IsInsideTree() && actor.GetTree().CurrentScene is GardenGame game ? game.IndividualActionFor(actor) : null;
+    internal ChaoActivityCoordinator Coordinator=>coordinator;
 
     internal ChaoAction? Plan(string owner,string type,string target,ChaoActivity category,
         ActivityInterruptibility policy,string reason,Action<ChaoActionOutcome,string> cancel,
-        ChaoDecision? decision=null,bool replaceWander=false)
+        ChaoDecision? decision=null,bool replaceWander=false,Guid? sharedSession=null)
     {
         if(replaceWander && Lifecycle.Current is {Type:"Wander",Outcome:null} wander)
             Lifecycle.End(wander,ChaoActionOutcome.Cancelled,"Individual executor took over");
         ObserveResult();
         var (area,now)=context();
-        var action=Lifecycle.TryPlan(area,type,target,owner,decision,policy,now,reason);
+        var action=Lifecycle.TryPlan(area,type,target,owner,decision,policy,now,reason,sharedSession);
         if(action!=null){action.Category=category;action.CancelExecutor=cancel;}
         return action;
     }

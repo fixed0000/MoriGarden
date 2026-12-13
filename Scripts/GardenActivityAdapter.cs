@@ -116,11 +116,14 @@ internal sealed class GardenActivityAdapter
     }
     internal void PauseWander()
     {if(Lifecycle.Current is {Type:"Wander",Outcome:null} action)action.Navigation="Paused";}
+    private ChaoAction? observedResult;
     private void ObserveResult()
     {
         if(Lifecycle.Current is {Outcome:not null} pending && !Lifecycle.RetryCleanup(pending))return;
-        if(Lifecycle.Last is {} result && Coordinator.ApplyActionResult(result))
-        {started=socialBall=false;if(result.Type!="Wander")nextScan=0;}
+        // A shared session may already have applied the participant's result; the adapter
+        // still resets its own start state exactly once per result.
+        if(Lifecycle.Last is {} result && (Coordinator.ApplyActionResult(result) || Coordinator.Applied(result)) && !ReferenceEquals(observedResult,result))
+        {observedResult=result;started=socialBall=false;if(result.Type!="Wander")nextScan=0;}
     }
     internal void CancelAction(string reason,bool physiological=false)
     {
@@ -143,7 +146,9 @@ internal sealed class GardenActivityAdapter
         ObserveResult();
         if(interests.Busy)interests.ForgetFinishedPlayback(art());
         if(Lifecycle.Current is {Outcome:not null})return;
-        if(controlled || shared || Lifecycle.Current is {CancelExecutor:null} && (interests.Busy || sleeping || rest.Requested || extraLeisure))
+        // A shared session action is owned by its executor: the social flag must not cancel it.
+        bool sessionOwned=Lifecycle.Current is {Outcome:null,SharedSessionId:not null};
+        if(controlled || shared && !sessionOwned || Lifecycle.Current is {CancelExecutor:null} && (interests.Busy || sleeping || rest.Requested || extraLeisure))
             CancelAction(controlled ? "Player interaction or call" : "Executor took over");
         if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());
         ObserveResult();
@@ -153,7 +158,7 @@ internal sealed class GardenActivityAdapter
         {Coordinator.AdoptManaged(owned,category);started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
         if(shared)
-        {Coordinator.Adopt(Coordinator.SelectedActivity==ChaoActivity.Play ? ChaoActivity.Play : ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;return;}
+        {LegacySharedFrames++;Coordinator.Adopt(Coordinator.SelectedActivity==ChaoActivity.Play ? ChaoActivity.Play : ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;return;}
         if(interests.Busy)
         {Coordinator.Adopt(socialBall ? ChaoActivity.Socialize : interests.Category,"ChaoInterests",interests.Interruptibility);started=true;return;}
         var ownToy=context.Toys.FirstOrDefault(t=>t.PlayedBy(actor));
@@ -220,6 +225,8 @@ internal sealed class GardenActivityAdapter
                     ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,
                         new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
                 started=true;
+                // A started shared session already reported its category through its own action.
+                if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null,Category:not null})return;
                 Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
                 if(choice==ChaoActivity.Wander)StartWander();
                 return;
@@ -291,6 +298,14 @@ internal sealed class GardenActivityAdapter
         }
         return true;
     }
+    // Frames in which a social executor ran without a shared session action (expected 0 after U.4.4).
+    internal int LegacySharedFrames { get; private set; }
+    // Frees the previous optional activity for a confirmed shared start (no category adoption:
+    // the shared action reports its own category when the executor confirms it).
+    internal void YieldForShared(string reason)
+    {CancelAction(reason);interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();started=socialBall=false;}
+    internal void CancelSharedAction(string reason,bool physiological=false)
+    {if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null})CancelAction(reason,physiological);}
     internal void ReserveSocial()
     {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
     internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}ReleaseClaim();Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}

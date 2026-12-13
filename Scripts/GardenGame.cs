@@ -196,6 +196,7 @@ public partial class GardenGame : Node3D
         "--sleep-support-check",
         "--activity-habits-check",
         "--partner-preferences-check",
+        "--shared-actions-check",
         "--place-preferences-check",
         "--learned-check",
         "--personality-decisions-check",
@@ -363,6 +364,8 @@ public partial class GardenGame : Node3D
         PauseIdleGesturePresentations(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         if(OS.GetCmdlineUserArgs().Contains("--personality-review")){ReviewPersonalityPhysics((float)delta);return;}
         if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
+        // Sessions whose participants were ended by their own executor (or by leaving the garden) close here.
+        sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
         if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen) MovePlayer((float)delta);

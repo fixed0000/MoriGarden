@@ -95,7 +95,7 @@ public partial class WateringCan : Node3D
             if (trees.Length==0) return false;
             var game=GetTree().CurrentScene as GardenGame;
             registry=game?.Reservations ?? (registry??=new());
-            individual=ChaoIndividualAction.Get(actor);
+            individual=GardenGame.ActionSlotOf(actor);
             if(individual?.Lifecycle.SessionId==registry.SessionId)
             {
                 action=individual.Plan(nameof(WateringCan),"Watering","Watering can",ChaoActivity.Leisure,

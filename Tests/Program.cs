@@ -22,6 +22,11 @@ if(Array.IndexOf(args,"--action-lifecycle-check")>=0)
     ChaoActionLifecycleChecks.Run(Check);
     Console.WriteLine($"ACTION_LIFECYCLE_OK {checks}");return;
 }
+if(Array.IndexOf(args,"--shared-action-check")>=0)
+{
+    ChaoSharedActionChecks.Run(Check);
+    Console.WriteLine($"SHARED_ACTION_OK {checks}");return;
+}
 if(Array.IndexOf(args,"--reservation-check")>=0)
 {
     ChaoReservationChecks.Run(Check);
