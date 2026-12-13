@@ -99,6 +99,7 @@ public partial class GardenGame
                 var lead=world.GetChildren().OfType<ToyCar>().First(t=>t.IsFlute && t.Position.X==20);
                 if(!lead.BeginPlay(friend,pet))throw new Exception("Ensemble fixture could not start its existing performer");
             }
+            var socialProbe=new SocialSimProbe();
             for(int frame=0;frame<seconds*30;frame++)
             {
                 const float dt=1f/30;
@@ -112,9 +113,11 @@ public partial class GardenGame
                     greetingCancellations[reason]=greetingCancellations.GetValueOrDefault(reason)+1;
                 }
                 for(int i=0;i<3;i++)metrics[i].Sample(pets[i],dt);
+                socialProbe.Sample(this);
                 if(frame%1800==0)GD.Print($"PERSONALITY_GARDEN_PROGRESS: {frame/30}s");
                 if(frame%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             }
+            GD.Print("SOCIAL_SIM: "+JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,Probe=socialProbe.Result(this,1f/30)}));
             if(pets.Where((p,i)=>!p.Personality!.Equals(traits[i])).Any())throw new Exception("Innate personality changed during real actions");
             if(pets.Any(p=>p.GardenActivity==null || p.GardenActivity.Selections<2 || p.GardenActivity.Selections>Math.Max(180,seconds*3/10)))throw new Exception("Live decision cycles stalled or thrashed");
             string directory=Path.GetDirectoryName(savePath)!;
@@ -140,6 +143,7 @@ public partial class GardenGame
                 File.WriteAllText(Path.Combine(directory,"reservations.json"),JsonSerializer.Serialize(audit));
                 GD.Print("GARDEN_RESERVATIONS: "+JsonSerializer.Serialize(audit));
                 if(Reservations.Entries.Any())throw new Exception("Garden exit retained reservations after the owners cancelled");
+                if(sharedSessions?.Active.Count>0)throw new Exception("Garden exit retained shared sessions after the owners cancelled");
             }
             GD.Print($"PERSONALITY_GARDEN_OK: three live personalities, {seconds}s existing executors, metrics, unchanged innate data and save; ensemble fixture={ensembleFixture}");GetTree().Quit();
         }

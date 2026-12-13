@@ -62,7 +62,8 @@ public partial class GardenGame
             void Start()
             {
                 MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);MainActivity.Coordinator.Suspend("");MainActivity.Select(true);
-                if(!casualSocial.Active || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Socialize)throw new Exception("Normal coordinator did not start CasualGreeting; "+MainActivity.Coordinator.Describe()+" / "+casualSocial.Diagnostic("main"));
+                if(!casualSocial.Active || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Socialize)throw new Exception("Normal coordinator did not start CasualGreeting; "+MainActivity.Coordinator.Describe()+" / "+casualSocial.Diagnostic("main")+
+                    " / sessions "+JsonSerializer.Serialize(SharedSessions.Metrics())+" / peers "+string.Join("; ",actors.Skip(1).Select(c=>c.Id+": join="+AdapterFor(c.Actor).Coordinator.CanJoinSocial+" "+AdapterFor(c.Actor).Coordinator.CurrentExecutor+" "+JsonSerializer.Serialize(IndividualActionFor(c.Actor)?.Lifecycle.Snapshot()))));
             }
             await Fixture(false,fixedDraw:false);
             MainActivity.Select(true);Check(introductions.Active && !casualSocial.Active,"unintroduced pair still starts original introduction through Socialize");
@@ -91,6 +92,9 @@ public partial class GardenGame
             {
                 pet.GardenSeconds+=181;socialReactions.Advance(0,pet,FreeSocialReaction);friend.Position=new(20,0,14);actors[1].Actor.Position=new(21.3f,0,14);
                 foreach(var c in actors){AdapterFor(c.Actor).Coordinator.Suspend("");c.Pet.SocialNeed=90;}
+                // U.4.4 records every completed encounter once in the coordinator history (as real frames
+                // always did); a fresh Mori selector keeps each driven encounter independent of repetition.
+                mainActivity=null;
                 Start();for(int f=0;f<600 && casualSocial.Active;f++)Step();
             }
             Check(casualSocial.Runtime.Successful==completed+10 && before==Persistent(),"ten real completed encounters teach no habits or memories and create no relationship growth");

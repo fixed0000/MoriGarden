@@ -44,6 +44,11 @@ public partial class GardenGame
             void Start(Vector3 target)
             {
                 if(!companionWalk.TryStart(pet,actors[0],actors[1],Motion(actors[0]),Motion(actors[1]),CasualReady(actors[0],initiator:true),CasualReady(actors[1]),target))throw new Exception("Walk could not start on checked target");
+                var lead=IndividualActionFor(actors[0].Actor)?.Lifecycle.Current;
+                var peer=IndividualActionFor(actors[1].Actor)?.Lifecycle.Current;
+                Check(lead?.SharedSessionId is {} id && peer?.SharedSessionId==id && lead.Id!=peer.Id,
+                    "walk participants own separate actions in the same live session");
+                Check(lead?.SharedRole=="Initiator" && peer?.SharedRole=="Invited","walk records both participant roles");
                 PauseForSocial(actors[0]);PauseForSocial(actors[1]);
             }
             string Persistent()=>JsonSerializer.Serialize(new{pet.SocialLinks,pets=actors.Select(c=>new{c.Pet.Personality,c.Pet.History,c.Pet.ActivityHabits,c.Pet.LearnedPreferences,c.Pet.Joy})});
