@@ -75,6 +75,48 @@ public partial class GardenGame
             obstacle.QueueFree();
             Check(gaze.Resolve(1)==Vector3.Right && gaze.Resolve(2)==null,
                 "Removal and expiry leave only current targets");
+            ImportedChao.SleepPose(grown);
+            var sleeping = grown.Transform;
+            var foot = (Node3D)grown.FindChild("FootL",true,false);
+            var restingFoot = foot.Transform;
+            ImportedChao.MovePose(grown,1,true,false,false,false,false,false,authoredPhase:true);
+            Check(grown.PoseKind==ChaoPoseKind.Sleep && grown.Transform==sleeping && foot.Transform==restingFoot,
+                "A late ground request leaves the authored sleep transforms intact");
+            ImportedChao.Gait(grown,1,true,false);
+            Check(foot.Transform==restingFoot,"A raw gait request cannot overwrite a protected foot");
+            Check(ChaoPerception.Check(observer,point,range:-1).Status==ChaoVisibility.InvalidQuery &&
+                ChaoPerception.Check(observer,point,facing:Vector3.Zero,minimumDot:0).Status==ChaoVisibility.InvalidQuery,
+                "Invalid query parameters are rejected before raycasting");
+            var orbital=grown.GetNode<EmotionOrb>("MoodOrb");
+            orbital.SetIdea(next,"!",false);
+            orbital.SetIdea(a,null,false);
+            orbital.SetIdea(null,false);
+            Check(orbital.CurrentGlyph=="!", "A previous or unscoped clear cannot erase the current scoped symbol");
+            var slot=new ChaoActionLifecycle("test",Guid.NewGuid());
+            var action=slot.TryPlan("test","test","target","test",null,ActivityInterruptibility.Atomic,0,"fixture")!;
+            var owner=new ChaoAttentionOwner("test",action.Id);
+            gaze.Set(owner,point,null,3,70,action);
+            Check(gaze.Resolve(2)==point,"A live lifecycle slot authorizes its gaze");
+            slot.End(action,ChaoActionOutcome.Cancelled,"fixture");
+            gaze.Set(owner,point,null,3,70,action);
+            Check(gaze.Resolve(2)==null,"A finished action cannot refresh its gaze");
+            grown._PhysicsProcess(1f/60);
+            var grip=ChaoGrip.For(grown);
+            var handler=new object();
+            Check(grip.Claim(handler),"Grip obtains a token for its current run");
+            var expiredGrip=grip.Token;
+            grip.Release(handler,grown);
+            Check(grip.Claim(handler),"The same executor can start another grip");
+            var paw=(Node3D)grown.FindChild("PaddleL",true,false);
+            var pawBefore=paw.Transform;
+            Check(float.IsPositiveInfinity(ChaoGrip.TwoPaws(grown,paw.GlobalPosition,paw.GlobalPosition,1,expiredGrip)) &&
+                paw.Transform==pawBefore,"A stale grip token cannot change a paw transform");
+            ImportedChao.MovePose(grown,4,true,false,false,false,false,false,authoredPhase:true);
+            Check(paw.Transform.IsEqualApprox(pawBefore),"Ground gait preserves the claimed arm transform");
+            ImportedChao.SleepPose(grown);
+            sleeping=grown.Transform;
+            grip.Release(handler,grown);
+            Check(grown.Transform==sleeping,"Grip release does not reset a newly authored sleep pose");
             GetTree().Quit();
         }
         catch (Exception error)

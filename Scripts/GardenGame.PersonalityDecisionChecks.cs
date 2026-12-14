@@ -100,6 +100,11 @@ public partial class GardenGame
                 if(!lead.BeginPlay(friend,pet))throw new Exception("Ensemble fixture could not start its existing performer");
             }
             var socialProbe=new SocialSimProbe();
+            bool traceWander=OS.GetCmdlineUserArgs().Contains("--trace-wander");
+            var wanderWindow=new Queue<object>();
+            int lastSelection=-1;
+            int consecutiveWanders=0;
+            object[]? firstWanderRun=null;
             for(int frame=0;frame<seconds*30;frame++)
             {
                 const float dt=1f/30;
@@ -107,6 +112,22 @@ public partial class GardenGame
                 pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
                 int priorCancels=casualSocial.Runtime.Cancelled;
                 _PhysicsProcess(dt);
+                if(traceWander && pet.GardenActivity is {} coordinator && coordinator.Selections!=lastSelection)
+                {
+                    lastSelection=coordinator.Selections;
+                    if(wanderWindow.Count==48)wanderWindow.Dequeue();
+                    wanderWindow.Enqueue(new
+                    {
+                        Seconds=frame/30f,coordinator.Selections,Choice=coordinator.SelectedActivity?.ToString(),
+                        coordinator.LastDecision,coordinator.DecisionScores,coordinator.MinimumRemaining,
+                        pet.Fullness,pet.Energy,pet.Fun,
+                        Lifecycle=coordinator.Lifecycle?.Snapshot(),
+                        Navigation=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),
+                        Visual=ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase)
+                    });
+                    consecutiveWanders=coordinator.SelectedActivity==ChaoActivity.Wander ? consecutiveWanders+1 : 0;
+                    if(consecutiveWanders==8 && firstWanderRun==null)firstWanderRun=wanderWindow.ToArray();
+                }
                 if(auditGreetings && casualSocial.Runtime.Cancelled!=priorCancels)
                 {
                     string reason=casualSocial.Runtime.LastCancellationReason;
@@ -121,6 +142,8 @@ public partial class GardenGame
             if(pets.Where((p,i)=>!p.Personality!.Equals(traits[i])).Any())throw new Exception("Innate personality changed during real actions");
             if(pets.Any(p=>p.GardenActivity==null || p.GardenActivity.Selections<2 || p.GardenActivity.Selections>Math.Max(180,seconds*3/10)))throw new Exception("Live decision cycles stalled or thrashed");
             string directory=Path.GetDirectoryName(savePath)!;
+            if(traceWander)File.WriteAllText(Path.Combine(directory,"wander-window.json"),JsonSerializer.Serialize(
+                new { FirstWanderRun=firstWanderRun, LastSelections=wanderWindow.ToArray() }));
             var results=pets.Select((p,i)=>metrics[i].Result(p)).ToArray();
             if(auditGreetings)
                 File.WriteAllText(Path.Combine(directory,"greeting-acceptance.json"),JsonSerializer.Serialize(
