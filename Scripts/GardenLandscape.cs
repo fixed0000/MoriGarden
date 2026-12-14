@@ -58,7 +58,10 @@ public static class GardenLandscape
         // leisure route-2 (x=36); route-0 moved with the complex (same ID).
         var courtyard=new Node3D { Name="RuinedCourtyard",Position=CourtyardOffset }; root.AddChild(courtyard);
         GardenArt.Sign(courtyard,"RUINED COURTYARD",new(49,2,5),GardenArt.Cream);
-        GardenArt.Surface(courtyard,new BoxMesh(),new(68,.04f,-1),new(28,.08f,21),rock);
+        // The plaza is walked on as the flat lawn (Chao stand at y=0, no colliders here), so the slab
+        // and the paving sit almost flush with it: tops at 1.5 cm and 3 cm instead of 8 and 13.7 cm,
+        // which had Chao feet sinking into the tiles.
+        GardenArt.Surface(courtyard,new BoxMesh(),new(68,-.025f,-1),new(28,.08f,21),rock);
         // The 84 paving slabs: one MultiMesh with a slight tone per slab (no colliders, as before).
         var paving=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
             Mesh=new BoxMesh(),InstanceCount=12*7 };
@@ -66,7 +69,7 @@ public static class GardenLandscape
             for (int z=0;z<7;z++)
             {
                 paving.SetInstanceTransform(x*7+z,new Transform3D(Basis.FromScale(new(2.19f,.10f,2.72f)),
-                    new(55.4f+x*2.27f,.087f,-9.8f+z*2.85f)));
+                    new(55.4f+x*2.27f,-.02f,-9.8f+z*2.85f)));
                 paving.SetInstanceColor(x*7+z,new Color(1.06f,1.05f,1.03f).Darkened(((x+z)%4)*.05f));
             }
         courtyard.AddChild(new MultiMeshInstance3D { Name="CourtyardPaving",Multimesh=paving,MaterialOverride=rock,

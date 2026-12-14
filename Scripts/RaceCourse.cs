@@ -21,7 +21,8 @@ public sealed class RaceCourse
     {
         Key=competition.Course.Length>0 ? competition.Course : "mushroom-forest";
         (Anchors,Surfaces)=Key switch {
-            "crab-pool"=>(new Vector3[]{new(0,0,0),new(0,0,5),new(0,-.19f,9),new(2,-.19f,30),new(-1,-.19f,46),new(0,0,51),new(0,.1f,57)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Swim,RaceSurface.Swim,RaceSurface.Run,RaceSurface.Run}),
+            // The swim line lies 22 cm under the pool surface (StadiumRaceArt.PoolLevel, kept below the dry shore).
+            "crab-pool"=>(new Vector3[]{new(0,0,0),new(0,0,5),new(0,-.30f,9),new(2,-.30f,30),new(-1,-.30f,46),new(0,0,51),new(0,.1f,57)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Swim,RaceSurface.Swim,RaceSurface.Run,RaceSurface.Run}),
             "stump-valley"=>(new Vector3[]{new(0,0,0),new(0,.4f,8),new(1,3.2f,18),new(0,2.4f,32),new(-2,2.6f,44),new(0,2.7f,57)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Fly,RaceSurface.Run,RaceSurface.Run}),
             "block-canyon"=>(new Vector3[]{new(0,0,0),new(1,0,12),new(1,3.2f,12.4f),new(-2,3.2f,28),new(-2,5.8f,28.4f),new(0,5.8f,43),new(0,6,53)},new[]{RaceSurface.Run,RaceSurface.Power,RaceSurface.Run,RaceSurface.Power,RaceSurface.Run,RaceSurface.Run}),
             _=>(new Vector3[]{new(0,0,0),new(0,.1f,8),new(3,.5f,20),new(-2,1.1f,33),new(2,1.8f,47),new(0,2.4f,61)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Run,RaceSurface.Run,RaceSurface.Run})};

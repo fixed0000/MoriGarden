@@ -34,6 +34,10 @@ internal static class StadiumRaceArt
             ground[course]=points=course.Samples.Where(s=>s.Point.Surface!=RaceSurface.Fly).Select(s=>(s.Point.Position.X,s.Point.Position.Z,s.Point.Position.Y)).ToArray();
         return points;
     }
+    // The crab pool's water surface: under the dry shore at both ends (terrain there is about -.035,
+    // the running track .015 above it), so the water's edge always meets land instead of hanging in the air.
+    internal const float PoolLevel=-.08f;
+    private static bool InPoolBasin(RaceCourse course,float z)=>course.Key=="crab-pool" && z>6 && z<50;
     internal static float TerrainHeight(RaceCourse course,float x,float z)
     {
         // Nearest ground route point in plan, so ground under a curving lane matches that lane's road height.
@@ -41,7 +45,7 @@ internal static class StadiumRaceArt
         foreach(var p in points){float d=(p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z);if(d<best){best=d;closest=p;}}
         float y=closest.Y-.035f,across=Mathf.Abs(x-closest.X);
         // The crab pool's basin and the stream between the stumps (their banks shelve, not step).
-        if(course.Key=="crab-pool" && z>6 && z<50)y=Mathf.Lerp(-.48f,y,Mathf.SmoothStep(5.2f,7.6f,across));
+        if(InPoolBasin(course,z))y=Mathf.Lerp(-.48f,y,Mathf.SmoothStep(5.2f,7.6f,across));
         if(course.Key=="stump-valley")
         {
             // A winding stream bed between the stumps, with shelving banks.
@@ -105,8 +109,15 @@ internal static class StadiumRaceArt
             if(type==RaceSurface.Fly)continue;
             Vector3 Edge(float distance,float side)=>V(course.Position(distance,side*RaceCourse.Width*.5f,null))+Vector3.Up*.015f;
             var al=Edge(a.Distance,-1);var ar=Edge(a.Distance,1);var bl=Edge(b.Distance,-1);var br=Edge(b.Distance,1);
-            if(type==RaceSurface.Swim){var sideways=(ar-al).Normalized();al-=sideways*5;ar+=sideways*5;bl-=sideways*5;br+=sideways*5;al.Y=ar.Y=bl.Y=br.Y=.035f;Quad(water,al,ar,bl,br,Colors.White);hasWater=true;}
-            else if(type==RaceSurface.Power){Quad(walls,al,ar,bl,br,Colors.White);hasWalls=true;}else Quad(road,al,ar,bl,br,new(1,0,0));
+            // Water fills the whole basin (also over the shore ramps, which run down into it), not only the
+            // swim samples: a sheet cut off at the first swim sample hung over the dug-out basin.
+            if(type==RaceSurface.Swim || InPoolBasin(course,a.Point.Position.Z) && InPoolBasin(course,b.Point.Position.Z))
+            {
+                var sideways=(ar-al).Normalized();var wl=al-sideways*5;var wr=ar+sideways*5;var vl=bl-sideways*5;var vr=br+sideways*5;
+                wl.Y=wr.Y=vl.Y=vr.Y=PoolLevel;Quad(water,wl,wr,vl,vr,Colors.White);hasWater=true;
+            }
+            if(type==RaceSurface.Power){Quad(walls,al,ar,bl,br,Colors.White);hasWalls=true;}
+            else if(type!=RaceSurface.Swim)Quad(road,al,ar,bl,br,new(1,0,0));
         }
         // The running track: packed earth (the same earth as the garden's trails).
         road.GenerateNormals();var track=new MeshInstance3D{Name="RaceTrack",Mesh=road.Commit(),MaterialOverride=GardenSurfaceMaterials.Terrain(look.Grass,look.Rock)};

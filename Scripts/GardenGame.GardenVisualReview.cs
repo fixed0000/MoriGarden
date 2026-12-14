@@ -34,6 +34,8 @@ public partial class GardenGame
         new("16-trunk-closeup",new(9.4f,1.7f,10.6f),new(8,1.9f,7),ReviewDay),
         new("17-tree-whole",new(15,3.2f,17.5f),new(8,3.6f,7),ReviewDay),
         new("18-ferns-waterfall-dusk",new(6.5f,2.3f,-11.2f),new(-9,2.2f,-17.5f),ReviewDusk),
+        // Ruined Courtyard paving from a low camera: it must lie almost flush with the lawn Chao walk on.
+        new("19-courtyard-paving",new(20.5f,.8f,-2.5f),new(29,0,-1),ReviewDay),
     };
     private const int ShotSettle=40, ShotMeasure=120, MotionFrames=8;
     private int visualFrame=-1, visualShot;
