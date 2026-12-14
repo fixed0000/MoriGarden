@@ -149,6 +149,17 @@ public partial class GardenGame
             Check(channels.TryTransfer(left,right,leftArm) && channels.Owns(right,leftArm),"Transfer replaces the active owner");
             channels.Release(left,leftArm);
             Check(channels.Owns(right,leftArm),"Releasing the old owner leaves the new owner intact");
+            var replacement=ImportedChao.Build(observer,"stone");
+            var orbOwner=ChaoAttentionOwner.Runtime("replacement fixture");
+            grown.GetNode<EmotionOrb>("MoodOrb").SetIdea(orbOwner,"!",false);
+            ImportedChao.Attend(grown,orbOwner,observer.GlobalPosition+Vector3.Back*3,65,seconds:2);
+            var blinkDeadline=grown.BlinkDeadline;
+            var clock=grown.PresentationClock;
+            ImportedChao.RebindPresentation(grown,replacement);
+            Check(replacement.PresentationClock==clock && replacement.BlinkDeadline==blinkDeadline &&
+                replacement.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph=="!",
+                "A replacement model retains the running visual clock, blink deadline and scoped symbol");
+            Check(!replacement.VisualOwnership.Owns(right,leftArm),"A replacement cannot accept the old model's channel lease");
             grown.QueueFree();
             Check(!channels.Owns(right,leftArm),"Queued model removal invalidates its leases");
             GetTree().Quit();

@@ -32,6 +32,14 @@ internal sealed class ChaoAttention
 
     internal bool Release(ChaoAttentionOwner owner) => requests.Remove(owner);
 
+    internal void MoveCurrentTo(ChaoAttention next,float now)
+    {
+        foreach(var (owner,request) in requests)
+            if(request.Current(now) && owner.Lifetime!=Guid.Empty)
+                next.requests[owner]=request;
+        requests.Clear();
+    }
+
     internal Vector3? Resolve(float now)
     {
         Request? best = null;

@@ -75,6 +75,40 @@ public partial class ImportedChao
         PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Interaction or ChaoPoseKind.Grip or ChaoPoseKind.Held;
     private bool AllowsIdleOffsets => PoseKind==ChaoPoseKind.Idle && !heldExternally &&
         flightWeight<=0 && !sportMotionDriven && !ChaoGrip.Owned(this);
+    // Transfer semantic state only. The replacement owns its freshly built joints,
+    // geometry caches and transform history; its executor rebuilds the current pose.
+    internal static void RebindPresentation(Node3D oldArt,Node3D newArt)
+    {
+        if(oldArt is not ImportedChao previous || newArt is not ImportedChao next)return;
+        next.personality=previous.personality;
+        next.heldExternally=previous.heldExternally;
+        next.presentationClock=previous.presentationClock;
+        next.microRandom=previous.microRandom;
+        next.blinkAt=previous.blinkAt;
+        next.blinkAge=previous.blinkAge;
+        next.BlinkAmount=previous.BlinkAmount;
+        next.blinkSuppressed=previous.blinkSuppressed;
+        next.nextIdleLook=previous.nextIdleLook;
+        next.idleYaw=previous.idleYaw;
+        next.idlePitch=previous.idlePitch;
+        next.individualPhase=previous.individualPhase;
+        next.individualPace=previous.individualPace;
+        next.idleGestures=previous.idleGestures;
+        next.flightClock=previous.flightClock;
+        next.flightWeight=previous.flightWeight;
+        next.flightBeat=previous.flightBeat;
+        previous.attentionRequests.MoveCurrentTo(next.attentionRequests,next.presentationClock);
+        if(previous.expressionAction?.Lifecycle?.Owns(previous.expressionAction)==true)
+        {
+            next.expressionAction=previous.expressionAction;
+            next.requestedExpression=previous.requestedExpression;
+            next.expressionUntil=previous.expressionUntil;
+            next.expressionIntensity=previous.expressionIntensity;
+            next.expressionPose=previous.expressionPose;
+        }
+        if(previous.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} oldOrb && next.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} newOrb)
+            oldOrb.CopyReactionTo(newOrb);
+    }
     internal static void BindPresentation(Node3D art,PetState state,bool held=false,string? id=null)
     {
         if(art is not ImportedChao model)return;

@@ -84,7 +84,23 @@ public partial class EmotionOrb : Node3D
         Refresh();
     }
 
-    private void Refresh()
+    internal void CopyReactionTo(EmotionOrb next)
+    {
+        next.heartTime=heartTime;
+        next.reactionTime=reactionTime;
+        next.upset=upset;
+        next.distressed=distressed;
+        next.mealUpset=mealUpset;
+        next.mealHappy=mealHappy;
+        next.thinking=thinking;
+        next.symbol=symbol;
+        next.ideaOwner=ideaOwner;
+        next.ideaSymbol=ideaSymbol;
+        next.ideaJoy=ideaJoy;
+        next.Refresh(playSound:false);
+    }
+
+    private void Refresh(bool playSound=true)
     {
         string next=distressed || reactionTime>0 ? "spring" : ideaSymbol ?? (thinking ? symbol : mealUpset ? "spring" : heartTime>0 ? "♥" : upset ? "spring" : "");
         if (GetParent() is Node3D chao)
@@ -104,7 +120,7 @@ public partial class EmotionOrb : Node3D
                     mesh==mark ? punctuation : next.Length==0 || punctuation;
         if (punctuation)
             ((ShaderMaterial)mark!.MaterialOverride).SetShaderParameter("question",next=="?");
-        if (next.Length>0) ChaoSounds.Play(this,"mood");
+        if (playSound && next.Length>0) ChaoSounds.Play(this,"mood");
     }
     public void SetDistressed(bool value)
     {

@@ -66,13 +66,17 @@ internal sealed partial class ExpeditionCompanion
     internal int Rebinds { get; private set; }
     internal void Rebind(ExpeditionPet current)
     {
-        bool changed=Pet.State.Form!=current.State.Form || Pet.State.CanAct!=current.State.CanAct || Pet.Color!=current.Color;
+        bool changedGeometry=Pet.State.Form!=current.State.Form || Pet.State.CanAct!=current.State.CanAct;
+        bool changed=changedGeometry || Pet.Color!=current.Color;
         Pet=current;Rebinds++;
         if(!changed)return;
-        Body.RemoveChild(Art);Art.QueueFree();Art=GardenEgg.BuildChaoArt(Body,current.State,current.Color);
+        var previousArt=Art;
+        Art=GardenEgg.BuildChaoArt(Body,current.State,current.Color);
         ImportedChao.ApplyDevelopment(Art,current.State);
-        // The new model starts upright; a resting pose is rebuilt by the next step from the kept rest time.
-        rising.Cancel();
+        ImportedChao.RebindPresentation(previousArt,Art);
+        ImportedChao.BindPresentation(Art,current.State,id:current.Id);
+        Body.RemoveChild(previousArt);previousArt.QueueFree();
+        if(changedGeometry)rising.Cancel();
     }
     internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null,
         string owner=Executor,Action<ChaoActionOutcome,string>? cancel=null)
