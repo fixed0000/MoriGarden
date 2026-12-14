@@ -50,7 +50,7 @@ public partial class ImportedChao
         art is ImportedChao model ? new
         {
             Visibility=ChaoPerception.LastStatus(actor), Pose=model.PoseKind.ToString(),RejectedPose=model.rejectedPose,
-            SightEyes=ChaoPerception.LastEyes(actor),
+            SightEyes=ChaoPerception.LastEyes(actor),Channels=model.visualOwnership?.Snapshot(),
             AttentionOwner=model.attentionRequests.Owner, AttentionToken=model.attentionRequests.Token, AttentionPriority=model.attentionRequests.Priority,
             AttentionTarget=model.attention?.ToString(), AirPhase=phase.ToString(),
             GripOwner=ChaoGrip.Owned(art) ? ChaoGrip.For(art).Owner?.GetType().Name : null,
@@ -89,10 +89,15 @@ public partial class ImportedChao
         model.personality=state;model.heldExternally=held;
     }
     private float protectedPoseAt=float.NegativeInfinity;
+    private ChaoVisualOwnership? visualOwnership;
+    internal ChaoVisualOwnership VisualOwnership=>visualOwnership??=new(this);
+    private ChaoVisualOwnership.Lease? sleepOwnership;
+    private const ChaoVisualChannels SleepBase=ChaoVisualChannels.Body|ChaoVisualChannels.Head|ChaoVisualChannels.Legs;
     private string? rejectedPose;
     private static bool ProtectsBase(ChaoPoseKind kind)=>kind is ChaoPoseKind.Sleep or ChaoPoseKind.Rise or
         ChaoPoseKind.Held or ChaoPoseKind.Distress or ChaoPoseKind.Air or ChaoPoseKind.Water;
-    private bool BaseProtectedThisStep=>protectedPoseAt==presentationClock && ProtectsBase(PoseKind);
+    private bool BaseProtectedThisStep=>protectedPoseAt==presentationClock && ProtectsBase(PoseKind) ||
+        sleepOwnership is {} lease && VisualOwnership.Owns(lease,SleepBase);
     internal static void FinishRise(Node3D art)
     {
         if(art is ImportedChao model && model.PoseKind==ChaoPoseKind.Rise)
@@ -107,7 +112,8 @@ public partial class ImportedChao
             rejectedPose="Thought: physical grip owns the arms";
             return false;
         }
-        if(kind is not (ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought) || !BaseProtectedThisStep)return true;
+        if(kind is not (ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought or ChaoPoseKind.Grip or ChaoPoseKind.Interaction) ||
+            !BaseProtectedThisStep)return true;
         rejectedPose=$"{kind}: {PoseKind} owns the base pose for this step";
         return false;
     }
@@ -115,6 +121,18 @@ public partial class ImportedChao
     {
         if(art is not ImportedChao model)return true;
         if(!model.CanApplyPose(kind))return false;
+        if(kind==ChaoPoseKind.Sleep && model.GetParent() is CharacterBody3D actor &&
+            model.GetTree().CurrentScene is GardenGame garden &&
+            garden.IndividualActionFor(actor)?.Lifecycle.Current is {Type:"Sleep",Phase:ChaoActionPhase.Executing} action)
+        {
+            if(model.sleepOwnership?.Action!=action)model.sleepOwnership=model.VisualOwnership.Create("Sleep",action);
+            if(!model.VisualOwnership.TryAcquire(model.sleepOwnership,SleepBase))return false;
+        }
+        else if(model.sleepOwnership is {} previous && kind!=ChaoPoseKind.Sleep)
+        {
+            model.VisualOwnership.Release(previous,SleepBase);
+            model.sleepOwnership=null;
+        }
         model.RestoreIdleGestureOffsets();
         if(kind!=ChaoPoseKind.Idle){model.idleGestures?.Cancel(model.presentationClock,"Protected "+kind);model.idleOffsets=default;}
         model.PoseKind=kind;model.poseSerial++;

@@ -83,6 +83,20 @@ internal sealed class ChaoBallGame
     private ChaoSharedAction? session;
     private ChaoSharedAction.Member? initiatorSeat,partnerSeat;
     internal Guid? SessionId=>session?.Id;
+    private readonly Dictionary<Node3D,ChaoGrip.Lease> gripLeases=new();
+    private ChaoGrip.Lease? ClaimGrip(Node3D art)
+    {
+        var grip=ChaoGrip.For(art);
+        if(gripLeases.TryGetValue(art,out var owned) && grip.Owns(owned))return owned;
+        var action=ReferenceEquals(art,a?.Art) ? initiatorSeat?.Action : partnerSeat?.Action;
+        var lease=grip.Claim(this,action:action);
+        if(lease!=null)gripLeases[art]=lease;
+        return lease;
+    }
+    private void ReleaseGrip(Node3D art)
+    {
+        if(gripLeases.Remove(art,out var lease))lease.Grip.Release(lease,art);
+    }
     internal void CancelToy(ToyCar toy){if(ReferenceEquals(ball,toy))Cancel(ChaoActionOutcome.Cancelled,"Player took the ball");}
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {if(a?.Actor==actor)a=a with{Pet=state,Art=art};if(b?.Actor==actor)b=b with{Pet=state,Art=art};}
@@ -97,7 +111,7 @@ internal sealed class ChaoBallGame
     private void CancelMember(ChaoSharedAction.Member member,ChaoActionOutcome outcome,string reason)
     {
         if(ReferenceEquals(member,partnerSeat)){ReleasePeer(outcome,reason);if(a!=null)Resume();return;}
-        Cancel(outcome,reason);
+        if(ReferenceEquals(member,initiatorSeat))Cancel(outcome,reason);
     }
     private void Cancel(ChaoActionOutcome outcome,string reason)
     {
@@ -110,9 +124,10 @@ internal sealed class ChaoBallGame
             // Interrupted with the ball in the paws: it leaves them and falls under its own physics.
             if(ballValid && GodotObject.IsInstanceValid(member.Actor))ball!.DropBall(member.Actor);
             if(GodotObject.IsInstanceValid(member.Art))
-            {ChaoGrip.For(member.Art).Release(this,member.Art);ImportedChao.ClearBallReaction(member.Art);ChaoThought.Clear(member.Art,member.Pet,this);ImportedChao.PauseAfterAction(member.Art);}
+            {ReleaseGrip(member.Art);ImportedChao.ClearBallReaction(member.Art);ChaoThought.Clear(member.Art,member.Pet,this);ImportedChao.PauseAfterAction(member.Art);}
         }
         if(ballValid){ball!.SetBallBodies(Array.Empty<(CharacterBody3D,Node3D)>());ball.BallManaged=false;ball.FinishBall();}
+        gripLeases.Clear();
         a=b=null;ball=null;ballReservation=null;walkers.Clear();
         var ended=session;session=null;initiatorSeat=partnerSeat=null;
         ended?.Finish(outcome,reason);
@@ -397,10 +412,10 @@ internal sealed class ChaoBallGame
         // down, let go of the pose and come round again rather than pulling it in.
         if(prop.State!=ToyCar.BallState.Free)
         {
-            if(grip.IsOwner(this))grip.Release(this,picker.Art);
+            if(grip.IsOwner(this))ReleaseGrip(picker.Art);
             Watch(picker);if(time>12)Fail(picker);return;
         }
-        if(grip.IsOwner(this) && Mathf.Abs(toward.Length()-stand)>.02f)grip.Release(this,picker.Art);
+        if(grip.IsOwner(this) && Mathf.Abs(toward.Length()-stand)>.02f)ReleaseGrip(picker.Art);
         if(!grip.IsOwner(this))
         {
             var spot=prop.Position-(toward.LengthSquared()>1e-4f ? toward.Normalized() : picker.Actor.GlobalBasis.Z)*stand;
@@ -425,36 +440,38 @@ internal sealed class ChaoBallGame
                 if(stalled>7 || time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure=$"Pickup approach stalled {stalled:0.0}s phase {time:0.0}s stand {stand:0.000} ball {toward.Length():0.000} spot {Flat(spot-picker.Actor.Position):0.000} grip {grip.Stage} releases {grip.Releases}";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,"Pickup approach stalled");}
                 return;
             }
-            if(!grip.Claim(this)){Fail(picker);return;}
+            if(ClaimGrip(picker.Art)==null){Fail(picker);return;}
             ImportedChao.StandForAction(picker.Art);
         }
-        Face(picker,prop.Position,dt*3);grip.Tick(this,dt);
+        if(!gripLeases.TryGetValue(picker.Art,out var lease) || !grip.Owns(lease))return;
+        Face(picker,prop.Position,dt*3);grip.Tick(lease,dt);
         var centre=prop.BallCentre;var (left,right)=ToyCar.HoldContacts(picker.Actor,picker.Art,centre);
         if(grip.Stage==ChaoGrip.Phase.Prepare)
         {
             float k=Mathf.SmoothStep(0,1,Mathf.Clamp(grip.StageTime/ChaoGrip.PrepareSeconds,0,1));
-            ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean*k,centre,grip.Token);ChaoGrip.TwoPaws(picker.Art,left,right,.45f*k,grip.Token);
-            if(k>=1)grip.Enter(this,ChaoGrip.Phase.Reach);
+            ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean*k,centre,lease);ChaoGrip.TwoPaws(picker.Art,left,right,.45f*k,lease);
+            if(k>=1)grip.Enter(lease,ChaoGrip.Phase.Reach);
             return;
         }
         float reach=Mathf.SmoothStep(0,1,Mathf.Clamp(grip.StageTime/ChaoGrip.ReachSeconds,0,1));
-        ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean,centre,grip.Token);ChaoGrip.TwoPaws(picker.Art,left,right,.45f+.55f*reach,grip.Token);
+        ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean,centre,lease);ChaoGrip.TwoPaws(picker.Art,left,right,.45f+.55f*reach,lease);
         if(reach<1)return;
-        if(prop.GrabBall(picker.Actor,picker.Art)){grip.Enter(this,ChaoGrip.Phase.Lift);motionFrom=centre;Next(Phase.Lift);return;}
+        if(prop.GrabBall(picker.Actor,picker.Art)){grip.Enter(lease,ChaoGrip.Phase.Lift);motionFrom=centre;Next(Phase.Lift);return;}
         // Not quite within the paws: let go of the pose and step again (never pull the ball over).
         LastFailure=$"Paws short by {ChaoGrip.Shortfall(picker.Art,left,right):0.000}";
-        grip.Release(this,picker.Art);
+        ReleaseGrip(picker.Art);
         if(time>(ChaoWalkingPace.Crawls(picker.Pet.Run) ? 54 : 28)){LastFailure="Ball out of paw reach";RouteFailures++;Finish(false,ChaoActionOutcome.ExecutionFailed,LastFailure);}
     }
     // The ball's centre is carried by the paws; the paws are placed on the contacts of that centre.
     private void HoldPose(ChaoIntroductions.Candidate holder,Vector3 centre,float lean,bool walking=false)
     {
         if(!ImportedChao.CanResetGripPose(holder.Art))return;
-        var grip=ChaoGrip.For(holder.Art);if(!grip.Claim(this))return;grip.Enter(this,ChaoGrip.Phase.Hold);
+        if(ClaimGrip(holder.Art) is not {} lease)return;
+        lease.Grip.Enter(lease,ChaoGrip.Phase.Hold);
         if(!walking){ImportedChao.MovePose(holder.Art,0,false,false,false,false,false,false);holder.Art.Rotation=new(lean,0,0);}
         if(!ball!.CarryBall(holder.Actor,centre))return;
         var (left,right)=ToyCar.HoldContacts(holder.Actor,holder.Art,centre);
-        ChaoGrip.TwoPaws(holder.Art,left,right,1,grip.Token);ChaoGrip.Look(holder.Art,centre,70);
+        ChaoGrip.TwoPaws(holder.Art,left,right,1,lease);ChaoGrip.Look(holder.Art,centre,70);
     }
     // Windup and release. Solo: straight up, a little in front. Shared: a lob to the partner's paws.
     private void StepThrow(float dt)
@@ -487,7 +504,7 @@ internal sealed class ChaoBallGame
         }
         if(!prop.ReleaseBall(thrower.Actor,velocity)){Fail(thrower);return;}
         Tosses++;Credit(thrower);
-        if(b!=null){towardB=!towardB;ChaoGrip.For(thrower.Art).Release(this,thrower.Art);}
+        if(b!=null){towardB=!towardB;ReleaseGrip(thrower.Art);}
         // The catcher's paws wait at the top of their reach; they close when the ball is there.
         var ready=catcher;
         prop.AwaitCatch(ready.Actor,c=>c.Y<=ToyCar.HoldCentre(ready.Actor,ready.Art,true).Y+.004f && ToyCar.PawsReach(ready.Actor,ready.Art,c));
@@ -521,22 +538,21 @@ internal sealed class ChaoBallGame
         if(prop.State==ToyCar.BallState.Tossed && prop.AwaitingCatch && time<4)
         {
             // Ready: paws up at the top of their reach, eyes on the ball (no pulling it in).
-            var grip=ChaoGrip.For(catcher.Art);
-            if(grip.Claim(this))
+            if(ClaimGrip(catcher.Art) is {} lease)
             {
-                grip.Enter(this,ChaoGrip.Phase.Reach);ImportedChao.StandForAction(catcher.Art);
+                lease.Grip.Enter(lease,ChaoGrip.Phase.Reach);ImportedChao.StandForAction(catcher.Art);
                 var raised=ToyCar.HoldCentre(catcher.Actor,catcher.Art,true);var (l,r)=ToyCar.HoldContacts(catcher.Actor,catcher.Art,raised);
                 ImportedChao.MovePose(catcher.Art,0,false,false,false,false,false,false);catcher.Art.Rotation=new(-.05f,0,0);
-                ChaoGrip.TwoPaws(catcher.Art,l,r,Mathf.Clamp(time/.18f,.35f,1),grip.Token);
+                ChaoGrip.TwoPaws(catcher.Art,l,r,Mathf.Clamp(time/.18f,.35f,1),lease);
             }
             ImportedChao.Attend(catcher.Art,prop.BallCentre,80);
             // Missed once it falls below the paws: it goes on bouncing by itself.
             if(prop.BallVelocity.Y<0 && prop.BallCentre.Y<ToyCar.HoldCentre(catcher.Actor,catcher.Art,false).Y-.06f)
-            {prop.AwaitCatch(null,null);MissedCatches++;grip.Release(this,catcher.Art);}
+            {prop.AwaitCatch(null,null);MissedCatches++;ReleaseGrip(catcher.Art);}
             return;
         }
         if(prop.AwaitingCatch){prop.AwaitCatch(null,null);MissedCatches++;}
-        if(ChaoGrip.OwnedBy(catcher.Art,this))ChaoGrip.For(catcher.Art).Release(this,catcher.Art);
+        if(ChaoGrip.OwnedBy(catcher.Art,this))ReleaseGrip(catcher.Art);
         Watch(catcher);
         if(prop.State==ToyCar.BallState.Free || prop.State!=ToyCar.BallState.Tossed && prop.BallSpeed<.12f && prop.BallOnGround || time>6)Next(Phase.Pickup);
     }
@@ -636,7 +652,7 @@ internal sealed class ChaoBallGame
         if(b!=null)
         {
             if(ball!=null && GodotObject.IsInstanceValid(ball) && GodotObject.IsInstanceValid(b.Actor)){ball.DropBall(b.Actor);if(ball.AwaitingCatchBy(b.Actor))ball.AwaitCatch(null,null);}
-            if(GodotObject.IsInstanceValid(b.Art)){ChaoGrip.For(b.Art).Release(this,b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
+            if(GodotObject.IsInstanceValid(b.Art)){ReleaseGrip(b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
         }
         // Only the partner's participation ends; the ball lease stays with the initiator's action.
         var leaving=partnerSeat;partnerSeat=null;

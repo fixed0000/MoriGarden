@@ -186,7 +186,7 @@ public partial class ChaoArmReview : Node3D
             float k=.5f-.5f*Mathf.Cos(f*.07f);
             var centre=ToyCar.HoldCentre(actor,art,false).Lerp(ToyCar.HoldCentre(actor,art,true),k);
             ball.Position=centre-Vector3.Up*ToyCar.BallRadius;
-            var (l,r)=ToyCar.HoldContacts(actor,art,centre);ChaoGrip.TwoPaws(art,l,r,1);ChaoGrip.Look(art,centre,70);
+            var (l,r)=ToyCar.HoldContacts(actor,art,centre);ImportedChao.InstrumentHands(art,l,r);ChaoGrip.Look(art,centre,70);
         },End=()=>{RemoveChild(ball);ball.QueueFree();ImportedChao.StandForAction(art);}};
     }
     // Pillar/rock climbing in the garden: up the face, then the pull-up over the edge.

@@ -62,7 +62,7 @@ public partial class ImportedChao : Node3D
         if(newHold){HalfEyes(art,false);SmileEyes(art,false);}
         StandForAction(art);
         MovePose(art,0,false,false,false,false,false,false);
-        Pose(art,ChaoPoseKind.Held);
+        if(!Pose(art,ChaoPoseKind.Held))return;
         var state=model.personality;var p=state?.Personality;
         var inputs=(state?.RelationshipWith() ?? 0,state?.Bond ?? 0,(int)(state?.Joy ?? 50)/10,p?.Kindness ?? 0,p?.Charm ?? 0,p?.Solitude ?? 0);
         if(newHold || model.heldInputs!=inputs && model.presentationClock-model.heldComfortAt>=3)
@@ -317,7 +317,12 @@ public partial class ImportedChao : Node3D
 
     public static void SleepPose(Node3D art,float elapsed=0,int manners=50)
     {
-        Pose(art,ChaoPoseKind.Sleep);
+        if(!Pose(art,ChaoPoseKind.Sleep))return;
+        ApplySleepPose(art,elapsed,manners);
+    }
+
+    private static void ApplySleepPose(Node3D art,float elapsed,int manners)
+    {
         StandForAction(art);
         if (art is ImportedChao modelPose) modelPose.alignSoles=false;
         if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=Vector3.Zero;
@@ -378,7 +383,7 @@ public partial class ImportedChao : Node3D
 
     public static void CloudPose(Node3D art,float elapsed,float weight=1)
     {
-        Pose(art,ChaoPoseKind.Rest);
+        if(!Pose(art,ChaoPoseKind.Rest))return;
         StandForAction(art);
         if (art is ImportedChao model) model.alignSoles=false;
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(weight,0,1));
@@ -429,7 +434,7 @@ public partial class ImportedChao : Node3D
         // placing the body (RestOnFloor), so arms and feet stay attached throughout. The limbs
         // start from exactly where the previous pose (sleep, crawl, fall) left them.
         bool starting=art is ImportedChao before && before.PoseKind!=ChaoPoseKind.Rise;
-        Pose(art,ChaoPoseKind.Rise);
+        if(!Pose(art,ChaoPoseKind.Rise))return;
         if (art is not ImportedChao model) return;
         model.alignSoles=false;
         float t=Mathf.Clamp(progress,0,1);
@@ -472,6 +477,7 @@ public partial class ImportedChao : Node3D
 
     public static void BallHitPose(Node3D art,Vector3 ball,float progress)
     {
+        if(!CanResetGripPose(art) || ChaoGrip.Owned(art))return;
         float reach=Mathf.Sin(Mathf.Clamp(progress,0,1)*Mathf.Pi);
         HandshakePose(art,ball,reach);
         // The flick turns about the shoulder joint (the paddle node), so the arm stays attached.
@@ -481,8 +487,9 @@ public partial class ImportedChao : Node3D
 
     public static void LieDown(Node3D art,float progress,int manners=50)
     {
+        if(!Pose(art,ChaoPoseKind.Sleep))return;
         float t=Mathf.SmoothStep(0,1,Mathf.Clamp(progress,0,1));
-        SleepPose(art,0,manners);
+        ApplySleepPose(art,0,manners);
         var rotation=art.Quaternion;
         var height=art.Position;
         art.Quaternion=Quaternion.Identity.Slerp(rotation,t);
@@ -543,7 +550,6 @@ public partial class ImportedChao : Node3D
     }
     private static void ApplyGait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
     {
-        bool occupiedArms=ChaoGrip.Owned(art);
         if(!distancePhase && art is ImportedChao tempo && tempo.personality!=null && !swimming && !tempo.crawls)phase=phase*1.65f*tempo.individualPace+tempo.individualPhase;
         // In the planted-step cycle the left foot is forward at phase 0, so the right arm leads then.
         float swing=moving ? (distancePhase && !swimming ? Mathf.Cos(phase) : Mathf.Sin(phase*(struggling ? 2.3f : 1))) : 0;
@@ -568,7 +574,7 @@ public partial class ImportedChao : Node3D
                     new Vector3(0,heelClearance+Mathf.Max(0,stride)*.025f,stride*(sprinting ? .043f : .032f)));
             }
             Paddle:
-            if (!occupiedArms && art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
+            if (!ChaoGrip.OwnsArm(art,side>0) && art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
             {
                 if (art is ImportedChao imported)
                 {
@@ -681,7 +687,7 @@ public partial class ImportedChao : Node3D
 
     public static void ClimbPose(Node3D art,float elapsed)
     {
-        Pose(art,ChaoPoseKind.Air);
+        if(!Pose(art,ChaoPoseKind.Air))return;
         CloseEyes(art,false);
         ApplyGait(art,elapsed*11,true,false);
         art.Position=Vector3.Up*.014f;
@@ -693,7 +699,7 @@ public partial class ImportedChao : Node3D
 
     public static void CourtshipPose(Node3D art,float rub,float jump)
     {
-        Pose(art,ChaoPoseKind.Interaction);
+        if(ChaoGrip.Owned(art) || !Pose(art,ChaoPoseKind.Interaction))return;
         CloseEyes(art,false);
         ApplyGait(art,0,false,false);
         art.Position=Vector3.Up*(jump*.28f-.034f);
@@ -710,7 +716,7 @@ public partial class ImportedChao : Node3D
 
     public static void EatPose(Node3D art,float remaining)
     {
-        Pose(art,ChaoPoseKind.Grip);
+        if(ChaoGrip.Owned(art) || !Pose(art,ChaoPoseKind.Grip))return;
         art.Rotation=new(.09f*Mathf.Sin(remaining*23),0,0);
         for(int side=-1;side<=1;side+=2)
         {
@@ -722,15 +728,22 @@ public partial class ImportedChao : Node3D
 
     public static void HandshakePose(Node3D art,Vector3 grip,float weight=1)
     {
+        if(!CanResetGripPose(art) || ChaoGrip.Owned(art))return;
         MovePose(art,0,false,false,false,false,false,false);
-        Pose(art,ChaoPoseKind.Grip);
         if (art.FindChild("PaddleR",true,false) is not Node3D paw) return;
+        var contact=ChaoGrip.For(art);
+        if(contact.Claim(paw,ChaoGrip.Hands.Right) is not {} lease)return;
         // Offering a paw: the body turns its right side a little toward the other Chao and leans
         // in, so the paw meets the grip without stretching (the bodies cannot come closer than
         // their collision spheres allow). MovePose above has just reset the body rotation.
         weight=Mathf.Clamp(weight,0,1);
-        art.Rotation=new(HandshakeLean*weight,-HandshakeTurn*weight,0);
-        ReachPaw(art,paw,grip,weight);
+        try
+        {
+            if(!Pose(art,ChaoPoseKind.Grip))return;
+            art.Rotation=new(HandshakeLean*weight,-HandshakeTurn*weight,0);
+            ChaoGrip.OnePaw(art,grip,true,weight,lease);
+        }
+        finally{contact.Release(lease,art,resetPose:false);}
     }
     internal const float HandshakeTurn=.5f, HandshakeLean=.2f;
 
@@ -762,7 +775,7 @@ public partial class ImportedChao : Node3D
 
     public static void ReceivePose(Node3D art,float reach)
     {
-        Pose(art,ChaoPoseKind.Interaction);
+        if(ChaoGrip.Owned(art) || !Pose(art,ChaoPoseKind.Interaction))return;
         art.Rotation=new(.14f*reach,0,0);
         for (int side=-1;side<=1;side+=2)
             if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
@@ -775,14 +788,20 @@ public partial class ImportedChao : Node3D
     public static void InstrumentHands(Node3D art,Vector3 leftGrip,Vector3 rightGrip)
     {
         if (ChaoGrip.Owned(art)) return;
-        Attend(art,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1);
+        var contact=ChaoGrip.For(art);
+        if(contact.Claim(art) is not {} lease)return;
+        try{Attend(art,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1,lease);}
+        finally{contact.Release(lease,art,resetPose:false);}
     }
 
     // One paw holds an item (a rattle); the other keeps the pose it already has.
     internal static void OnePawGrip(Node3D art,Vector3 grip,bool right=true)
     {
         if (ChaoGrip.Owned(art)) return;
-        Attend(art,grip,65);ChaoGrip.OnePaw(art,grip,right,1);
+        var contact=ChaoGrip.For(art);
+        if(contact.Claim(art,right ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Left) is not {} lease)return;
+        try{Attend(art,grip,65);ChaoGrip.OnePaw(art,grip,right,1,lease);}
+        finally{contact.Release(lease,art,resetPose:false);}
     }
 
     // ---- Reaching with the model's own paw (no added geometry, no stretching) ----
