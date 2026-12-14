@@ -1,6 +1,6 @@
 # U.5 FINAL — Статус интеграции
 
-**U.5 INCOMPLETE — U.6 BLOCKED**
+**U.5 COMPLETE — U.6 READY** (итог — в разделе [U.5 COMPLETE](#u5-complete); разделы FINAL и CLOSE ниже сохранены как история)
 
 Работа продолжена в `main` с локальными коммитами FIX.2A поверх опубликованной базы `ca0304e`. Контракт каналов и захват мяча наследуются из FIX.2A. Матрица реализованных каналов и границы действующих захватов задокументированы в [FIX.2A](chao-visual-ownership-u5-fix2a.md).
 
@@ -32,3 +32,133 @@
 Сборка прошла. Пройдены 1 216 проверок C# и 111 проверок Python, целевой ToyAutonomy с `MORI_TOY_SECONDS=0`, Blocks и EditorFixes. Повторный smoke после исправления шага представления достиг `SMOKE_OK`, включая 28 проверок жизненного цикла экспедиции. После этого уточнение авторизации позы гитары и синтезатора повторно проверено в целевом ToyAutonomy. Логи находятся в `artifacts/u5close`. Полная матрица захватов и спортивных полётов на одной сборке отсутствует. SHA-256 пользовательского сохранения и резервной копии совпали с исходными.
 
 Статус остаётся **U.5 INCOMPLETE — U.6 BLOCKED**. Остались постоянные полномочия всех физических поз, захваты фруктов, скорлупы и передачи предметов, миграция остальных источников выражений и символов, общий аудит зрения, перенос активного физического контакта при пересоздании модели и проверка конечной позы в полётах спутника и гонщика. Успех отдельных игровых сцен не доказывает универсальность этих оставшихся путей.
+
+## U.5 COMPLETE
+
+**U.5 COMPLETE — U.6 READY**
+
+Работа продолжена с незакоммиченного состояния Codex поверх `982e1e8` в `main`. Реализованные системы (контракт каналов FIX.2A, `ChaoGrip`, `ChaoMotion`, `ChaoFlightPoseTrace`, перенос логического состояния спутника) сохранены и доведены до общего механизма. Механика, физика, характеристики, личность, Stamina и формат сохранений не менялись.
+
+### Постоянные полномочия поз
+
+Защищённые позы получили единые полномочия в `ImportedChao.Presentation`. Исполнитель вызывает `Authorize(art, owner, kind, active, source, action)` и получает аренду каналов `ChaoVisualOwnership` на всё время позы, а не на один шаг. Аренда живёт, пока жив владелец и выполняется условие `active`, и снимается через `ReleasePose` или завершение действия.
+
+- Порядок старшинства: удержание игроком 4, воздух и вода 3, подъём и испуг 2, сон 1. Старшая поза забирает каналы через `ChaoVisualOwnership.Seize`, младшая получает отказ.
+- Пока действует чужая поза, другие писатели получают отказ. Исключения: сам владелец и поза того же вида.
+- Подключены все исполнители защищённых поз:
+  - сон: `ChaoSettling`, `IslandNap`, `GardenEgg`, `GardenGame.MoriMovement`, отдых спутника;
+  - подъём: `ChaoRising`;
+  - испуг: `FruitReaction`, отказ `ChaoBallGame`, `ChaoDistress` (бросок, приземление, лицом вниз);
+  - удержание игроком: `HeldPose` (владелец `PlayerCarry`);
+  - гонки: `ImportedChao.Racing` (владелец — гонщик);
+  - полёт и плавание: полномочия `ChaoMotion` (`VisualOwner`, `Driving`, `PhysicalPose`).
+- Защита только текущего шага осталась для поз без владельца. Их число показывает счётчик `UnownedProtectedPoses`.
+- Диагностика: `PoseAuthorityKind`, `PoseAuthoritySource`, `PoseAuthorityHeldBy`, `AuthorityClaims`, `AuthorityTransfers`.
+
+### Захваты предметов
+
+Фрукт (`FruitMeal`), скорлупа (`ShellInteraction`), головоломки (`PuzzleElement`), рукопожатие знакомства (`ChaoIntroductions`), кубики, инструменты и погремушка, передача предмета (`Offering`) и лазание в гонке используют общий `ChaoGrip`. Длительные захваты идут через новый `ChaoGripHolder(owner, hands)`: один проверяемый токен держится от взятия до отпускания на нескольких кадрах.
+
+- `HandshakePose`, `InstrumentHands` и `OnePawGrip` принимают токен.
+- Одноразовые захваты без токена остались только в инструментах просмотра. Счётчик `TransientGrips` в проверках равен 0.
+- Исправлена утечка: `ToyCar.Toss` теперь отпускает захват переноски. Раньше флейта и синтезатор после броска оставались в лапах.
+
+### Пересоздание модели
+
+`RebindPresentation` переносит на новую модель полномочия позы, захваты (`ChaoGrip.Transfer` с таблицей преемников), владельца выражения и логическое состояние представления. Удержание игроком перепривязывается к `heldExternally` новой модели. Новая модель тянется к предмету своими руками, и контакт пересчитывается по её геометрии: зазор в проверке 0,0000 м.
+
+- Mori: `GardenGame.EditorSync.ReplaceMoriModel(preserve)`.
+- Жители: `GardenEgg.RefreshArt(preserve)`.
+- Спутники: `ExpeditionCompanion.Rebind`; подъём при замене больше не отменяется.
+- Социальные действия обновляют ссылку на модель и больше не отменяют действие: `ChaoCasualSocial`, `ChaoCompanionWalk`, `ChaoSharedRest`, `ChaoIntroductions`.
+
+### Внимание, выражения, EmotionOrb
+
+Ниже владелец — это объект, который выставил запрос.
+
+- **Внимание.** `Attend(art, owner, point, priority, seconds, action)` даёт каждому владельцу стабильный ключ. Перегрузка с ключом по месту вызова удалена. Переведены все игровые источники и проверки.
+- **Выражения.**
+  - `Express(art, owner, …)` и `ClearExpression(art, owner)`.
+  - Выражение истекает по времени, с завершением действия или с освобождением владельца-узла.
+  - Чужой владелец не может снять выражение.
+- **Символы над головой.**
+  - `EmotionOrb.SetIdea(owner, glyph, happy, action)`; вызов без владельца удалён.
+  - Символ гаснет вместе с действием или узлом-владельцем.
+  - Ожидание поглаживания больше не стирает чужие символы.
+
+### Зрение
+
+`ImportedChao.SimulationEyeOffset` устойчив к анимации головы. Для стоячих поз он берёт высоту глаз стоя. Для ползания, воды, сна, отдыха, подъёма и испуга он берёт покоящуюся точку глаз, преобразованную текущей позой тела. `ChaoPerception.Eyes` учитывает поворот тела.
+
+Закрыты оставшиеся пункты аудита: реакция на фрукт, дикое животное, ухаживание (`SeesPeer`), музыкальная группа и доступность головоломки переведены на `ChaoPerception`. Остальные лучи относятся к геометрии, навигации, камере или животным и к зрению Chao не относятся.
+
+### Полёт
+
+Конечные трансформации измерены после всех визуальных слоёв через `ChaoFlightPoseTrace`.
+
+| Где измерено | Сэмплы | Дрейф ног | Ошибка тела | Ошибка головы | Пик крыльев | Асимметрия крыльев |
+| --- | --- | --- | --- | --- | --- | --- |
+| Спутник, `--expedition-water` | 152 | 0 | 0 | 0 | 0,1996 | 0 |
+| Гонка `--race-audit --race-flight-pose`, Fern (stump-valley) | 201 | 0 | 0 | 0 | 0,1996 | 0 |
+| Гонка `--race-audit --race-flight-pose`, Pip (stump-valley) | 135 | 0 | 0 | 0 | 0,1996 | 0 |
+
+`--flight-pose-check` покрывает 6 полётов.
+
+### Универсальность
+
+Новая сцена `--presentation-authority-check` выполняет 68 проверок. Одни и те же сценарии идут для трёх ролей:
+
+- Mori с заменой модели через редактор;
+- реальный житель `GardenEgg`;
+- спутник с копией снимка сохранения.
+
+Сценарии: сон, удержание поверх сна, подъём, удержание захвата, перенос захвата, лица, символа и сна на новую модель, владельцы выражений и символов, истечение по действию, глаза стоя и лёжа. Итоговые позы трёх ролей при одинаковых входах совпадают с допуском 1e-4. Перед сравнением сбрасывается индивидуальная случайность через `ResetPresentationIdentity`.
+
+Устранено дублирование: отдельные `sleepOwnership`, `heldOwnership` и `motionOwnership` и параллельные пути захвата заменены одним механизмом.
+
+### Регрессии на одной сборке
+
+Сборка без ошибок. Пройдены 1 216 проверок C# и 111 тестов Python.
+
+Прошли сцены:
+
+- **Основные:**
+  - `smoke-test` (`SMOKE_OK`);
+  - `presentation-authority-check`;
+  - `carry-check` (28 контрактов жизненного цикла экспедиции);
+  - `windfall-meadow-check` в трёх вариантах: обычный, `--expedition-water`, `--expedition-routes`;
+  - `flight-pose-check`, `perception-check`.
+- **Действия, игры и социальные сцены:**
+  - `shared-actions-check` (23), `companion-walk-check` (25), `casual-social-check`;
+  - `editor-fixes-check`, `crawl-held-check`;
+  - `expression-integration-check`, `idle-gesture-check`;
+  - `activity-check`, `activity-habits-check`;
+  - `blocks-check`, `social-reactions-check`, `shared-rest-shells-check`, `shell-equipment-check`;
+  - `garden-observation-check`, `chao-vocal-check`, `sleep-support-check`.
+- **Жизнь и личность:**
+  - `life-cycle-check`, `personality-check`, `personality-editor-check`;
+  - `genetics-check`, `individuality-check`;
+  - `needs-check --needs-debug`, `daily-rhythm-check`;
+  - `partner-preferences-check`, `place-preferences-check`.
+- **Мир:**
+  - `greenhouse-check`, `wildlife-check`, `memory-diagnostics-check`;
+  - `mountain-check` (0 отказов), `gardens-check`, `recovery-check`;
+  - `garden-navigation-check`, `south-terrace-check`, `courtyard-check`;
+  - `pond-check`, `water-check`, `water-footsteps-check`, `staircase-check`;
+  - `garden-display-check`, `music-pause-check`.
+- **Стадион:**
+  - `stadium-check`, `player-stars-check`;
+  - `race-audit --race-flight-pose`;
+  - `karate-audit` (48/48).
+
+`pond-check` один раз не прошёл, когда шли 16 сцен параллельно. Отдельный повтор на той же сборке прошёл, и на базе он тоже проходит.
+
+Отказы, которые повторяются один в один на базовой сборке `982e1e8`:
+
+- `toy-autonomy-check`, seed 172: «unforced long garden run … invitations», с теми же числами TOY_SIM;
+- `learned-check`: «Controlled target comparison failed: 159/0/151/49»;
+- `learned-editor-check`: «target selection reverses after a real IPC edit»;
+- `needs-check` без флага `--needs-debug`: проверка требует режим разработчика;
+- `ChaoArmReview --arm-check`: те же 5 отказов крепления конечностей при подъёме («attachment point moved away from the body surface»).
+
+Все проверки шли на изолированных копиях. SHA-256 тестового источника `artifacts\tiny-input-main\pet.json` не изменился (`0B64BFBB…1373`). SHA-256 пользовательского `pet.json` и его резервной копии совпали с исходными.
