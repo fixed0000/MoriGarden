@@ -7,6 +7,7 @@ internal static class DiscoveryPresentation
     internal static void Clear(DiscoverySession session)
     {
         ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
+        ImportedChao.ReleaseAttention(session.Pet.Art,session.AttentionOwner);
     }
     internal static void Look(ExpeditionCompanion pet,Vector3 target,float dt)
     {
@@ -23,7 +24,8 @@ internal static class DiscoveryPresentation
             _=>ChaoExpression.Neutral },.3f);
         if(session.Phase==DiscoveryPhase.Travel)return;
         var target=session.Phase==DiscoveryPhase.CallPlayer ? player+Vector3.Up : session.PeerLook is {} peer && session.Age<session.PeerLookUntil ? peer : item.LookPoint;
-        Look(pet,target,dt);
+        pet.Face(target,dt);
+        ImportedChao.Attend(pet.Art,session.AttentionOwner,target,80,action:session.Action);
         switch(session.Phase)
         {
             case DiscoveryPhase.Notice: orb?.SetIdea(session.Novel ? "!" : null,false);break;
@@ -36,7 +38,11 @@ internal static class DiscoveryPresentation
             case DiscoveryPhase.React: orb?.SetIdea(session.Novel ? "!" : null,true);break;
             case DiscoveryPhase.CallPlayer: orb?.SetIdea("!",true);break;
             case DiscoveryPhase.AwaitPlayer:
-                if(session.PhaseTime%6>3)Look(pet,player+Vector3.Up,dt);
+                if(session.PhaseTime%6>3)
+                {
+                    pet.Face(player+Vector3.Up,dt);
+                    ImportedChao.Attend(pet.Art,session.AttentionOwner,player+Vector3.Up,80,action:session.Action);
+                }
                 break;
             case DiscoveryPhase.Acknowledge: orb?.SetIdea("!",true);break;
         }

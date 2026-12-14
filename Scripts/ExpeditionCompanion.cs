@@ -43,6 +43,7 @@ internal sealed partial class ExpeditionCompanion
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
     internal object NavigationDiagnostic=>NavigationView();
     internal object NavigationView(object? reservations=null,object? expedition=null)=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",reservations,expedition,
+        visual=ImportedChao.VisualSnapshot(Art,Body,motion.AirPhase),
         activity=Intent.ToString(), decision=Pet.State.ExpeditionDecision, wander=new { target=Goal.ToString(), status=route.Status.ToString(),
             waypoint=route.Waypoint?.ToString() ?? "none", remainingWaypoints=route.Remaining,
             replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,

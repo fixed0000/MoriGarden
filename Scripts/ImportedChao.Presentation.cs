@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace Mori;
@@ -43,8 +44,16 @@ public partial class ImportedChao
         }
     }
     private Vector3? attention;
-    private int attentionPriority;
-    private float attentionUntil;
+    private readonly ChaoAttention attentionRequests=new();
+    internal static object? VisualSnapshot(Node3D art,CharacterBody3D actor,ChaoAirPhase phase)=>
+        art is ImportedChao model ? new
+        {
+            Visibility=ChaoPerception.LastStatus(actor), Pose=model.PoseKind.ToString(),
+            AttentionOwner=model.attentionRequests.Owner, AttentionPriority=model.attentionRequests.Priority,
+            AttentionTarget=model.attention?.ToString(), AirPhase=phase.ToString(),
+            GripOwner=ChaoGrip.Owned(art) ? ChaoGrip.For(art).Owner?.GetType().Name : null,
+            Symbol=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph
+        } : null;
     private Quaternion previousHead;
     private bool headInitialized,poseInitialized,heldExternally;
     private ChaoPoseKind previousPose;
@@ -58,6 +67,10 @@ public partial class ImportedChao
     private Vector3 softRest;
     private bool softRestKnown;
     private bool presentationPoseWritten;
+    private bool AllowsGaze => flightWeight<=0 &&
+        PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Interaction or ChaoPoseKind.Grip or ChaoPoseKind.Held;
+    private bool AllowsIdleOffsets => PoseKind==ChaoPoseKind.Idle && !heldExternally &&
+        flightWeight<=0 && !sportMotionDriven && !ChaoGrip.Owned(this);
     internal static void BindPresentation(Node3D art,PetState state,bool held=false,string? id=null)
     {
         if(art is not ImportedChao model)return;
@@ -72,11 +85,23 @@ public partial class ImportedChao
         model.personality=state;model.heldExternally=held;
     }
     internal static void Pose(Node3D art,ChaoPoseKind kind){if(art is ImportedChao model){model.RestoreIdleGestureOffsets();if(kind!=ChaoPoseKind.Idle){model.idleGestures?.Cancel(model.presentationClock,"Protected "+kind);model.idleOffsets=default;}model.PoseKind=kind;model.poseSerial++;}}
-    internal static void Attend(Node3D art,Vector3 point,int priority=50,float seconds=.25f)
+    internal static void Attend(Node3D art,Vector3 point,int priority=50,float seconds=.25f,
+        [CallerFilePath] string file="",[CallerMemberName] string member="")
+        =>Attend(art,new ChaoAttentionOwner(System.IO.Path.GetFileNameWithoutExtension(file)+"."+member,Guid.Empty),point,priority,seconds);
+
+    internal static void Attend(Node3D art,ChaoAttentionOwner owner,Vector3 point,int priority,float seconds=.25f,
+        Node3D? target=null,ChaoAction? action=null)
     {
-        if(art is not ImportedChao model || !point.IsFinite())return;
-        if(model.presentationClock<model.attentionUntil && priority<model.attentionPriority)return;
-        model.attention=point;model.attentionPriority=priority;model.attentionUntil=model.presentationClock+seconds;
+        if(art is not ImportedChao model || !point.IsFinite() || !float.IsFinite(seconds) || seconds<=0)return;
+        model.attentionRequests.Set(owner,point,target,model.presentationClock+seconds,priority,action);
+    }
+    internal static void ReleaseAttention(Node3D art,ChaoAttentionOwner owner)
+    {if(art is ImportedChao model)model.attentionRequests.Release(owner);}
+    internal static void AttendPeer(ChaoIntroductions.Candidate viewer,ChaoIntroductions.Candidate peer,
+        ChaoSharedAction? session,float height,int priority)
+    {
+        if(session?.MemberFor(viewer.Id)?.Action is {} action)
+            Attend(viewer.Art,new(session.Executor,action.Id),Vector3.Up*height,priority,target:peer.Actor,action:action);
     }
     internal static void Express(Node3D art,ChaoExpression expression,float seconds=.3f,float intensity=1)
     {
@@ -87,6 +112,7 @@ public partial class ImportedChao
     private void UpdatePresentation(float dt,Node3D actor)
     {
         presentationClock+=dt;
+        attention=attentionRequests.Resolve(presentationClock);
         if(PoseKind!=ChaoPoseKind.Held){heldFace=ChaoExpression.Neutral;heldIntensity=0;HeldReason="";heldInputs=null;}
         presentationPoseWritten=poseSerial!=lastPresentationPose;
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
@@ -150,14 +176,14 @@ public partial class ImportedChao
     {
         if(FindChild("HeadPivot",true,false) is not Node3D head)return;
         var desired=head.Quaternion;
-        bool free=PoseKind is ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Interaction or ChaoPoseKind.Grip or ChaoPoseKind.Held;
-        if(free && presentationClock<attentionUntil && attention is {} target)
+        bool free=AllowsGaze;
+        if(free && attention is {} target)
         {
             var local=actor.ToLocal(target)-Vector3.Up*.27f;
             float tilt=ChaoExpressionLayer.IsFree(PoseKind) && !heldExternally ? -.06f*curiousWeight : 0;
             desired=Quaternion.FromEuler(new(Mathf.Clamp(-Mathf.Atan2(local.Y,new Vector2(local.X,local.Z).Length()),-.4f,.35f),Mathf.Clamp(Mathf.Atan2(local.X,local.Z),-.55f,.55f),tilt));
         }
-        else if(PoseKind==ChaoPoseKind.Idle && !heldExternally)
+        else if(free && PoseKind==ChaoPoseKind.Idle && !heldExternally)
         {
             if(presentationClock>nextIdleLook)
             {
@@ -167,7 +193,7 @@ public partial class ImportedChao
             float lively=1+.1f*happyWeight;
             desired=Quaternion.FromEuler(new(idlePitch+(.1f*sadWeight),idleYaw*lively,-.06f*curiousWeight));
         }
-        else if(PoseKind==ChaoPoseKind.Walk && !heldExternally)
+        else if(free && PoseKind==ChaoPoseKind.Walk && !heldExternally)
             desired=Quaternion.FromEuler(new(.1f*sadWeight,0,-.06f*curiousWeight));
         // Preserve the deliberately inverted swimming/crawling neck and the lying/rising choreography.
         bool compatible=free || PoseKind==ChaoPoseKind.Thought;
@@ -189,11 +215,14 @@ public partial class ImportedChao
         // a filter would drag planted feet forward, so it only covers the first moments of a walk.
         steadyWalk=PoseKind==ChaoPoseKind.Walk && previousPose==ChaoPoseKind.Walk ? steadyWalk+dt : 0;
         if(steadyWalk>.2f)upright=false;
+        bool grip=ChaoGrip.Owned(this);
         foreach(string name in new[]{"PaddleL","PaddleR","FootL","FootR"})
         {
             if(FindChild(name,true,false) is not Node3D limb)continue;
             var target=limb.Transform;
-            if(poseInitialized && upright && (wasUpright || armsReturning && name.StartsWith("Paddle")) && !heldExternally && blendedLimbs.TryGetValue(limb,out var previous))
+            bool arm=name.StartsWith("Paddle");
+            if(poseInitialized && upright && flightWeight<=0 && (!arm || !grip) &&
+                (wasUpright || armsReturning && arm) && !heldExternally && blendedLimbs.TryGetValue(limb,out var previous))
                 limb.Transform=previous.InterpolateWith(target,1-Mathf.Exp(-(name.StartsWith("Foot") ? 26 : 18)*dt));
             blendedLimbs[limb]=limb.Transform;
         }

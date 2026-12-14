@@ -42,12 +42,14 @@ public partial class GardenGame
             {
                 ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic(),
-                    reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main")}
+                    reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
+                    visual=ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
-                    reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id)};
+                    reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id),
+                    visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase)};
             if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
                 rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id),expeditionTeam.LifecycleDiagnostic(member.Pet.Id));
             return rows;

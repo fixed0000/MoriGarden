@@ -34,14 +34,14 @@ public partial class ImportedChao
         bool protectedActivity=personality?.GardenActivity?.SelectedActivity is ChaoActivity.Eat or ChaoActivity.Play or ChaoActivity.Sleep or ChaoActivity.Socialize;
         bool special=personality?.Mood.Sleeping==true || protectedActivity || expressionDecision?.Source is ChaoExpressionSource.Action or ChaoExpressionSource.Forced ||
             Expression==ChaoExpression.Delighted && presentationClock-emotionSince<1.2f;
-        bool physical=afterAction>0 || discardTime>0 || sportMotionDriven || flightWeight>0 || lastVelocity.LengthSquared()>.0025f || Mathf.Abs(Rotation.X)>.12f || Mathf.Abs(Rotation.Z)>.12f;
+        bool physical=afterAction>0 || discardTime>0 || sportMotionDriven || flightWeight>0 || ChaoGrip.Owned(this) || lastVelocity.LengthSquared()>.0025f || Mathf.Abs(Rotation.X)>.12f || Mathf.Abs(Rotation.Z)>.12f;
         idleOffsets=idleGestures.Update(presentationClock,new(PoseKind,heldExternally,special,physical,
-            presentationClock<attentionUntil && attention!=null,idleGesturesPaused),personality?.Personality,personality?.Mood.Snapshot);
+            attention!=null,idleGesturesPaused),personality?.Personality,personality?.Mood.Snapshot);
     }
     // Called inside the existing UpdateHead after its authoritative base interpolation.
     private void ApplyIdleHead(Node3D head)
     {
-        if(heldExternally || IdleGestureWeight<=0 || PoseKind!=ChaoPoseKind.Idle || presentationClock<attentionUntil && attention!=null)return;
+        if(!AllowsIdleOffsets || IdleGestureWeight<=0 || attention!=null)return;
         float yaw=idleOffsets.HeadYaw*IdleGestureWeight,pitch=idleOffsets.HeadPitch*IdleGestureWeight;
         if(Mathf.Abs(yaw)+Mathf.Abs(pitch)<1e-8f)return;
         var baseline=head.Transform;var scale=head.Scale;var angle=head.Rotation;
@@ -50,7 +50,7 @@ public partial class ImportedChao
     // Last visual write of the physics frame, after the existing sole alignment.
     private void ApplyIdleGestureVisuals()
     {
-        if(heldExternally || IdleGestureWeight<=0 || PoseKind!=ChaoPoseKind.Idle)return;
+        if(!AllowsIdleOffsets || IdleGestureWeight<=0)return;
         float weight=Mathf.Clamp(IdleGestureWeight,0,1);
         if(FindChild("PaddleL",true,false) is Node3D left)ApplyIdleRotation(left,new(idleOffsets.LeftPaw*weight,0,idleOffsets.Solitude*weight));
         if(FindChild("PaddleR",true,false) is Node3D right)ApplyIdleRotation(right,new(idleOffsets.RightPaw*weight,0,-idleOffsets.Solitude*weight));

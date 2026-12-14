@@ -98,7 +98,7 @@ internal sealed class ChaoSharedRest
             var other=g==first ? second! : first!;
             g.Motion.Step(g.Chao.Actor,Vector3.Zero,g.Chao.Pet,false,false,dt,false,out _);
             ImportedChao.CloudPose(g.Chao.Art,rest,Math.Min(rest,1));
-            if(Mathf.PosMod(rest,7)>4)ImportedChao.Attend(g.Chao.Art,other.Chao.Actor.Position+Vector3.Up*.25f,35);
+            if(Mathf.PosMod(rest,7)>4)ImportedChao.AttendPeer(g.Chao,other.Chao,session,.25f,35);
         }
         if(!voiced && rest>=6){voiced=true;ChaoSounds.Play(first!.Chao.Art,"voice");}
         if(rest>=duration){Phase="Rising";session?.Progress(ChaoActionPhase.Executing,Phase);first!.Rising.Begin(first.Chao.Art);second!.Rising.Begin(second.Chao.Art);}

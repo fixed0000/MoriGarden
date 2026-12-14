@@ -7,14 +7,12 @@ namespace Mori;
 
 internal sealed class DiscoveryPerception
 {
-    private readonly Node3D world;
     private readonly Dictionary<Vector2I,List<DiscoveryInterest>> cells=new();
     internal IReadOnlyList<DiscoveryInterest> Interests { get; }
     internal int VisibilityQueries { get; private set; }
     internal float SearchRadius { get; }
     internal DiscoveryPerception(Node3D world)
     {
-        this.world=world;
         var found=new List<DiscoveryInterest>();
         void Visit(Node node) {foreach(var child in node.GetChildren()){if(child is DiscoveryInterest interest)found.Add(interest);Visit(child);}}
         Visit(world);
@@ -43,12 +41,10 @@ internal sealed class DiscoveryPerception
     }
     internal bool Visible(ExpeditionCompanion pet,DiscoveryInterest item,bool fieldOfView=true)
     {
-        var delta=item.LookPoint-(pet.Body.GlobalPosition+Vector3.Up*.3f);
-        var flat=new Vector3(delta.X,0,delta.Z);
-        if(fieldOfView && flat.Length()>1.3f && pet.Body.GlobalBasis.Z.Dot(flat.Normalized())<-.15f)return false;
-        VisibilityQueries++;
-        var hit=world.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(pet.Body.GlobalPosition+Vector3.Up*.3f,item.LookPoint,1));
-        var own=item.VisibilityRoot ?? item;
-        return hit.Count==0 || hit["collider"].AsGodotObject() is Node node && (own==node || own.IsAncestorOf(node));
+        if(!GodotObject.IsInstanceValid(item) || !item.IsInsideTree() || item.IsQueuedForDeletion())return false;
+        var sight=ChaoPerception.Check(pet.Body,item.LookPoint,item.VisibilityRoot ?? item,
+            minimumDot:fieldOfView ? -.15f : null,nearOmnidirectional:1.3f);
+        if(sight.Status is ChaoVisibility.Visible or ChaoVisibility.Occluded)VisibilityQueries++;
+        return sight.Visible;
     }
 }

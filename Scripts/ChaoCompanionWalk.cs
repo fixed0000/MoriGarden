@@ -99,8 +99,8 @@ internal sealed class ChaoCompanionWalk
         if(pause>0)
         {
             pause-=dt;Phase="Pause";Stand(a,dt);Stand(b,dt);
-            ImportedChao.Attend(a.Chao.Art,b.Chao.Actor.Position+Vector3.Up*.25f,55);
-            ImportedChao.Attend(b.Chao.Art,a.Chao.Actor.Position+Vector3.Up*.25f,55);return;
+            ImportedChao.AttendPeer(a.Chao,b.Chao,session,.25f,55);
+            ImportedChao.AttendPeer(b.Chao,a.Chao,session,.25f,55);return;
         }
         Phase=distance>1.6f ? "Wait for companion" : "Walking";
         session?.Progress(ChaoActionPhase.Executing,Phase);

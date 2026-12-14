@@ -13,6 +13,7 @@ internal sealed class DiscoverySession
     internal ResourceReservation? Reservation { get; set; }
     // The companion's individual action for this study; the session is its executor.
     internal ChaoAction? Action { get; }
+    internal ChaoAttentionOwner AttentionOwner { get; }
     internal bool Novel { get; }
     internal bool Requested { get; }
     internal ExpeditionCompanion? Guide { get; set; }
@@ -33,6 +34,8 @@ internal sealed class DiscoverySession
         Pet=pet;Item=item;Plan=plan;Spot=spot;Novel=novel;Requested=requested;
         pet.Partner=null;pet.SetIntent(ExpeditionIntent.Investigate,pet.Body.Position,150,owner:nameof(DiscoverySession),cancel:cancel);
         Action=pet.Action;
+        AttentionOwner=Action is {} owned ? new(nameof(DiscoverySession),owned.Id) :
+            ChaoAttentionOwner.Runtime(nameof(DiscoverySession));
         Pet.ReportPhase(Action,ChaoActionPhase.Approaching,"Discovery: "+DiscoveryPhase.Notice);
         if(item.Interaction!=null)pet.TargetTolerance=.2f;
     }

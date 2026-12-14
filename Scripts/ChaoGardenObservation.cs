@@ -16,6 +16,7 @@ internal sealed class ChaoGardenObservation
 {
     private ChaoIndividualAction? individual;
     private ChaoAction? action;
+    private ChaoAttentionOwner attentionOwner;
     internal void BindLifecycle(ChaoIndividualAction binding)=>individual=binding;
     private Node3D? world;
     private string area="";
@@ -51,11 +52,8 @@ internal sealed class ChaoGardenObservation
     private NavigationContext Ground=>LeisureAreas.Context(area);
     private static bool Valid(Node3D node)=>GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
     private static float Flat(Vector3 p)=>new Vector2(p.X,p.Z).Length();
-    private static bool Visible(CharacterBody3D actor,Node3D source,Vector3 focus,Vector3? from=null)
-    {
-        var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create((from ?? actor.GlobalPosition)+Vector3.Up*.32f,focus,1));
-        return hit.Count==0 || hit["collider"].AsGodotObject() is Node n && (n==source || source.IsAncestorOf(n));
-    }
+    private bool Visible(CharacterBody3D actor,Node3D source,Vector3 focus,Vector3? from=null)
+        =>ChaoPerception.Check(actor,focus,source==world ? null : source,observerPosition:from).Visible;
     private bool Safe(CharacterBody3D actor,Vector3 point,out Vector3 floor)
     {
         floor=default;
@@ -149,7 +147,9 @@ internal sealed class ChaoGardenObservation
             ? ChaoDecisionEngine.PickRelative(rows,row=>row.FinalScore,random.NextDouble,rows.Sum(row=>row.FinalScore))!
             : rows[random.Next(rows.Length)];
         var choice=options[Array.IndexOf(rows,picked)];
-        if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out _) || !Reachable(actor,choice.Goal))return false;
+        var focus=choice.Follow?.Invoke() ?? choice.Look;
+        if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out var floor) || !Reachable(actor,choice.Goal) ||
+            !Visible(actor,choice.Source,focus) || !Visible(actor,choice.Source,focus,floor))return false;
         var decision=new ChaoDecision(picked.Option,"Selected reachable scenery");
         if(individual!=null)
         {
@@ -160,6 +160,8 @@ internal sealed class ChaoGardenObservation
             individual.Confirm(action,ChaoActionPhase.Approaching);
         }
         // The fish get a little longer to follow the school. This is presentation, not another choice.
+        attentionOwner=action is {} owned ? new(nameof(ChaoGardenObservation),owned.Id) :
+            ChaoAttentionOwner.Runtime(nameof(ChaoGardenObservation));
         target=choice;elapsed=watch=gait=verify=0;
         duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);
         Phase="Notice";LastReason="None";
@@ -218,7 +220,7 @@ internal sealed class ChaoGardenObservation
             }
         }
         else if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*(target.Kind==GardenObservationKind.Sea ? .6f : 1.1f))*(target.Kind switch{GardenObservationKind.LookAround=>1.2f,GardenObservationKind.Sea=>2.4f,_=>.28f}));
-        ImportedChao.Attend(art,focus,55);
+        ImportedChao.Attend(art,attentionOwner,focus-target.Source.GlobalPosition,55,target:target.Source,action:action);
         if(watch>=duration)
         {
             Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;
@@ -230,6 +232,7 @@ internal sealed class ChaoGardenObservation
     {if(!Active)return;Cancelled++;nextAllowed=Math.Max(nextAllowed,now+45);LastReason=reason;End(art,result,reason);}
     private void End(Node3D art,ChaoActionOutcome result,string reason)
     {
+        ImportedChao.ReleaseAttention(art,attentionOwner);
         target=null;route.ClearRoute();cacheUntil=0;cached=Array.Empty<GardenObservationTarget>();Phase="Inactive";
         if(Valid(art))ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         individual?.End(action,result,reason);action=null;

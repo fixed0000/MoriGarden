@@ -23,10 +23,7 @@ internal sealed class ChaoCasualSocial
     private static bool Valid(ChaoIntroductions.Candidate c)=>GodotObject.IsInstanceValid(c.Actor) && c.Actor.IsInsideTree() && !c.Actor.IsQueuedForDeletion() && GodotObject.IsInstanceValid(c.Art) && c.Art.IsInsideTree() && !c.Art.IsQueuedForDeletion();
     private static float Flat(Vector3 x,Vector3 y)=>new Vector2(x.X-y.X,x.Z-y.Z).Length();
     internal static bool Visible(CharacterBody3D x,CharacterBody3D y)
-    {
-        if(!GodotObject.IsInstanceValid(x) || !GodotObject.IsInstanceValid(y))return false;
-        return x.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(x.GlobalPosition+Vector3.Up*.24f,y.GlobalPosition+Vector3.Up*.24f,1)).Count==0;
-    }
+        =>ChaoPerception.SeesPeer(x,y);
     private static bool Floor(CharacterBody3D actor,Vector3 at,float height)
     {
         if(GardenArt.IsPondWater(at))return false;
@@ -84,7 +81,7 @@ internal sealed class ChaoCasualSocial
         availability="Available; pair reserved";
         var direction=b.Actor.Position-a.Actor.Position;direction.Y=0;direction=direction.Normalized();
         Face(a,direction,dt);Face(b,-direction,dt);
-        ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.27f,65);ImportedChao.Attend(b.Art,a.Actor.Position+Vector3.Up*.27f,65);
+        ImportedChao.AttendPeer(a,b,session,.27f,65);ImportedChao.AttendPeer(b,a,session,.27f,65);
         bool moving=Runtime.Phase==CasualSocialPhase.Approach && distance>.85f;
         if(moving)
         {

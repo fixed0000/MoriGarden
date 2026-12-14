@@ -742,6 +742,17 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         decision = activity.get("LastDecision")
         lines = []
         navigation = getattr(self, "navigation_rows", {}).get(self.selected) or {}
+        visual = navigation.get("visual") or {}
+        if visual:
+            lines.append(f"Pose · {visual.get('Pose')} · air phase {visual.get('AirPhase')}")
+            if visual.get("Visibility"):
+                lines.append(f"Last sight check · {visual['Visibility']}")
+            if visual.get("AttentionOwner"):
+                lines.append(f"Gaze · {visual['AttentionOwner']} · priority {visual['AttentionPriority']} · {visual['AttentionTarget']}")
+            if visual.get("GripOwner"):
+                lines.append(f"Hands · {visual['GripOwner']}")
+            if visual.get("Symbol"):
+                lines.append(f"Orb · {visual['Symbol']}")
         reservations = navigation.get("reservations") or {}
         for lease in reservations.get("Active", ()):
             key, owner = lease["Key"], lease["Owner"]

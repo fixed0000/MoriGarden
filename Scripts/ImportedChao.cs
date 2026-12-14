@@ -34,6 +34,10 @@ public partial class ImportedChao : Node3D
     private readonly System.Collections.Generic.Dictionary<MeshInstance3D,Vector3[]> soleVertices=new();
     public static void DiscardPose(Node3D art) { if (art is ImportedChao model) model.discardTime=.55f; }
     private Vector3 development=Vector3.One;
+    private float restEyeHeight=.30f;
+    // Sampled from the authored eye meshes before animation. Decorative head offsets and
+    // facial animation never change the sight ray used by simulation.
+    internal float SimulationEyeHeight=>restEyeHeight*development.Y*Scale.Y;
     private bool crawls, wasCrawling;
     internal static bool IsCrawling(Node3D art) => art is ImportedChao model && model.wasCrawling;
     // The model crawls instead of walking (young Chao); it cannot stand to hold a large item.
@@ -984,6 +988,15 @@ public partial class ImportedChao : Node3D
             if (child!=head && (name.StartsWith("Head_") || name.Contains("Eye") || name.Contains("Mouth")))
                 child.Reparent(head,true);
         }
+        float eyeHeight=0;
+        int eyes=0;
+        foreach (var node in head.FindChildren("*_Eye","MeshInstance3D",true,false))
+            if (node is MeshInstance3D eye)
+            {
+                eyeHeight+=model.ToLocal(eye.ToGlobal(eye.GetAabb().GetCenter())).Y;
+                eyes++;
+            }
+        if (eyes>0) model.restEyeHeight=eyeHeight/eyes;
         var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.508f,-.015f) };
         model.AddChild(orb);
         var orbColor=EmotionOrb.OrbColor;

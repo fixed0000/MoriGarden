@@ -97,8 +97,8 @@ internal sealed class ChaoIntroductions
         var toward=distance>.001f ? between/distance : Vector3.Back;
         Face(aBody,toward,dt);
         Face(bBody,-toward,dt);
-        ImportedChao.Attend(pair.A.Art,bBody.Position+Vector3.Up*.27f,70);
-        ImportedChao.Attend(pair.B.Art,aBody.Position+Vector3.Up*.27f,70);
+        ImportedChao.AttendPeer(pair.A,pair.B,session,.27f,70);
+        ImportedChao.AttendPeer(pair.B,pair.A,session,.27f,70);
         pair.Time+=dt;
         session?.Progress(pair.Stage<=Phase.Approach ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,
             pair.Stage.ToString());
@@ -201,8 +201,7 @@ internal sealed class ChaoIntroductions
     private static bool CanSee(CharacterBody3D a,CharacterBody3D b)
     {
         if (a.Position.DistanceTo(b.Position)>1.95f || Mathf.Abs(a.Position.Y-b.Position.Y)>.16f) return false;
-        var ray=PhysicsRayQueryParameters3D.Create(a.GlobalPosition+Vector3.Up*.21f,b.GlobalPosition+Vector3.Up*.21f,1);
-        return a.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count==0;
+        return ChaoPerception.SeesPeer(a,b);
     }
 
     private static void Face(CharacterBody3D actor,Vector3 toward,float dt)
