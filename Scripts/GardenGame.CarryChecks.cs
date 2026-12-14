@@ -126,6 +126,8 @@ public partial class GardenGame
             travel.ExpeditionArea=WorldCatalog.Meadow;SwitchZone(GardenZone.Expedition,restoring:true);await Frames(10);
             try{CheckExpeditionTeam();Check(true,"expedition team contracts (identity, movement, wait/call/follow, sleep, social, water)");}
             catch(Exception e){Check(false,"expedition team contracts: "+e.Message);}
+            try{CheckExpeditionLifecycle();Check(true,"expedition lifecycle contracts (slots, Follow replanning, study action, unified cancel, shared pairs, rebind)");}
+            catch(Exception e){Check(false,"expedition lifecycle contracts: "+e.Message);}
 
             // ---- Mori in the Plaza, the Coastal Cove and the garden.
             foreach(var place in new[]{GardenZone.Lobby,GardenZone.CoastalCove,GardenZone.Garden})

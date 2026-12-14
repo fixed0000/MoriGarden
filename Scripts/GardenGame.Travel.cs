@@ -48,7 +48,7 @@ public partial class GardenGame
         CancelSharedSessions("Zone changed");
         mainActivity?.Reset();
         foreach(var resident in world.GetChildren().OfType<GardenEgg>())resident.EndGardenActions();
-        expeditionTeam?.Discoveries.CancelAll("Location changed");
+        expeditionTeam?.End("Location changed");
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
         if (!restoring && previous==GardenZone.Garden)

@@ -38,5 +38,15 @@ internal sealed class DiscoveryReservations
         return null;
     }
     internal bool Owns(ResourceReservation lease)=>registry.Owns(lease);
-    internal void Release(ResourceReservation? lease){if(lease!=null)registry.Release(lease);}
+    // A shared handover rebinds the lease (new reservation id, same key and action).
+    internal ResourceReservation? Current(ResourceReservation? lease)=>lease==null ? null : registry.Find(lease.Request.Key);
+    internal bool HeldBy(ResourceReservation lease,ChaoAction? action)=>
+        action!=null && registry.Find(lease.Request.Key) is {} current && current.Owner.ActionId==action.Id;
+    // The slot reserved during the choice becomes the study action's lease, released by its cleanup.
+    internal ResourceReservation? Adopt(ResourceReservation lease,ExpeditionCompanion pet,ChaoAction action)=>
+        registry.AdoptForAction(lease,pet.Lifecycle,action,nameof(DiscoverySession));
+    internal void Release(ResourceReservation? lease)
+    {
+        if(Current(lease) is {} current && current.Owner.ChaoId==lease!.Owner.ChaoId)registry.Release(current);
+    }
 }

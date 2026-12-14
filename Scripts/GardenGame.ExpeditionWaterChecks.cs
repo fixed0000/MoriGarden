@@ -60,6 +60,7 @@ public partial class GardenGame
                     throw new Exception("The crossing diagnostic is missing the committed choice or its actual estimates");
                 var prior=follower.Pet.State;
                 var priorThought=prior.Deliberation;
+                var actionBefore=follower.Action;var targetBefore=actionBefore?.Target;
                 var goalBefore=follower.Goal;
                 var requestDirectory=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"water-rebind");
                 var requestBridge=new ChaoEditorBridge(requestDirectory);
@@ -78,6 +79,9 @@ public partial class GardenGame
                     !ReferenceEquals(snapshot,edited.ExpeditionDecision) || !ReferenceEquals(prior.ThoughtOwner,edited.ThoughtOwner) ||
                     follower.Goal!=goalBefore)
                     throw new Exception("Crossing rebind replaced the trajectory, decision or thought owner");
+                if(actionBefore==null || !ReferenceEquals(follower.Action,actionBefore) || !follower.Lifecycle.Owns(actionBefore) ||
+                    actionBefore.Target!=targetBefore || !actionBefore.ExecutionPhase.StartsWith("Water",StringComparison.Ordinal))
+                    throw new Exception($"Crossing rebind replaced the action or lost its water phase ({actionBefore?.ExecutionPhase})");
                 GD.Print("EXPEDITION_WATER_REBIND_OK");
 
             }
@@ -308,11 +312,22 @@ internal sealed partial class ExpeditionCompanion
             blockBank();
             await syncPhysics();
         }
-        bool airborne=false,landed=false;
+        bool airborne=false,landed=false,reboundInAir=false;
         for(int tick=0;tick<600 && waterTrip!=null;tick++)
         {
             Step(dt,nav,camera,goal);
             airborne|=motion.Airborne;
+            if(motion.Airborne && !reboundInAir)
+            {
+                // Editor rebind in flight: the same action, crossing phase and trajectory continue.
+                reboundInAir=true;
+                var before=Action;var current=Lifecycle.Current;var oldState=Pet.State;var velocityTrip=waterTrip;
+                var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);
+                Rebind(new(Pet.Id,Pet.Color,copy));
+                Require(ReferenceEquals(Action,before) && ReferenceEquals(Lifecycle.Current,current) && ReferenceEquals(waterTrip,velocityTrip) &&
+                    motion.Airborne && ReferenceEquals(Pet.State,copy) && !ReferenceEquals(oldState,copy),"Mid-air rebind replaced the action or the flight");
+                GD.Print($"JUMP_ACCEPTANCE: {scenario} rebound in flight, action {(before?.Id.ToString() ?? "none")} kept");
+            }
             landed|=airborne && !motion.Airborne && nav.Safe(Body.Position);
         }
         var result=Pet.State.ExpeditionDecision!;

@@ -42,33 +42,42 @@ internal sealed partial class ExpeditionCompanion
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
     internal object NavigationDiagnostic=>NavigationView();
-    internal object NavigationView(object? reservations=null)=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",reservations,
+    internal object NavigationView(object? reservations=null,object? expedition=null)=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",reservations,expedition,
         activity=Intent.ToString(), decision=Pet.State.ExpeditionDecision, wander=new { target=Goal.ToString(), status=route.Status.ToString(),
             waypoint=route.Waypoint?.ToString() ?? "none", remainingWaypoints=route.Remaining,
             replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,
             noProgressTime=route.Progress.NoProgressTime, stallTime=route.Progress.StallTime, lastFailure=route.Failure } };
 
-    internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot)
+    internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot,Guid? session=null)
     {
         Pet=pet;int seed=17;foreach(char letter in pet.Id)seed=unchecked(seed*31+letter);Random=new Random(seed);
         AssessmentRandom=new Random(seed^0x31A82D);ChoiceVariation=new Random(seed^0x427B91);
+        InitLifecycle(seed,session ?? Guid.NewGuid());
         Body=new CharacterBody3D { Name="ExpeditionChao"+slot,Position=at,CollisionLayer=0,CollisionMask=1,FloorSnapLength=.18f };
         Body.AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });
         parent.AddChild(Body); Body.AddToGroup("GardenChao");
         Art=GardenEgg.BuildChaoArt(Body,pet.State,pet.Color); ImportedChao.ApplyDevelopment(Art,pet.State);
         Goal=at; Remaining=2+slot*1.7f;
     }
+    // Editor rebind: only the view changes. The action (identity, target, phase, reservations,
+    // shared session), the water phase, the route and every generator stay; thought ownership
+    // moved with KeepCurrentRuntimeFrom. Later rewards go to the new state through Pet.
+    internal int Rebinds { get; private set; }
     internal void Rebind(ExpeditionPet current)
     {
         bool changed=Pet.State.Form!=current.State.Form || Pet.State.CanAct!=current.State.CanAct || Pet.Color!=current.Color;
-        Pet=current;
+        Pet=current;Rebinds++;
         if(!changed)return;
         Body.RemoveChild(Art);Art.QueueFree();Art=GardenEgg.BuildChaoArt(Body,current.State,current.Color);
-        lying=false;rising.Cancel();
-        if(!ControllingWaterGoal)SetIntent(ExpeditionIntent.Observe,Body.Position,3);
+        ImportedChao.ApplyDevelopment(Art,current.State);
+        // The new model starts upright; a resting pose is rebuilt by the next step from the kept rest time.
+        rising.Cancel();
     }
-    internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null)
+    internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null,
+        string owner=Executor,Action<ChaoActionOutcome,string>? cancel=null)
     {
+        // The previous action ends first: its period elapsed, or the new intent interrupted it.
+        EndAction(Remaining<=0 ? ChaoActionOutcome.PeriodElapsed : ChaoActionOutcome.Interrupted,"Intent replaced: "+intent);
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         followOrderUntil=0;
@@ -80,11 +89,14 @@ internal sealed partial class ExpeditionCompanion
         sitRest=intent==ExpeditionIntent.Rest && Random.NextDouble()<.6;
         SocialContact=SocialApproach=0;WalkedTogether=false;
         ResetGroundRoute("intent changed");
+        BeginAction(intent,goal,owner,cancel,idea ? "Chose "+intent : "Intent "+intent);
     }
+    // Follow replanning, discovery phases and shared walks move the goal of the same action.
     internal void UpdateGoal(Vector3 goal)
     {
         if(Goal.DistanceTo(goal)<=(TargetTolerance<.3f ? .05f : .65f))return;
-        Goal=goal;
+        Goal=goal;GoalUpdates++;
+        if(Action is {} action && Lifecycle.Owns(action)){action.Target=TargetOf(goal);action.NavigationReplans++;}
         nextPlan=Math.Max(nextPlan,clock+.12f);
         route.SetGoal(goal);
         steering.ClearRoute("expedition goal moved");
@@ -101,6 +113,7 @@ internal sealed partial class ExpeditionCompanion
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
     internal void BeginHeld()
     {
+        Cancel(ChaoActionOutcome.Interrupted,"Picked up");
         ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0; ChaoDecisionEngine.CancelThought(Pet.State,this,"Picked up");
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
@@ -126,6 +139,7 @@ internal sealed partial class ExpeditionCompanion
         if(Intent==ExpeditionIntent.Rest && lying)state.Energy=Mathf.Min(100,state.Energy+dt*.15f);
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
+        SyncActionPhase();
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
         if (CompanionThinking)
         {
@@ -165,6 +179,7 @@ internal sealed partial class ExpeditionCompanion
                 WalkGround(dt,nav,player,state,delta);
                 return;
             }
+            ArrivedAtGoal();
         }
         else ResetGroundRoute("observing");
         motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);

@@ -22,16 +22,21 @@ internal sealed class DiscoverySystem
     private readonly ExpeditionNavigation nav;
     private readonly IReadOnlyList<ExpeditionCompanion> team;
     private readonly Action<ExpeditionCompanion> resume;
+    private readonly ChaoSharedSessions? shared;
+    internal int StudiesGranted { get; private set; }
+    internal int StaleCompletions { get; private set; }
+    internal int SharedStudies { get; private set; }
     private readonly Dictionary<string,DiscoverySession> sessions=new();
     private readonly Dictionary<string,double> scanAt=new(),deferred=new();
     private readonly Dictionary<(string,string),double> occluded=new();
     private double lastAttention=-1000,nextIndex;
     private double Now=>owner().Expedition.ExplorationSeconds;
     private DiscoveryMemory Memory(ExpeditionCompanion pet)=>owner().Expedition.Memory(pet.Pet.Id);
-    internal DiscoverySystem(Node3D world,Func<PetState> owner,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,Action<ExpeditionCompanion> resume)
+    internal DiscoverySystem(Node3D world,Func<PetState> owner,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,Action<ExpeditionCompanion> resume,
+        ChaoReservations? registry=null,ChaoSharedSessions? shared=null)
     {
-        this.owner=owner;this.nav=nav;this.team=team;this.resume=resume;Perception=new(world);indicator=new(world);
-        Reservations=new((world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new(),nav.Area);
+        this.owner=owner;this.nav=nav;this.team=team;this.resume=resume;this.shared=shared;Perception=new(world);indicator=new(world);
+        Reservations=new(registry ?? (world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new(),nav.Area);
     }
     private void Log(ExpeditionCompanion pet,DiscoveryInterest item,string action)
     {
@@ -50,7 +55,7 @@ internal sealed class DiscoverySystem
             if(session.Phase==DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
             { Cancel(pet,"Critical physiological need");continue; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner()) ||
-                session.Reservation is {} lease && !Reservations.Owns(lease)) { Cancel(pet,"unavailable");continue; }
+                session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");continue; }
             if(pet.Pet.State.Energy<15 || ExpeditionCompanion.Flat(pet.Body.Position,player)>19 || session.Age>110)
             { Cancel(pet,pet.Pet.State.Energy<15 ? "tired" : "group left");continue; }
             if(session.Advance(dt,player,this))Finish(session);
@@ -112,7 +117,17 @@ internal sealed class DiscoverySystem
         {
             Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
             pet.Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryNoticed,item.Definition.Id);
-            sessions[pet.Pet.Id]=new(pet,item,plan,point.Value,novel,requested){Reservation=lease};
+            // The study is the companion's own action; this system is its cancel executor.
+            var session=new DiscoverySession(pet,item,plan,point.Value,novel,requested,(outcome,why)=>Cancel(pet,why,false,outcome));
+            var held=lease==null || session.Action==null ? lease : Reservations.Adopt(lease,pet,session.Action);
+            if(session.Action==null || lease!=null && held==null)
+            {
+                Reservations.Release(lease);
+                pet.EndAction(session.Action,ChaoActionOutcome.StartFailed,"Discovery slot could not join the action");
+                resume(pet);return false;
+            }
+            session.Reservation=held;
+            sessions[pet.Pet.Id]=session;
         }
         catch{Reservations.Release(lease);throw;}
         Log(pet,item,plan.Choice==DiscoveryChoice.Approach ? "approach" : "observe");return true;
@@ -132,8 +147,10 @@ internal sealed class DiscoverySystem
     internal bool Complete(DiscoverySession session)
     {
         var pet=session.Pet;var item=session.Item.Definition;
+        // Only the live study action may record a result; a cancelled or replaced one is not a success.
+        if(!pet.Lifecycle.Owns(session.Action) || session.Completed){StaleCompletions++;return false;}
         bool completed=Memory(pet).Complete(item,pet.Pet.State,Now);
-        if(completed)ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name);
+        if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name);StudiesGranted++;}
         if(completed && session.Guide is {} guide)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.HelpReceived,item.Id,item.AreaId,$"{guide.Pet.State.Name} showed the way to a discovery.",.7f,.65f,new[]{guide.Pet.Id});
@@ -192,13 +209,36 @@ internal sealed class DiscoverySystem
                 }
                 Cancel(peer,"joining peer");
             }
-            if(Start(peer,source.Item,plan,novel,true)) { sessions[peer.Pet.Id].Guide=source.Pet;Log(source.Pet,source.Item,"invited peer");ChaoSounds.Play(source.Pet.Art,"voice");return true; }
+            if(Start(peer,source.Item,plan,novel,true))
+            {
+                sessions[peer.Pet.Id].Guide=source.Pet;ShareStudy(source,sessions[peer.Pet.Id]);
+                Log(source.Pet,source.Item,"invited peer");ChaoSounds.Play(source.Pet.Art,"voice");return true;
+            }
         }
         return false;
     }
-    internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true)
+    // Shared exploration: both existing study actions are handed over (they keep their ids,
+    // executors and slot leases). Each participant still finishes or cancels individually.
+    private void ShareStudy(DiscoverySession source,DiscoverySession peer)
+    {
+        if(shared==null || source.Action==null || peer.Action==null)return;
+        shared.Tick();
+        var seats=new[]{
+            new ChaoSharedSeat(source.Pet.Pet.Id,source.Pet.Individual,ChaoSharedRole.Initiator,peer.Pet.Pet.Id,ChaoActivity.Leisure,source.Action),
+            new ChaoSharedSeat(peer.Pet.Pet.Id,peer.Pet.Individual,ChaoSharedRole.Invited,source.Pet.Pet.Id,ChaoActivity.Leisure,peer.Action)};
+        var session=ChaoSharedAction.TryStart(shared,"ExpeditionSharedStudy",nameof(DiscoverySystem),seats,
+            (member,outcome,why)=>team.FirstOrDefault(p=>p.Pet.Id==member.ChaoId)?.Cancel(outcome,why),
+            ActivityInterruptibility.ShortSafe,"Invited to a discovery");
+        if(session?.Confirm(ChaoActionPhase.Executing,"Studying together")==true)SharedStudies++;
+    }
+    internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true,ChaoActionOutcome? outcome=null)
     {
         if(!sessions.Remove(pet.Pet.Id,out var session))return;
+        // Resource loss and unreachable spots are failures; everything else is a cancel by its source.
+        // A study already completed (and rewarded once) stays a success when only its reaction is cut short.
+        if(session.Completed)outcome=ChaoActionOutcome.Success;
+        pet.EndAction(session.Action,outcome ?? (reason is "blocked" or "occluded" or "unavailable" or "another decision owns the thought"
+            ? ChaoActionOutcome.ExecutionFailed : reason=="priority" ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled),"Discovery: "+reason);
         ChaoDecisionEngine.CancelThought(pet.Pet.State,session,reason);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status="Cancelled",Outcome=reason };
@@ -211,9 +251,9 @@ internal sealed class DiscoverySystem
         if(restore)resume(pet);
     }
     internal bool HasSession(ExpeditionCompanion pet)=>sessions.ContainsKey(pet.Pet.Id);
-    internal void CancelAll(string reason)
+    internal void CancelAll(string reason,bool restore=true)
     {
-        foreach(var session in sessions.Values.ToArray())Cancel(session.Pet,reason);
+        foreach(var session in sessions.Values.ToArray())Cancel(session.Pet,reason,restore);
         foreach(var pet in team)deferred[pet.Pet.Id]=Now+12;
     }
     private void Finish(DiscoverySession session)
@@ -221,6 +261,8 @@ internal sealed class DiscoverySystem
         var pet=session.Pet;
         if(!sessions.TryGetValue(pet.Pet.Id,out var current) || !ReferenceEquals(session,current))return;
         Reservations.Release(session.Reservation);sessions.Remove(pet.Pet.Id);
+        pet.EndAction(session.Action,session.Completed ? ChaoActionOutcome.Success : ChaoActionOutcome.PeriodElapsed,
+            session.Completed ? "Study completed" : "Observation session ended");
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status="Completed",
                 Outcome=session.Completed ? "Study completed" : "Observation session ended" };

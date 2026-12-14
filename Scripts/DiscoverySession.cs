@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Mori;
@@ -9,7 +10,9 @@ internal sealed class DiscoverySession
     internal DiscoveryInterest Item { get; }
     internal DiscoveryPlan Plan { get; }
     internal Vector3 Spot { get; }
-    internal ResourceReservation? Reservation { get; init; }
+    internal ResourceReservation? Reservation { get; set; }
+    // The companion's individual action for this study; the session is its executor.
+    internal ChaoAction? Action { get; }
     internal bool Novel { get; }
     internal bool Requested { get; }
     internal ExpeditionCompanion? Guide { get; set; }
@@ -24,10 +27,13 @@ internal sealed class DiscoverySession
     internal void NoticePeer(Vector3 point) { PeerLook=point;PeerLookUntil=Age+1.5f; }
     private int inviteAttempts;
     private float nextInvitation;
-    internal DiscoverySession(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,Vector3 spot,bool novel,bool requested=false)
+    internal DiscoverySession(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,Vector3 spot,bool novel,bool requested=false,
+        Action<ChaoActionOutcome,string>? cancel=null)
     {
         Pet=pet;Item=item;Plan=plan;Spot=spot;Novel=novel;Requested=requested;
-        pet.Partner=null;pet.SetIntent(ExpeditionIntent.Investigate,pet.Body.Position,150);
+        pet.Partner=null;pet.SetIntent(ExpeditionIntent.Investigate,pet.Body.Position,150,owner:nameof(DiscoverySession),cancel:cancel);
+        Action=pet.Action;
+        Pet.ReportPhase(Action,ChaoActionPhase.Approaching,"Discovery: "+DiscoveryPhase.Notice);
         if(item.Interaction!=null)pet.TargetTolerance=.2f;
     }
     private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
@@ -35,6 +41,8 @@ internal sealed class DiscoverySession
     {
         DiscoveryPresentation.Clear(this);Phase=phase;PhaseTime=0;
         Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : Pet.Body.Position);
+        Pet.ReportPhase(Action,phase is DiscoveryPhase.Notice or DiscoveryPhase.Think or DiscoveryPhase.Travel
+            ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,"Discovery: "+phase);
     }
     private void FinishThought(DiscoverySystem system)
     {

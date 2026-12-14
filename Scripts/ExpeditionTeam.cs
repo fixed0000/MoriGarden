@@ -17,18 +17,60 @@ internal sealed class ExpeditionTeam
     private Vector3 anchor,lastPlayer;
     private readonly Dictionary<string,(Vector3 Desired,Vector3 Goal)> formation=new();
     private float playerSpeed;
+    // The trip is a context: one action session (the garden's reservations) and one index of
+    // shared sessions for this team. Every companion owns its own action slot.
+    internal ChaoReservations Reservations { get; }
+    internal ChaoSharedSessions Shared { get; }
+    internal bool Ended { get; private set; }
+    internal string EndReason { get; private set; }="";
     internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player)
     {
         this.owner=owner; nav=new(world); lastPlayer=anchor=player;
+        Reservations=(world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new();
+        Shared=new(Reservations.SessionId,Reservations);
         var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
         foreach(var id in selected)
         {
             var entry=ExpeditionRoster.Available(owner).First(p=>p.Id==id);
             var spawn=Spawn(player,Members.Count,Members.Select(m=>m.Body.Position));
-            Members.Add(new(world,entry,spawn,Members.Count));
+            Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId){ActionArea="expedition/"+nav.Area});
         }
-        Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2));
+        Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
+            Reservations,Shared);
     }
+    private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
+    // Pair activities (social walk, shared rest): both companions already chose and started
+    // their own actions; those actions are handed over into one shared session.
+    private void StartPair(ExpeditionCompanion first,ExpeditionCompanion second,string type)
+    {
+        if(first.Action==null || second.Action==null){Shared.Refuse("Participant has no action");return;}
+        Shared.Tick(); // previous pair actions that SetIntent just ended leave their sessions first
+        var seats=new[]{
+            new ChaoSharedSeat(first.Pet.Id,first.Individual,ChaoSharedRole.Initiator,second.Pet.Id,ExpeditionCompanion.CategoryFor(first.Intent),first.Action),
+            new ChaoSharedSeat(second.Pet.Id,second.Individual,ChaoSharedRole.Invited,first.Pet.Id,ExpeditionCompanion.CategoryFor(second.Intent),second.Action)};
+        ChaoSharedAction.TryStart(Shared,type,"ExpeditionTeam",seats,(member,outcome,why)=>MemberOf(member.ChaoId)?.Cancel(outcome,why),
+            ActivityInterruptibility.LongOptional,"Pair accepted")?.Confirm(ChaoActionPhase.Approaching,"Meeting");
+    }
+    internal void StartPairForCheck(ExpeditionCompanion first,ExpeditionCompanion second)=>StartPair(first,second,"ExpeditionSocial");
+    // Team replacement and the end of the trip: every companion's action and every shared
+    // session ends with the same reason; discoveries release their slots without resuming.
+    internal void End(string reason)
+    {
+        if(Ended)return;
+        Ended=true;EndReason=reason;
+        Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
+        Discoveries.CancelAll(reason,restore:false);
+        foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
+        Shared.Tick();
+    }
+    internal object LifecycleDiagnostic(string chaoId)=>new
+    {
+        companion=MemberOf(chaoId)?.LifecycleView,
+        shared=Shared.Diagnostic(chaoId),
+        discovery=new{Discoveries.StudiesGranted,Discoveries.StaleCompletions,Discoveries.SharedStudies,active=Discoveries.Sessions.Where(s=>s.Pet.Pet.Id==chaoId)
+            .Select(s=>new{item=s.Item.Definition.Id,phase=s.Phase.ToString(),actionId=s.Action?.Id,lease=s.Reservation?.ReservationId}).FirstOrDefault()},
+        team=new{Ended,EndReason,Order=Order.ToString()}
+    };
     private Vector3 Spawn(Vector3 center,int slot,IEnumerable<Vector3> occupied)
     {
         var placed=occupied.ToArray();
@@ -56,7 +98,6 @@ internal sealed class ExpeditionTeam
     }
     internal void Command(string command,Vector3 player)
     {
-        Discoveries.CancelAll("command");
         if(command=="Wait") { Order=ExpeditionOrder.Wait;anchor=nav.Nearest(player);Message="Wait here · Exploring nearby"; }
         else if(command=="Follow") { Order=ExpeditionOrder.Follow;Message="Follow · Travelling together"; }
         else { Message="Come here · Calling the team";if(Order==ExpeditionOrder.Wait)anchor=nav.Nearest(player); }
@@ -66,6 +107,8 @@ internal sealed class ExpeditionTeam
             if(member.Held)continue; // in the player's arms already
             if(command=="Call" && (!member.Pet.State.RespondsToCall || member.Sleeping && member.Pet.State.Energy<12))continue;
             if(command=="Call")heard++;
+            // Unified cancel with individual readiness: only companions that respond stop their action.
+            member.Cancel(ChaoActionOutcome.Interrupted,"command");
             member.Partner=null;
             member.CancelWaterPlanning();
             if(command=="Call")member.NoteWaterCall();
@@ -83,6 +126,9 @@ internal sealed class ExpeditionTeam
                 ChaoSounds.Play(member.Art,"voice");
             }
         }
+        // Companions that did not respond still lose their discovery (as before); they resume.
+        Discoveries.CancelAll("command");
+        Shared.Tick();
         if(command=="Call")Message=$"Come here · {heard}/{Members.Count} responded";
     }
     private Vector3 Formation(ExpeditionCompanion m,Vector3 player)
@@ -97,6 +143,7 @@ internal sealed class ExpeditionTeam
     }
     internal void Step(float dt,Vector3 player,Camera3D camera)
     {
+        Shared.Tick();
         playerSpeed=Mathf.Lerp(playerSpeed,ExpeditionCompanion.Flat(player,lastPlayer)/Mathf.Max(dt,.001f),1-Mathf.Exp(-4*dt));lastPlayer=player;
         Discoveries.Step(dt,player,playerSpeed,Order==ExpeditionOrder.Wait ? anchor : null);
         foreach(var m in Members)
@@ -147,6 +194,7 @@ internal sealed class ExpeditionTeam
             m.UpdateGoal(firstGoal);other.UpdateGoal(secondGoal);
             m.HoldSocial(travel+8);other.HoldSocial(travel+8);
             m.WalkedTogether=other.WalkedTogether=true;
+            m.ReportWalkTogether();other.ReportWalkTogether();
             m.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
             other.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
         }
@@ -200,6 +248,7 @@ internal sealed class ExpeditionTeam
             m.SetIntent(intent,point,duration,true,DescribeIntent(m,intent,decision,other.Pet.Id,duration));
             other.SetIntent(resting ? ExpeditionIntent.Rest : intent,beside,duration,true);
             m.Partner=other;other.Partner=m;
+            StartPair(m,other,resting ? "ExpeditionSharedRest" : "ExpeditionSocial");
             ChaoSounds.Play(m.Art,"voice");return;
         }
         if(intent==ExpeditionIntent.Follow && Order==ExpeditionOrder.Wait)intent=ExpeditionIntent.Observe;
@@ -241,7 +290,8 @@ internal sealed class ExpeditionTeam
     // The player picks a companion up: its discovery (if any) and partner are released first.
     internal void Hold(ExpeditionCompanion m)
     {
-        Discoveries.Cancel(m,"picked up");
+        // The study session (if any) is the action's own cancel executor: one call stops both.
+        m.Cancel(ChaoActionOutcome.Interrupted,"picked up");
         if(m.Partner is {} partner && partner.Partner==m)partner.Partner=null;
         foreach(var other in Members)if(other.Partner==m)other.Partner=null;
         m.BeginHeld();
@@ -253,6 +303,7 @@ internal sealed class ExpeditionTeam
     }
     internal void Reposition(Vector3 player)
     {
+        foreach(var m in Members.Where(m=>!m.Held))m.Cancel(ChaoActionOutcome.Cancelled,"relocated");
         Discoveries.CancelAll("relocated");
         formation.Clear();
         lastPlayer=player;

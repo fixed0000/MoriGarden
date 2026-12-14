@@ -82,6 +82,36 @@ def shared_session_lines(shared, chao_id):
     return lines
 
 
+def expedition_lines(expedition):
+    """Read-only U.4.5 expedition view: own action slot, water phase, discovery, counters."""
+    if not expedition:
+        return []
+    lines = []
+    companion = expedition.get("companion") or {}
+    team = expedition.get("team") or {}
+    head = f"Expedition · intent {companion.get('intent', 'Unknown')} · remaining {companion.get('remaining', 0):.1f}s"
+    if companion.get("held"):
+        head += " · held"
+    if team.get("Ended"):
+        head += f" · trip ended ({team.get('EndReason', '')})"
+    lines.append(head)
+    water = companion.get("water")
+    if water:
+        text = f"Water phase · {water['stage']} · {water['choice']}"
+        if water.get("recoveryOnly"):
+            text += " · emergency recovery"
+        lines.append(text)
+    study = (expedition.get("discovery") or {}).get("active")
+    if study:
+        lines.append(f"Discovery · {study['item']} · {study['phase']} · action {study.get('actionId')}")
+    counters = companion.get("counters") or {}
+    if counters:
+        results = ", ".join(f"{k} {v}" for k, v in (counters.get("results") or {}).items()) or "none"
+        lines.append(f"Expedition actions · started {counters.get('ActionsStarted', 0)} · goal updates {counters.get('GoalUpdates', 0)} · "
+                     f"cancels {counters.get('CancelRequests', 0)} (stale {counters.get('StaleCancels', 0)}) · results {results}")
+    return lines
+
+
 class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def __init__(self, window):
         self.window = window
@@ -721,8 +751,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append(f"Last reservation refusal · {reservations['LastRefusal']}")
         if navigation.get("heldItems"):
             lines.append("Held · " + ", ".join(navigation["heldItems"]))
-        lines.extend(shared_session_lines(navigation.get("shared") or {}, self.selected))
-        lifecycle = activity.get("lifecycle") or {}
+        expedition = navigation.get("expedition") or {}
+        lines.extend(shared_session_lines(navigation.get("shared") or expedition.get("shared") or {}, self.selected))
+        lines.extend(expedition_lines(expedition))
+        lifecycle = activity.get("lifecycle") or (expedition.get("companion") or {}).get("lifecycle") or {}
         active_action = lifecycle.get("Active")
         previous_action = lifecycle.get("Last")
         if active_action:

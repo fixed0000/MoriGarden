@@ -49,7 +49,7 @@ public partial class GardenGame
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
                     reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id)};
             if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
-                rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id));
+                rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id),expeditionTeam.LifecycleDiagnostic(member.Pet.Id));
             return rows;
         }
     }
