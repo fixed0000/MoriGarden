@@ -198,6 +198,7 @@ public partial class GardenGame : Node3D
         "--flight-pose-check",
         "--mountain-check",
         "--carry-check",
+        "--physiology-check",
         "--player-stars-check",
         "--water-check",
         "--gardens-check",
