@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Godot;
 
 namespace Mori;
@@ -57,6 +57,9 @@ public partial class GardenGame
                 start();
                 rest.Cancel();
                 Require(rest.RequestGround(body), "dry ground supports a nap");
+                // U.6: sleep belongs to the rest executor, so the ground rest settles (Preparing)
+                // through the shared contract before it is Sleeping; then sleep must persist.
+                for (int frame = 0; frame < 360 && !asleep(); frame++) step();
                 step();
                 Require(asleep() && !airborne(), "ground sleep persists");
                 pickup();

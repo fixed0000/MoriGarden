@@ -164,6 +164,7 @@ internal sealed class ChaoLeisure
     private void Cleanup(Node3D art)
     {
         if (Active) { ImportedChao.MovePose(art,0,false,false,false,false,false,false); ImportedChao.CloseEyes(art,false); }
+        watcher?.RestCycle.Release(this);
         Observation.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
         steer.ClearRoute("leisure action changed");
         habitSession="";routeAction=null;
@@ -214,8 +215,12 @@ internal sealed class ChaoLeisure
         else ImportedChao.MeditationPose(model,restTime,false);
         ImportedChao.Attend(art,this,look+actor.Basis.X*(Mathf.Sin(restTime*.45f)*1.6f),55);
     }
+    // U.6: watching the sky is reported to the shared rest cycle as SkyWatch (lying, but awake:
+    // no sleep and no calm-rest recovery, as before).
+    private PetState? watcher;
     public bool Step(CharacterBody3D actor,Node3D art,PetState state,ChaoMotion motion,float dt,bool canStart)
     {
+        watcher=state;
         // A destination belongs to one area: never continue it in another one.
         bool foreign=owner!=null && (!LeisureDestinationCatalog.HasArea(area) || kind!=null && destinationArea!=area);
         if ((!canStart || motion.IsSwimmingAt(actor.Position) || motion.Airborne || motion.Recovering || foreign) && Active)
@@ -230,7 +235,7 @@ internal sealed class ChaoLeisure
         if (rising.Active)
         {
             rising.Step(art,dt);
-            if (!rising.Active) { Complete(actor,art,state); ImportedChao.PauseAfterAction(art); }
+            if (!rising.Active) { state.RestCycle.Finish(this); Complete(actor,art,state); ImportedChao.PauseAfterAction(art); }
             return true;
         }
         if (!canStart || motion.IsSwimmingAt(actor.Position))
@@ -259,13 +264,14 @@ internal sealed class ChaoLeisure
             if (sky)
             {
                 float lying=24-pause;
+                state.RestCycle.Enter(this,ChaoRestKind.SkyWatch,ChaoRestPhase.Resting,"sky");
                 ImportedChao.CloudPose(art,lying,Mathf.Min(lying/1.3f,1));
             }
             else if (view) ViewPose(actor,art,dt);
             else ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             if (pause<=0)
             {
-                if (sky) { rising.Begin(art);individual?.Progress(routeAction,ChaoActionPhase.Recovering,"Rising after sky watching",ActivityInterruptibility.Atomic);return true; }
+                if (sky) { state.RestCycle.Wake(this,ChaoWakeCause.Natural); rising.Begin(art);individual?.Progress(routeAction,ChaoActionPhase.Recovering,"Rising after sky watching",ActivityInterruptibility.Atomic);return true; }
                 if (view || ++waypoint>=points.Length) { Complete(actor,art,state); ImportedChao.PauseAfterAction(art); return true; }
                 goal=points[waypoint]; steer.ClearRoute("leisure waypoint changed");
                 individual?.Progress(routeAction,ChaoActionPhase.Approaching,"Next itinerary stop",Interruptibility);

@@ -148,7 +148,7 @@ public partial class GardenGame
             var allToys=world.GetChildren().OfType<ToyCar>().ToArray();
             for(int f=0;f<seconds*10;f++)
             {
-                const float dt=.1f;pet.GardenSeconds+=dt;pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
+                const float dt=.1f;pet.GardenSeconds+=dt;StepMoriPhysiology(dt);
                 foreach(var toy in allToys)toy.Advance(dt);
                 musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),allToys,PauseForSocial,allowStart:false);
                 ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),allToys,PauseForSocial,socialReactions.Policy);

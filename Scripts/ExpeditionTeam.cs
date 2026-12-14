@@ -22,10 +22,14 @@ internal sealed class ExpeditionTeam
     internal ChaoReservations Reservations { get; }
     internal ChaoSharedSessions Shared { get; }
     internal bool Ended { get; private set; }
+    // The trip's simulation context: it owns the physiological updates of its members while the
+    // trip lasts and the member is present (no garden update in between, no copy of PetState).
+    internal ChaoSimulationContext Physiology { get; }
     internal string EndReason { get; private set; }="";
     internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player)
     {
         this.owner=owner; nav=new(world); lastPlayer=anchor=player;
+        Physiology=new("expedition/"+nav.Area,ChaoRestContext.Expedition);
         Reservations=(world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new();
         Shared=new(Reservations.SessionId,Reservations);
         var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
@@ -34,6 +38,11 @@ internal sealed class ExpeditionTeam
             var entry=ExpeditionRoster.Available(owner).First(p=>p.Id==id);
             var spawn=Spawn(player,Members.Count,Members.Select(m=>m.Body.Position));
             Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId){ActionArea="expedition/"+nav.Area});
+        }
+        foreach(var m in Members)
+        {
+            m.PhysiologyContext=Physiology;var member=m;
+            m.Pet.State.Physiology.Enter(Physiology,()=>!Ended && Members.Contains(member) && member.PhysiologyContext==Physiology && GodotObject.IsInstanceValid(member.Body));
         }
         Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
             Reservations,Shared);
@@ -143,6 +152,7 @@ internal sealed class ExpeditionTeam
     }
     internal void Step(float dt,Vector3 player,Camera3D camera)
     {
+        Physiology.BeginStep();
         Shared.Tick();
         playerSpeed=Mathf.Lerp(playerSpeed,ExpeditionCompanion.Flat(player,lastPlayer)/Mathf.Max(dt,.001f),1-Mathf.Exp(-4*dt));lastPlayer=player;
         Discoveries.Step(dt,player,playerSpeed,Order==ExpeditionOrder.Wait ? anchor : null);

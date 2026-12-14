@@ -22,11 +22,13 @@ internal sealed class ChaoDistress
         waterUpset=Mathf.Max(0,waterUpset-dt);
     }
 
-    public void PickUp(Node3D art,bool wasSleeping,PetState? state=null)
+    // The reaction of the garden executors to a pickup. WakeDisturbed itself is raised once by the
+    // shared rest contract (ChaoCarryState.PickUp → ChaoRestCycle.Interrupt), not here.
+    public void PickUp(Node3D art,bool wasSleeping)
     {
         lying=reacting=0;
         ImportedChao.StopCrying(art);
-        if (wasSleeping) { wakeUpset=60;state?.ObserveEvent(ChaoStateEvent.WakeDisturbed,"picked-up"); }
+        if (wasSleeping) wakeUpset=60;
         wokeWhileHeld |= wasSleeping || sulking>0;
         sulking=0;
     }

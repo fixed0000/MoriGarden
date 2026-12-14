@@ -51,7 +51,7 @@ internal sealed class ChaoSharedRest
             if((session=ChaoSharedGarden.StartPair(a,b,"SharedRest",nameof(ChaoSharedRest),
                     (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.ChaoId)))==null)return false;
             first=new(a,ma,pa.Floor);second=new(b,mb,pb.Floor);completed=onCompleted;facing=across.Cross(Vector3.Up);approach=rest=0;voiced=false;
-            duration=10+(float)a.Pet.SocialSelection.RandomFor(a.Id).NextDouble()*15;Phase="Approaching";
+            duration=10+(float)a.Pet.SocialSelection.RandomFor(a.Id).NextDouble()*15;Phase="Approaching";Report(ChaoRestPhase.Approaching);
             if(!session.Confirm(ChaoActionPhase.Approaching,Phase)){session=null;Cleanup();return false;}
             return true;
         }
@@ -69,7 +69,7 @@ internal sealed class ChaoSharedRest
     {
         cooldown.Clock(root.GardenSeconds);if(!Active || dt<=0)return;
         foreach(var g in new[]{first!,second!})
-            if(!Valid(g.Chao) || !ready(g.Chao) || ChaoCompanionWalkPolicy.Critical(g.Chao.Pet) || g.Chao.Pet.Energy<30){Cancel(reason:"Participant unavailable",outcome:ChaoActionOutcome.Interrupted);return;}
+            if(!Valid(g.Chao) || !ready(g.Chao) || ChaoCompanionWalkPolicy.Critical(g.Chao.Pet) || g.Chao.Pet.Energy<ChaoRestPolicy.SharedRestMinimum){Cancel(reason:"Participant unavailable",outcome:ChaoActionOutcome.Interrupted);return;}
         if(Phase=="Approaching")
         {
             approach+=dt;if(approach>25){Cancel(reason:"Approach timed out",outcome:ChaoActionOutcome.ExecutionFailed);return;}
@@ -83,7 +83,7 @@ internal sealed class ChaoSharedRest
                 g.Gait+=dt*Mathf.Clamp(g.Motion.GroundSpeed*9,4,19);ImportedChao.MovePose(c.Art,g.Gait,moved,false,false,false,false,false);
                 if(!at && g.Route.Track(c.Actor,aim,true,dt,ChaoWalkingPace.Evaluate(c.Pet.Run,c.Pet.RunAbility,false),.18f)==WanderStatus.Failed){Cancel(reason:"Route failed",outcome:ChaoActionOutcome.ExecutionFailed);return;}
             }
-            if(arrived){Phase="Resting";session?.Progress(ChaoActionPhase.Executing,Phase);foreach(var g in new[]{first!,second!})g.Chao.Actor.Rotation=new(0,Mathf.Atan2(facing.X,facing.Z),0);}
+            if(arrived){Phase="Resting";Report(ChaoRestPhase.Resting);session?.Progress(ChaoActionPhase.Executing,Phase);foreach(var g in new[]{first!,second!})g.Chao.Actor.Rotation=new(0,Mathf.Atan2(facing.X,facing.Z),0);}
             return;
         }
         if(Phase=="Rising")
@@ -101,7 +101,7 @@ internal sealed class ChaoSharedRest
             if(Mathf.PosMod(rest,7)>4)ImportedChao.AttendPeer(g.Chao,other.Chao,session,.25f,35);
         }
         if(!voiced && rest>=6){voiced=true;ChaoSounds.Play(first!.Chao.Art,"voice");}
-        if(rest>=duration){Phase="Rising";session?.Progress(ChaoActionPhase.Executing,Phase);first!.Rising.Begin(first.Chao.Art);second!.Rising.Begin(second.Chao.Art);}
+        if(rest>=duration){Phase="Rising";foreach(var g in new[]{first!,second!})g.Chao.Pet.RestCycle.Wake(this,ChaoWakeCause.Natural);session?.Progress(ChaoActionPhase.Executing,Phase);first!.Rising.Begin(first.Chao.Art);second!.Rising.Begin(second.Chao.Art);}
     }
     internal void Cancel(CharacterBody3D? actor=null,string reason="Player interaction or zone transition",
         ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string? requester=null)
@@ -112,8 +112,12 @@ internal sealed class ChaoSharedRest
     }
     private void EndSession(ChaoActionOutcome outcome,string reason,string? requester=null)
     {var ending=session;session=null;ending?.FinishFor(requester,outcome,reason);}
+    // U.6: a shared rest is reported to each participant's rest cycle as SharedRest: lying near the
+    // other Chao is awake rest (no sleep, no calm-rest recovery), exactly as before.
+    private void Report(ChaoRestPhase phase){foreach(var g in new[]{first,second})g?.Chao.Pet.RestCycle.Enter(this,ChaoRestKind.SharedRest,phase,"shared rest");}
     private void Cleanup()
     {
+        foreach(var g in new[]{first,second})g?.Chao.Pet.RestCycle.Release(this);
         foreach(var g in new[]{first,second})if(g!=null)
         {g.Route.ClearRoute();g.Rising.Cancel();if(Valid(g.Chao))ImportedChao.MovePose(g.Chao.Art,g.Gait,false,false,false,false,false,false);}
         first=second=null;completed=null;Phase="Inactive";

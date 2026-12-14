@@ -1,0 +1,76 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace Mori;
+
+// U.6 shared safe set-down of a carried Chao (Mori, residents, companions, any future context).
+// The area supplies its own bounds/water/walkability rule and its nearest valid point (garden
+// bounds, the expedition navigation); this contract checks the real body against support, slope,
+// obstacles and other Chao, and is asked again right before the release.
+public readonly record struct ChaoBodySize(float Radius,float Height)
+{
+    public static readonly ChaoBodySize Default=new(.16f,.36f);
+    public static ChaoBodySize Of(Node3D body)
+    {
+        foreach(var child in body.GetChildren())
+            if(child is CollisionShape3D {Shape:{} shape} collider)
+                return shape switch
+                {
+                    SphereShape3D sphere=>new(sphere.Radius,collider.Position.Y+sphere.Radius),
+                    CapsuleShape3D capsule=>new(capsule.Radius,collider.Position.Y+capsule.Height*.5f),
+                    BoxShape3D box=>new(Mathf.Max(box.Size.X,box.Size.Z)*.5f,collider.Position.Y+box.Size.Y*.5f),
+                    _=>Default
+                };
+        return Default;
+    }
+}
+
+public interface IChaoSetDownArea
+{
+    string Name { get; }
+    // The area's own rule (bounds, deep water, walkable surface); reason when refused.
+    bool Allowed(Vector3 floor,out string reason);
+    Vector3 Nearest(Vector3 point);
+}
+
+public sealed record ChaoSetDownResult(Vector3 Point,bool AsWanted,string Reason);
+
+public static class ChaoSetDown
+{
+    public const float MinimumSupportNormal=.82f; // about 35°
+    public readonly record struct Other(Vector3 Position,float Radius);
+
+    // Null when the body can stand at `point`; otherwise the reason. `floor` is the support found.
+    public static string? Check(PhysicsDirectSpaceState3D space,ChaoBodySize body,Vector3 point,IChaoSetDownArea area,
+        Godot.Collections.Array<Rid> exclude,IEnumerable<Other> others,out Vector3 floor)
+    {
+        floor=point;
+        var ground=space.IntersectRay(PhysicsRayQueryParameters3D.Create(point+Vector3.Up*.6f,point+Vector3.Down*1.6f,1,exclude));
+        if(ground.Count==0)return "no support under the body";
+        floor=(Vector3)ground["position"];
+        if(((Vector3)ground["normal"]).Y<MinimumSupportNormal)return "surface too steep";
+        if(!area.Allowed(floor,out string why))return why;
+        using var probe=new SphereShape3D{Radius=body.Radius};
+        using var query=new PhysicsShapeQueryParameters3D{Shape=probe,CollisionMask=1,Transform=new(Basis.Identity,floor+Vector3.Up*(body.Radius+.04f)),Exclude=exclude};
+        if(space.IntersectShape(query,1).Count>0)return "inside a wall, rock or log";
+        foreach(var other in others)
+        {
+            var d=other.Position-floor;d.Y=0;
+            if(d.Length()<body.Radius+other.Radius && Mathf.Abs(other.Position.Y-floor.Y)<body.Height)return "another Chao is there";
+        }
+        return null;
+    }
+
+    // The wanted point, else the area's nearest valid point, else the fallback (the player's own
+    // spot, the existing safe refusal). Never a point inside an obstacle when a valid one exists.
+    public static ChaoSetDownResult Choose(PhysicsDirectSpaceState3D space,ChaoBodySize body,Vector3 wanted,IChaoSetDownArea area,
+        Godot.Collections.Array<Rid> exclude,IReadOnlyList<Other> others,Vector3 fallback)
+    {
+        string? first=Check(space,body,wanted,area,exclude,others,out var floor);
+        if(first==null)return new(floor,true,"");
+        var near=area.Nearest(wanted);
+        if(Check(space,body,near,area,exclude,others,out var nearFloor)==null)return new(nearFloor,false,first+"; nearest valid point of "+area.Name);
+        string? last=Check(space,body,fallback,area,exclude,others,out var fallbackFloor);
+        return new(last==null ? fallbackFloor : fallback,false,first+(last==null ? "; set down at the player's spot" : "; no valid point, player's spot ("+last+")"));
+    }
+}

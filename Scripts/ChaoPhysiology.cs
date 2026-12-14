@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Mori;
+
+// U.6 universal physiology. PetState keeps the only saved meters (Energy, Fullness, Fun, Joy,
+// SocialNeed, Bond, CourtshipReadiness); this runtime component is the only code that advances them
+// over time. Mori, garden residents, expedition companions, the stadium entrant and any future
+// context step the same instance through a ChaoSimulationContext that owns the update:
+// exactly one context, at most one update per context step.
+public enum ChaoPhysiologicalState { Awake, Resting, Sleeping, Held }
+
+// One active simulation context (garden, expedition area, stadium, a test location). A context only
+// supplies its step counter and its rest parameters; it never implements a formula of its own.
+public sealed class ChaoSimulationContext
+{
+    public string Name { get; }
+    public ChaoRestContext Rest { get; }
+    public long Step { get; private set; }
+    public ChaoSimulationContext(string name,ChaoRestContext rest){Name=name;Rest=rest;}
+    // Called once per simulation step of this context, before its Chao are updated.
+    public long BeginStep()=>++Step;
+    public override string ToString()=>Name;
+}
+
+public sealed class ChaoPhysiology
+{
+    // The published PetState.Tick coefficients (U.6 keeps them unchanged).
+    public const float FullnessDecay=.035f, JoyDecay=.018f, SleepRecovery=5f, AwakeEnergyDrain=.045f, FunDecay=.07f,
+        CalmRestRecovery=.15f, CourtshipPerSecond=1f/72;
+
+    private readonly PetState pet;
+    private ChaoSimulationContext? owner;
+    private Func<bool>? ownerActive;
+    private ChaoSimulationContext? lastContext;
+    private long lastStep=-1;
+    internal ChaoPhysiology(PetState pet)=>this.pet=pet;
+
+    public ChaoPhysiologicalState State { get; private set; }
+    // The explicit owner (an expedition, the stadium) or else the context that stepped it last.
+    public string ActiveContext=>owner?.Name ?? lastContext?.Name ?? "none";
+    public double Seconds { get; private set; }
+    public long Steps { get; private set; }
+    public int DuplicateRefusals { get; private set; }
+    public int ForeignRefusals { get; private set; }
+    public int ContextChanges { get; private set; }
+    public string EnergyDrainSource { get; private set; }="";
+    public string EnergyRecoverySource { get; private set; }="";
+    public float LastSeconds { get; private set; }
+    public (float Energy,float Fullness,float Fun,float Joy,float SocialNeed) LastNet { get; private set; }
+    public string LastEvent { get; private set; }="";
+    public double LastEventAt { get; private set; }=-1;
+    private readonly Queue<string> eventOrder=new();
+    private readonly HashSet<string> events=new(StringComparer.Ordinal);
+
+    internal ChaoPhysiology CopyFor(PetState next)
+    {
+        var copy=new ChaoPhysiology(next){owner=owner,ownerActive=ownerActive,lastContext=lastContext,lastStep=lastStep,State=State,Seconds=Seconds,Steps=Steps,
+            DuplicateRefusals=DuplicateRefusals,ForeignRefusals=ForeignRefusals,ContextChanges=ContextChanges,EnergyDrainSource=EnergyDrainSource,
+            EnergyRecoverySource=EnergyRecoverySource,LastSeconds=LastSeconds,LastNet=LastNet,LastEvent=LastEvent,LastEventAt=LastEventAt};
+        foreach(var id in eventOrder){copy.eventOrder.Enqueue(id);copy.events.Add(id);}
+        return copy;
+    }
+    // A replaced PetState never advances again: its runtime moved to the successor.
+    internal void Retire(){owner=null;ownerActive=()=>false;retired=true;}
+    private bool retired;
+
+    private void Lapse(){if(owner!=null && ownerActive!=null && !ownerActive()){owner=null;ownerActive=null;}}
+    // A context that takes this Chao in (an expedition, the stadium) owns its updates while active.
+    public void Enter(ChaoSimulationContext context,Func<bool>? active=null)
+    {
+        if(retired)return;
+        Lapse();if(!ReferenceEquals(owner ?? lastContext,context))ContextChanges++;
+        owner=context;ownerActive=active;
+    }
+    public void Leave(ChaoSimulationContext context){if(ReferenceEquals(owner,context)){owner=null;ownerActive=null;}}
+    public bool Owns(ChaoSimulationContext context){Lapse();return ReferenceEquals(owner,context);}
+
+    // The only time step. Returns false (and changes nothing) for a foreign context, a second call in
+    // the same context step, or a retired state.
+    public bool Step(ChaoSimulationContext context,float seconds)
+    {
+        if(!float.IsFinite(seconds) || seconds<0)throw new ArgumentException("Invalid Chao update interval");
+        if(retired){ForeignRefusals++;return false;}
+        Lapse();
+        // Only an explicit claim (Enter) is exclusive; the garden and direct drivers step an unclaimed Chao.
+        if(owner!=null && !ReferenceEquals(owner,context)){ForeignRefusals++;return false;}
+        if(owner==null && lastContext!=null && !ReferenceEquals(lastContext,context))ContextChanges++;
+        if(ReferenceEquals(lastContext,context) && lastStep==context.Step){DuplicateRefusals++;return false;}
+        lastContext=context;lastStep=context.Step;
+        Apply(seconds,Resolve());
+        return true;
+    }
+
+    // The physiological state comes from the shared carry and rest contracts, never from a role.
+    public ChaoPhysiologicalState Resolve()=>pet.Carry.Held ? ChaoPhysiologicalState.Held : pet.RestCycle.Physiological;
+
+    // Exact published formulas. Calm rest keeps the published net effect of the expedition rest:
+    // the ordinary awake drain first, then +0.15 Energy/s.
+    internal void Apply(float seconds,ChaoPhysiologicalState state)
+    {
+        if(!float.IsFinite(seconds) || seconds<0)throw new ArgumentException("Invalid Chao update interval");
+        float energy=pet.Energy,fullness=pet.Fullness,fun=pet.Fun,joy=pet.Joy,social=pet.SocialNeed;
+        bool sleeping=state==ChaoPhysiologicalState.Sleeping;
+        pet.History.Advance(seconds);
+        pet.Fullness=Math.Clamp(pet.Fullness-seconds*FullnessDecay,0,100);
+        pet.Joy=Math.Clamp(pet.Joy-seconds*JoyDecay,0,100);
+        float drain=AwakeEnergyDrain/(1+pet.StaminaAbility*.002f);
+        pet.Energy=Math.Clamp(pet.Energy+seconds*(sleeping ? SleepRecovery : -drain),0,100);
+        if(state==ChaoPhysiologicalState.Resting)pet.Energy=Math.Min(100,pet.Energy+seconds*CalmRestRecovery);
+        if(pet.CanAct)pet.CourtshipReadiness=Math.Min(100,pet.CourtshipReadiness+seconds*CourtshipPerSecond);
+        if(!sleeping)pet.Fun=Math.Max(0,pet.Fun-seconds*FunDecay);
+        pet.AdvanceCurrentState(seconds,sleeping);
+        pet.RestCycle.Advance(seconds);pet.Carry.Advance(seconds);
+        State=state;Seconds+=seconds;Steps++;LastSeconds=seconds;
+        EnergyDrainSource=sleeping ? "" : state==ChaoPhysiologicalState.Held ? "Awake drain while held" : "Awake drain";
+        EnergyRecoverySource=sleeping ? $"Sleep +{SleepRecovery}/s ({pet.RestCycle.Kind})" : state==ChaoPhysiologicalState.Resting ? $"Calm rest +{CalmRestRecovery}/s ({pet.RestCycle.Kind})" : "";
+        LastNet=(pet.Energy-energy,pet.Fullness-fullness,pet.Fun-fun,pet.Joy-joy,pet.SocialNeed-social);
+    }
+
+    // Completed one-shot events may pass an identity; a repeated callback with the same identity is
+    // ignored. Continuous effects pass none and are applied for their real simulated interval.
+    internal bool Accept(string source,string? eventId)
+    {
+        if(eventId==null)return true;
+        string id=source+":"+eventId;
+        if(!events.Add(id))return false;
+        eventOrder.Enqueue(id);while(eventOrder.Count>256)events.Remove(eventOrder.Dequeue());
+        return true;
+    }
+    internal void Record(string text){LastEvent=text;LastEventAt=pet.Mood.Now;}
+
+    // Why sleep is or is not available now: the shared readiness of the active (or last) context,
+    // plus the context's place probe where it has one (the garden's safe free dry place).
+    public object SleepAvailability()
+    {
+        var context=owner ?? lastContext;
+        var readiness=ChaoRestPolicy.SleepReadiness(pet.Energy,context?.Rest ?? ChaoRestContext.Garden,pet.DailyRhythm);
+        return new{context=context?.Name ?? "none",ready=readiness.Allowed,reason=readiness.Reason,
+            place=context?.Rest==ChaoRestContext.Garden ? pet.GardenSleepAvailability : context?.Rest==ChaoRestContext.Expedition ? "Requires a safe resting surface of the area" : "No sleep in this context",
+            criticalFatigue=ChaoRestPolicy.CriticalFatigue(pet)};
+    }
+    public object Snapshot()=>new
+    {
+        state=Resolve().ToString(),lastAppliedState=State.ToString(),context=ActiveContext,seconds=Math.Round(Seconds,2),steps=Steps,
+        duplicateRefusals=DuplicateRefusals,foreignRefusals=ForeignRefusals,contextChanges=ContextChanges,
+        meters=new{energy=pet.Energy,fullness=pet.Fullness,fun=pet.Fun,joy=pet.Joy,socialNeed=pet.SocialNeed,bond=pet.Bond,courtshipReadiness=pet.CourtshipReadiness},
+        energyDrain=EnergyDrainSource,energyRecovery=EnergyRecoverySource,
+        lastStep=new{seconds=LastSeconds,energy=LastNet.Energy,fullness=LastNet.Fullness,fun=LastNet.Fun,joy=LastNet.Joy,socialNeed=LastNet.SocialNeed},
+        rest=pet.RestCycle.Snapshot(),carry=pet.Carry.Snapshot(),
+        sleep=SleepAvailability(),
+        lastEvent=LastEvent,lastEventAt=LastEventAt
+    };
+}
+
+public enum ChaoRestKind { None, Sleep, IslandNap, CalmRest, SkyWatch, SharedRest, WaitForPlayer }
+public enum ChaoRestPhase { None, Seeking, Approaching, Preparing, Resting, Sleeping, Waking, Rising, Finished, Recovering }
+public enum ChaoWakeCause { Natural, Command, Interrupted, PickedUp, LostSupport, Replaced }
+
+// The shared sleep/rest contract. An executor (ChaoRest at the bed, IslandNap, an expedition rest,
+// a shared rest) owns the route, the surface and the animation; it reports its logical phase here,
+// and only this phase decides whether the Chao is physiologically asleep or resting.
+public sealed class ChaoRestCycle
+{
+    private readonly PetState pet;
+    private object? owner;
+    private bool disturbedReported;
+    internal ChaoRestCycle(PetState pet)=>this.pet=pet;
+    public ChaoRestKind Kind { get; private set; }
+    public ChaoRestPhase Phase { get; private set; }
+    public string OwnerName { get; private set; }="";
+    public string Place { get; private set; }="";
+    public double PhaseSeconds { get; private set; }
+    public double EpisodeSleepSeconds { get; private set; }
+    public double TotalSleepSeconds { get; private set; }
+    public double TotalRestSeconds { get; private set; }
+    public int Episodes { get; private set; }
+    public int NaturalWakes { get; private set; }
+    public int DisturbedWakes { get; private set; }
+    public ChaoWakeCause? LastWake { get; private set; }
+
+    internal ChaoRestCycle CopyFor(PetState next)=>new(next){owner=owner,disturbedReported=disturbedReported,Kind=Kind,Phase=Phase,OwnerName=OwnerName,Place=Place,
+        PhaseSeconds=PhaseSeconds,EpisodeSleepSeconds=EpisodeSleepSeconds,TotalSleepSeconds=TotalSleepSeconds,TotalRestSeconds=TotalRestSeconds,
+        Episodes=Episodes,NaturalWakes=NaturalWakes,DisturbedWakes=DisturbedWakes,LastWake=LastWake};
+
+    public ChaoPhysiologicalState Physiological=>Phase==ChaoRestPhase.Sleeping ? ChaoPhysiologicalState.Sleeping
+        : Phase==ChaoRestPhase.Resting && Kind==ChaoRestKind.CalmRest ? ChaoPhysiologicalState.Resting : ChaoPhysiologicalState.Awake;
+    public bool Owns(object who)=>owner!=null && ReferenceEquals(owner,who);
+    public bool IsSleeping(object? who=null)=>Phase==ChaoRestPhase.Sleeping && (who==null || Owns(who));
+    public bool Active=>Phase is not (ChaoRestPhase.None or ChaoRestPhase.Finished);
+
+    // An executor starts or moves to a phase. Entering Sleeping starts a new sleep episode.
+    public void Enter(object who,ChaoRestKind kind,ChaoRestPhase phase,string place="")
+    {
+        if(!Owns(who)){owner=who;OwnerName=who.GetType().Name;disturbedReported=false;}
+        if(Kind!=kind)Kind=kind;
+        if(place.Length>0)Place=place;
+        SetPhase(phase);
+    }
+    // Only the owning executor changes its phase.
+    public bool Progress(object who,ChaoRestPhase phase)
+    {
+        if(!Owns(who))return false;
+        SetPhase(phase);return true;
+    }
+    private void SetPhase(ChaoRestPhase phase)
+    {
+        if(Phase==phase)return;
+        if(phase==ChaoRestPhase.Sleeping){Episodes++;EpisodeSleepSeconds=0;disturbedReported=false;}
+        Phase=phase;PhaseSeconds=0;
+    }
+    // Ends sleep or rest. A disturbing cause raises WakeDisturbed once per episode, here and nowhere
+    // else; natural and commanded wakes are not unpleasant. Returns whether the Chao was asleep.
+    public bool Wake(object who,ChaoWakeCause cause,bool rising=true)
+    {
+        if(!Owns(who))return false;
+        return WakeCurrent(cause,rising);
+    }
+    // Any external interruption (pickup) of whatever executor currently owns the rest.
+    public bool Interrupt(ChaoWakeCause cause)
+    {
+        if(owner==null)return false;
+        bool asleep=WakeCurrent(cause,false);
+        ReleaseAll();
+        return asleep;
+    }
+    private void ReleaseAll(){owner=null;Kind=ChaoRestKind.None;Phase=ChaoRestPhase.None;PhaseSeconds=0;Place="";OwnerName="";}
+    private bool WakeCurrent(ChaoWakeCause cause,bool rising)
+    {
+        bool asleep=Phase==ChaoRestPhase.Sleeping;
+        if(!Active)return false;
+        if(Phase is ChaoRestPhase.Sleeping or ChaoRestPhase.Resting or ChaoRestPhase.Preparing)
+        {
+            LastWake=cause;
+            if(asleep && cause==ChaoWakeCause.Natural)NaturalWakes++;
+            if(asleep && cause is ChaoWakeCause.PickedUp or ChaoWakeCause.LostSupport)
+            {
+                DisturbedWakes++;
+                if(!disturbedReported){disturbedReported=true;pet.ObserveEvent(ChaoStateEvent.WakeDisturbed,cause==ChaoWakeCause.PickedUp ? "picked-up" : "rest-support-lost");}
+            }
+            SetPhase(rising ? ChaoRestPhase.Rising : ChaoRestPhase.Waking);
+        }
+        return asleep;
+    }
+    // The executor finished (after rising) or abandoned its rest.
+    public void Finish(object who){if(Owns(who))ReleaseAll();}
+    public void Release(object who){if(Owns(who))ReleaseAll();}
+
+    internal void Advance(float seconds)
+    {
+        if(!Active)return;
+        PhaseSeconds+=seconds;
+        if(Phase==ChaoRestPhase.Sleeping){EpisodeSleepSeconds+=seconds;TotalSleepSeconds+=seconds;}
+        else if(Phase==ChaoRestPhase.Resting)TotalRestSeconds+=seconds;
+    }
+    public object Snapshot()=>new{kind=Kind.ToString(),phase=Phase.ToString(),owner=OwnerName,place=Place,physiological=Physiological.ToString(),
+        phaseSeconds=Math.Round(PhaseSeconds,1),episodeSleepSeconds=Math.Round(EpisodeSleepSeconds,1),totalSleepSeconds=Math.Round(TotalSleepSeconds,1),
+        totalRestSeconds=Math.Round(TotalRestSeconds,1),episodes=Episodes,naturalWakes=NaturalWakes,disturbedWakes=DisturbedWakes,lastWake=LastWake?.ToString()};
+}
+
+public enum ChaoCarryPhase { None, Lifting, Held, Lowering }
+
+// The shared carry contract: one carried identity, one external Held state. Picking up is an
+// external physical state, not a voluntary action: the carrier's adapter supplies the cancellation
+// of the previous action, the contract orders it, wakes the rest once and owns the held time.
+public sealed class ChaoCarryState
+{
+    private readonly PetState pet;
+    private object? carrier;
+    private Func<bool>? attached;
+    internal ChaoCarryState(PetState pet)=>this.pet=pet;
+    public ChaoCarryPhase Phase { get; private set; }
+    public string CarrierName { get; private set; }="";
+    public double HeldSeconds { get; private set; }
+    public bool WokeOnPickup { get; private set; }
+    public int Pickups { get; private set; }
+    public string LastSetDown { get; private set; }="";
+    public string LastRefusal { get; private set; }="";
+    // The carrier's adapter keeps the physical attachment; a carry whose attachment ended (the
+    // carrier's node or the executor's hold is gone) is released instead of staying Held forever.
+    // Reading never changes the state (diagnostics read it too); Advance clears an ended carry.
+    public bool Held=>Phase!=ChaoCarryPhase.None && (attached==null || attached());
+    public bool HeldBy(object who)=>Held && ReferenceEquals(carrier,who);
+    internal ChaoCarryState CopyFor(PetState next)=>new(next){carrier=carrier,attached=attached,Phase=Phase,CarrierName=CarrierName,HeldSeconds=HeldSeconds,
+        WokeOnPickup=WokeOnPickup,Pickups=Pickups,LastSetDown=LastSetDown,LastRefusal=LastRefusal};
+
+    // Returns false when this carrier already holds the Chao (a moved area keeps the same carry:
+    // no second reaction, no reset of the held time).
+    public bool PickUp(object who,string name,Action? cancelPrevious=null,Func<bool>? attachment=null)
+    {
+        if(HeldBy(who)){if(attachment!=null)attached=attachment;return false;}
+        cancelPrevious?.Invoke();
+        WokeOnPickup=pet.RestCycle.Interrupt(ChaoWakeCause.PickedUp);
+        carrier=who;attached=attachment;CarrierName=name;Phase=ChaoCarryPhase.Lifting;HeldSeconds=0;Pickups++;
+        return true;
+    }
+    public void Lifted(object who){if(HeldBy(who))Phase=ChaoCarryPhase.Held;}
+    public void Lowering(object who){if(HeldBy(who))Phase=ChaoCarryPhase.Lowering;}
+    public void Refused(string reason)=>LastRefusal=reason;
+    // Back to autonomy.
+    // The carrier's own release: valid even if its adapter already dropped the attachment flag.
+    public void Release(object who,string setDown)
+    {
+        if(Phase==ChaoCarryPhase.None || !ReferenceEquals(carrier,who))return;
+        carrier=null;attached=null;Phase=ChaoCarryPhase.None;CarrierName="";LastSetDown=setDown;
+    }
+    internal void Advance(float seconds)
+    {
+        if(Phase!=ChaoCarryPhase.None && !Held){LastSetDown="attachment ended";carrier=null;attached=null;Phase=ChaoCarryPhase.None;CarrierName="";}
+        if(Held)HeldSeconds+=seconds;
+    }
+    public object Snapshot()=>new{phase=Phase.ToString(),carrier=CarrierName,heldSeconds=Math.Round(HeldSeconds,1),wokeOnPickup=WokeOnPickup,
+        pickups=Pickups,lastSetDown=LastSetDown,lastRefusal=LastRefusal};
+}
+
+public sealed record ChaoRestReadiness(bool Allowed,string Reason);
+
+// Context parameters of the shared rest policy. The values are the published per-context rules,
+// kept as explicit parameters instead of separate implementations.
+public sealed record ChaoRestContext(string Name,float SleepBelowEnergy,float? NightSleepAtOrBelowEnergy,float NightIntensity,bool UsesDailyRhythm,string NotTiredReason)
+{
+    public static readonly ChaoRestContext Garden=new("garden",58,75,.60f,true,"");
+    public static readonly ChaoRestContext Expedition=new("expedition",40,null,0,false,"Not tired enough to sleep");
+    public static readonly ChaoRestContext None=new("no rest",0,null,0,false,"Sleep is not available here");
+}
+
+public static class ChaoRestPolicy
+{
+    // Explicit conditions of specialised executors (documented as their own mechanics, not as a
+    // second fatigue scale): the island nap starts below 91 Energy after a stroll, is skipped at 99
+    // and declined at 100; a shared rest needs 30 Energy; rock routes and companion walks need 45/40.
+    public const float Rested=100, IslandNapAfterStroll=91, IslandNapSkip=99, SharedRestMinimum=30, CompanionWalkMinimum=40, CliffRouteMinimum=45;
+
+    // Physiological readiness to sleep. Fatigue itself comes from ChaoNeeds; the night rule only
+    // widens readiness where the context really has garden time.
+    public static ChaoRestReadiness SleepReadiness(float energy,ChaoRestContext context,GardenRhythmContext? rhythm=null)
+    {
+        if(context.NightSleepAtOrBelowEnergy is not {} night)
+            return energy<context.SleepBelowEnergy ? new(true,$"Tired: Energy < {context.SleepBelowEnergy:0}") : new(false,context.NotTiredReason);
+        if(energy<context.SleepBelowEnergy)return new(true,$"Ordinary fatigue: Energy < {context.SleepBelowEnergy:0}");
+        if(energy>night)return new(false,$"Not tired enough: Energy > {night:0}");
+        if(!context.UsesDailyRhythm || rhythm is not {Enabled:true})return new(false,$"Ordinary daytime threshold: Energy must be < {context.SleepBelowEnergy:0}");
+        return GardenDayCycle.Evaluate(rhythm.GardenSeconds).NightIntensity>=context.NightIntensity
+            ? new(true,$"Mild night fatigue: Energy <= {night:0} and actual night >= {context.NightIntensity:0.00}")
+            : new(false,$"Actual night < {context.NightIntensity:0.00}: Energy must be < {context.SleepBelowEnergy:0}");
+    }
+    // The sleep need factor scale used by expedition decisions (0 at the readiness threshold).
+    // Bed and ground sleep (Mori and residents): the minimum sleep has passed and Energy is full.
+    public static bool WakesNaturally(float minimumSleepLeft,float energy)=>minimumSleepLeft<=0 && energy>=Rested;
+    public static float SleepNeed(float energy,ChaoRestContext context)=>Math.Max(0,(context.SleepBelowEnergy-energy)/5f);
+    public static bool CriticalFatigue(PetState pet)=>pet.Needs.Evaluate().Priorities[(int)ChaoNeed.Fatigue].Level==NeedUrgency.Critical;
+    public static bool CriticalHunger(PetState pet)=>pet.Needs.Evaluate().Priorities[(int)ChaoNeed.Hunger].Level==NeedUrgency.Critical;
+    internal static string Format(float value)=>value.ToString("0.##",CultureInfo.InvariantCulture);
+}

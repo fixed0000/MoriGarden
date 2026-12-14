@@ -334,10 +334,10 @@ internal sealed class ChaoBallGame
         // catches and bounces add nothing.
         if(b!=null && lastHitter==hitter.Id)AlternationErrors++;lastHitter=hitter.Id;
         if(hitter.Actor==a!.Actor)HitsByInitiator++;else HitsByPartner++;
-        PhysicalHits++;passes++;hitter.Pet.Fun=Mathf.Min(100,hitter.Pet.Fun+3);
+        PhysicalHits++;passes++;hitter.Pet.EnjoyPlay(3,"ball hit");
         if(b!=null)
         {
-            Other(hitter).Pet.Fun=Mathf.Min(100,Other(hitter).Pet.Fun+1);
+            Other(hitter).Pet.EnjoyPlay(1,"ball partner hit");
             a.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes);
             b.Pet.ObserveEvent(ChaoStateEvent.PositiveSocial,"shared-ball",contactSession+":"+passes);
         }

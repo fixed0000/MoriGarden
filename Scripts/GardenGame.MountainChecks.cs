@@ -358,7 +358,7 @@ public partial class GardenGame
                 const float autonomySeconds=600;
                 for(int f=0;f<autonomySeconds/step;f++)
                 {
-                    pet.GardenSeconds+=step;pet.Tick(step,false);_PhysicsProcess(step);frames++;
+                    pet.GardenSeconds+=step;StepMoriPhysiology(step);_PhysicsProcess(step);frames++;
                     string act=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None";activities[act]=activities.GetValueOrDefault(act)+1;
                     foreach(var a in actors)
                     {

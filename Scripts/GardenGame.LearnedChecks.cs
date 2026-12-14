@@ -69,7 +69,7 @@ public partial class GardenGame
             var blocked=new ChaoInterests();blocked.BeginSelected(ChaoActivity.Play,friend,pet,Array.Empty<FruitTree>(),new[]{rattle,flute},MainActivity.CanUseTarget);
             if(blocked.Target!=flute)throw new Exception("Preference bypassed a real collision wall");blocked.Cancel(friend,friendArt);wall.Free();
             int credited=pet.LearnedPreferences.ToyPreferences["rattle"].ExperienceCount;pet.History.Advance(60);pet.Fun=5;rattle.Position=friend.Position+Vector3.Right*.6f;
-            rattle.BeginPlay(friend,pet);pet.Tick(1,false);rattle.Advance(1);rattle.CancelPlay(friend);rattle.Advance(30);
+            rattle.BeginPlay(friend,pet);StepMoriPhysiology(1);rattle.Advance(1);rattle.CancelPlay(friend);rattle.Advance(30);
             if(pet.LearnedPreferences.ToyPreferences["rattle"].ExperienceCount!=credited)throw new Exception("Cancelled play was credited");
             // Natural group finish credits each performer once; forced group
             // cleanup must not manufacture success for the other instrument.
@@ -86,13 +86,13 @@ public partial class GardenGame
             var beach=new ToyCar{IsBeachBall=true};world.AddChild(beach);pet.Fun=5;beach.Position=friend.Position;
             int soloHabitBefore=pet.ActivityHabits.Entries.TryGetValue("Play",out var playHabit) ? playHabit.ExperienceCount : 0;
             beach.BeginPlay(friend,pet);var solo=new ChaoBallGame(null,BallVariant.Ground);var candidate=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
-            for(int n=0;n<180;n++){pet.Tick(.05f,false);solo.Advance(.05f,pet,new[]{candidate},Array.Empty<ChaoIntroductions.Candidate>(),new[]{beach});}
+            for(int n=0;n<180;n++){StepMoriPhysiology(.05f);solo.Advance(.05f,pet,new[]{candidate},Array.Empty<ChaoIntroductions.Candidate>(),new[]{beach});}
             if(pet.LearnedPreferences.ToyPreferences["beach-ball"].ExperienceCount!=1)throw new Exception("Natural solo ball completion did not teach the ball type");
             if(!pet.ActivityHabits.Entries.TryGetValue("Play",out var soloHabit) || soloHabit.ExperienceCount!=soloHabitBefore+1 || pet.ActivityHabits.Entries.ContainsKey("Socialize"))
                 throw new Exception("Natural solo ball must teach Play, not Socialize");
             FruitTree Food(string kind){var f=new FruitTree{IsFeeder=true,SingleUse=true,FruitKind=kind};world.AddChild(f);f.Place(friend.Position+Vector3.Right*.4f);return f;}
             void Eat(FruitTree food,FruitMeal meal)
-            {for(int i=0;i<1200 && meal.Remaining>0;i++){pet.Tick(.05f,false);meal.Advance(.05f,food,pet,friendArt,friend.Position+Vector3.Up*.25f);}}
+            {for(int i=0;i<1200 && meal.Remaining>0;i++){StepMoriPhysiology(.05f);meal.Advance(.05f,food,pet,friendArt,friend.Position+Vector3.Up*.25f);}}
             var food=Food(FruitKinds.Garden);pet.Fullness=20;var meal=new FruitMeal();meal.Begin(food,pet,food.FruitPosition);Eat(food,meal);
             if(food.Bites!=4 || pet.LearnedPreferences.FruitPreferences[FruitKinds.Garden].ExperienceCount!=1)throw new Exception("A natural meal did not credit exactly once");
             for(int n=0;n<100;n++)meal.Advance(.01f,food,pet,friendArt,friend.Position+Vector3.Up*.25f);

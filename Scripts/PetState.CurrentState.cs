@@ -43,6 +43,7 @@ public sealed partial class PetState
         vocalSignals=source.vocalSignals;
         Deliberation=source.Deliberation; ThoughtOwner=source.ThoughtOwner; ExpeditionDecision=source.ExpeditionDecision;
         foreach(var entry in source.gardenDecisions)gardenDecisions[entry.Key]=entry.Value;
+        KeepPhysiologyFrom(source);
         needs=source.needs?.CopyFor(this);mood=source.mood?.CopyFor(this);GardenActivity=source.GardenActivity;DailyRhythm=source.DailyRhythm;GardenSleepAvailability=source.GardenSleepAvailability;contactSequence=source.contactSequence;
         foreach(var id in source.contactOrder){contactOrder.Enqueue(id);contacts.Add(id);}
     }

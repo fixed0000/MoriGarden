@@ -75,7 +75,13 @@ public partial class GardenGame : Node3D
     private ColorRect fade = null!;
     private Control details = null!;
     private float transition = -1, portalCooldown = 2, verticalSpeed;
-    private bool zoneSwapped, carrying;
+    private bool zoneSwapped;
+    // U.6: carrying Mori is a view of the shared carry contract (carrier: the player).
+    private bool carrying
+    {
+        get=>pet.Carry.HeldBy(ImportedChao.PlayerCarry);
+        set{if(value)pet.Carry.PickUp(ImportedChao.PlayerCarry,"Player");else pet.Carry.Release(ImportedChao.PlayerCarry,"set down");}
+    }
     private GardenZone petZone = GardenZone.Garden;
     private Vector3 petZonePosition = new(1.8f,0,3);
     private Label stats = null!, formLabel = null!, hint = null!, toast = null!, raceLabel = null!;
@@ -149,7 +155,16 @@ public partial class GardenGame : Node3D
     private readonly Vector3 kitchen = new(-5,0,4), bed = new(5,0,4);
     private float pushResistance;
     private float time, saveTimer, petCooldown, dashTime, dashCooldown, messageTime, wanderTime;
-    private bool sleeping, following, paused, testMode;
+    private bool following, paused, testMode;
+    // U.6: Mori's sleep is a view of the shared rest cycle (owner: Mori's ChaoRest executor).
+    private bool sleeping
+    {
+        get=>pet.RestCycle.IsSleeping(moriRest);
+        set{if(value)pet.RestCycle.Enter(moriRest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,moriRest.GroundRest ? "ground" : "bed");else if(pet.RestCycle.IsSleeping(moriRest))pet.RestCycle.Release(moriRest);}
+    }
+    // The garden simulation context (Mori Garden and Coastal Cove): one step per update loop.
+    internal readonly ChaoSimulationContext GardenPhysiology=new("garden",ChaoRestContext.Garden);
+    internal void StepMoriPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);}
     private float napRemaining;
     private int frame;
     private Vector3 wanderTarget;
@@ -337,7 +352,7 @@ public partial class GardenGame : Node3D
         petCooldown = Math.Max(0, petCooldown - dt);
         dashCooldown = Math.Max(0, dashCooldown - dt);
         dashTime = Math.Max(0, dashTime - dt);
-        if (friend.Visible && pet.CanAct) pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
+        if (friend.Visible && pet.CanAct) StepMoriPhysiology(dt);
         if (Held(Key.J)) cameraRig.Yaw += dt * 1.8f;
         if (Held(Key.L)) cameraRig.Yaw -= dt * 1.8f;
         if (Held(Key.I)) cameraRig.Pitch = Math.Min(.7f, cameraRig.Pitch + dt);

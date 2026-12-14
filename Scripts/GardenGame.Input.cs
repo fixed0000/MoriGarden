@@ -108,6 +108,7 @@ public partial class GardenGame
             CanInGarden?.Cancel(friend);
             if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
             leapAfterRising=sleeping && !moriRest.GroundRest;
+            pet.RestCycle.Interrupt(ChaoWakeCause.Command);
             moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
             moriPillar.Cancel();
             chaoMotion.StopCliffRoute();

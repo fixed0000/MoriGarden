@@ -21,6 +21,7 @@ internal sealed class StadiumSession
     internal int BoutWins {get;private set;}
     internal int Bout {get;private set;}
     internal bool InCompetition=>Race!=null || Fight!=null;
+    internal readonly ChaoSimulationContext Physiology=new("stadium",ChaoRestContext.None);
     internal bool Blocking=>InCompetition || Ui.MenuVisible;
     internal bool BetweenBouts {get;private set;}
     internal bool ResultsReady {get;private set;}
@@ -44,7 +45,9 @@ internal sealed class StadiumSession
     {
         var entrant=ExpeditionRoster.Available(owner()).FirstOrDefault(p=>p.Id==petId);var competition=SportsCatalog.Find(eventId);
         if(entrant==null || competition==null || !SportsCatalog.Open(competition,entrant.State) || entrant.State.Energy<15){message("Choose an eligible Chao and an unlocked competition.");return;}
-        ClearView();Entrant=entrant;Event=competition;owner().Stadium.LastPet=petId;ticket=owner().Stadium.Begin(petId,eventId);seed=Random.Shared.Next();
+        ClearView();Entrant=entrant;Event=competition;
+        // The competition owns the entrant's physiological updates while it lasts (no garden update).
+        var competitor=entrant.State;entrant.State.Physiology.Enter(Physiology,()=>InCompetition && ReferenceEquals(Entrant?.State,competitor));owner().Stadium.LastPet=petId;ticket=owner().Stadium.Begin(petId,eventId);seed=Random.Shared.Next();
         Bout=BoutWins=0;ResultsReady=BetweenBouts=false;Prize=null;elapsed=0;WatchIndex=0;showResident(false);
         entrant.State.History.Visit("stadium","Chao Stadium");
         if(competition.Mode==SportMode.Race)
@@ -67,7 +70,7 @@ internal sealed class StadiumSession
     internal void Step(float dt,Camera3D camera)
     {
         if(!InCompetition)return;activeCamera=camera;elapsed+=dt;voiceWait=Math.Max(0,voiceWait-dt);
-        if(!ResultsReady && !BetweenBouts)Entrant!.State.Tick(dt,false);
+        if(!ResultsReady && !BetweenBouts){Physiology.BeginStep();Entrant!.State.Physiology.Step(Physiology,dt);}
         if(Race is {} race)
         {
             if(!ResultsReady)race.Step(dt);View!.Race(race,race.Entrants[WatchIndex].Id,camera,dt);

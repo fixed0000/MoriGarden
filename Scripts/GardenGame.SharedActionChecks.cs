@@ -48,7 +48,7 @@ public partial class GardenGame
             bool NoSharedLeases()=>!Reservations.Entries.Any(r=>r.Owner.SharedSessionId!=null);
             void Step(float dt)
             {
-                pet.GardenSeconds+=dt;pet.Tick(dt,false);
+                pet.GardenSeconds+=dt;StepMoriPhysiology(dt);
                 foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);
                 musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
                 ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);

@@ -59,7 +59,7 @@ internal sealed class GardenCourtship
         pet.BloomRemaining=Mathf.Max(0,pet.BloomRemaining-dt);
         if (pet.BloomRemaining<=0)
         {
-            pet.CourtshipReadiness=0;
+            pet.ResetCourtshipReadiness("bloom ended");
             Suspend(actor);
             return false;
         }
@@ -116,7 +116,7 @@ internal sealed class GardenCourtship
         if (!meeting.Laid && time>=2.68f)
         {
             meeting.Laid=true;
-            meeting.First.Pet.CourtshipReadiness=meeting.Second.Pet.CourtshipReadiness=0;
+            meeting.First.Pet.ResetCourtshipReadiness("egg laid");meeting.Second.Pet.ResetCourtshipReadiness("egg laid");
             pairBond?.Invoke(firstActor,secondActor);
             if(inheritedEgg!=null)inheritedEgg(meeting.Origin,firstActor,secondActor,meeting.First.Color,meeting.Second.Color);
             else layEgg(meeting.Origin,GD.Randf()<.5f ? meeting.First.Color : meeting.Second.Color);

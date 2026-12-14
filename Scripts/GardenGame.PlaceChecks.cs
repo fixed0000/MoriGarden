@@ -34,7 +34,7 @@ public partial class GardenGame
             const string routeId="garden/leisure/route-1",skyId="garden/leisure/sky-0";
             for(int frame=0;frame<18000;frame++)
             {
-                const float dt=1f/60;pet.Tick(dt,false);UpdateEggs(dt);MoveFriend(dt);
+                const float dt=1f/60;StepMoriPhysiology(dt);UpdateEggs(dt);MoveFriend(dt);
                 if(frame%120==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(pet.History.Events.Any(e=>e.Source==routeId) && sky.Chao!.History.Events.Any(e=>e.Source==skyId))break;
                 if(!moriLeisure.Active && moriLeisure.LastFailureReason.Length>0)throw new Exception("Existing route failed: "+moriLeisure.LastFailureReason);

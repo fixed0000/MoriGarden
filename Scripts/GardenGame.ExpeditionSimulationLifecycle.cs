@@ -11,6 +11,7 @@ public partial class GardenGame
     private int simRepeatedThinking,simThinkingStarts,simDoubleLeases;
     partial void ExpeditionSimulationTick(ExpeditionTeam team)
     {
+        SampleExpeditionPhysiology(team,1f/60);
         foreach(var m in team.Members)
         {
             var thought=m.Pet.State.Deliberation;
@@ -37,6 +38,7 @@ public partial class GardenGame
                 results=m.Lifecycle.Results.ToDictionary(r=>r.Key.ToString(),r=>r.Value)}),
             shared=team.Shared.Metrics(),
             studies=new{team.Discoveries.StudiesGranted,team.Discoveries.StaleCompletions,team.Discoveries.SharedStudies},
+            physiology=physiologyProbe?.Result(),
             repeatedThinking=simRepeatedThinking,thinkingStarts=simThinkingStarts,doubleLeaseTicks=simDoubleLeases,orphanLeases=orphans
         };
     }

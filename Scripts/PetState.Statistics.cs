@@ -52,6 +52,6 @@ public sealed partial class PetState
         if(!CanAct)return;var effect=AnimalTraining.Find(species);random??=Random.Shared;
         TrainProgress("Swim",effect.Swim,random);TrainProgress("Fly",effect.Fly,random);TrainProgress("Run",effect.Run,random);TrainProgress("Power",effect.Power,random);
         TrainProgress("Luck",20,random);TrainProgress("Intelligence",20,random);
-        ChangeRelationship(.45f);RecentAnimalSkill=effect.Skill;Joy=Math.Min(100,Joy+4);
+        ChangeRelationship(.45f);RecentAnimalSkill=effect.Skill;Delight(4,"animal training");
     }
 }

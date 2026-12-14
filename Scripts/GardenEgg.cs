@@ -78,7 +78,24 @@ public partial class GardenEgg : CharacterBody3D
     internal void ContinuePetting(bool held) => touch.Held=held;
     private AudioStreamPlayer3D swimSound = null!;
     private float swimBeat;
-    public bool Asleep { get; private set; }
+    // U.6: the resident's sleep is a view of the shared rest cycle (owner: its ChaoRest executor).
+    public bool Asleep
+    {
+        get=>Data.Chao?.RestCycle.IsSleeping(rest)==true;
+        private set{if(Data.Chao is not {} s)return;if(value)s.RestCycle.Enter(rest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,rest.GroundRest ? "ground" : "bed");else if(s.RestCycle.IsSleeping(rest))s.RestCycle.Release(rest);}
+    }
+    internal bool SleepingView => Asleep || islandNap.IsNapping;
+    // The garden loop sets its context for the duration of one garden step; a direct call outside
+    // that loop (a check driving one resident) is a standalone step of its own.
+    internal ChaoSimulationContext? GardenPhysiology { get; set; }
+    private readonly ChaoSimulationContext standalonePhysiology=new("resident (direct)",ChaoRestContext.Garden);
+    private void StepPhysiology(float dt)
+    {
+        if(Data.Chao is not {} state)return;
+        var context=GardenPhysiology;
+        if(context==null){context=standalonePhysiology;context.BeginStep();}
+        state.Physiology.Step(context,dt);
+    }
     public bool CanReceive => !rising.Active && !touch.Active && !motion.IsSwimmingAt(Position) && Courtship?.IsBlooming(this)!=true && !Asleep && !islandNap.IsNapping && !InFlight && !distress.Busy && !reserved;
     internal bool CanSocialize => SocialReady(false);
     internal bool CanJoinPlay => SocialReady(true);
@@ -119,17 +136,23 @@ public partial class GardenEgg : CharacterBody3D
         {
             if (!held)
             {
-                activityAdapter?.CancelAction("Picked up by player");
-                GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
-                Courtship?.Suspend(this);
-                interests.Cancel(this,visual);
-                pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
-                rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
-                wander.ClearRoute("picked up");
-                distress.PickUp(visual,Asleep || islandNap.IsNapping,Data.Chao);
+                // Shared carry contract: this adapter cancels what the resident was doing; the
+                // contract wakes the rest once (WakeDisturbed) and owns the Held state.
+                Data.Chao!.Carry.PickUp(ImportedChao.PlayerCarry,"Player",()=>
+                {
+                    activityAdapter?.CancelAction("Picked up by player");
+                    GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
+                    Courtship?.Suspend(this);
+                    interests.Cancel(this,visual);
+                    pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
+                    rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
+                    wander.ClearRoute("picked up");
+                },()=>IsInstanceValid(this) && held);
+                distress.PickUp(visual,Data.Chao.Carry.WokeOnPickup);
             }
+            else Data.Chao!.Carry.Lifted(ImportedChao.PlayerCarry);
             held=true;
-            Data.Chao!.AdvanceCurrentState(dt,false);
+            StepPhysiology(dt);
             distress.Tick(dt);
             (visual.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(distress.Upset);
             rest.Cancel(); leisure.Cancel(visual);
@@ -149,6 +172,7 @@ public partial class GardenEgg : CharacterBody3D
     public void Release(Vector3 impulse,bool thrown)
     {
         held=false;
+        Data.Chao?.Carry.Release(ImportedChao.PlayerCarry,thrown ? "thrown" : "set down");
         velocity=impulse;
         InFlight=true;
         motion.Reset();
@@ -156,9 +180,7 @@ public partial class GardenEgg : CharacterBody3D
         if (thrown && Data.Hatched && Data.Chao!=null)
         {
             distress.BeginThrow();
-            Data.Chao.ChangeRelationship(-1.25f);
-            Data.Chao.Joy=Mathf.Max(0,Data.Chao.Joy-4);
-            Data.Chao.Bond=Mathf.Max(0,Data.Chao.Bond-1);
+            Data.Chao.Upset(ChaoUpset.Thrown);
         }
         Cracked=!Data.Hatched && !thrown && ShakeTime>5;
         visual.Rotation=Vector3.Zero;
@@ -176,6 +198,7 @@ public partial class GardenEgg : CharacterBody3D
         motion.StopCliffRoute();
         if (Asleep || leisure.WatchingSky || islandNap.IsNapping) rising.Begin(visual);
         if (Asleep) leapAfterRising=!rest.GroundRest;
+        Data.Chao?.RestCycle.Interrupt(ChaoWakeCause.Command);
         rest.Cancel(); if (!rising.Active) leisure.Cancel(visual); islandNap.Cancel(visual); ImportedChao.CloseEyes(visual,false); Asleep=false;
         callTarget=at; callRemaining=11;
     }
@@ -224,7 +247,7 @@ public partial class GardenEgg : CharacterBody3D
             orb.SetUpset(upset>0);
             orb.SetDistressed(distress.Upset);
         }
-        if(Data.Hatched && InFlight)Chao?.AdvanceCurrentState(dt,false);
+        if(Data.Hatched && InFlight)StepPhysiology(dt);
         if (Data.Hatched && !InFlight)
         {
             bool usingGroundRoute=false;
@@ -251,7 +274,7 @@ public partial class GardenEgg : CharacterBody3D
             if (hit.GetCollider() is not GodotObject body || !body.HasMeta("stone")) return;
             if (!Data.Hatched) Cracked=true;
             else if (Data.Chao!=null && upset<10)
-            { upset=12; Data.Chao.Joy=Mathf.Max(0,Data.Chao.Joy-8); Data.Chao.ObserveEvent(ChaoStateEvent.UnpleasantContact,"rock-bump"); changed=true; }
+            { upset=12; Data.Chao.Upset(ChaoUpset.RockBump); changed=true; }
         });
         if(hatchImpact)
         {
@@ -301,8 +324,8 @@ public partial class GardenEgg : CharacterBody3D
         ImportedChao.ApplyDevelopment(visual,state);
         if (nameLabel!=null) nameLabel.Text=state.Name;
         voice.Step(visual,state,Asleep || islandNap.IsNapping,dt,reserved || Courtship?.IsPaired(this)==true);
-        if (reserved || Courtship?.IsPaired(this)==true) { state.AdvanceCurrentState(dt,false); return false; }
-        state.Tick(dt,Asleep || islandNap.IsNapping);
+        if (reserved || Courtship?.IsPaired(this)==true) { StepPhysiology(dt); return false; }
+        StepPhysiology(dt);
         if (!state.CanAct || distress.HoldPose(visual,state,dt)) return false;
         pillar.Tick(this,motion,dt);
         bool inWater=motion.IsSwimmingAt(Position);
@@ -335,7 +358,6 @@ public partial class GardenEgg : CharacterBody3D
         {
             if (!rest.KeepSupport(this, motion, state, visual, dt, sleeping:true))
             {
-                Asleep=false;
                 leapAfterRising=false;
                 napRemaining=0;
                 sleepDelay=18;
@@ -344,9 +366,9 @@ public partial class GardenEgg : CharacterBody3D
             using(var pose=ImportedChao.AuthorizeSleep(visual,rest,()=>Asleep))
                 if(pose.Granted)ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-napRemaining,state.Manners);
             napRemaining-=dt;
-            if (napRemaining<=0 && state.Energy>=100)
+            if (ChaoRestPolicy.WakesNaturally(napRemaining,state.Energy))
             {
-                Asleep=false; rising.Begin(visual); leapAfterRising=!rest.GroundRest; rest.Wake(); sleepDelay=18;
+                bool ground=rest.GroundRest; rest.Wake(state); rising.Begin(visual); leapAfterRising=!ground; sleepDelay=18;
             }
             return false;
         }
@@ -362,7 +384,7 @@ public partial class GardenEgg : CharacterBody3D
         // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
         bool perchTime=coordinatedLeisure || ActivityAdapter.Allows(ChaoActivity.Wander);
         bool startCliff=perchTime && pillar.RouteRequested && !motion.OnCliffRoute && callRemaining<=0 && !inWater && !motion.Airborne &&
-            !motion.LeavingPond && !islandNap.IsVisiting && !rest.Requested && !leisure.Active && !pillar.Active && state.Energy>=45;
+            !motion.LeavingPond && !islandNap.IsVisiting && !rest.Requested && !leisure.Active && !pillar.Active && state.Energy>=ChaoRestPolicy.CliffRouteMinimum;
         Vector3? cliff=callRemaining>0 ? null : motion.CliffTarget(Position,dt,startCliff);
         if (startCliff && cliff!=null)
         {
@@ -478,8 +500,7 @@ public partial class GardenEgg : CharacterBody3D
         SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
         if (!hardLanding) return false;
         upset=9;
-        state.Joy=Mathf.Max(0,state.Joy-5);
-        state.ObserveEvent(ChaoStateEvent.UnpleasantContact,"hard-landing");
+        state.Upset(ChaoUpset.HardLanding);
         return true;
     }
 

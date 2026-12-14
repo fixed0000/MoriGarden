@@ -51,7 +51,7 @@ public partial class GardenGame
             {var t=flute ? new ToyCar{IsFlute=true} : new ToyCar{IsDrums=true};world.AddChild(t);t.Position=actor.Position;if(!t.BeginPlay(actor,state))throw new Exception("Instrument could not begin");return t;}
             void AdvanceShared(float dt,bool social=true)
             {
-                pet.Tick(dt,false);
+                StepMoriPhysiology(dt);
                 foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);
                 musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);
                 if(social)ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);
@@ -112,7 +112,7 @@ public partial class GardenGame
             bool naturalNeedChecked=false;
             for(int n=0;n<4000 && !pet.History.Events.Any(e=>e.Source=="music-ensemble");n++)
             {
-                pet.Tick(.02f,false);
+                StepMoriPhysiology(.02f);
                 float before=pet.SocialNeed;foreach(var t in new[]{leadB,leadC,drums})t.Advance(.02f);
                 if(pet.History.Events.Any(e=>e.Source=="music-ensemble")){naturalNeedChecked=pet.SocialNeed==before;break;}
                 UpdateEggs(.02f);MoveFriend(.02f);if(n%180==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -167,7 +167,7 @@ public partial class GardenGame
                 string ballRelationships=JsonSerializer.Serialize(pet.SocialLinks);float[] finalNeedDelta=new float[2];
                 for(int n=0;n<4000;n++)
                 {
-                    pet.Tick(.02f,false);
+                    StepMoriPhysiology(.02f);
                     float needA=inviter.Pet.SocialNeed,needB=invited.Pet.SocialNeed;int completedBefore=groundGame.SharedCompleted;
                     beach.Advance(.02f);
                     groundGame.Advance(.02f,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);

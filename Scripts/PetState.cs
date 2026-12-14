@@ -148,17 +148,10 @@ public sealed partial class PetState
 
     public int Growth => Math.Min(100, Care * 10 + Agility * 10);
 
+    // Direct application of the shared physiology without a simulation context (unit checks and the
+    // tiny prototype). Every game context steps ChaoPhysiology.Step(context, seconds) instead.
     public void Tick(float seconds, bool sleeping)
-    {
-        if(!float.IsFinite(seconds) || seconds<0)throw new ArgumentException("Invalid Chao update interval");
-        History.Advance(seconds);
-        Fullness = Math.Clamp(Fullness - seconds * .035f, 0, 100);
-        Joy = Math.Clamp(Joy - seconds * .018f, 0, 100);
-        Energy = Math.Clamp(Energy + seconds * (sleeping ? 5 : -.045f/(1+StaminaAbility*.002f)), 0, 100);
-        if (CanAct) CourtshipReadiness=Math.Min(100,CourtshipReadiness+seconds/72);
-        if (!sleeping) Fun=Math.Max(0,Fun-seconds*.07f);
-        AdvanceCurrentState(seconds,sleeping);
-    }
+        => Physiology.Apply(seconds,sleeping ? ChaoPhysiologicalState.Sleeping : ChaoPhysiologicalState.Awake);
 
     public bool Feed()
     {
@@ -207,7 +200,7 @@ public sealed partial class PetState
         BestScore = Math.Max(BestScore, score);
         Agility += score >= 6 ? 3 : score >= 3 ? 2 : score > 0 ? 1 : 0;
         Joy = Math.Min(100, Joy + score * 2);
-        Energy = Math.Max(0, Energy - 10);
+        SpendEnergy(10,"race result");
     }
 
     public bool Evolve()

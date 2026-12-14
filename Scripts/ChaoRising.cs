@@ -39,7 +39,7 @@ internal sealed class ChaoTouch
         ImportedChao.ClearActionPause(art);
         if (eating)
         {
-            pet.Joy=Mathf.Max(0,pet.Joy-4); pet.ChangeRelationship(-.25f); pet.Bond=System.Math.Max(0,pet.Bond-1);
+            pet.Upset(ChaoUpset.MealInterrupted);
             art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
             art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetHappy(false);
             art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.ReactUpset(8);

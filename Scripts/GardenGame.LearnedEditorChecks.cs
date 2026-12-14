@@ -57,7 +57,7 @@ public partial class GardenGame
             var stream=flute.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream;Check(Edit("main","toys","flute",.12m)!=null,"edit during actual musical play");flute.PlayPose(friend,friendArt);model.StepVocal(pet,false,0);
             Check(flute.Performing && model.GetInstanceId()==artId && voiceId==model.GetNode<AudioStreamPlayer3D>("ChaoVoice").GetInstanceId() && ReferenceEquals(stream,flute.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream),"play, audio channels and model survive runtime rebind");
             pet.History.Seconds+=150;
-            for(float t=0;t<flute.PlayDuration+.6f;t+=.05f){pet.Tick(.05f,false);flute.Advance(.05f);if(flute.PlayedBy(friend))flute.PlayPose(friend,friendArt);}
+            for(float t=0;t<flute.PlayDuration+.6f;t+=.05f){StepMoriPhysiology(.05f);flute.Advance(.05f);if(flute.PlayedBy(friend))flute.PlayPose(friend,friendArt);}
             Check(pet.LearnedPreferences.ToyPreferences["flute"].ExperienceCount==itemCount+1 && pet.ActivityHabits.Entries["Play"].ExperienceCount==habitCount+1,"real completion after rebind credits item and habit exactly once");
             float learnedBias=pet.LearnedPreferences.ToyPreferences["flute"].Bias;flute.Advance(20);Check(pet.LearnedPreferences.ToyPreferences["flute"].Bias==learnedBias,"completed toy cannot replay learning");
             pet.Fun=5;flute.BeginPlay(friend,pet);flute.CancelPlay(friend);flute.Advance(70);Check(pet.LearnedPreferences.ToyPreferences["flute"].ExperienceCount==itemCount+1,"cancelled play still gives no experience");
@@ -70,7 +70,7 @@ public partial class GardenGame
             for(int i=0;i<500 && meal.Remaining>0;i++)meal.Advance(.05f,bad,pet,friendArt,friend.Position+Vector3.Up*.25f);
             Check(meal.RejectedForTaste && bad.Bites==0,"maximum manual Bias does not bypass fixed fruit taste");
             int meals=pet.LearnedPreferences.FruitPreferences[FruitKinds.Garden].ExperienceCount;pet.Fullness=20;pet.History.Seconds+=60;meal=new();meal.Begin(garden,pet,garden.FruitPosition);
-            for(int i=0;i<1200 && meal.Remaining>0;i++){pet.Tick(.05f,false);meal.Advance(.05f,garden,pet,friendArt,friend.Position+Vector3.Up*.25f);}
+            for(int i=0;i<1200 && meal.Remaining>0;i++){StepMoriPhysiology(.05f);meal.Advance(.05f,garden,pet,friendArt,friend.Position+Vector3.Up*.25f);}
             Check(garden.Bites==4 && pet.LearnedPreferences.FruitPreferences[FruitKinds.Garden].ExperienceCount==meals+1,"real consumed fruit teaches after manual adjustment");
             var peers=residents.Take(2).ToArray();Check(peers.Length==2,"at least three genuine saved Chao are present");
             foreach(var p in peers)Check(Edit(p.Data.Id,"habits","Leisure",.06m)!=null,"resident adjustment "+p.Chao!.Name);

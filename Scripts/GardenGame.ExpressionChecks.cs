@@ -197,7 +197,7 @@ public partial class GardenGame
             bool slept=false,rising=false,woke=false;int noBlink=0;
             for(int f=0;f<11000;f++)
             {
-                const float dt=1f/60;pet.Tick(dt,sleeping);MoveFriend(dt);models[0]._PhysicsProcess(dt);
+                const float dt=1f/60;StepMoriPhysiology(dt);MoveFriend(dt);models[0]._PhysicsProcess(dt);
                 if(sleeping){if(!slept){slept=true;await Shot("Protected-Sleep");}if(models[0].BlinkAmount==0 && models[0].Expression==ChaoExpression.Sleepy)noBlink++;}
                 rising|=moriRising.Active;
                 if(f%120==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -214,7 +214,7 @@ public partial class GardenGame
             states[0]=pet;
             var innate=states.Select(s=>s.Personality!.Copy()).ToArray();for(int f=0;f<180*30;f++)
             {
-                const float dt=1f/30;pet.Tick(dt,sleeping);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);AdvanceChaoMemories(dt);foreach(var model in models)model._PhysicsProcess(dt);
+                const float dt=1f/30;StepMoriPhysiology(dt);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);AdvanceChaoMemories(dt);foreach(var model in models)model._PhysicsProcess(dt);
                 if(f%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(models.Any(m=>!float.IsFinite(m.ExpressionDiagnostics.FinalVisualIntensity) || m.BlinkAmount is <0 or >1))throw new Exception("Nonfinite/unbounded face during three-Chao stability");
             }
@@ -256,7 +256,7 @@ public partial class GardenGame
         var switches=new int[states.Length];var last=new string[states.Length];var expressionTime=states.Select(_=>new Dictionary<string,float>()).ToArray();
         for(int f=0;f<frames;f++)
         {
-            pet.Tick(dt,sleeping);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);AdvanceChaoMemories(dt);
+            StepMoriPhysiology(dt);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);AdvanceChaoMemories(dt);
             foreach(var model in models)model._PhysicsProcess(dt);
             for(int i=0;i<models.Length;i++)
             {

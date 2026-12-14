@@ -71,11 +71,12 @@ public partial class GardenGame
         {
             ReleaseObject(heldEgg.Position,throwItem,impulse=>
             {
-                if (!throwItem) heldEgg.Position=setDownTo;
+                // Shared set-down contract, asked again right before the release.
+                if (!throwItem) { if (heldEgg.Data.Hatched) setDownTo=SafeChaoSetDown(heldEgg,heldEgg.Chao,setDownTo); heldEgg.Position=setDownTo; }
                 heldEgg.Release(impulse,throwItem);
                 heldEgg=null;
             });
-            if (!throwItem && heldEgg.Data.Hatched) setDownTo=ClearSetDown(setDownTo);
+            if (!throwItem && heldEgg.Data.Hatched) setDownTo=SafeChaoSetDown(heldEgg,heldEgg.Chao,setDownTo);
             return;
         }
         if (heldShell!=null)
@@ -201,13 +202,17 @@ public partial class GardenGame
         }
         if (pickup==friend && pet.CanAct)
         {
-            MainActivity.CancelAction("Picked up by player");
-            CanInGarden?.Cancel(friend);
-            courtship.Suspend(friend);
-            moriPillar.Cancel(); chaoMotion.StopCliffRoute();
-            moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-            moriDistress.PickUp(friendArt,sleeping || moriIslandNap.IsNapping,pet);
-            sleeping = false;
+            // Shared carry contract: Mori's adapter cancels the previous action, the contract wakes
+            // the rest once (WakeDisturbed) and owns the Held state until the set-down.
+            pet.Carry.PickUp(ImportedChao.PlayerCarry,"Player",()=>
+            {
+                MainActivity.CancelAction("Picked up by player");
+                CanInGarden?.Cancel(friend);
+                courtship.Suspend(friend);
+                moriPillar.Cancel(); chaoMotion.StopCliffRoute();
+                moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
+            });
+            moriDistress.PickUp(friendArt,pet.Carry.WokeOnPickup);
             leapAfterRising=false;
             moriRest.Cancel(); moriLeisure.Cancel(friendArt);
             moriIslandNap.Cancel(friendArt);
@@ -241,6 +246,7 @@ public partial class GardenGame
     private void StartReleasePose(bool toss)
     {
         releasePose = SetDownDuration;
+        setDownRechecked = false;
         throwingPose = toss;
         loweringMori = false;
     }
@@ -281,19 +287,11 @@ public partial class GardenGame
         releaseObject=()=>release(Vector3.Zero);
     }
 
-    // A Chao is never set down inside a rock, trunk or wall: if the spot in front of the player is taken,
-    // it is set down at the player's own feet (where the player stands, so on valid ground).
-    private Vector3 ClearSetDown(Vector3 at)
-    {
-        if (!Overlaps(at+Vector3.Up*.21f,.15f)) return at;
-        var feet=player.Position;
-        var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(feet+Vector3.Up*.5f,feet+Vector3.Down*2,1,new(){player.GetRid()}));
-        if (hit.Count>0) feet.Y=((Vector3)hit["position"]).Y;
-        return feet;
-    }
+    private bool setDownRechecked;
 
     private void ReleaseMori(bool toss)
     {
+        pet.Carry.Release(ImportedChao.PlayerCarry,toss ? "thrown" : "set down");
         carrying = false;
         chaoMotion.Reset();
         tossedMori=toss;
@@ -305,7 +303,7 @@ public partial class GardenGame
         var ray = PhysicsRayQueryParameters3D.Create(setDownTo+Vector3.Up*(friend.Position.Y+1),setDownTo+Vector3.Down*3,1);
         var ground = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if (ground.Count>0) setDownTo.Y=((Vector3)ground["position"]).Y;
-        if (!toss) setDownTo=ClearSetDown(setDownTo);
+        if (!toss) setDownTo=SafeChaoSetDown(friend,pet,setDownTo);
         wanderTarget = setDownTo;
         moriInFlight = toss;
         mainEggCracked = pet.IsEgg && !toss && mainEggShake>5;
@@ -313,14 +311,9 @@ public partial class GardenGame
         if (toss)
         {
             throwVelocity = ThrowImpulse();
-            if (pet.CanAct)
-            {
-                moriDistress.BeginThrow();
-                pet.ChangeRelationship(-1.25f);
-                Save();
-            }
-            pet.Joy = Math.Max(0,pet.Joy-4);
-            pet.Bond = Math.Max(0,pet.Bond-1);
+            if (pet.CanAct) moriDistress.BeginThrow();
+            pet.Upset(ChaoUpset.Thrown);
+            if (pet.CanAct) Save();
         }
         Notify(toss ? "Mori was thrown." : "You set Mori down.");
     }

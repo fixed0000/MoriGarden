@@ -31,7 +31,7 @@ public partial class GardenGame
                 for(int i=0;i<(int)(seconds*60);i++)
                 {
                     const float dt=1f/60;
-                    pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
+                    StepMoriPhysiology(dt);
                     foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);
                     if(social){musicGroup.Advance(dt,pet,BallParticipants(),SocialCandidates(true),world.GetChildren().OfType<ToyCar>(),PauseForSocial,allowStart:false);ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),world.GetChildren().OfType<ToyCar>(),PauseForSocial);}
                     UpdateEggs(dt);MoveFriend(dt);

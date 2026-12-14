@@ -36,14 +36,21 @@ internal sealed class ChaoRest
         individual?.End(action,ChaoActionOutcome.StartFailed,"Rest place could not be reserved");action=null;
     }
     private void SleepStarted()=>individual?.Progress(action,ChaoActionPhase.Executing,"Sleeping");
-    internal void Wake()
+    // U.6: this executor reports its logical phase to the shared rest cycle of the Chao it serves;
+    // the cycle alone decides whether that Chao is physiologically asleep.
+    private PetState? sleeper;
+    private void Report(PetState chao,ChaoRestPhase phase){sleeper=chao;chao.RestCycle.Enter(this,ChaoRestKind.Sleep,phase,GroundRest ? "ground" : "bed slot "+slot);}
+    // Natural wake: the place is released at once, the action ends after the rising (FinishWake).
+    internal void Wake(PetState? chao=null)
     {
+        (chao ?? sleeper)?.RestCycle.Wake(this,ChaoWakeCause.Natural);
         ReleasePlace();
         individual?.Progress(action,ChaoActionPhase.Recovering,"Rising after natural sleep");
     }
     internal void FinishWake()
     {
         if(action is not {Phase:ChaoActionPhase.Recovering})return;
+        sleeper?.RestCycle.Finish(this);
         individual?.End(action,ChaoActionOutcome.Success,"Natural sleep and rising completed");action=null;
     }
     internal bool HasBedReservation=>spotReservation!=null && groundRegistry==null && Spaces.Owns(spotReservation);
@@ -111,6 +118,7 @@ internal sealed class ChaoRest
     public void Cancel(ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Rest interrupted")
     {
         Requested=false; hop=0; settling.Cancel(); fallingFromRest=false; detour.ClearRoute("rest released");
+        sleeper?.RestCycle.Release(this);
         ReleasePlace();
         individual?.End(action,outcome,reason);action=null;
     }
@@ -125,16 +133,19 @@ internal sealed class ChaoRest
         float dt, bool sleeping)
     {
         if(sleeping && action is {Phase:ChaoActionPhase.Approaching})SleepStarted();
+        if(sleeping && !state.RestCycle.Owns(this))Report(state,ChaoRestPhase.Sleeping);
         bool water = motion.IsSwimmingAt(actor.Position);
         motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
         water = motion.IsSwimmingAt(actor.Position);
         if (!motion.Airborne && !water) return true;
 
+        // Loss of support wakes through the shared contract (WakeDisturbed once), then physical
+        // recovery owns the body; the protected sleep never blocks it.
+        if (sleeping) state.RestCycle.Wake(this,ChaoWakeCause.LostSupport,rising:false);
         Cancel(ChaoActionOutcome.Interrupted,"Lost support while resting; physical recovery took over");
         fallingFromRest = motion.Airborne;
         ImportedChao.CloseEyes(art, false);
         ShowDisplacedPose(art, motion, state, water);
-        if (sleeping) state.ObserveEvent(ChaoStateEvent.WakeDisturbed, "rest-support-lost");
         return false;
     }
 
@@ -158,11 +169,13 @@ internal sealed class ChaoRest
     {
         reached=false;
         if (!Requested) return false;
+        sleeper=chao;
         timeout-=dt;
         if (timeout<=0) { LastFailureReason="Rest approach timed out";Cancel(ChaoActionOutcome.ExecutionFailed,LastFailureReason); return false; }
         if(GroundRest)
         {
-            if(settling.Step(actor,art,chao.Manners,dt)){Requested=false;reached=true;SleepStarted();}
+            if(settling.Step(actor,art,chao.Manners,dt)){Requested=false;reached=true;SleepStarted();Report(chao,ChaoRestPhase.Sleeping);}
+            else Report(chao,ChaoRestPhase.Preparing);
             return true;
         }
         Vector3 delta=approach-actor.Position; delta.Y=0;
@@ -177,6 +190,7 @@ internal sealed class ChaoRest
             route.Y=0;
             if (ground) route=detour.Steer(actor,route,dt);
             walk.Step(actor,route,chao,false,water,dt,true,out _);
+            Report(chao,ChaoRestPhase.Approaching);
             if(ground && detour.Track(actor,target,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.19f)==WanderStatus.Failed)
             {LastFailureReason="Rest approach blocked";Cancel(ChaoActionOutcome.ExecutionFailed,LastFailureReason);return false;}
             if (route.LengthSquared()>.01f)
@@ -205,7 +219,8 @@ internal sealed class ChaoRest
             if (hit.Count>0) actor.Position=(Vector3)hit["position"];
             landed=true;
         }
-        if (settling.Step(actor,art,chao.Manners,dt)) { Requested=false; hop=0; reached=true;SleepStarted(); }
+        if (settling.Step(actor,art,chao.Manners,dt)) { Requested=false; hop=0; reached=true;SleepStarted();Report(chao,ChaoRestPhase.Sleeping); }
+        else Report(chao,ChaoRestPhase.Preparing);
         return true;
     }
 }

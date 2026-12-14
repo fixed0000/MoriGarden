@@ -262,6 +262,8 @@ public partial class GardenGame
             bend = Mathf.Sin(progress*Mathf.Pi) * (throwingPose ? -.55f : .22f);
             if (loweringMori)
             {
+                // The shared set-down contract is asked again just before Mori is released.
+                if (!setDownRechecked && progress>=.4f) { setDownRechecked=true; setDownTo=SafeChaoSetDown(friend,pet,setDownTo); }
                 friend.Position=setDownFrom.Lerp(setDownTo,Mathf.SmoothStep(0,1,Mathf.Min(1,progress*2)));
                 if (progress>=.5f) moriDistress.PutDown();
                 if (releasePose==0 && !mainEggCracked && pet.CanAct && zone==GardenZone.Garden)

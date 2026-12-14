@@ -26,7 +26,18 @@ internal sealed partial class ExpeditionCompanion
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
-    internal bool Sleeping=>Intent==ExpeditionIntent.Sleep && resting>2 && !rising.Active;
+    // U.6: sleep and calm rest are views of the shared rest cycle this executor reports to.
+    internal bool Sleeping=>Pet.State.RestCycle.IsSleeping(this);
+    // The expedition team's context for the current step; a companion driven directly (a check)
+    // takes a standalone step of its own.
+    internal ChaoSimulationContext? PhysiologyContext { get; set; }
+    private readonly ChaoSimulationContext standalonePhysiology=new("companion (direct)",ChaoRestContext.Expedition);
+    private void StepPhysiology(float dt)
+    {
+        var context=PhysiologyContext;
+        if(context==null){context=standalonePhysiology;context.BeginStep();}
+        Pet.State.Physiology.Step(context,dt);
+    }
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
     internal int Recoveries { get; private set; }
     internal readonly Random Random, AssessmentRandom, ChoiceVariation;
@@ -82,6 +93,7 @@ internal sealed partial class ExpeditionCompanion
     {
         // The previous action ends first: its period elapsed, or the new intent interrupted it.
         EndAction(Remaining<=0 ? ChaoActionOutcome.PeriodElapsed : ChaoActionOutcome.Interrupted,"Intent replaced: "+intent);
+        Pet.State.RestCycle.Wake(this,Remaining<=0 ? ChaoWakeCause.Natural : ChaoWakeCause.Interrupted,rising:lying);
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         followOrderUntil=0;
@@ -115,36 +127,45 @@ internal sealed partial class ExpeditionCompanion
     internal void HoldSocial(float seconds=8) => Remaining=Mathf.Max(Remaining,seconds);
     // Picked up: whatever it was doing (a walk, a thought, a water crossing, resting) simply stops; no
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
+    // Shared carry contract (the same as Mori and the residents): this adapter's cancellation runs
+    // inside the contract, which wakes the rest once and owns the Held state. A companion carried
+    // into the next area is already held by the player: no second reaction, the held time goes on.
     internal void BeginHeld()
     {
-        Cancel(ChaoActionOutcome.Interrupted,"Picked up");
-        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0; ChaoDecisionEngine.CancelThought(Pet.State,this,"Picked up");
-        ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
-        ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
-        ResetGroundRoute("picked up"); blockedEdges.Clear();
+        void CancelForPickup()
+        {
+            Cancel(ChaoActionOutcome.Interrupted,"Picked up");
+            ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0; ChaoDecisionEngine.CancelThought(Pet.State,this,"Picked up");
+            ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
+            ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
+            ResetGroundRoute("picked up"); blockedEdges.Clear();
+        }
+        var body=Body;
+        if(!Pet.State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",CancelForPickup,()=>GodotObject.IsInstanceValid(body) && Held))CancelForPickup();
         Intent=ExpeditionIntent.Observe; Remaining=0; Held=true;
     }
     internal void StepHeld(float dt)
     {
         var state=Pet.State;
-        state.Tick(dt,false); voice.Step(Art,state,false,dt); ImportedChao.ApplyDevelopment(Art,state);
+        state.Carry.Lifted(ImportedChao.PlayerCarry);
+        StepPhysiology(dt); voice.Step(Art,state,false,dt); ImportedChao.ApplyDevelopment(Art,state);
     }
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)
     {
-        Held=false; Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
+        Held=false; Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
         SetIntent(ExpeditionIntent.Observe,at,1.2f);
     }
     internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
     {
         var state=Pet.State;
-        state.Tick(dt,Sleeping); voice.Step(Art,state,Sleeping,dt);
-        if(Intent==ExpeditionIntent.Rest && lying)state.Energy=Mathf.Min(100,state.Energy+dt*.15f);
+        StepPhysiology(dt); voice.Step(Art,state,Sleeping,dt);
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
         SyncActionPhase();
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
+        if(state.RestCycle.Owns(this) && state.RestCycle.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)state.RestCycle.Finish(this);
         if (CompanionThinking)
         {
             if(ChaoDecisionEngine.CriticalNeed(state))
@@ -190,6 +211,10 @@ internal sealed partial class ExpeditionCompanion
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
             lying=true; resting+=dt;
+            // Sleep: preparing while lying down, physiological sleep after 2 s. Rest (sitting or
+            // watching the clouds) is calm rest with its own published recovery.
+            if(Intent==ExpeditionIntent.Sleep)state.RestCycle.Enter(this,ChaoRestKind.Sleep,resting>2 ? ChaoRestPhase.Sleeping : ChaoRestPhase.Preparing,"expedition ground");
+            else state.RestCycle.Enter(this,ChaoRestKind.CalmRest,ChaoRestPhase.Resting,sitRest ? "sitting" : "watching the clouds");
             if(sitRest)
             {
                 ImportedChao.StandForAction(Art);ImportedChao.CourtshipPose(Art,0,0);

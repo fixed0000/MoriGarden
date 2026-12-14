@@ -124,8 +124,6 @@ internal sealed class FruitReaction
     {
         ImportedChao.EndThink(art);
         stage=Stage.Upset; remaining=4.5f;
-        chao.Joy=Mathf.Max(0,chao.Joy-4);
-        chao.ChangeRelationship(-.35f);
-        chao.Bond=Mathf.Max(0,chao.Bond-1);
+        chao.Upset(ChaoUpset.FruitDisappointment);
     }
 }

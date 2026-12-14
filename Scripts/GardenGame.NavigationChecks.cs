@@ -464,7 +464,7 @@ public partial class GardenGame
                 int frames=(int)(autonomySeconds/dt);
                 for(int f=0;f<frames;f++)
                 {
-                    pet.GardenSeconds+=dt;pet.Tick(dt,sleeping || moriIslandNap.IsNapping);_PhysicsProcess(dt);
+                    pet.GardenSeconds+=dt;StepMoriPhysiology(dt);_PhysicsProcess(dt);
                     foreach(var tr in tracks)ObserveNavigation(tr,f*dt,dt,true);
                     if(f%200==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                     if(f%2400==0)GD.Print($"NAV_AUTONOMY_PROGRESS: {f*dt:F0}s stalls {tracks.Sum(t=>t.Episodes)}");

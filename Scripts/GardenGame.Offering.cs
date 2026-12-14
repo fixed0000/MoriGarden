@@ -242,7 +242,7 @@ public partial class GardenGame
                 if (welcomeFruit)
                 {
                     ImportedChao.SetHappy(art,false);
-                    recipient.Joy=Math.Min(100,recipient.Joy+6);
+                    recipient.Delight(6,"welcome fruit");
                 }
                 Notify($"{recipient.Name} ate the fruit. Stamina progress increased.");
                 Save();

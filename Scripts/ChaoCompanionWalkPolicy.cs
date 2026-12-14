@@ -31,7 +31,7 @@ internal sealed class ChaoCompanionWalkPolicy
     internal bool Available(PetState root,string a,PetState x,string b,PetState y,float distance)
     {
         if(!DiscoveryMemory.ValidId(a) || !DiscoveryMemory.ValidId(b) || a==b || !x.CanAct || !y.CanAct ||
-            !float.IsFinite(distance) || distance is <.8f or >3.5f || x.Energy<40 || y.Energy<40 || x.SocialNeed<25 || y.SocialNeed<15)return false;
+            !float.IsFinite(distance) || distance is <.8f or >3.5f || x.Energy<ChaoRestPolicy.CompanionWalkMinimum || y.Energy<ChaoRestPolicy.CompanionWalkMinimum || x.SocialNeed<25 || y.SocialNeed<15)return false;
         var link=root.SocialLink(a,b,create:false);
         return link is {Met:true,Introduced:true} && link.ScoreFrom(a)>=0 && link.ScoreFrom(b)>=0 && !Critical(x) && !Critical(y) &&
             !pairs.ContainsKey(ChaoCasualSocialRuntime.PairKey(a,b)) && !actors.ContainsKey(a) && !actors.ContainsKey(b);

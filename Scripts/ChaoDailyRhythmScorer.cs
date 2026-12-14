@@ -30,14 +30,11 @@ public static class ChaoDailyRhythmScorer
         float a=w.Dawn*dawn,b=w.Day*day,c=w.Dusk*dusk,d=w.Night*night;
         return new(activity,Math.Clamp(a+b+c+d,-.05f,.08f),a,b,c,d,"Personal phase weights; existing needs and availability remain authoritative");
     }
+    // The garden parameters of the shared rest policy (U.6): rhythm widens readiness at night only.
     public static NightRestEligibility RestEligibility(float energy,GardenRhythmContext? context)
     {
-        if(energy<58)return new(true,"Ordinary fatigue: Energy < 58");
-        if(energy>75)return new(false,"Not tired enough: Energy > 75");
-        if(context is not {Enabled:true})return new(false,"Ordinary daytime threshold: Energy must be < 58");
-        return GardenDayCycle.Evaluate(context.GardenSeconds).NightIntensity>=.60f
-            ? new(true,"Mild night fatigue: Energy <= 75 and actual night >= 0.60")
-            : new(false,"Actual night < 0.60: Energy must be < 58");
+        var readiness=ChaoRestPolicy.SleepReadiness(energy,ChaoRestContext.Garden,context);
+        return new(readiness.Allowed,readiness.Reason);
     }
     public static object Capture(PetState pet,GardenRhythmContext? context)=>new
     {

@@ -35,6 +35,9 @@ internal sealed class IslandNap
     private readonly ChaoWander walker=new();
     internal bool IsSettling=>settling.Active;
     public bool IsNapping => remaining>0;
+    // U.6: the nap timer is this executor's; whether the Chao physiologically sleeps is decided by
+    // the shared rest cycle this executor reports to.
+    private PetState? napper;
     public bool IsVisiting => settling.Active || rising.Active || landingAge>=0 || approach>0 || stone>=0 || IsNapping || returning!=ReturnMode.None || islandWalk>0;
 
     public void Cancel(Node3D art,ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Island visit interrupted")
@@ -49,16 +52,18 @@ internal sealed class IslandNap
         approach=remaining=hopTime=islandWalk=0;
         returning=ReturnMode.None;
         stone=-1;
+        napper?.RestCycle.Release(this);
         FinishAction(outcome,reason);
     }
 
     public bool Step(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,float dt)
     {
+        napper=chao;
         if (rising.Active)
         {
             individual?.Progress(action,ChaoActionPhase.Recovering,"Waking on island",ActivityInterruptibility.Atomic);
             rising.Step(art,dt);
-            if (!rising.Active) { ReleaseSpot(); BeginReturn(GD.Randf()<(!ChaoTraversalProfile.CanSwim(chao) ? .68f : .42f)); }
+            if (!rising.Active) { chao.RestCycle.Finish(this); ReleaseSpot(); BeginReturn(GD.Randf()<(!ChaoTraversalProfile.CanSwim(chao) ? .68f : .42f)); }
             return true;
         }
         if (landingAge>=0)
@@ -73,8 +78,9 @@ internal sealed class IslandNap
         }
         if (settling.Active)
         {
-            if (chao.Energy>=100) { settling.Cancel(); ReleaseSpot(); FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
-            if (settling.Step(actor,art,chao.Manners,dt)) remaining=NapDuration;
+            if (chao.Energy>=ChaoRestPolicy.Rested) { settling.Cancel(); chao.RestCycle.Release(this); ReleaseSpot(); FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
+            if (settling.Step(actor,art,chao.Manners,dt)) { remaining=NapDuration; chao.RestCycle.Enter(this,ChaoRestKind.IslandNap,ChaoRestPhase.Sleeping,"island slot "+slot); }
+            else chao.RestCycle.Enter(this,ChaoRestKind.IslandNap,ChaoRestPhase.Preparing,"island slot "+slot);
             return true;
         }
         if (remaining>0)
@@ -85,6 +91,7 @@ internal sealed class IslandNap
             remaining=Mathf.Max(0,remaining-dt);
             if (remaining<=0)
             {
+                chao.RestCycle.Wake(this,ChaoWakeCause.Natural);
                 ImportedChao.CloseEyes(art,false);
                 rising.Begin(art);
             }
@@ -111,7 +118,7 @@ internal sealed class IslandNap
             Walk(actor,art,chao,motion,strollTarget,dt);
             if (islandWalk<=0)
             {
-                if (chao.Energy<91 && ReserveSpot(actor,art)) { approach=15; useStones=false; }
+                if (chao.Energy<ChaoRestPolicy.IslandNapAfterStroll && ReserveSpot(actor,art)) { approach=15; useStones=false; }
                 else BeginReturn(GD.Randf()<.5f);
             }
             return true;
@@ -121,7 +128,7 @@ internal sealed class IslandNap
         if (approach<=0)
         {
             cooldown=Mathf.Max(0,cooldown-dt);
-            if (cooldown>0 || chao.Energy>=99 || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
+            if (cooldown>0 || chao.Energy>=ChaoRestPolicy.IslandNapSkip || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
             direction=NapSpot-actor.Position;
             approach=70;
             useStones=!motion.IsSwimmingAt(actor.Position);
@@ -138,7 +145,7 @@ internal sealed class IslandNap
             }
             approach=0;
             exploredIsland=true;
-            if (chao.Energy>=100) { ReleaseSpot();FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
+            if (chao.Energy>=ChaoRestPolicy.Rested) { ReleaseSpot();FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
             var support=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
                 actor.Position+Vector3.Up*.4f,actor.Position-Vector3.Up*.5f,1));
             if (support.Count>0) actor.Position=new(actor.Position.X,((Vector3)support["position"]).Y,actor.Position.Z);

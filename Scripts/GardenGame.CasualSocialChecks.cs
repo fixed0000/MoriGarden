@@ -135,7 +135,7 @@ public partial class GardenGame
             actors[2].Actor.Position=new(20,0,15.4f);actors[3].Actor.Position=new(21.3f,0,15.4f);
             for(int f=0;f<6000;f++)
             {
-                const float dt=.05f;pet.GardenSeconds+=dt;pet.Tick(dt,false);_PhysicsProcess(dt);
+                const float dt=.05f;pet.GardenSeconds+=dt;StepMoriPhysiology(dt);_PhysicsProcess(dt);
                 if(casualSocial.Active)socialFrames++;else ordinaryFrames++;
                 if(casualSocial.Runtime.Cancelled!=seenCancelled)
                 {

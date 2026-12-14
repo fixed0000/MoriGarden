@@ -62,7 +62,7 @@ public partial class GardenGame
             for(int frame=0;frame<11000;frame++)
             {
                 const float dt=1f/60;
-                pet.GardenSeconds+=dt;pet.Tick(dt,sleeping);UpdateEggs(dt);MoveFriend(dt);
+                pet.GardenSeconds+=dt;StepMoriPhysiology(dt);UpdateEggs(dt);MoveFriend(dt);
                 if(sleeping && !sleepShot){sleepShot=true;await Shot("Sleep");}
                 if(moriRising.Active && !riseShot){riseShot=true;await Shot("Rising");}
                 moved|=friend.Position.DistanceTo(start)>.15f;reached|=sleeping;sawRising|=moriRising.Active;

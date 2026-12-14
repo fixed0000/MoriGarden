@@ -101,7 +101,7 @@ public partial class GardenGame
             int prior=companionWalk.Completed,priorCancels=companionWalk.Cancelled,starts=0,walkFrames=0;bool was=false;
             for(int f=0;f<1800;f++)
             {
-                const float dt=.05f;pet.GardenSeconds+=dt;pet.Tick(dt,false);_PhysicsProcess(dt);
+                const float dt=.05f;pet.GardenSeconds+=dt;StepMoriPhysiology(dt);_PhysicsProcess(dt);
                 if(companionWalk.Active){walkFrames++;if(!was)starts++;}was=companionWalk.Active;
                 if(f%20==0)viewBridge.Poll(Roster(),false,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics);
                 if(f%60==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

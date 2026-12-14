@@ -57,7 +57,7 @@ public partial class ToyCar
     private void StartBallPlay()
     {
         if(ballStarted || playChao==null)return;
-        ballStarted=true;playChao.Fun=Mathf.Min(100,playChao.Fun+.5f);playChao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
+        ballStarted=true;playChao.EnjoyPlay(.5f,ItemName);playChao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
     }
     internal bool PushBall(CharacterBody3D actor,Vector3 direction,float speed)
     {

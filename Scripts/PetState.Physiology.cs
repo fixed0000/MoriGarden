@@ -1,0 +1,88 @@
+using System;
+using System.Text.Json.Serialization;
+
+namespace Mori;
+
+// Unpleasant interactions with one shared rule each (previously copied into Mori's and the
+// residents' executors). The amounts are the published values.
+public enum ChaoUpset { Thrown, RockBump, HardLanding, MealInterrupted, FruitDisappointment }
+
+public sealed partial class PetState
+{
+    private ChaoPhysiology? physiology;
+    private ChaoRestCycle? restCycle;
+    private ChaoCarryState? carry;
+    [JsonIgnore] public ChaoPhysiology Physiology=>physiology??=new(this);
+    [JsonIgnore] public ChaoRestCycle RestCycle=>restCycle??=new(this);
+    [JsonIgnore] public ChaoCarryState Carry=>carry??=new(this);
+
+    // Editor rebind / reload: the successor continues the same physiological runtime (context,
+    // step, sleep phase, carry) while the meters are the successor's own. The source is retired.
+    private void KeepPhysiologyFrom(PetState source)
+    {
+        physiology=source.physiology?.CopyFor(this);restCycle=source.restCycle?.CopyFor(this);carry=source.carry?.CopyFor(this);
+        source.Physiology.Retire();
+    }
+
+    private void Physical(string text)=>Physiology.Record(text);
+
+    // ---- Play and pleasure ----
+    // Fun from play: continuous play passes its real interval in `amount` (rate × seconds).
+    public void EnjoyPlay(float amount,string source,string? eventId=null)
+    {
+        if(!float.IsFinite(amount) || amount<0)throw new ArgumentException("Invalid play amount");
+        if(!Physiology.Accept("play:"+source,eventId))return;
+        float before=Fun;Fun=Math.Min(100,Fun+amount);
+        if(eventId!=null)Physical($"Play {source}: Fun {before:0.0}→{Fun:0.0}");
+    }
+    // Joy from a pleasant moment (a welcome gift, a training animal, a meal from the player's hand).
+    public void Delight(float joy,string source,string? eventId=null)
+    {
+        if(!float.IsFinite(joy) || joy<0)throw new ArgumentException("Invalid joy amount");
+        if(!Physiology.Accept("delight:"+source,eventId))return;
+        float before=Joy;Joy=Math.Min(100,Joy+joy);
+        Physical($"Delight {source}: Joy {before:0.0}→{Joy:0.0}");
+    }
+    // The first bite of a favourite fruit given by another Chao or the player.
+    public void ReceiveFavoriteGift(string giver,string? eventId=null)
+    {
+        if(!Physiology.Accept("gift:"+giver,eventId))return;
+        Bond++;ChangeRelationship(1,giver);Joy=Math.Min(100,Joy+4);
+        Physical($"Favourite gift from {giver}: Bond {Bond}, Joy {Joy:0.0}");
+    }
+    public void BecomeReadyForCourtship(string source)
+    {CourtshipReadiness=100;Physical($"Courtship readiness from {source}");}
+    public void ResetCourtshipReadiness(string source)
+    {CourtshipReadiness=0;Physical($"Courtship readiness spent: {source}");}
+
+    // ---- Unpleasant interactions ----
+    public void Upset(ChaoUpset kind,string? eventId=null)
+    {
+        if(!Physiology.Accept("upset:"+kind,eventId))return;
+        switch(kind)
+        {
+            case ChaoUpset.Thrown:
+                if(CanAct)ChangeRelationship(-1.25f);
+                Joy=Math.Max(0,Joy-4);Bond=Math.Max(0,Bond-1);break;
+            case ChaoUpset.RockBump:
+                Joy=Math.Max(0,Joy-8);ObserveEvent(ChaoStateEvent.UnpleasantContact,"rock-bump");break;
+            case ChaoUpset.HardLanding:
+                Joy=Math.Max(0,Joy-5);ObserveEvent(ChaoStateEvent.UnpleasantContact,"hard-landing");break;
+            case ChaoUpset.MealInterrupted:
+                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.25f);Bond=Math.Max(0,Bond-1);break;
+            case ChaoUpset.FruitDisappointment:
+                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.35f);Bond=Math.Max(0,Bond-1);break;
+            default:throw new ArgumentException("Unknown upset");
+        }
+        Physical($"Upset {kind}: Joy {Joy:0.0}, Bond {Bond}");
+    }
+
+    // ---- Physical effort (an explicit mode rule, e.g. a finished competition) ----
+    public void SpendEnergy(float amount,string source,string? eventId=null)
+    {
+        if(!float.IsFinite(amount) || amount<0)throw new ArgumentException("Invalid effort");
+        if(!Physiology.Accept("effort:"+source,eventId))return;
+        float before=Energy;Energy=Math.Max(0,Energy-amount);
+        Physical($"Effort {source}: Energy {before:0.0}→{Energy:0.0}");
+    }
+}

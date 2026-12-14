@@ -30,15 +30,6 @@ public partial class GardenGame
         Notify($"You picked up {member.Pet.State.Name}. E: set down.");
     }
 
-    // Safe ground near where the player would put it: walkable for the area's navigation, not in deep
-    // water (the area's own safety rule) and not overlapping rocks or logs; otherwise the player's own spot.
-    private Vector3 SafeCompanionPoint(Vector3 wanted)
-    {
-        if (expeditionTeam?.Navigation is not {} nav) return wanted;
-        var at=nav.Safe(wanted) ? wanted : nav.Nearest(wanted);
-        if (Overlaps(at+Vector3.Up*.2f,.16f) || !nav.Safe(at)) at=nav.Nearest(player.Position);
-        return at;
-    }
 
     private bool Overlaps(Vector3 center,float radius)
     {
@@ -53,10 +44,10 @@ public partial class GardenGame
         if (heldCompanion is not {} member) return;
         ReleaseObject(member.Body.Position,false,_=>
         {
-            member.EndHeld(setDownTo);
+            member.EndHeld(setDownTo=SafeChaoSetDown(member.Body,member.Pet.State,setDownTo));
             if (heldCompanion==member) heldCompanion=null;
         });
-        setDownTo=SafeCompanionPoint(setDownTo);
+        setDownTo=SafeChaoSetDown(member.Body,member.Pet.State,setDownTo);
         Notify($"You set {member.Pet.State.Name} down.");
     }
 
@@ -64,7 +55,7 @@ public partial class GardenGame
     private void UpdateHeldCompanion()
     {
         if (heldCompanion is not {} member) return;
-        if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { heldCompanion=null; return; }
+        if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { member.Pet.State.Carry.Release(ImportedChao.PlayerCarry,"companion left the area"); heldCompanion=null; return; }
         member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*.14f);
         member.Body.Rotation=player.Rotation;
         ImportedChao.HeldPose(member.Art,time);

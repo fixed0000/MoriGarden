@@ -109,7 +109,7 @@ public partial class GardenGame
             {
                 const float dt=1f/30;
                 pet.GardenSeconds+=dt;
-                pet.Tick(dt,sleeping || moriIslandNap.IsNapping);
+                StepMoriPhysiology(dt);
                 int priorCancels=casualSocial.Runtime.Cancelled;
                 _PhysicsProcess(dt);
                 if(traceWander && pet.GardenActivity is {} coordinator && coordinator.Selections!=lastSelection)
@@ -134,6 +134,7 @@ public partial class GardenGame
                     greetingCancellations[reason]=greetingCancellations.GetValueOrDefault(reason)+1;
                 }
                 for(int i=0;i<3;i++)metrics[i].Sample(pets[i],dt);
+                SampleGardenPhysiology(dt);
                 socialProbe.Sample(this);
                 if(frame%1800==0)GD.Print($"PERSONALITY_GARDEN_PROGRESS: {frame/30}s");
                 if(frame%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -151,6 +152,7 @@ public partial class GardenGame
                         Cancelled=casualSocial.Runtime.Cancelled,CancellationReasons=greetingCancellations,Audit=greetingAudit!.Capture()}));
             File.WriteAllText(Path.Combine(directory,"personality-decisions.json"),JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,EnsembleFixture=ensembleFixture,Actors=results,PersonalityUnchanged=true,ballGame.SessionsStarted,ballGame.SoloCompleted,ballGame.SharedCompleted,ballGame.Refused,ballGame.RepeatedThinking,ballGame.RouteFailures,
                 Greetings=casualSocial.Runtime.Successful,GreetingCancels=casualSocial.Runtime.Cancelled},new JsonSerializerOptions{WriteIndented=true}));
+            GD.Print("PHYSIOLOGY_SIM: "+JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,Actors=physiologyProbe?.Result(),Interruptions=pets.Select(p=>p.GardenActivity?.Interruptions).ToArray(),Failed=pets.Select(p=>p.GardenActivity?.FailedAttempts).ToArray(),Reservations=Reservations.Metrics()}));
             GD.Print("PERSONALITY_GARDEN_STATS: "+JsonSerializer.Serialize(results));
             Save();var loaded=SaveStore.Load(savePath,out _);if(!loaded.Personality!.Equals(traits[0]) || loaded.GardenEggs.Count!=2 || loaded.GardenEggs.Where((e,i)=>!e.Chao!.Personality!.Equals(traits[i+1])).Any())throw new Exception("Save changed roster/personality");
             if(DisplayServer.GetName()!="headless")

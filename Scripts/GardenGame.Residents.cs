@@ -169,11 +169,15 @@ public partial class GardenGame
     {
         recentCardTime=Math.Max(0,recentCardTime-dt);
         if (zone!=GardenZone.Garden) return;
+        GardenPhysiology.BeginStep();
+        try
+        {
         foreach (var egg in GardenResidents)
         {
             if (egg==machineResident) continue;
+            egg.GardenPhysiology=GardenPhysiology;
             if ((GardenSocialUses(egg)))
-            { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Tick(dt,false); egg.PrepareActivityFrame(dt); continue; }
+            { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Physiology.Step(GardenPhysiology,dt); egg.PrepareActivityFrame(dt); continue; }
             if (egg==heldEgg)
             {
                 egg.Hold(CarryPoint(HandPosition()-Vector3.Up*(egg.Data.Hatched ? .14f : .19f)),
@@ -191,6 +195,10 @@ public partial class GardenGame
             }
             Save();
         }
+        }
+        // The garden context is lent for this loop only: a resident driven directly afterwards (a
+        // check) takes a standalone step instead of being refused as a duplicate.
+        finally { foreach (var egg in GardenResidents) egg.GardenPhysiology=null; }
     }
 
     private IReadOnlyList<ChaoIntroductions.Candidate> BallParticipants()

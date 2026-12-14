@@ -88,7 +88,7 @@ public partial class BuildingBlocks : ToyCar
         tempo=Mathf.Clamp(1-.28f*energetic,.7f,1.3f);
         maxBuilds=1+(ChaoDecisionEngine.PassesProbability(random.NextDouble(),.30+.35*curious-.15*energetic) ? 1 : 0);
         builds=successes=falls=0;LastOutcome="";
-        chao.Fun=Mathf.Min(100,chao.Fun+.5f);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
+        chao.EnjoyPlay(.5f,ItemName);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
         StartBuild(actor);
         return true;
     }
@@ -126,7 +126,7 @@ public partial class BuildingBlocks : ToyCar
         if(player==null)return;
         if(!IsInstanceValid(player) || !player.IsInsideTree() || player.Position.DistanceTo(playOrigin)>1){CancelSession();return;}
         playing+=dt;
-        if(playChao!=null)playChao.Fun=Mathf.Min(100,playChao.Fun+1.4f*dt);
+        playChao?.EnjoyPlay(1.4f*dt,ItemName);
         stepTime+=dt;float t=Mathf.Clamp(stepTime/Mathf.Max(.01f,stepLength),0,1);
         var top=towerBase+Vector3.Up*(Size*(tower.Count+.5f));
         switch(step)

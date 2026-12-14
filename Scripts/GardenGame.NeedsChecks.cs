@@ -44,9 +44,13 @@ public partial class GardenGame
             ImportedChao.CloseEyes(friendArt,false);ImportedChao.HalfEyes(friendArt,false);ImportedChao.SmileEyes(friendArt,false);
             ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);AdvanceVisualCheck(friendArt,.5f);
             if(((ImportedChao)friendArt).Expression!=ChaoExpression.Afraid)throw new Exception("Idle presentation did not use current emotional state");
-            state.Tick(.1f,true);
+            var sleepOwner=new object();state.RestCycle.Enter(sleepOwner,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,"needs-check");
+            var needsContext=new ChaoSimulationContext("needs-check",ChaoRestContext.Garden);needsContext.BeginStep();state.Physiology.Step(needsContext,.1f);
             if(state.Mood.Snapshot.DominantEmotion!=ChaoEmotion.Sleepy)throw new Exception("Actual sleep did not protect current emotion");
-            moriDistress.PickUp(friendArt,true,state);
+            state.Carry.PickUp(ImportedChao.PlayerCarry,"needs-check");
+            moriDistress.PickUp(friendArt,state.Carry.WokeOnPickup);
+            if(!state.Carry.WokeOnPickup || state.RestCycle.Active)throw new Exception("Pickup did not end the shared sleep through the carry contract");
+            state.Carry.Release(ImportedChao.PlayerCarry,"needs-check");
             if(state.Mood.Sleeping || state.Mood.Snapshot.DominantEmotion!=ChaoEmotion.Afraid)throw new Exception("Interrupted sleep or background strong reaction was lost");
             state.AdvanceCurrentState(4,false);
             if(state.Mood.Snapshot.DominantEmotion!=ChaoEmotion.Frustrated)throw new Exception("Disturbed-wake reaction did not resume after the short fear");

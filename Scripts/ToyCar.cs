@@ -390,7 +390,7 @@ public partial class ToyCar : CharacterBody3D
             return;
         }
         float before=playing;
-        if (playing<PlayDuration && playChao!=null) playChao.Fun=Mathf.Min(100,playChao.Fun+(IsInstrument ? .65f : 9)*Mathf.Min(dt,PlayDuration-playing));
+        if (playing<PlayDuration) playChao?.EnjoyPlay((IsInstrument ? .65f : 9)*Mathf.Min(dt,PlayDuration-playing),ItemName);
         playing+=dt;
         if (playing<PlayDuration) return;
         if (before<PlayDuration)
@@ -541,7 +541,7 @@ public partial class ToyCar : CharacterBody3D
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);
         playOrigin=actor.Position+playForward*.30f;
         ballStarted=false;
-        if(!IsBeachBall){chao.Fun=Mathf.Min(100,chao.Fun+.5f);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);}
+        if(!IsBeachBall){chao.EnjoyPlay(.5f,ItemName);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);}
         if(!IsBeachBall)Position=playOrigin;
         holdFrom=Transform;
         return true;

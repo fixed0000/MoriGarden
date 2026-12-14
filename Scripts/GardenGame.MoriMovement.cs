@@ -90,8 +90,7 @@ public partial class GardenGame
                 else if (upsetTime<10)
                 {
                     upsetTime=12;
-                    pet.Joy=Math.Max(0,pet.Joy-8);
-                    pet.ObserveEvent(ChaoStateEvent.UnpleasantContact,"rock-bump");
+                    pet.Upset(ChaoUpset.RockBump);
                     Notify("Mori bumped into a rock and is upset.");
                     Save();
                 }
@@ -128,6 +127,7 @@ public partial class GardenGame
         if (moriTouch.Step(friendArt,dt)) { if (!moriTouch.Active && pettedResident==null) { petSession=false; pettingTime=0; } return; }
         if (carrying)
         {
+            if (pickupTime>=PickupDuration) pet.Carry.Lifted(ImportedChao.PlayerCarry);
             Vector3 hands=HandPosition()-Vector3.Up*(pet.IsEgg ? .20f : .15f);
             friend.Position = PickupPoint(hands);
             friend.Rotation = player.Rotation;
@@ -149,7 +149,6 @@ public partial class GardenGame
         {
             if (!moriRest.KeepSupport(friend, chaoMotion, pet, friendArt, dt, sleeping:true))
             {
-                sleeping=false;
                 leapAfterRising=false;
                 napRemaining=0;
                 wanderTime=0;
@@ -158,9 +157,9 @@ public partial class GardenGame
             using(var pose=ImportedChao.AuthorizeSleep(friendArt,moriRest,()=>sleeping))
                 if(pose.Granted)ImportedChao.SleepPose(friendArt,ChaoRest.MinimumSleep-napRemaining,pet.Manners);
             napRemaining-=dt;
-            if (napRemaining<=0 && pet.Energy>=100)
+            if (ChaoRestPolicy.WakesNaturally(napRemaining,pet.Energy))
             {
-                sleeping=false; moriRising.Begin(friendArt); leapAfterRising=!moriRest.GroundRest; moriRest.Wake(); wanderTime=0;
+                bool ground=moriRest.GroundRest; moriRest.Wake(pet); moriRising.Begin(friendArt); leapAfterRising=!ground; wanderTime=0;
             }
             return;
         }
@@ -178,7 +177,7 @@ public partial class GardenGame
         bool perchTime=coordinatedLeisure || GardenActivitiesEnabled && MainActivity.Allows(ChaoActivity.Wander);
         bool startCliff=perchTime && moriPillar.RouteRequested && !chaoMotion.OnCliffRoute && callTime<=0 && !swimmingTrip && !chaoMotion.Airborne &&
             !chaoMotion.IsSwimmingAt(friend.Position) && !chaoMotion.LeavingPond && !moriRest.Requested &&
-            !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriPillar.Active && pet.Energy>=45;
+            !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriPillar.Active && pet.Energy>=ChaoRestPolicy.CliffRouteMinimum;
         Vector3? cliff=zone==GardenZone.Garden && callTime<=0 && !swimmingTrip
             ? chaoMotion.CliffTarget(friend.Position,dt,startCliff) : null;
         if (startCliff && cliff!=null)
@@ -322,8 +321,7 @@ public partial class GardenGame
         if (hardLanding)
         {
             upsetTime=9;
-            pet.Joy=Math.Max(0,pet.Joy-5);
-            pet.ObserveEvent(ChaoStateEvent.UnpleasantContact,"hard-landing");
+            pet.Upset(ChaoUpset.HardLanding);
         }
         bool canSwim=ChaoTraversalProfile.CanSwim(pet);
         if (moving || inWater) chaoGait+=dt*(inWater && !canSwim ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));

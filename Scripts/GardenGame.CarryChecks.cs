@@ -106,7 +106,7 @@ public partial class GardenGame
             // ---- A spot taken by a rock or log is never used.
             Vector3? solid=null;
             for(float x=-60;x<70 && solid==null;x+=.7f)for(float z=-60;z<60 && solid==null;z+=.7f){var p=new Vector3(x,nav.Height(x,z),z);if(Overlaps(p+Vector3.Up*.2f,.15f))solid=p;}
-            if(solid is Vector3 rock){var safe=SafeCompanionPoint(rock);Check(!Overlaps(safe+Vector3.Up*.2f,.15f) && nav.Safe(safe),$"a spot inside a rock or log is replaced by clear ground ({rock} -> {safe})");}
+            if(solid is Vector3 rock){var safe=SafeChaoSetDown(pal.Body,pal.Pet.State,rock);Check(!Overlaps(safe+Vector3.Up*.2f,.15f) && nav.Safe(safe),$"a spot inside a rock or log is replaced by clear ground ({rock} -> {safe})");}
             else Check(false,"found an obstacle collider to test against");
 
             // ---- Carrying on into the Forgotten Greenhouse: the same Chao stays in the arms.

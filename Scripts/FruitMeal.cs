@@ -84,16 +84,14 @@ internal sealed class FruitMeal
             consumedBites++;
             if (favoriteGift)
             {
-                chao.Bond++;
-                chao.ChangeRelationship(1,giver!);
-                chao.Joy=Mathf.Min(100,chao.Joy+4);
+                chao.ReceiveFavoriteGift(giver!);
             }
             chao.FeedBite(fruit.Bites==FruitTree.BiteCount,fruit.Kind);
             if(fruit.Bites==FruitTree.BiteCount)chao.History.Record(ChaoMemoryKind.Pleasant,"food-"+fruit.Kind.ToLowerInvariant().Replace(' ','-'),chao.History.LastArea,
                 $"Enjoyed eating {fruit.Kind.ToLowerInvariant()}.",.5f,.35f,giver==null ? null : new[]{giver});
             ChaoSounds.Play(art,"bite");
             if (fruit.IsHeartFruit && fruit.Bites==FruitTree.BiteCount)
-                chao.CourtshipReadiness=100;
+                chao.BecomeReadyForCourtship("heart fruit");
             if (!fruit.IsHeartFruit && chao.Fullness>=100 && fruit.Bites<bitesAt.Length)
             {
                 Rejected=true;

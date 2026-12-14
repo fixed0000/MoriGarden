@@ -30,7 +30,7 @@ public partial class GardenGame
         if(MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Play)throw new Exception("Habit fixture did not select real need-based Play");
         for(int frame=0;frame<4000;frame++)
         {
-            const float dt=1f/60;pet.Tick(dt,false);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);
+            const float dt=1f/60;StepMoriPhysiology(dt);foreach(var t in world.GetChildren().OfType<ToyCar>())t.Advance(dt);UpdateEggs(dt);MoveFriend(dt);
             if(frame%120==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(Credits(pet,ChaoActivity.Play)==1 && Credits(sky.Chao!,ChaoActivity.Leisure)==1)break;
         }
@@ -49,7 +49,7 @@ public partial class GardenGame
         PetState? obsolete=null;string directory=Path.GetDirectoryName(savePath)!;
         for(int frame=0;frame<14000 && Credits(pet,ChaoActivity.Leisure)==0;frame++)
         {
-            const float dt=1f/60;pet.Tick(dt,false);UpdateEggs(dt);MoveFriend(dt);
+            const float dt=1f/60;StepMoriPhysiology(dt);UpdateEggs(dt);MoveFriend(dt);
             if(frame==120)
             {
                 var roster=BallParticipants().ToDictionary(c=>c.Id,c=>c.Pet);var bridge=new ChaoEditorBridge(Path.Combine(directory,"habit-editor"));bridge.Poll(roster,true);
