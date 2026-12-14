@@ -433,12 +433,12 @@ internal sealed class ChaoBallGame
         if(grip.Stage==ChaoGrip.Phase.Prepare)
         {
             float k=Mathf.SmoothStep(0,1,Mathf.Clamp(grip.StageTime/ChaoGrip.PrepareSeconds,0,1));
-            ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean*k,centre);ChaoGrip.TwoPaws(picker.Art,left,right,.45f*k);
+            ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean*k,centre,grip.Token);ChaoGrip.TwoPaws(picker.Art,left,right,.45f*k,grip.Token);
             if(k>=1)grip.Enter(this,ChaoGrip.Phase.Reach);
             return;
         }
         float reach=Mathf.SmoothStep(0,1,Mathf.Clamp(grip.StageTime/ChaoGrip.ReachSeconds,0,1));
-        ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean,centre);ChaoGrip.TwoPaws(picker.Art,left,right,.45f+.55f*reach);
+        ChaoGrip.Bend(picker.Art,ToyCar.BallPickLean,centre,grip.Token);ChaoGrip.TwoPaws(picker.Art,left,right,.45f+.55f*reach,grip.Token);
         if(reach<1)return;
         if(prop.GrabBall(picker.Actor,picker.Art)){grip.Enter(this,ChaoGrip.Phase.Lift);motionFrom=centre;Next(Phase.Lift);return;}
         // Not quite within the paws: let go of the pose and step again (never pull the ball over).
@@ -449,11 +449,12 @@ internal sealed class ChaoBallGame
     // The ball's centre is carried by the paws; the paws are placed on the contacts of that centre.
     private void HoldPose(ChaoIntroductions.Candidate holder,Vector3 centre,float lean,bool walking=false)
     {
+        if(!ImportedChao.CanResetGripPose(holder.Art))return;
         var grip=ChaoGrip.For(holder.Art);if(!grip.Claim(this))return;grip.Enter(this,ChaoGrip.Phase.Hold);
         if(!walking){ImportedChao.MovePose(holder.Art,0,false,false,false,false,false,false);holder.Art.Rotation=new(lean,0,0);}
         if(!ball!.CarryBall(holder.Actor,centre))return;
         var (left,right)=ToyCar.HoldContacts(holder.Actor,holder.Art,centre);
-        ChaoGrip.TwoPaws(holder.Art,left,right,1);ChaoGrip.Look(holder.Art,centre,70);
+        ChaoGrip.TwoPaws(holder.Art,left,right,1,grip.Token);ChaoGrip.Look(holder.Art,centre,70);
     }
     // Windup and release. Solo: straight up, a little in front. Shared: a lob to the partner's paws.
     private void StepThrow(float dt)
@@ -526,7 +527,7 @@ internal sealed class ChaoBallGame
                 grip.Enter(this,ChaoGrip.Phase.Reach);ImportedChao.StandForAction(catcher.Art);
                 var raised=ToyCar.HoldCentre(catcher.Actor,catcher.Art,true);var (l,r)=ToyCar.HoldContacts(catcher.Actor,catcher.Art,raised);
                 ImportedChao.MovePose(catcher.Art,0,false,false,false,false,false,false);catcher.Art.Rotation=new(-.05f,0,0);
-                ChaoGrip.TwoPaws(catcher.Art,l,r,Mathf.Clamp(time/.18f,.35f,1));
+                ChaoGrip.TwoPaws(catcher.Art,l,r,Mathf.Clamp(time/.18f,.35f,1),grip.Token);
             }
             ImportedChao.Attend(catcher.Art,prop.BallCentre,80);
             // Missed once it falls below the paws: it goes on bouncing by itself.

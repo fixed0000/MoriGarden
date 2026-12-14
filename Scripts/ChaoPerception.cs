@@ -3,7 +3,7 @@ using Godot;
 
 namespace Mori;
 
-internal enum ChaoVisibility { Visible, ObserverUnavailable, TargetUnavailable, OutOfRange, OutsideFieldOfView, Occluded }
+internal enum ChaoVisibility { Visible, ObserverUnavailable, TargetUnavailable, InvalidQuery, OutOfRange, OutsideFieldOfView, Occluded }
 
 internal readonly record struct ChaoSightResult(ChaoVisibility Status, Vector3 Eyes)
 {
@@ -13,10 +13,12 @@ internal readonly record struct ChaoSightResult(ChaoVisibility Status, Vector3 E
 // Physical sight only. Callers keep their own scan budgets, detection and decision rules.
 internal static class ChaoPerception
 {
-    private sealed class LastCheck { internal ChaoVisibility Status; }
+    private sealed class LastCheck { internal ChaoSightResult Result; }
     private static readonly ConditionalWeakTable<CharacterBody3D,LastCheck> lastChecks=new();
     internal static string? LastStatus(CharacterBody3D actor)=>
-        lastChecks.TryGetValue(actor,out var last) ? last.Status.ToString() : null;
+        lastChecks.TryGetValue(actor,out var last) ? last.Result.Status.ToString() : null;
+    internal static string? LastEyes(CharacterBody3D actor)=>
+        lastChecks.TryGetValue(actor,out var last) ? last.Result.Eyes.ToString() : null;
 
     private static bool Live(Node? node) =>
         GodotObject.IsInstanceValid(node) && node!.IsInsideTree() && !node.IsQueuedForDeletion();
@@ -40,16 +42,22 @@ internal static class ChaoPerception
         var eyes = Eyes(observer, observerPosition);
         ChaoSightResult Record(ChaoVisibility status)
         {
-            lastChecks.GetValue(observer,_=>new LastCheck()).Status=status;
-            return new(status,eyes);
+            var result=new ChaoSightResult(status,eyes);
+            lastChecks.GetValue(observer,_=>new LastCheck()).Result=result;
+            return result;
         }
         if (!point.IsFinite() || (target != null && (!Live(target) || target.GetWorld3D() != observer.GetWorld3D())))
             return Record(ChaoVisibility.TargetUnavailable);
+        var direction=facing ?? observer.GlobalBasis.Z;
+        if(!eyes.IsFinite() || float.IsNaN(range) || range<0 || !float.IsFinite(nearOmnidirectional) ||
+            nearOmnidirectional<0 || minimumDot is float limit &&
+            (!float.IsFinite(limit) || limit is < -1 or > 1 || !direction.IsFinite() || direction.LengthSquared()==0))
+            return Record(ChaoVisibility.InvalidQuery);
         var delta = point - eyes;
         var flat = new Vector3(delta.X, 0, delta.Z);
         if (flat.LengthSquared() > range * range) return Record(ChaoVisibility.OutOfRange);
         if (minimumDot is float dot && flat.LengthSquared() > nearOmnidirectional * nearOmnidirectional &&
-            (facing ?? observer.GlobalBasis.Z).Normalized().Dot(flat.Normalized()) < dot)
+            direction.Normalized().Dot(flat.Normalized()) < dot)
             return Record(ChaoVisibility.OutsideFieldOfView);
         var query = PhysicsRayQueryParameters3D.Create(eyes, point, 1);
         query.Exclude = new Godot.Collections.Array<Rid> { observer.GetRid() };

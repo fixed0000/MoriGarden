@@ -34,6 +34,7 @@ public partial class EmotionOrb : Node3D
     private bool upset, distressed;
     private bool mealUpset, mealHappy, ideaJoy;
     private string? ideaSymbol;
+    private ChaoAttentionOwner? ideaOwner;
     private float heartTime, reactionTime;
     private string symbol="?";
     private string displayed="";
@@ -41,7 +42,7 @@ public partial class EmotionOrb : Node3D
     public void Celebrate() { heartTime=1.1f; Refresh(); }
     public void WaitForPetting()
     {
-        heartTime=reactionTime=0; thinking=ideaJoy=mealHappy=mealUpset=upset=false; ideaSymbol=null; Refresh();
+        heartTime=reactionTime=0; thinking=ideaJoy=mealHappy=mealUpset=upset=false; ideaSymbol=null;ideaOwner=null; Refresh();
     }
     public void SetMealHappy(bool happy) { if (mealHappy==happy) return; mealHappy=happy; Refresh(); }
     public void SetMealUpset(bool value) { mealUpset=value; Refresh(); }
@@ -63,6 +64,19 @@ public partial class EmotionOrb : Node3D
     }
 
     public void SetIdea(string? glyph,bool happy)
+    {
+        if(glyph==null && ideaOwner!=null)return;
+        ideaOwner=null;
+        ApplyIdea(glyph,happy);
+    }
+    internal void SetIdea(ChaoAttentionOwner owner,string? glyph,bool happy)
+    {
+        if(glyph==null && ideaOwner!=owner)return;
+        ideaOwner=glyph!=null ? owner : null;
+        ApplyIdea(glyph,happy);
+    }
+    internal string? IdeaOwner=>ideaOwner?.Source;
+    private void ApplyIdea(string? glyph,bool happy)
     {
         if (ideaSymbol==glyph && ideaJoy==happy) return;
         ideaSymbol=glyph;

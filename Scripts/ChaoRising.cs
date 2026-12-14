@@ -18,7 +18,7 @@ internal sealed class ChaoRising
         ImportedChao.StandUpPose(art,from,height,time/1.5f,fromCrawl);
         if (time<1.5f) return true;
         Active=false;
-        ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+        ImportedChao.FinishRise(art);
         ImportedChao.PauseAfterAction(art);
         return true;
     }

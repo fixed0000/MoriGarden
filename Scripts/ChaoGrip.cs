@@ -18,6 +18,7 @@ internal sealed class ChaoGrip
     internal static bool Owned(Node3D art)=>grips.TryGetValue(art,out var grip) && grip.Owner!=null;
     internal static bool OwnedBy(Node3D art,object owner)=>grips.TryGetValue(art,out var grip) && ReferenceEquals(grip.Owner,owner);
     internal object? Owner {get;private set;}
+    internal object? Token {get;private set;}
     internal bool IsOwner(object owner)=>ReferenceEquals(Owner,owner);
     internal Phase Stage {get;private set;}
     internal float StageTime {get;private set;}
@@ -29,7 +30,7 @@ internal sealed class ChaoGrip
     internal bool Claim(object owner)
     {
         if(Owner!=null && !ReferenceEquals(Owner,owner))return false;
-        if(Owner==null){Owner=owner;Claims++;Stage=Phase.Prepare;StageTime=0;}
+        if(Owner==null){Owner=owner;Token=new();Claims++;Stage=Phase.Prepare;StageTime=0;}
         return true;
     }
     internal void Enter(object owner,Phase phase){if(ReferenceEquals(Owner,owner) && Stage!=phase){Stage=phase;StageTime=0;}}
@@ -39,9 +40,12 @@ internal sealed class ChaoGrip
     internal void Release(object owner,Node3D? art)
     {
         if(!ReferenceEquals(Owner,owner))return;
-        Owner=null;Stage=Phase.Free;StageTime=0;Releases++;
-        if(art!=null && GodotObject.IsInstanceValid(art)){art.Rotation=Vector3.Zero;ImportedChao.StandForAction(art);ImportedChao.PauseAfterAction(art);}
+        Owner=null;Token=null;Stage=Phase.Free;StageTime=0;Releases++;
+        if(art!=null && GodotObject.IsInstanceValid(art) && ImportedChao.CanResetGripPose(art))
+        {art.Rotation=Vector3.Zero;ImportedChao.StandForAction(art);ImportedChao.PauseAfterAction(art);}
     }
+    private static bool CanWrite(Node3D art,object? token)=>grips.TryGetValue(art,out var grip) ?
+        ReferenceEquals(grip.Token,token) : token==null;
 
     // Shoulder joint (world) and the farthest natural reach of one paw from it.
     internal static bool Shoulder(Node3D art,bool right,out Vector3 joint,out float reach)
@@ -67,8 +71,9 @@ internal sealed class ChaoGrip
     internal const float ContactTolerance=.006f;
     internal static bool Reachable(Node3D art,Vector3 left,Vector3 right)=>Shortfall(art,left,right)<=ContactTolerance;
     // Paws toward two contacts (weight 0..1 blends from the current pose); returns the larger gap left.
-    internal static float TwoPaws(Node3D art,Vector3 left,Vector3 right,float weight)
+    internal static float TwoPaws(Node3D art,Vector3 left,Vector3 right,float weight,object? token=null)
     {
+        if(!CanWrite(art,token) || !ImportedChao.CanResetGripPose(art))return float.PositiveInfinity;
         ImportedChao.Pose(art,ChaoPoseKind.Grip);
         float gap=0;
         if(art.FindChild("PaddleL",true,false) is Node3D l)gap=Mathf.Max(gap,ImportedChao.ReachPaw(art,l,left,weight));
@@ -76,15 +81,17 @@ internal sealed class ChaoGrip
         return gap;
     }
     // One paw toward a contact (a rattle handle); the other paw keeps its pose.
-    internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight)
+    internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight,object? token=null)
     {
+        if(!CanWrite(art,token) || !ImportedChao.CanResetGripPose(art))return float.PositiveInfinity;
         ImportedChao.Pose(art,ChaoPoseKind.Grip);
         return art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? ImportedChao.ReachPaw(art,paw,contact,weight) : 0;
     }
     // Bends the body forward about the feet (rotation only, nothing scaled) so the shoulders
     // come down toward a low item, and lets the head follow the item.
-    internal static void Bend(Node3D art,float lean,Vector3 look)
+    internal static void Bend(Node3D art,float lean,Vector3 look,object? token=null)
     {
+        if(!CanWrite(art,token) || !ImportedChao.CanResetGripPose(art))return;
         ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         art.Rotation=new(lean,0,0);
         Look(art,look);

@@ -16,6 +16,7 @@ public partial class ImportedChao
     private float presentationClock,blinkAt,blinkAge=-1,nextIdleLook,idleYaw,idlePitch;
     private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight;
     private ChaoExpression requestedExpression;
+    private ChaoAction? expressionAction;
     private float expressionUntil,expressionIntensity=1,visualIntensity;
     private ChaoPoseKind expressionPose;
     private bool blinkSuppressed;
@@ -48,10 +49,13 @@ public partial class ImportedChao
     internal static object? VisualSnapshot(Node3D art,CharacterBody3D actor,ChaoAirPhase phase)=>
         art is ImportedChao model ? new
         {
-            Visibility=ChaoPerception.LastStatus(actor), Pose=model.PoseKind.ToString(),
-            AttentionOwner=model.attentionRequests.Owner, AttentionPriority=model.attentionRequests.Priority,
+            Visibility=ChaoPerception.LastStatus(actor), Pose=model.PoseKind.ToString(),RejectedPose=model.rejectedPose,
+            SightEyes=ChaoPerception.LastEyes(actor),
+            AttentionOwner=model.attentionRequests.Owner, AttentionToken=model.attentionRequests.Token, AttentionPriority=model.attentionRequests.Priority,
             AttentionTarget=model.attention?.ToString(), AirPhase=phase.ToString(),
             GripOwner=ChaoGrip.Owned(art) ? ChaoGrip.For(art).Owner?.GetType().Name : null,
+            ExpressionOwner=model.expressionAction?.Lifecycle?.Owns(model.expressionAction)==true ? model.expressionAction.Owner : null,
+            SymbolOwner=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.IdeaOwner,
             Symbol=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph
         } : null;
     private Quaternion previousHead;
@@ -84,7 +88,39 @@ public partial class ImportedChao
         if(!string.IsNullOrWhiteSpace(id))model.BindVocal(id);
         model.personality=state;model.heldExternally=held;
     }
-    internal static void Pose(Node3D art,ChaoPoseKind kind){if(art is ImportedChao model){model.RestoreIdleGestureOffsets();if(kind!=ChaoPoseKind.Idle){model.idleGestures?.Cancel(model.presentationClock,"Protected "+kind);model.idleOffsets=default;}model.PoseKind=kind;model.poseSerial++;}}
+    private float protectedPoseAt=float.NegativeInfinity;
+    private string? rejectedPose;
+    private static bool ProtectsBase(ChaoPoseKind kind)=>kind is ChaoPoseKind.Sleep or ChaoPoseKind.Rise or
+        ChaoPoseKind.Held or ChaoPoseKind.Distress or ChaoPoseKind.Air or ChaoPoseKind.Water;
+    private bool BaseProtectedThisStep=>protectedPoseAt==presentationClock && ProtectsBase(PoseKind);
+    internal static void FinishRise(Node3D art)
+    {
+        if(art is ImportedChao model && model.PoseKind==ChaoPoseKind.Rise)
+            model.protectedPoseAt=float.NegativeInfinity;
+        MovePose(art,0,false,false,false,false,false,false);
+    }
+    internal static bool CanResetGripPose(Node3D art)=>art is not ImportedChao model || !model.BaseProtectedThisStep;
+    private bool CanApplyPose(ChaoPoseKind kind)
+    {
+        if(kind==ChaoPoseKind.Thought && ChaoGrip.Owned(this))
+        {
+            rejectedPose="Thought: physical grip owns the arms";
+            return false;
+        }
+        if(kind is not (ChaoPoseKind.Idle or ChaoPoseKind.Walk or ChaoPoseKind.Thought) || !BaseProtectedThisStep)return true;
+        rejectedPose=$"{kind}: {PoseKind} owns the base pose for this step";
+        return false;
+    }
+    internal static bool Pose(Node3D art,ChaoPoseKind kind)
+    {
+        if(art is not ImportedChao model)return true;
+        if(!model.CanApplyPose(kind))return false;
+        model.RestoreIdleGestureOffsets();
+        if(kind!=ChaoPoseKind.Idle){model.idleGestures?.Cancel(model.presentationClock,"Protected "+kind);model.idleOffsets=default;}
+        model.PoseKind=kind;model.poseSerial++;
+        if(ProtectsBase(kind))model.protectedPoseAt=model.presentationClock;
+        return true;
+    }
     internal static void Attend(Node3D art,Vector3 point,int priority=50,float seconds=.25f,
         [CallerFilePath] string file="",[CallerMemberName] string member="")
         =>Attend(art,new ChaoAttentionOwner(System.IO.Path.GetFileNameWithoutExtension(file)+"."+member,Guid.Empty),point,priority,seconds);
@@ -103,9 +139,11 @@ public partial class ImportedChao
         if(session?.MemberFor(viewer.Id)?.Action is {} action)
             Attend(viewer.Art,new(session.Executor,action.Id),Vector3.Up*height,priority,target:peer.Actor,action:action);
     }
-    internal static void Express(Node3D art,ChaoExpression expression,float seconds=.3f,float intensity=1)
+    internal static void Express(Node3D art,ChaoExpression expression,float seconds=.3f,float intensity=1,ChaoAction? action=null)
     {
         if(art is not ImportedChao model)return;
+        if(action!=null && action.Lifecycle?.Owns(action)!=true)return;
+        model.expressionAction=action;
         model.expressionPose=model.PoseKind;model.requestedExpression=expression;model.expressionUntil=model.presentationClock+seconds;model.expressionIntensity=Mathf.Clamp(intensity,0,1);
     }
     private static float Ease(float value,float target,float speed,float dt)=>Mathf.Lerp(value,target,1-Mathf.Exp(-speed*dt));
@@ -116,7 +154,8 @@ public partial class ImportedChao
         if(PoseKind!=ChaoPoseKind.Held){heldFace=ChaoExpression.Neutral;heldIntensity=0;HeldReason="";heldInputs=null;}
         presentationPoseWritten=poseSerial!=lastPresentationPose;
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
-            personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil ? requestedExpression : null,expressionIntensity,expressionPose,
+            personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil &&
+                (expressionAction==null || expressionAction.Lifecycle?.Owns(expressionAction)==true) ? requestedExpression : null,expressionIntensity,expressionPose,
             moodFromReaction:personality?.Mood.DecidingReaction!=null,heldComfort:heldFace,heldComfortIntensity:heldIntensity);
         Expression=expressionDecision.Expression;
         if(Expression!=previousExpression){emotionSince=presentationClock;previousExpression=Expression;}
@@ -157,7 +196,7 @@ public partial class ImportedChao
             if(!softRestKnown){softRest=softBody.Position;softRestKnown=true;}
             softBody.Position=softRest;
         }
-        if(!heldExternally && PoseKind==ChaoPoseKind.Idle && personality!=null && poseSerial!=lastPresentationPose)
+        if(AllowsIdleOffsets && personality!=null && poseSerial!=lastPresentationPose)
         {
             float joy=happyWeight*.5f+delightWeight*.9f;
             float age=presentationClock-emotionSince;
@@ -179,7 +218,8 @@ public partial class ImportedChao
         bool free=AllowsGaze;
         if(free && attention is {} target)
         {
-            var local=actor.ToLocal(target)-Vector3.Up*.27f;
+            var frame=(Node3D)head.GetParent();
+            var local=frame.GlobalBasis.Inverse()*(target-VisualEyes);
             float tilt=ChaoExpressionLayer.IsFree(PoseKind) && !heldExternally ? -.06f*curiousWeight : 0;
             desired=Quaternion.FromEuler(new(Mathf.Clamp(-Mathf.Atan2(local.Y,new Vector2(local.X,local.Z).Length()),-.4f,.35f),Mathf.Clamp(Mathf.Atan2(local.X,local.Z),-.55f,.55f),tilt));
         }

@@ -10,6 +10,7 @@ internal sealed class ChaoAction
 {
     internal Guid Id { get; }=Guid.NewGuid();
     internal string ChaoId { get; }
+    internal ChaoActionLifecycle? Lifecycle { get; init; }
     internal Guid SessionId { get; }
     internal Guid? SharedSessionId { get; private set; }
     internal string SharedRole { get; set; }="";
@@ -73,7 +74,7 @@ internal sealed class ChaoActionLifecycle
         ActivityInterruptibility interruptibility,double now,string reason,Guid? sharedSession=null)
     {
         if(Current!=null)return null;
-        return Current=new(chaoId,sessionId,sharedSession,area,type,target,owner,decision,interruptibility,now,reason);
+        return Current=new(chaoId,sessionId,sharedSession,area,type,target,owner,decision,interruptibility,now,reason){Lifecycle=this};
     }
     // Handover of an existing individual action into a shared session.
     internal bool AttachShared(ChaoAction action,Guid shared)=>Owns(action) && action.BindShared(shared);

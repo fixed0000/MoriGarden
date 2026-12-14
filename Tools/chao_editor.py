@@ -745,10 +745,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         visual = navigation.get("visual") or {}
         if visual:
             lines.append(f"Pose · {visual.get('Pose')} · air phase {visual.get('AirPhase')}")
+            if visual.get("RejectedPose"):
+                lines.append(f"Rejected pose · {visual['RejectedPose']}")
             if visual.get("Visibility"):
-                lines.append(f"Last sight check · {visual['Visibility']}")
+                lines.append(f"Last sight check · {visual['Visibility']} · eyes {visual.get('SightEyes')}")
             if visual.get("AttentionOwner"):
                 lines.append(f"Gaze · {visual['AttentionOwner']} · priority {visual['AttentionPriority']} · {visual['AttentionTarget']}")
+                lines.append(f"Gaze token · {visual.get('AttentionToken')}")
             if visual.get("GripOwner"):
                 lines.append(f"Hands · {visual['GripOwner']}")
             if visual.get("Symbol"):

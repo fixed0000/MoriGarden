@@ -35,6 +35,9 @@ public partial class ImportedChao : Node3D
     public static void DiscardPose(Node3D art) { if (art is ImportedChao model) model.discardTime=.55f; }
     private Vector3 development=Vector3.One;
     private float restEyeHeight=.30f;
+    private Node3D? eyePivot;
+    private Vector3 eyeInPivot;
+    internal Vector3 VisualEyes=>GodotObject.IsInstanceValid(eyePivot) ? eyePivot!.ToGlobal(eyeInPivot) : ToGlobal(Vector3.Up*restEyeHeight);
     // Sampled from the authored eye meshes before animation. Decorative head offsets and
     // facial animation never change the sight ray used by simulation.
     internal float SimulationEyeHeight=>restEyeHeight*development.Y*Scale.Y;
@@ -323,7 +326,7 @@ public partial class ImportedChao : Node3D
         float otherSide=Mathf.SmoothStep(0,1,Mathf.Clamp((phase-18)/1.5f,0,1));
         float repeat=Mathf.SmoothStep(0,1,Mathf.Clamp((phase-30)/2.9f,0,1));
         float roll=Mathf.Lerp(Mathf.Lerp(88*back,-88,otherSide),0,repeat);
-        Gait(art,0,false,false);
+        ApplyGait(art,0,false,false);
         CloseEyes(art,true);
         var scale=art.Scale;
         Basis LyingBasis(float angle) => new Basis(Vector3.Back,Mathf.DegToRad(angle))*
@@ -379,7 +382,7 @@ public partial class ImportedChao : Node3D
         StandForAction(art);
         if (art is ImportedChao model) model.alignSoles=false;
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(weight,0,1));
-        Gait(art,0,false,false); CloseEyes(art,false);
+        ApplyGait(art,0,false,false); CloseEyes(art,false);
         art.Quaternion=Quaternion.Identity.Slerp(new Quaternion(Vector3.Right,-1.30f),blend);
         art.Position=Vector3.Up*Mathf.Lerp(.008f,.075f,blend);
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
@@ -431,7 +434,7 @@ public partial class ImportedChao : Node3D
         model.alignSoles=false;
         float t=Mathf.Clamp(progress,0,1);
         if (starting || model.riseFrom.Count==0) model.CaptureRiseStart();
-        Gait(art,0,false,false); CloseEyes(art,false);
+        ApplyGait(art,0,false,false); CloseEyes(art,false);
         float push=Mathf.SmoothStep(0,1,Mathf.Clamp((t-(fromCrawl ? 0 : .28f))/(fromCrawl ? .85f : .65f),0,1));
         art.Quaternion=from.Slerp(Quaternion.Identity,push);
         art.Position=fromHeight.Lerp(Vector3.Up*.008f,push);
@@ -535,6 +538,12 @@ public partial class ImportedChao : Node3D
 
     public static void Gait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
     {
+        if(art is ImportedChao model && model.BaseProtectedThisStep)return;
+        ApplyGait(art,phase,moving,swimming,sprinting,struggling,distancePhase);
+    }
+    private static void ApplyGait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
+    {
+        bool occupiedArms=ChaoGrip.Owned(art);
         if(!distancePhase && art is ImportedChao tempo && tempo.personality!=null && !swimming && !tempo.crawls)phase=phase*1.65f*tempo.individualPace+tempo.individualPhase;
         // In the planted-step cycle the left foot is forward at phase 0, so the right arm leads then.
         float swing=moving ? (distancePhase && !swimming ? Mathf.Cos(phase) : Mathf.Sin(phase*(struggling ? 2.3f : 1))) : 0;
@@ -559,7 +568,7 @@ public partial class ImportedChao : Node3D
                     new Vector3(0,heelClearance+Mathf.Max(0,stride)*.025f,stride*(sprinting ? .043f : .032f)));
             }
             Paddle:
-            if (art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
+            if (!occupiedArms && art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
             {
                 if (art is ImportedChao imported)
                 {
@@ -577,6 +586,8 @@ public partial class ImportedChao : Node3D
 
     public static void MovePose(Node3D art,float phase,bool moving,bool water,bool swims,bool sprinting,bool airborne,bool flying,bool authoredPhase=false,bool forceCrawl=false,bool backwards=false)
     {
+        if(art is ImportedChao poseOwner && !poseOwner.CanApplyPose(water ? ChaoPoseKind.Water :
+            airborne ? ChaoPoseKind.Air : moving ? ChaoPoseKind.Walk : ChaoPoseKind.Idle))return;
         var shownBody=art.Transform;
         var shownHead=(art.FindChild("HeadPivot",true,false) as Node3D)?.Quaternion;
         bool distanceGait=false;
@@ -590,7 +601,7 @@ public partial class ImportedChao : Node3D
                 phase=travelledPhase;distanceGait=true;
             }
         }
-        Pose(art,water ? ChaoPoseKind.Water : airborne ? ChaoPoseKind.Air : moving ? ChaoPoseKind.Walk : ChaoPoseKind.Idle);
+        if(!Pose(art,water ? ChaoPoseKind.Water : airborne ? ChaoPoseKind.Air : moving ? ChaoPoseKind.Walk : ChaoPoseKind.Idle))return;
         bool turning=false;
         if (art is ImportedChao turningModel && art.GetParent() is Node3D actor)
         {
@@ -610,7 +621,7 @@ public partial class ImportedChao : Node3D
         float pitch=water ? (swims ? 85 : 12+Mathf.Sin(phase*2.6f)*11) : sprinting ? 30 : airborne ? 20 : 0;
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
             head.RotationDegrees=new(water ? -pitch+12 : 0,0,0);
-        Gait(art,phase,moving || water || turning,water,sprinting,struggling,distanceGait);
+        ApplyGait(art,phase,moving || water || turning,water,sprinting,struggling,distanceGait);
         art.RotationDegrees=new(pitch,0,struggling ? Mathf.Sin(phase*2.3f)*15 : 0);
         art.Position=Vector3.Up*(water ? (swims ? .19f : -.085f)+Mathf.Sin(phase*(struggling ? 2.1f : 1))*(struggling ? .032f : .012f) :
             airborne ? .025f : .008f);
@@ -649,7 +660,7 @@ public partial class ImportedChao : Node3D
             if (crawler.crawlShift>0)
             {
                 float step=crawler.presentationClock-crawler.crawlShiftClock;
-                float dt=step>0 && step<.1f ? step : 1f/60;
+                float dt=step>=0 && step<.1f ? step : 1f/60;
                 crawler.crawlShiftClock=crawler.presentationClock;
                 crawler.crawlShift=Mathf.Max(0,crawler.crawlShift-dt);
                 float follow=1-Mathf.Exp(-12*dt);
@@ -666,13 +677,13 @@ public partial class ImportedChao : Node3D
         KeepLimbsAttached(art);
     }
     private const float CrawlShiftTime=.35f;
-    private float crawlShift,crawlShiftClock;
+    private float crawlShift,crawlShiftClock=-1;
 
     public static void ClimbPose(Node3D art,float elapsed)
     {
         Pose(art,ChaoPoseKind.Air);
         CloseEyes(art,false);
-        Gait(art,elapsed*11,true,false);
+        ApplyGait(art,elapsed*11,true,false);
         art.Position=Vector3.Up*.014f;
         art.Rotation=new(.19f,0,0);
         for (int side=-1;side<=1;side+=2)
@@ -684,7 +695,7 @@ public partial class ImportedChao : Node3D
     {
         Pose(art,ChaoPoseKind.Interaction);
         CloseEyes(art,false);
-        Gait(art,0,false,false);
+        ApplyGait(art,0,false,false);
         art.Position=Vector3.Up*(jump*.28f-.034f);
         art.Rotation=new(-.14f*(1-jump),0,0);
         if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.09f,rub,0);
@@ -725,8 +736,8 @@ public partial class ImportedChao : Node3D
 
     public static void IdeaPose(Node3D art,float weight=1)
     {
-        Pose(art,ChaoPoseKind.Thought);
-        Gait(art,0,false,false);
+        if(!Pose(art,ChaoPoseKind.Thought))return;
+        ApplyGait(art,0,false,false);
         CloseEyes(art,false);
         art.Rotation=Vector3.Zero;
         art.Position=Vector3.Zero;
@@ -738,8 +749,8 @@ public partial class ImportedChao : Node3D
 
     public static void ThinkPose(Node3D art,float remaining)
     {
-        Pose(art,ChaoPoseKind.Thought);
-        Gait(art,0,false,false);
+        if(!Pose(art,ChaoPoseKind.Thought))return;
+        ApplyGait(art,0,false,false);
         art.Rotation=Vector3.Zero;
         art.Position=Vector3.Zero;
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
@@ -988,15 +999,20 @@ public partial class ImportedChao : Node3D
             if (child!=head && (name.StartsWith("Head_") || name.Contains("Eye") || name.Contains("Mouth")))
                 child.Reparent(head,true);
         }
-        float eyeHeight=0;
+        Vector3 eyeCenter=Vector3.Zero;
         int eyes=0;
         foreach (var node in head.FindChildren("*_Eye","MeshInstance3D",true,false))
             if (node is MeshInstance3D eye)
             {
-                eyeHeight+=model.ToLocal(eye.ToGlobal(eye.GetAabb().GetCenter())).Y;
+                eyeCenter+=head.ToLocal(eye.ToGlobal(eye.GetAabb().GetCenter()));
                 eyes++;
             }
-        if (eyes>0) model.restEyeHeight=eyeHeight/eyes;
+        if (eyes>0)
+        {
+            model.eyePivot=head;
+            model.eyeInPivot=eyeCenter/eyes;
+            model.restEyeHeight=model.ToLocal(model.VisualEyes).Y;
+        }
         var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.508f,-.015f) };
         model.AddChild(orb);
         var orbColor=EmotionOrb.OrbColor;
