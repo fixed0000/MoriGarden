@@ -102,7 +102,36 @@ public partial class ToyCar : CharacterBody3D
         if(playReservation!=null)playRegistry?.Release(playReservation);
         playReservation=null;
     }
-    public override void _ExitTree(){ReleasePlaybackReservation();EndManagedPlay();}
+    public override void _ExitTree(){ReleasePlayGrip();ReleasePlaybackReservation();EndManagedPlay();}
+    private ChaoGrip.Lease? playGrip;
+    private Node3D? gripArt;
+
+    private protected bool EnsurePlayGrip(Node3D art)
+    {
+        if(ReferenceEquals(gripArt,art) && playGrip is {} current && current.Grip.Owns(current))return true;
+        ReleasePlayGrip();
+        var hands=IsRattle ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Both;
+        var action=playAction?.Lifecycle?.Owns(playAction)==true ? playAction : null;
+        playGrip=ChaoGrip.For(art).Claim(this,hands,action);
+        if(playGrip==null)return false;
+        gripArt=art;
+        playGrip.Grip.Enter(playGrip,ChaoGrip.Phase.Hold);
+        return true;
+    }
+    private protected void ReleasePlayGrip()
+    {
+        if(playGrip is {} lease)
+            lease.Grip.Release(lease,IsInstanceValid(gripArt) ? gripArt : null,resetPose:false);
+        playGrip=null;
+        gripArt=null;
+    }
+
+    private protected void PlayHands(Node3D art,Vector3 left,Vector3 right)
+    {
+        ImportedChao.Attend(art,(left+right)*.5f,65);
+        ChaoGrip.TwoPaws(art,left,right,1,playGrip);
+    }
+
     private protected PetState? playChao;
     private protected Node3D? playArt;
     private protected float playing, cooldown;
@@ -143,7 +172,7 @@ public partial class ToyCar : CharacterBody3D
         player==actor && playArt!=null && playing<PlayDuration && (IsRattle || IsInstrument);
     internal PetState? PlayState => playChao;
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
-    {if(player==actor){playChao=state;playArt=art;}}
+    {if(player==actor){if(!ReferenceEquals(playArt,art))ReleasePlayGrip();playChao=state;playArt=art;}}
     internal void FinishBall()
     {
         if (player==null) return;
@@ -399,6 +428,7 @@ public partial class ToyCar : CharacterBody3D
     {
         if(IsInstrument && playChao!=null && playing>2)ChaoToyAutonomy.For(playChao).FinishedMusic(playChao,playing>=PlayDuration);
         FinishEnsemble();
+        ReleasePlayGrip();
         socialActorId=null;
         preferenceSession="";
         habitSession="";
@@ -468,7 +498,13 @@ public partial class ToyCar : CharacterBody3D
         Basis=actor.Basis*new Basis(Vector3.Right,-(RattleTilt+RattleShake*Mathf.Sin(phase)));
         Position=grip-Basis*RattleGripPoint;
         if (player==actor) PlaceHeld(Position,Basis);
-        ImportedChao.OnePawGrip(art,ToGlobal(RattleGripPoint),right:true);
+        var contact=ToGlobal(RattleGripPoint);
+        if(player==actor)
+        {
+            ImportedChao.Attend(art,contact,65);
+            ChaoGrip.OnePaw(art,contact,true,1,playGrip);
+        }
+        else ImportedChao.OnePawGrip(art,contact,right:true);
     }
 
     internal void PushAside(Vector3 travel)
@@ -525,6 +561,8 @@ public partial class ToyCar : CharacterBody3D
     {
         if (player!=actor) return false;
         if(IsBeachBall && BallManaged)return false;
+        if((IsInstrument || IsRattle) && playing<PlayDuration &&
+            (!ImportedChao.CanResetGripPose(art) || !EnsurePlayGrip(art)))return false;
         ImportedChao.StandForAction(art);
         playArt=art;
         if (IsBeachBall)
@@ -535,6 +573,7 @@ public partial class ToyCar : CharacterBody3D
         }
         if (playing>=PlayDuration)
         {
+            ReleasePlayGrip();
             ImportedChao.ReceivePose(art,.55f);
             // The bow toward the item being put down starts once the item has left the body.
             float down=Mathf.Clamp((playing-PlayDuration)/.45f,0,1);
@@ -548,7 +587,7 @@ public partial class ToyCar : CharacterBody3D
             GardenContact.SupportItem(this,actor.Position.Y+.04f);
             ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             // The paws beat the near half of each drumhead, within the arm's natural reach.
-            ImportedChao.InstrumentHands(art,ToGlobal(new(-.095f,.19f+.04f*Mathf.Max(0,Mathf.Sin(playing*Mathf.Tau*2)),-.06f)),
+            PlayHands(art,ToGlobal(new(-.095f,.19f+.04f*Mathf.Max(0,Mathf.Sin(playing*Mathf.Tau*2)),-.06f)),
                 ToGlobal(new(.095f,.19f+.04f*Mathf.Max(0,-Mathf.Sin(playing*Mathf.Tau*2)),-.06f)));
             if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.12f,0,0);
             int hit=(int)(playing*4);
@@ -561,17 +600,17 @@ public partial class ToyCar : CharacterBody3D
             // Keyboard flat at belly height, its near keys within reach and clear of the chin (--prop-search).
             else PlaceHeld(Held(actor,art,SynthHoldOffset),actor.Basis*new Basis(Vector3.Up,Mathf.Pi));
             if (strap!=null) strap.Show();
-            ImportedChao.InstrumentPose(art,playing,IsElectricGuitar);
+            ImportedChao.InstrumentPose(art,playing,IsElectricGuitar,playGrip);
             if (IsSynthesizer)
                 {
-                ImportedChao.InstrumentHands(art,ToGlobal(new(.09f,.105f,.06f)),ToGlobal(new(-.09f,.105f+.009f*Mathf.Sin(playing*13),.06f)));
+                PlayHands(art,ToGlobal(new(.09f,.105f,.06f)),ToGlobal(new(-.09f,.105f+.009f*Mathf.Sin(playing*13),.06f)));
                 var look=GlobalPosition;look.Y=actor.Position.Y+.26f*BodySize(art).Y;ImportedChao.Attend(art,look,70);
             }
             else
                 // Left paw on the neck (sliding a little between chords), right paw strumming
                 // across the strings over the body, on the string surface the player sees.
             {
-                ImportedChao.InstrumentHands(art,GuitarPoint(new(0,.06f,.17f+.02f*Mathf.Sin(playing*1.3f))),
+                PlayHands(art,GuitarPoint(new(0,.06f,.17f+.02f*Mathf.Sin(playing*1.3f))),
                     GuitarPoint(new(.016f*Mathf.Sin(playing*27),.08f,.03f)));
                 // Watching the chord hand on the neck (as guitarists do), the head stays up and the
                 // chin clear of the guitar body instead of looking down between the paws.
@@ -586,7 +625,7 @@ public partial class ToyCar : CharacterBody3D
         {
             PlaceHeld(Held(actor,art,new(0,.148f+.004f*wobble,.145f)),actor.Basis*new Basis(Vector3.Back,.06f*wobble));
             ImportedChao.MovePose(art,0,false,false,false,false,false,false);
-            ImportedChao.InstrumentHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)));
+            PlayHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)));
             int phrase=(int)(playing/1.24f);
             if (phrase!=lastShake) { ChaoSounds.Play(this,"flute"); lastShake=phrase; }
             return true;

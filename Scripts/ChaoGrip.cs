@@ -66,6 +66,7 @@ internal sealed class ChaoGrip
     }
     private static bool CanWrite(Node3D art,Lease? lease,Hands hands)=>lease!=null &&
         grips.TryGetValue(art,out var grip) && grip.Owns(lease) && (lease.Hands & hands)==hands;
+    internal static bool Authorizes(Node3D art,Lease lease,Hands hands)=>CanWrite(art,lease,hands);
 
     // Shoulder joint (world) and the farthest natural reach of one paw from it.
     internal static bool Shoulder(Node3D art,bool right,out Vector3 joint,out float reach)

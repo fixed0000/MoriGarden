@@ -19,7 +19,13 @@ public partial class WateringCan : Node3D
     private void ReleaseReservation()
     {if(reservation!=null)registry?.Release(reservation);reservation=null;}
     public override void _ExitTree()
-    {ReleaseReservation();individual?.End(action,ChaoActionOutcome.Cancelled,"Watering can left the location");action=null;}
+    {ReleaseGrip();ReleaseReservation();individual?.End(action,ChaoActionOutcome.Cancelled,"Watering can left the location");action=null;}
+    private ChaoGrip.Lease? carryGrip;
+    private void ReleaseGrip()
+    {
+        if(carryGrip is {} grip)grip.Grip.Release(grip,null,resetPose:false);
+        carryGrip=null;
+    }
     private Node3D? ownerArt;
     private Stage stage;
     private readonly ChaoWander detour=new();
@@ -126,6 +132,13 @@ public partial class WateringCan : Node3D
         if (owner!=actor) return false;
         if (!Qualified(pet)) { Finish(ChaoActionOutcome.Interrupted,"Chao no longer qualifies to water"); return false; }
         lease=.45f;
+        if(stage!=Stage.Approach && (carryGrip==null || !ChaoGrip.Authorizes(art,carryGrip,ChaoGrip.Hands.Both)))
+        {
+            ReleaseGrip();
+            carryGrip=ChaoGrip.For(art).Claim(this,action:action);
+            if(carryGrip==null){Finish(ChaoActionOutcome.Interrupted,"Watering grip unavailable");return false;}
+            carryGrip.Grip.Enter(carryGrip,ChaoGrip.Phase.Hold);
+        }
         elapsed+=dt;
         switch (stage)
         {
@@ -227,6 +240,7 @@ public partial class WateringCan : Node3D
     private PetState? thinkingPet;
     private void Finish(ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Watering interrupted")
     {
+        ReleaseGrip();
         if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,this,"Watering interrupted");
         if (IsInstanceValid(ownerArt))
         {
@@ -351,7 +365,7 @@ public partial class WateringCan : Node3D
     private bool CarryTo(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 goal,float dt,bool followWaypoints=false)
     {
         bool arrived=WalkTo(actor,art,pet,motion,goal,dt,followWaypoints);
-        ImportedChao.ReceivePose(art,.86f);
+        ImportedChao.ApplyReceivePose(art,.86f,carryGrip);
         Hold(actor,0,0);
         return arrived;
     }
@@ -364,9 +378,9 @@ public partial class WateringCan : Node3D
         Rotation=new(tip,actor.Rotation.Y,0);
     }
 
-    private static void Bend(Node3D art,float lean)
+    private void Bend(Node3D art,float lean)
     {
-        ImportedChao.ReceivePose(art,.92f);
+        if(!ImportedChao.ApplyReceivePose(art,.92f,carryGrip))return;
         art.Rotation=new(lean,0,0);
         art.Position=Vector3.Zero;
     }

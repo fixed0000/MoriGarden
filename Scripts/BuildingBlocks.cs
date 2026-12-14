@@ -269,6 +269,9 @@ public partial class BuildingBlocks : ToyCar
     public override bool PlayPose(CharacterBody3D actor,Node3D art)
     {
         if(player!=actor)return false;
+        bool contact=carried>=0 && step is Step.Reach or Step.Lift or Step.Carry or Step.Place;
+        if(!contact)ReleasePlayGrip();
+        if(!ImportedChao.CanResetGripPose(art) || contact && !EnsurePlayGrip(art))return false;
         ImportedChao.StandForAction(art);playArt=art;
         ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         // Look at the block in hand (or the one to pick), turn the body a little toward it, and lean down for low blocks.
@@ -277,12 +280,12 @@ public partial class BuildingBlocks : ToyCar
         if(toward.LengthSquared()>.002f)actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(toward.X,toward.Z),.08f),0);
         float wantLean=Mathf.Clamp((.22f-(focus.Y-actor.Position.Y))*1.6f,0,.5f)*(step is Step.Admire or Step.Tumble ? .2f : 1);
         lean=Mathf.Lerp(lean,wantLean,.15f);art.Rotation=new(lean,0,0);
-        if(carried>=0 && step is Step.Reach or Step.Lift or Step.Carry or Step.Place)
+        if(contact)
         {
             var b=blocks[carried].GlobalPosition;var side=actor.GlobalBasis.X*(Size*.5f+.012f);
             float reach=step==Step.Reach ? Mathf.SmoothStep(0,1,Mathf.Clamp(stepTime/Math.Max(.01f,stepLength),0,1)) : 1;
             var rest=actor.Position+actor.GlobalBasis.Z*.12f+Vector3.Up*.16f;
-            ImportedChao.InstrumentHands(art,rest.Lerp(b-side,reach),rest.Lerp(b+side,reach));
+            PlayHands(art,rest.Lerp(b-side,reach),rest.Lerp(b+side,reach));
         }
         else if(step==Step.Admire)
         {

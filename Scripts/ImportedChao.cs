@@ -774,12 +774,17 @@ public partial class ImportedChao : Node3D
     }
 
     public static void ReceivePose(Node3D art,float reach)
+        =>ApplyReceivePose(art,reach,null);
+
+    internal static bool ApplyReceivePose(Node3D art,float reach,ChaoGrip.Lease? grip)
     {
-        if(ChaoGrip.Owned(art) || !Pose(art,ChaoPoseKind.Interaction))return;
+        if(grip==null ? ChaoGrip.Owned(art) : !ChaoGrip.Authorizes(art,grip,ChaoGrip.Hands.Both))return false;
+        if(!Pose(art,ChaoPoseKind.Interaction))return false;
         art.Rotation=new(.14f*reach,0,0);
         for (int side=-1;side<=1;side+=2)
             if (art.FindChild(side<0 ? "PaddleL" : "PaddleR",true,false) is Node3D paw)
                 paw.Rotation=new(-1.14f*reach,0,side*.30f*reach);
+        return true;
     }
 
     // Two-paw hold of an item (instruments, shells, karate and racing grips). The same shared
@@ -875,9 +880,14 @@ public partial class ImportedChao : Node3D
     internal readonly System.Collections.Generic.Dictionary<string,(float Gap,float Length,float Weight,Vector3 Target)> LastReach=new();
 
     public static void InstrumentPose(Node3D art,float time,bool guitar)
+        =>InstrumentPose(art,time,guitar,null);
+
+    internal static void InstrumentPose(Node3D art,float time,bool guitar,ChaoGrip.Lease? grip)
     {
+        if(!CanResetGripPose(art) ||
+            (grip==null ? ChaoGrip.Owned(art) : !ChaoGrip.Authorizes(art,grip,ChaoGrip.Hands.Both)))return;
         MovePose(art,0,false,false,false,false,false,false);
-        ReceivePose(art,.85f);
+        if(!ApplyReceivePose(art,.85f,grip))return;
         // An instrument is held against the body: the Chao stands upright behind it rather than
         // leaning in, which would push its chin into the guitar or keyboard.
         art.Rotation=Vector3.Zero;
@@ -976,7 +986,8 @@ public partial class ImportedChao : Node3D
 
     public static void EndThink(Node3D art)
     {
-        if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=Vector3.Zero;
+        if (art is ImportedChao {PoseKind:ChaoPoseKind.Thought} &&
+            art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=Vector3.Zero;
         if (art.FindChild("MoodOrb",true,false) is EmotionOrb orb) orb.SetThinking(false);
     }
 
