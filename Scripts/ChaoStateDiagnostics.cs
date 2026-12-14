@@ -12,6 +12,7 @@ public static class ChaoStateDiagnostics
         deliberation=pet.Deliberation,
         gardenDecisions=pet.GardenDecisionDiagnostics(),
         dailyRhythm=ChaoDailyRhythmScorer.Capture(pet,pet.DailyRhythm),
+        physiology=pet.Physiology.Snapshot(),
         meters=new {pet.Fullness,Hunger=pet.Needs.Hunger,pet.Energy,Fatigue=pet.Needs.Fatigue,
             pet.Fun,Boredom=pet.Needs.Boredom,pet.Joy,pet.SocialNeed},
         mood=pet.Mood.Snapshot,
@@ -33,6 +34,9 @@ public static class ChaoStateDiagnostics
             text.AppendLine($"Daily rhythm: garden {rhythm.GardenSeconds:F1}s / cycle {d.CyclePosition:F2} / {d.CurrentPhase}\nDaylight {d.DaylightIntensity:F3}, night {d.NightIntensity:F3}, personal offset {rhythm.PersonalPhaseOffset:+0.00;-0.00;0.00}s");
             text.AppendLine("Sleep: "+ChaoDailyRhythmScorer.RestEligibility(pet.Energy,rhythm).Reason+" / "+pet.GardenSleepAvailability);
         }
+        var physiology=pet.Physiology;
+        text.AppendLine($"Physiology: {physiology.Resolve()} · {physiology.ActiveContext} · rest {pet.RestCycle.Kind}/{pet.RestCycle.Phase}"+(pet.Carry.Held ? $" · held by {pet.Carry.CarrierName} {pet.Carry.HeldSeconds:F0}s" : ""));
+        text.AppendLine($"Energy: {(physiology.EnergyRecoverySource.Length>0 ? physiology.EnergyRecoverySource : physiology.EnergyDrainSource)} · last step {physiology.LastNet.Energy:+0.000;-0.000}");
         text.AppendLine($"Fullness {pet.Fullness:F1} / Hunger {pet.Needs.Hunger:F1}");
         text.AppendLine($"Energy {pet.Energy:F1} / Fatigue {pet.Needs.Fatigue:F1}");
         text.AppendLine($"Fun {pet.Fun:F1} / Boredom {pet.Needs.Boredom:F1}");

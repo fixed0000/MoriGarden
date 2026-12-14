@@ -51,6 +51,39 @@ def connection_state(snapshot, now_ms=None):
     return "Connecting" if age <= STALE_MS else "Disconnected"
 
 
+def physiology_lines(physiology):
+    """U.6 shared physiology as published by the game (no editor-side computation)."""
+    if not physiology:
+        return []
+    rest = physiology.get("rest") or {}
+    carry = physiology.get("carry") or {}
+    sleep = physiology.get("sleep") or {}
+    step = physiology.get("lastStep") or {}
+    meters = physiology.get("meters") or {}
+    lines = [
+        f"Physiology · {physiology.get('state')} · context {physiology.get('context')} · "
+        f"{physiology.get('seconds')} s in {physiology.get('steps')} steps",
+        "Meters · " + " · ".join(f"{name} {float(value):.1f}" for name, value in meters.items() if isinstance(value, (int, float))),
+        f"Energy drain · {physiology.get('energyDrain') or 'none'} · recovery · {physiology.get('energyRecovery') or 'none'}",
+        f"Last step · {float(step.get('seconds') or 0):.3f} s · Energy {float(step.get('energy') or 0):+.4f} · "
+        f"Fullness {float(step.get('fullness') or 0):+.4f} · Fun {float(step.get('fun') or 0):+.4f}",
+        f"Rest · {rest.get('kind')} · {rest.get('phase')} ({rest.get('physiological')}) · {rest.get('owner') or 'no executor'}"
+        + (f" · {rest.get('place')}" if rest.get("place") else "")
+        + f" · slept {rest.get('totalSleepSeconds')} s · wakes {rest.get('naturalWakes')} natural / {rest.get('disturbedWakes')} disturbed",
+        f"Sleep · {'available' if sleep.get('ready') else 'not available'} · {sleep.get('reason')} · {sleep.get('place')}"
+        + (" · critical fatigue" if sleep.get("criticalFatigue") else ""),
+    ]
+    if carry.get("phase") not in (None, "None"):
+        lines.append(f"Carried · {carry.get('carrier')} · {carry.get('phase')} · {carry.get('heldSeconds')} s")
+    if carry.get("lastSetDown") or carry.get("lastRefusal"):
+        lines.append(f"Last set-down · {carry.get('lastSetDown') or '-'} · refusal · {carry.get('lastRefusal') or '-'}")
+    if physiology.get("duplicateRefusals") or physiology.get("foreignRefusals"):
+        lines.append(f"Refused updates · duplicate {physiology.get('duplicateRefusals')} · foreign {physiology.get('foreignRefusals')}")
+    if physiology.get("lastEvent"):
+        lines.append(f"Last physiological event · {physiology['lastEvent']}")
+    return lines + [""]
+
+
 def shared_session_lines(shared, chao_id):
     """Read-only U.4.4 shared session view: role, participants, consent, phase, results, cleanup."""
     lines = []
@@ -245,6 +278,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         }
         self.thought_rows = {chao["id"]: (chao.get("currentState") or {}).get("deliberation") for chao in snapshot.get("chao", [])}
         self.decision_rows = {chao["id"]: (chao.get("currentState") or {}).get("activity") for chao in snapshot.get("chao", [])}
+        self.physiology_rows = {chao["id"]: (chao.get("currentState") or {}).get("physiology") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         draft = self.active_personality_draft()
         if self.selected not in self.list_ids and not self.editor_dirty():
@@ -740,7 +774,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             return
         activity = getattr(self, "decision_rows", {}).get(self.selected) or {}
         decision = activity.get("LastDecision")
-        lines = []
+        lines = physiology_lines((getattr(self, "physiology_rows", {}) or {}).get(self.selected))
         navigation = getattr(self, "navigation_rows", {}).get(self.selected) or {}
         visual = navigation.get("visual") or {}
         if visual:
