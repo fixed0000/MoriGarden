@@ -45,6 +45,12 @@ internal sealed class ChaoAction
         if(SharedSessionId!=null || Outcome!=null)return false;
         SharedSessionId=shared;return true;
     }
+    // Undo of a handover that never became a registered session (rollback only).
+    internal bool UnbindShared(Guid shared)
+    {
+        if(SharedSessionId!=shared || Outcome!=null)return false;
+        SharedSessionId=null;SharedRole="";return true;
+    }
     internal object Snapshot()=>new{Id,ChaoId,SessionId,SharedSessionId,SharedRole,Area,Type,Target,Owner,Decision,Category,ExecutionPhase,
         Phase=Phase.ToString(),Interruptibility=Interruptibility.ToString(),StartedAt,Confirmed,StartReason,
         PendingInterruption,Outcome=Outcome?.ToString(),EndReason,Cleanup,Navigation,NavigationReplans};
@@ -71,6 +77,7 @@ internal sealed class ChaoActionLifecycle
     }
     // Handover of an existing individual action into a shared session.
     internal bool AttachShared(ChaoAction action,Guid shared)=>Owns(action) && action.BindShared(shared);
+    internal bool DetachShared(ChaoAction action,Guid shared)=>Owns(action) && action.UnbindShared(shared);
     internal bool Transition(ChaoAction action,ChaoActionPhase next)
     {
         if(!Owns(action) || next>=ChaoActionPhase.Completed)return false;
@@ -80,6 +87,14 @@ internal sealed class ChaoActionLifecycle
         if(next<from && !cycle)return false;
         action.Phase=next;
         return true;
+    }
+    // Same conditions as Confirm, without changing anything.
+    internal bool CanConfirm(ChaoAction action,ChaoActionPhase firstExecutionPhase)
+    {
+        if(!Owns(action) || action.Confirmed || firstExecutionPhase is not (ChaoActionPhase.Approaching or ChaoActionPhase.Executing))return false;
+        var from=action.Phase;
+        bool cycle=from is ChaoActionPhase.Approaching or ChaoActionPhase.Executing or ChaoActionPhase.Evaluating;
+        return firstExecutionPhase>=from || cycle;
     }
     internal bool Confirm(ChaoAction action,ChaoActionPhase firstExecutionPhase)
     {

@@ -63,7 +63,7 @@ internal sealed class ChaoCompanionWalk
                 (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.ChaoId)))==null)
         {Cleanup();Phase="Inactive";return false;}
         // Re-planning the formation or the route later never creates another session.
-        session.Confirm(ChaoActionPhase.Executing,Phase);
+        if(!session.Confirm(ChaoActionPhase.Executing,Phase)){session=null;Cleanup();Phase="Inactive";return false;}
         return true;
     }
     // Formation goals are held for >=1 second. No path query for a moving target every frame.

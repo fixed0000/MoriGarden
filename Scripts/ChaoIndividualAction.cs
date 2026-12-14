@@ -26,9 +26,11 @@ internal sealed class ChaoIndividualAction
         return action;
     }
 
-    internal void Confirm(ChaoAction action,ChaoActionPhase phase)
+    internal bool Confirm(ChaoAction action,ChaoActionPhase phase)
     {
-        if(Lifecycle.Confirm(action,phase) && action.Category is {} category)coordinator.AdoptManaged(action,category);
+        if(!Lifecycle.Confirm(action,phase))return false;
+        if(action.Category is {} category)coordinator.AdoptManaged(action,category);
+        return true;
     }
 
     internal void Progress(ChaoAction? action,ChaoActionPhase phase,string detail,ActivityInterruptibility? policy=null)

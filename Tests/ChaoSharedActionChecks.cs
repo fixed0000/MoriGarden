@@ -35,7 +35,9 @@ internal static class ChaoSharedActionChecks
         Chao New(string id)=>new(id,reservations.SessionId,()=>clock);
         var a=New("a");var b=New("b");var c=New("c");
         var cancels=new List<(string,ChaoActionOutcome,string)>();
-        void Cancel(ChaoSharedAction.Member m,ChaoActionOutcome o,string r)=>cancels.Add((m.ChaoId,o,r));
+        // Like the garden executors: stop physically, then release the participant from its session.
+        void Cancel(ChaoSharedAction.Member m,ChaoActionOutcome o,string r)
+        {cancels.Add((m.ChaoId,o,r));registry.Active.FirstOrDefault(s=>s.Members.Contains(m))?.Leave(m,o,r);}
 
         // Successful start: one shared id, separate tokens and roles, confirmed by the executor.
         var wander=b.Wander();
@@ -157,5 +159,129 @@ internal static class ChaoSharedActionChecks
         a.Lifecycle.Current!.Resources.Clear();registry.Tick();
         check(a.Lifecycle.Current==null && registry.Active.Count==0 && rest.Phase==ChaoSharedPhase.Ended,"retried cleanup closes the session without forcing the index");
         check(registry.OwnershipConflicts==0 && registry.CleanupFailures==0,"no ownership conflicts or swallowed cleanup failures in the contract run");
+        RunU45(check,reservations,New);
+    }
+
+    // U.4.5 audit: partial handover, stale confirmation, reentrant and failing cancel handlers.
+    private static void RunU45(Action<bool,string> check,ChaoReservations reservations,Func<string,Chao> New)
+    {
+        var a=New("pa");var b=New("pb");var c=New("pc");
+        var cancels=new List<(string,ChaoActionOutcome,string)>();
+        ChaoSharedSessions? live=null;
+        void Cancel(ChaoSharedAction.Member m,ChaoActionOutcome o,string r)
+        {cancels.Add((m.ChaoId,o,r));live?.Active.FirstOrDefault(s=>s.Members.Contains(m))?.Leave(m,o,r);}
+        ChaoAction Perform(Chao chao,string item,out ResourceReservation lease,Func<bool>? valid=null)
+        {
+            var action=chao.Slot.Plan("ToyCar","Individual toy",item,ChaoActivity.Play,ActivityInterruptibility.Atomic,"Playing",(o,r)=>
+            {cancels.Add((chao.Id+"-toy",o,r));chao.Slot.End(chao.Lifecycle.Current,o,r);})!;
+            chao.Slot.Confirm(action,ChaoActionPhase.Executing);
+            lease=reservations.AcquireForAction(new(reservations.Key("garden","Toy",item),Valid:valid),chao.Lifecycle,action)!;
+            return action;
+        }
+
+        // 1. Two handovers; the second fails after the first succeeded (the yield of a new seat ended it).
+        var fluteAction=Perform(a,"u45-flute",out var flute);
+        var drumAction=Perform(b,"u45-drums",out var drums);
+        var fluteCancel=fluteAction.CancelExecutor;
+        var registry=new ChaoSharedSessions(reservations.SessionId,reservations)
+        {Yield=(id,slot,_)=>
+        {
+            if(slot.Lifecycle.Current is {Outcome:null} previous)slot.Lifecycle.End(previous,ChaoActionOutcome.Cancelled,"Shared activity took over");
+            if(id=="pc")b.Slot.End(drumAction,ChaoActionOutcome.Interrupted,"Fixture: ended during the start");
+            return slot.Lifecycle.Current==null;
+        }};
+        live=registry;
+        c.Wander();
+        var failed=ChaoSharedAction.TryStart(registry,"MusicEnsemble","Fixture",new[]{a.Seat(ChaoSharedRole.Initiator,"flute",existing:fluteAction,category:ChaoActivity.Play),
+            c.Seat(ChaoSharedRole.Joined,"pa"),b.Seat(ChaoSharedRole.Joined,"pa",existing:drumAction,category:ChaoActivity.Play)},Cancel);
+        var fluteNow=reservations.Find(flute.Request.Key);
+        check(failed==null && registry.RolledBack==1 && registry.LastRefusal=="Handover refused" && registry.Active.Count==0 && a.Lifecycle.Current==fluteAction && fluteAction.Outcome==null &&
+            fluteAction.SharedSessionId==null && fluteAction.SharedRole=="" && ReferenceEquals(fluteAction.CancelExecutor,fluteCancel) &&
+            fluteNow!=null && fluteNow.Owner.ActionId==fluteAction.Id && fluteNow.Owner.SharedSessionId==null,
+            "a failed later handover undoes the earlier one: no shared id, the executor's own stop, the lease back under the action");
+        check(c.Lifecycle.Current==null && c.Lifecycle.Last?.Outcome==ChaoActionOutcome.StartFailed && b.Lifecycle.Current==null &&
+            !reservations.Entries.Any(r=>r.Owner.SharedSessionId!=null),"the new seat's planned action failed to start and its slot is free; no lease names the missing session");
+        c.Slot.ObserveResult();b.Slot.ObserveResult();
+        var solo=ChaoSharedAction.TryStart(registry,"MusicEnsemble","Fixture",new[]{a.Seat(ChaoSharedRole.Initiator,"flute",existing:fluteAction,category:ChaoActivity.Play)},Cancel);
+        check(solo!=null && fluteAction.SharedSessionId==solo.Id && reservations.Find(flute.Request.Key)!.Owner.SharedSessionId==solo.Id,
+            "after the rollback the same action can be handed over again");
+        int released=reservations.Released;
+        fluteAction.CancelExecutor!(ChaoActionOutcome.Cancelled,"Fixture end");
+        check(a.Lifecycle.Current==null && reservations.Find(flute.Request.Key)==null && reservations.Released==released+1 && registry.Active.Count==0 &&
+            cancels.Count(x=>x.Item1=="pa-toy")==1,"the executor's stop runs once and the lease is released once");
+        a.Slot.ObserveResult();
+
+        // 2. A held lease that became unavailable: the handover is refused as a whole.
+        bool valid=true;
+        var guitar=Perform(a,"u45-guitar",out var guitarLease,()=>valid);
+        valid=false;
+        check(ChaoSharedAction.TryStart(registry,"MusicEnsemble","Fixture",new[]{a.Seat(ChaoSharedRole.Initiator,"guitar",existing:guitar,category:ChaoActivity.Play)},Cancel)==null &&
+            guitar.SharedSessionId==null && reservations.Owns(guitarLease) && a.Lifecycle.Current==guitar,
+            "a lease that cannot follow refuses the handover without moving the action or any lease");
+        valid=true;a.Slot.End(guitar,ChaoActionOutcome.Cancelled,"Fixture");a.Slot.ObserveResult();
+
+        // 3. Confirmation only for live, consented members of this session.
+        var pair=ChaoSharedAction.TryStart(registry,"Greeting","Fixture",new[]{a.Seat(ChaoSharedRole.Initiator,"pb"),b.Seat(ChaoSharedRole.Invited,"pa")},Cancel)!;
+        var other=ChaoSharedAction.TryStart(registry,"Walk","Fixture",new[]{c.Seat(ChaoSharedRole.Initiator,"x")},Cancel)!;
+        var foreign=other.MemberFor("pc")!;
+        int stale=registry.StaleCalls;
+        check(!pair.Accept(foreign,ChaoActionPhase.Approaching,"Wrong session") && registry.StaleCalls==stale+1 && !foreign.Action.Confirmed,
+            "a member of another session cannot accept here");
+        var partner=pair.MemberFor("pb")!;
+        b.Lifecycle.End(partner.Action,ChaoActionOutcome.Cancelled,"Fixture: cancelled underneath");
+        int confirmed=a.Lifecycle.ConfirmedStarts;
+        check(!pair.Confirm(ChaoActionPhase.Approaching,"Approach") && a.Lifecycle.ConfirmedStarts==confirmed && pair.Phase>=ChaoSharedPhase.Ending &&
+            a.Lifecycle.Current==null && a.Lifecycle.Last?.Outcome==ChaoActionOutcome.StartFailed && registry.For("pa")==null,
+            "a partner whose action was already cancelled fails the confirmation; nobody is registered as started");
+        a.Slot.ObserveResult();b.Slot.ObserveResult();
+        other.Finish(ChaoActionOutcome.Cancelled,"Fixture");c.Slot.ObserveResult();
+
+        // 4. Stale consent: the invited member left; accepting later changes nothing.
+        var ball=ChaoSharedAction.TryStart(registry,"BallPlay","Fixture",new[]{a.Seat(ChaoSharedRole.Initiator,"ball",category:ChaoActivity.Play)},Cancel)!;
+        ball.Confirm(ChaoActionPhase.Approaching,"Consider");
+        var invited=ball.TryJoin(b.Seat(ChaoSharedRole.Invited,"pa",consented:false))!;
+        ball.Leave(invited,ChaoActionOutcome.Declined,"Declined");b.Slot.ObserveResult();
+        stale=registry.StaleCalls;
+        check(!ball.Accept(invited,ChaoActionPhase.Approaching,"Late answer") && registry.StaleCalls==stale+1 && !invited.Action.Confirmed &&
+            b.Lifecycle.Current==null,"a late consent from a departed member is stale");
+        var rejoin=ball.TryJoin(b.Seat(ChaoSharedRole.Invited,"pa",consented:false))!;
+        int bStarts=b.Lifecycle.ConfirmedStarts;
+        b.Lifecycle.End(rejoin.Action,ChaoActionOutcome.Cancelled,"Fixture: cancelled underneath");
+        check(!ball.Accept(rejoin,ChaoActionPhase.Approaching,"Answer") && !rejoin.Action.Confirmed && b.Lifecycle.ConfirmedStarts==bStarts,
+            "consent for an action that is no longer live does not confirm it");
+        ball.Sync();b.Slot.ObserveResult();
+        check(ball.MemberFor("pb")==null && a.Lifecycle.Current is {Outcome:null},"the initiator continues after the stale answer");
+
+        // 5. An executor that keeps a cancelled participant is an ownership conflict; the slot is still released.
+        int conflicts=registry.OwnershipConflicts;
+        var kept=ChaoSharedAction.TryStart(registry,"Walk","Fixture",new[]{b.Seat(ChaoSharedRole.Initiator,"pc"),c.Seat(ChaoSharedRole.Invited,"pb")},(m,o,r)=>{})!;
+        kept.Confirm(ChaoActionPhase.Executing,"Walk");
+        kept.MemberFor("pc")!.Action.CancelExecutor!(ChaoActionOutcome.Cancelled,"Picked up by player");
+        check(registry.OwnershipConflicts==conflicts+1 && c.Lifecycle.Current==null && kept.MemberFor("pb")!=null,
+            "a mandatory cancel ignored by the executor is recorded as a conflict and still ends that participant");
+        c.Slot.ObserveResult();kept.Finish(ChaoActionOutcome.Cancelled,"Fixture");b.Slot.ObserveResult();
+
+        // 6. Reentrant and failing cancel handlers.
+        int calls=0;ChaoAction? reentered=null;
+        var walk=ChaoSharedAction.TryStart(registry,"Walk","Fixture",new[]{b.Seat(ChaoSharedRole.Initiator,"pc"),c.Seat(ChaoSharedRole.Invited,"pb")},
+            (m,o,r)=>{calls++;reentered=m.Action;m.Action.CancelExecutor?.Invoke(o,"Reentered");})!;
+        walk.Confirm(ChaoActionPhase.Executing,"Walk");
+        walk.MemberFor("pb")!.Action.CancelExecutor!(ChaoActionOutcome.Cancelled,"Picked up by player");
+        check(calls==1 && walk.Members.Single(m=>m.ChaoId=="pb").Outcome==ChaoActionOutcome.Cancelled && b.Lifecycle.Current==null &&
+            walk.MemberFor("pc")!=null,"a reentrant cancel reaches the executor once and ends only that participant");
+        b.Slot.ObserveResult();
+        walk.Finish(ChaoActionOutcome.Cancelled,"Fixture");c.Slot.ObserveResult();
+        int failures=registry.CleanupFailures;
+        var rest=ChaoSharedAction.TryStart(registry,"SharedRest","Fixture",new[]{b.Seat(ChaoSharedRole.Initiator,"pc"),c.Seat(ChaoSharedRole.Invited,"pb")},
+            (m,o,r)=>throw new InvalidOperationException("Fixture handler failure"))!;
+        rest.Confirm(ChaoActionPhase.Approaching,"Rest");
+        rest.MemberFor("pc")!.Action.CancelExecutor!(ChaoActionOutcome.Cancelled,"Zone changed");
+        check(registry.CleanupFailures==failures+1 && c.Lifecycle.Current==null && rest.MemberFor("pb")!=null && b.Lifecycle.Current is {Outcome:null},
+            "a throwing executor handler is recorded; the cancelled participant is still released and the other is not blocked");
+        c.Slot.ObserveResult();
+        rest.Finish(ChaoActionOutcome.Cancelled,"Fixture");b.Slot.ObserveResult();
+        ball.Finish(ChaoActionOutcome.Cancelled,"Fixture");a.Slot.ObserveResult();
+        check(registry.Active.Count==0 && a.Lifecycle.Current==null && b.Lifecycle.Current==null && c.Lifecycle.Current==null &&
+            !reservations.Entries.Any(),"after the audit scenarios no session, slot or lease is left");
     }
 }

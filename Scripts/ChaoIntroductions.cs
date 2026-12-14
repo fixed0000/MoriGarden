@@ -61,7 +61,9 @@ internal sealed class ChaoIntroductions
         if(!CanStart(owner,a,b))return false;
         session=ChaoSharedGarden.StartPair(a,b,"Introduction",nameof(ChaoIntroductions),(member,outcome,reason)=>End(null,outcome,reason,member.ChaoId));
         if(session==null)return false;
-        meeting=new(a,b);session.Confirm(ChaoActionPhase.Approaching,Phase.Look.ToString());return true;
+        // A refused confirmation already rolled the session back; nothing physical started yet.
+        if(!session.Confirm(ChaoActionPhase.Approaching,Phase.Look.ToString())){session=null;return false;}
+        meeting=new(a,b);return true;
     }
     public void Advance(float dt,PetState owner,Func<IReadOnlyList<Candidate>> available,Action save,bool allowStart=true)
     {

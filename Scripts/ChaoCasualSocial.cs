@@ -65,7 +65,9 @@ internal sealed class ChaoCasualSocial
         if(!Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation))
         {var failed=session;session=null;failed.Abort("Participant became unavailable");return false;}
         a=x;b=y;completed=onCompleted;sounds=0;gait=0;risePrepared=false;
-        session.Confirm(ChaoActionPhase.Approaching,Runtime.Phase.ToString());return true;
+        if(!session.Confirm(ChaoActionPhase.Approaching,Runtime.Phase.ToString()))
+        {session=null;Runtime.Cancel("Shared start was not confirmed");Cleanup();return false;}
+        return true;
     }
     internal void Advance(float dt,PetState root,Func<ChaoIntroductions.Candidate,bool> ready)
     {

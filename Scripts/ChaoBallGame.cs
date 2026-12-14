@@ -144,7 +144,9 @@ internal sealed class ChaoBallGame
             var transferred=ballReservation is not {} prior ? null : initiatorSeat is {} holder
                 ? ball.AdoptPlayback(prior,holder.Slot,holder.Action,nameof(ChaoBallGame)) : ball.TransferPlayback(prior,nameof(ChaoBallGame));
             if(transferred==null){Cancel(ChaoActionOutcome.StartFailed,"Ball reservation could not be handed to the game");return;}
-            ballReservation=transferred;session?.Confirm(ChaoActionPhase.Approaching,Phase.Consider.ToString());
+            ballReservation=transferred;
+            if(session!=null && !session.Confirm(ChaoActionPhase.Approaching,Phase.Consider.ToString()))
+            {session=null;initiatorSeat=null;LastFailure="Shared start was not confirmed";Cancel(ChaoActionOutcome.StartFailed,LastFailure);return;}
             ball.BallManaged=true;playCenter=ball.Position;soloDirection=Vector3.Zero;SessionsStarted++;total=time=windup=stalled=0;invitationScan=4;passes=0;HitsByInitiator=HitsByPartner=0;lastHitter="";towardB=false;contact=asked=decided=ending=endingSuccess=false;
             duration=ChaoToyAutonomy.BallDuration(a.Pet);contactSession=Guid.NewGuid().ToString("N");
             if(Variant==BallVariant.Toss){TossSessions++;ImportedChao.MovePose(a.Art,0,false,false,false,false,false,false);ToyCar.GroundStand(a.Actor,a.Art);}else GroundSessions++;
@@ -204,7 +206,9 @@ internal sealed class ChaoBallGame
                 {
                     // Consent: the partner's own action starts now. The ball lease already belongs
                     // to the session through the initiator's action, so nothing is re-reserved.
-                    if(partnerSeat!=null)session?.Accept(partnerSeat,ChaoActionPhase.Approaching,Phase.Answer.ToString());
+                    // A consent that can no longer start the partner's action ends only the invitation.
+                    if(partnerSeat!=null && session!=null && !session.Accept(partnerSeat,ChaoActionPhase.Approaching,Phase.Answer.ToString()))
+                    {partnerSeat=null;ReleasePeer(ChaoActionOutcome.StartFailed,"Partner could not start after consenting");Resume();break;}
                     Accepted++;ChaoSounds.Play(b.Art,"voice");
                 }
                 if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));if(Variant==BallVariant.Ground)Next(Phase.Fetch);else Resume();}break;

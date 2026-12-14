@@ -52,7 +52,8 @@ internal sealed class ChaoSharedRest
                     (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.ChaoId)))==null)return false;
             first=new(a,ma,pa.Floor);second=new(b,mb,pb.Floor);completed=onCompleted;facing=across.Cross(Vector3.Up);approach=rest=0;voiced=false;
             duration=10+(float)a.Pet.SocialSelection.RandomFor(a.Id).NextDouble()*15;Phase="Approaching";
-            session.Confirm(ChaoActionPhase.Approaching,Phase);return true;
+            if(!session.Confirm(ChaoActionPhase.Approaching,Phase)){session=null;Cleanup();return false;}
+            return true;
         }
         return false;
     }

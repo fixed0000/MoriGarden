@@ -87,6 +87,10 @@ internal sealed class ChaoSharedAction
         internal ChaoActionOutcome? Outcome { get; set; }
         internal string Reason { get; set; }="";
         internal bool Present=>Outcome==null;
+        // Reentrancy guard for the unified cancel of this participant.
+        internal bool Cancelling { get; set; }
+        // Handover only: the executor's own stop, restored if the start rolls back.
+        internal Action<ChaoActionOutcome,string>? PreviousCancel { get; init; }
         internal object Snapshot()=>new{ChaoId,ActionId=Action.Id,Role=Role.ToString(),Handover,Consented,
             Phase=Action.Phase.ToString(),Action.ExecutionPhase,Outcome=Outcome?.ToString(),Reason,Action.PendingInterruption,Action.Cleanup};
     }
@@ -147,13 +151,19 @@ internal sealed class ChaoSharedAction
     {
         if(Unavailable(registry,seats) is {} refusal){registry.Refuse(refusal);return null;}
         var session=new ChaoSharedAction(registry,type,executor,cancel,policy);
-        foreach(var seat in seats.Where(s=>s.Existing==null))
-            if(!session.YieldSeat(seat)){session.Rollback("Previous activity did not release");return null;}
-        foreach(var seat in seats.Where(s=>s.Existing==null))
-            if(!session.PlanSeat(seat,reason)){session.Rollback("Participant slot unavailable");return null;}
-        // A handover cannot be undone, so it runs only after every new seat is planned.
-        foreach(var seat in seats.Where(s=>s.Existing!=null))
-            if(!session.Attach(seat)){session.Rollback("Handover refused");return null;}
+        // The pre-check does not guarantee the later steps: every step is checked and any
+        // failure (including an exception from a yield callback) rolls back this attempt only.
+        try
+        {
+            foreach(var seat in seats.Where(s=>s.Existing==null))
+                if(!session.YieldSeat(seat)){session.Rollback("Previous activity did not release");return null;}
+            foreach(var seat in seats.Where(s=>s.Existing==null))
+                if(!session.PlanSeat(seat,reason)){session.Rollback("Participant slot unavailable");return null;}
+            // Handovers run last; each one is undone again if a later step fails.
+            foreach(var seat in seats.Where(s=>s.Existing!=null))
+                if(!session.Attach(seat)){session.Rollback("Handover refused");return null;}
+        }
+        catch(Exception error){registry.CountCleanupFailure();session.Rollback("Start failed: "+error.Message);return null;}
         registry.Add(session);
         return session;
     }
@@ -192,44 +202,81 @@ internal sealed class ChaoSharedAction
         var previousCancel=action.CancelExecutor;
         Member? member=null;
         if(!lifecycle.AttachShared(action,Id))return false;
-        registry.Reservations?.RebindForAction(lifecycle,action);
+        // Every held lease must follow the action, or the handover is undone at once.
+        if(registry.Reservations is {} reservations && !reservations.RebindForAction(lifecycle,action))
+        {lifecycle.DetachShared(action,Id);return false;}
         action.SharedRole=seat.Role.ToString();
         // The executor that already runs the action keeps its own stop; the session
         // records the participant result after that executor ends the action.
         action.CancelExecutor=(outcome,why)=>
         {
-            if(member==null || !member.Present){registry.CountStale();return;}
-            previousCancel?.Invoke(outcome,why);
-            if(member.Present && !lifecycle.Owns(action))Record(member,outcome,why);
+            if(member==null || !member.Present || member.Cancelling){registry.CountStale();return;}
+            member.Cancelling=true;
+            try{previousCancel?.Invoke(outcome,why);}
+            catch(Exception){registry.CountCleanupFailure();}
+            finally{member.Cancelling=false;}
+            if(member.Present && !lifecycle.Owns(action))Departed(member);
             else if(member.Present)RequestCancel(member,outcome,why);
         };
-        member=new(seat.ChaoId,seat.Slot,action,seat.Role,true){Consented=true};
+        member=new(seat.ChaoId,seat.Slot,action,seat.Role,true){Consented=true,PreviousCancel=previousCancel};
         members.Add(member);registry.CountHandover();
         return true;
     }
 
-    private void Rollback(string reason)
+    // registered: the session was already indexed (an executor aborted before confirming it).
+    private void Rollback(string reason,bool registered=false)
     {
         registry.Refuse(reason);registry.CountRollback();
         ending=true;
-        foreach(var member in members.Where(m=>m.Present && !m.Handover))
+        // Handed-over actions return to their executor unchanged: no shared id, the executor's
+        // own stop, leases back under the individual action. They are not members any more.
+        foreach(var member in members.Where(m=>m.Handover).ToArray())
+        {
+            var lifecycle=member.Slot.Lifecycle;
+            if(lifecycle.Owns(member.Action))
+            {
+                member.Action.CancelExecutor=member.PreviousCancel;
+                if(!lifecycle.DetachShared(member.Action,Id) ||
+                   registry.Reservations?.RebindForAction(lifecycle,member.Action)==false)registry.CountConflict();
+            }
+            members.Remove(member);
+        }
+        // New actions end as failed starts; their slots are free for an independent choice.
+        // Activities that were already yielded are not restored artificially.
+        foreach(var member in members.Where(m=>m.Present))
         {member.Outcome=ChaoActionOutcome.StartFailed;member.Reason=reason;EndAction(member,ChaoActionOutcome.StartFailed,reason);}
         Outcome=ChaoActionOutcome.StartFailed;EndReason=reason;Phase=ChaoSharedPhase.Ended;
+        if(registered)registry.Ended(this);
     }
 
     // The executor confirms once its own preparation (reservations, runtime) succeeded.
+    // All or nothing for the consented participants: each must still own its current
+    // action of this session and be confirmable; otherwise the start fails as a whole.
+    // Participants without consent stay unconfirmed until Accept.
     internal bool Confirm(ChaoActionPhase firstPhase,string detail)
     {
-        if(Phase!=ChaoSharedPhase.Forming || ending)return false;
-        foreach(var member in Present.Where(m=>m.Consented && !m.Action.Confirmed))
+        if(Phase!=ChaoSharedPhase.Forming || ending){registry.CountStale();return false;}
+        var pending=Present.Where(m=>m.Consented && !m.Action.Confirmed).ToArray();
+        foreach(var member in pending)
+            if(!Confirmable(member,firstPhase))
+            {Rollback(member.ChaoId+": participant could not confirm its action",registered:true);return false;}
+        foreach(var member in pending)
         {
-            member.Slot.Confirm(member.Action,firstPhase);
+            if(!member.Slot.Confirm(member.Action,firstPhase))
+            {Rollback(member.ChaoId+": confirmation refused",registered:true);return false;}
             member.Slot.Progress(member.Action,firstPhase,detail);
         }
         Phase=ChaoSharedPhase.Active;Detail=detail;return true;
     }
+    private bool Confirmable(Member member,ChaoActionPhase phase)=>members.Contains(member) && member.Present &&
+        member.Action.SharedSessionId==Id && member.Action.Outcome==null && member.Slot.Lifecycle.CanConfirm(member.Action,phase);
     // Preparation failed after the start: only the new attempt is rolled back.
-    internal void Abort(string reason)=>Finish(ChaoActionOutcome.StartFailed,reason);
+    // Before confirmation this is a rollback: handed-over actions return to their executor.
+    internal void Abort(string reason)
+    {
+        if(Phase==ChaoSharedPhase.Forming && !ending)Rollback(reason,registered:true);
+        else Finish(ChaoActionOutcome.StartFailed,reason);
+    }
 
     internal Member? TryJoin(ChaoSharedSeat seat,string reason="Joined shared activity")
     {
@@ -242,12 +289,17 @@ internal sealed class ChaoSharedAction
         return members[^1];
     }
     // Consent arrived for an invited participant: it starts its own action now.
+    // Only a present member of this session whose own current action is still live can accept.
+    // Before the session is confirmed, consent is recorded and Confirm starts the action.
     internal bool Accept(Member member,ChaoActionPhase phase,string detail)
     {
-        if(!member.Present || ending){registry.CountStale();return false;}
+        if(!members.Contains(member) || !member.Present || ending || Phase>=ChaoSharedPhase.Ending ||
+           !member.Slot.Lifecycle.Owns(member.Action) || member.Action.SharedSessionId!=Id){registry.CountStale();return false;}
+        if(member.Action.Confirmed){member.Consented=true;return true;}
+        if(Phase==ChaoSharedPhase.Forming){member.Consented=true;return true;}
+        if(!Confirmable(member,phase) || !member.Slot.Confirm(member.Action,phase))
+        {Leave(member,ChaoActionOutcome.StartFailed,"Consent arrived but the action could not start");return false;}
         member.Consented=true;
-        if(member.Action.Confirmed)return true;
-        member.Slot.Confirm(member.Action,phase);
         member.Slot.Progress(member.Action,phase,detail);
         return true;
     }
@@ -268,10 +320,24 @@ internal sealed class ChaoSharedAction
     // Unified cancel entry from the individual action owner. Stale tokens do nothing.
     private void RequestCancel(Member? member,ChaoActionOutcome outcome,string reason)
     {
-        if(member==null || !member.Present || ending){registry.CountStale();return;}
-        cancel(member,outcome,reason);
-        // A mandatory cancel always ends this participant even if the executor kept it.
-        if(member.Present)Leave(member,outcome,reason);
+        if(member==null || !member.Present || ending || member.Cancelling){registry.CountStale();return;}
+        member.Cancelling=true;
+        try{cancel(member,outcome,reason);}
+        catch(Exception){registry.CountCleanupFailure();}
+        finally{member.Cancelling=false;}
+        // A mandatory cancel always ends this participant. An executor that kept it (or threw)
+        // is an ownership conflict: it is recorded, and the slot and leases are still released.
+        if(!member.Present || ending)return;
+        if(!member.Slot.Lifecycle.Owns(member.Action)){Departed(member);return;}
+        registry.CountConflict();Leave(member,outcome,reason);
+    }
+    // The participant's own executor ended its action: record its real result and continue.
+    private void Departed(Member member)
+    {
+        if(!member.Present || ending)return;
+        Observed(member);registry.CountLeave();
+        if(Present.Any())Promote(member);
+        else Close(member.Outcome ?? ChaoActionOutcome.Cancelled,member.Reason);
     }
 
     // One participant ends; the others continue. The last leaving participant ends the session.
@@ -305,10 +371,7 @@ internal sealed class ChaoSharedAction
     internal void Sync()
     {
         if(ending || Phase>=ChaoSharedPhase.Ending)return;
-        foreach(var member in members.Where(m=>m.Present && !m.Slot.Lifecycle.Owns(m.Action)).ToArray())
-        {Observed(member);registry.CountLeave();if(Present.Any())Promote(member);}
-        if(members.Count>0 && !Present.Any())
-        {var last=members[^1];Close(last.Outcome ?? ChaoActionOutcome.Cancelled,last.Reason);}
+        foreach(var member in members.Where(m=>m.Present && !m.Slot.Lifecycle.Owns(m.Action)).ToArray())Departed(member);
     }
 
     // Idempotent: reason → block conflicts → executor already stopped physically →
@@ -341,8 +404,13 @@ internal sealed class ChaoSharedAction
     {
         if(Outcome==null)return;
         foreach(var member in members)
+        {
+            // A recorded result whose individual end did not happen yet (the end failed) is retried.
+            if(member.Outcome is {} recorded && member.Slot.Lifecycle.Owns(member.Action))
+                EndAction(member,recorded,member.Reason);
             if(member.Slot.Lifecycle.Current is {} current && ReferenceEquals(current,member.Action) && current.Outcome!=null &&
                member.Slot.Lifecycle.RetryCleanup(current))member.Slot.ObserveResult();
+        }
         if(members.Any(m=>ReferenceEquals(m.Slot.Lifecycle.Current,m.Action)))return;
         Phase=ChaoSharedPhase.Ended;registry.Ended(this);
     }

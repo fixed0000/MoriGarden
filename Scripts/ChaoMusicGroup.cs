@@ -96,7 +96,8 @@ internal sealed class ChaoMusicGroup
         {
             visitorSeat=existing.TryJoin(seat,"Joined the ensemble");
             if(visitorSeat==null)return false;
-            session=existing;existing.Accept(visitorSeat,ChaoActionPhase.Approaching,"Consider joining");Joins++;
+            if(!existing.Accept(visitorSeat,ChaoActionPhase.Approaching,"Consider joining")){visitorSeat=null;return false;}
+            session=existing;Joins++;
         }
         else
         {
@@ -108,7 +109,10 @@ internal sealed class ChaoMusicGroup
             if(session==null)return false;
             if(seats.Count>1){Handovers++;option.Lead.FollowReservation();}
             visitorSeat=session.MemberFor(candidate.Id);
-            session.Confirm(ChaoActionPhase.Approaching,"Consider joining");Joins++;
+            // A refused confirmation rolls back: the performer keeps playing its own individual action.
+            if(!session.Confirm(ChaoActionPhase.Approaching,"Consider joining"))
+            {session=null;visitorSeat=null;if(seats.Count>1)option.Lead.FollowReservation();return false;}
+            Joins++;
         }
         if(visitorSeat==null || instrumentReservation==null)return false;
         // The instrument lease taken for the invitation now belongs to the visitor's action.

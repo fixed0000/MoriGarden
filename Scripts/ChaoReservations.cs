@@ -128,25 +128,37 @@ internal sealed class ChaoReservations
         next=Transfer(from,ReservationOwner.For(action) with {Executor=executor});
         return next;
     }
-    // After a handover the action's existing leases carry its shared session id. The old
-    // cleanup closures see a stale lease and do nothing; the new ones release once.
-    internal IReadOnlyList<(ResourceReservation From,ResourceReservation To)> RebindForAction(ChaoActionLifecycle lifecycle,ChaoAction action)
+    // After a handover (or its rollback) the action's leases carry the action's current shared
+    // session id. All or nothing: either every lease moves or none does. The old cleanup
+    // closures then see a stale lease and do nothing; the new ones release once.
+    internal bool RebindForAction(ChaoActionLifecycle lifecycle,ChaoAction action)
     {
-        var moved=new List<(ResourceReservation,ResourceReservation)>();
-        if(!lifecycle.Owns(action))return moved;
-        foreach(var lease in current.Values.Where(row=>row.Owner.ActionId==action.Id && row.Owner.SharedSessionId!=action.SharedSessionId).ToArray())
+        if(!lifecycle.Owns(action))return false;
+        var leases=current.Values.Where(row=>row.Owner.ActionId==action.Id && row.Owner.SharedSessionId!=action.SharedSessionId).ToArray();
+        if(leases.Any(lease=>lease.Request.Valid?.Invoke()==false))
+        {Rejected++;RememberRefusal(action.ChaoId,"Handover refused: a held resource became unavailable");return false;}
+        var moved=new List<(ResourceReservation From,ResourceReservation To)>();
+        foreach(var lease in leases)
         {
-            ResourceReservation? next=null;
-            if(!lifecycle.AddCleanup(action,()=>
+            var next=Transfer(lease,lease.Owner with {SharedSessionId=action.SharedSessionId});
+            if(next==null)
             {
-                if(next==null)return;
-                var release=Release(next);
-                if(Owns(next))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({release})");
-            }))break;
-            next=Transfer(lease,lease.Owner with {SharedSessionId=action.SharedSessionId});
-            if(next!=null){moved.Add((lease,next));Moved?.Invoke(lease,next);}
+                // Put back what already moved; the action keeps exactly the leases it had.
+                foreach(var (from,_) in moved){current[from.Request.Key]=from;Transferred--;}
+                return false;
+            }
+            moved.Add((lease,next));
         }
-        return moved;
+        foreach(var (from,to) in moved)
+        {
+            lifecycle.AddCleanup(action,()=>
+            {
+                var release=Release(to);
+                if(Owns(to))throw new InvalidOperationException($"Reservation cleanup unconfirmed ({release})");
+            });
+            Moved?.Invoke(from,to);
+        }
+        return true;
     }
     // Holders of a lease reference (toys) follow a handover transfer.
     internal event Action<ResourceReservation,ResourceReservation>? Moved;

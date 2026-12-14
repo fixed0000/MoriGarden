@@ -78,7 +78,10 @@ public partial class GardenGame
     internal System.Guid ActionSession=>Reservations.SessionId;
     private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main",ActionSession);
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
-    internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),GardenToys,activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
+    // Adapters keep the context between frames; toys are enumerated from the current index
+    // when used, so a toy freed since the last frame is never touched.
+    private System.Collections.Generic.IEnumerable<ToyCar> LiveGardenToys(){foreach(var toy in GardenToys)if(IsInstanceValid(toy))yield return toy;}
+    internal GardenActivityContext ActivityContext=>new(world,zone==GardenZone.Garden,travel.AreaId(zone),FruitSlots(),LiveGardenToys(),activityClaims,SocialActivityTargets,StartSocialActivity,pet.GardenSeconds,GardenActivitiesEnabled);
     private GardenActivityAdapter AdapterFor(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.ActivityAdapter : MainActivity;
     internal ChaoIndividualAction? IndividualActionFor(CharacterBody3D actor)=>
         GardenActivitiesEnabled && (actor==friend || actor is GardenEgg) ? AdapterFor(actor).Individual : null;
