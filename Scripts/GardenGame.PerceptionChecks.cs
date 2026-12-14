@@ -103,10 +103,17 @@ public partial class GardenGame
             grown._PhysicsProcess(1f/60);
             var grip=ChaoGrip.For(grown);
             var handler=new object();
-            Check(grip.Claim(handler),"Grip obtains a token for its current run");
+            Check(grip.Claim(handler)!=null,"Grip obtains a token for its current run");
             var expiredGrip=grip.Token;
-            grip.Release(handler,grown);
-            Check(grip.Claim(handler),"The same executor can start another grip");
+            grip.Release(grip.Token,grown);
+            Check(grip.Claim(handler)!=null,"The same executor can start another grip");
+            var currentGrip=grip.Token;
+            grip.Enter(currentGrip,ChaoGrip.Phase.Hold);
+            grip.Enter(expiredGrip,ChaoGrip.Phase.Lower);
+            grip.Tick(expiredGrip,1);
+            grip.Release(expiredGrip,grown);
+            Check(grip.Owns(currentGrip) && grip.Stage==ChaoGrip.Phase.Hold && grip.StageTime==0,
+                "Old enter, tick and release cannot affect a new grip of the same executor");
             var paw=(Node3D)grown.FindChild("PaddleL",true,false);
             var pawBefore=paw.Transform;
             Check(float.IsPositiveInfinity(ChaoGrip.TwoPaws(grown,paw.GlobalPosition,paw.GlobalPosition,1,expiredGrip)) &&
@@ -115,8 +122,35 @@ public partial class GardenGame
             Check(paw.Transform.IsEqualApprox(pawBefore),"Ground gait preserves the claimed arm transform");
             ImportedChao.SleepPose(grown);
             sleeping=grown.Transform;
-            grip.Release(handler,grown);
+            grip.Release(grip.Token,grown);
             Check(grown.Transform==sleeping,"Grip release does not reset a newly authored sleep pose");
+            grown._PhysicsProcess(1f/60);
+            var one=grip.Claim(handler,ChaoGrip.Hands.Right);
+            var rightPaw=(Node3D)grown.FindChild("PaddleR",true,false);
+            var rightBefore=rightPaw.Transform;
+            Check(one!=null && float.IsPositiveInfinity(ChaoGrip.OnePaw(grown,paw.GlobalPosition,false,1,one)),
+                "A right hand lease cannot authorize a left hand contact");
+            ImportedChao.MovePose(grown,1,true,false,false,false,false,false,authoredPhase:true);
+            var freeAtOne=paw.Transform;
+            ImportedChao.MovePose(grown,2,true,false,false,false,false,false,authoredPhase:true);
+            Check(rightPaw.Transform.IsEqualApprox(rightBefore) && !paw.Transform.IsEqualApprox(freeAtOne),
+                "Ground gait animates the free hand and preserves the held hand");
+            grip.Release(one,grown);
+            var channels=grown.VisualOwnership;
+            var left=channels.Create("left");
+            var right=channels.Create("right");
+            var leftArm=ChaoVisualChannels.LeftArm;
+            var rightArm=ChaoVisualChannels.RightArm;
+            Check(channels.TryAcquire(left,leftArm) && channels.TryAcquire(left,leftArm),"Acquisition is idempotent");
+            Check(!channels.TryAcquire(right,leftArm|rightArm) && !channels.Occupied(rightArm),
+                "A conflicting two-channel request leaves the free channel untouched");
+            grown._PhysicsProcess(1f/60);
+            Check(channels.Owns(left,leftArm),"Channel ownership survives a presentation step");
+            Check(channels.TryTransfer(left,right,leftArm) && channels.Owns(right,leftArm),"Transfer replaces the active owner");
+            channels.Release(left,leftArm);
+            Check(channels.Owns(right,leftArm),"Releasing the old owner leaves the new owner intact");
+            grown.QueueFree();
+            Check(!channels.Owns(right,leftArm),"Queued model removal invalidates its leases");
             GetTree().Quit();
         }
         catch (Exception error)
