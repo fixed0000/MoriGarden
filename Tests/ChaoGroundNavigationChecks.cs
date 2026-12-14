@@ -88,6 +88,11 @@ internal static class ChaoGroundNavigationChecks
         check(route.Retry("block") && route.Retry("block") && !route.Retry("blocked again") &&
             route.IsProblem(original) && route.Status==ChaoRouteStatus.Unreachable,"Repeated block has bounded, local recovery");
         check(!new ChaoRoute<Vector3>(point=>point).IsProblem(original),"A different Chao can still plan to a blocked Chao's goal");
+        // W (U.4.5) — a waypoint without progress is not chosen again; the goal itself is left to the retry limit.
+        var guarded=new ChaoRoute<Vector3>(point=>point);guarded.SetGoal(new(10,0,0));guarded.SetPath(new[]{new Vector3(4,0,2),new Vector3(10,0,0)});
+        guarded.MarkBlocked(new(4,0,2));guarded.MarkBlocked(new(10.3f,0,0));
+        check(guarded.IsProblem(new(4.5f,0,2)) && !guarded.IsProblem(new(4,0,-2)) && !guarded.IsProblem(new(10,0,0)),
+            "Nav W a blocked detour spot is avoided on replanning while the goal stays plannable");
         progress.Reset();stalled=false;
         for(int i=0;i<240;i++)stalled|=progress.Update(new(i*.0015f,0),0,goal,true,dt,.03f)!=NavigationProgressState.Moving;
         check(!stalled,"Measured slow crawling remains progress");

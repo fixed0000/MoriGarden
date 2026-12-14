@@ -93,8 +93,13 @@ public static class GardenLandscape
             var slab=GardenArt.Surface(root,new BoxMesh(),new(1+i*1.1f,height*.5f,18+i*.82f),
                 new(2.7f,height,2.1f),rock);
             slab.RotationDegrees=new(0,i*9,0);
-            slab.CreateConvexCollision();
+            TerraceSlabCollision(root,slab.Position with {Y=0},i*9,new(2.7f,height,2.1f));
         }
+        // (U.4.5) The slabs are a walkable terrace. A box collider made each one a 16–38 cm
+        // vertical kerb that no Chao body (capsule/sphere radius 0.14–0.17 m) can step onto,
+        // while ground navigation still accepted the slab tops: walkers pressed into the edge
+        // and slid along it. The collider keeps the slab's top and footprint and bevels its
+        // sides at 40°, mostly outside the drawn edge, so the drawn slab is unchanged.
         // The tall boundary cliffs: textured stone with grassy shelves; rounded masses are drawn as
         // chiselled boulders while their colliders keep the old shape.
         for (int i=0;i<28;i++)
@@ -125,6 +130,26 @@ public static class GardenLandscape
     }
 
     public static void BuildCoastal(Node3D root) => CoastalCove.Build(root);
+
+    internal const string WalkableRampMeta="walkable_ramp";
+    internal const float TerraceBevelDegrees=40, TerraceBevelOutside=.7f;
+    private static void TerraceSlabCollision(Node3D root,Vector3 center,float yawDegrees,Vector3 size)
+    {
+        float run=size.Y/Mathf.Tan(Mathf.DegToRad(TerraceBevelDegrees));
+        float outside=run*TerraceBevelOutside, inside=run-outside;
+        float hx=size.X*.5f, hz=size.Z*.5f;
+        var points=new[]
+        {
+            new Vector3(-hx-outside,-.02f,-hz-outside),new Vector3(hx+outside,-.02f,-hz-outside),
+            new Vector3(hx+outside,-.02f,hz+outside),new Vector3(-hx-outside,-.02f,hz+outside),
+            new Vector3(-hx+inside,size.Y,-hz+inside),new Vector3(hx-inside,size.Y,-hz+inside),
+            new Vector3(hx-inside,size.Y,hz-inside),new Vector3(-hx+inside,size.Y,hz-inside),
+        };
+        var body=new StaticBody3D{Name="TerraceSlabCollision",Position=center,RotationDegrees=new(0,yawDegrees,0)};
+        body.SetMeta(WalkableRampMeta,true);
+        body.AddChild(new CollisionShape3D{Shape=new ConvexPolygonShape3D{Points=points}});
+        root.AddChild(body);
+    }
 
     private static MeshInstance3D Column(Node3D parent,Vector3 at,float radius,float height,Material material) =>
         GardenArt.Surface(parent,new CylinderMesh { TopRadius=radius,BottomRadius=radius,Height=height,RadialSegments=24 },

@@ -271,7 +271,7 @@ internal sealed class ChaoMotion
         speed=vertical=recovery=0;
         airborne=flying=Sprinting=walking=false;
         climbing=balconyJump=false;
-        airborneJump=rebounded=landingTumble=rampApproach=false;
+        airborneJump=rebounded=landingTumble=rampApproach=rampContact=false;
         lockedHeading=bankTime=waterTime=shoreRest=0;
         shoreExit=false;
         GroundSpeed=BlockedTime=0;
@@ -508,7 +508,7 @@ internal sealed class ChaoMotion
             GroundSpeed=0; walking=false; BlockedTime=0; Sprinting=false;
             return false;
         }
-        if (!airborne && !water && FlatLawn(body)) SnapLawn(body);
+        if (!airborne && !water && !rampContact && FlatLawn(body)) SnapLawn(body);
         if (!airborne && !water && cliffLeg<0 && direction.LengthSquared()>.04f)
         {
             float target=Mathf.Atan2(direction.X,direction.Z);
@@ -739,9 +739,15 @@ internal sealed class ChaoMotion
                 lockedHeading=upper ? .55f : 0;
             }
         }
+        rampContact=false;
         if (!airborne && supported && distance>stopDistance)
         {
             var hit=body.MoveAndCollide(forward*Mathf.Min(distance,speed*dt));
+            // (U.4.5) A walkable ramp (the South Terrace slab bevels) lifts the body by sliding.
+            // The lawn snap below must not pull it straight back down while the body's centre
+            // is still over the lawn, or the walker presses into the slab edge forever.
+            rampContact=hit?.GetCollider() is GodotObject ramp && ramp.HasMeta(GardenLandscape.WalkableRampMeta) &&
+                hit.GetNormal().Y>.52f;
             if (hit!=null)
             {
                 float stepTop=0;
@@ -770,7 +776,7 @@ internal sealed class ChaoMotion
         }
         if (!airborne)
         {
-            if (FlatLawn(body)) { SnapLawn(body); return; }
+            if (!rampContact && FlatLawn(body)) { SnapLawn(body); return; }
             var support=body.MoveAndCollide(Vector3.Down*.07f,testOnly:true);
             if (support==null || support.GetNormal().Y<=.52f)
             {
@@ -863,6 +869,8 @@ internal sealed class ChaoMotion
         }
     }
 
+    // Set while the last ground step slid up a walkable ramp; both lawn snaps wait until it clears.
+    private bool rampContact;
     private bool FlatLawn(CharacterBody3D body)
     {
         if (Mathf.Abs(body.Position.Y)>.08f || GardenPond && GardenArt.IsPondWater(body.Position)) return false;

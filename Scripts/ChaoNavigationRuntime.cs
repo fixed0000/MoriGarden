@@ -151,6 +151,14 @@ internal sealed class ChaoRoute<T> where T : struct
 
     internal bool IsProblem(T at) => Problems.IsProblem(Map(at),clock);
 
+    // (U.4.5) A waypoint the walker could not make progress toward is avoided for the same
+    // cooldown as a failed goal, so a retry does not choose the same blocked spot again.
+    internal void MarkBlocked(T at)
+    {
+        if(Goal is T goal && Near(at,goal,ProblemGoalMemory.Radius))return;
+        Problems.Add(Map(at),clock);
+    }
+
     internal void Fail(string reason)
     {
         if(Goal is T goal)Problems.Add(Map(goal),clock);

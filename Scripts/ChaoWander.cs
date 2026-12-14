@@ -33,6 +33,7 @@ internal sealed class ChaoWander
     internal int ReachedCount { get; private set; }
     internal int SafeCancelCount { get; private set; }
     internal int ReplanTotal { get; private set; }
+    internal int RepeatsAvoided { get; private set; }
     internal int DetoursChosen { get; private set; }
     internal string LastFailure { get; private set; }="";
     internal string LastPick { get; private set; }="";
@@ -199,6 +200,7 @@ internal sealed class ChaoWander
         if(state==NavigationProgressState.Moving && !oscillating)return WanderStatus.Moving;
         string reason=oscillating ? "detour oscillation" : state==NavigationProgressState.Stalled ? "no movement" : "no route progress";
         float preferredSide=sides.Side;
+        var blocked=route.Waypoint;
         if(!route.Retry(reason))
         {
             LastFailure=reason;SafeCancelCount++;
@@ -206,7 +208,18 @@ internal sealed class ChaoWander
         }
         ReplanTotal++;
         detourTime=0;
-        SetPath(goal,Replan(actor,actor.Position,goal,Context,preferredSide));
+        // Anti-repeat (U.4.5): the spot that gave no progress is remembered, and a replan that
+        // lands there again tries the other side; failing that it heads for the goal directly
+        // and the bounded retry gives the goal up rather than looping on the same spot.
+        if(blocked is Vector3 spot && state!=NavigationProgressState.Stalled)route.MarkBlocked(spot);
+        var via=Replan(actor,actor.Position,goal,Context,preferredSide);
+        if(via is Vector3 repeat && route.IsProblem(repeat))
+        {
+            RepeatsAvoided++;
+            via=Replan(actor,actor.Position,goal,Context,preferredSide==0 ? -1 : -preferredSide);
+            if(via is Vector3 again && route.IsProblem(again))via=null;
+        }
+        SetPath(goal,via);
         return WanderStatus.Moving;
     }
 
