@@ -4,7 +4,7 @@ namespace Mori;
 
 internal sealed class ChaoDistress
 {
-    private bool bounced, wokeWhileHeld;
+    private bool bounced, wokeWhileHeld, thrown;
     private float lying, reacting, wakeUpset, sulking, waterUpset;
 
     public bool Upset => bounced || lying>0 || reacting>0 || wakeUpset>0 || sulking>0 || waterUpset>0;
@@ -12,7 +12,7 @@ internal sealed class ChaoDistress
 
     public void Reset()
     {
-        bounced=wokeWhileHeld=false;
+        bounced=wokeWhileHeld=thrown=false;
         lying=reacting=wakeUpset=sulking=waterUpset=0;
     }
 
@@ -40,6 +40,7 @@ internal sealed class ChaoDistress
 
     public void BeginThrow()
     {
+        thrown=true;
         bounced=wokeWhileHeld=false;
         lying=reacting=sulking=0;
     }
@@ -47,7 +48,9 @@ internal sealed class ChaoDistress
     public bool ThrowStep(CharacterBody3D body,Node3D art,ref Vector3 velocity,float dt,bool hasPond,PetState? state=null)
     {
         velocity+=Vector3.Down*18*dt;
-        art.Rotation=new(.45f,0,Mathf.Sin(velocity.Y)*.22f);
+        // In the air after a throw: the throw owns the body until the Chao lands.
+        using(var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Air,()=>thrown,"Thrown"))
+            if(pose.Granted && ImportedChao.Pose(art,ChaoPoseKind.Air))art.Rotation=new(.45f,0,Mathf.Sin(velocity.Y)*.22f);
         Vector3 travel=velocity*dt;
         if (hasPond && travel.Y<0 && body.Position.Y+travel.Y<=.025f)
         {
@@ -58,7 +61,7 @@ internal sealed class ChaoDistress
             {
                 body.MoveAndCollide(entry);
                 velocity=Vector3.Zero;
-                bounced=false;
+                bounced=thrown=false;
                 waterUpset=5;
                 return true;
             }
@@ -81,20 +84,45 @@ internal sealed class ChaoDistress
             return false;
         }
         velocity=Vector3.Zero;
-        bounced=false;
+        bounced=thrown=false;
         lying=3;
-        FaceDown(art);
+        using(var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Distress,()=>lying>0 || reacting>0,"Landing after a throw"))
+            if(pose.Granted)FaceDown(art);
         return true;
     }
 
     private static void FaceDown(Node3D art)
     {
+        if(!ImportedChao.Pose(art,ChaoPoseKind.Distress))return;
         ImportedChao.Gait(art,0,false,false);
         art.RotationDegrees=new(90,0,0);
         art.Position=Vector3.Up*.16f;
     }
 
     public bool HoldPose(Node3D art,PetState chao,float dt)
+    {
+        if (lying>0 || reacting>0)
+        {
+            // Lying after the landing, getting up and the reaction belong to this distress until it ends.
+            using var pose=ImportedChao.Authorize(art,this,reacting>2 ? ChaoPoseKind.Rise : ChaoPoseKind.Distress,
+                ()=>lying>0 || reacting>0,"Landing after a throw");
+            return pose.Granted ? Reaction(art,chao,dt) : Advance(dt);
+        }
+        if (sulking<=0) return false;
+        sulking=Mathf.Max(0,sulking-dt);
+        ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+        return true;
+    }
+
+    // A higher authority (the player's carry) holds the body: the distress only keeps its time.
+    private bool Advance(float dt)
+    {
+        if (lying>0) { lying=Mathf.Max(0,lying-dt); if (lying==0) reacting=2.4f; }
+        else reacting=Mathf.Max(0,reacting-dt);
+        return true;
+    }
+
+    private bool Reaction(Node3D art,PetState chao,float dt)
     {
         if (lying>0)
         {
@@ -123,9 +151,6 @@ internal sealed class ChaoDistress
             if (reacting==0) ImportedChao.StopCrying(art);
             return true;
         }
-        if (sulking<=0) return false;
-        sulking=Mathf.Max(0,sulking-dt);
-        ImportedChao.MovePose(art,0,false,false,false,false,false,false);
-        return true;
+        return false;
     }
 }

@@ -76,7 +76,6 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.RebindPresentation(previousArt,Art);
         ImportedChao.BindPresentation(Art,current.State,id:current.Id);
         Body.RemoveChild(previousArt);previousArt.QueueFree();
-        if(changedGeometry)rising.Cancel();
     }
     internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null,
         string owner=Executor,Action<ChaoActionOutcome,string>? cancel=null)
@@ -196,8 +195,13 @@ internal sealed partial class ExpeditionCompanion
                 ImportedChao.StandForAction(Art);ImportedChao.CourtshipPose(Art,0,0);
                 float blend=Mathf.SmoothStep(0,1,Mathf.Min(resting/1.5f,1));Art.Position*=blend;Art.Rotation*=blend;
             }
-            else if(resting<2)ImportedChao.LieDown(Art,resting/2,state.Manners);
-            else if(Intent==ExpeditionIntent.Sleep)ImportedChao.SleepPose(Art,resting-2,state.Manners);
+            else if(resting<2 || Intent==ExpeditionIntent.Sleep)
+            {
+                using var pose=ImportedChao.AuthorizeSleep(Art,this,()=>lying);
+                if(!pose.Granted){}
+                else if(resting<2)ImportedChao.LieDown(Art,resting/2,state.Manners);
+                else ImportedChao.SleepPose(Art,resting-2,state.Manners);
+            }
             else ImportedChao.CloudPose(Art,resting-2);
         }
         else

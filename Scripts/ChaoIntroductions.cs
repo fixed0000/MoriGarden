@@ -14,7 +14,17 @@ internal sealed class ChaoIntroductions
         public Phase Stage;
         public float Time;
         public int Sounds;
+        // Each Chao's right paw is held by the handshake from raising it until it is lowered again.
+        public ChaoGripHolder? GripA, GripB;
     }
+    private void Handshake(Meeting pair,bool first,Vector3 point,float weight)
+    {
+        var member=first ? pair.A : pair.B;
+        var holder=first ? pair.GripA??=new(pair,ChaoGrip.Hands.Right) : pair.GripB??=new(pair,ChaoGrip.Hands.Right);
+        if(session?.MemberFor(member.Id)?.Action is not {} action || holder.Hold(member.Art,action) is not {} grip)return;
+        ImportedChao.HandshakePose(member.Art,point,weight,grip);
+    }
+    private static void LetGo(Meeting pair){pair.GripA?.Release();pair.GripB?.Release();}
 
     private Meeting? meeting;
     private ChaoSharedAction? session;
@@ -33,8 +43,6 @@ internal sealed class ChaoIntroductions
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {
         if(meeting==null)return;
-        if(meeting.A.Actor==actor && meeting.A.Art!=art || meeting.B.Actor==actor && meeting.B.Art!=art)
-        {Cancel(actor,"Visual model replaced");return;}
         if(meeting.A.Actor==actor)meeting.A=meeting.A with { Pet=state,Art=art };
         if(meeting.B.Actor==actor)meeting.B=meeting.B with { Pet=state,Art=art };
     }
@@ -48,6 +56,7 @@ internal sealed class ChaoIntroductions
         if (requester==null && actor!=null) requester=meeting.A.Actor==actor ? meeting.A.Id : meeting.B.Id;
         ChaoDecisionEngine.CancelThought(meeting.A.Pet,this,reason);
         ChaoDecisionEngine.CancelThought(meeting.B.Pet,this,reason);
+        LetGo(meeting);
         ResetPose(meeting.A);
         ResetPose(meeting.B);
         meeting=null;
@@ -163,18 +172,18 @@ internal sealed class ChaoIntroductions
                 float weight=Mathf.SmoothStep(0,1,Mathf.Clamp(pair.Time/.5f,0,1));
                 if (pair.Stage==Phase.Lower) weight=1-weight;
                 var handPoint=HandPoint(aBody.GlobalPosition,bBody.GlobalPosition);
-                ImportedChao.HandshakePose(pair.A.Art,handPoint,weight);
-                ImportedChao.HandshakePose(pair.B.Art,handPoint,weight);
+                Handshake(pair,true,handPoint,weight);
+                Handshake(pair,false,handPoint,weight);
                 if (pair.Time>=.5f)
                 {
                     if (pair.Stage==Phase.Raise) Next(pair,Phase.Shake);
-                    else { Mood(pair.A,"",true); Mood(pair.B,"",true); Next(pair,Phase.Wait); }
+                    else { LetGo(pair); Mood(pair.A,"",true); Mood(pair.B,"",true); Next(pair,Phase.Wait); }
                 }
                 break;
             case Phase.Shake:
                 var grip=HandPoint(aBody.GlobalPosition,bBody.GlobalPosition,pair.Time);
-                ImportedChao.HandshakePose(pair.A.Art,grip);
-                ImportedChao.HandshakePose(pair.B.Art,grip);
+                Handshake(pair,true,grip,1);
+                Handshake(pair,false,grip,1);
                 if (pair.Time>=2.6f)
                 {
                     var link=owner.SocialLink(pair.A.Id,pair.B.Id,create:true)!;
@@ -211,12 +220,15 @@ internal sealed class ChaoIntroductions
     }
 
     private static void Next(Meeting pair,Phase stage) { pair.Stage=stage; pair.Time=0; }
-    private static void Mood(Candidate member,string? glyph,bool happy=false) =>
-        member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(glyph,happy);
+    private void Mood(Candidate member,string? glyph,bool happy=false)
+    {
+        if(session?.MemberFor(member.Id)?.Action is {} action)
+            member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,glyph,happy,action);
+    }
     private static void Normal(Candidate member) =>
         ImportedChao.MovePose(member.Art,0,false,false,false,false,false,false);
 
-    private static void ResetPose(Candidate member)
+    private void ResetPose(Candidate member)
     {
         if (!GodotObject.IsInstanceValid(member.Art)) return;
         Mood(member,null);

@@ -90,7 +90,7 @@ public partial class GardenGame
             var orbital=grown.GetNode<EmotionOrb>("MoodOrb");
             orbital.SetIdea(next,"!",false);
             orbital.SetIdea(a,null,false);
-            orbital.SetIdea(null,false);
+            orbital.SetIdea(this,null,false);
             Check(orbital.CurrentGlyph=="!", "A previous or unscoped clear cannot erase the current scoped symbol");
             var slot=new ChaoActionLifecycle("test",Guid.NewGuid());
             var action=slot.TryPlan("test","test","target","test",null,ActivityInterruptibility.Atomic,0,"fixture")!;
@@ -160,6 +160,19 @@ public partial class GardenGame
                 replacement.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph=="!",
                 "A replacement model retains the running visual clock, blink deadline and scoped symbol");
             Check(!replacement.VisualOwnership.Owns(right,leftArm),"A replacement cannot accept the old model's channel lease");
+            var carriedPet=new PetState();
+            ImportedChao.BindPresentation(replacement,carriedPet,held:true,id:"carry-fixture");
+            ImportedChao.HeldPose(replacement,0);
+            replacement._PhysicsProcess(1f/60);
+            var heldTransform=replacement.Transform;
+            var heldFoot=(Node3D)replacement.FindChild("FootL",true,false);
+            var heldFootTransform=heldFoot.Transform;
+            ImportedChao.MovePose(replacement,1,true,false,false,false,false,false,authoredPhase:true);
+            Check(replacement.Transform==heldTransform && heldFoot.Transform==heldFootTransform &&
+                replacement.VisualOwnership.Occupied(ChaoVisualChannels.Body),
+                "Carrying retains visual ownership across presentation frames");
+            ImportedChao.BindPresentation(replacement,carriedPet,held:false,id:"carry-fixture");
+            Check(!replacement.VisualOwnership.Occupied(ChaoVisualChannels.Body),"Putting down releases the carrying channels");
             grown.QueueFree();
             Check(!channels.Owns(right,leftArm),"Queued model removal invalidates its leases");
             GetTree().Quit();

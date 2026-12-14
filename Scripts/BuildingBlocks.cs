@@ -211,14 +211,14 @@ public partial class BuildingBlocks : ToyCar
         if(success)
         {
             playChao.Mood.React(ChaoEmotion.Happy,.35f+.15f*Math.Max(0,valence),6,"building-blocks",22);
-            if(art!=null)ImportedChao.Express(art,valence>.2f ? ChaoExpression.Delighted : ChaoExpression.Happy,1.4f);
+            if(art!=null)ImportedChao.Express(art,this,valence>.2f ? ChaoExpression.Delighted : ChaoExpression.Happy,1.4f);
             LastOutcome="tower of "+tower.Count;
         }
         else
         {
             bool shrug=carefree>.25f || valence>.45f && random.NextDouble()<.5;
             playChao.Mood.React(shrug ? ChaoEmotion.Excited : ChaoEmotion.Frustrated,shrug ? .2f : .18f+.1f*Math.Max(0,-valence),4,"building-blocks",18);
-            if(art!=null)ImportedChao.Express(art,ChaoExpression.Surprised,.8f);
+            if(art!=null)ImportedChao.Express(art,this,ChaoExpression.Surprised,.8f);
         }
     }
     private void FinishBuild(bool success)
@@ -270,8 +270,10 @@ public partial class BuildingBlocks : ToyCar
     {
         if(player!=actor)return false;
         bool contact=carried>=0 && step is Step.Reach or Step.Lift or Step.Carry or Step.Place;
-        if(!contact)ReleasePlayGrip();
-        if(!ImportedChao.CanResetGripPose(art) || contact && !EnsurePlayGrip(art))return false;
+        // Admiring the tower claps the paws together: the same play grip covers it.
+        bool paws=contact || step==Step.Admire;
+        if(!paws)ReleasePlayGrip();
+        if(!ImportedChao.CanResetGripPose(art) || paws && !EnsurePlayGrip(art))return false;
         ImportedChao.StandForAction(art);playArt=art;
         ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         // Look at the block in hand (or the one to pick), turn the body a little toward it, and lean down for low blocks.
@@ -290,9 +292,9 @@ public partial class BuildingBlocks : ToyCar
         else if(step==Step.Admire)
         {
             float clap=Mathf.Abs(Mathf.Sin(stepTime*9))*.035f;var c=actor.Position+actor.GlobalBasis.Z*.14f+Vector3.Up*.22f;
-            ImportedChao.InstrumentHands(art,c-actor.GlobalBasis.X*(.02f+clap),c+actor.GlobalBasis.X*(.02f+clap));
+            PlayHands(art,c-actor.GlobalBasis.X*(.02f+clap),c+actor.GlobalBasis.X*(.02f+clap));
         }
-        ImportedChao.Attend(art,focus,60);
+        ImportedChao.Attend(art,this,focus,60);
         return true;
     }
 

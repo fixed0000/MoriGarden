@@ -35,7 +35,7 @@ internal sealed class ChaoMusicGroup
         candidate.Actor.IsInsideTree() && musician.Actor.IsInsideTree() && !candidate.Actor.IsQueuedForDeletion() && !musician.Actor.IsQueuedForDeletion() &&
         candidate.Pet.CanAct && musician.Pet.CanAct && candidate.Actor!=musician.Actor && candidate.Pet.Fun<100 && candidate.Pet.Energy>=35 && candidate.Pet.Fullness>=28 &&
         candidate.Actor.Position.DistanceTo(musician.Actor.Position)<=5 && Mathf.Abs(candidate.Actor.Position.Y-musician.Actor.Position.Y)<=.15f &&
-        (root.SocialLink(candidate.Id,musician.Id)?.ScoreFrom(candidate.Id) ?? 0)>=0 && Clear(candidate.Actor,musician.Actor.Position);
+        (root.SocialLink(candidate.Id,musician.Id)?.ScoreFrom(candidate.Id) ?? 0)>=0 && Clear(candidate.Actor,musician.Actor);
     internal int JoinTargetCount(PetState root,ChaoIntroductions.Candidate candidate,IReadOnlyList<ChaoIntroductions.Candidate> all,IEnumerable<ToyCar> toys)
     {
         if(Active)return 0;var props=toys.ToArray();
@@ -209,7 +209,7 @@ internal sealed class ChaoMusicGroup
         var musicianId=leader.Id;
         var member=visitorSeat;
         instrument=null; instrumentReservation=null; visitor=leader=null; leadInstrument=null; scan=4; visitorSeat=null;
-        actor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea("",true);
+        actor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,"",true);
         // The visitor's own action continues into its performance (no restart); the instrument ends it.
         if (!propToPlay.BeginReservedPlay(actor.Actor,actor.Pet,reserved,member?.Slot,member?.Action))
         {
@@ -224,6 +224,6 @@ internal sealed class ChaoMusicGroup
         }
     }
 
-    private static bool Clear(CharacterBody3D actor,Vector3 to) => actor.GetWorld3D().DirectSpaceState.IntersectRay(
-        PhysicsRayQueryParameters3D.Create(actor.Position+Vector3.Up*.2f,to+Vector3.Up*.2f,1)).Count==0;
+    private static bool Clear(CharacterBody3D actor,CharacterBody3D musician) => ChaoPerception.SeesPeer(actor,musician);
+    private static bool Clear(CharacterBody3D actor,Vector3 item) => ChaoPerception.Check(actor,item+Vector3.Up*.2f).Visible;
 }

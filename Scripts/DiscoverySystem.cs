@@ -245,7 +245,7 @@ internal sealed class DiscoverySystem
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
-            ImportedChao.Express(pet.Art,ChaoExpression.Sad,2);
+            ImportedChao.Express(pet.Art,this,ChaoExpression.Sad,2);
         }
         Reservations.Release(session.Reservation);DiscoveryPresentation.Clear(session);Log(pet,session.Item,"cancelled: "+reason);deferred[pet.Pet.Id]=Now+12;
         if(restore)resume(pet);

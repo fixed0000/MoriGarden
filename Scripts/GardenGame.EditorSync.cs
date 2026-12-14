@@ -35,26 +35,20 @@ public partial class GardenGame
                         if (entry!=null)
                         {
                             bool changedArt=entry.Chao?.Form!=edited.Form || entry.Chao?.LifeStage!=edited.LifeStage;
+                            bool preserve=entry.Chao?.CanAct==true && edited.CanAct;
                             entry.Chao=edited;
-                            if (changedArt)
-                                GardenResidents.FirstOrDefault(egg=>egg.Data==entry)?.RefreshArt();
+                            if (changedArt && GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
+                                resident.RefreshArt(preserve);
                             if (machineResident?.Data==entry) machinePet=edited;
                         }
                     }
                     else
                     {
                         bool changedArt=pet.Form!=edited.Form || pet.LifeStage!=edited.LifeStage;
+                        bool preserve=pet.CanAct && edited.CanAct;
                         pet=edited;
                         if (machinePet!=null && machineResident==null) machinePet=pet;
-                        if (changedArt)
-                        {
-                            CancelSharedFor(friend, "Visual model replaced");
-                            var previousArt=friendArt;
-                            friendArt=BuildLifeArt();
-                            ImportedChao.RebindPresentation(previousArt,friendArt,preserveInteraction:false);
-                            ImportedChao.BindPresentation(friendArt,pet,carrying,id:"main");
-                            previousArt.QueueFree();
-                        }
+                        if (changedArt) ReplaceMoriModel(preserve);
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);
                     if(editor.CreatedId is {} createdId && pet.GardenEggs.Find(e=>e.Id==createdId) is {} created)
@@ -73,5 +67,17 @@ public partial class GardenGame
                 Notify("Another Mori window is already running this garden. This window will not save. Close it.",30);
             }
         }
+    }
+    // Mori's model is rebuilt for an edited form or stage. An acting Mori keeps its executors,
+    // actions, pose authority and paw contacts (moved to the new model with the presentation);
+    // only a change of what the body is cancels the shared activities.
+    internal void ReplaceMoriModel(bool preserve)
+    {
+        if(!preserve)CancelSharedFor(friend, "Visual model replaced");
+        var previousArt=friendArt;
+        friendArt=BuildLifeArt();
+        ImportedChao.RebindPresentation(previousArt,friendArt,preserveInteraction:preserve);
+        ImportedChao.BindPresentation(friendArt,pet,carrying,id:"main");
+        previousArt.QueueFree();
     }
 }

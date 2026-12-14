@@ -87,8 +87,8 @@ public partial class GardenGame
                 if(quietRest[art]>20)state.History.Record(ChaoMemoryKind.Pleasant,"quiet-rest",area,$"Enjoyed a quiet rest in {title}.",.6f,.5f,place:new(actor.Position.X,actor.Position.Y,actor.Position.Z));
             }
             else quietRest[art]=0;
-            if(!held && player.Position.DistanceTo(actor.Position)<2)ImportedChao.Attend(art,player.Position+Vector3.Up,20);
-            if(held)ImportedChao.Attend(art,player.Position+Vector3.Up*1.4f,90);
+            if(!held && player.Position.DistanceTo(actor.Position)<2)ImportedChao.Attend(art,player,player.Position+Vector3.Up,20);
+            if(held)ImportedChao.Attend(art,ImportedChao.PlayerCarry,player.Position+Vector3.Up*1.4f,90);
         }
         if(expeditionTeam!=null)
         {foreach(var member in expeditionTeam.Members)Bind(member.Pet.State,member.Art,member.Body,false,member.Pet.Id);}

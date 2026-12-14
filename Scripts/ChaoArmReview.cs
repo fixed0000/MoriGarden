@@ -179,14 +179,14 @@ public partial class ChaoArmReview : Node3D
         var ball=new ToyCar{IsBeachBall=true};AddChild(ball);
         // As in the game, the eyes are already on the ball (ChaoGrip.Look during the pickup)
         // before it is held: the head settles on the clamped gaze first.
-        for(int f=0;f<20;f++){ImportedChao.MovePose(art,0,false,false,false,false,false,false);ChaoGrip.Look(art,ToyCar.HoldCentre(actor,art,false),70);Frame(art);}
+        for(int f=0;f<20;f++){ImportedChao.MovePose(art,0,false,false,false,false,false,false);ChaoGrip.Look(art,this,ToyCar.HoldCentre(actor,art,false),70);Frame(art);}
         return new Run{Prop=ball,Step=f=>
         {
             ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             float k=.5f-.5f*Mathf.Cos(f*.07f);
             var centre=ToyCar.HoldCentre(actor,art,false).Lerp(ToyCar.HoldCentre(actor,art,true),k);
             ball.Position=centre-Vector3.Up*ToyCar.BallRadius;
-            var (l,r)=ToyCar.HoldContacts(actor,art,centre);ImportedChao.InstrumentHands(art,l,r);ChaoGrip.Look(art,centre,70);
+            var (l,r)=ToyCar.HoldContacts(actor,art,centre);ImportedChao.InstrumentHands(art,l,r);ChaoGrip.Look(art,this,centre,70);
         },End=()=>{RemoveChild(ball);ball.QueueFree();ImportedChao.StandForAction(art);}};
     }
     // Pillar/rock climbing in the garden: up the face, then the pull-up over the edge.

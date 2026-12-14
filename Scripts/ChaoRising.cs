@@ -15,7 +15,8 @@ internal sealed class ChaoRising
     {
         if (!Active) return false;
         time+=dt;
-        ImportedChao.StandUpPose(art,from,height,time/1.5f,fromCrawl);
+        using(var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Rise,()=>Active,"Getting up"))
+            if(pose.Granted)ImportedChao.StandUpPose(art,from,height,time/1.5f,fromCrawl);
         if (time<1.5f) return true;
         Active=false;
         ImportedChao.FinishRise(art);
@@ -70,7 +71,7 @@ internal sealed class ChaoTouch
             return true;
         }
         ImportedChao.MovePose(art,0,false,false,false,false,false,false);
-        if(!upset && elapsed<2)ImportedChao.Express(art,ChaoExpression.Neutral);
+        if(!upset && elapsed<2)ImportedChao.Express(art,this,ChaoExpression.Neutral);
         if (!upset && elapsed>=2) art.Rotation=new(0,0,Mathf.Sin(elapsed*8)*.035f);
         return true;
     }

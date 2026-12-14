@@ -907,7 +907,7 @@ public partial class GardenGame
         var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
         foreach(string glyph in new[]{"♥","?","!","spring"})
         {
-            orb.WaitForPetting(); orb.SetDistressed(false); orb.SetIdea(glyph=="spring" ? null : glyph,false);
+            orb.WaitForPetting(); orb.SetDistressed(false); orb.SetIdea(this,glyph=="spring" ? null : glyph,false);
             if (glyph=="spring") orb.SetUpset(true);
             orb._PhysicsProcess(.016); friend.Position+=Vector3.Right*.12f; orb._PhysicsProcess(.016);
             if (orb.GlobalPosition.DistanceTo(orb.TargetPoint)<.025f)
@@ -1873,6 +1873,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--individuality-check")){RunIndividualityChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--life-cycle-check")){RunLifeCycleChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--perception-check")){RunPerceptionChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--presentation-authority-check")){RunPresentationAuthorityChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-observation-check")){RunObservationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-reactions-check")){RunSocialReactionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
@@ -2020,7 +2021,7 @@ public partial class GardenGame
                 prop.BeginPlay(friend,new PetState { Fun=30 });
             }
             prop.PlayPose(friend,friendArt);
-            friendArt.GetNode<EmotionOrb>("MoodOrb").SetIdea("",true);
+            friendArt.GetNode<EmotionOrb>("MoodOrb").SetIdea(this,"",true);
             camera.GlobalPosition=friend.Position+new Vector3(.55f,.72f,.67f);
             camera.LookAt(friend.Position+new Vector3(0,.18f,.05f));
         }
@@ -2072,7 +2073,7 @@ public partial class GardenGame
             if (frame==202) foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(friend);
             friend.Position=new(13,0,12); friend.Rotation=Vector3.Zero;
             var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
-            orb.SetDistressed(false); orb.WaitForPetting(); orb.SetIdea("",true);
+            orb.SetDistressed(false); orb.WaitForPetting(); orb.SetIdea(this,"",true);
             ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
             camera.GlobalPosition=friend.Position+new Vector3(.22f,.34f,.58f);
             camera.LookAt(friend.Position+Vector3.Up*.26f);

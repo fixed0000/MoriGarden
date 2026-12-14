@@ -504,7 +504,7 @@ internal sealed class ChaoPillarVisit
                     stage=Stage.Look; elapsed=0;
                     look=2+random()*4+Mathf.Clamp(-(pet.Personality?.Energetic ?? 0)/100f,0,1)*3;
                     ImportedChao.StandForAction(art);
-                    ImportedChao.Express(art,ChaoExpression.Happy,1.2f,.6f);
+                    ImportedChao.Express(art,this,ChaoExpression.Happy,1.2f,.6f);
                 }
                 return true;
             case Stage.Look:
@@ -569,7 +569,7 @@ internal sealed class ChaoPillarVisit
                 Move(actor,art,pet,motion,heading*7,dt);
                 if (!motion.Airborne && elapsed>.2f)
                 {
-                    ImportedChao.Express(art,ChaoExpression.Happy,1.5f,FlightJoy(pet));
+                    ImportedChao.Express(art,this,ChaoExpression.Happy,1.5f,FlightJoy(pet));
                     End("landed after flying",45+GD.Randf()*45,ChaoActionOutcome.Success);
                 }
                 else if (elapsed>30) End("long flight",45);

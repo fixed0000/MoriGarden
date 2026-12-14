@@ -212,7 +212,7 @@ internal sealed class ChaoLeisure
         // Turn to the water first, then sit down (existing sitting pose, eyes open).
         if(restTime<.9f || art is not ImportedChao model)ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         else ImportedChao.MeditationPose(model,restTime,false);
-        ImportedChao.Attend(art,look+actor.Basis.X*(Mathf.Sin(restTime*.45f)*1.6f),55);
+        ImportedChao.Attend(art,this,look+actor.Basis.X*(Mathf.Sin(restTime*.45f)*1.6f),55);
     }
     public bool Step(CharacterBody3D actor,Node3D art,PetState state,ChaoMotion motion,float dt,bool canStart)
     {

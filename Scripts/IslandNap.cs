@@ -80,7 +80,8 @@ internal sealed class IslandNap
         if (remaining>0)
         {
             individual?.Progress(action,ChaoActionPhase.Executing,"Island nap",ActivityInterruptibility.Atomic);
-            ImportedChao.SleepPose(art,NapDuration-remaining,chao.Manners);
+            using(var pose=ImportedChao.AuthorizeSleep(art,this,()=>remaining>0))
+                if(pose.Granted)ImportedChao.SleepPose(art,NapDuration-remaining,chao.Manners);
             remaining=Mathf.Max(0,remaining-dt);
             if (remaining<=0)
             {

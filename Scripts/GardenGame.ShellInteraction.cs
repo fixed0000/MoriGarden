@@ -12,6 +12,8 @@ public partial class GardenGame
     private EggShellBody? heldShell;
     private bool shellAccepted;
     private Transform3D shellDressFrom;
+    private ChaoGripHolder? shellGrip;
+    private void ReleaseShellGrip(){shellGrip?.Release();shellGrip=null;}
     private Random shellRandom=new();
     private readonly Dictionary<CharacterBody3D,Vector3> shellContacts=new();
     private IEnumerable<EggShellBody> ShellBodies=>CurrentGardenNodes.Shells;
@@ -65,6 +67,7 @@ public partial class GardenGame
     }
     private void BeginShellThought(PetState state)
     {
+        ReleaseShellGrip();
         string id=offeredResident?.Data.Id ?? "main";
         shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<ChaoShellPolicy.WearChance(state,ShellMinimumIntelligence);
         var profile=ChaoDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
@@ -78,15 +81,17 @@ public partial class GardenGame
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
         {if(ChaoDecisionEngine.OwnsThought(offeredResident?.Chao ?? pet,offeringThought))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        var grip=(shellGrip??=new(heldShell)).Hold(art);
         ImportedChao.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));
         var target=ChaoShellAttachment.Target(art,heldShell.Top);
         heldShell.DressPose(shellDressFrom,target,blend);
-        var grip=heldShell.GlobalPosition-heldShell.GlobalBasis.Y*(heldShell.Top ? .055f : 0);
-        ImportedChao.InstrumentHands(art,grip-heldShell.GlobalBasis.X*.065f,grip+heldShell.GlobalBasis.X*.065f);
+        var contact=heldShell.GlobalPosition-heldShell.GlobalBasis.Y*(heldShell.Top ? .055f : 0);
+        if(grip!=null)ChaoGrip.TwoPaws(art,contact-heldShell.GlobalBasis.X*.065f,contact+heldShell.GlobalBasis.X*.065f,1,grip);
     }
     private void CompleteShellOffer(CharacterBody3D subject,PetState recipient,Node3D art)
     {
+        ReleaseShellGrip();
         if(heldShell==null)return;
         string id=offeredResident?.Data.Id ?? "main";
         if(shellAccepted && WornShell(id,heldShell.Top)==null && recipient.CanAct)

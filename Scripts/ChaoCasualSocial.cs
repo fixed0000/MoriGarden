@@ -137,7 +137,7 @@ internal sealed class ChaoCasualSocial
     {
         riseA.Cancel();riseB.Cancel();
         foreach(var c in new[]{a,b})if(c!=null && Valid(c))
-        {ImportedChao.ClearActionPause(c.Art);ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);}
+        {ImportedChao.ClearActionPause(c.Art);ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,null,false);}
         a=b=null;completed=null;
         availability=Runtime.Phase==CasualSocialPhase.Finish ? "Inactive; completed" : "Inactive; "+Runtime.LastCancellationReason;
     }
@@ -147,7 +147,6 @@ internal sealed class ChaoCasualSocial
     {
         if(!Uses(actor))return;
         var old=a!.Actor==actor ? a : b!;
-        if(old.Art!=art){Cancel(reason:"Visual model replaced");return;}
         var current=old with{Pet=state,Art=art};if(a.Actor==actor)a=current;else b=current;Runtime.Rebind(old.Id,state);
     }
     internal CasualSocialDiagnostic Diagnostic(string id)=>Runtime.Diagnostic(id,a!=null && b!=null && Valid(a) && Valid(b) ? Flat(a.Actor.Position,b.Actor.Position) : 0,availability);

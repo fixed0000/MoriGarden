@@ -316,6 +316,7 @@ internal sealed class ChaoInterests
 
     private void Finish(Node3D art,ChaoActionOutcome result=ChaoActionOutcome.Cancelled,string reason="Item activity interrupted")
     {
+        meal.ReleaseGrip();
         individual?.End(action,result,reason);
         action=null;
         if(thinkingPet!=null)

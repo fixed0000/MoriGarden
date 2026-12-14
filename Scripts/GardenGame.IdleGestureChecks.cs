@@ -107,7 +107,7 @@ public partial class GardenGame
             Check(D(3).SolitudePoseAdjustment==0 && D(3).Suppressed,"nonzero Solitude posture yields to actual item grip");solitaryToy.CancelPlay(actors[3]);ImportedChao.ClearActionPause(models[3]);
             for(int f=0;f<12000 && D(0).CurrentIdleGesture!="LookAround";f++)Visual();
             Check(D(0).CurrentIdleGesture=="LookAround","actual LookAround available for attention priority check");
-            ImportedChao.Attend(models[0],player.Position+Vector3.Up,100,.5f);models[0]._PhysicsProcess(1f/60);
+            ImportedChao.Attend(models[0],player,player.Position+Vector3.Up,100,.5f);models[0]._PhysicsProcess(1f/60);
             Check(D(0).CurrentIdleGesture!="LookAround" && Mathf.Abs(((Node3D)models[0].FindChild("HeadPivot",true,false)).Rotation.Y)<.551f,"real player Attend cancels decorative head scan and keeps original neck limits");
             // Pause and editor replacement while a real visual gesture is active.
             for(int f=0;f<12000 && D(0).CurrentIdleGesture=="None";f++)Visual();

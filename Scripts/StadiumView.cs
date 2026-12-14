@@ -59,7 +59,7 @@ internal sealed class StadiumView
                 float x=racer.Place==1 ? 0 : racer.Place==2 ? -.85f : racer.Place==3 ? .85f : (racer.Place-6)*.7f;
                 float height=racer.Place==1 ? .8f : racer.Place==2 ? .48f : racer.Place==3 ? .28f : 0;
                 body.Position=podium+new Vector3(x,height,racer.Place<=3 ? 0 : -1.6f);body.Rotation=new(0,racer.Place<=3 ? Mathf.Pi : 0,0);
-                ImportedChao.MovePose(art,0,false,false,false,false,false,false);ImportedChao.Express(art,racer.Place<=3 ? ChaoExpression.Delighted : ChaoExpression.Sad);
+                ImportedChao.MovePose(art,0,false,false,false,false,false,false);ImportedChao.Express(art,this,racer.Place<=3 ? ChaoExpression.Delighted : ChaoExpression.Sad);
                 if(racer.Place==1)art.Position+=Vector3.Up*Mathf.Abs(Mathf.Sin(endAge*4))*.05f;
             }
         }
@@ -91,7 +91,7 @@ internal sealed class StadiumView
             if(fight.Finished && endAge>.3f && fight.Winner==f.Id)body.Rotation=new(0,Mathf.LerpAngle(Mathf.Atan2(f.Facing.X,f.Facing.Y),0,Mathf.SmoothStep(.3f,1,endAge)),0);
             body.Position+=Vector3.Up*f.OutsideHeight;
             float gap=ImportedChao.KaratePose(art,f,other,fight.Finished,fight.Winner,fight.Method,endAge);
-            if(fight.Finished && fight.Winner==f.Id && endAge>.3f)ImportedChao.Attend(art,body.GlobalPosition+Vector3.Back*3+Vector3.Up*.3f,100);
+            if(fight.Finished && fight.Winner==f.Id && endAge>.3f)ImportedChao.Attend(art,this,body.GlobalPosition+Vector3.Back*3+Vector3.Up*.3f,100);
             if(f.Impact!=impacts[i])
             {
                 // Distance between the rendered striking tip (paw end or leading point of the foot)
@@ -110,7 +110,7 @@ internal sealed class StadiumView
         if(Root.FindChild("RefereeFlagR",true,false) is Node3D right)right.Rotation=new(0,0,fight.Finished && fight.Winner==fight.B.Id ? .1f : .65f);
     }
 
-    internal void Celebrate(){if(actors.Count>0)actors[0].Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea("!",true);}
+    internal void Celebrate(){if(actors.Count>0)actors[0].Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,"!",true);}
     private void ReleaseResources(){if(released)return;released=true;cameraShell.Dispose();}
     internal void Dispose(){ReleaseResources();if(GodotObject.IsInstanceValid(Root)){Root.GetParent().RemoveChild(Root);Root.QueueFree();}}
 }

@@ -195,6 +195,7 @@ public partial class GardenGame
                         Notify($"{recipient.Name} is playing with the {heldToy.ItemName}.");
                     else
                     {
+                        heldToy.ReleaseCarryGrip();
                         heldToy.Hold(subject.Position-subject.GlobalBasis.Z*.25f+Vector3.Up*.38f);
                         ImportedChao.DiscardPose(art);
                         heldToy.Toss(RejectImpulse(subject));
@@ -266,6 +267,9 @@ public partial class GardenGame
 
     private void FinishOffer(bool completed=false)
     {
+        fruitMeal.ReleaseGrip();
+        ReleaseShellGrip();
+        heldToy?.ReleaseCarryGrip();
         if(!completed){heldShell?.ResetHeldMesh();shellAccepted=false;}
         preparingGift=false;
         var art=offeredResident?.Art ?? friendArt;

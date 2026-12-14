@@ -204,7 +204,7 @@ internal sealed class ChaoBallGame
             case Phase.Offer:
                 Present(a);Watch(b!);Face(a,b!.Actor.Position,dt);Face(b,a.Actor.Position,dt);
                 if(!Holds(a))ImportedChao.ReceivePose(a.Art,.8f);
-                ImportedChao.Attend(a.Art,b.Actor.Position+Vector3.Up*.25f,70);
+                ImportedChao.Attend(a.Art,this,b.Actor.Position+Vector3.Up*.25f,70);
                 if(time-dt<=0)ChaoSounds.Play(a.Art,"voice");
                 bool answered=ChaoDecisionEngine.AdvanceThought(b.Pet,this,dt);
                 if(!ChaoDecisionEngine.ForeignThought(b.Pet,this))Orb(b)?.SetThinking(!answered);
@@ -215,7 +215,7 @@ internal sealed class ChaoBallGame
                 }
                 break;
             case Phase.Answer:
-                Present(a);Watch(b!);ImportedChao.ReceivePose(b!.Art,.62f);Orb(b)?.SetIdea("",true);
+                Present(a);Watch(b!);ImportedChao.ReceivePose(b!.Art,.62f);Orb(b)?.SetIdea(this,"",true);
                 if(b.Art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(Mathf.Sin(time*9)*.18f,0,0);
                 if(time-dt<=0)
                 {
@@ -228,7 +228,10 @@ internal sealed class ChaoBallGame
                 }
                 if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));if(Variant==BallVariant.Ground)Next(Phase.Fetch);else Resume();}break;
             case Phase.Refuse:
-                Present(a);ImportedChao.BallReaction(b!.Art,time,false,true,false);Face(b,b.Actor.Position+(b.Actor.Position-a.Actor.Position),dt);
+                Present(a);
+                var refuser=b!.Art;
+                using(var pose=ImportedChao.Authorize(refuser,this,ChaoPoseKind.Distress,()=>phase==Phase.Refuse && b?.Art==refuser,"Ball refusal"))
+                    if(pose.Granted)ImportedChao.BallReaction(refuser,time,false,true,false);Face(b,b.Actor.Position+(b.Actor.Position-a.Actor.Position),dt);
                 if(time-dt<=0){Refused++;ChaoSounds.Play(b.Art,"voice");}
                 if(time>=1.2f){ReleasePeer(ChaoActionOutcome.Declined,"Declined the ball invitation");Resume();}break;
             case Phase.Solo:
@@ -471,7 +474,7 @@ internal sealed class ChaoBallGame
         if(!walking){ImportedChao.MovePose(holder.Art,0,false,false,false,false,false,false);holder.Art.Rotation=new(lean,0,0);}
         if(!ball!.CarryBall(holder.Actor,centre))return;
         var (left,right)=ToyCar.HoldContacts(holder.Actor,holder.Art,centre);
-        ChaoGrip.TwoPaws(holder.Art,left,right,1,lease);ChaoGrip.Look(holder.Art,centre,70);
+        ChaoGrip.TwoPaws(holder.Art,left,right,1,lease);ChaoGrip.Look(holder.Art,this,centre,70);
     }
     // Windup and release. Solo: straight up, a little in front. Shared: a lob to the partner's paws.
     private void StepThrow(float dt)
@@ -545,7 +548,7 @@ internal sealed class ChaoBallGame
                 ImportedChao.MovePose(catcher.Art,0,false,false,false,false,false,false);catcher.Art.Rotation=new(-.05f,0,0);
                 ChaoGrip.TwoPaws(catcher.Art,l,r,Mathf.Clamp(time/.18f,.35f,1),lease);
             }
-            ImportedChao.Attend(catcher.Art,prop.BallCentre,80);
+            ImportedChao.Attend(catcher.Art,this,prop.BallCentre,80);
             // Missed once it falls below the paws: it goes on bouncing by itself.
             if(prop.BallVelocity.Y<0 && prop.BallCentre.Y<ToyCar.HoldCentre(catcher.Actor,catcher.Art,false).Y-.06f)
             {prop.AwaitCatch(null,null);MissedCatches++;ReleaseGrip(catcher.Art);}
@@ -652,7 +655,7 @@ internal sealed class ChaoBallGame
         if(b!=null)
         {
             if(ball!=null && GodotObject.IsInstanceValid(ball) && GodotObject.IsInstanceValid(b.Actor)){ball.DropBall(b.Actor);if(ball.AwaitingCatchBy(b.Actor))ball.AwaitCatch(null,null);}
-            if(GodotObject.IsInstanceValid(b.Art)){ReleaseGrip(b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(null,false);ImportedChao.PauseAfterAction(b.Art);}
+            if(GodotObject.IsInstanceValid(b.Art)){ReleaseGrip(b.Art);ImportedChao.ClearBallReaction(b.Art);Orb(b)?.SetIdea(this,null,false);ImportedChao.PauseAfterAction(b.Art);}
         }
         // Only the partner's participation ends; the ball lease stays with the initiator's action.
         var leaving=partnerSeat;partnerSeat=null;
@@ -704,7 +707,7 @@ internal sealed class ChaoBallGame
     private void LookAtBall(ChaoIntroductions.Candidate c,int priority)
     {
         var at=ball!.GlobalPosition+Vector3.Up*ToyCar.BallRadius;
-        if(Variant==BallVariant.Toss)ChaoGrip.Look(c.Art,at,priority);else ImportedChao.Attend(c.Art,at,priority);
+        if(Variant==BallVariant.Toss)ChaoGrip.Look(c.Art,this,at,priority);else ImportedChao.Attend(c.Art,this,at,priority);
     }
     private void Present(ChaoIntroductions.Candidate c)
     {

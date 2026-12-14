@@ -460,14 +460,20 @@ internal sealed partial class ExpeditionCompanion
         trip.Choice=WaterChoice.Fly;
         trip.Stage=WaterStage.Cross;
         bool launched=false;
+        var trace=new ChaoFlightPoseTrace();
+        var model=(ImportedChao)Art;
         for(int i=0;i<240 && waterTrip!=null;i++)
         {
             StepWater(dt,nav,far);
+            model._PhysicsProcess(dt);
+            trace.Sample(model,motion.AirPhase==ChaoAirPhase.GuidedFlight);
             launched|=motion.Flying;
         }
         if(!launched || waterTrip!=null || motion.Flying || motion.Airborne || Flat(Body.Position,far)>.02f ||
             !state.History.Events.Any(e=>e.Source==route.Source && e.Valence>0))
             throw new InvalidOperationException($"Companion flight did not finish at the predicted dry landing: {Body.Position} vs {far}");
+        if(!trace.Steady)throw new InvalidOperationException("Companion's final flight pose: "+trace);
+        GD.Print("EXPEDITION_FLIGHT_POSE_OK: "+trace);
         GD.Print($"EXPEDITION_FLIGHT_OK: real companion and pond, {width:F2} m to the predicted landing");
     }
 

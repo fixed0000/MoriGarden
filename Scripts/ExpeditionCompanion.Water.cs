@@ -386,7 +386,7 @@ internal sealed partial class ExpeditionCompanion
                 trip.Stage=WaterStage.Wait;
                 return true;
             }
-            Orb?.SetIdea("!",true);
+            Orb?.SetIdea(this,"!",true);
             trip.Stage=WaterStage.Cross;
         }
         if(trip.Stage==WaterStage.Detour)
@@ -447,7 +447,7 @@ internal sealed partial class ExpeditionCompanion
         }
         phase+=motion.GroundSpeed*dt*9;
         ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.GuidedFlight);
-        if(trip.Time>.8f)Orb?.SetIdea(null,false);
+        if(trip.Time>.8f)Orb?.SetIdea(this,null,false);
         if(!motion.Airborne && !water.Contains(Body.Position) && water.Depth(new(Body.Position.X,Body.Position.Z))<=.004f && delta.Length()<.64f)
         {
             EndWater(trip,nav,!returning && !trip.Failed);

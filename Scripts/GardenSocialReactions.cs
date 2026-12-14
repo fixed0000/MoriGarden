@@ -42,7 +42,7 @@ internal sealed class GardenSocialReactions
         foreach(var pair in new[]{(a,b),(b,a)})
         {
             var response=ChaoSocialReactions.Evaluate(root,pair.Item2.Id,pair.Item1.Id,pair.Item1.Pet,true);
-            ImportedChao.Attend(pair.Item1.Art,pair.Item2.Actor.Position+Vector3.Up*.25f,55);
+            ImportedChao.Attend(pair.Item1.Art,this,pair.Item2.Actor.Position+Vector3.Up*.25f,55);
             if(response.Response==SocialResponse.Friendly || permission.Reconciliation)
                 pair.Item1.Pet.Mood.React(permission.Reconciliation ? ChaoEmotion.Curious : ChaoEmotion.Happy,
                     permission.Reconciliation ? .18f : .32f,2.5f,"social-welcome",26);

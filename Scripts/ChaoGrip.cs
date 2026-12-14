@@ -39,6 +39,25 @@ internal sealed class ChaoGrip
     // Seconds of each pickup phase (shared by every item that uses the grip).
     internal const float PrepareSeconds=.30f, ReachSeconds=.28f, LiftSeconds=.45f, LowerSeconds=.40f;
 
+    // A grip moved to a replacement model (ImportedChao.RebindPresentation): the owner's lease
+    // resolves to its successor, so the item's executor keeps writing through the same token and
+    // its next contact is computed with the new model's own arms.
+    private static readonly ConditionalWeakTable<Lease,Lease> successors=new();
+    internal static int Transfers { get; private set; }
+    private static Lease Latest(Lease lease){while(successors.TryGetValue(lease,out var next))lease=next;return lease;}
+    internal static Lease? Current(Lease? lease)=>lease==null ? null : Latest(lease);
+    internal static bool Transfer(Node3D oldArt,Node3D newArt)
+    {
+        if(!grips.TryGetValue(oldArt,out var old) || old.Token is not {} lease ||
+            !old.Ownership.Held(lease.Channels,Mask(lease.Hands)))return false;
+        var next=For(newArt);
+        if(next.Claim(lease.Owner,lease.Hands,lease.Channels.Action) is not {} moved)return false;
+        next.Stage=old.Stage;next.StageTime=old.StageTime;
+        successors.AddOrUpdate(lease,moved);
+        old.Release(lease,null,resetPose:false);
+        Transfers++;
+        return true;
+    }
     internal Lease? Claim(object owner,Hands hands=Hands.Both,ChaoAction? action=null)
     {
         if(hands is not (Hands.Left or Hands.Right or Hands.Both))return null;
@@ -52,11 +71,34 @@ internal sealed class ChaoGrip
         Owner=owner;Token=new(this,owner,hands,channels);Claims++;Stage=Phase.Prepare;StageTime=0;
         return Token;
     }
-    internal bool Owns(Lease? lease)=>lease!=null && ReferenceEquals(Token,lease) && Ownership.Owns(lease.Channels,Mask(lease.Hands));
-    internal void Enter(Lease? lease,Phase phase){if(Owns(lease) && Stage!=phase){Stage=phase;StageTime=0;}}
-    internal void Tick(Lease? lease,float dt){if(Owns(lease))StageTime+=dt;}
+    internal bool Owns(Lease? lease)
+    {
+        if(lease!=null && !ReferenceEquals(lease.Grip,this))return false;
+        lease=Current(lease);
+        if(lease!=null && !ReferenceEquals(lease.Grip,this))return lease.Grip.Owns(lease);
+        return lease!=null && ReferenceEquals(Token,lease) && Ownership.Owns(lease.Channels,Mask(lease.Hands));
+    }
+    internal void Enter(Lease? lease,Phase phase)
+    {
+        lease=Current(lease);
+        if(lease!=null && !ReferenceEquals(lease.Grip,this)){lease.Grip.Enter(lease,phase);return;}
+        if(Owns(lease) && Stage!=phase){Stage=phase;StageTime=0;}
+    }
+    internal void Tick(Lease? lease,float dt)
+    {
+        lease=Current(lease);
+        if(lease!=null && !ReferenceEquals(lease.Grip,this)){lease.Grip.Tick(lease,dt);return;}
+        if(Owns(lease))StageTime+=dt;
+    }
     internal void Release(Lease? lease,Node3D? art,bool resetPose=true)
     {
+        var latest=Current(lease);
+        if(latest!=null && !ReferenceEquals(latest.Grip,this))
+        {
+            if(ReferenceEquals(lease!.Grip,this))latest.Grip.Release(latest,art==null || art==model ? null : art,resetPose);
+            return;
+        }
+        lease=latest;
         if(lease==null || !ReferenceEquals(Token,lease) || art!=null && (!grips.TryGetValue(art,out var bound) || bound!=this))return;
         bool wasCurrent=Owns(lease);
         Ownership.Release(lease!.Channels,Mask(lease.Hands));
@@ -64,8 +106,12 @@ internal sealed class ChaoGrip
         if(wasCurrent && resetPose && art!=null && GodotObject.IsInstanceValid(art) && ImportedChao.CanResetGripPose(art))
         {art.Rotation=Vector3.Zero;ImportedChao.StandForAction(art);ImportedChao.PauseAfterAction(art);}
     }
-    private static bool CanWrite(Node3D art,Lease? lease,Hands hands)=>lease!=null &&
-        grips.TryGetValue(art,out var grip) && grip.Owns(lease) && (lease.Hands & hands)==hands;
+    private static bool CanWrite(Node3D art,Lease? lease,Hands hands)
+    {
+        lease=Current(lease);
+        return lease!=null && grips.TryGetValue(art,out var grip) && ReferenceEquals(lease.Grip,grip) &&
+            grip.Owns(lease) && (lease.Hands & hands)==hands;
+    }
     internal static bool Authorizes(Node3D art,Lease lease,Hands hands)=>CanWrite(art,lease,hands);
 
     // Shoulder joint (world) and the farthest natural reach of one paw from it.
@@ -95,7 +141,16 @@ internal sealed class ChaoGrip
     internal static float TwoPaws(Node3D art,Vector3 left,Vector3 right,float weight,Lease? token)
     {
         if(!CanWrite(art,token,Hands.Both) || !ImportedChao.CanResetGripPose(art))return float.PositiveInfinity;
-        ImportedChao.Pose(art,ChaoPoseKind.Grip);
+        if(!ImportedChao.Pose(art,ChaoPoseKind.Grip))return float.PositiveInfinity;
+        return ApplyTwoPaws(art,left,right,weight);
+    }
+    internal static float ClimbingPaws(ImportedChao art,Vector3 left,Vector3 right,Lease token)
+    {
+        if(art.PoseKind!=ChaoPoseKind.Air || !CanWrite(art,token,Hands.Both))return float.PositiveInfinity;
+        return ApplyTwoPaws(art,left,right,1);
+    }
+    private static float ApplyTwoPaws(Node3D art,Vector3 left,Vector3 right,float weight)
+    {
         float gap=0;
         if(art.FindChild("PaddleL",true,false) is Node3D l)gap=Mathf.Max(gap,ImportedChao.ReachPaw(art,l,left,weight));
         if(art.FindChild("PaddleR",true,false) is Node3D r)gap=Mathf.Max(gap,ImportedChao.ReachPaw(art,r,right,weight));
@@ -105,7 +160,7 @@ internal sealed class ChaoGrip
     internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight,Lease? token)
     {
         if(!CanWrite(art,token,right ? Hands.Right : Hands.Left) || !ImportedChao.CanResetGripPose(art))return float.PositiveInfinity;
-        ImportedChao.Pose(art,ChaoPoseKind.Grip);
+        if(!ImportedChao.Pose(art,ChaoPoseKind.Grip))return float.PositiveInfinity;
         return art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? ImportedChao.ReachPaw(art,paw,contact,weight) : 0;
     }
     // Bends the body forward about the feet (rotation only, nothing scaled) so the shoulders
@@ -115,12 +170,12 @@ internal sealed class ChaoGrip
         if(!CanWrite(art,token,Hands.Both) || !ImportedChao.CanResetGripPose(art))return;
         ImportedChao.MovePose(art,0,false,false,false,false,false,false);
         art.Rotation=new(lean,0,0);
-        Look(art,look);
+        Look(art,Current(token)!.Owner,look);
     }
     // Eyes on a held or low item without dropping the chin into it: the gaze is kept at or
     // above chest height (a large item close in front would otherwise meet the lowered head).
     internal const float LookDown=.35f;
-    internal static void Look(Node3D art,Vector3 item,int priority=75)
+    internal static void Look(Node3D art,object owner,Vector3 item,int priority=75)
     {
         if(art.GetParent() is Node3D actor)
         {
@@ -130,6 +185,30 @@ internal sealed class ChaoGrip
             float eye=actor.GlobalPosition.Y+.55f*size.Y;var flat=item-actor.GlobalPosition;flat.Y=0;
             item.Y=Mathf.Max(item.Y,eye-flat.Length()*Mathf.Tan(LookDown));
         }
-        ImportedChao.Attend(art,item,priority);
+        ImportedChao.Attend(art,owner,item,priority);
+    }
+}
+
+// The one way an executor keeps a grip for the whole time it handles an item: claimed on the
+// current model (optionally scoped to its action), kept across frames and phases, re-claimed on a
+// replacement model and released by the owner when the item leaves the paws.
+internal sealed class ChaoGripHolder(object owner,ChaoGrip.Hands hands=ChaoGrip.Hands.Both)
+{
+    private ChaoGrip.Lease? lease;
+    internal ChaoGrip.Lease? Lease=>ChaoGrip.Current(lease);
+    internal ChaoGrip.Lease? Hold(Node3D art,ChaoAction? action=null,ChaoGrip.Phase phase=ChaoGrip.Phase.Hold)
+    {
+        if(Lease is {} current && ChaoGrip.Authorizes(art,current,hands) &&
+            (action==null || ReferenceEquals(current.Channels.Action,action)))
+        {current.Grip.Enter(current,phase);return current;}
+        Release();
+        lease=ChaoGrip.For(art).Claim(owner,hands,action);
+        lease?.Grip.Enter(lease,phase);
+        return lease;
+    }
+    internal void Release()
+    {
+        if(Lease is {} current)current.Grip.Release(current,null,resetPose:false);
+        lease=null;
     }
 }

@@ -53,7 +53,7 @@ public partial class GardenGame
             Check(sameMood==states[1].Mood.Snapshot && models[0].HappyWeight>models[1].HappyWeight+.1f,"same internal .7 Happy, different actual rendered smile weights from Energetic");
             for(int i=0;i<3;i++)if(before[i]!=JsonSerializer.Serialize(states[i])){var b=JsonNode.Parse(before[i])!.AsObject();var a=JsonSerializer.SerializeToNode(states[i])!.AsObject();GD.Print("EXPRESSION_STATE_DIFF "+i+": "+string.Join(',',a.Where(k=>!JsonNode.DeepEquals(k.Value,b[k.Key])).Select(k=>k.Key)));}
             Check(before.SequenceEqual(states.Select(s=>JsonSerializer.Serialize(s))),"visual frames preserve needs, traits, memories and all save data");
-            float previous=models[0].HappyWeight;ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Express(models[0],ChaoExpression.Neutral,.1f);models[0]._PhysicsProcess(1f/60);
+            float previous=models[0].HappyWeight;ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Express(models[0],this,ChaoExpression.Neutral,.1f);models[0]._PhysicsProcess(1f/60);
             Check(models[0].HappyWeight>0 && models[0].HappyWeight<previous,"Neutral transition eases rather than snapping");
             Visual(90);Check(models[0].Expression==ChaoExpression.Happy && models[0].HappyWeight>previous-.01f,"expired explicit expression returns to current mood");
             var blinkFrames=new List<int>[] {new(),new(),new()};var blinking=new bool[3];
@@ -65,7 +65,7 @@ public partial class GardenGame
             // for this independent-clock probe, not new personality blink formulas.
             for(int frame=0;frame<1200;frame++)for(int i=0;i<3;i++)
             {
-                ImportedChao.MovePose(models[i],0,false,false,false,false,false,false);ImportedChao.Express(models[i],ChaoExpression.Neutral);models[i]._PhysicsProcess(1f/60);
+                ImportedChao.MovePose(models[i],0,false,false,false,false,false,false);ImportedChao.Express(models[i],this,ChaoExpression.Neutral);models[i]._PhysicsProcess(1f/60);
                 bool current=models[i].BlinkAmount>.1f;if(current && !blinking[i])blinkFrames[i].Add(1200+frame);blinking[i]=current;
             }
             Check(blinkFrames.All(f=>f.Count>=2) && blinkFrames.Select(f=>string.Join(',',f)).Distinct().Count()==3,"three stable-ID models retain independent blink clocks");

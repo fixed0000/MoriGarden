@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace Mori;
@@ -8,6 +9,18 @@ internal enum ChaoAirPhase { None, Jump, Fall, Takeoff, GuidedFlight, Landing, R
 
 internal sealed class ChaoMotion
 {
+    private sealed class VisualBinding { internal ChaoMotion? Motion; }
+    private static readonly ConditionalWeakTable<CharacterBody3D,VisualBinding> visualBindings=new();
+    internal static ChaoMotion? VisualOwner(CharacterBody3D actor)=>
+        visualBindings.TryGetValue(actor,out var binding) ? binding.Motion : null;
+    private bool visualSwimming;
+    private ulong drivenFrame=ulong.MaxValue;
+    // The motion poses the body only while it keeps being stepped (or recovering) by its executor.
+    internal bool Driving=>drivenFrame!=ulong.MaxValue && Engine.GetPhysicsFrames()-drivenFrame<=1;
+    internal ChaoPoseKind? PhysicalPose=>WallClimbing || Airborne ? ChaoPoseKind.Air :
+        Recovering ? ChaoPoseKind.Rise : visualSwimming ? ChaoPoseKind.Water : null;
+    internal string PhysicalPoseSource=>WallClimbing ? "Wall climb" : GuidedFlight ? "Guided flight" :
+        Airborne ? "Airborne" : Recovering ? "Landing recovery" : "Swimming";
     private float speed, vertical, peak, recovery;
     private Vector3 airDirection;
     private bool airborne, flying;
@@ -281,6 +294,7 @@ internal sealed class ChaoMotion
     {
         speed=vertical=recovery=0;
         airborne=flying=Sprinting=walking=false;
+        visualSwimming=false;drivenFrame=ulong.MaxValue;
         climbing=balconyJump=false;
         airborneJump=rebounded=landingTumble=rampApproach=rampContact=false;
         guidedFlight=landedFromFlight=wasAirborne=false; airTime=0; sinceLanding=LandingSeconds; AirPhase=ChaoAirPhase.None;
@@ -499,6 +513,8 @@ internal sealed class ChaoMotion
     public bool Recover(Node3D art,float dt)
     {
         if (recovery<=0) return false;
+        if(art.GetParent() is CharacterBody3D actor)visualBindings.GetValue(actor,_=>new()).Motion=this;
+        drivenFrame=Engine.GetPhysicsFrames();
         float flat=Mathf.SmoothStep(0,1,Mathf.Clamp((recovery-2)/.40f,0,1));
         recovery=Mathf.Max(0,recovery-dt);
         ImportedChao.StandUpPose(art,Quaternion.FromEuler(new(Mathf.Pi/2,0,0)),Vector3.Up*.16f,1-flat);
@@ -515,6 +531,8 @@ internal sealed class ChaoMotion
         bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false,float? expeditionSurface=null)
     {
         LastRequest=direction; StepCount++;
+        visualBindings.GetValue(body,_=>new()).Motion=this;
+        visualSwimming=water;drivenFrame=Engine.GetPhysicsFrames();
         if (wall!=WallMode.None)
         {
             StepWall(body,dt); hardLanding=false;

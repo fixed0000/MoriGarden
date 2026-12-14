@@ -211,7 +211,7 @@ internal sealed class ChaoGardenObservation
         // A moving animal leads the eyes by itself; still scenery gets a slow look from side to side.
         if(target.Animal)
         {
-            if(Phase!="Approach")ImportedChao.Express(art,ChaoExpression.Curious,.3f,.8f,action);
+            if(Phase!="Approach")ImportedChao.Express(art,this,ChaoExpression.Curious,.3f,.8f,action);
             // Gone out of sight range (flown off, swum away): end calmly, never chase it.
             if(Flat(focus-actor.Position)>(target.Kind==GardenObservationKind.Fish ? 9.5f : 6.5f))
             {

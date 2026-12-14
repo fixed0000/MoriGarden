@@ -162,7 +162,7 @@ internal sealed class ChaoCompanionWalk
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {
         if(!Uses(actor))return;var w=leader!.Chao.Actor==actor ? leader : companion!;
-        if(w.Chao.Art!=art){Cancel(actor,"Visual model replaced");return;}w.Chao=w.Chao with{Pet=state};
+        w.Chao=w.Chao with{Pet=state,Art=art};
     }
     internal CompanionWalkDiagnostic Diagnostic(string id)
     {

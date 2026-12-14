@@ -16,6 +16,8 @@ internal sealed class FruitMeal
     private string completionId="";
     private int consumedBites;
     private bool preferenceCompleted;
+    private ChaoGripHolder? mealGrip;
+    internal void ReleaseGrip()=>mealGrip?.Release();
     public float Duration => duration;
     public float Remaining => Duration-elapsed;
     public bool Rejected { get; private set; }
@@ -23,6 +25,7 @@ internal sealed class FruitMeal
 
     public void Begin(FruitTree fruit,PetState chao,Vector3 start,bool alreadyFull=false,string? givenBy=null)
     {
+        ReleaseGrip();
         elapsed=0;
         completionId=System.Guid.NewGuid().ToString("N");consumedBites=0;preferenceCompleted=false;
         from=start;
@@ -63,7 +66,7 @@ internal sealed class FruitMeal
 
     public void Advance(float dt,FruitTree fruit,PetState chao,Node3D art,Vector3 mouth)
     {
-        ImportedChao.Attend(art,fruit.FruitPosition,75);
+        ImportedChao.Attend(art,this,fruit.FruitPosition,75);
         elapsed=Mathf.Min(Duration,elapsed+dt);
         var forward=((Node3D)art.GetParent()).GlobalBasis.Z.Normalized();
         int next=Mathf.Min(fruit.Bites,bitesAt.Length-1);
@@ -104,8 +107,10 @@ internal sealed class FruitMeal
             preferenceCompleted=true;
             chao.LearnedPreferences.Credit(LearnedItemGroup.Fruit,fruit.Kind,chao.History.Seconds,completionId);
         }
-        ImportedChao.EatPose(art,pause ? 0 : chewTime);
-        if (art.FindChild("HeadPivot",true,false) is Node3D head)
+        // Holding the fruit: one grip from the first bite to the last (or until the meal ends).
+        var grip=(mealGrip??=new(this)).Hold(art);
+        bool posed=grip!=null && ImportedChao.ApplyEatPose(art,pause ? 0 : chewTime,grip);
+        if (posed && art.FindChild("HeadPivot",true,false) is Node3D head)
             head.Rotation=new(0,pause ? Mathf.Sin(elapsedPause*1.75f)*.33f : 0,0);
         if (art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
         {
@@ -114,10 +119,12 @@ internal sealed class FruitMeal
             // (Low Joy alone is a slow background meter and used to make every meal look cross.)
             orb.SetMealUpset(pause && chao.Fullness>=75 && elapsedPause>.35f && elapsedPause<1.24f);
         }
+        if(elapsed>=Duration || Rejected || fruit.Bites>=FruitTree.BiteCount)ReleaseGrip();
     }
 
     public void ThrowBehind(FruitTree fruit,CharacterBody3D chao,Node3D art)
     {
+        ReleaseGrip();
         ImportedChao.DiscardPose(art);
         var back=-chao.GlobalBasis.Z.Normalized();
         fruit.Hold(chao.Position+back*.24f+Vector3.Up*.38f);

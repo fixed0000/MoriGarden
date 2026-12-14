@@ -27,7 +27,7 @@ internal static class ChaoPerception
     {
         foreach (var child in actor.GetChildren())
             if (child is ImportedChao art && !art.IsQueuedForDeletion())
-                return (position ?? actor.GlobalPosition) + Vector3.Up * art.SimulationEyeHeight;
+                return (position ?? actor.GlobalPosition) + actor.GlobalBasis.Orthonormalized() * art.SimulationEyeOffset;
         return (position ?? actor.GlobalPosition) + Vector3.Up * .30f;
     }
 

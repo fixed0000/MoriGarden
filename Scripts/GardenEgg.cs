@@ -341,7 +341,8 @@ public partial class GardenEgg : CharacterBody3D
                 sleepDelay=18;
                 return false;
             }
-            ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-napRemaining,state.Manners);
+            using(var pose=ImportedChao.AuthorizeSleep(visual,rest,()=>Asleep))
+                if(pose.Granted)ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-napRemaining,state.Manners);
             napRemaining-=dt;
             if (napRemaining<=0 && state.Energy>=100)
             {
@@ -416,7 +417,12 @@ public partial class GardenEgg : CharacterBody3D
             {
                 ImportedChao.MovePose(visual,gait,walking,false,false,false,false,false);
             }
-            if (arrived) { Asleep=true; napRemaining=ChaoRest.MinimumSleep; ImportedChao.SleepPose(visual,manners:state.Manners); }
+            if (arrived)
+            {
+                Asleep=true; napRemaining=ChaoRest.MinimumSleep;
+                using var pose=ImportedChao.AuthorizeSleep(visual,rest,()=>Asleep);
+                if(pose.Granted)ImportedChao.SleepPose(visual,manners:state.Manners);
+            }
             return false;
         }
         sleepDelay-=dt;
@@ -539,13 +545,18 @@ public partial class GardenEgg : CharacterBody3D
         shell.Emitting=true;
     }
 
-    public void RefreshArt()
+    // preserve: an acting Chao stays an acting Chao (form or stage edited). Its executors, actions,
+    // pose authority and paw contacts carry on with the new model; only a change of what the
+    // body is (egg, hatching, death) ends what it was doing.
+    public void RefreshArt(bool preserve=false)
     {
-        activityAdapter?.CancelAction("Physical state changed");
-        interests.Cancel(this,visual);leisure.Cancel(visual);rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();rising.Cancel();touch.Cancel();
-        fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
-
-        if(GetTree().CurrentScene is GardenGame game)game.CancelLifeActivities(this);
+        if(!preserve)
+        {
+            activityAdapter?.CancelAction("Physical state changed");
+            interests.Cancel(this,visual);leisure.Cancel(visual);rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();rising.Cancel();touch.Cancel();
+            fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
+            if(GetTree().CurrentScene is GardenGame game)game.CancelLifeActivities(this);
+        }
         var previousArt=visual;
         RemoveChild(previousArt);
         if (nameLabel!=null)
@@ -555,7 +566,7 @@ public partial class GardenEgg : CharacterBody3D
             label.QueueFree();
         }
         MakeHatchling();
-        ImportedChao.RebindPresentation(previousArt,visual,preserveInteraction:false);
+        ImportedChao.RebindPresentation(previousArt,visual,preserveInteraction:preserve);
         if(Data.Chao is {} state)ImportedChao.BindPresentation(visual,state,id:Data.Id);
         previousArt.QueueFree();
     }

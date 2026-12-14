@@ -49,6 +49,8 @@ internal partial class PuzzleElement : Node3D,IDiscoveryInteraction
         if(Locked() || !IsInsideTree() || ExpeditionCompanion.Flat(actor.GlobalPosition,GlobalPosition)>(player ? 2.1f : 2.5f))return false;
         var delta=GlobalPosition-actor.GlobalPosition;delta.Y=0;
         if(player && delta.Length()>.4f && actor.GlobalBasis.Z.Dot(delta.Normalized())<.1f)return false;
+        // A Chao looks at the mechanism with its own eyes; the player's reach keeps its arm-height ray.
+        if(!player)return ChaoPerception.Check(actor,Contact,this).Visible;
         var ray=PhysicsRayQueryParameters3D.Create(actor.GlobalPosition+Vector3.Up*(player ? 1 : .3f),Contact,1);
         var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
         return hit.Count==0 || hit["collider"].AsGodotObject() is Node node && IsAncestorOf(node);
@@ -77,13 +79,18 @@ internal partial class PuzzleElement : Node3D,IDiscoveryInteraction
         if(!Accessible(pet.Body,false) || Kind!=PuzzleElementKind.Plate && pet.Body.Position.DistanceTo(Contact)>.75f || !requested && pet.Random.NextDouble()>PuzzleReasoning.ActionChance(pet.Pet.State))return false;
         return Activate(pet,requested);
     }
+    // Handling the mechanism: one grip per companion for the whole inspection, scoped to its action.
+    private readonly System.Collections.Generic.Dictionary<ExpeditionCompanion,ChaoGripHolder> grips=new();
     public void Pose(ExpeditionCompanion pet,float time)
     {
         if(Kind==PuzzleElementKind.Plate)return;
+        if(!grips.TryGetValue(pet,out var holder))grips[pet]=holder=new(this);
+        if(holder.Hold(pet.Art,pet.Action) is not {} grip)return;
         float reach=Mathf.SmoothStep(0,1,Mathf.Min(time/.8f,1));
-        ImportedChao.ReceivePose(pet.Art,reach*.6f);
-        if(pet.Body.Position.DistanceTo(Contact)<.75f)ImportedChao.InstrumentHands(pet.Art,Contact-GlobalBasis.X*.07f,Contact+GlobalBasis.X*.07f);
+        ImportedChao.ApplyReceivePose(pet.Art,reach*.6f,grip);
+        if(pet.Body.Position.DistanceTo(Contact)<.75f)ImportedChao.InstrumentHands(pet.Art,Contact-GlobalBasis.X*.07f,Contact+GlobalBasis.X*.07f,grip);
     }
+    public void EndPose(ExpeditionCompanion pet){if(grips.Remove(pet,out var holder))holder.Release();}
     internal void Visual(float dt,int revision)
     {
         if(State==null)return;

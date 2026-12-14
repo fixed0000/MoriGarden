@@ -54,7 +54,7 @@ public partial class ImportedChao
             AttentionOwner=model.attentionRequests.Owner, AttentionToken=model.attentionRequests.Token, AttentionPriority=model.attentionRequests.Priority,
             AttentionTarget=model.attention?.ToString(), AirPhase=phase.ToString(),
             GripOwner=ChaoGrip.Owned(art) ? ChaoGrip.For(art).Owner?.GetType().Name : null,
-            ExpressionOwner=model.expressionAction?.Lifecycle?.Owns(model.expressionAction)==true ? model.expressionAction.Owner : null,
+            ExpressionOwner=model.ExpressionCurrent ? model.expressionAction?.Owner ?? model.ExpressionOwnerName : null,
             SymbolOwner=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.IdeaOwner,
             Symbol=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph
         } : null;
@@ -99,9 +99,10 @@ public partial class ImportedChao
         next.flightWeight=previous.flightWeight;
         next.flightBeat=previous.flightBeat;
         previous.attentionRequests.MoveCurrentTo(next.attentionRequests,next.presentationClock);
-        if(previous.expressionAction?.Lifecycle?.Owns(previous.expressionAction)==true)
+        if(previous.ExpressionCurrent)
         {
             next.expressionAction=previous.expressionAction;
+            next.expressionOwner=previous.expressionOwner;
             next.requestedExpression=previous.requestedExpression;
             next.expressionUntil=previous.expressionUntil;
             next.expressionIntensity=previous.expressionIntensity;
@@ -109,6 +110,23 @@ public partial class ImportedChao
         }
         if(previous.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} oldOrb && next.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} newOrb)
             oldOrb.CopyReactionTo(newOrb);
+        // The logical authority over the base pose and an active paw contact move to the new model.
+        // The owner keeps its identity and lifetime; the new model's own joints are written by the
+        // owner's next step, so the contact is computed with the new geometry.
+        if(previous.authority is {} held && previous.VisualOwnership.Held(held.Lease,held.Mask))
+        {
+            var active=ReferenceEquals(held.Owner,PlayerCarry) ? ()=>next.heldExternally : held.Lease.Active ?? (()=>true);
+            if(next.Claim(held.Owner,held.Kind,active,held.Lease.Source,held.Lease.Action,held.Mask))next.AuthorityTransfers++;
+        }
+        ChaoGrip.Transfer(previous,next);
+    }
+    // Comparative checks: the same individual identity (idle look, pace, blink and gestures) on any model.
+    internal static void ResetPresentationIdentity(Node3D art,PetState state,string id)
+    {
+        if(art is not ImportedChao model)return;
+        model.personality=null;model.idleGestures=null;
+        BindPresentation(art,state,model.heldExternally,id);
+        model.nextIdleLook=0;model.idleYaw=model.idlePitch=0;model.headInitialized=false;
     }
     internal static void BindPresentation(Node3D art,PetState state,bool held=false,string? id=null)
     {
@@ -122,17 +140,124 @@ public partial class ImportedChao
         if(model.idleGestures==null && !string.IsNullOrWhiteSpace(id))model.idleGestures=new(id);
         if(!string.IsNullOrWhiteSpace(id))model.BindVocal(id);
         model.personality=state;model.heldExternally=held;
+        if(!held)ReleasePose(model,PlayerCarry);
     }
     private float protectedPoseAt=float.NegativeInfinity;
     private ChaoVisualOwnership? visualOwnership;
     internal ChaoVisualOwnership VisualOwnership=>visualOwnership??=new(this);
-    private ChaoVisualOwnership.Lease? sleepOwnership;
     private const ChaoVisualChannels SleepBase=ChaoVisualChannels.Body|ChaoVisualChannels.Head|ChaoVisualChannels.Legs;
+    private const ChaoVisualChannels HeldBase=SleepBase|ChaoVisualChannels.LeftArm|ChaoVisualChannels.RightArm;
     private string? rejectedPose;
     private static bool ProtectsBase(ChaoPoseKind kind)=>kind is ChaoPoseKind.Sleep or ChaoPoseKind.Rise or
         ChaoPoseKind.Held or ChaoPoseKind.Distress or ChaoPoseKind.Air or ChaoPoseKind.Water;
-    private bool BaseProtectedThisStep=>protectedPoseAt==presentationClock && ProtectsBase(PoseKind) ||
-        sleepOwnership is {} lease && VisualOwnership.Owns(lease,SleepBase);
+
+    // (U.5) One persistent authority over the base pose. The executor that puts the Chao into a
+    // protected physical pose (carry, airborne, swimming, getting up, distress, sleep) holds the
+    // channels until its own state ends (its Active predicate or its action), not only for the
+    // presentation step in which it wrote them. Ordinary ground poses, thoughts, gestures and grip
+    // resets are refused meanwhile; the owner composes its pose inside its own Authorize scope.
+    private sealed class PoseAuthority(object owner,ChaoVisualOwnership.Lease lease,ChaoPoseKind kind,ChaoVisualChannels mask)
+    {
+        internal readonly object Owner=owner;
+        internal readonly ChaoVisualOwnership.Lease Lease=lease;
+        internal ChaoPoseKind Kind=kind;
+        internal ChaoVisualChannels Mask=mask;
+    }
+    private PoseAuthority? authority;
+    private object? authoringOwner;
+    // Protected poses written by nobody holding an authority (review and check tools only).
+    internal int UnownedProtectedPoses { get; private set; }
+    internal string? LastUnownedProtectedPose { get; private set; }
+    private PoseAuthority? CurrentAuthority=>authority is {} a && VisualOwnership.Owns(a.Lease,a.Mask) ? a : null;
+    internal string? PoseAuthoritySource=>CurrentAuthority?.Lease.Source;
+    internal ChaoPoseKind? PoseAuthorityKind=>CurrentAuthority?.Kind;
+    internal bool PoseAuthorityHeldBy(object owner)=>CurrentAuthority is {} a && ReferenceEquals(a.Owner,owner);
+    // Physical precedence: a carried Chao is carried whatever it was doing; a body in the air or the
+    // water is posed by its motion; getting up and distress outrank sleep. Equal ranks hand over.
+    private static int AuthorityRank(ChaoPoseKind kind)=>kind switch
+    {
+        ChaoPoseKind.Held=>4, ChaoPoseKind.Air or ChaoPoseKind.Water=>3,
+        ChaoPoseKind.Rise or ChaoPoseKind.Distress=>2, ChaoPoseKind.Sleep=>1, _=>0
+    };
+    internal readonly struct PoseScope(ImportedChao? model,object? previous,bool granted) : IDisposable
+    {
+        internal bool Granted=>granted;
+        public void Dispose(){if(model!=null)model.authoringOwner=previous;}
+    }
+    // Claims (or keeps) the base pose for owner and opens its write scope. Every pose call inside
+    // the scope is the owner's own composition. Granted is false when a higher-ranked authority holds.
+    internal static PoseScope Authorize(Node3D art,object owner,ChaoPoseKind kind,Func<bool> active,
+        string source,ChaoAction? action=null,ChaoVisualChannels channels=HeldBase)
+    {
+        if(art is not ImportedChao model)return new(null,null,true);
+        bool granted=model.Claim(owner,kind,active,source,action,channels);
+        var previous=model.authoringOwner;
+        if(granted)model.authoringOwner=owner;
+        return new(model,previous,granted);
+    }
+    // Sleep is owned by the sleeping executor; an executing Sleep action scopes the lease further.
+    internal static PoseScope AuthorizeSleep(Node3D art,object owner,Func<bool> active)
+    {
+        ChaoAction? action=art.GetParent() is CharacterBody3D actor && art.IsInsideTree() && art.GetTree().CurrentScene is GardenGame garden &&
+            garden.IndividualActionFor(actor)?.Lifecycle.Current is {Type:"Sleep",Phase:ChaoActionPhase.Executing} current ? current : null;
+        return Authorize(art,owner,ChaoPoseKind.Sleep,active,action!=null ? "Sleep action" : "Sleep",action);
+    }
+    internal static void ReleasePose(Node3D art,object owner)
+    {
+        if(art is ImportedChao model && model.authority is {} a && ReferenceEquals(a.Owner,owner))
+        {model.VisualOwnership.Release(a.Lease,a.Mask);model.authority=null;}
+    }
+    private bool Claim(object owner,ChaoPoseKind kind,Func<bool> active,string source,ChaoAction? action,ChaoVisualChannels mask)
+    {
+        var current=CurrentAuthority;
+        if(current!=null && ReferenceEquals(current.Owner,owner) && ReferenceEquals(current.Lease.Action,action) && current.Lease.Source==source)
+        {
+            if(current.Mask!=mask)
+            {
+                VisualOwnership.Release(current.Lease,current.Mask&~mask);
+                if(!VisualOwnership.Seize(current.Lease,mask))return false;
+                current.Mask=mask;
+            }
+            current.Kind=kind;
+            return true;
+        }
+        if(current!=null && !ReferenceEquals(current.Owner,owner) && AuthorityRank(current.Kind)>AuthorityRank(kind))
+        {
+            rejectedPose=$"{kind}: {current.Lease.Source} ({current.Kind}) owns the base pose";
+            return false;
+        }
+        var lease=VisualOwnership.Create(source,action,active);
+        if(!VisualOwnership.Seize(lease,mask))return false;
+        if(current!=null)VisualOwnership.Release(current.Lease,current.Mask);
+        else if(authority is {} stale)VisualOwnership.Release(stale.Lease,stale.Mask);
+        authority=new(owner,lease,kind,mask);
+        AuthorityClaims++;
+        return true;
+    }
+    internal int AuthorityClaims { get; private set; }
+    internal int AuthorityTransfers { get; private set; }
+    // The player's carry is one owner for every Chao (the authority itself lives on each model).
+    internal static readonly object PlayerCarry=new();
+    // A body in the air, in the water or recovering from a landing is posed by its ChaoMotion.
+    private bool UsePhysicalPose(ChaoPoseKind kind)
+    {
+        if(kind is not (ChaoPoseKind.Water or ChaoPoseKind.Air or ChaoPoseKind.Rise) ||
+            GetParent() is not CharacterBody3D actor || ChaoMotion.VisualOwner(actor) is not {} driver ||
+            !driver.Driving || driver.PhysicalPose!=kind)return true;
+        var mask=driver.GuidedFlight ? SleepBase|ChaoVisualChannels.Wings : SleepBase;
+        return Claim(driver,kind,()=>ChaoMotion.VisualOwner(actor)==driver && driver.Driving && driver.PhysicalPose!=null,
+            "Motion: "+driver.PhysicalPoseSource,null,mask);
+    }
+    // Physical step protection is kept only for an unowned protected pose (review tools).
+    private bool BaseProtectedThisStep
+    {
+        get
+        {
+            var current=CurrentAuthority;
+            if(current!=null)return !ReferenceEquals(authoringOwner,current.Owner);
+            return authoringOwner==null && protectedPoseAt==presentationClock && ProtectsBase(PoseKind);
+        }
+    }
     internal static void FinishRise(Node3D art)
     {
         if(art is ImportedChao model && model.PoseKind==ChaoPoseKind.Rise)
@@ -142,6 +267,13 @@ public partial class ImportedChao
     internal static bool CanResetGripPose(Node3D art)=>art is not ImportedChao model || !model.BaseProtectedThisStep;
     private bool CanApplyPose(ChaoPoseKind kind)
     {
+        var current=CurrentAuthority;
+        if(current!=null)
+        {
+            if(ReferenceEquals(authoringOwner,current.Owner) || kind==current.Kind)return true;
+            rejectedPose=$"{kind}: {current.Lease.Source} ({current.Kind}) owns the base pose";
+            return false;
+        }
         if(kind==ChaoPoseKind.Thought && ChaoGrip.Owned(this))
         {
             rejectedPose="Thought: physical grip owns the arms";
@@ -156,17 +288,11 @@ public partial class ImportedChao
     {
         if(art is not ImportedChao model)return true;
         if(!model.CanApplyPose(kind))return false;
-        if(kind==ChaoPoseKind.Sleep && model.GetParent() is CharacterBody3D actor &&
-            model.GetTree().CurrentScene is GardenGame garden &&
-            garden.IndividualActionFor(actor)?.Lifecycle.Current is {Type:"Sleep",Phase:ChaoActionPhase.Executing} action)
+        if(!model.UsePhysicalPose(kind))return false;
+        if(ProtectsBase(kind) && model.CurrentAuthority==null)
         {
-            if(model.sleepOwnership?.Action!=action)model.sleepOwnership=model.VisualOwnership.Create("Sleep",action);
-            if(!model.VisualOwnership.TryAcquire(model.sleepOwnership,SleepBase))return false;
-        }
-        else if(model.sleepOwnership is {} previous && kind!=ChaoPoseKind.Sleep)
-        {
-            model.VisualOwnership.Release(previous,SleepBase);
-            model.sleepOwnership=null;
+            model.UnownedProtectedPoses++;
+            model.LastUnownedProtectedPose=kind.ToString();
         }
         model.RestoreIdleGestureOffsets();
         if(kind!=ChaoPoseKind.Idle){model.idleGestures?.Cancel(model.presentationClock,"Protected "+kind);model.idleOffsets=default;}
@@ -174,9 +300,15 @@ public partial class ImportedChao
         if(ProtectsBase(kind))model.protectedPoseAt=model.presentationClock;
         return true;
     }
-    internal static void Attend(Node3D art,Vector3 point,int priority=50,float seconds=.25f,
-        [CallerFilePath] string file="",[CallerMemberName] string member="")
-        =>Attend(art,new ChaoAttentionOwner(System.IO.Path.GetFileNameWithoutExtension(file)+"."+member,Guid.Empty),point,priority,seconds);
+    // (U.5) Every attention request has a real owner: its executor object (one stable token per
+    // object, so the owner's own request is replaced, never piled up) or, with an action, that
+    // action's instance (expiring with it). Call-site keys are gone.
+    private static readonly ConditionalWeakTable<object,StrongBox<Guid>> attentionTokens=new();
+    internal static ChaoAttentionOwner AttentionOwnerFor(object owner,ChaoAction? action=null)=>
+        action!=null ? new(owner.GetType().Name,action.Id) : new(owner.GetType().Name,attentionTokens.GetValue(owner,_=>new(Guid.NewGuid())).Value!);
+    internal static void Attend(Node3D art,object owner,Vector3 point,int priority,float seconds=.25f,ChaoAction? action=null)=>
+        Attend(art,AttentionOwnerFor(owner,action),point,priority,seconds,action:action);
+    internal static void ReleaseAttention(Node3D art,object owner)=>ReleaseAttention(art,AttentionOwnerFor(owner));
 
     internal static void Attend(Node3D art,ChaoAttentionOwner owner,Vector3 point,int priority,float seconds=.25f,
         Node3D? target=null,ChaoAction? action=null)
@@ -192,13 +324,26 @@ public partial class ImportedChao
         if(session?.MemberFor(viewer.Id)?.Action is {} action)
             Attend(viewer.Art,new(session.Executor,action.Id),Vector3.Up*height,priority,target:peer.Actor,action:action);
     }
-    internal static void Express(Node3D art,ChaoExpression expression,float seconds=.3f,float intensity=1,ChaoAction? action=null)
+    // A temporary face is requested by its owner (an executor object, optionally scoped to its
+    // action). It lapses when its time runs out, its action ends or its owning node is freed, and
+    // only its owner can withdraw it: there is no global clear of another owner's face.
+    internal static void Express(Node3D art,object owner,ChaoExpression expression,float seconds=.3f,float intensity=1,ChaoAction? action=null)
     {
         if(art is not ImportedChao model)return;
         if(action!=null && action.Lifecycle?.Owns(action)!=true)return;
-        model.expressionAction=action;
+        model.expressionAction=action;model.expressionOwner=owner;
         model.expressionPose=model.PoseKind;model.requestedExpression=expression;model.expressionUntil=model.presentationClock+seconds;model.expressionIntensity=Mathf.Clamp(intensity,0,1);
     }
+    internal static void ClearExpression(Node3D art,object owner)
+    {
+        if(art is ImportedChao model && ReferenceEquals(model.expressionOwner,owner))
+        {model.expressionOwner=null;model.expressionAction=null;model.expressionUntil=float.NegativeInfinity;}
+    }
+    private object? expressionOwner;
+    private bool ExpressionCurrent=>presentationClock<expressionUntil && expressionOwner!=null &&
+        (expressionOwner is not GodotObject node || GodotObject.IsInstanceValid(node)) &&
+        (expressionAction==null || expressionAction.Lifecycle?.Owns(expressionAction)==true);
+    internal string? ExpressionOwnerName=>ExpressionCurrent ? expressionOwner!.GetType().Name : null;
     private static float Ease(float value,float target,float speed,float dt)=>Mathf.Lerp(value,target,1-Mathf.Exp(-speed*dt));
     private void UpdatePresentation(float dt,Node3D actor)
     {
@@ -207,8 +352,7 @@ public partial class ImportedChao
         if(PoseKind!=ChaoPoseKind.Held){heldFace=ChaoExpression.Neutral;heldIntensity=0;HeldReason="";heldInputs=null;}
         presentationPoseWritten=poseSerial!=lastPresentationPose;
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
-            personality?.Mood.Snapshot,personality?.Personality,presentationClock<expressionUntil &&
-                (expressionAction==null || expressionAction.Lifecycle?.Owns(expressionAction)==true) ? requestedExpression : null,expressionIntensity,expressionPose,
+            personality?.Mood.Snapshot,personality?.Personality,ExpressionCurrent ? requestedExpression : null,expressionIntensity,expressionPose,
             moodFromReaction:personality?.Mood.DecidingReaction!=null,heldComfort:heldFace,heldComfortIntensity:heldIntensity);
         Expression=expressionDecision.Expression;
         if(Expression!=previousExpression){emotionSince=presentationClock;previousExpression=Expression;}

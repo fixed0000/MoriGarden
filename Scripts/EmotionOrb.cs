@@ -35,14 +35,17 @@ public partial class EmotionOrb : Node3D
     private bool mealUpset, mealHappy, ideaJoy;
     private string? ideaSymbol;
     private ChaoAttentionOwner? ideaOwner;
+    private ChaoAction? ideaAction;
     private float heartTime, reactionTime;
     private string symbol="?";
     private string displayed="";
     public void ReactUpset(float duration) { reactionTime=Mathf.Max(reactionTime,duration); Refresh(); }
     public void Celebrate() { heartTime=1.1f; Refresh(); }
+    // Petting takes over the orb's own reactions; a symbol still held by a live owner is that
+    // owner's to withdraw (it also lapses with its action or owner).
     public void WaitForPetting()
     {
-        heartTime=reactionTime=0; thinking=ideaJoy=mealHappy=mealUpset=upset=false; ideaSymbol=null;ideaOwner=null; Refresh();
+        heartTime=reactionTime=0; thinking=mealHappy=mealUpset=upset=false; Refresh();
     }
     public void SetMealHappy(bool happy) { if (mealHappy==happy) return; mealHappy=happy; Refresh(); }
     public void SetMealUpset(bool value) { mealUpset=value; Refresh(); }
@@ -63,18 +66,26 @@ public partial class EmotionOrb : Node3D
         Refresh();
     }
 
-    public void SetIdea(string? glyph,bool happy)
+    // (U.5) Every symbol has an owner: an executor object (one stable token per object) or, with an
+    // action, that action's instance. Null withdraws only the caller's own symbol. A symbol lapses
+    // when its action ends or its owning node is freed; there is no ownerless set or clear.
+    internal void SetIdea(object owner,string? glyph,bool happy,ChaoAction? action=null)
     {
-        if(glyph==null && ideaOwner!=null)return;
-        ideaOwner=null;
-        ApplyIdea(glyph,happy);
+        if(owner is ChaoAttentionOwner key)SetIdea(key,glyph,happy,action);
+        else SetIdea(ImportedChao.AttentionOwnerFor(owner,action),glyph,happy,action,owner as GodotObject);
     }
-    internal void SetIdea(ChaoAttentionOwner owner,string? glyph,bool happy)
+    internal void SetIdea(ChaoAttentionOwner owner,string? glyph,bool happy,ChaoAction? action=null,GodotObject? node=null)
     {
         if(glyph==null && ideaOwner!=owner)return;
+        if(glyph!=null && action!=null && (owner.Lifetime!=action.Id || action.Lifecycle?.Owns(action)!=true))return;
         ideaOwner=glyph!=null ? owner : null;
+        ideaAction=glyph!=null ? action : null;
+        ideaNode=glyph!=null ? node : null;
         ApplyIdea(glyph,happy);
     }
+    private GodotObject? ideaNode;
+    private bool IdeaLapsed=>ideaAction is {} action && action.Lifecycle?.Owns(action)!=true ||
+        ideaNode!=null && !GodotObject.IsInstanceValid(ideaNode);
     internal string? IdeaOwner=>ideaOwner?.Source;
     private void ApplyIdea(string? glyph,bool happy)
     {
@@ -95,6 +106,8 @@ public partial class EmotionOrb : Node3D
         next.thinking=thinking;
         next.symbol=symbol;
         next.ideaOwner=ideaOwner;
+        next.ideaAction=ideaAction;
+        next.ideaNode=ideaNode;
         next.ideaSymbol=ideaSymbol;
         next.ideaJoy=ideaJoy;
         next.Refresh(playSound:false);
@@ -102,6 +115,8 @@ public partial class EmotionOrb : Node3D
 
     private void Refresh(bool playSound=true)
     {
+        if(IdeaLapsed)
+        {ideaOwner=null;ideaAction=null;ideaNode=null;ideaSymbol=null;ideaJoy=false;}
         string next=distressed || reactionTime>0 ? "spring" : ideaSymbol ?? (thinking ? symbol : mealUpset ? "spring" : heartTime>0 ? "♥" : upset ? "spring" : "");
         if (GetParent() is Node3D chao)
         {
@@ -226,6 +241,7 @@ public partial class EmotionOrb : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        if(IdeaLapsed)Refresh();
         float dt = (float)delta;
         if (reactionTime>0) { reactionTime=Mathf.Max(0,reactionTime-dt); if (reactionTime==0) Refresh(); }
         if (heartTime>0) { heartTime=Mathf.Max(0,heartTime-dt); if (heartTime==0) Refresh(); }

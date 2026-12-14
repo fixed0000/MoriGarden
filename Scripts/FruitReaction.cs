@@ -44,9 +44,8 @@ internal sealed class FruitReaction
         {
             if (cooldown>0 || fruitCarrier is not Vector3 carrier || actor.Position.DistanceTo(carrier)>6 ||
                 !WantsFruit(chao)) return false;
-            var eyes=actor.Position+Vector3.Up*.27f;
-            var ray=PhysicsRayQueryParameters3D.Create(eyes,carrier+Vector3.Up*.8f,1);
-            if (actor.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0) return false;
+            // (U.5) The same physical sight as every other Chao: from this model's eyes to the fruit held up.
+            if (!ChaoPerception.Check(actor,carrier+Vector3.Up*.8f).Visible) return false;
             stage=Stage.Alert;
             remaining=.65f;
             lastCarrier=carrier;
@@ -67,7 +66,11 @@ internal sealed class FruitReaction
         if (stage==Stage.Upset)
         {
             orb?.SetUpset(true);
-            if (chao.Crybaby) ImportedChao.CryPose(art,remaining);
+            if (chao.Crybaby)
+            {
+                using var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Distress,()=>stage==Stage.Upset,"Fruit disappointment");
+                if(pose.Granted)ImportedChao.CryPose(art,remaining);
+            }
             if (remaining<=0) { stage=Stage.Idle; cooldown=20; ImportedChao.StopCrying(art); }
             return true;
         }

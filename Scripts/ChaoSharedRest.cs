@@ -121,6 +121,6 @@ internal sealed class ChaoSharedRest
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
     {
         if(!Uses(actor))return;var g=first!.Chao.Actor==actor ? first : second!;
-        if(g.Chao.Art!=art){Cancel(actor,"Visual model replaced");return;}g.Chao=g.Chao with{Pet=state};
+        g.Chao=g.Chao with{Pet=state,Art=art};
     }
 }

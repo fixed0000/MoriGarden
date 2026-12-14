@@ -41,6 +41,12 @@ public partial class ImportedChao : Node3D
     // Sampled from the authored eye meshes before animation. Decorative head offsets and
     // facial animation never change the sight ray used by simulation.
     internal float SimulationEyeHeight=>restEyeHeight*development.Y*Scale.Y;
+    private Vector3 restEyeLocal=Vector3.Up*.30f;
+    // (U.5) Eyes for simulation in the actor's frame. Upright poses keep the standing height; a
+    // posture that moves the whole body (crawling, swimming, lying, getting up, distress) carries
+    // the authored rest eye point with the body root. Head turns, gestures and blinks never move it.
+    internal Vector3 SimulationEyeOffset=>PoseKind is ChaoPoseKind.Crawl or ChaoPoseKind.Water or ChaoPoseKind.Sleep or
+        ChaoPoseKind.Rest or ChaoPoseKind.Rise or ChaoPoseKind.Distress ? Transform*(restEyeLocal*development) : Vector3.Up*SimulationEyeHeight;
     private bool crawls, wasCrawling;
     internal static bool IsCrawling(Node3D art) => art is ImportedChao model && model.wasCrawling;
     // The model crawls instead of walking (young Chao); it cannot stand to hold a large item.
@@ -57,6 +63,9 @@ public partial class ImportedChao : Node3D
     internal static void HeldPose(Node3D art,float time)
     {
         if (art is not ImportedChao model) return;
+        // Carried by the player: the carry owns the whole base pose until the Chao is put down.
+        using var carry=Authorize(art,PlayerCarry,ChaoPoseKind.Held,()=>model.heldExternally,"Player carry");
+        if(model.heldExternally && !carry.Granted)return;
         // Cache comfort once per pickup; current accepted mood events still own the emotional channel.
         bool newHold=model.PoseKind!=ChaoPoseKind.Held;
         if(newHold){HalfEyes(art,false);SmileEyes(art,false);}
@@ -715,8 +724,12 @@ public partial class ImportedChao : Node3D
     }
 
     public static void EatPose(Node3D art,float remaining)
+        =>ApplyEatPose(art,remaining,null);
+
+    internal static bool ApplyEatPose(Node3D art,float remaining,ChaoGrip.Lease? grip)
     {
-        if(ChaoGrip.Owned(art) || !Pose(art,ChaoPoseKind.Grip))return;
+        if(grip==null ? ChaoGrip.Owned(art) : !ChaoGrip.Authorizes(art,grip,ChaoGrip.Hands.Both))return false;
+        if(!Pose(art,ChaoPoseKind.Grip))return false;
         art.Rotation=new(.09f*Mathf.Sin(remaining*23),0,0);
         for(int side=-1;side<=1;side+=2)
         {
@@ -724,13 +737,25 @@ public partial class ImportedChao : Node3D
             if (art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
                 paddle.Rotation=new(-.98f+.14f*Mathf.Sin(remaining*23),0,side*.29f);
         }
+        return true;
     }
 
-    public static void HandshakePose(Node3D art,Vector3 grip,float weight=1)
+    public static void HandshakePose(Node3D art,Vector3 grip,float weight=1)=>HandshakePose(art,grip,weight,null);
+    // With a token, the executor's own right-paw grip (held for the whole handshake) is used.
+    internal static void HandshakePose(Node3D art,Vector3 grip,float weight,ChaoGrip.Lease? token)
     {
-        if(!CanResetGripPose(art) || ChaoGrip.Owned(art))return;
+        if(!CanResetGripPose(art) || (token==null ? ChaoGrip.Owned(art) : !ChaoGrip.Authorizes(art,token,ChaoGrip.Hands.Right)))return;
         MovePose(art,0,false,false,false,false,false,false);
         if (art.FindChild("PaddleR",true,false) is not Node3D paw) return;
+        if(token!=null)
+        {
+            weight=Mathf.Clamp(weight,0,1);
+            if(!Pose(art,ChaoPoseKind.Grip))return;
+            art.Rotation=new(HandshakeLean*weight,-HandshakeTurn*weight,0);
+            ChaoGrip.OnePaw(art,grip,true,weight,token);
+            return;
+        }
+        TransientGrips++;
         var contact=ChaoGrip.For(art);
         if(contact.Claim(paw,ChaoGrip.Hands.Right) is not {} lease)return;
         // Offering a paw: the body turns its right side a little toward the other Chao and leans
@@ -790,22 +815,39 @@ public partial class ImportedChao : Node3D
     // Two-paw hold of an item (instruments, shells, karate and racing grips). The same shared
     // reach as the beach-ball grip (ChaoGrip). Arms owned by a grip session (a Chao holding the
     // ball) are left to their owner, so no second writer moves them.
-    public static void InstrumentHands(Node3D art,Vector3 leftGrip,Vector3 rightGrip)
+    // Grips claimed and released inside one call (review tools only; every game executor passes its token).
+    internal static int TransientGrips { get; private set; }
+    public static void InstrumentHands(Node3D art,Vector3 leftGrip,Vector3 rightGrip)=>InstrumentHands(art,leftGrip,rightGrip,null);
+    internal static void InstrumentHands(Node3D art,Vector3 leftGrip,Vector3 rightGrip,ChaoGrip.Lease? token)
     {
+        if(token!=null)
+        {
+            if(!ChaoGrip.Authorizes(art,token,ChaoGrip.Hands.Both))return;
+            Attend(art,ChaoGrip.Current(token)!.Owner,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1,token);
+            return;
+        }
         if (ChaoGrip.Owned(art)) return;
+        TransientGrips++;
         var contact=ChaoGrip.For(art);
         if(contact.Claim(art) is not {} lease)return;
-        try{Attend(art,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1,lease);}
+        try{Attend(art,lease.Owner,(leftGrip+rightGrip)*.5f,65);ChaoGrip.TwoPaws(art,leftGrip,rightGrip,1,lease);}
         finally{contact.Release(lease,art,resetPose:false);}
     }
 
     // One paw holds an item (a rattle); the other keeps the pose it already has.
-    internal static void OnePawGrip(Node3D art,Vector3 grip,bool right=true)
+    internal static void OnePawGrip(Node3D art,Vector3 grip,bool right=true,ChaoGrip.Lease? token=null)
     {
+        if(token!=null)
+        {
+            if(!ChaoGrip.Authorizes(art,token,right ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Left))return;
+            Attend(art,ChaoGrip.Current(token)!.Owner,grip,65);ChaoGrip.OnePaw(art,grip,right,1,token);
+            return;
+        }
         if (ChaoGrip.Owned(art)) return;
+        TransientGrips++;
         var contact=ChaoGrip.For(art);
         if(contact.Claim(art,right ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Left) is not {} lease)return;
-        try{Attend(art,grip,65);ChaoGrip.OnePaw(art,grip,right,1,lease);}
+        try{Attend(art,lease.Owner,grip,65);ChaoGrip.OnePaw(art,grip,right,1,lease);}
         finally{contact.Release(lease,art,resetPose:false);}
     }
 
@@ -952,10 +994,12 @@ public partial class ImportedChao : Node3D
         MovePose(art,0,false,false,false,false,false,false);
     }
 
+    // Crying is a face of the Distress pose itself; its pose authority decides who may show it.
+    private static readonly object CryOwner=new();
     public static void CryPose(Node3D art,float remaining)
     {
         ReceivePose(art,.88f);
-        Pose(art,ChaoPoseKind.Distress);Express(art,ChaoExpression.Sad,.3f);
+        Pose(art,ChaoPoseKind.Distress);Express(art,CryOwner,ChaoExpression.Sad,.3f);
         art.Rotation=new(.22f,0,.07f*Mathf.Sin(remaining*23));
         var tears=art.GetNodeOrNull<Node3D>("Tears");
         if (tears==null)
@@ -1041,7 +1085,8 @@ public partial class ImportedChao : Node3D
         {
             model.eyePivot=head;
             model.eyeInPivot=eyeCenter/eyes;
-            model.restEyeHeight=model.ToLocal(model.VisualEyes).Y;
+            model.restEyeLocal=model.ToLocal(model.VisualEyes);
+            model.restEyeHeight=model.restEyeLocal.Y;
         }
         var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.508f,-.015f) };
         model.AddChild(orb);

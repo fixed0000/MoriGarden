@@ -92,7 +92,7 @@ public partial class GardenGame
         if(time<24)
         {
             var expression=(ChaoExpression)Math.Min(9,(int)(time/2.4f));
-            foreach(var model in personalityModels){ImportedChao.Express(model,expression);ImportedChao.Attend(model,((Node3D)model.GetParent()).Position+new Vector3(.25f,.35f,2),80);}
+            foreach(var model in personalityModels){ImportedChao.Express(model,this,expression);ImportedChao.Attend(model,this,((Node3D)model.GetParent()).Position+new Vector3(.25f,.35f,2),80);}
         }
         else
         {

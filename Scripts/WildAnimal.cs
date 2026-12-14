@@ -119,8 +119,7 @@ internal partial class WildAnimal : TrainingAnimal,IDiscoveryInteraction
     public bool Inspected(ExpeditionCompanion pet,bool requested)
     {
         if(!Present || Fleeing || Flat(Position,pet.Body.Position)>1.9f || helpCooldown>0)return false;
-        var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(pet.Body.Position+Vector3.Up*.25f,Position+Vector3.Up*.2f,1));
-        if(hit.Count>0)return false;
+        if(!ChaoPerception.Check(pet.Body,Position+Vector3.Up*.2f,this).Visible)return false;
         Trust=Mathf.Min(1,Trust+AnimalEncounterRules.ChaoHelp(pet.Pet.State));Helped=true;helpCooldown=25;
         pet.Pet.State.History.Record(ChaoMemoryKind.AnimalSeen,"animal-"+Species.Id,Habitat.Area,$"Made friends with a {Species.Name.ToLowerInvariant()}.",.7f,.75f);
         Change(WildAnimalIntent.Interact,5);goal=Position;ChaoSounds.Play(pet.Art,"voice");

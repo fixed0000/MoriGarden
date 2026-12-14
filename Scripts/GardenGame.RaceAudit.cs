@@ -22,6 +22,7 @@ public partial class GardenGame
         public string Name="";public float MaxStep,RunGapMin=99,RunGapMax=-99,FootMin=99,FootMax=-99,ClimbWallMin=99,ClimbWallMax=-99,ExhaustedSeconds,MinStamina=999,Finish=-1;
         public int Penetrations,Trips,Place,FloatFrames,SinkFrames;public string WorstStep="",Penetrated="";
         public readonly List<string> Phases=new();
+        public readonly ChaoFlightPoseTrace FlightPose=new();
     }
 
     private async void AuditRaces()
@@ -48,11 +49,16 @@ public partial class GardenGame
             string[] courses={"crab-pool","stump-valley","mushroom-forest","block-canyon"};
             var summary=new List<object>();
             string only=OS.GetEnvironment("MORI_RACE_ONLY");bool resultsOnly=only=="results"; // "results": only the saved-results part
+            bool verifyFlight=OS.GetCmdlineUserArgs().Contains("--race-flight-pose");
+            int measuredRacers=0;
             foreach(string athleteId in new[]{"stadium-fern","stadium-pip"})foreach(string course in courses)
             {
                 if(resultsOnly || only.Length>0 && !(athleteId+"/"+course).Contains(only))continue;
                 SetupStadiumDemo();var session=stadium!;var athlete=pet.GardenEggs.Single(e=>e.Id==athleteId).Chao!;athlete.Energy=100;
                 session.Start(athleteId,"race-"+course+"-1");var race=session.Race!;
+                if(verifyFlight)
+                    foreach(var body in session.View!.Bodies)
+                        body.GetChildren().OfType<ImportedChao>().Single().SetPhysicsProcess(false);
                 var traces=race.Entrants.Select(e=>new RacerTrace{Name=e.Pet.Name}).ToArray();var last=new Vector3[8];var shots=new HashSet<string>();
                 string tag=(athleteId=="stadium-fern" ? "strong" : "weak")+"-"+course;
                 async Task Shot(string name)
@@ -76,6 +82,13 @@ public partial class GardenGame
                             var racer=race.Entrants[i];var body=bodies[i];var trace=traces[i];var at=body.GlobalPosition;
                             if(frame>2 && !race.Finished){float step=at.DistanceTo(last[i]);if(step>trace.MaxStep){trace.MaxStep=step;trace.WorstStep=$"{racer.Traversal.Phase}/{racer.Action} d={racer.Distance:0.00}";}}
                             last[i]=at;
+                            var art=body.GetChildren().OfType<ImportedChao>().Single();
+                            if(verifyFlight)
+                            {
+                                art._PhysicsProcess(1f/60);
+                                trace.FlightPose.Sample(art,racer.Traversal.Phase==RaceObstaclePhase.Glide &&
+                                    ImportedChao.RaceGuidedFlight(racer.Pet,racer.Traversal.Phase));
+                            }
                             if(race.Countdown>0 || race.Finished)continue;
                             string phase=racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise ? racer.Action.ToString() : racer.Action==RaceAction.Finish ? "Finish" : racer.Traversal.Phase.ToString();
                             if(trace.Phases.Count==0 || trace.Phases[^1]!=phase)
@@ -92,7 +105,6 @@ public partial class GardenGame
                             }
                             if(racer.Action==RaceAction.Fall && racer.TripAge<.02f)trace.Trips++;
                             trace.MinStamina=Mathf.Min(trace.MinStamina,racer.Fatigue);if(racer.Winded && racer.FinishedAt<0)trace.ExhaustedSeconds+=1f/60;
-                            var art=body.GetChildren().OfType<ImportedChao>().Single();
                             bool onFoot=racer.Action==RaceAction.Move && racer.Traversal.Phase==RaceObstaclePhase.Run && !racer.Traversal.OwnsMovement && race.Course.TravelSurface(racer.Distance,racer.Pet,racer.Lane)==RaceSurface.Run;
                             if(onFoot)
                             {
@@ -123,6 +135,13 @@ public partial class GardenGame
                     if(session.ResultsReady)break;
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
+                if(verifyFlight)
+                    foreach(var trace in traces.Where(t=>t.FlightPose.Samples>=20))
+                    {
+                        Line($"RACE_FLIGHT_POSE {tag} {trace.Name}: {trace.FlightPose}");
+                        if(!trace.FlightPose.Steady)throw new Exception($"Final race flight pose deviates for {trace.Name}: {trace.FlightPose}");
+                        measuredRacers++;
+                    }
                 for(int i=0;i<30;i++){session.Step(1f/60,camera);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
                 await Shot("ceremony");
                 var record=athlete.Athletics.Results.GetValueOrDefault("race-"+course+"-1");
@@ -174,6 +193,7 @@ public partial class GardenGame
                 Line(failures==0 ? "RESULTS_OK" : "RESULTS_FAILED "+failures);
             }
             Done:
+            if(verifyFlight && measuredRacers==0)throw new Exception("No race entrant completed a measurable steady glide");
             File.WriteAllText(Path.Combine(directory,"race-audit.txt"),log.ToString());
             GD.Print("RACE_AUDIT_DONE");GetTree().Quit();
         }

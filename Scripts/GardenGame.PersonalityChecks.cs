@@ -33,7 +33,7 @@ public partial class GardenGame
             void Tick(ImportedChao model,ChaoExpression expression,int count=80)
             {
                 model.GetNode<EmotionOrb>("MoodOrb").WaitForPetting();ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);ImportedChao.CloseEyes(model,false);
-                for(int i=0;i<count;i++){ImportedChao.MovePose(model,0,false,false,false,false,false,false);ImportedChao.Express(model,expression);model._PhysicsProcess(1f/60);}
+                for(int i=0;i<count;i++){ImportedChao.MovePose(model,0,false,false,false,false,false,false);ImportedChao.Express(model,this,expression);model._PhysicsProcess(1f/60);}
             }
             foreach(var expression in Enum.GetValues<ChaoExpression>())
             {
@@ -41,7 +41,7 @@ public partial class GardenGame
                 if(eyes.Any(p=>p.Key.Position.DistanceTo(p.Value)>.0001f))throw new Exception("Face expressions displaced the original eyes");
             }
             Tick(models[0],ChaoExpression.Neutral);var head=(Node3D)models[0].FindChild("HeadPivot",true,false);
-            for(int i=0;i<80;i++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Attend(models[0],friend.Position+new Vector3(-20,20,-20),100);models[0]._PhysicsProcess(1f/60);}
+            for(int i=0;i<80;i++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Attend(models[0],friend,friend.Position+new Vector3(-20,20,-20),100);models[0]._PhysicsProcess(1f/60);}
             if(Mathf.Abs(head.Rotation.Y)>.56f || Mathf.Abs(head.Rotation.X)>.41f)throw new Exception("Attention exceeded neck limits");
             Tick(models[0],ChaoExpression.Neutral,160);
             if(Mathf.Abs(head.Rotation.Y)>.4f)throw new Exception("Attention failed to release to neutral observation");
@@ -53,9 +53,9 @@ public partial class GardenGame
             }
             if(blinkTimes.Values.Any(times=>times.Count<2) || blinkTimes.Values.Select(times=>string.Join(',',times)).Distinct().Count()!=models.Length)throw new Exception("Blinking is missing or synchronized");
             System.IO.File.WriteAllText(ProjectSettings.GlobalizePath("res://artifacts/personality-check.json"),System.Text.Json.JsonSerializer.Serialize(new { blinkFrames=blinkTimes.Values,simulationFrames=1200,models=models.Length },new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
-            for(int i=0;i<90;i++){ImportedChao.SleepPose(models[0],i/60f,pet.Manners);ImportedChao.Express(models[0],ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
+            for(int i=0;i<90;i++){ImportedChao.SleepPose(models[0],i/60f,pet.Manners);ImportedChao.Express(models[0],this,ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
             if(models[0].Expression!=ChaoExpression.Sleepy || models[0].BlinkAmount>.01f)throw new Exception("Joy or blinking overrode sleeping eyes");
-            for(int i=0;i<90;i++){ImportedChao.MovePose(models[0],i*.2f,true,true,false,false,false,false);ImportedChao.Express(models[0],ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
+            for(int i=0;i<90;i++){ImportedChao.MovePose(models[0],i*.2f,true,true,false,false,false,false);ImportedChao.Express(models[0],this,ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
             if(models[0].Expression!=ChaoExpression.Afraid || models[0].PoseKind!=ChaoPoseKind.Water)throw new Exception("Swimming distress lost its pose or priority");
             for(int i=0;i<80;i++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
             var right=(Node3D)models[0].FindChild("PaddleR",true,false);var before=right.Quaternion;

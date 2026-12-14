@@ -9,5 +9,7 @@ internal interface IDiscoveryInteraction
     float InspectSeconds(PetState state);
     bool Inspected(ExpeditionCompanion pet,bool requested);
     void Pose(ExpeditionCompanion pet,float time);
+    // The inspection is over (or interrupted): any grip held for it is released.
+    void EndPose(ExpeditionCompanion pet){}
     Godot.Vector3? ApproachPoint { get; }
 }

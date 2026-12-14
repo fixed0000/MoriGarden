@@ -155,7 +155,8 @@ public partial class GardenGame
                 wanderTime=0;
                 return;
             }
-            ImportedChao.SleepPose(friendArt,ChaoRest.MinimumSleep-napRemaining,pet.Manners);
+            using(var pose=ImportedChao.AuthorizeSleep(friendArt,moriRest,()=>sleeping))
+                if(pose.Granted)ImportedChao.SleepPose(friendArt,ChaoRest.MinimumSleep-napRemaining,pet.Manners);
             napRemaining-=dt;
             if (napRemaining<=0 && pet.Energy>=100)
             {
@@ -216,7 +217,12 @@ public partial class GardenGame
                 if (walking) chaoGait+=dt*6;
                 ImportedChao.MovePose(friendArt,chaoGait,walking,false,false,false,false,false);
             }
-            if (arrived) { sleeping=true; napRemaining=ChaoRest.MinimumSleep; ImportedChao.SleepPose(friendArt,manners:pet.Manners); }
+            if (arrived)
+            {
+                sleeping=true; napRemaining=ChaoRest.MinimumSleep;
+                using var pose=ImportedChao.AuthorizeSleep(friendArt,moriRest,()=>sleeping);
+                if(pose.Granted)ImportedChao.SleepPose(friendArt,manners:pet.Manners);
+            }
             return;
         }
         // Leisure runs in every area that has places of its own (Mori Garden, Coastal Cove).

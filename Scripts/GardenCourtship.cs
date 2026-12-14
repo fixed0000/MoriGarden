@@ -142,8 +142,7 @@ internal sealed class GardenCourtship
     private static bool CanMeet(CharacterBody3D first,CharacterBody3D second)
     {
         if (first.Position.DistanceTo(second.Position)>1.55f || Mathf.Abs(first.Position.Y-second.Position.Y)>.13f) return false;
-        var ray=PhysicsRayQueryParameters3D.Create(first.Position+Vector3.Up*.24f,second.Position+Vector3.Up*.24f,1);
-        return first.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count==0;
+        return ChaoPerception.SeesPeer(first,second);
     }
 
     private static Node3D MakeFlowers(Node3D world,Vector3 at)

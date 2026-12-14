@@ -14,7 +14,7 @@ internal static class ChaoThought
     {
         if(ChaoDecisionEngine.ForeignThought(pet,owner))return;
         ImportedChao.EndThink(art);
-        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(null,false);
+        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(owner,null,false);
     }
 }
 
@@ -41,7 +41,11 @@ internal sealed class ChaoSettling
                 if (art.FindChild("HeadPivot",true,false) is Node3D head)
                     head.Rotation=new(.45f,time<.9f ? 0 : Mathf.Sin((time-.9f)/1.3f*Mathf.Tau)*.55f,0);
             }
-            else ImportedChao.LieDown(art,(time-2.2f)/1.3f,manners);
+            else
+            {
+                using var pose=ImportedChao.AuthorizeSleep(art,this,()=>Active && time>=2.2f);
+                if(pose.Granted)ImportedChao.LieDown(art,(time-2.2f)/1.3f,manners);
+            }
         }
         if (time<3.5f) return false;
         Active=false; return true;
