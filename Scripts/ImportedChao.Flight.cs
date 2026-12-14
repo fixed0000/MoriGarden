@@ -33,6 +33,7 @@ public partial class ImportedChao
         var indices=arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
         if (vertices.Length==0 || indices.Length==0) return;
         var material=mesh.SurfaceGetMaterial(0);
+        var halves=new List<(string Suffix,Vector3 Root,ArrayMesh Mesh)>(2);
         foreach (var (suffix,side) in new[]{("L",-1f),("R",1f)})
         {
             var map=new Dictionary<int,int>();var picked=new List<int>();var triangles=new List<int>();
@@ -68,7 +69,12 @@ public partial class ImportedChao
             }
             half[(int)Mesh.ArrayType.Index]=triangles.ToArray();
             var wingMesh=new ArrayMesh();wingMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,half);
+            if(wingMesh.GetSurfaceCount()!=1)return;
             wingMesh.SurfaceSetMaterial(0,material);
+            halves.Add((suffix,root,wingMesh));
+        }
+        foreach(var (suffix,root,wingMesh) in halves)
+        {
             var joint=new Node3D{Name="Wing"+suffix,Transform=wings.Transform*new Transform3D(Basis.Identity,root)};
             scene.AddChild(joint);
             joint.AddChild(new MeshInstance3D{Name="Wings"+suffix,Mesh=wingMesh,MaterialOverride=wings.MaterialOverride,
@@ -89,7 +95,10 @@ public partial class ImportedChao
     // flight lasts (takeoff) and back to 0 after it (landing), so the pose never snaps.
     private void FlightLayer(bool guided)
     {
-        float dt=flightClock<0 || presentationClock<=flightClock || presentationClock-flightClock>.1f ? 1f/60 : presentationClock-flightClock;
+        float elapsed=presentationClock-flightClock;
+        // MovePose can be requested repeatedly before the next presentation update.
+        // Reapply the pose against the new gait, but advance easing and phase only once.
+        float dt=flightClock<0 || elapsed>.1f ? 1f/60 : Mathf.Max(0,elapsed);
         flightClock=presentationClock;
         flightWeight=Mathf.MoveToward(flightWeight,guided ? 1 : 0,dt*FlightEaseRate*(guided ? .5f : 1));
         if (flightWeight<=0)

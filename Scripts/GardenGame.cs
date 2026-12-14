@@ -170,6 +170,7 @@ public partial class GardenGame : Node3D
         "--individuality-check",
         "--life-cycle-check",
         "--garden-observation-check",
+        "--perception-check",
         "--social-reactions-check",
         "--shared-rest-shells-check",
         "--editor-fixes-check",

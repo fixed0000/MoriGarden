@@ -58,12 +58,13 @@ public partial class GardenGame
                 string launch,bool expectFlight,bool walkAfter=false,bool shots=false)
             {
                 SetAbility(st,"Fly",fly);
+                art.SetPhysicsProcess(false);
                 body.Position=perch;body.Rotation=new(0,Mathf.Atan2(heading.X,heading.Z),0);motion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 if(launch=="glide")motion.GlideFromPerch(body,heading,st);
                 else if(!motion.LaunchWaterJump(body,heading,st,false))throw new Exception(name+": jump did not launch");
                 var phases=new List<string>();float steadyFrames=0,maxWeight=0,maxBeat=0,asym=0,footDrift=0,footTrailError=0,headPitch=0,bodyPitch=0;
-                Transform3D? footL0=null,footR0=null;float gait=0;bool shot=false;int t=0;
+                Transform3D? footL0=null,footR0=null;float gait=0;bool shot=false,sameStepStable=true;int t=0;
                 for(;t<60*20;t++)
                 {
                     // As every owner does: a hard landing plays its recovery before ordinary poses resume.
@@ -72,9 +73,13 @@ public partial class GardenGame
                     {
                         motion.Step(body,Vector3.Zero,st,false,false,dt,true,out _);
                         gait+=dt*8;ImportedChao.MovePose(art,gait,false,false,false,false,motion.Airborne,motion.GuidedFlight);
+                        float weight=art.FlightWeight,beat=art.WingBeatAngle;
+                        ImportedChao.MovePose(art,gait,false,false,false,false,motion.Airborne,motion.GuidedFlight);
+                        sameStepStable &= art.FlightWeight==weight && art.WingBeatAngle==beat;
                     }
-                    // Every fourth step waits for a rendered frame, so the model's own presentation pass
-                    // (head, limb blending, idle gestures, sole alignment) runs before the measurement.
+                    // Drive presentation once for each simulated physics step. Rendering the review
+                    // camera must not advance the animation of a paused simulation.
+                    art._PhysicsProcess(dt);
                     bool synced=t%4==0;if(synced)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                     string phase=motion.AirPhase.ToString();if(phases.Count==0 || phases[^1]!=phase)phases.Add(phase);
                     maxWeight=Mathf.Max(maxWeight,art.FlightWeight);
@@ -107,6 +112,7 @@ public partial class GardenGame
                     if(!motion.Airborne && motion.AirPhase==ChaoAirPhase.None && t>20)break;
                 }
                 // After landing: wings exactly back at rest, flight weight gone.
+                Check(sameStepStable,name+": duplicate pose requests preserve the flight clock and wing phase");
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 float wingRestError=0;
                 foreach(string wing in new[]{"WingL","WingR"})
