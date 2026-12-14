@@ -276,8 +276,9 @@ public partial class GardenGame
             if (sample.FindChild("Left_Eye",true,false) is not MeshInstance3D eye ||
                 eye.MaterialOverride!=null || (color=="Black" && eye.GetChildCount()==0))
                 throw new Exception($"{color} Chao did not preserve its eye material and contrast");
-            if (sample.FindChild("Wings",true,false) is not MeshInstance3D wings || wings.MaterialOverride!=null)
-                throw new Exception($"{color} Chao wings lost their original material");
+            foreach (string wingName in new[]{"WingsL","WingsR"})
+                if (sample.FindChild(wingName,true,false) is not MeshInstance3D wings || wings.MaterialOverride!=null)
+                    throw new Exception($"{color} Chao wings lost their original material");
             if (color=="Black" && sample.FindChild("FootL",true,false) is Node3D foot)
             {
                 var rest=foot.Position;
@@ -1856,6 +1857,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--courtyard-check")){RunCourtyardChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--flight-pose-check")){RunFlightPoseChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--carry-check")){RunCarryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-stars-check")){RunPlayerStarsChecks();return true;}

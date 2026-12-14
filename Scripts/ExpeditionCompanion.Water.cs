@@ -446,7 +446,7 @@ internal sealed partial class ExpeditionCompanion
             }
         }
         phase+=motion.GroundSpeed*dt*9;
-        ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(Art,phase,moving,swim,ChaoTraversalProfile.CanSwim(p),false,motion.Airborne,motion.GuidedFlight);
         if(trip.Time>.8f)Orb?.SetIdea(null,false);
         if(!motion.Airborne && !water.Contains(Body.Position) && water.Depth(new(Body.Position.X,Body.Position.Z))<=.004f && delta.Length()<.64f)
         {

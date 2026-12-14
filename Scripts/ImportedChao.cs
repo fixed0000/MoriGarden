@@ -607,10 +607,6 @@ public partial class ImportedChao : Node3D
         if (art.FindChild("HeadPivot",true,false) is Node3D head)
             head.RotationDegrees=new(water ? -pitch+12 : 0,0,0);
         Gait(art,phase,moving || water || turning,water,sprinting,struggling,distanceGait);
-        if (flying)
-            foreach (var (suffix,side) in new[]{("L",-1),("R",1)})
-                if (art.FindChild("Paddle"+suffix,true,false) is Node3D paddle)
-                    paddle.Rotation=new(-.24f,0,side*(.90f+Mathf.Sin(phase)*.16f));
         art.RotationDegrees=new(pitch,0,struggling ? Mathf.Sin(phase*2.3f)*15 : 0);
         art.Position=Vector3.Up*(water ? (swims ? .19f : -.085f)+Mathf.Sin(phase*(struggling ? 2.1f : 1))*(struggling ? .032f : .012f) :
             airborne ? .025f : .008f);
@@ -660,6 +656,8 @@ public partial class ImportedChao : Node3D
             // On all fours, floor contact comes from the body's height (after the easing above),
             // never from pulling paws or feet away from the body.
             if (crawler.wasCrawling){crawler.ApplyCrawlFeet();RestOnFloor(art,1,.08f);}
+            // Guided flight is the last layer: nothing above (gait, crawl) is left on the limbs.
+            crawler.FlightLayer(airborne && flying && !water);
         }
         KeepLimbsAttached(art);
     }
@@ -977,6 +975,7 @@ public partial class ImportedChao : Node3D
                 part.Transform=new Transform3D(Basis.Identity,Vector3.Down*lift);
                 joint.Name=limb+side;
             }
+        SplitWings(scene);
         var head=new Node3D { Name="HeadPivot", Position=new(0,.235f,0) };
         scene.AddChild(head);
         foreach (var child in scene.GetChildren())

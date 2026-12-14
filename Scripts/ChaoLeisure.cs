@@ -293,7 +293,7 @@ internal sealed class ChaoLeisure
         if(steer.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false),.24f)==WanderStatus.Failed)
         {LastFailureReason="Leisure route blocked";Cancel(art);delay=1.5f;return false;}
         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
-        ImportedChao.MovePose(art,gait,moved,false,false,false,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(art,gait,moved,false,false,false,motion.Airborne,motion.GuidedFlight);
         return true;
     }
 }

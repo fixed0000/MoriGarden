@@ -34,7 +34,7 @@ public partial class ImportedChao
         bool protectedActivity=personality?.GardenActivity?.SelectedActivity is ChaoActivity.Eat or ChaoActivity.Play or ChaoActivity.Sleep or ChaoActivity.Socialize;
         bool special=personality?.Mood.Sleeping==true || protectedActivity || expressionDecision?.Source is ChaoExpressionSource.Action or ChaoExpressionSource.Forced ||
             Expression==ChaoExpression.Delighted && presentationClock-emotionSince<1.2f;
-        bool physical=afterAction>0 || discardTime>0 || sportMotionDriven || lastVelocity.LengthSquared()>.0025f || Mathf.Abs(Rotation.X)>.12f || Mathf.Abs(Rotation.Z)>.12f;
+        bool physical=afterAction>0 || discardTime>0 || sportMotionDriven || flightWeight>0 || lastVelocity.LengthSquared()>.0025f || Mathf.Abs(Rotation.X)>.12f || Mathf.Abs(Rotation.Z)>.12f;
         idleOffsets=idleGestures.Update(presentationClock,new(PoseKind,heldExternally,special,physical,
             presentationClock<attentionUntil && attention!=null,idleGesturesPaused),personality?.Personality,personality?.Mood.Snapshot);
     }

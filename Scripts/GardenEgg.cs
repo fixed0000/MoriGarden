@@ -382,7 +382,7 @@ public partial class GardenEgg : CharacterBody3D
                 inWater=motion.IsSwimmingAt(Position);
                 bool swimmer=ChaoTraversalProfile.CanSwim(state);
                 if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
-                ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.Flying);
+                ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
                 SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref swimBeat);
                 if (swimOuting.Finished(Position,inWater)) { swimOuting.ArrivedOnShore(); roam=0; }
                 return swimLanding;
@@ -467,7 +467,7 @@ public partial class GardenEgg : CharacterBody3D
         if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(Position))usingGroundRoute=false;
         inWater=motion.IsSwimmingAt(Position);
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
-        ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
         SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
         if (!hardLanding) return false;
@@ -596,7 +596,7 @@ public partial class GardenEgg : CharacterBody3D
                 if (color=="Black") AddEyeRim(part);
                 continue;
             }
-            if (name!="Wings") part.MaterialOverride=bodyPaint;
+            if (!ImportedChao.IsWingMesh(name)) part.MaterialOverride=bodyPaint;
         }
         return art;
     }

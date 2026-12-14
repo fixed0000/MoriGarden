@@ -4,6 +4,8 @@ using Godot;
 
 namespace Mori;
 
+internal enum ChaoAirPhase { None, Jump, Fall, Takeoff, GuidedFlight, Landing, Recovery }
+
 internal sealed class ChaoMotion
 {
     private float speed, vertical, peak, recovery;
@@ -38,6 +40,15 @@ internal sealed class ChaoMotion
     public bool Sprinting { get; private set; }
     public bool Airborne => airborne;
     public bool Flying => airborne && flying;
+    // (U.4.5) Presentation of air time. Flying is the physical glide (every Chao spreads its wings
+    // and tries from a perch); GuidedFlight is a glide by a Chao that passes the existing flight
+    // predicate (ChaoTraversalProfile.CanConsiderCrossingFlight), the only case posed as flight.
+    // Airborne alone is a jump or a fall, never flight.
+    public bool GuidedFlight => airborne && flying && guidedFlight;
+    internal ChaoAirPhase AirPhase { get; private set; }
+    internal const float TakeoffSeconds=.3f, LandingSeconds=.35f;
+    private bool guidedFlight, landedFromFlight, wasAirborne;
+    private float airTime, sinceLanding=LandingSeconds;
     public float GroundSpeed { get; private set; }
     public float BlockedTime { get; private set; }
 
@@ -272,6 +283,7 @@ internal sealed class ChaoMotion
         airborne=flying=Sprinting=walking=false;
         climbing=balconyJump=false;
         airborneJump=rebounded=landingTumble=rampApproach=rampContact=false;
+        guidedFlight=landedFromFlight=wasAirborne=false; airTime=0; sinceLanding=LandingSeconds; AirPhase=ChaoAirPhase.None;
         lockedHeading=bankTime=waterTime=shoreRest=0;
         shoreExit=false;
         GroundSpeed=BlockedTime=0;
@@ -310,6 +322,7 @@ internal sealed class ChaoMotion
         var flight=ChaoTraversalProfile.Flight(chao);
         heading.Y=0; heading=heading.LengthSquared()>.0001f ? heading.Normalized() : Vector3.Back;
         Launch(actor,heading,true,flight.LaunchPace);
+        guidedFlight=ChaoTraversalProfile.CanConsiderCrossingFlight(chao);
         vertical=flight.Impulse;
         // Straight out in the chosen direction until it lands (no circling back over the perch).
         lockedHeading=60;
@@ -370,7 +383,7 @@ internal sealed class ChaoMotion
     private void Launch(CharacterBody3D actor,Vector3 heading,bool glide,float pace)
     {
         airborne=true; climbing=false; peak=actor.Position.Y;
-        flying=glide;
+        flying=glide; guidedFlight=glide; landedFromFlight=false;
         airborneJump=true; rebounded=landingTumble=false;
         vertical=(glide ? ChaoTraversalProfile.EdgeFlight(pace) : ChaoTraversalProfile.EdgeHop(pace)).Impulse;
         airDirection=heading*pace;
@@ -506,6 +519,7 @@ internal sealed class ChaoMotion
         {
             StepWall(body,dt); hardLanding=false;
             GroundSpeed=0; walking=false; BlockedTime=0; Sprinting=false;
+            UpdateAirPhase(dt);
             return false;
         }
         if (!airborne && !water && !rampContact && FlatLawn(body)) SnapLawn(body);
@@ -539,7 +553,20 @@ internal sealed class ChaoMotion
         var facing=airborne ? airDirection : travel;
         if ((water && walking && actualSpeed>.12f) || (flying && facing.LengthSquared()>.00001f) || cliffLeg>=0 && !airborne && walking)
             body.Rotation=new(0,Mathf.RotateToward(body.Rotation.Y,Mathf.Atan2(facing.X,facing.Z),dt*1.65f),0);
+        UpdateAirPhase(dt);
         return walking;
+    }
+
+    // Jump (rising), fall, takeoff and guided flight in the air; landing just after a guided
+    // flight; recovery after a hard landing. Read by poses and diagnostics only.
+    private void UpdateAirPhase(float dt)
+    {
+        if(airborne){airTime=wasAirborne ? airTime+dt : 0;if(GuidedFlight)landedFromFlight=true;sinceLanding=0;}
+        else{airTime=0;sinceLanding=wasAirborne ? 0 : sinceLanding+dt;if(sinceLanding>=LandingSeconds)landedFromFlight=false;}
+        wasAirborne=airborne;
+        AirPhase=recovery>0 ? ChaoAirPhase.Recovery :
+            airborne ? (GuidedFlight ? (airTime<TakeoffSeconds ? ChaoAirPhase.Takeoff : ChaoAirPhase.GuidedFlight) : vertical>0 ? ChaoAirPhase.Jump : ChaoAirPhase.Fall) :
+            landedFromFlight ? ChaoAirPhase.Landing : ChaoAirPhase.None;
     }
 
     public static Vector3 AvoidNeighbors(CharacterBody3D actor,Vector3 intent)

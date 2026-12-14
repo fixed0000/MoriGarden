@@ -1,0 +1,185 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Mori;
+
+// --flight-pose-check: the shared guided-flight pose on real flights from the pillars, the
+// balcony and the waterfall ledge (Mori and a resident), against a jump, a fall by a Chao
+// without the flight ability, a landing followed by walking, and the race flight decision.
+// During steady flight the legs must hold still relative to the body and the wings must beat
+// symmetrically about their rest transforms; after landing everything returns to rest.
+public partial class GardenGame
+{
+    private bool flightPoseStarted;
+    private int flightPoseFrames;
+    private void RunFlightPoseChecks(){if(flightPoseStarted || ++flightPoseFrames<3)return;flightPoseStarted=true;CheckFlightPose();}
+
+    private async void CheckFlightPose()
+    {
+        try
+        {
+            SetPhysicsProcess(false);
+            string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
+            string input=OS.GetEnvironment("MORI_FLIGHT_INPUT");
+            if(!File.Exists(input))throw new Exception("An isolated copied save is required in MORI_FLIGHT_INPUT.");
+            const float dt=1f/60;double clock=40000;
+            var failures=new List<string>();var reports=new List<object>();
+            void Check(bool ok,string text){GD.Print($"FLIGHT_POSE: {(ok ? "PASS" : "FAIL")} {text}");if(!ok)failures.Add(text);}
+            string V(Vector3 v)=>$"{v.X:0.000},{v.Y:0.000},{v.Z:0.000}";
+
+            async Task Fixture()
+            {
+                casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();companionWalk.Cancel();sharedRest.Cancel();
+                moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
+                pet=SaveStore.Load(input,out _);clock+=600;pet.GardenSeconds=clock;
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
+                {st.Energy=100;st.Fullness=100;st.Fun=100;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
+                navigationWanderOnly=true;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
+                petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
+                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+                for(int i=0;i<residents.Length;i++){residents[i].Position=new(-40+i*3,0,38);residents[i].Motion.Reset();}
+                GD.Seed(4504);
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            }
+            GardenEgg Resident()=>world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).First();
+
+            // A limb's transform in the body's own frame (the soft body that carries the body meshes),
+            // so neither travel nor the body's soft squash counts as leg movement.
+            Transform3D Local(ImportedChao art,string name)=>art.FindChild(name,true,false) is Node3D n ? n.Transform : Transform3D.Identity;
+            float Diff(Transform3D a,Transform3D b)=>a.Origin.DistanceTo(b.Origin)+(a.Basis.X-b.Basis.X).Length()+(a.Basis.Y-b.Basis.Y).Length()+(a.Basis.Z-b.Basis.Z).Length();
+
+            async Task<Dictionary<string,object>> Fly(string name,CharacterBody3D body,ChaoMotion motion,ImportedChao art,PetState st,int fly,Vector3 perch,Vector3 heading,
+                string launch,bool expectFlight,bool walkAfter=false,bool shots=false)
+            {
+                SetAbility(st,"Fly",fly);
+                body.Position=perch;body.Rotation=new(0,Mathf.Atan2(heading.X,heading.Z),0);motion.Reset();
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                if(launch=="glide")motion.GlideFromPerch(body,heading,st);
+                else if(!motion.LaunchWaterJump(body,heading,st,false))throw new Exception(name+": jump did not launch");
+                var phases=new List<string>();float steadyFrames=0,maxWeight=0,maxBeat=0,asym=0,footDrift=0,footTrailError=0,headPitch=0,bodyPitch=0;
+                Transform3D? footL0=null,footR0=null;float gait=0;bool shot=false;int t=0;
+                for(;t<60*20;t++)
+                {
+                    // As every owner does: a hard landing plays its recovery before ordinary poses resume.
+                    if(motion.Recovering)motion.Recover(art,dt);
+                    else
+                    {
+                        motion.Step(body,Vector3.Zero,st,false,false,dt,true,out _);
+                        gait+=dt*8;ImportedChao.MovePose(art,gait,false,false,false,false,motion.Airborne,motion.GuidedFlight);
+                    }
+                    // Every fourth step waits for a rendered frame, so the model's own presentation pass
+                    // (head, limb blending, idle gestures, sole alignment) runs before the measurement.
+                    bool synced=t%4==0;if(synced)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                    string phase=motion.AirPhase.ToString();if(phases.Count==0 || phases[^1]!=phase)phases.Add(phase);
+                    maxWeight=Mathf.Max(maxWeight,art.FlightWeight);
+                    if(synced && motion.AirPhase==ChaoAirPhase.GuidedFlight && art.FlightWeight>=1)
+                    {
+                        steadyFrames+=4;
+                        var l=Local(art,"FootL");var r=Local(art,"FootR");
+                        footL0??=l;footR0??=r;footDrift=Mathf.Max(footDrift,Mathf.Max(Diff(l,footL0.Value),Diff(r,footR0.Value)));
+                        if(art.FindChild("FootL",true,false) is Node3D fl)footTrailError=Mathf.Max(footTrailError,Mathf.Abs(fl.Rotation.X-ImportedChao.FlightLegTrail));
+                        if(art.FindChild("WingL",true,false) is Node3D wl && art.FindChild("WingR",true,false) is Node3D wr &&
+                            art.WingRestTransform("WingL") is Transform3D restL && art.WingRestTransform("WingR") is Transform3D restR)
+                        {
+                            // Angle about each root's forward axis relative to rest: mirrored, equal size.
+                            float aL=(restL.Basis.Inverse()*wl.Transform.Basis).GetEuler().Z,aR=(restR.Basis.Inverse()*wr.Transform.Basis).GetEuler().Z;
+                            asym=Mathf.Max(asym,Mathf.Abs(aL+aR));maxBeat=Mathf.Max(maxBeat,Mathf.Abs(aR));
+                        }
+                        bodyPitch=art.RotationDegrees.X;
+                        if(art.FindChild("HeadPivot",true,false) is Node3D head)headPitch=head.RotationDegrees.X;
+                        if(shots && !shot && steadyFrames>=40)
+                        {
+                            shot=true;
+                            foreach(var (view,offset) in new[]{("side",body.Basis.X*1.5f),("front",body.Basis.Z*1.5f),("back",-body.Basis.Z*1.5f)})
+                            {
+                                camera.LookAtFromPosition(body.GlobalPosition+offset+Vector3.Up*.25f,body.GlobalPosition+Vector3.Up*.22f,Vector3.Up);
+                                for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"flight-{name}-{view}.png"));
+                            }
+                        }
+                    }
+                    if(!motion.Airborne && motion.AirPhase==ChaoAirPhase.None && t>20)break;
+                }
+                // After landing: wings exactly back at rest, flight weight gone.
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                float wingRestError=0;
+                foreach(string wing in new[]{"WingL","WingR"})
+                    if(art.FindChild(wing,true,false) is Node3D w && art.WingRestTransform(wing) is Transform3D rest)wingRestError=Mathf.Max(wingRestError,Diff(w.Transform,rest));
+                float walkFootTravel=0;
+                if(walkAfter)
+                {
+                    var start=Local(art,"FootL");var forward=body.Basis.Z;forward.Y=0;forward=forward.Normalized();
+                    for(int i=0;i<120;i++)
+                    {
+                        bool moving=motion.Step(body,forward*2,st,false,false,dt,true,out _);
+                        gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);ImportedChao.MovePose(art,gait,moving,false,false,false,motion.Airborne,motion.GuidedFlight);
+                        if(i%4==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                        walkFootTravel=Mathf.Max(walkFootTravel,Diff(Local(art,"FootL"),start));
+                    }
+                }
+                var report=new Dictionary<string,object>{["name"]=name,["fly"]=fly,["flyAbility"]=st.FlyAbility,["predicate"]=ChaoTraversalProfile.CanConsiderCrossingFlight(st),
+                    ["phases"]=phases,["frames"]=t,["steadyFrames"]=steadyFrames,["maxFlightWeight"]=Math.Round(maxWeight,3),["footDrift"]=Math.Round(footDrift,6),
+                    ["footTrailError"]=Math.Round(footTrailError,5),["wingBeatMax"]=Math.Round(maxBeat,4),["wingAsymmetry"]=Math.Round(asym,6),
+                    ["bodyPitch"]=Math.Round(bodyPitch,1),["headPitch"]=Math.Round(headPitch,1),["wingRestErrorAfterLanding"]=Math.Round(wingRestError,7),
+                    ["flightWeightAfter"]=Math.Round(art.FlightWeight,3),["walkFootTravel"]=Math.Round(walkFootTravel,4),["end"]=V(body.Position)};
+                reports.Add(report);GD.Print("FLIGHT_POSE_RUN: "+JsonSerializer.Serialize(report));
+                if(expectFlight)
+                {
+                    Check(phases.Contains("Takeoff") && phases.Contains("GuidedFlight") && phases.Contains("Landing"),$"{name}: takeoff, guided flight and landing are distinct phases ({string.Join(">",phases)})");
+                    Check(steadyFrames>=30,$"{name}: a steady guided flight is posed ({steadyFrames} frames)");
+                    Check(footDrift<1e-4f,$"{name}: both legs hold still relative to the body in steady flight (drift {footDrift:0.000000})");
+                    Check(footTrailError<1e-3f,$"{name}: the legs trail back at the flight angle");
+                    Check(asym<1e-4f && maxBeat>ImportedChao.WingBeatRadians*.8f && maxBeat<=ImportedChao.WingBeatRadians+1e-4f,$"{name}: the wings beat symmetrically in small strokes (max {maxBeat:0.000}, asymmetry {asym:0.000000})");
+                    Check(bodyPitch>ImportedChao.FlightBodyPitchDegrees-1 && bodyPitch<ImportedChao.FlightBodyPitchDegrees+1,$"{name}: the body leans slightly forward ({bodyPitch:0.0}°)");
+                    Check(headPitch<-ImportedChao.FlightBodyPitchDegrees+1,$"{name}: the head counters the lean and lifts the face ({headPitch:0.0}°)");
+                }
+                else
+                {
+                    Check(maxWeight==0 && !phases.Contains("GuidedFlight") && !phases.Contains("Takeoff"),$"{name}: no flight pose without guided flight ({string.Join(">",phases)})");
+                    Check(phases.Contains("Jump") || phases.Contains("Fall"),$"{name}: posed as a jump or a fall");
+                }
+                Check(wingRestError<1e-5f && art.FlightWeight==0,$"{name}: after landing the wings are exactly at rest (error {wingRestError:0.0000000})");
+                if(walkAfter)Check(walkFootTravel>.01f,$"{name}: walking after the landing animates the legs again ({walkFootTravel:0.000})");
+                return report;
+            }
+
+            var art=(ImportedChao)friendArt;
+            Check(art.FindChild("WingL",true,false) is Node3D && art.FindChild("WingR",true,false) is Node3D && art.FindChild("Wings",true,false)==null &&
+                art.FindChild("WingsL",true,false) is MeshInstance3D {MaterialOverride:null} && art.FindChild("WingsR",true,false) is MeshInstance3D {MaterialOverride:null},
+                "the supplied wing mesh is split into two real wing joints with the original material");
+            var pillar=GardenLandscape.SouthPillars[0];var outward=(pillar-new Vector3(6,pillar.Y,27)).Normalized();
+            await Fixture();await Fly("mori-pillar",friend,chaoMotion,art,pet,450,pillar+Vector3.Up*.03f,outward,"glide",true,walkAfter:true,shots:true);
+            await Fixture();await Fly("mori-balcony",friend,chaoMotion,art,pet,120,GardenArt.BalconyRail+Vector3.Up*.03f,Vector3.Back,"glide",true);
+            // A rock step of the mountain route (3.2 m), gliding out over the open lawn to the east.
+            var ledge=GardenArt.Ledges[3];var ledgeTop=ledge.Center+Vector3.Up*(ledge.Size.Y*.5f+.03f);
+            await Fixture();await Fly("mori-rock-ledge",friend,chaoMotion,art,pet,450,ledgeTop,new Vector3(1,0,1).Normalized(),"glide",true);
+            await Fixture();await Fly("mori-pillar-no-flight-ability",friend,chaoMotion,art,pet,0,pillar+Vector3.Up*.03f,outward,"glide",false);
+            await Fixture();await Fly("mori-jump",friend,chaoMotion,art,pet,450,new Vector3(14,0,9),Vector3.Right,"jump",false);
+            await Fixture();var resident=Resident();
+            await Fly("resident-pillar",resident,resident.Motion,(ImportedChao)resident.Art,resident.Chao!,450,GardenLandscape.SouthPillars[9]+Vector3.Up*.03f,
+                (GardenLandscape.SouthPillars[9]-new Vector3(6,GardenLandscape.SouthPillars[9].Y,27)).Normalized(),"glide",true,walkAfter:true);
+
+            // Race flight segments use the same layer; the decision follows the same predicate.
+            var capable=new PetState();capable.EnsureStatisticsTree();SetAbility(capable,"Fly",450);
+            var weak=new PetState();weak.EnsureStatisticsTree();SetAbility(weak,"Fly",0);
+            Check(ImportedChao.RaceGuidedFlight(capable,RaceObstaclePhase.Run) && !ImportedChao.RaceGuidedFlight(capable,RaceObstaclePhase.FailedFlight) &&
+                !ImportedChao.RaceGuidedFlight(weak,RaceObstaclePhase.Run),"race flight segments pose guided flight only for a capable racer that is not failing");
+
+            File.WriteAllText(Path.Combine(directory,"flight-pose-check.json"),JsonSerializer.Serialize(new{failures,reports},new JsonSerializerOptions{WriteIndented=true}));
+            if(failures.Count>0)throw new Exception($"{failures.Count} flight pose check(s) failed: "+string.Join("; ",failures.Take(6)));
+            GD.Print($"FLIGHT_POSE_OK: {reports.Count} flights");
+            GetTree().Quit(0);
+        }
+        catch(Exception error)
+        {
+            GD.PushError("FLIGHT_POSE_FAILED: "+error);
+            GetTree().Quit(1);
+        }
+    }
+}

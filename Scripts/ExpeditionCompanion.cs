@@ -152,7 +152,7 @@ internal sealed partial class ExpeditionCompanion
         {
             ResetGroundRoute("special traversal");
             motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);
-            ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,motion.Flying);
+            ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,motion.GuidedFlight);
             return;
         }
 
@@ -231,7 +231,7 @@ internal sealed partial class ExpeditionCompanion
         bool running=Intent==ExpeditionIntent.Follow && delta.Length()>7;
         bool moving=motion.Step(Body,toward,state,running,false,dt,false,out _);
         phase+=motion.GroundSpeed*dt*5.4f;
-        ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         bool intent=route.Status==ChaoRouteStatus.Moving;
         float pace=ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,running);
         var progress=route.Track(Body.Position,Body.Rotation.Y,aim,intent,dt,pace);

@@ -164,7 +164,7 @@ internal sealed class IslandNap
         if (!water && !motion.Airborne) route=walker.Steer(actor,route,dt);
         bool moving=motion.Step(actor,route,chao,false,water,dt,true,out _,directIsland:!useStones);
         if (moving || water) phase+=dt*(water && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,water,ChaoTraversalProfile.CanSwim(chao),false,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(art,phase,moving,water,ChaoTraversalProfile.CanSwim(chao),false,motion.Airborne,motion.GuidedFlight);
         return true;
     }
     private bool Cross(CharacterBody3D actor,Node3D art,float dt)
@@ -238,7 +238,7 @@ internal sealed class IslandNap
             leavingIsland:returning==ReturnMode.Swimming);
         phase+=dt*(wet && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
         ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),ChaoTraversalProfile.CanSwim(chao),
-            false,motion.Airborne,motion.Flying);
+            false,motion.Airborne,motion.GuidedFlight);
     }
 
     private void FinishReturn()

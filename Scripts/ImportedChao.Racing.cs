@@ -5,6 +5,10 @@ namespace Mori;
 public partial class ImportedChao
 {
     private bool racingWet;
+    // (U.4.5) A flight segment is posed as guided flight only for a racer that passes the existing
+    // flight predicate and is not failing the segment; race physics and outcomes are unchanged.
+    internal static bool RaceGuidedFlight(PetState pet,RaceObstaclePhase stage)=>
+        stage!=RaceObstaclePhase.FailedFlight && ChaoTraversalProfile.CanConsiderCrossingFlight(pet);
     private float racingWaterTransition;
     internal static void RacingPose(ImportedChao art,RaceEntrant racer,RaceSurface surface,float time,float dt)
     {
@@ -16,7 +20,7 @@ public partial class ImportedChao
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
         art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
-        MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(racer.Pet),!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air,authoredPhase:water || air,forceCrawl:racer.Winded);
+        MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(racer.Pet),!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air && RaceGuidedFlight(racer.Pet,stage),authoredPhase:water || air,forceCrawl:racer.Winded);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre);
         if(stage==RaceObstaclePhase.FailedFlight){art.alignSoles=false;art.Rotation=new(.45f,0,Mathf.Sin(time*7)*.06f);Express(art,ChaoExpression.Surprised);}
         if(stage==RaceObstaclePhase.Prepare || racer.Action==RaceAction.Ready)

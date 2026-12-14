@@ -598,6 +598,6 @@ internal sealed class ChaoPillarVisit
         bool water=motion.IsSwimmingAt(actor.Position);
         bool moving=motion.Step(actor,direction,pet,false,water,dt,true,out _);
         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
-        ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(pet),motion.Sprinting,motion.Airborne,motion.Flying);
+        ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(pet),motion.Sprinting,motion.Airborne,motion.GuidedFlight);
     }
 }

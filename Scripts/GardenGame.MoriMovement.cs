@@ -321,7 +321,7 @@ public partial class GardenGame
         }
         bool canSwim=ChaoTraversalProfile.CanSwim(pet);
         if (moving || inWater) chaoGait+=dt*(inWater && !canSwim ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
-        ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,canSwim,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.Flying);
+        ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,canSwim,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.GuidedFlight);
         chaoMotion.PoseClimb(friendArt);
         SetSplashes(petSplashes,inWater && (moving || !canSwim),friend.Position.Y);
         SwimAudio.Paddle(mainSwimSound,dt,inWater && (moving || !canSwim),ref mainSwimBeat);

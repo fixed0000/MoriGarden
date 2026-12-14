@@ -289,7 +289,7 @@ public partial class WateringCan : Node3D
         }
         phase+=dt*9;
         ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),ChaoTraversalProfile.CanSwim(pet),
-            false,motion.Airborne,motion.Flying);
+            false,motion.Airborne,motion.GuidedFlight);
         return false;
     }
 

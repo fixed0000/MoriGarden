@@ -144,7 +144,7 @@ internal sealed class ChaoInterests
                         if(ground && approach.Track(actor,aim,true,dt,ChaoWalkingPace.Evaluate(chao.Run,chao.RunAbility,false),.09f)==WanderStatus.Failed)
                         {LastFailureReason="Item approach blocked";Finish(art,ChaoActionOutcome.ExecutionFailed,LastFailureReason);return true;}
                         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
-                        ImportedChao.MovePose(art,gait,moving,wet,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.Flying);
+                        ImportedChao.MovePose(art,gait,moving,wet,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.GuidedFlight);
                         return true;
                     }
                     approach.ClearRoute("within interaction distance");
