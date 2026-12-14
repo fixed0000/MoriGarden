@@ -1855,6 +1855,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--courtyard-check")){RunCourtyardChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--carry-check")){RunCarryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-stars-check")){RunPlayerStarsChecks();return true;}

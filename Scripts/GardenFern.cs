@@ -133,7 +133,8 @@ internal static class GardenFern
         if (at.X<GardenArt.GardenMinX+3 || at.X>GardenArt.GardenHalfWidth-3 || at.Z>38.5f || at.Z<GardenArt.RearBoundary+2.5f)
             return "outside the open garden";
         if (at.X>-29 && at.X<-3 && at.Z<-18.6f) return "inside the mountain rock";
-        if (at.X>41.5f && at.X<71.5f && at.Z>-13 && at.Z<11.5f) return "courtyard paving";
+        float courtyardX=at.X-GardenLandscape.CourtyardOffset.X;
+        if (courtyardX>53.5f && courtyardX<83.5f && at.Z>-13 && at.Z<11.5f) return "courtyard paving";
         if (p.DistanceTo(new Vector2(GardenArt.Pond.X,GardenArt.Pond.Z))<GardenArt.PondRadius+1.3f) return "pond or wet shore";
         if (GardenArt.IsPondWater(at) || MountainInterior.Contains(at+Vector3.Up*.3f)) return "water or mountain room";
         foreach (var tree in trees) if (p.DistanceTo(tree)<2.0f) return "tree trunk and roots";

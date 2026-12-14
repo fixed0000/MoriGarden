@@ -20,14 +20,16 @@ public sealed record LeisureDestination(string Id,LeisureDestinationType Type,in
 // or any anchor requires a deliberate compatibility decision, not a new index.
 // route-2's last anchor moved from (36,0,41) to (36,0,36): the old point lay inside the
 // scenery prism at (34,2.1,42.5). Memories store the ID, so saved preferences remain valid.
+// (U.4.5) route-0 ends beside the Ruined Courtyard; the complex moved 19 m west, so the walk keeps
+// its start (12,0,12) and its end at the same place relative to the plaza: (64,0,12) -> (45,0,12).
 public static class LeisureDestinationCatalog
 {
     public const string Area="garden", SourcePrefix="garden/leisure/", CoastalArea="coastal-cove";
     public static string PrefixFor(string area)=>area+"/leisure/";
     private static LeisureDestination D(string id,LeisureDestinationType type,int index,params WorldPoint[] points)=>new(id,type,index,Array.AsReadOnly(points));
-    // Mori Garden: unchanged IDs, order and coordinates (saved memories refer to these IDs).
+    // Mori Garden: unchanged IDs and order (saved memories refer to these IDs); route-0 see above.
     public static IReadOnlyList<LeisureDestination> All { get; }=Array.AsReadOnly(new[]{
-        D("garden/leisure/route-0",LeisureDestinationType.Route,0,new WorldPoint(12,0,12),new WorldPoint(29,0,12),new WorldPoint(46,0,12),new WorldPoint(64,0,12)),
+        D("garden/leisure/route-0",LeisureDestinationType.Route,0,new WorldPoint(12,0,12),new WorldPoint(23,0,12),new WorldPoint(34,0,12),new WorldPoint(45,0,12)),
         D("garden/leisure/route-1",LeisureDestinationType.Route,1,new WorldPoint(-15,0,14),new WorldPoint(-25,0,14),new WorldPoint(-35,0,14),new WorldPoint(-45,0,14)),
         D("garden/leisure/route-2",LeisureDestinationType.Route,2,new WorldPoint(36,0,5),new WorldPoint(36,0,17),new WorldPoint(36,0,29),new WorldPoint(36,0,36)),
         D("garden/leisure/route-3",LeisureDestinationType.Route,3,new WorldPoint(-10,0,25),new WorldPoint(-22,0,30),new WorldPoint(-34,0,35),new WorldPoint(-46,0,40)),

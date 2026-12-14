@@ -12,6 +12,8 @@ public static class GardenLandscape
     internal static readonly Vector3 IslandBank=new(-22.52f,0,-9.75f);
     internal static readonly Vector3 IslandLanding=new(-14.05f,.32f,-10.22f);
     internal static readonly Vector3[] SouthPillars=MakeSouthPillars();
+    // World offset of the Ruined Courtyard complex; every part of it is built in its local frame.
+    internal static readonly Vector3 CourtyardOffset=new(-31,0,0);
 
     private static Vector3[] MakeSouthPillars()
     {
@@ -51,7 +53,10 @@ public static class GardenLandscape
             block.CreateConvexCollision();
         }
 
-        var courtyard=new Node3D { Position=new(-12,0,0) }; root.AddChild(courtyard);
+        // (U.4.5) The whole complex (plaza, columns, fountain, sign, palms) moved 19 m toward the
+        // garden centre: offset -12 -> -31, plaza centre (56,-1) -> (37,-1). Columns stay clear of
+        // leisure route-2 (x=36); route-0 moved with the complex (same ID).
+        var courtyard=new Node3D { Name="RuinedCourtyard",Position=CourtyardOffset }; root.AddChild(courtyard);
         GardenArt.Sign(courtyard,"RUINED COURTYARD",new(49,2,5),GardenArt.Cream);
         GardenArt.Surface(courtyard,new BoxMesh(),new(68,.04f,-1),new(28,.08f,21),rock);
         // The 84 paving slabs: one MultiMesh with a slight tone per slab (no colliders, as before).

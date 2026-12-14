@@ -99,9 +99,9 @@ internal static class ChaoGroundNavigationChecks
 
         // Route G — saved leisure identities and geometry are unchanged by navigation work.
         string catalog=string.Join(";",LeisureDestinationCatalog.All.Select(d=>d.Id+"="+string.Join("|",d.Points.Select(p=>$"{p.X},{p.Y},{p.Z}"))));
-        check(catalog=="garden/leisure/route-0=12,0,12|29,0,12|46,0,12|64,0,12;garden/leisure/route-1=-15,0,14|-25,0,14|-35,0,14|-45,0,14;"+
+        check(catalog=="garden/leisure/route-0=12,0,12|23,0,12|34,0,12|45,0,12;garden/leisure/route-1=-15,0,14|-25,0,14|-35,0,14|-45,0,14;"+
             "garden/leisure/route-2=36,0,5|36,0,17|36,0,29|36,0,36;garden/leisure/route-3=-10,0,25|-22,0,30|-34,0,35|-46,0,40;"+
-            "garden/leisure/sky-0=0,0,12;garden/leisure/sky-1=11,0,10;garden/leisure/sky-2=-2,0,4;garden/leisure/sky-3=14,0,-1","Nav Route G all eight leisure IDs, order and coordinates are preserved");
+            "garden/leisure/sky-0=0,0,12;garden/leisure/sky-1=11,0,10;garden/leisure/sky-2=-2,0,4;garden/leisure/sky-3=14,0,-1","Nav Route G all eight leisure IDs and order are preserved; route-0 follows the moved courtyard (U.4.5)");
 
         // V — the navigation runtime never touches serialized pet state.
         var pet=new PetState{Personality=new(),PersonalitySchemaVersion=1};pet.EnsureStatisticsTree();
