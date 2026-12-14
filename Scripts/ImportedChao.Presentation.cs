@@ -77,7 +77,7 @@ public partial class ImportedChao
         flightWeight<=0 && !sportMotionDriven && !ChaoGrip.Owned(this);
     // Transfer semantic state only. The replacement owns its freshly built joints,
     // geometry caches and transform history; its executor rebuilds the current pose.
-    internal static void RebindPresentation(Node3D oldArt,Node3D newArt)
+    internal static void RebindPresentation(Node3D oldArt,Node3D newArt,bool preserveInteraction=true)
     {
         if(oldArt is not ImportedChao previous || newArt is not ImportedChao next)return;
         next.personality=previous.personality;
@@ -94,6 +94,7 @@ public partial class ImportedChao
         next.individualPhase=previous.individualPhase;
         next.individualPace=previous.individualPace;
         next.idleGestures=previous.idleGestures;
+        if(!preserveInteraction)return;
         next.flightClock=previous.flightClock;
         next.flightWeight=previous.flightWeight;
         next.flightBeat=previous.flightBeat;

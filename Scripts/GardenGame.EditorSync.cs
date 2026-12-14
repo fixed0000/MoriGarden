@@ -49,8 +49,11 @@ public partial class GardenGame
                         if (changedArt)
                         {
                             CancelSharedFor(friend, "Visual model replaced");
-                            friendArt.QueueFree();
+                            var previousArt=friendArt;
                             friendArt=BuildLifeArt();
+                            ImportedChao.RebindPresentation(previousArt,friendArt,preserveInteraction:false);
+                            ImportedChao.BindPresentation(friendArt,pet,carrying,id:"main");
+                            previousArt.QueueFree();
                         }
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);

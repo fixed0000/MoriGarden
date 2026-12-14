@@ -546,8 +546,8 @@ public partial class GardenEgg : CharacterBody3D
         fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
 
         if(GetTree().CurrentScene is GardenGame game)game.CancelLifeActivities(this);
-        RemoveChild(visual);
-        visual.QueueFree();
+        var previousArt=visual;
+        RemoveChild(previousArt);
         if (nameLabel!=null)
         {
             var label=nameLabel.GetParent();
@@ -555,6 +555,9 @@ public partial class GardenEgg : CharacterBody3D
             label.QueueFree();
         }
         MakeHatchling();
+        ImportedChao.RebindPresentation(previousArt,visual,preserveInteraction:false);
+        if(Data.Chao is {} state)ImportedChao.BindPresentation(visual,state,id:Data.Id);
+        previousArt.QueueFree();
     }
 
     private PetState CreateNewborn(bool egg)
