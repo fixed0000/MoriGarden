@@ -4,6 +4,8 @@
 
 Продолжение и фактическое покрытие исправлений описаны в [отчёте U.5 FIX](chao-perception-presentation-u5-fix.md).
 
+Актуальный статус приёмки — [U.5 FINAL](chao-perception-presentation-u5-final.md).
+
 ## Восприятие
 
 | Потребитель | Было | Сейчас |
