@@ -100,7 +100,14 @@ public partial class GardenGame
             GD.Print("TOY_TARGET_COUNTS "+JsonSerializer.Serialize(counts));
             Check(counts.GetValueOrDefault("ball")>400 && counts.GetValueOrDefault("music")<1200 && counts.GetValueOrDefault("other")>100,"controlled real target choices include the ball and other toys without instrument-family domination");
             var instrument=world.GetChildren().OfType<ToyCar>().First(t=>t.IsFlute);pet.Fun=15;friend.Position=new(20,0,14);
-            Check(instrument.BeginPlay(friend,pet),"manual musical performance remains available");instrument.PlayPose(friend,friendArt);instrument.Advance(60.5f);
+            Check(instrument.BeginPlay(friend,pet),"manual musical performance remains available");
+            Check(instrument.PlayPose(friend,friendArt),"instrument pose acquires both hands");
+            var firstGrip=ChaoGrip.For(friendArt).Token;
+            instrument.Advance(1f/60);
+            Check(instrument.PlayPose(friend,friendArt) && firstGrip!=null &&
+                ReferenceEquals(firstGrip,ChaoGrip.For(friendArt).Token),
+                "Instrument keeps the same grip token across pose updates");
+            instrument.Advance(60.5f-1f/60);
             var instruments=world.GetChildren().OfType<ToyCar>().Where(t=>t.IsInstrument).ToArray();foreach(var t in instruments)t.Position=new(20.6f,0,14);
             Check(instruments.All(t=>!t.Available(friend,pet)),"finishing one instrument blocks autonomous selection of every instrument family member");
             pet.History.Advance(240);instrument.Position=new(20.6f,0,14);instrument.Advance(20);

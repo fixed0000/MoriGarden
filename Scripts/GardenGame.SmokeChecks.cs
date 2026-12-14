@@ -844,7 +844,15 @@ public partial class GardenGame
     {
         friend.Position=new(20,0,18); friend.Rotation=Vector3.Zero;
         // Since 5.3B the step phase follows the distance actually travelled, so the pose checks move the Chao.
-        void Travel(float metres,int frames){for(int i=0;i<frames;i++){friend.Position+=Vector3.Back*(metres/frames);ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);}}
+        void Travel(float metres,int frames)
+        {
+            for(int i=0;i<frames;i++)
+            {
+                AdvanceVisualCheck(friendArt,1f/60);
+                friend.Position+=Vector3.Back*(metres/frames);
+                ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);
+            }
+        }
         ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=49 });
         Travel(.08f,40);
         var paw=(Node3D)friendArt.FindChild("PaddleL",true,false);
@@ -1651,6 +1659,9 @@ public partial class GardenGame
 
     private void CheckChaoInterests()
     {
+        // The preceding fixture authors a terminal reaction synchronously. Start this
+        // independent scenario on the next presentation step, as a real choice would.
+        AdvanceVisualCheck(friendArt,1f/60);
         var choices=new ChaoInterests();
         var walker=new ChaoMotion();
         var curious=new PetState { FavoriteToy="Rattle",FavoriteFruit="Heart Fruit",FavoriteInstrument="Flute",Fun=42 };
@@ -1692,7 +1703,7 @@ public partial class GardenGame
         if(choices.Target!=rattle) throw new Exception("The favorite rattle was never drawn in 40 tries");
         Advance(0);
         if (curious.Deliberation is not { State:"Thinking" } thought || !HasGlyph("?") || rattle.PlayedBy(friend))
-            throw new Exception("An unfamiliar toy should prompt thought before play");
+            throw new Exception($"An unfamiliar toy should prompt thought before play: thought={curious.Deliberation?.State}, glyph={orb.CurrentGlyph}, playing={rattle.PlayedBy(friend)}, grip={ChaoGrip.Owned(friendArt)}, visual={System.Text.Json.JsonSerializer.Serialize(ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase))}");
         Advance(thought.Profile.Seconds-.02f);
         if (!HasGlyph("?") || rattle.PlayedBy(friend))
             throw new Exception("Toy play started before the recorded deliberation ended");
@@ -1743,17 +1754,27 @@ public partial class GardenGame
         var inside=can.GetNode<Node3D>("WaterInside");
         var drops=can.GetNode<CpuParticles3D>("WateringDrops");
         bool filled=false, poured=false, done=false;
+        ChaoGrip.Lease? canGrip=null;
+        int canGripFrames=0;
         ChaoAction? wateringAction=null;
         for (int i=0;i<4800;i++)
         {
             can.Advance(1f/30);
             if (!can.Step(friend,friendArt,gardener,route,1f/30,true)) { done=true; break; }
             wateringAction??=MainActivity.Coordinator.Lifecycle!.Current;
+            if(ChaoGrip.For(friendArt).Token is { Owner:WateringCan } current)
+            {
+                canGrip??=current;
+                if(!ReferenceEquals(canGrip,current))throw new Exception("Watering unexpectedly replaced its visual grip");
+                canGripFrames++;
+            }
             filled|=inside.Visible;
             poured|=drops.Emitting;
         }
         if(wateringAction is not {Type:"Watering",Outcome:ChaoActionOutcome.Success})
             throw new Exception("Watering did not publish its successful runtime outcome");
+        if(canGripFrames<2 || ChaoGrip.OwnedBy(friendArt,can))
+            throw new Exception("Watering did not retain and release one visual grip");
         if (!filled || !poured || !done || inside.Visible || can.Position.DistanceTo(friend.Position)<.43f)
             throw new Exception($"Watering trip did not finish: filled={filled}, poured={poured}, done={done}, can={can.Position}, Chao={friend.Position}");
     }
