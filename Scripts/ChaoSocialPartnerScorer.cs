@@ -64,6 +64,15 @@ public sealed class SocialPartnerSelection
     public string LastInteraction { get; private set; }="None";
     public string? LastChosenPartner { get; private set; }
     public IReadOnlyList<SocialPartnerScore> LastCandidates { get; private set; }=Array.Empty<SocialPartnerScore>();
+    // U.7 diagnostics: the eligibility filter of the last choice (with reasons), the last refusal and a
+    // short journal of social events. Read-only views; never saved.
+    public string LastContext { get; private set; }="";
+    public IReadOnlyList<SocialEligibility> LastEligibility { get; private set; }=Array.Empty<SocialEligibility>();
+    public string LastRefusal { get; internal set; }="";
+    private readonly Queue<ChaoSocialEntry> journal=new();
+    public IReadOnlyCollection<ChaoSocialEntry> Journal=>journal;
+    internal void Filtered(string context,IReadOnlyList<SocialEligibility> eligibility){LastContext=context;LastEligibility=eligibility;}
+    internal void Note(ChaoSocialEntry entry){journal.Enqueue(entry);while(journal.Count>ChaoSocial.JournalCapacity)journal.Dequeue();}
     public SocialPartnerSelection(Random? injected=null)=>random=injected;
     public Random RandomFor(string id)
     {if(random==null){int seed=7219;foreach(char c in id)seed=unchecked(seed*31+c);random=new(seed);}return random;}
@@ -80,7 +89,9 @@ public sealed partial class PetState
     public object SocialPreferenceDiagnostics(PetState root,string id,IReadOnlyDictionary<string,PetState> roster)=>new
     {
         lastCompletedPartner=SocialSelection.LastCompletedPartner,lastInteraction=SocialSelection.LastInteraction,
-        lastChosenPartner=SocialSelection.LastChosenPartner,
+        lastChosenPartner=SocialSelection.LastChosenPartner,lastContext=SocialSelection.LastContext,
+        eligibility=SocialSelection.LastEligibility,lastRefusal=SocialSelection.LastRefusal,
+        journal=SocialSelection.Journal.Reverse().Take(8).ToArray(),
         partners=roster.Where(p=>p.Key!=id && !p.Value.IsEgg).Select(p=>new{ id=p.Key,name=p.Value.Name,
             score=ChaoSocialPartnerScorer.Evaluate(root,id,this,p.Key),
             lastSelection=SocialSelection.LastCandidates.FirstOrDefault(c=>c.Id==p.Key) }).ToArray()

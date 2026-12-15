@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Serialization;
+
+namespace Mori;
+
+// U.7: the one social contract for the garden, expeditions and the stadium. Executors (introductions,
+// greetings, walks, rests, ball, music, discovery study, reconciliation, courtship) only report a fact:
+// "this shared event happened between these Chao". Who may be a partner, how the partner is scored and
+// what an event writes into memory and relationships is decided here, identically for Mori, a garden
+// resident and an expedition companion.
+public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation }
+
+// What the context knows about one candidate. The context measures (distance, line of sight via
+// ChaoPerception, navigation reachability, safe ground, executor gates); ChaoSocial decides.
+public sealed record SocialCandidateFacts(string Id,float Distance,bool Free=true,bool Visible=true,bool Reachable=true,
+    bool Safe=true,string? Blocked=null);
+
+// Context parameters only: the eligibility rules are the same everywhere, a context only sets their values.
+public sealed record SocialContextRules(string Context,float Radius=float.PositiveInfinity,bool RequireMet=false,bool RequireNonNegative=false)
+{
+    // Garden executors keep their own physical gates (stage, timing, leases, line of sight) and pass
+    // them in as Blocked; acquaintance is part of each activity (introductions are for strangers).
+    public static readonly SocialContextRules Garden=new("garden");
+    // Expedition: within 9 m, acquainted, neither direction negative (the published U.2 values).
+    public static readonly SocialContextRules Expedition=new("expedition",9,true,true);
+}
+
+public sealed record SocialEligibility(string Id,bool Eligible,string Reason,float Distance);
+
+// One line of the social journal shown in the editor (read-only, not saved).
+public sealed record ChaoSocialEntry(double Clock,string Kind,string Activity,string Partner,string Source,string Area,string Detail,bool Counted);
+
+public static class ChaoSocial
+{
+    public const int LedgerCapacity=512, JournalCapacity=16;
+
+    // ---- Partner choice: eligibility first (a filter with reasons), then the shared scorer. ----
+    public static SocialEligibility Eligibility(PetState root,string seekerId,SocialCandidateFacts c,SocialContextRules rules)
+    {
+        string reason="";
+        if(c.Id==seekerId || !DiscoveryMemory.ValidId(c.Id))reason="Self or invalid";
+        else if(c.Blocked is {Length:>0} blocked)reason=blocked;
+        else if(!c.Free)reason="Busy or already paired";
+        else if(!float.IsFinite(c.Distance) || c.Distance<0 || c.Distance>=rules.Radius)reason="Out of range";
+        else if(!c.Visible)reason="Not visible";
+        else if(!c.Reachable)reason="Not reachable";
+        else if(!c.Safe)reason="Unsafe ground";
+        else
+        {
+            var link=root.SocialLink(seekerId,c.Id,create:false);
+            if(rules.RequireMet && link?.Met!=true)reason="Not acquainted";
+            else if(rules.RequireNonNegative && link!=null && (link.ScoreFrom(seekerId)<0 || link.ScoreFrom(c.Id)<0))reason="Negative relationship";
+        }
+        return new(c.Id,reason.Length==0,reason.Length==0 ? "Eligible" : reason,c.Distance);
+    }
+
+    public static IReadOnlyList<SocialEligibility> Eligible(PetState root,string seekerId,IEnumerable<SocialCandidateFacts> candidates,SocialContextRules rules)
+        =>candidates.Select(c=>Eligibility(root,seekerId,c,rules)).ToArray();
+
+    // The single partner choice of every mode: filter, then ChaoSocialPartnerScorer through the
+    // per-Chao seeded SocialPartnerSelection. Ineligible candidates never reach the scorer.
+    public static string? ChoosePartner(PetState root,string seekerId,PetState seeker,IEnumerable<SocialCandidateFacts> candidates,
+        SocialContextRules rules,string interaction,bool repeatable=true)
+    {
+        var facts=candidates.ToArray();
+        var eligibility=facts.Select(c=>Eligibility(root,seekerId,c,rules)).ToArray();
+        seeker.SocialSelection.Filtered(rules.Context,eligibility);
+        var eligible=facts.Where((c,i)=>eligibility[i].Eligible).Select(c=>new SocialPartnerCandidate(c.Id,c.Distance));
+        return seeker.SocialSelection.Select(root,seekerId,seeker,eligible,interaction,repeatable);
+    }
+
+    // ---- Semantic relationship and memory events. ----
+    // eventId identifies one legal event (a session, a completion). The same callback repeated with the
+    // same eventId is ignored; distinct events of one action carry distinct ids and all count.
+    private static bool Claim(PetState root,ChaoSocialActivity activity,string? eventId,IEnumerable<string> participants)
+    {
+        if(string.IsNullOrWhiteSpace(eventId))return true;
+        string key=activity+"|"+eventId+"|"+string.Join(",",participants.OrderBy(p=>p,StringComparer.Ordinal));
+        var ledger=root.SocialLedger;
+        if(ledger.Contains(key)){root.SocialDuplicates++;return false;}
+        ledger.Add(key);root.SocialLedgerOrder.Enqueue(key);
+        while(root.SocialLedgerOrder.Count>LedgerCapacity)ledger.Remove(root.SocialLedgerOrder.Dequeue());
+        return true;
+    }
+
+    private static void Journal(PetState state,ChaoSocialActivity activity,string kind,string partner,string source,string area,string detail,bool counted)
+        =>state.SocialSelection.Note(new(state.History.Seconds,kind,activity.ToString(),partner,source,area,detail,counted));
+
+    // Two strangers became acquainted (garden introduction). Values unchanged from U.2.
+    public static bool Introduce(PetState root,string a,PetState sa,string b,PetState sb,string? eventId,string area="garden")
+    {
+        var link=root.SocialLink(a,b,create:true)!;
+        if(link.Introduced || !Claim(root,ChaoSocialActivity.Introduction,eventId,new[]{a,b}))return false;
+        link.Met=link.Introduced=true;
+        link.Score=Math.Clamp(link.Score+4+(sa.Sociability+sb.Sociability)/38,-100,100);
+        ChaoExperience.Together(root,a,sa,b,sb,ChaoMemoryKind.Introduction,"introduction",area,false);
+        sa.SocialSelection.LastCompletedPartner=b;sb.SocialSelection.LastCompletedPartner=a;
+        Journal(sa,ChaoSocialActivity.Introduction,"Met",b,"introduction",area,"Introduced",true);
+        Journal(sb,ChaoSocialActivity.Introduction,"Met",a,"introduction",area,"Introduced",true);
+        return true;
+    }
+
+    // A shared action reached its natural end together. What it leaves behind depends only on the
+    // activity, never on the mode or the role of the participants.
+    public static bool SpentTimeTogether(PetState root,ChaoSocialActivity activity,IReadOnlyList<(string Id,PetState State)> participants,
+        string source,string area,string? eventId,string? completionId=null)
+    {
+        if(participants.Count<2 || participants.Select(p=>p.Id).Distinct().Count()!=participants.Count ||
+            participants.Any(p=>!DiscoveryMemory.ValidId(p.Id)))return false;
+        if(!Claim(root,activity,eventId,participants.Select(p=>p.Id)))return false;
+        switch(activity)
+        {
+            case ChaoSocialActivity.SharedRest:
+                ChaoExperience.Together(root,participants[0].Id,participants[0].State,participants[1].Id,participants[1].State,ChaoMemoryKind.SharedRest,source,area);
+                break;
+            case ChaoSocialActivity.Ball:
+            case ChaoSocialActivity.Music:
+                ChaoSocialPartnerScorer.CompleteShared(activity==ChaoSocialActivity.Ball ? "shared-ball" : "music-ensemble",participants,completionId ?? eventId ?? source);
+                break;
+        }
+        // Greeting and walk: the needs relief stays with the physiology of the executor; socially only the
+        // recency of the partner changes (no memory or relationship value, as before U.7).
+        foreach(var member in participants)
+        {
+            var peer=participants.First(p=>p.Id!=member.Id).Id;
+            if(activity is not (ChaoSocialActivity.Ball or ChaoSocialActivity.Music))member.State.SocialSelection.LastCompletedPartner=peer;
+            Journal(member.State,activity,"Together",peer,source,area,"Completed",true);
+        }
+        return true;
+    }
+
+    // One Chao guided another to a discovery: HelpReceived/HelpGiven (+ Kindness growth for the helper).
+    public static bool Helped(PetState root,string helper,PetState helperState,string helped,PetState helpedState,string source,string area,string? eventId)
+    {
+        if(!Claim(root,ChaoSocialActivity.Help,eventId,new[]{helper,helped}))return false;
+        helpedState.History.Record(ChaoMemoryKind.HelpReceived,source,area,$"{helperState.Name} showed the way to a discovery.",.7f,.65f,new[]{helper});
+        if(helperState.History.Record(ChaoMemoryKind.HelpGiven,source,area,$"Helped {helpedState.Name} explore a discovery.",.7f,.65f,new[]{helped}))
+            helperState.History.Grow(helperState,source,"Kindness",.18f);
+        Journal(helperState,ChaoSocialActivity.Help,"Helped",helped,source,area,"Guided",true);
+        Journal(helpedState,ChaoSocialActivity.Help,"Helped",helper,source,area,"Was guided",true);
+        return true;
+    }
+
+    // Two acquainted Chao studied the same discovery: shared memory and the study-specific relationship credit.
+    public static bool SharedStudy(PetState root,string a,PetState sa,int creditA,string b,PetState sb,int creditB,string source,string area,string? eventId)
+    {
+        var link=root.SocialLink(a,b,create:false);
+        if(link==null || !Claim(root,ChaoSocialActivity.SharedStudy,eventId,new[]{a,b}))return false;
+        ChaoExperience.Together(root,a,sa,b,sb,ChaoMemoryKind.SharedStudy,source,area,false);
+        link.SetScoreFrom(a,link.ScoreFrom(a)+creditA);
+        link.SetScoreFrom(b,link.ScoreFrom(b)+creditB);
+        Journal(sa,ChaoSocialActivity.SharedStudy,"Together",b,source,area,"Studied together",true);
+        Journal(sb,ChaoSocialActivity.SharedStudy,"Together",a,source,area,"Studied together",true);
+        return true;
+    }
+
+    // A friendly exchange softened a negative direction by one point (U.4 social reactions).
+    public static bool Reconciled(PetState root,string a,string b,string? eventId)
+    {
+        var link=root.SocialLink(a,b,create:false);
+        if(link==null || !Claim(root,ChaoSocialActivity.Reconciliation,eventId,new[]{a,b}))return false;
+        int x=link.ScoreFrom(a),y=link.ScoreFrom(b);
+        if(x<0)link.SetScoreFrom(a,x+1);
+        if(y<0)link.SetScoreFrom(b,y+1);
+        return true;
+    }
+
+    // Courtship: a player-arranged pairing. Same values as before (Partner, score at least 55).
+    public static bool BecamePartners(PetState root,string a,string b,string? eventId,PetState? sa=null,PetState? sb=null)
+    {
+        if(!Claim(root,ChaoSocialActivity.Courtship,eventId,new[]{a,b}))return false;
+        var link=root.SocialLink(a,b,create:true)!;
+        link.Partner=true;
+        link.Score=Math.Max(link.Score,55);
+        if(sa!=null)Journal(sa,ChaoSocialActivity.Courtship,"Partners",b,"courtship","garden","Paired",true);
+        if(sb!=null)Journal(sb,ChaoSocialActivity.Courtship,"Partners",a,"courtship","garden","Paired",true);
+        return true;
+    }
+
+    // A partner declined an invitation: diagnostics only, the values of the refusal stay with the
+    // existing social-reaction policy. Both sides see the same entry.
+    public static void Refused(PetState seeker,string seekerId,PetState? partner,string partnerId,ChaoSocialActivity activity,string reason)
+    {
+        seeker.SocialSelection.LastRefusal=$"{partnerId}: {reason}";
+        Journal(seeker,activity,"Refused",partnerId,"invitation","",reason,false);
+        if(partner!=null)Journal(partner,activity,"Refused",seekerId,"invitation","",reason,false);
+    }
+
+    // A shared action ended before its natural end (refusal mid-way, pickup, sleep, leaving the zone,
+    // end of the trip). No memory or relationship value for anyone; every participant sees the same reason.
+    public static void Interrupted(IReadOnlyList<(string Id,PetState State)> participants,ChaoSocialActivity activity,string outcome,string reason)
+    {
+        foreach(var member in participants)
+            Journal(member.State,activity,"Interrupted",string.Join(",",participants.Where(p=>p.Id!=member.Id).Select(p=>p.Id)),"","",outcome+": "+reason,false);
+    }
+
+    // Who ended a shared action early and why: the first participant that did not reach the natural end.
+    internal static (string Outcome,string Reason) EarlyEnd(ChaoSharedAction session)
+    {
+        var cut=session.Members.FirstOrDefault(m=>m.Outcome is not (ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed));
+        return ((cut?.Outcome ?? session.Outcome ?? ChaoActionOutcome.Cancelled).ToString(),cut?.Reason is {Length:>0} reason ? reason : session.EndReason);
+    }
+
+    // Maps a ChaoSharedAction type to the activity it represents.
+    public static ChaoSocialActivity? ActivityOf(string sessionType)=>sessionType switch
+    {
+        "Introduction"=>ChaoSocialActivity.Introduction,
+        "CasualGreeting"=>ChaoSocialActivity.Greeting,
+        "CompanionWalk" or "ExpeditionSocial"=>ChaoSocialActivity.CompanionWalk,
+        "SharedRest" or "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
+        "BallPlay"=>ChaoSocialActivity.Ball,
+        "MusicEnsemble"=>ChaoSocialActivity.Music,
+        "ExpeditionSharedStudy"=>ChaoSocialActivity.SharedStudy,
+        _=>null
+    };
+
+    public static string Clock(double seconds)=>seconds.ToString("0.0",CultureInfo.InvariantCulture);
+}
+
+public sealed partial class PetState
+{
+    // Anti-double-count ledger of social events (bounded, not saved: an event id never survives a session).
+    [JsonIgnore] internal HashSet<string> SocialLedger { get; }=new();
+    [JsonIgnore] internal Queue<string> SocialLedgerOrder { get; }=new();
+    [JsonIgnore] public int SocialDuplicates { get; internal set; }
+}

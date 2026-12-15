@@ -52,11 +52,14 @@ internal sealed class ChaoSharedSessions
     internal void CountCleanupFailure()=>CleanupFailures++;
     internal void CountConflict()=>OwnershipConflicts++;
     internal void Add(ChaoSharedAction session){active.Add(session);Started++;}
+    // U.7: the context's social contract is told once per session, after it left the index.
+    internal Action<ChaoSharedAction>? Concluded { get; set; }
     internal void Ended(ChaoSharedAction session)
     {
         if(!active.Remove(session))return;
         if(session.Outcome is {} outcome)Results[outcome]=Results.GetValueOrDefault(outcome)+1;
         recent.Enqueue(session.Snapshot());while(recent.Count>8)recent.Dequeue();
+        Concluded?.Invoke(session);
     }
     // Sessions whose participants still hold unconfirmed cleanup retry without forcing removal.
     internal void RetryCleanup(){foreach(var session in active.ToArray())session.RetryCleanup();}
@@ -110,6 +113,8 @@ internal sealed class ChaoSharedAction
     internal int RoleChanges { get; private set; }
     internal IReadOnlyList<Member> Members=>members;
     internal IEnumerable<Member> Present=>members.Where(m=>m.Present);
+    // Every participant reached the natural end of the shared action (no one was interrupted or cancelled).
+    internal bool CompletedTogether=>members.Count>=2 && members.All(m=>m.Outcome is ChaoActionOutcome.Success or ChaoActionOutcome.PeriodElapsed);
     internal Member? MemberFor(string chaoId)=>members.FirstOrDefault(m=>m.ChaoId==chaoId && m.Present);
     internal bool Includes(ChaoAction? action)=>action!=null && members.Any(m=>ReferenceEquals(m.Action,action) && m.Present);
 
