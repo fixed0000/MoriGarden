@@ -97,8 +97,8 @@ public partial class GardenEgg : CharacterBody3D
     // U.6: the resident's sleep is a view of the shared rest cycle (owner: its ChaoRest executor).
     public bool Asleep
     {
-        get=>Data.Chao?.RestCycle.IsSleeping(rest)==true;
-        private set{if(Data.Chao is not {} s)return;if(value)s.RestCycle.Enter(rest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,rest.GroundRest ? "ground" : "bed");else if(s.RestCycle.IsSleeping(rest))s.RestCycle.Release(rest);}
+        get=>autonomy.IsAsleep(Data.Chao);
+        private set=>autonomy.SetAsleep(Data.Chao,value);
     }
     internal bool SleepingView => Asleep || islandNap.IsNapping;
     // The garden loop sets its context for the duration of one garden step; a direct call outside
@@ -346,24 +346,7 @@ public partial class GardenEgg : CharacterBody3D
             fruitSlots ?? Enumerable.Empty<FruitTree>(),toys,fruitCarrier,wateringCan,Courtship,Data.Color,
             motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf);
         if (autonomy.StepFrame(frame,dt,out bool inWater)) return false;
-        if (Asleep)
-        {
-            if (!rest.KeepSupport(this, motion, state, visual, dt, sleeping:true))
-            {
-                leapAfterRising=false;
-                napRemaining=0;
-                sleepDelay=18;
-                return false;
-            }
-            using(var pose=ImportedChao.AuthorizeSleep(visual,rest,()=>Asleep))
-                if(pose.Granted)ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-napRemaining,state.Manners);
-            napRemaining-=dt;
-            if (ChaoRestPolicy.WakesNaturally(napRemaining,state.Energy))
-            {
-                bool ground=rest.GroundRest; rest.Wake(state); rising.Begin(visual); leapAfterRising=!ground; sleepDelay=18;
-            }
-            return false;
-        }
+        if (autonomy.StepSleep(frame,dt)) return false;
         if (ImportedChao.StepActionPause(visual,dt)) return false;
         if (!motion.Airborne && !islandNap.IsVisiting && !pillar.Active && Courtship?.Sit(this,visual,state,Data.Color,(Node3D)GetParent(),dt)==true)
         {
@@ -414,31 +397,14 @@ public partial class GardenEgg : CharacterBody3D
         if (cliff==null && !motion.LeavingPond && fruitReaction.Step(this,visual,state,motion,fruitCarrier,dt)) return false;
         callRemaining=Mathf.Max(0,callRemaining-dt);
         bool called=callRemaining>0 && Position.DistanceTo(callTarget)>1.2f;
-        if (cliff==null && (islandNap.IsVisiting || (coordinatedLeisure && !motion.LeavingPond && !called && !rest.Requested && !leisure.Active)) && islandNap.Step(this,visual,state,motion,dt)) return false;
+        if (autonomy.StepIslandNap(frame,dt,cliff==null,coordinatedLeisure,called)) return false;
         // A raised place to climb (and maybe fly from) competes with the other free-time choices:
         // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
         bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
             !rest.Requested && !islandNap.IsVisiting && !leisure.Active && !interests.Busy && !swimOuting.Active;
         // A chosen rock route starts next frame (startCliff); nothing else begins in between.
         if (cliff==null && !called && perchFree && pillar.TryChoose(this,state,motion,GD.Randf)!=null) return false;
-        Vector3 beforeRest=Position;
-        if (cliff==null && !motion.Airborne && !motion.LeavingPond && !inWater && !called && rest.Step(this,state,dt,out bool arrived,visual))
-        {
-            var travel=Position-beforeRest; travel.Y=0;
-            bool walking=!arrived && travel.Length()>dt*.075f;
-            if (walking) gait+=dt*12;
-            if (!rest.HandlesPose && !arrived)
-            {
-                ImportedChao.MovePose(visual,gait,walking,false,false,false,false,false);
-            }
-            if (arrived)
-            {
-                Asleep=true; napRemaining=ChaoRest.MinimumSleep;
-                using var pose=ImportedChao.AuthorizeSleep(visual,rest,()=>Asleep);
-                if(pose.Granted)ImportedChao.SleepPose(visual,manners:state.Manners);
-            }
-            return false;
-        }
+        if (autonomy.StepRest(frame,dt,cliff==null,inWater,called)) return false;
         sleepDelay-=dt;
         // Autonomous rest requests now come exclusively from the coordinator.
         if (cliff==null && !motion.Airborne && !motion.LeavingPond && !inWater &&

@@ -71,4 +71,63 @@ internal sealed class ChaoAutonomyExecutor
         return false;
     }
 
+    // The sleep of this Chao is a view of the shared rest cycle (owner: its ChaoRest executor, U.6).
+    internal bool IsAsleep(PetState? state)=>state?.RestCycle.IsSleeping(Rest)==true;
+    internal void SetAsleep(PetState? state,bool value)
+    {
+        if(state is not {} s)return;
+        if(value)s.RestCycle.Enter(Rest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,Rest.GroundRest ? "ground" : "bed");
+        else if(s.RestCycle.IsSleeping(Rest))s.RestCycle.Release(Rest);
+    }
+
+    // Sleep in place: keep the support, hold the pose, wake naturally. True: the frame ends here.
+    internal bool StepSleep(in ChaoAutonomyContext c,float dt)
+    {
+        var state=c.State;var visual=c.Visual;
+        if (!IsAsleep(state)) return false;
+        if (!Rest.KeepSupport(c.Owner, c.Motion, state, visual, dt, sleeping:true))
+        {
+            LeapAfterRising=false;
+            NapRemaining=0;
+            SleepDelay=18;
+            return true;
+        }
+        using(var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state)))
+            if(pose.Granted)ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-NapRemaining,state.Manners);
+        NapRemaining-=dt;
+        if (ChaoRestPolicy.WakesNaturally(NapRemaining,state.Energy))
+        {
+            bool ground=Rest.GroundRest; Rest.Wake(state); Rising.Begin(visual); LeapAfterRising=!ground; SleepDelay=18;
+        }
+        return true;
+    }
+
+    // Island nap (visit, nap, walk back). True: the frame ends here.
+    internal bool StepIslandNap(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,bool called)=>
+        noCliff && (IslandNap.IsVisiting || (coordinatedLeisure && !c.Motion.LeavingPond && !called && !Rest.Requested && !Leisure.Active)) &&
+        IslandNap.Step(c.Owner,c.Visual,c.State,c.Motion,dt);
+
+    // Walk to the bed or a ground spot and lie down (requests come from the coordinator).
+    // True: the frame ends here.
+    internal bool StepRest(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool called)
+    {
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        Vector3 beforeRest=body.Position;
+        if (!(noCliff && !motion.Airborne && !motion.LeavingPond && !inWater && !called && Rest.Step(body,state,dt,out bool arrived,visual)))
+            return false;
+        var travel=body.Position-beforeRest; travel.Y=0;
+        bool walking=!arrived && travel.Length()>dt*.075f;
+        if (walking) Gait+=dt*12; // U.8.3 (row 9): Mori's rest walk advances the gait by dt*6
+        if (!Rest.HandlesPose && !arrived)
+        {
+            ImportedChao.MovePose(visual,Gait,walking,false,false,false,false,false);
+        }
+        if (arrived)
+        {
+            SetAsleep(state,true); NapRemaining=ChaoRest.MinimumSleep;
+            using var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state));
+            if(pose.Granted)ImportedChao.SleepPose(visual,manners:state.Manners);
+        }
+        return true;
+    }
 }
