@@ -4,6 +4,9 @@ namespace Mori;
 
 public enum ChaoImpactSurface { Ground, Stone }
 public enum ChaoImpactOutcome { None, Hatch, Crack, Upset }
+// U.7: where a physical event happened, so it becomes experience bound to a place or an object.
+// Source names the object ("perch-pillar2" during a perch visit); null means the generic event name.
+public sealed record ChaoExperienceSite(string Area,WorldPoint? Place,string? Source=null);
 
 // U.6 FIX: the one rule set for a thrown Chao touching something, a hard landing and the throw itself.
 // Mori, garden residents and expedition companions only pass their physical events in (ThrowMotion
@@ -32,6 +35,8 @@ public sealed class ChaoImpact
         BeginFlight();
         if(!hatched || chao==null)return;
         chao.Upset(ChaoUpset.Thrown);Upsets++;LastOutcome=ChaoImpactOutcome.Upset;LastSource="thrown";
+        // The throw is already remembered once through PetState.Upset -> ChangeRelationship ("player-care",
+        // Unpleasant, the player as participant); U.7 adds no second record of the same event.
     }
     // Any other flight (a drop, the hatching impulse) is an episode of its own as well.
     public void BeginFlight(){Episodes++;flightUpset=false;}
@@ -40,7 +45,7 @@ public sealed class ChaoImpact
 
     // One contact of a flying (thrown or dropped) Chao. normalSpeed is the approach speed along the
     // contact normal, surface what was hit.
-    public ChaoImpactOutcome Contact(PetState? chao,bool hatched,bool tossed,float normalSpeed,ChaoImpactSurface surface)
+    public ChaoImpactOutcome Contact(PetState? chao,bool hatched,bool tossed,float normalSpeed,ChaoImpactSurface surface,ChaoExperienceSite? site=null)
     {
         if(!hatched && EggImpact.Breaks(tossed,normalSpeed))return Report(ChaoImpactOutcome.Hatch,"egg impact");
         if(surface!=ChaoImpactSurface.Stone)return ChaoImpactOutcome.None;
@@ -48,15 +53,17 @@ public sealed class ChaoImpact
         if(chao==null || flightUpset || ShowSeconds>=RepeatBelowSeconds)return ChaoImpactOutcome.None;
         flightUpset=true;ShowSeconds=RockBumpSeconds;
         chao.Upset(ChaoUpset.RockBump);Upsets++;
+        if(site!=null)ChaoExperience.Bumped(chao,site);
         return Report(ChaoImpactOutcome.Upset,"rock bump");
     }
 
     // ChaoMotion reports a hard landing once per landing; that landing is its own episode.
-    public bool Landing(PetState chao,bool hard)
+    public bool Landing(PetState chao,bool hard,ChaoExperienceSite? site=null)
     {
         if(!hard)return false;
         Episodes++;ShowSeconds=HardLandingSeconds;
         chao.Upset(ChaoUpset.HardLanding);Upsets++;
+        if(site!=null)ChaoExperience.HardLanding(chao,site);
         Report(ChaoImpactOutcome.Upset,"hard landing");
         return true;
     }

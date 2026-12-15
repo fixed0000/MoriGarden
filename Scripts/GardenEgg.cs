@@ -279,7 +279,7 @@ public partial class GardenEgg : CharacterBody3D
         bool settled=ThrowMotion.Step(this,ref velocity,dt,hit=>
         {
             var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
-            switch(impact.Contact(Data.Chao,Data.Hatched,tossed,-velocity.Dot(hit.GetNormal()),surface))
+            switch(impact.Contact(Data.Chao,Data.Hatched,tossed,-velocity.Dot(hit.GetNormal()),surface,ExperienceSite()))
             {
                 case ChaoImpactOutcome.Hatch:Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
                 case ChaoImpactOutcome.Crack:Cracked=true;break;
@@ -508,8 +508,10 @@ public partial class GardenEgg : CharacterBody3D
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
         SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
-        return impact.Landing(state,hardLanding);
+        return impact.Landing(state,hardLanding,hardLanding ? ExperienceSite() : null);
     }
+    // U.7: where a physical event of this resident happened (a perch visit names its perch).
+    private ChaoExperienceSite? ExperienceSite()=>Data.Chao is {} chao ? ChaoExperience.SiteAt(chao,Position.X,Position.Y,Position.Z,pillar.ExperienceSource) : null;
 
     private void Hatch()
     {

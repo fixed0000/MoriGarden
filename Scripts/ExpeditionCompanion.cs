@@ -48,7 +48,7 @@ internal sealed partial class ExpeditionCompanion
     private bool Move(Vector3 direction,PetState state,bool running,bool water,float dt,float? surface=null)
     {
         bool moving=motion.Step(Body,direction,state,running,water,dt,false,out bool hardLanding,expeditionSurface:surface);
-        if(Impact.Landing(state,hardLanding)){upsetShown=true;Orb?.SetUpset(true);}
+        if(Impact.Landing(state,hardLanding,hardLanding ? ChaoExperience.SiteAt(state,Body.Position.X,Body.Position.Y,Body.Position.Z,null,ActionArea.Replace("expedition/","")) : null)){upsetShown=true;Orb?.SetUpset(true);}
         return moving;
     }
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;

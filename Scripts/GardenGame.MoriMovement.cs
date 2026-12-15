@@ -37,6 +37,8 @@ public partial class GardenGame
         return offset.Length() >= radius ? point : center + (offset.LengthSquared() < .001f ? Vector3.Right : offset.Normalized()) * radius;
     }
 
+    // U.7: where one of Mori's physical events happened (a perch visit names its perch).
+    private ChaoExperienceSite? MoriSite()=>pet.IsEgg ? null : ChaoExperience.SiteAt(pet,friend.Position.X,friend.Position.Y,friend.Position.Z,moriPillar.ExperienceSource);
     private void MoveFriend(float dt)
     {
         bool usingGroundRoute=false;
@@ -84,7 +86,7 @@ public partial class GardenGame
             moriInFlight = !ThrowMotion.Step(friend,ref throwVelocity,dt,hit=>
             {
                 var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
-                switch(moriImpact.Contact(pet,!pet.IsEgg,tossedMori,-throwVelocity.Dot(hit.GetNormal()),surface))
+                switch(moriImpact.Contact(pet,!pet.IsEgg,tossedMori,-throwVelocity.Dot(hit.GetNormal()),surface,MoriSite()))
                 {
                     case ChaoImpactOutcome.Hatch:mainEggCracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
                     case ChaoImpactOutcome.Crack:mainEggCracked=true;break;
@@ -314,7 +316,7 @@ public partial class GardenGame
         if (!inWater && chaoMotion.BlockedTime>.7f && swimmingTrip && !leavingWater) leavingWater=true;
         inWater=zone==GardenZone.Garden && chaoMotion.IsSwimmingAt(friend.Position);
         wake.Visible=inWater;
-        moriImpact.Landing(pet,hardLanding);
+        moriImpact.Landing(pet,hardLanding,hardLanding ? MoriSite() : null);
         bool canSwim=ChaoTraversalProfile.CanSwim(pet);
         if (moving || inWater) chaoGait+=dt*(inWater && !canSwim ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,canSwim,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.GuidedFlight);

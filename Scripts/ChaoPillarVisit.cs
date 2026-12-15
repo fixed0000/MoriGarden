@@ -94,7 +94,10 @@ internal static class ChaoPerchChoice
                 available ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,
                 available ? "Free reachable perch" : blocked,effort,Effort:effort);
             float weight=appeal/(1+distance/9)*route/(1+effort*.08f);
-            options.Add(ChaoDecisionEngine.Evaluate(option,new(weight*.5f,0,0)));
+            // U.7: remembered excursions and falls at this perch (ObjectBias, U.3 Experience factor).
+            // With no memory of the perch the bias is 0 and the weight is unchanged.
+            float experience=weight*.5f*s.History.ObjectBias("perch-"+Key(plan.Kind,plan.Pillar),ExperienceArea(s));
+            options.Add(ChaoDecisionEngine.Evaluate(option,new(weight*.5f,0,0,Experience:experience)));
             plans.Add(plan);
         }
         bool Free(string key) => !Claimed(key,actor) && avoid?.Invoke(key)!=true;
@@ -118,6 +121,7 @@ internal static class ChaoPerchChoice
 
     // At the top: most Chao try to fly, more often the better they fly and the bolder they are;
     // the others stay a while and climb back down.
+    internal static string ExperienceArea(PetState s)=>DiscoveryMemory.ValidId(s.History.LastArea) ? s.History.LastArea : "garden";
     internal static bool WantsToFly(PetState s,Func<float> random)
     {
         var traits=ChaoPersonalityActivityWeights.Normalize(s.Personality);
@@ -156,7 +160,18 @@ internal sealed class ChaoPillarVisit
     private ChaoIndividualAction? individual;
     private ChaoAction? action;
     private void FinishAction(ChaoActionOutcome outcome,string reason)
-    {individual?.End(action,outcome,reason);action=null;}
+    {
+        // U.7: a completed excursion (pillar top or rock route, with or without the flight down) is
+        // experience bound to that perch; the next choice of perches reads it back through ObjectBias.
+        if(outcome==ChaoActionOutcome.Success && visitor!=null && visitKey!=null && visitor.CanAct)
+            ChaoExperience.Excursion(visitor,visitKey,Flew || visitFly,ChaoExperience.SiteAt(visitor,visitAt.X,visitAt.Y,visitAt.Z));
+        if(visitKey!=null)lastVisitKey=visitKey;
+        lastVisitEnd=clock;visitor=null;visitKey=null;
+        individual?.End(action,outcome,reason);action=null;
+    }
+    // The perch an ongoing (or just ended) visit is about: a hard landing or a bump there is bound to it.
+    private PetState? visitor;private string? visitKey,lastVisitKey;private bool visitFly;private Vector3 visitAt;private float lastVisitEnd=-100;
+    internal string? ExperienceSource=>visitKey!=null ? "perch-"+visitKey : lastVisitKey!=null && clock-lastVisitEnd<3 ? "perch-"+lastVisitKey : null;
     private void Release(){if(reservation!=null)registry?.Release(reservation);reservation=null;}
     private int pillar=-1;
     private Vector3 top, face, heading, stepFrom;
@@ -269,6 +284,8 @@ internal sealed class ChaoPillarVisit
         if(reservation==null){FinishAction(ChaoActionOutcome.StartFailed,"Perch reservation rejected");return false;}
         this.random=random;
         fly=ChaoPerchChoice.WantsToFly(pet,random); Flew=ClimbedDown=false; LastEnd="";
+        visitor=pet;visitKey=ChaoPerchChoice.Key(plan.Kind,plan.Pillar);visitFly=plan.Kind!=PerchKind.Pillar && fly;
+        visitAt=plan.Kind==PerchKind.Pillar ? GardenLandscape.SouthPillars[plan.Pillar] : ChaoPerchChoice.RockStart;
         if (plan.Kind!=PerchKind.Pillar)
         {
             motion.ChooseNextTrip(plan.Kind==PerchKind.Balcony); motion.PlanSummitFlight(fly);

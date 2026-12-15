@@ -16,6 +16,19 @@ internal static class ChaoExperience
         if(pet.History.Record(kind,item.Id,item.AreaId,description,.65f,.55f,place:item.Position))
             pet.History.Grow(pet,item.Id,"Curiosity",.18f);
     }
+    // ---- U.7 physical experience: one record per event, bound to its place and object. ----
+    // Unpleasant records with a place or object feed PlaceBias/ObjectBias (fear as memory data) and
+    // decay by the common Influence rule; there is no separate fear mechanism.
+    internal static ChaoExperienceSite SiteAt(PetState state,float x,float y,float z,string? source=null,string fallbackArea="garden")=>
+        new(DiscoveryMemory.ValidId(state.History.LastArea) ? state.History.LastArea : fallbackArea,new WorldPoint(x,y,z),source);
+    internal static bool Excursion(PetState pet,string perch,bool flew,ChaoExperienceSite site)=>
+        pet.History.Record(ChaoMemoryKind.Pleasant,"perch-"+perch,site.Area,
+            flew ? "Climbed up high and flew back down." : "Climbed up high and looked around.",.4f,.45f,place:site.Place);
+    internal static bool HardLanding(PetState pet,ChaoExperienceSite site)=>
+        pet.History.Record(ChaoMemoryKind.Unpleasant,site.Source ?? "hard-landing",site.Area,"Landed hard after a fall.",-.45f,.5f,place:site.Place);
+    internal static bool Bumped(PetState pet,ChaoExperienceSite site)=>
+        pet.History.Record(ChaoMemoryKind.Unpleasant,site.Source ?? "rock-bump",site.Area,"Bumped into a rock while flying.",-.35f,.45f,place:site.Place);
+
     internal static void Together(PetState owner,string first,PetState a,string second,PetState b,ChaoMemoryKind kind,string source,string area,bool relationship=true)
     {
         string verb=kind==ChaoMemoryKind.SharedRest ? "Rested" : kind==ChaoMemoryKind.Introduction ? "Became acquainted" : "Explored";
