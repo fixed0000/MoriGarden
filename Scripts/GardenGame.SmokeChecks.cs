@@ -1884,6 +1884,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--carry-check")){RunCarryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--physiology-check")){RunPhysiologyChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--social-memory-check")){RunSocialMemoryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-jump-check")){RunWaterJumpChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-stars-check")){RunPlayerStarsChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-check")){RunWaterChecks();return true;}
