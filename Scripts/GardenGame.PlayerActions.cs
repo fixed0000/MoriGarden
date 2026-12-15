@@ -312,7 +312,7 @@ public partial class GardenGame
         {
             throwVelocity = ThrowImpulse();
             if (pet.CanAct) moriDistress.BeginThrow();
-            pet.Upset(ChaoUpset.Thrown);
+            moriImpact.Thrown(pet,!pet.IsEgg);
             if (pet.CanAct) Save();
         }
         Notify(toss ? "Mori was thrown." : "You set Mori down.");

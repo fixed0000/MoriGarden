@@ -57,7 +57,7 @@ public partial class GardenGame
         if (testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289)) return;
         if (!friend.Visible || racing || courtship.IsPaired(friend) || (GardenSocialUses(friend))) return;
         moriPillar.Tick(friend,chaoMotion,dt);
-        upsetTime=Math.Max(0,upsetTime-dt);
+        moriImpact.Advance(dt);
         moriDistress.Tick(dt);
         if (friendArt.FindChild("MoodOrb",true,false) is EmotionOrb moodOrb)
         {
@@ -83,26 +83,22 @@ public partial class GardenGame
             bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
             moriInFlight = !ThrowMotion.Step(friend,ref throwVelocity,dt,hit=>
             {
-                if(pet.IsEgg && EggImpact.Breaks(tossedMori,-throwVelocity.Dot(hit.GetNormal())))
-                {mainEggCracked=hatchImpact=true;hatchNormal=hit.GetNormal();return;}
-                if (hit.GetCollider() is not GodotObject body || !body.HasMeta("stone")) return;
-                if (pet.IsEgg) mainEggCracked=true;
-                else if (upsetTime<10)
+                var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
+                switch(moriImpact.Contact(pet,!pet.IsEgg,tossedMori,-throwVelocity.Dot(hit.GetNormal()),surface))
                 {
-                    upsetTime=12;
-                    pet.Upset(ChaoUpset.RockBump);
-                    Notify("Mori bumped into a rock and is upset.");
-                    Save();
+                    case ChaoImpactOutcome.Hatch:mainEggCracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
+                    case ChaoImpactOutcome.Crack:mainEggCracked=true;break;
+                    case ChaoImpactOutcome.Upset:Notify("Mori bumped into a rock and is upset.");Save();break;
                 }
             });
             if(hatchImpact && HatchMori())
             {
-                tossedMori=false;moriInFlight=true;throwVelocity=ThrowMotion.HatchImpulse(hatchNormal);Save();return;
+                tossedMori=false;moriInFlight=true;moriImpact.BeginFlight();throwVelocity=ThrowMotion.HatchImpulse(hatchNormal);Save();return;
             }
             friendArt.Rotation = moriInFlight ? new(.22f,0,Mathf.Sin(time*13)*.30f) : Vector3.Zero;
             if (!moriInFlight)
             {
-                tossedMori=false;
+                tossedMori=false;moriImpact.FlightEnded();
                 wanderTarget=friend.Position; wanderTime=3;
                 if (mainEggCracked) HatchMori();
             }
@@ -318,11 +314,7 @@ public partial class GardenGame
         if (!inWater && chaoMotion.BlockedTime>.7f && swimmingTrip && !leavingWater) leavingWater=true;
         inWater=zone==GardenZone.Garden && chaoMotion.IsSwimmingAt(friend.Position);
         wake.Visible=inWater;
-        if (hardLanding)
-        {
-            upsetTime=9;
-            pet.Upset(ChaoUpset.HardLanding);
-        }
+        moriImpact.Landing(pet,hardLanding);
         bool canSwim=ChaoTraversalProfile.CanSwim(pet);
         if (moving || inWater) chaoGait+=dt*(inWater && !canSwim ? 5.2f : Mathf.Clamp(chaoMotion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(friendArt,chaoGait,moving,inWater,canSwim,chaoMotion.Sprinting,chaoMotion.Airborne,chaoMotion.GuidedFlight);

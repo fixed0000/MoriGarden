@@ -12,12 +12,16 @@ public partial class GardenEgg : CharacterBody3D
     public bool Cracked { get; private set; }
     public PetState? Chao => Data.Chao;
     public Node3D Art => visual;
-    public void ShowUpset(float duration=5) => upset=Mathf.Max(upset,duration);
+    // U.6 FIX: the shared impact contract decides rock bumps, hard landings and throws; upset is its display timer only.
+    private readonly ChaoImpact impact=new();
+    internal ChaoImpact Impact=>impact;
+    private float upset { get=>impact.ShowSeconds; set=>impact.SetShown(value); }
+    public void ShowUpset(float duration=5) => impact.Show(duration);
     public float ShakeTime { get; private set; }
     private Vector3 velocity;
     private Node3D visual = null!;
     private Label3D? nameLabel;
-    private float roam, gait, upset, sleepDelay=14, callRemaining, petAnimation, petCooldown;
+    private float roam, gait, sleepDelay=14, callRemaining, petAnimation, petCooldown;
     private Vector3 callTarget;
     private readonly ChaoInterests interests=new();
     private readonly ChaoPillarVisit pillar=new();
@@ -45,7 +49,7 @@ public partial class GardenEgg : CharacterBody3D
     internal void ConfuseOverOffer() => fruitReaction.Confuse();
     internal bool CanAcceptFruit => Chao!=null && fruitReaction.CanAcceptFruit(Chao);
     internal bool AnticipatesFruit => fruitReaction.AnticipatesFruit;
-    internal void ClearUpset() => upset=0;
+    internal void ClearUpset() => impact.SetShown(0);
     private readonly ChaoMotion motion=new();
     private readonly ChaoDistress distress=new();
     private GardenActivityAdapter? activityAdapter;
@@ -177,11 +181,12 @@ public partial class GardenEgg : CharacterBody3D
         InFlight=true;
         motion.Reset();
         tossed=thrown;
-        if (thrown && Data.Hatched && Data.Chao!=null)
+        if (thrown)
         {
-            distress.BeginThrow();
-            Data.Chao.Upset(ChaoUpset.Thrown);
+            if (Data.Hatched && Data.Chao!=null) distress.BeginThrow();
+            impact.Thrown(Data.Chao,Data.Hatched);
         }
+        else impact.BeginFlight();
         Cracked=!Data.Hatched && !thrown && ShakeTime>5;
         visual.Rotation=Vector3.Zero;
         ShakeTime=0;
@@ -239,7 +244,7 @@ public partial class GardenEgg : CharacterBody3D
         ToyCar? rattle=null,ToyCar? flute=null,WateringCan? wateringCan=null,IEnumerable<ToyCar>? extraToys=null)
     {
         if(Data.Hatched)PrepareActivityFrame(dt);
-        upset=Mathf.Max(0,upset-dt);
+        impact.Advance(dt);
         petCooldown=Mathf.Max(0,petCooldown-dt);
         distress.Tick(dt);
         if (visual.FindChild("MoodOrb",true,false) is EmotionOrb orb)
@@ -269,16 +274,17 @@ public partial class GardenEgg : CharacterBody3D
         bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
         bool settled=ThrowMotion.Step(this,ref velocity,dt,hit=>
         {
-            if(!Data.Hatched && EggImpact.Breaks(tossed,-velocity.Dot(hit.GetNormal())))
-            {Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();return;}
-            if (hit.GetCollider() is not GodotObject body || !body.HasMeta("stone")) return;
-            if (!Data.Hatched) Cracked=true;
-            else if (Data.Chao!=null && upset<10)
-            { upset=12; Data.Chao.Upset(ChaoUpset.RockBump); changed=true; }
+            var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
+            switch(impact.Contact(Data.Chao,Data.Hatched,tossed,-velocity.Dot(hit.GetNormal()),surface))
+            {
+                case ChaoImpactOutcome.Hatch:Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
+                case ChaoImpactOutcome.Crack:Cracked=true;break;
+                case ChaoImpactOutcome.Upset:changed=true;break;
+            }
         });
         if(hatchImpact)
         {
-            Hatch();tossed=false;velocity=ThrowMotion.HatchImpulse(hatchNormal);InFlight=true;
+            Hatch();tossed=false;impact.BeginFlight();velocity=ThrowMotion.HatchImpulse(hatchNormal);InFlight=true;
             Data.X=Position.X;Data.Y=Position.Y;Data.Z=Position.Z;return true;
         }
         if (!settled)
@@ -287,7 +293,7 @@ public partial class GardenEgg : CharacterBody3D
             roam+=dt;
             return changed;
         }
-        InFlight=false;
+        InFlight=false;impact.FlightEnded();
         if (!tossed && Data.Hatched)
         {
             distress.PutDown();
@@ -498,10 +504,7 @@ public partial class GardenEgg : CharacterBody3D
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
         SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
-        if (!hardLanding) return false;
-        upset=9;
-        state.Upset(ChaoUpset.HardLanding);
-        return true;
+        return impact.Landing(state,hardLanding);
     }
 
     private void Hatch()

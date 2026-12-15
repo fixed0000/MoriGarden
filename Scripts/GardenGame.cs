@@ -97,7 +97,11 @@ public partial class GardenGame : Node3D
     private Label machineTitle = null!;
     private LineEdit renameInput = null!;
     private Button renameApply = null!;
-    private float mainEggShake, upsetTime;
+    private float mainEggShake;
+    // U.6 FIX: throw contacts, rock bumps and hard landings go through the shared impact contract;
+    // upsetTime is only its display timer (other reactions may still show or clear it).
+    private readonly ChaoImpact moriImpact=new();
+    private float upsetTime { get=>moriImpact.ShowSeconds; set=>moriImpact.SetShown(value); }
     private bool mainEggCracked;
     private bool shopOpen, pausedByFocus;
     private const int SaveSlotCount=20;

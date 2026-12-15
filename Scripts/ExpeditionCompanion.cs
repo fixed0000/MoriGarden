@@ -37,6 +37,18 @@ internal sealed partial class ExpeditionCompanion
         var context=PhysiologyContext;
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         Pet.State.Physiology.Step(context,dt);
+        // The impact contract's display timer (a companion is never thrown; hard landings still count).
+        if(Impact.Showing || upsetShown){Impact.Advance(dt);upsetShown=Impact.Showing;Orb?.SetUpset(upsetShown);}
+    }
+    // U.6 FIX: a fall from a ledge or a failed flight lands through the same contract as Mori and
+    // the residents: one HardLanding upset per landing, 9 s of display.
+    internal readonly ChaoImpact Impact=new();
+    private bool upsetShown;
+    private bool Move(Vector3 direction,PetState state,bool running,bool water,float dt,float? surface=null)
+    {
+        bool moving=motion.Step(Body,direction,state,running,water,dt,false,out bool hardLanding,expeditionSurface:surface);
+        if(Impact.Landing(state,hardLanding)){upsetShown=true;Orb?.SetUpset(true);}
+        return moving;
     }
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
     internal int Recoveries { get; private set; }
@@ -190,7 +202,7 @@ internal sealed partial class ExpeditionCompanion
         if(motion.Airborne || motion.WallClimbing)
         {
             ResetGroundRoute("special traversal");
-            motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);
+            Move(Vector3.Zero,state,false,false,dt);
             ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,motion.GuidedFlight);
             return;
         }
@@ -207,7 +219,7 @@ internal sealed partial class ExpeditionCompanion
             ArrivedAtGoal();
         }
         else ResetGroundRoute("observing");
-        motion.Step(Body,Vector3.Zero,state,false,false,dt,false,out _);
+        Move(Vector3.Zero,state,false,false,dt);
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
             lying=true; resting+=dt;
@@ -278,7 +290,7 @@ internal sealed partial class ExpeditionCompanion
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
         bool running=Intent==ExpeditionIntent.Follow && delta.Length()>7;
-        bool moving=motion.Step(Body,toward,state,running,false,dt,false,out _);
+        bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         bool intent=route.Status==ChaoRouteStatus.Moving;

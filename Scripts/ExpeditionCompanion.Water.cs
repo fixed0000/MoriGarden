@@ -310,7 +310,7 @@ internal sealed partial class ExpeditionCompanion
         {
             if(blockedWaterPosition is {} blocked && Flat(Body.Position,blocked)<.35f)
             {
-                motion.Step(Body,Vector3.Zero,Pet.State,false,true,dt,false,out _,expeditionSurface:surface);
+                Move(Vector3.Zero,Pet.State,false,true,dt,surface);
                 phase+=dt*4;
                 ImportedChao.MovePose(Art,phase,false,true,ChaoTraversalProfile.CanSwim(Pet.State),false,false,false);
                 return true;
@@ -434,7 +434,7 @@ internal sealed partial class ExpeditionCompanion
         trip.LastPlayer=player;
         bool afloat=(returning || trip.Choice!=WaterChoice.Wade) && ChaoTraversalProfile.InWater(depth,Body.Position.Y,surface);
         bool flying=motion.Flying;
-        bool moving=motion.Step(Body,delta,p,false,afloat,dt,false,out _,expeditionSurface:surface);
+        bool moving=Move(delta,p,false,afloat,dt,surface);
         if(!returning && trip.Choice==WaterChoice.Fly && flying && !motion.Flying)
         {
             var at=Body.Position;
