@@ -62,9 +62,11 @@ public partial class GardenGame
     {
         object? Field(object owner,string name)=>owner.GetType().GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)?.GetValue(owner);
         object? Prop(object? owner,string name)=>owner?.GetType().GetProperty(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)?.GetValue(owner);
-        var distress=Field(node,"distress");var rest=Field(node,"rest");var rising=Field(node,"rising");
+        // U.8.1: the loop's executors and timers live in the resident's ChaoAutonomyExecutor ("autonomy").
+        var autonomy=Field(node,"autonomy");
+        var distress=Field(node,"distress");var rest=Field(autonomy!,"Rest");var rising=Field(autonomy!,"Rising");
         return new{machine=node==machineResident,intro=introductions.Uses(node),ball=ballGame.Uses(node),music=musicGroup.Uses(node),casual=casualSocial.Uses(node),walk=companionWalk.Uses(node),sharedRest=sharedRest.Uses(node),held=node==heldEgg,reserved=Field(node,"reserved"),paired=courtship.IsPaired(node),distressBusy=Prop(distress,"Busy"),distressUpset=Prop(distress,"Upset"),
-            rising=Prop(rising,"Active"),petAnimation=Field(node,"petAnimation"),callRemaining=Field(node,"callRemaining"),
+            rising=Prop(rising,"Active"),petAnimation=Field(autonomy!,"PetAnimation"),callRemaining=Field(autonomy!,"CallRemaining"),
             restRequested=Prop(rest,"Requested"),restDisplaced=Prop(rest,"Displaced"),swimming=node.Motion.IsSwimmingAt(node.Position),
             airborne=node.Motion.Airborne,leavingPond=node.Motion.LeavingPond,groundSpeed=node.Motion.GroundSpeed,blocked=node.Motion.BlockedTime,
             steps=node.Motion.StepCount,lastRequest=node.Motion.LastRequest.ToString(),
