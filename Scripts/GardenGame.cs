@@ -236,6 +236,14 @@ public partial class GardenGame : Node3D
         "--greenhouse-check",
     };
 
+    // Without MORI_TEST_DIRECTORY every generic test scene still gets its own folder (mode + process id), so
+    // scenes started in parallel never share pet.json or chao-editor-state.json in one user://smoke folder.
+    private static string SmokeProfilePath()
+    {
+        string mode=OS.GetCmdlineUserArgs().FirstOrDefault(SmokeProfileArgs.Contains)?.TrimStart('-') ?? "review";
+        return $"user://smoke/{mode}-{OS.GetProcessId()}/pet.json";
+    }
+
     public override void _Ready()
     {
         GetWindow().Title = "Mori: Garden Adventure";
@@ -246,7 +254,7 @@ public partial class GardenGame : Node3D
         string? personalityMode=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a is "--personality-check" or "--personality-review" or "--personality-inspect");
         string? stadiumMode=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a is "--stadium-check" or "--stadium-review" or "--stadium-inspect");
         testMode = OS.GetCmdlineUserArgs().Any(SmokeProfileArgs.Contains) || stadiumMode!=null || personalityMode!=null || wildlifeMode!=null || meadowReview;
-        savePath = ProjectSettings.GlobalizePath(personalityMode!=null ? $"user://{personalityMode[2..]}/pet.json" : wildlifeMode!=null ? $"user://{wildlifeMode[2..]}/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-check") ? "user://greenhouse-check/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-inspect") ? "user://greenhouse-inspect/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-review") ? "user://greenhouse-review/pet.json" : OS.GetCmdlineUserArgs().Contains("--discovery-review") ? "user://discovery-review/pet.json" : testMode ? "user://smoke/pet.json" : "user://pet.json");
+        savePath = ProjectSettings.GlobalizePath(personalityMode!=null ? $"user://{personalityMode[2..]}/pet.json" : wildlifeMode!=null ? $"user://{wildlifeMode[2..]}/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-check") ? "user://greenhouse-check/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-inspect") ? "user://greenhouse-inspect/pet.json" : OS.GetCmdlineUserArgs().Contains("--greenhouse-review") ? "user://greenhouse-review/pet.json" : OS.GetCmdlineUserArgs().Contains("--discovery-review") ? "user://discovery-review/pet.json" : testMode ? SmokeProfilePath() : "user://pet.json");
         string loadWarning = "";
         if(OS.GetCmdlineUserArgs().Contains("--stats-inspect"))savePath=ProjectSettings.GlobalizePath("user://stats-preview/pet.json");
         if(stadiumMode!=null)savePath=ProjectSettings.GlobalizePath(OS.GetCmdlineUserArgs().Contains("--outcomes-only") ? "user://stadium-outcomes/pet.json" : $"user://{stadiumMode[2..]}/pet.json");
