@@ -19,7 +19,7 @@ internal sealed class ChaoSocialReactions
 {
     internal const int ReconciliationFloor=-35;
     private readonly Dictionary<string,double> pairs=new(StringComparer.Ordinal),recipients=new(StringComparer.Ordinal);
-    private int generation;
+    private int generation, reconciliations;
     internal double Now {get;private set;}
     internal bool RecipientResponded {get;private set;}
     internal bool CanReceive(string id)=>!recipients.ContainsKey(id);
@@ -76,9 +76,10 @@ internal sealed class ChaoSocialReactions
         recipients[receiver]=Now+12;Trim();RecipientResponded=true;
         var answer=Evaluate(root,sender,receiver,to,freeReceiver,playInvitation);
         answer=answer with{Probability=answer.Probability*Math.Clamp(acceptanceMultiplier,.5f,1)};
-        if(answer.Response==SocialResponse.Refusal){LastReception=answer;return null;}
+        // U.7: a refusal by the invited Chao is the same journal entry for both sides (values unchanged).
+        if(answer.Response==SocialResponse.Refusal){LastReception=answer;ChaoSocial.Refused(from,sender,to,receiver,ChaoSocialActivity.Invitation,answer.Reason);return null;}
         if(receiverRandom.NextDouble()>=answer.Probability)
-        {LastReception=answer with{Response=SocialResponse.Refusal,Reason="Recipient declined this invitation"};return null;}
+        {LastReception=answer with{Response=SocialResponse.Refusal,Reason="Recipient declined this invitation"};ChaoSocial.Refused(from,sender,to,receiver,ChaoSocialActivity.Invitation,LastReception.Reason);return null;}
         LastReception=answer;return new(reconcile,generation,sender,receiver);
     }
     internal bool Complete(SocialContactPermission permission,PetState root,string a,string b)
@@ -86,12 +87,9 @@ internal sealed class ChaoSocialReactions
         if(permission.Consumed || permission.Generation!=generation || !(permission.Sender==a && permission.Receiver==b || permission.Sender==b && permission.Receiver==a))return false;
         permission.Consumed=true;
         if(!permission.Reconciliation || !ReconciliationPair(root,a,b))return false;
-        var link=root.SocialLink(a,b,false)!;
         // Read each direction before writing either. A positive direction is not rewarded twice.
-        int x=link.ScoreFrom(a),y=link.ScoreFrom(b);
-        if(x<0)link.SetScoreFrom(a,x+1);
-        if(y<0)link.SetScoreFrom(b,y+1);
-        return true;
+        // The permission object is the event: one consumed permission, one reconciliation.
+        return ChaoSocial.Reconciled(root,a,b,"reconcile-"+permission.Generation+"-"+(++reconciliations));
     }
     internal static float AvoidanceProbability(PetState root,string id,PetState state,string peer)
     {

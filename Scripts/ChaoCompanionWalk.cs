@@ -16,6 +16,7 @@ internal sealed class ChaoCompanionWalk
     }
     private Walker? leader,companion;
     private ChaoSharedAction? session;
+    private PetState? socialRoot;
     private Action<ChaoIntroductions.Candidate,ChaoIntroductions.Candidate>? completed;
     private readonly ChaoCompanionWalkPolicy policy=new();
     private Vector3 goal,followGoal,heading;
@@ -86,7 +87,7 @@ internal sealed class ChaoCompanionWalk
     }
     internal void Advance(float dt,PetState root,Func<ChaoIntroductions.Candidate,bool> ready)
     {
-        policy.Clock(root.GardenSeconds);if(!Active || dt<=0)return;
+        policy.Clock(root.GardenSeconds);socialRoot=root;if(!Active || dt<=0)return;
         var a=leader!;var b=companion!;elapsed+=dt;goalClock-=dt;
         if(!Valid(a.Chao) || !Valid(b.Chao)){Cancel(reason:"Participant disappeared");return;}
         if(!ready(a.Chao) || !ready(b.Chao) || ChaoCompanionWalkPolicy.Critical(a.Chao.Pet) || ChaoCompanionWalkPolicy.Critical(b.Chao.Pet) ||
@@ -139,7 +140,7 @@ internal sealed class ChaoCompanionWalk
     {w.Motion.Step(w.Chao.Actor,Vector3.Zero,w.Chao.Pet,false,false,dt,false,out _);ImportedChao.MovePose(w.Chao.Art,w.Gait,false,false,false,false,false,false);}
     private void Finish()
     {
-        policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet);
+        policy.End(leader!.Chao.Id,companion!.Chao.Id,true,leader.Chao.Pet,companion.Chao.Pet,socialRoot,ChaoSocialActivity.CompanionWalk,"walk-"+session?.Id);
         Completed++;completed?.Invoke(leader.Chao,companion.Chao);Phase="Finished";
         Cleanup();EndSession(ChaoActionOutcome.Success,"Walk completed");
     }

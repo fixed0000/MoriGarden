@@ -186,16 +186,9 @@ internal sealed class ChaoIntroductions
                 Handshake(pair,false,grip,1);
                 if (pair.Time>=2.6f)
                 {
-                    var link=owner.SocialLink(pair.A.Id,pair.B.Id,create:true)!;
-                    if (!link.Introduced)
-                    {
-                        link.Met=link.Introduced=true;
-                        link.Score=Math.Clamp(link.Score+4+(pair.A.Pet.Sociability+pair.B.Pet.Sociability)/38,-100,100);
-                        ChaoExperience.Together(owner,pair.A.Id,pair.A.Pet,pair.B.Id,pair.B.Pet,ChaoMemoryKind.Introduction,"introduction","garden",false);
-                        pair.A.Pet.SocialSelection.LastCompletedPartner=pair.B.Id;
-                        pair.B.Pet.SocialSelection.LastCompletedPartner=pair.A.Id;
+                    // U.7: the relationship and memory of an introduction are one semantic event.
+                    if (ChaoSocial.Introduce(owner,pair.A.Id,pair.A.Pet,pair.B.Id,pair.B.Pet,"introduction-"+session?.Id))
                         save();
-                    }
                     Mood(pair.A,"",true);
                     Mood(pair.B,"",true);
                     Next(pair,Phase.Lower);

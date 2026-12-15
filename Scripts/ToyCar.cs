@@ -252,7 +252,12 @@ public partial class ToyCar : CharacterBody3D
         if(successful && group.Count>1 && group.All(member=>
             IsInstanceValid(member) && IsInstanceValid(member.player) && member.player!.IsInsideTree() && !member.player.IsQueuedForDeletion() &&
             member.playChao is {CanAct:true} && member.socialActorId!=null && member.player.Position.DistanceTo(member.playOrigin)<=1))
-            ChaoSocialPartnerScorer.CompleteShared("music-ensemble",group.Select(member=>(member.socialActorId!,member.playChao!)).ToArray(),habitSession);
+        {
+            var members=group.Select(member=>(member.socialActorId!,member.playChao!)).ToArray();
+            // U.7: one completed ensemble is one semantic event of the shared social contract.
+            if(ReservationGame?.SocialRoot is {} root)ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.Music,members,"music-ensemble","garden","music-"+habitSession,habitSession);
+            else ChaoSocialPartnerScorer.CompleteShared("music-ensemble",members,habitSession);
+        }
         foreach(var member in group) member.ensemble=null;
         foreach(var member in group)
         {

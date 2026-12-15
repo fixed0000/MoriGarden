@@ -19,6 +19,7 @@ internal sealed class ChaoSharedRest
     private readonly ChaoCompanionWalkPolicy cooldown=new();
     private Guest? first,second;
     private ChaoSharedAction? session;
+    private PetState? socialRoot;
     private float approach,rest,duration;
     private Vector3 facing;
     private bool voiced;
@@ -67,7 +68,7 @@ internal sealed class ChaoSharedRest
         ChaoGroundNavigation.CheckSegment(c.Actor,c.Actor.Position,goal,NavigationContext.Garden)==GroundRejection.None || ChaoGroundNavigation.FindDetour(c.Actor,c.Actor.Position,goal,NavigationContext.Garden)!=null;
     internal void Advance(float dt,PetState root,Func<ChaoIntroductions.Candidate,bool> ready)
     {
-        cooldown.Clock(root.GardenSeconds);if(!Active || dt<=0)return;
+        cooldown.Clock(root.GardenSeconds);socialRoot=root;if(!Active || dt<=0)return;
         foreach(var g in new[]{first!,second!})
             if(!Valid(g.Chao) || !ready(g.Chao) || ChaoCompanionWalkPolicy.Critical(g.Chao.Pet) || g.Chao.Pet.Energy<ChaoRestPolicy.SharedRestMinimum){Cancel(reason:"Participant unavailable",outcome:ChaoActionOutcome.Interrupted);return;}
         if(Phase=="Approaching")
@@ -89,7 +90,7 @@ internal sealed class ChaoSharedRest
         if(Phase=="Rising")
         {
             first!.Rising.Step(first.Chao.Art,dt);second!.Rising.Step(second.Chao.Art,dt);
-            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet);Completed++;completed?.Invoke(first.Chao,second.Chao);Cleanup();EndSession(ChaoActionOutcome.Success,"Shared rest completed");}
+            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet,socialRoot,ChaoSocialActivity.SharedRest,"rest-"+session?.Id);Completed++;completed?.Invoke(first.Chao,second.Chao);Cleanup();EndSession(ChaoActionOutcome.Success,"Shared rest completed");}
             return;
         }
         rest+=dt;

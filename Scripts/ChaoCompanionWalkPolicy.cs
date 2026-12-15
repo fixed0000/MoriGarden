@@ -37,7 +37,8 @@ internal sealed class ChaoCompanionWalkPolicy
             !pairs.ContainsKey(ChaoCasualSocialRuntime.PairKey(a,b)) && !actors.ContainsKey(a) && !actors.ContainsKey(b);
     }
     internal static bool Critical(PetState pet)=>pet.Needs.Evaluate().Priorities.Any(n=>n.Need is ChaoNeed.Hunger or ChaoNeed.Fatigue && n.Level==NeedUrgency.Critical);
-    internal void End(string a,string b,bool success,PetState? x=null,PetState? y=null)
+    internal void End(string a,string b,bool success,PetState? x=null,PetState? y=null,PetState? root=null,
+        ChaoSocialActivity activity=ChaoSocialActivity.CompanionWalk,string? eventId=null)
     {
         pairs[ChaoCasualSocialRuntime.PairKey(a,b)]=Now+(success ? 240 : 20);
         actors[a]=actors[b]=Now+(success ? 75 : 20);
@@ -46,7 +47,9 @@ internal sealed class ChaoCompanionWalkPolicy
         if(success && x!=null && y!=null)
         {
             x.Needs.PositiveContact(4);y.Needs.PositiveContact(4);
-            x.SocialSelection.LastCompletedPartner=b;y.SocialSelection.LastCompletedPartner=a;
+            // U.7: the social trace of a finished walk or rest is the shared semantic event.
+            if(root!=null)ChaoSocial.SpentTimeTogether(root,activity,new[]{(a,x),(b,y)},activity==ChaoSocialActivity.SharedRest ? "rest-garden" : "walk-garden","garden",eventId);
+            else {x.SocialSelection.LastCompletedPartner=b;y.SocialSelection.LastCompletedPartner=a;}
         }
     }
     // The choice belongs to the existing per-Chao social RNG, not to a new global planner.

@@ -115,7 +115,12 @@ internal sealed class ChaoCasualSocial
         }
         int successes=Runtime.Successful;
         Runtime.Advance(dt,Flat(a.Actor.Position,b.Actor.Position),!rising);
-        if(Runtime.Successful>successes)completed?.Invoke(a,b);
+        if(Runtime.Successful>successes)
+        {
+            // U.7: a completed greeting is the shared semantic event (needs relief stays in the runtime).
+            ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.Greeting,new[]{(a.Id,a.Pet),(b.Id,b.Pet)},"casual-greeting","garden","greeting-"+session?.Id);
+            completed?.Invoke(a,b);
+        }
         if(!Active)
         {
             Cleanup();

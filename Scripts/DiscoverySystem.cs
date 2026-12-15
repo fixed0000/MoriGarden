@@ -151,12 +151,10 @@ internal sealed class DiscoverySystem
         if(!pet.Lifecycle.Owns(session.Action) || session.Completed){StaleCompletions++;return false;}
         bool completed=Memory(pet).Complete(item,pet.Pet.State,Now);
         if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name);StudiesGranted++;}
+        // U.7: one completed study is one event; help and shared study go through the shared contract.
+        string studyEvent="study-"+item.Id+"-"+pet.Pet.Id+"-"+Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         if(completed && session.Guide is {} guide)
-        {
-            pet.Pet.State.History.Record(ChaoMemoryKind.HelpReceived,item.Id,item.AreaId,$"{guide.Pet.State.Name} showed the way to a discovery.",.7f,.65f,new[]{guide.Pet.Id});
-            if(guide.Pet.State.History.Record(ChaoMemoryKind.HelpGiven,item.Id,item.AreaId,$"Helped {pet.Pet.State.Name} explore a discovery.",.7f,.65f,new[]{pet.Pet.Id}))
-                guide.Pet.State.History.Grow(guide.Pet.State,item.Id,"Kindness",.18f);
-        }
+            ChaoSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
         bool acted=session.Item.Interaction?.Inspected(pet,session.Requested)==true;
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;
@@ -166,9 +164,8 @@ internal sealed class DiscoverySystem
             var record=Memory(peer).Find(item.Id);var relation=owner().SocialLink(pet.Pet.Id,peer.Pet.Id);
             if(record?.Visits>0 && Now-record.StudiedAt<90 && relation?.Met==true && relation.ScoreFrom(pet.Pet.Id)>=0 && relation.ScoreFrom(peer.Pet.Id)>=0)
             {
-                ChaoExperience.Together(owner(),pet.Pet.Id,pet.Pet.State,peer.Pet.Id,peer.Pet.State,ChaoMemoryKind.SharedStudy,item.Id,item.AreaId,false);
-                relation.SetScoreFrom(pet.Pet.Id,relation.ScoreFrom(pet.Pet.Id)+Memory(pet).ShareSuccess(item.Id,peer.Pet.Id));
-                relation.SetScoreFrom(peer.Pet.Id,relation.ScoreFrom(peer.Pet.Id)+Memory(peer).ShareSuccess(item.Id,pet.Pet.Id));
+                int mine=Memory(pet).ShareSuccess(item.Id,peer.Pet.Id),theirs=Memory(peer).ShareSuccess(item.Id,pet.Pet.Id);
+                ChaoSocial.SharedStudy(owner(),pet.Pet.Id,pet.Pet.State,mine,peer.Pet.Id,peer.Pet.State,theirs,item.Id,item.AreaId,studyEvent);
             }
         }
         return true;

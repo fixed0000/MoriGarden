@@ -8,7 +8,21 @@ public partial class GardenGame
 {
     private ChaoSharedSessions? sharedSessions;
     // One index of live shared sessions for this garden visit (same action session as reservations).
-    internal ChaoSharedSessions SharedSessions=>sharedSessions ??=new(ActionSession,Reservations){Yield=YieldForShared};
+    internal ChaoSharedSessions SharedSessions=>sharedSessions ??=new(ActionSession,Reservations){Yield=YieldForShared,Concluded=SocialSessionEnded};
+    // U.7: the root of relationships and the social ledger for every garden executor.
+    internal PetState SocialRoot=>pet;
+    internal PetState? SocialStateOf(string id)=>id=="main" ? pet : GardenResidents.FirstOrDefault(egg=>egg.Data.Id==id)?.Chao;
+    // Completions write their own semantic event from the executor; a session that ended any other
+    // way (refusal, pickup, sleep, zone change) is reported identically to every participant.
+    private void SocialSessionEnded(ChaoSharedAction session)
+    {
+        // Garden executors end a completed activity with Success and write its event themselves; anything
+        // else (a refusal mid-way, pickup, sleep, zone change, a timed-out walk) is an early end.
+        if(session.Members.Count>=2 && session.Members.All(m=>m.Outcome==ChaoActionOutcome.Success) || ChaoSocial.ActivityOf(session.Type) is not {} activity)return;
+        var parts=session.Members.Select(m=>(m.ChaoId,SocialStateOf(m.ChaoId))).Where(m=>m.Item2!=null).Select(m=>(m.ChaoId,m.Item2!)).ToArray();
+        var (outcome,reason)=ChaoSocial.EarlyEnd(session);
+        ChaoSocial.Interrupted(parts,activity,outcome,reason);
+    }
     internal static ChaoIndividualAction? ActionSlotOf(CharacterBody3D actor)=>
         actor.IsInsideTree() && actor.GetTree().CurrentScene is GardenGame game ? game.IndividualActionFor(actor) : null;
     internal static ChaoSharedSessions? SessionsOf(CharacterBody3D actor)=>

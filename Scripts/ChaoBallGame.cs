@@ -135,6 +135,7 @@ internal sealed class ChaoBallGame
     public void Advance(float dt,PetState owner,IReadOnlyList<ChaoIntroductions.Candidate> all,
         IReadOnlyList<ChaoIntroductions.Candidate> available,IEnumerable<ToyCar> toys,Action<ChaoIntroductions.Candidate>? reserve=null,ChaoSocialReactions? reception=null)
     {
+        socialRoot=owner;
         if(dt<=0)return;
         if(a==null)
         {
@@ -662,6 +663,7 @@ internal sealed class ChaoBallGame
         if(leaving!=null)session?.Leave(leaving,outcome,reason);
         b=null;towardB=false;
     }
+    private PetState? socialRoot;
     private void Finish(bool successful,ChaoActionOutcome failure=ChaoActionOutcome.ExecutionFailed,string reason="")
     {
         bool rewarded=successful && passes>=2 && a!=null && ball!=null;
@@ -670,7 +672,9 @@ internal sealed class ChaoBallGame
             ball.CompleteLearnedPlay();a.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"beach-ball");
             if(b!=null)
             {
-                ChaoSocialPartnerScorer.CompleteShared("shared-ball",new[]{(a.Id,a.Pet),(b.Id,b.Pet)},contactSession);
+                // U.7: a completed shared ball game is one semantic event of the shared social contract.
+                if(socialRoot!=null)ChaoSocial.SpentTimeTogether(socialRoot,ChaoSocialActivity.Ball,new[]{(a.Id,a.Pet),(b.Id,b.Pet)},"shared-ball","garden","ball-"+contactSession,contactSession);
+                else ChaoSocialPartnerScorer.CompleteShared("shared-ball",new[]{(a.Id,a.Pet),(b.Id,b.Pet)},contactSession);
                 b.Pet.LearnedPreferences.Credit(LearnedItemGroup.Toy,"beach-ball",b.Pet.History.Seconds,contactSession+":peer");
                 b.Pet.ObserveEvent(ChaoStateEvent.PlayFinished,"shared-ball");SharedCompleted++;
             }

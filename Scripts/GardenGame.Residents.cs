@@ -247,9 +247,9 @@ public partial class GardenGame
     private void PairChao(CharacterBody3D a,CharacterBody3D b)
     {
         string Id(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Data.Id : "main";
-        var link=pet.SocialLink(Id(a),Id(b),create:true);
-        if (link==null) return;
-        link.Partner=true;
-        link.Score=Math.Max(link.Score,55);
+        // Courtship stays a player-arranged animation (no lifecycle slot), but the relationship it
+        // leaves is the shared semantic event with the same values.
+        PetState? State(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Chao : pet;
+        ChaoSocial.BecamePartners(pet,Id(a),Id(b),"courtship-"+Id(a)+"-"+Id(b)+"-"+pet.History.Seconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture),State(a),State(b));
     }
 }
