@@ -348,43 +348,16 @@ public partial class GardenEgg : CharacterBody3D
         if (autonomy.StepFrame(frame,dt,out bool inWater)) return false;
         if (autonomy.StepSleep(frame,dt)) return false;
         if (autonomy.StepChoice(frame,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
-        // A Leisure swim owns the Chao until it is back on the shore (see ChaoSwimOuting).
-        if (cliff==null && swimOuting.Active)
-        {
-            if (callRemaining>0) swimOuting.End("called by the player");
-            else
-            {
-                if (!coordinatedLeisure) swimOuting.Leave(state); // another need wins: swim out calmly
-                var aim=swimOuting.Target(Position,inWater,state,dt);
-                var toward=aim-Position; toward.Y=0;
-                bool swimMoving=motion.Step(this,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
-                inWater=motion.IsSwimmingAt(Position);
-                bool swimmer=ChaoTraversalProfile.CanSwim(state);
-                if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
-                ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
-                SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref autonomy.SwimBeat);
-                if (swimOuting.Finished(Position,inWater)) { swimOuting.ArrivedOnShore(); roam=0; }
-                return swimLanding;
-            }
-        }
+        if (autonomy.StepSwimOuting(frame,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
         if (autonomy.StepCareAndInterests(frame,dt,cliff==null,coordinatedLeisure,inWater,out bool careResult)) return careResult;
-        callRemaining=Mathf.Max(0,callRemaining-dt);
-        bool called=callRemaining>0 && Position.DistanceTo(callTarget)>1.2f;
+        bool called=autonomy.CountCall(frame,dt);
         if (autonomy.StepIslandNap(frame,dt,cliff==null,coordinatedLeisure,called)) return false;
-        // A raised place to climb (and maybe fly from) competes with the other free-time choices:
-        // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
-        bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
-            !rest.Requested && !islandNap.IsVisiting && !leisure.Active && !interests.Busy && !swimOuting.Active;
-        // A chosen rock route starts next frame (startCliff); nothing else begins in between.
-        if (cliff==null && !called && perchFree && pillar.TryChoose(this,state,motion,GD.Randf)!=null) return false;
+        if (autonomy.StepPerchChoice(frame,cliff==null,called,perchTime,inWater)) return false;
         if (autonomy.StepRest(frame,dt,cliff==null,inWater,called)) return false;
         sleepDelay-=dt;
-        // Autonomous rest requests now come exclusively from the coordinator.
-        if (cliff==null && !motion.Airborne && !motion.LeavingPond && !inWater &&
-            leisure.Step(this,visual,state,motion,dt,coordinatedLeisure && !called && !rest.Requested && !islandNap.IsVisiting && !pillar.Active && !interests.Busy))
-            return false;
+        if (autonomy.StepLeisure(frame,dt,cliff==null,inWater,coordinatedLeisure,called)) return false;
         roam-=dt;
-        if (roam<=0 && cliff==null && !called && coordinatedLeisure && !inWater && swimOuting.TryStart(state,GD.Randf,binding:ActivityAdapter.Individual)) return false;
+        if (autonomy.TryStartSwim(frame,cliff==null,called,coordinatedLeisure,inWater)) return false;
         if (roam<=0)
         {
             var pick=wander.Pick(this,Position,4.7f);

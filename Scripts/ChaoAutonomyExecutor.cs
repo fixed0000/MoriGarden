@@ -179,4 +179,61 @@ internal sealed class ChaoAutonomyExecutor
         if (noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
         return false;
     }
+
+    // A Leisure swim owns the Chao until it is back on the shore (see ChaoSwimOuting).
+    // True: the frame ends here with the landing result in "result".
+    internal bool StepSwimOuting(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,ref bool inWater,out bool result)
+    {
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        result=false;
+        if (!(noCliff && SwimOuting.Active)) return false;
+        // U.8.3 (rows 6, 15): a call ends the swim; Mori's swim (swimmingTrip) has its own end rule.
+        if (CallRemaining>0) { SwimOuting.End("called by the player"); return false; }
+        if (!coordinatedLeisure) SwimOuting.Leave(state); // another need wins: swim out calmly
+        var aim=SwimOuting.Target(body.Position,inWater,state,dt);
+        var toward=aim-body.Position; toward.Y=0;
+        bool swimMoving=motion.Step(body,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
+        inWater=motion.IsSwimmingAt(body.Position);
+        bool swimmer=ChaoTraversalProfile.CanSwim(state);
+        if (swimMoving || inWater) Gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
+        ImportedChao.MovePose(visual,Gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
+        SwimAudio.Paddle(c.SwimSound,dt,inWater && (swimMoving || !swimmer),ref SwimBeat);
+        if (SwimOuting.Finished(body.Position,inWater)) { SwimOuting.ArrivedOnShore(); Roam=0; }
+        result=swimLanding;
+        return true;
+    }
+
+    // The answered call counts down; "called" while the Chao is still away from the call point.
+    // U.8.3 (rows 15, 16): Mori follows the live player for 12 s and counts down after leisure.
+    internal bool CountCall(in ChaoAutonomyContext c,float dt)
+    {
+        CallRemaining=Mathf.Max(0,CallRemaining-dt);
+        return CallRemaining>0 && c.Owner.Position.DistanceTo(CallTarget)>1.2f;
+    }
+
+    // A raised place to climb (and maybe fly from) competes with the other free-time choices:
+    // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
+    // A chosen rock route starts next frame (startCliff); nothing else begins in between.
+    // True: the frame ends here.
+    internal bool StepPerchChoice(in ChaoAutonomyContext c,bool noCliff,bool called,bool perchTime,bool inWater)
+    {
+        var motion=c.Motion;
+        bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0 &&
+            !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active && !Interests.Busy && !SwimOuting.Active;
+        return noCliff && !called && perchFree && Perch.TryChoose(c.Owner,c.State,motion,c.Random)!=null;
+    }
+
+    // Leisure places (sky, view, route). Autonomous rest requests come only from the coordinator.
+    // True: the frame ends here.
+    internal bool StepLeisure(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool coordinatedLeisure,bool called)
+    {
+        var motion=c.Motion;
+        return noCliff && !motion.Airborne && !motion.LeavingPond && !inWater &&
+            Leisure.Step(c.Owner,c.Visual,c.State,motion,dt,coordinatedLeisure && !called && !Rest.Requested && !IslandNap.IsVisiting && !Perch.Active && !Interests.Busy);
+    }
+
+    // A Leisure swim may start when the wander timer runs out.
+    // U.8.3 (row 6): Mori starts its swim before picking the wander goal, from the garden zone only.
+    internal bool TryStartSwim(in ChaoAutonomyContext c,bool noCliff,bool called,bool coordinatedLeisure,bool inWater)=>
+        Roam<=0 && noCliff && !called && coordinatedLeisure && !inWater && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual);
 }
