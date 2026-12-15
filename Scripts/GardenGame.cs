@@ -228,6 +228,7 @@ public partial class GardenGame : Node3D
         "--place-preferences-check",
         "--learned-check",
         "--personality-decisions-check",
+        "--autonomy-twin-probe",
         "--activity-check",
         "--needs-check",
         "--stats-inspect",
