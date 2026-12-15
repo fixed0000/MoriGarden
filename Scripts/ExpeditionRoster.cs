@@ -73,7 +73,8 @@ public static class ExpeditionDecisions
     {
         var priorities=pet.Needs.Evaluate().Priorities;
         bool tired=priorities.Any(p=>p.Need==ChaoNeed.Fatigue && p.Level==NeedUrgency.Critical);
-        bool critical=tired || priorities.Any(p=>p.Need==ChaoNeed.Hunger && p.Level==NeedUrgency.Critical);
+        bool starving=priorities.Any(p=>p.Need==ChaoNeed.Hunger && p.Level==NeedUrgency.Critical);
+        bool critical=tired || starving;
         var rows=Actions.Select(action=>
         {
             string? blocked=Blocked(action,pet,company,safeRest,allowFollow,critical);
@@ -94,10 +95,14 @@ public static class ExpeditionDecisions
         var selected=forcedFollow && Row(ExpeditionIntent.Follow).FinalScore>0 ? Row(ExpeditionIntent.Follow) :
             tired && Row(ExpeditionIntent.Sleep).FinalScore>0 ? Row(ExpeditionIntent.Sleep) :
             tired && Row(ExpeditionIntent.Rest).FinalScore>0 ? Row(ExpeditionIntent.Rest) :
+            // U.6 FIX: there is no food on an expedition; a critically hungry companion keeps to the
+            // player (the way home) instead of idling in place. Under a Wait order Follow stays blocked.
+            starving && Row(ExpeditionIntent.Follow).FinalScore>0 ? Row(ExpeditionIntent.Follow) :
             ChaoDecisionEngine.PickWeighted(rows,random);
         string reason=selected==null ? "No positive available option" :
             forcedFollow && selected==Row(ExpeditionIntent.Follow) ? "Follow order while player is moving" :
             tired && (selected==Row(ExpeditionIntent.Sleep) || selected==Row(ExpeditionIntent.Rest)) ? "Critical fatigue on a safe surface" :
+            starving && selected==Row(ExpeditionIntent.Follow) ? "Critical hunger: keeps to the player, no food here" :
             "Weighted companion intent";
         snapshot=new(allowFollow ? "Expedition / Follow" : "Expedition / Wait",new(selected?.Option,reason),Array.AsReadOnly(rows));
         return selected==null ? ExpeditionIntent.Observe : Enum.Parse<ExpeditionIntent>(selected.Option.ActionId);
