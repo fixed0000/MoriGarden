@@ -265,12 +265,18 @@ public partial class ImportedChao
         MovePose(art,0,false,false,false,false,false,false);
     }
     internal static bool CanResetGripPose(Node3D art)=>art is not ImportedChao model || !model.BaseProtectedThisStep;
+    // The motion that owns the base pose passes it between its own physical poses: a jump that
+    // lands in the water goes from Air to Water (and a landing from Air to Rise) without the
+    // former Air lease refusing the new pose and freezing the Chao in its last airborne frame.
+    private bool MotionHandsOver(PoseAuthority current,ChaoPoseKind kind)=>
+        GetParent() is CharacterBody3D actor && ChaoMotion.VisualOwner(actor) is {} driver &&
+        ReferenceEquals(current.Owner,driver) && driver.Driving && driver.PhysicalPose==kind;
     private bool CanApplyPose(ChaoPoseKind kind)
     {
         var current=CurrentAuthority;
         if(current!=null)
         {
-            if(ReferenceEquals(authoringOwner,current.Owner) || kind==current.Kind)return true;
+            if(ReferenceEquals(authoringOwner,current.Owner) || kind==current.Kind || MotionHandsOver(current,kind))return true;
             rejectedPose=$"{kind}: {current.Lease.Source} ({current.Kind}) owns the base pose";
             return false;
         }
