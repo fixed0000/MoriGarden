@@ -34,8 +34,11 @@ public partial class GardenGame
             {
                 var box=torso.GetAabb();float low=float.MaxValue,high=float.MinValue;
                 for(int corner=0;corner<8;corner++){float y=(torso.GlobalTransform*box.GetEndpoint(corner)).Y;low=Mathf.Min(low,y);high=Mathf.Max(high,y);}
-                GD.Print($"STADIUM_WATER: root={swimmer.Position.Y:0.000}, art={swimArt.Position.Y:0.000}, torso={low:0.000}..{high:0.000}, water=0.035");
-                if(low>.035f || high>.115f || low<-.22f)throw new Exception("The racing swimmer's torso is above or too far below the water surface");
+                // Measured against the pool's real surface (StadiumRaceArt.PoolLevel), with the same tolerances
+                // as before the pool was lowered: the torso dips under it, rises at most 8 cm, sinks at most 25.5 cm.
+                float water=StadiumRaceArt.PoolLevel;
+                GD.Print($"STADIUM_WATER: root={swimmer.Position.Y:0.000}, art={swimArt.Position.Y:0.000}, torso={low:0.000}..{high:0.000}, water={water:0.000}");
+                if(low>water || high>water+.08f || low<water-.255f)throw new Exception("The racing swimmer's torso is above or too far below the water surface");
             }
             for(int i=0;i<2000 && !session.ResultsReady;i++)session.Step(.1f,camera);
             if(!session.ResultsReady || session.Prize==null || athlete.Athletics.Results["race-crab-pool-1"].Entries!=1 || pet.Athletics.Results.Count!=0)throw new Exception("Selected athlete race result was not awarded individually");
