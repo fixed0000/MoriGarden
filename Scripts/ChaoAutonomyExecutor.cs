@@ -30,13 +30,12 @@ internal sealed class ChaoAutonomyExecutor
     // Loop timers. Roam: time to the next wander decision (also the wobble clock of a flight);
     // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call. The owner changes them
     // only through the narrow commands below.
-    private float Roam, Gait, SleepDelay=14, CallRemaining, PetAnimation, NapRemaining, SwimBeat;
+    private float Roam, Gait, CallRemaining, NapRemaining, SwimBeat;
     private Vector3 CallTarget, WanderTarget;
     private bool LeapAfterRising;
 
     // ---- Commands and views for the owner's player-interaction layer (logic unchanged, U.8.1). ----
     internal bool Called=>CallRemaining>0;
-    internal bool PetAnimating=>PetAnimation>0;
     internal Vector3 WanderGoal=>WanderTarget;
     internal float GaitPhase=>Gait;
     internal void SetWanderGoal(Vector3 goal,float seconds){WanderTarget=goal;Roam=seconds;}
@@ -61,12 +60,11 @@ internal sealed class ChaoAutonomyExecutor
         if (StepSleep(c,dt)) return false;
         if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
-        if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,inWater,out bool careResult)) return careResult;
+        if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,out bool careResult)) return careResult;
         bool called=CountCall(c,dt);
         if (StepIslandNap(c,dt,cliff==null,coordinatedLeisure,called)) return false;
         if (StepPerchChoice(c,cliff==null,called,perchTime,inWater)) return false;
         if (StepRest(c,dt,cliff==null,inWater,called)) return false;
-        SleepDelay-=dt;
         if (StepLeisure(c,dt,cliff==null,inWater,coordinatedLeisure,called)) return false;
         Roam-=dt;
         if (TryStartSwim(c,cliff==null,called,coordinatedLeisure,inWater)) return false;
@@ -101,12 +99,6 @@ internal sealed class ChaoAutonomyExecutor
         if (Touch.Step(visual,dt)) return true;
         if (c.Toys.Any(item=>item.PlayPose(body,visual))) return true;
         if (!inWater && motion.Recover(visual,dt)) return true;
-        if (PetAnimation>0)
-        {
-            PetAnimation=Mathf.Max(0,PetAnimation-dt);
-            visual.Rotation=new(0,0,Mathf.Sin(PetAnimation*22)*.10f);
-            return true;
-        }
         if (Rest.StepDisplaced(body, motion, state, visual, dt)) return true;
         return false;
     }
@@ -129,7 +121,6 @@ internal sealed class ChaoAutonomyExecutor
         {
             LeapAfterRising=false;
             NapRemaining=0;
-            SleepDelay=18;
             return true;
         }
         using(var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state)))
@@ -137,7 +128,7 @@ internal sealed class ChaoAutonomyExecutor
         NapRemaining-=dt;
         if (ChaoRestPolicy.WakesNaturally(NapRemaining,state.Energy))
         {
-            bool ground=Rest.GroundRest; Rest.Wake(state); Rising.Begin(visual); LeapAfterRising=!ground; SleepDelay=18;
+            bool ground=Rest.GroundRest; Rest.Wake(state); Rising.Begin(visual); LeapAfterRising=!ground;
         }
         return true;
     }
@@ -204,15 +195,13 @@ internal sealed class ChaoAutonomyExecutor
 
     // Watering can, perch visit, interests (food and toys), reaction to the player's fruit.
     // True: the frame ends here with the owner's result in "result".
-    internal bool StepCareAndInterests(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,bool inWater,out bool result)
+    internal bool StepCareAndInterests(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,out bool result)
     {
         var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         result=false;
         if (noCliff && c.WateringCan?.Step(body,visual,state,motion,dt,coordinatedLeisure && CallRemaining<=0 && !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active)==true)
             return true;
         if (Perch.Active && Perch.Step(body,visual,state,motion,dt)) return true;
-        bool canChoose=coordinatedLeisure && !motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0 &&
-            !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active;
         if (noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
             c.Toys,out bool fed))
         {result=fed;return true;}

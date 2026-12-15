@@ -114,7 +114,7 @@ public partial class GardenEgg : CharacterBody3D
         !motion.Airborne && !motion.Recovering && !motion.LeavingPond && !motion.OnCliffRoute &&
         !rest.Requested && (!interests.Busy || forPlay && interests.CanPauseForSocial) &&
         (!leisure.Active || forPlay && leisure.CanPauseForSocial) && !pillar.Active && !fruitReaction.Busy &&
-        !autonomy.Called && !autonomy.PetAnimating && !GardenArt.IsPondWater(Position);
+        !autonomy.Called && !GardenArt.IsPondWater(Position);
     public bool CanPet => !rising.Active && !motion.IsSwimmingAt(Position) && !Asleep && !islandNap.IsNapping && !InFlight && !held && !reserved && !distress.Busy && Chao?.CanAct==true && (petCooldown<=0 || interests.HasMeal);
 
     public static Color Pigment(string name) => new(name switch
