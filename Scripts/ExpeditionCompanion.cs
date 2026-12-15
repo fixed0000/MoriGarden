@@ -216,7 +216,8 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
         SyncActionPhase();
-        if(distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
+        // The reaction holds the body only on support: a sulking companion put off the ground still falls.
+        if(Body.TestMove(Body.GlobalTransform,Vector3.Down*.12f) && distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
         if(state.RestCycle.Owns(this) && state.RestCycle.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)state.RestCycle.Finish(this);
         if (CompanionThinking)
