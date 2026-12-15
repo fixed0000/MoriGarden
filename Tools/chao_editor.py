@@ -1069,6 +1069,17 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             score, last = row["score"], row.get("lastSelection")
             table.insert("", "end", values=(row["id"], row["name"], score["Relationship"], score["Status"], f"{score['PartnerBias']:+.3f}", f"{score['RelationshipContribution']:+.3f}", f"{score['MemoryContribution']:+.3f}", f"{score['PartnerWeight']:.3f}", "—" if last is None else f"{last['FinalWeight']:.3f}", "Unknown" if last is None else "Yes" if last["Available"] else "No"))
         ttk.Label(panel, text="Partner weight excludes distance and temporary repetition. Eligibility is an observation, not a reservation.", wraplength=670).pack(anchor="w", pady=6)
+        # U.7: the shared eligibility filter of the last choice, the last refusal and the social journal.
+        eligibility = data.get("eligibility") or []
+        filtered = "; ".join(f"{row['Id']}: {row['Reason']}" for row in eligibility) or "None"
+        ttk.Label(panel, text=f"Last filter ({data.get('lastContext') or '—'}): {filtered}\nLast refusal: {data.get('lastRefusal') or 'None'}", wraplength=670).pack(anchor="w", pady=4)
+        journal = ttk.Treeview(panel, columns=("clock", "kind", "activity", "partner", "detail"), show="headings", height=5)
+        for key, label, width in (("clock", "Memory clock (s)", 110), ("kind", "Event", 90), ("activity", "Activity", 110), ("partner", "Partner", 150), ("detail", "Detail", 210)):
+            journal.heading(key, text=label)
+            journal.column(key, width=width, minwidth=50, stretch=False)
+        journal.pack(fill="both", expand=True)
+        for row in data.get("journal") or []:
+            journal.insert("", "end", values=(f"{row['Clock']:.1f}", row["Kind"], row["Activity"], row["Partner"], row["Detail"]))
 
     def build_place_preferences(self, panel):
         data = self.snapshot.get("placePreferences") or {}
