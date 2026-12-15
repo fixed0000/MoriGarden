@@ -492,7 +492,7 @@ public partial class GardenEgg : CharacterBody3D
         // The walk across the lawn to the foot of the rocks is ordinary ground: same local obstacle
         // and neighbour avoidance (the trail marker post, the bed, trees), not a straight press.
         else if (motion.CliffApproach && !inWater){offset=wander.Steer(this,offset,dt);offset=ChaoMotion.AvoidNeighbors(this,offset);}
-        bool moving=motion.Step(this,offset,state,false,inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
+        bool moving=motion.Step(this,offset,state,ChaoPlayerCall.Runs(ChaoActionContext.Garden,called,false,offset.Length()),inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
         if(usingGroundRoute)
         {
             var routeStatus=wander.Track(this,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));

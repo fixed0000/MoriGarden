@@ -24,6 +24,10 @@ internal sealed partial class ExpeditionCompanion
     internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
+    // FIX.U7B: answering the player's call (Q) walks, as in the garden (ChaoPlayerCall).
+    internal bool AnsweringCall=>Intent==ExpeditionIntent.Follow && clock<answerCallUntil;
+    internal void AnswerCall(float seconds){HonorFollowOrder(seconds);answerCallUntil=clock+seconds;}
+    private float answerCallUntil;
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
@@ -110,7 +114,7 @@ internal sealed partial class ExpeditionCompanion
         Pet.State.RestCycle.Wake(this,Remaining<=0 ? ChaoWakeCause.Natural : ChaoWakeCause.Interrupted,rising:lying);
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
-        followOrderUntil=0;
+        followOrderUntil=answerCallUntil=0;
         Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0;
         ChaoDecisionEngine.CancelThought(Pet.State,this,"Intent replaced");
         if(idea)ChaoDecisionEngine.BeginThought(Pet.State,this,thought ?? ChaoDecisionEngine.Deliberate(Pet.State,
@@ -291,12 +295,12 @@ internal sealed partial class ExpeditionCompanion
         toward=steering.Steer(Body,toward,dt);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
-        bool running=Intent==ExpeditionIntent.Follow && delta.Length()>7;
+        bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length());
         bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         bool intent=route.Status==ChaoRouteStatus.Moving;
-        float pace=ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,running);
+        float pace=ChaoPlayerCall.Pace(state.Run,state.RunAbility,running);
         var progress=route.Track(Body.Position,Body.Rotation.Y,aim,intent,dt,pace);
         if(!intent || progress==NavigationProgressState.Moving && !steering.DetourExhausted)return;
 

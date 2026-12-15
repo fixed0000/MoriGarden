@@ -147,7 +147,7 @@ internal sealed class ExpeditionTeam
             else
             {
                 member.SetIntent(intent,Formation(member,player),seconds);
-                member.HonorFollowOrder(seconds);
+                if(command=="Call")member.AnswerCall(seconds);else member.HonorFollowOrder(seconds);
                 member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();
                 ChaoSounds.Play(member.Art,"voice");
             }

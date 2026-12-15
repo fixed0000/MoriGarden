@@ -70,6 +70,7 @@
     <Compile Include="../Scripts/GardenEggShellState.cs" Link="GardenEggShellState.cs" />
     <Compile Include="../Scripts/GardenChaoSlots.cs" Link="GardenChaoSlots.cs" />
     <Compile Include="../Scripts/ChaoWalkingPace.cs" Link="ChaoWalkingPace.cs" />
+    <Compile Include="../Scripts/ChaoPlayerCall.cs" Link="ChaoPlayerCall.cs" />
     <Compile Include="../TinyGarden/TinyChaoBrain.cs" Link="TinyChaoBrain.cs" />
     <Compile Include="../TinyGarden/TinySaveSession.cs" Link="TinySaveSession.cs" />
     <Compile Include="../TinyGarden/TinyTransfer.cs" Link="TinyTransfer.cs" />
