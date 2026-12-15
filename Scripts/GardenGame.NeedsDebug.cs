@@ -13,7 +13,8 @@ public partial class GardenGame
     private float needsDebugClock;
     private void BuildNeedsDebug()
     {
-        if(!OS.GetCmdlineUserArgs().Contains("--needs-debug"))return;
+        // --needs-check verifies this view, so it builds it as well (with or without --needs-debug).
+        if(!OS.GetCmdlineUserArgs().Contains("--needs-debug") && !OS.GetCmdlineUserArgs().Contains("--needs-check"))return;
         var layer=new CanvasLayer{Layer=90};AddChild(layer);
         var panel=new PanelContainer{Position=new(840,130),CustomMinimumSize=new(420,560)};layer.AddChild(panel);
         var box=new VBoxContainer();panel.AddChild(box);
