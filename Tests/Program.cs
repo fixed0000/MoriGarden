@@ -103,6 +103,7 @@ ChaoIdleGestureChecks.Run(Check);
 ChaoVocalChecks.Run(Check);
 NeedsMoodChecks.Run(Check);
 ChaoPhysiologyChecks.Run(Check);
+ChaoPhysiologyFixChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
 PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);

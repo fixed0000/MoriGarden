@@ -48,7 +48,8 @@ public partial class GardenGame
             var failures=new List<string>();var notes=new List<string>();
             void Check(bool ok,string text){GD.Print($"PHYSIOLOGY: {(ok ? "PASS" : "FAIL")} {text}");if(!ok)failures.Add(text);}
             const float dt=1f/60;
-            async Task Frames(int count){for(int f=0;f<count;f++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);if(f%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
+            async Task Frames(int count){for(int f=0;f<count;f++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);AuditHeldFlags("physiology-check");if(f%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
+            var impacts=new Dictionary<string,ImpactResult>();
             static void Reset(PetState s){s.Energy=60;s.Fullness=80;s.Fun=70;s.Joy=50;s.CourtshipReadiness=10;}
             static Meters Reference(PetState s,ChaoPhysiologicalState state,int frames)
             {var r=SaveStore.Snapshot(s);Reset(r);var a=Meters.Of(r);for(int i=0;i<frames;i++)r.Physiology.Apply(dt,state);return a.To(Meters.Of(r));}
@@ -59,6 +60,7 @@ public partial class GardenGame
             pet=Chao("Mori");
             pet.GardenEggs.Add(new(){Id="phys-resident",Hatched=true,Color="Blue",X=22,Z=19,Chao=Chao("Resident")});
             pet.GardenEggs.Add(new(){Id="phys-companion",Hatched=true,Color="Yellow",X=-12,Z=16,Chao=Chao("Companion")});
+            pet.GardenEggs.Add(new(){Id="phys-temp",Hatched=true,Color="Green",X=30,Z=-10,Chao=Chao("Temporary")});
             petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             friend.Visible=true;friend.Position=new(12,0,9);friend.ResetPhysicsInterpolation();
@@ -112,7 +114,8 @@ public partial class GardenGame
                 // 9. Critical needs: the shared classification; sleep readiness by context parameters.
                 s.Energy=10;s.Fullness=10;
                 Check(ChaoRestPolicy.CriticalFatigue(s) && ChaoRestPolicy.CriticalHunger(s),$"{role.Name}: critical fatigue and hunger from the shared needs");
-                readiness[role.Name]=ChaoRestPolicy.SleepReadiness(10,role.Context.Rest).Reason+" / "+ChaoRestPolicy.SleepReadiness(50,role.Context.Rest).Reason;
+                string tiredReason=ChaoRestPolicy.SleepReadiness(s,role.Context.Rest).Reason;s.Energy=50;
+                readiness[role.Name]=tiredReason+" / "+ChaoRestPolicy.SleepReadiness(s,role.Context.Rest).Reason;
                 Reset(s);
                 deltas[role.Name]=row;results[role.Name]=row.ToDictionary(p=>p.Key,p=>p.Value.ToString());
             }
@@ -204,6 +207,9 @@ public partial class GardenGame
                 GardenPhysiology.BeginStep();Check(s.Physiology.Step(GardenPhysiology,dt) && s.Physiology.ActiveContext=="garden","leaving the test context returns the Chao to the garden");
             }
 
+            // ---- U.6 FIX: impacts and held flags in the garden.
+            await CheckPhysiologyFixGarden(Check,notes,resident,Frames,impacts);
+
             // ---- Expedition: the companion through its team.
             pet.Expedition.LastTeamIds=new(){"phys-companion"};
             travel.ExpeditionArea=WorldCatalog.Meadow;carrying=false;
@@ -235,6 +241,9 @@ public partial class GardenGame
                 team.Hold(member);Check(copy.Carry.Pickups==pickups,"carrying on (a moved area) is no second pickup");
                 member.EndHeld(member.Body.Position);
             }
+            // U.6 FIX: companion landing, sleep from ChaoNeeds, critical hunger, held flag on rebind.
+            await CheckPhysiologyFixExpedition(Check,notes,team,member,Frames,impacts);
+
             // A steep surface in the meadow, if the garden had none.
             if(steep==null)
             {
@@ -266,11 +275,13 @@ public partial class GardenGame
             foreach(var key in new[]{"awake","sleep","held","calm"})
                 Check(deltas["Mori"][key].Near(deltas["Resident"][key]) && deltas["Resident"][key].Near(deltas["Companion"][key]),
                     $"{key}: Mori, resident and companion give the same physiological result");
+            Check(heldAuditFrames>0 && heldAuditMismatches==0,"every audited frame: each adapter's held flag equals Carry.Held ("+HeldAuditSummary+")");
             Check(readiness["Mori"]==readiness["Resident"] && readiness["Companion"]!=readiness["Mori"],$"sleep readiness differs only by explicit context parameters ({readiness["Mori"]} | {readiness["Companion"]})");
 
-            File.WriteAllText(Path.Combine(directory,"physiology-check.json"),JsonSerializer.Serialize(new{passed=failures.Count==0,failures,notes,results,readiness},new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(Path.Combine(directory,"physiology-check.json"),JsonSerializer.Serialize(new{passed=failures.Count==0,failures,notes,results,readiness,
+                impacts=impacts.ToDictionary(p=>p.Key,p=>new{joy=p.Value.Joy,upsets=p.Value.Upsets,source=p.Value.Source,shown=p.Value.Shown}),heldAudit=HeldAuditSummary},new JsonSerializerOptions{WriteIndented=true}));
             if(failures.Count>0){GD.PushError("PHYSIOLOGY_FAILED: "+string.Join(" | ",failures));GetTree().Quit(1);return;}
-            GD.Print("PHYSIOLOGY_OK: Mori, resident and companion share one physiology (9 cases), set-down contract, rebind in sleep and carry, context ownership, test location, decision RNG untouched");
+            GD.Print("PHYSIOLOGY_OK: Mori, resident and companion share one physiology (9 cases), set-down contract, rebind in sleep and carry, context ownership, test location, decision RNG untouched; U.6 FIX: impacts, held flags as views ("+HeldAuditSummary+"), expedition sleep from ChaoNeeds, critical hunger");
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError("PHYSIOLOGY_FAILED: "+error);GetTree().Quit(1);}

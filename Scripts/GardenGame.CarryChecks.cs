@@ -28,7 +28,7 @@ public partial class GardenGame
             var failures=new List<string>();var notes=new List<string>();
             void Check(bool ok,string text){GD.Print($"CARRY: {(ok ? "PASS" : "FAIL")} {text}");if(!ok)failures.Add(text);}
             const float dt=1f/60;
-            async Task Frames(int count){for(int f=0;f<count;f++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);if(f%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
+            async Task Frames(int count){for(int f=0;f<count;f++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);AuditHeldFlags("carry-check");if(f%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
 
             // A profile with Mori and three hatched residents.
             pet=new PetState{Name="Mori",Bond=60,Run=160,Energy=95,Fullness=90,Joy=70};
@@ -149,6 +149,8 @@ public partial class GardenGame
                 Check(friend.Position.DistanceTo(from)>.2f || ImportedChao.Pausing(friendArt) || sleeping,$"{place}: Mori goes on by himself afterwards");
             }
 
+            // U.6 FIX: in every frame above (pickups, the Greenhouse move, set-downs) the adapters' held flags were the contract's.
+            Check(heldAuditFrames>0 && heldAuditMismatches==0,"held flags equal Carry.Held in every frame ("+HeldAuditSummary+")");
             File.WriteAllText(Path.Combine(directory,"carry-check.json"),JsonSerializer.Serialize(new{failures,notes},new JsonSerializerOptions{WriteIndented=true}));
             GD.Print($"CARRY_CHECK_{(failures.Count==0 ? "OK" : "FAILED")}: {failures.Count} failures");GetTree().Quit(failures.Count==0 ? 0 : 1);
         }
