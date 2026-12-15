@@ -9,9 +9,14 @@ public partial class GardenGame
     private readonly Dictionary<string,(System.Guid? Action,object? Thought)> simThoughts=new();
     private readonly HashSet<System.Guid> simThinkingActions=new();
     private int simRepeatedThinking,simThinkingStarts,simDoubleLeases;
+    // U.7: partners of every shared session (counted once per session).
+    private readonly SortedDictionary<string,int> simPartners=new(System.StringComparer.Ordinal);
+    private readonly HashSet<System.Guid> simSeenSessions=new();
     partial void ExpeditionSimulationTick(ExpeditionTeam team)
     {
         SampleExpeditionPhysiology(team,1f/60);
+        foreach(var session in team.Shared.Active)
+            if(session.Members.Count>1 && simSeenSessions.Add(session.Id)){string key=SocialSimProbe.PairKey(session.Type,session.Members.Select(m=>m.ChaoId));simPartners[key]=simPartners.GetValueOrDefault(key)+1;}
         foreach(var m in team.Members)
         {
             var thought=m.Pet.State.Deliberation;
@@ -32,6 +37,13 @@ public partial class GardenGame
     {
         var liveActions=team.Members.Select(m=>m.Lifecycle.Current?.Id).Where(id=>id!=null).ToHashSet();
         var orphans=team.Reservations.Entries.Count(e=>e.Request.Key.Area==team.Navigation.Area && !liveActions.Contains(e.Owner.ActionId));
+        var ids=team.Members.Select(m=>m.Pet.Id).ToHashSet();
+        report["social"]=new
+        {
+            partners=simPartners,
+            relationships=pet.SocialLinks.Where(l=>ids.Contains(l.First) && ids.Contains(l.Second)).OrderBy(l=>l.First,System.StringComparer.Ordinal).ThenBy(l=>l.Second,System.StringComparer.Ordinal)
+                .Select(l=>new{pair=l.First+"+"+l.Second,forward=l.ScoreFrom(l.First),reverse=l.ScoreFrom(l.Second)}).ToArray()
+        };
         report["lifecycle"]=new
         {
             actions=team.Members.ToDictionary(m=>m.Pet.Id,m=>new{m.ActionsStarted,m.GoalUpdates,m.PlanRefusals,m.CancelRequests,m.StaleCancels,m.CancelConflicts,

@@ -14,9 +14,16 @@ public partial class GardenGame
         private readonly Dictionary<string,int> entries=new(),frames=new();
         private readonly HashSet<string> using_=new();
         private readonly List<string> timeline=new();private int tick;
+        // U.7: partners of every shared session (type + sorted participants), counted once per session.
+        private readonly SortedDictionary<string,int> partners=new(System.StringComparer.Ordinal);
+        private readonly HashSet<System.Guid> seenSessions=new();
+        internal static string PairKey(string type,IEnumerable<string> ids)=>type+":"+string.Join("+",ids.OrderBy(i=>i,System.StringComparer.Ordinal));
         internal void Sample(GardenGame game)
         {
             tick++;var actors=new List<(string Id,CharacterBody3D Actor)>{("main",game.friend)};
+            if(game.sharedSessions!=null)
+                foreach(var session in game.sharedSessions.Active)
+                    if(session.Members.Count>1 && seenSessions.Add(session.Id)){string key=PairKey(session.Type,session.Members.Select(m=>m.ChaoId));partners[key]=partners.GetValueOrDefault(key)+1;}
             actors.AddRange(game.world.GetChildren().OfType<GardenEgg>().Where(e=>e.Data.Hatched).Select(e=>(e.Data.Id,(CharacterBody3D)e)));
             foreach(var (id,actor) in actors)
             foreach(var (name,uses) in new (string,bool)[]{("Introduction",game.introductions.Uses(actor)),("Ball",game.ballGame.Uses(actor)),
@@ -30,6 +37,11 @@ public partial class GardenGame
         internal object Result(GardenGame game,float frameSeconds)=>new
         {
             ParticipantEntries=entries,Timeline=timeline,
+            Partners=partners,
+            MemoryKinds=new[]{game.pet}.Concat(game.pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)).SelectMany(p=>p.History.Events)
+                .GroupBy(e=>e.Kind.ToString()).OrderBy(g=>g.Key,System.StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>new{Records=g.Count(),Occurrences=g.Sum(e=>e.Occurrences)}),
+            Relationships=game.pet.SocialLinks.OrderBy(l=>l.First,System.StringComparer.Ordinal).ThenBy(l=>l.Second,System.StringComparer.Ordinal)
+                .Select(l=>new{Pair=l.First+"+"+l.Second,Forward=l.ScoreFrom(l.First),Reverse=l.ScoreFrom(l.Second),l.Met,l.Partner}).ToArray(),
             ParticipantSeconds=frames.ToDictionary(p=>p.Key,p=>p.Value*frameSeconds),
             Ball=new{game.ballGame.SessionsStarted,game.ballGame.GroundSessions,game.ballGame.TossSessions,game.ballGame.Invitations,game.ballGame.Accepted,
                 game.ballGame.Refused,game.ballGame.SoloCompleted,game.ballGame.SharedCompleted,game.ballGame.RepeatedThinking},
