@@ -93,8 +93,7 @@ public partial class GardenEgg
             ActivityAdapter.CancelAction("Sleep fixture setup");
             motion.Reset();
             rest.Request(Position);
-            Asleep = true;
-            napRemaining = ChaoRest.MinimumSleep;
+            autonomy.FallAsleep(Data.Chao);
         }, () => motion.Airborne);
     }
 }

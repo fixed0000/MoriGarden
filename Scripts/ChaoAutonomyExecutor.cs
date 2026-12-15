@@ -27,11 +27,51 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoRising Rising=new();
     internal readonly ChaoTouch Touch=new();
 
-    // Loop timers. roam: time to the next wander decision (also the wobble clock of a flight);
-    // gait: walk-cycle phase; callRemaining/callTarget: an answered player call.
-    internal float Roam, Gait, SleepDelay=14, CallRemaining, PetAnimation, NapRemaining, SwimBeat;
-    internal Vector3 CallTarget, WanderTarget;
-    internal bool LeapAfterRising;
+    // Loop timers. Roam: time to the next wander decision (also the wobble clock of a flight);
+    // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call. The owner changes them
+    // only through the narrow commands below.
+    private float Roam, Gait, SleepDelay=14, CallRemaining, PetAnimation, NapRemaining, SwimBeat;
+    private Vector3 CallTarget, WanderTarget;
+    private bool LeapAfterRising;
+
+    // ---- Commands and views for the owner's player-interaction layer (logic unchanged, U.8.1). ----
+    internal bool Called=>CallRemaining>0;
+    internal bool PetAnimating=>PetAnimation>0;
+    internal Vector3 WanderGoal=>WanderTarget;
+    internal float GaitPhase=>Gait;
+    internal void SetWanderGoal(Vector3 goal,float seconds){WanderTarget=goal;Roam=seconds;}
+    // Decide the next wander step at once (after petting, an offer, a landing or parking).
+    // U.8.3 (row 19): the wait after a set-down differs (Mori 3 s, resident 0, companion 1.2 s).
+    internal void RestartWander()=>Roam=0;
+    // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
+    internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
+    // U.8.3 (row 15): the resident answers for 11 s and walks to the fixed call point.
+    internal void BeginCall(Vector3 at,float seconds){CallTarget=at;CallRemaining=seconds;}
+    internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
+    internal void ClearCallAndNap(){NapRemaining=CallRemaining=0;}
+    // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
+    internal void FallAsleep(PetState? state){SetAsleep(state,true);NapRemaining=ChaoRest.MinimumSleep;}
+
+    // ---- The loop: one frame of one Chao, in the resident's order before U.8.1. ----
+    // Returns the owner's "changed" result (a meal finished, a landing); usingGroundRoute tells the owner
+    // whether the wander route still owns movement this frame.
+    internal bool Step(in ChaoAutonomyContext c,float dt,ref bool usingGroundRoute)
+    {
+        if (StepFrame(c,dt,out bool inWater)) return false;
+        if (StepSleep(c,dt)) return false;
+        if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
+        if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
+        if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,inWater,out bool careResult)) return careResult;
+        bool called=CountCall(c,dt);
+        if (StepIslandNap(c,dt,cliff==null,coordinatedLeisure,called)) return false;
+        if (StepPerchChoice(c,cliff==null,called,perchTime,inWater)) return false;
+        if (StepRest(c,dt,cliff==null,inWater,called)) return false;
+        SleepDelay-=dt;
+        if (StepLeisure(c,dt,cliff==null,inWater,coordinatedLeisure,called)) return false;
+        Roam-=dt;
+        if (TryStartSwim(c,cliff==null,called,coordinatedLeisure,inWater)) return false;
+        return StepWalk(c,dt,cliff,called,inWater,ref usingGroundRoute);
+    }
 
     // Step 1–9 of the frame: physiology, distress, perch clock, rising, touch, toys, recovery,
     // displaced rest. True: the frame ends here (the owner returns "no change").
@@ -124,7 +164,7 @@ internal sealed class ChaoAutonomyExecutor
         }
         if (arrived)
         {
-            SetAsleep(state,true); NapRemaining=ChaoRest.MinimumSleep;
+            FallAsleep(state);
             using var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state));
             if(pose.Granted)ImportedChao.SleepPose(visual,manners:state.Manners);
         }
@@ -236,4 +276,63 @@ internal sealed class ChaoAutonomyExecutor
     // U.8.3 (row 6): Mori starts its swim before picking the wander goal, from the garden zone only.
     internal bool TryStartSwim(in ChaoAutonomyContext c,bool noCliff,bool called,bool coordinatedLeisure,bool inWater)=>
         Roam<=0 && noCliff && !called && coordinatedLeisure && !inWater && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual);
+
+    // Wander goal, wander pause, the walk itself (ground route, rock route, call, water) and the pose.
+    internal bool StepWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,bool called,bool inWater,ref bool usingGroundRoute)
+    {
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        if (Roam<=0)
+        {
+            // U.8.3 (row 2): Mori picks within 5.4 m through KeepInGarden (pond, tree, kitchen), 4.5+2r s.
+            var pick=Wander.Pick(body,body.Position,4.7f);
+            WanderTarget=pick.Goal;
+            motion.ClearBlocked();
+            // No safe goal: stand briefly, then look again; never fake movement.
+            Roam=pick.Found ? 4.6f+c.Random()*2 : 1.5f+c.Random();
+        }
+        bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
+        if(ordinaryWalk && c.Actor().Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
+            WanderPause.Step(state,c.Id,new Vector2(body.Position.X-WanderTarget.X,body.Position.Z-WanderTarget.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
+        {c.Actor().PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
+        // U.8.3 (row 4): Mori's social wander goal also passes KeepInGarden.
+        var ordinaryGoal=ordinaryWalk && c.Garden is {} game ? game.SocialWanderGoal(body,visual,state,c.Id,WanderTarget,Wander) : WanderTarget;
+        // U.8.3 (rows 5, 15): in water Mori heads for GardenArt.SwimExit when leaving the pond; the
+        // resident keeps its wander goal. A call leads to the fixed call point (Mori: the live player).
+        Vector3 goal=cliff ?? (called ? CallTarget : ordinaryGoal);
+        var exit=motion.RouteOffUpperPlatform(body.Position,goal);
+        usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
+        Vector3 target=usingGroundRoute ? Wander.Next(body,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
+        Vector3 offset=target-body.Position; offset.Y=0;
+        bool wantsGround=usingGroundRoute && !offset.IsZeroApprox();
+        bool swimming=ChaoTraversalProfile.CanSwim(state);
+        if (cliff==null && !inWater)
+        {
+            if(usingGroundRoute || exit!=goal)offset=Wander.Steer(body,offset,dt);
+            offset=ChaoMotion.AvoidNeighbors(body,offset);
+        }
+        // The walk across the lawn to the foot of the rocks is ordinary ground: same local obstacle
+        // and neighbour avoidance (the trail marker post, the bed, trees), not a straight press.
+        else if (motion.CliffApproach && !inWater){offset=Wander.Steer(body,offset,dt);offset=ChaoMotion.AvoidNeighbors(body,offset);}
+        bool moving=motion.Step(body,offset,state,ChaoPlayerCall.Runs(ChaoActionContext.Garden,called,false,offset.Length()),inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
+        if(usingGroundRoute)
+        {
+            var routeStatus=Wander.Track(body,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));
+            if(!called)
+            {
+                c.Actor().ObserveWander(Wander.CurrentGoal,routeStatus,Wander.Replans);
+                if(routeStatus==WanderStatus.Failed)Roam=0;
+            }
+        }
+        if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(body.Position))usingGroundRoute=false;
+        inWater=motion.IsSwimmingAt(body.Position);
+        if (moving || inWater) Gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
+        ImportedChao.MovePose(visual,Gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
+        motion.PoseClimb(visual);
+        SwimAudio.Paddle(c.SwimSound,dt,inWater && (moving || !swimming),ref SwimBeat);
+        return c.Impact.Landing(state,hardLanding,hardLanding ? ExperienceSite(c,Perch) : null);
+    }
+
+    // U.7: where a physical event of this Chao happened (a perch visit names its perch).
+    internal static ChaoExperienceSite? ExperienceSite(in ChaoAutonomyContext c,ChaoPillarVisit perch)=>
+        ChaoExperience.SiteAt(c.State,c.Owner.Position.X,c.Owner.Position.Y,c.Owner.Position.Z,perch.ExperienceSource);
 }

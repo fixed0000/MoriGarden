@@ -25,12 +25,7 @@ public partial class GardenEgg : CharacterBody3D
     // U.8.1: the autonomy loop and its executors live in ChaoAutonomyExecutor; the names below are the
     // owner's views of them (player interaction and checks still use them as before).
     private readonly ChaoAutonomyExecutor autonomy=new();
-    private float roam { get=>autonomy.Roam; set=>autonomy.Roam=value; }
-    private float gait { get=>autonomy.Gait; set=>autonomy.Gait=value; }
-    private float sleepDelay { get=>autonomy.SleepDelay; set=>autonomy.SleepDelay=value; }
-    private float callRemaining { get=>autonomy.CallRemaining; set=>autonomy.CallRemaining=value; }
-    private float petAnimation { get=>autonomy.PetAnimation; set=>autonomy.PetAnimation=value; }
-    private Vector3 callTarget { get=>autonomy.CallTarget; set=>autonomy.CallTarget=value; }
+    private float gait=>autonomy.GaitPhase; // read-only view (diagnostic probes read it by name)
     private ChaoInterests interests=>autonomy.Interests;
     private ChaoPillarVisit pillar=>autonomy.Perch;
     private ChaoWander wander=>autonomy.Wander;
@@ -39,13 +34,12 @@ public partial class GardenEgg : CharacterBody3D
     private ChaoWanderPause wanderPause=>autonomy.WanderPause;
     private ChaoLeisure leisure=>autonomy.Leisure;
     internal ChaoLeisure LeisureExecutor=>leisure;
-    private Vector3 wanderTarget { get=>autonomy.WanderTarget; set=>autonomy.WanderTarget=value; }
-    internal Vector3 WanderGoal=>wanderTarget;
+    internal Vector3 WanderGoal=>autonomy.WanderGoal;
     internal ChaoMotion Motion=>motion;
     internal Node3D Visual=>visual;
-    internal bool CalledByPlayer=>callRemaining>0;
+    internal bool CalledByPlayer=>autonomy.Called;
     // Test hook: hand ordinary Wander a specific goal, as the regular goal picker would.
-    internal void SetWanderGoal(Vector3 goal,float seconds){wanderTarget=goal;roam=seconds;}
+    internal void SetWanderGoal(Vector3 goal,float seconds)=>autonomy.SetWanderGoal(goal,seconds);
     internal ChaoWander Wander=>wander;
     private bool reserved;
     private ChaoRest rest=>autonomy.Rest;
@@ -72,7 +66,7 @@ public partial class GardenEgg : CharacterBody3D
     internal void PrepareActivityFrame(float dt)
     {
         if(Chao is {} state && GetTree().CurrentScene is GardenGame game)
-            ActivityAdapter.Begin(dt,state,game.ActivityContext,Asleep,held || reserved || callRemaining>0 || touch.Active || InFlight,
+            ActivityAdapter.Begin(dt,state,game.ActivityContext,Asleep,held || reserved || autonomy.Called || touch.Active || InFlight,
                 game.GardenSocialUses(this),islandNap.IsVisiting || pillar.Active || pillar.RouteRequested || motion.OnCliffRoute || game.GardenWateringUses(this));
         if(Chao!=null && (rising.Active || distress.Busy || motion.Recovering || motion.Airborne || motion.WallClimbing || ImportedChao.Pausing(visual)))
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
@@ -87,10 +81,8 @@ public partial class GardenEgg : CharacterBody3D
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
     internal ChaoPillarVisit Perch => pillar; // test hook: start a chosen perch directly
-    private float napRemaining { get=>autonomy.NapRemaining; set=>autonomy.NapRemaining=value; }
     private ChaoRising rising=>autonomy.Rising;
     private ChaoTouch touch=>autonomy.Touch;
-    private bool leapAfterRising { get=>autonomy.LeapAfterRising; set=>autonomy.LeapAfterRising=value; }
     internal bool BeingPetted=>touch.Active;
     internal void ContinuePetting(bool held) => touch.Held=held;
     private AudioStreamPlayer3D swimSound = null!;
@@ -122,7 +114,7 @@ public partial class GardenEgg : CharacterBody3D
         !motion.Airborne && !motion.Recovering && !motion.LeavingPond && !motion.OnCliffRoute &&
         !rest.Requested && (!interests.Busy || forPlay && interests.CanPauseForSocial) &&
         (!leisure.Active || forPlay && leisure.CanPauseForSocial) && !pillar.Active && !fruitReaction.Busy &&
-        callRemaining<=0 && petAnimation<=0 && !GardenArt.IsPondWater(Position);
+        !autonomy.Called && !autonomy.PetAnimating && !GardenArt.IsPondWater(Position);
     public bool CanPet => !rising.Active && !motion.IsSwimmingAt(Position) && !Asleep && !islandNap.IsNapping && !InFlight && !held && !reserved && !distress.Busy && Chao?.CanAct==true && (petCooldown<=0 || interests.HasMeal);
 
     public static Color Pigment(string name) => new(name switch
@@ -162,6 +154,7 @@ public partial class GardenEgg : CharacterBody3D
                     GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
                     Courtship?.Suspend(this);
                     interests.Cancel(this,visual);
+                    // U.8.3 (row 18): Mori's pickup keeps its swim (swimmingTrip) planned.
                     pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
                     rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
                     wander.ClearRoute("picked up");
@@ -177,7 +170,7 @@ public partial class GardenEgg : CharacterBody3D
             ImportedChao.CloseEyes(visual,false);
             fruitReaction.Interrupt(visual);
             Asleep=false;
-            leapAfterRising=false;
+            autonomy.SetLeapAfterRising(false);
         }
         else eggHeld=true;
         if (shaking) ShakeTime+=dt;
@@ -212,10 +205,10 @@ public partial class GardenEgg : CharacterBody3D
         pillar.Cancel();
         motion.StopCliffRoute();
         if (Asleep || leisure.WatchingSky || islandNap.IsNapping) rising.Begin(visual);
-        if (Asleep) leapAfterRising=!rest.GroundRest;
+        if (Asleep) autonomy.SetLeapAfterRising(!rest.GroundRest);
         Data.Chao?.RestCycle.Interrupt(ChaoWakeCause.Command);
         rest.Cancel(); if (!rising.Active) leisure.Cancel(visual); islandNap.Cancel(visual); ImportedChao.CloseEyes(visual,false); Asleep=false;
-        callTarget=at; callRemaining=11;
+        autonomy.BeginCall(at,11); // U.8.3 (row 15)
     }
 
     public void Pet(bool eatingGift=false)
@@ -225,7 +218,7 @@ public partial class GardenEgg : CharacterBody3D
         if (leisure.WatchingSky) rising.Begin(visual);
         leisure.Cancel(visual);
         touch.Begin(Chao,visual,eating);
-        roam=0;
+        autonomy.RestartWander(); // U.8.3 (row 17): Mori's petting also ends its call and swim
         petCooldown=12;
     }
 
@@ -247,7 +240,7 @@ public partial class GardenEgg : CharacterBody3D
         interests.Cancel(this,visual);
         fruitReaction.Interrupt(visual);
     }
-    public void FinishOffer() { reserved=false; roam=0; }
+    public void FinishOffer() { reserved=false; autonomy.RestartWander(); }
     public void EatPose(float remaining) => ImportedChao.EatPose(visual,remaining);
 
     public bool Advance(float dt,IEnumerable<FruitTree>? fruitSlots=null,ToyCar? toy=null,Vector3? fruitCarrier=null,
@@ -277,7 +270,7 @@ public partial class GardenEgg : CharacterBody3D
             if (!distress.ThrowStep(this,visual,ref velocity,dt,hasPond:true,state:Chao)) return false;
             tossed=InFlight=false;
             Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z;
-            roam=0;
+            autonomy.RestartWander();
             return true;
         }
         bool changed=false;
@@ -299,8 +292,8 @@ public partial class GardenEgg : CharacterBody3D
         }
         if (!settled)
         {
-            if (Data.Hatched) visual.Rotation=new(.25f,0,Mathf.Sin(roam*21)*.21f);
-            roam+=dt;
+            float wobble=autonomy.FlightWobble(dt);
+            if (Data.Hatched) visual.Rotation=new(.25f,0,Mathf.Sin(wobble*21)*.21f);
             return changed;
         }
         InFlight=false;impact.FlightEnded();
@@ -312,7 +305,7 @@ public partial class GardenEgg : CharacterBody3D
         tossed=false;
         Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z;
         if (Cracked && !Data.Hatched) Hatch();
-        roam=0;
+        autonomy.RestartWander(); // U.8.3 (row 19): set-down wait
         return true;
     }
 
@@ -345,64 +338,7 @@ public partial class GardenEgg : CharacterBody3D
             IsInsideTree() ? GetTree().CurrentScene as GardenGame : null,GetParent() as Node3D ?? this,
             fruitSlots ?? Enumerable.Empty<FruitTree>(),toys,fruitCarrier,wateringCan,Courtship,Data.Color,
             motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf);
-        if (autonomy.StepFrame(frame,dt,out bool inWater)) return false;
-        if (autonomy.StepSleep(frame,dt)) return false;
-        if (autonomy.StepChoice(frame,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
-        if (autonomy.StepSwimOuting(frame,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
-        if (autonomy.StepCareAndInterests(frame,dt,cliff==null,coordinatedLeisure,inWater,out bool careResult)) return careResult;
-        bool called=autonomy.CountCall(frame,dt);
-        if (autonomy.StepIslandNap(frame,dt,cliff==null,coordinatedLeisure,called)) return false;
-        if (autonomy.StepPerchChoice(frame,cliff==null,called,perchTime,inWater)) return false;
-        if (autonomy.StepRest(frame,dt,cliff==null,inWater,called)) return false;
-        sleepDelay-=dt;
-        if (autonomy.StepLeisure(frame,dt,cliff==null,inWater,coordinatedLeisure,called)) return false;
-        roam-=dt;
-        if (autonomy.TryStartSwim(frame,cliff==null,called,coordinatedLeisure,inWater)) return false;
-        if (roam<=0)
-        {
-            var pick=wander.Pick(this,Position,4.7f);
-            wanderTarget=pick.Goal;
-            motion.ClearBlocked();
-            // No safe goal: stand briefly, then look again; never fake movement.
-            roam=pick.Found ? 4.6f+GD.Randf()*2 : 1.5f+GD.Randf();
-        }
-        bool ordinaryWalk=!called && cliff==null && !inWater && !motion.LeavingPond && !motion.Airborne;
-        if(ordinaryWalk && ActivityAdapter.Allows(ChaoActivity.Wander) && GetTree().CurrentScene is GardenGame pauseGame &&
-            wanderPause.Step(state,Data.Id,new Vector2(Position.X-wanderTarget.X,Position.Z-wanderTarget.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
-        {ActivityAdapter.PauseWander();usingGroundRoute=true;motion.Step(this,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,gait,false,false,false,false,false,false);return false;}
-        var ordinaryGoal=ordinaryWalk && GetTree().CurrentScene is GardenGame game ? game.SocialWanderGoal(this,visual,state,Data.Id,wanderTarget,wander) : wanderTarget;
-        Vector3 goal=cliff ?? (called ? callTarget : ordinaryGoal);
-        var exit=motion.RouteOffUpperPlatform(Position,goal);
-        usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
-        Vector3 target=usingGroundRoute ? wander.Next(this,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
-        Vector3 offset=target-Position; offset.Y=0;
-        bool wantsGround=usingGroundRoute && !offset.IsZeroApprox();
-        bool swimming=ChaoTraversalProfile.CanSwim(state);
-        if (cliff==null && !inWater)
-        {
-            if(usingGroundRoute || exit!=goal)offset=wander.Steer(this,offset,dt);
-            offset=ChaoMotion.AvoidNeighbors(this,offset);
-        }
-        // The walk across the lawn to the foot of the rocks is ordinary ground: same local obstacle
-        // and neighbour avoidance (the trail marker post, the bed, trees), not a straight press.
-        else if (motion.CliffApproach && !inWater){offset=wander.Steer(this,offset,dt);offset=ChaoMotion.AvoidNeighbors(this,offset);}
-        bool moving=motion.Step(this,offset,state,ChaoPlayerCall.Runs(ChaoActionContext.Garden,called,false,offset.Length()),inWater,dt,true,out bool hardLanding,allowIslandDrift:!called);
-        if(usingGroundRoute)
-        {
-            var routeStatus=wander.Track(this,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));
-            if(!called)
-            {
-                ActivityAdapter.ObserveWander(wander.CurrentGoal,routeStatus,wander.Replans);
-                if(routeStatus==WanderStatus.Failed)roam=0;
-            }
-        }
-        if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(Position))usingGroundRoute=false;
-        inWater=motion.IsSwimmingAt(Position);
-        if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
-        ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
-        motion.PoseClimb(visual);
-        SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref autonomy.SwimBeat);
-        return impact.Landing(state,hardLanding,hardLanding ? ExperienceSite() : null);
+        return autonomy.Step(frame,dt,ref usingGroundRoute);
     }
     // U.7: where a physical event of this resident happened (a perch visit names its perch).
     private ChaoExperienceSite? ExperienceSite()=>Data.Chao is {} chao ? ChaoExperience.SiteAt(chao,Position.X,Position.Y,Position.Z,pillar.ExperienceSource) : null;
@@ -450,7 +386,7 @@ public partial class GardenEgg : CharacterBody3D
         pillar.Cancel();
         motion.Reset();
         Asleep=false;
-        InFlight=false; Cracked=false; velocity=Vector3.Zero; roam=0;
+        InFlight=false; Cracked=false; velocity=Vector3.Zero; autonomy.RestartWander();
         Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z;
     }
 
@@ -478,7 +414,7 @@ public partial class GardenEgg : CharacterBody3D
         {
             activityAdapter?.CancelAction("Physical state changed");
             interests.Cancel(this,visual);leisure.Cancel(visual);rest.Cancel();islandNap.Cancel(visual);pillar.Cancel();rising.Cancel();touch.Cancel();
-            fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;napRemaining=callRemaining=0;
+            fruitReaction.Interrupt(visual);distress.Reset();motion.Reset();Asleep=false;reserved=false;autonomy.ClearCallAndNap();
             if(GetTree().CurrentScene is GardenGame game)game.CancelLifeActivities(this);
         }
         var previousArt=visual;

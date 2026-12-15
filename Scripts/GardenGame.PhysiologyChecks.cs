@@ -292,7 +292,7 @@ public partial class GardenEgg
 {
     internal object PhysiologyRestOwner=>rest;
     internal void PhysiologyFixtureStep(float dt)=>StepPhysiology(dt);
-    internal void PhysiologyFixtureSleep(){rest.Cancel();Asleep=true;napRemaining=ChaoRest.MinimumSleep;}
+    internal void PhysiologyFixtureSleep(){rest.Cancel();autonomy.FallAsleep(Data.Chao);}
     internal void PhysiologyFixtureWake()=>rest.Wake(Data.Chao);
 }
 
