@@ -52,6 +52,7 @@ public partial class GardenEgg : CharacterBody3D
     internal void ClearUpset() => impact.SetShown(0);
     private readonly ChaoMotion motion=new();
     private readonly ChaoDistress distress=new();
+    internal bool Distressed=>distress.Busy;
     private GardenActivityAdapter? activityAdapter;
     internal GardenActivityAdapter ActivityAdapter=>activityAdapter ??=new(this,()=>visual,interests,rest,leisure,motion,Data.Id,
         IsInsideTree() ? (GetTree().CurrentScene as GardenGame)?.ActionSession : null);
@@ -185,11 +186,7 @@ public partial class GardenEgg : CharacterBody3D
         InFlight=true;
         motion.Reset();
         tossed=thrown;
-        if (thrown)
-        {
-            if (Data.Hatched && Data.Chao!=null) distress.BeginThrow();
-            impact.Thrown(Data.Chao,Data.Hatched);
-        }
+        if (thrown) ChaoPlayerThrow.Begin(Data.Chao,Data.Hatched && Data.Chao!=null,Data.Hatched,distress,impact);
         else impact.BeginFlight();
         Cracked=!Data.Hatched && !thrown && ShakeTime>5;
         visual.Rotation=Vector3.Zero;

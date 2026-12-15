@@ -20,8 +20,8 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Pet.State.Carry.HeldBy(ImportedChao.PlayerCarry);
-    internal bool Busy=>Held || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
+    internal bool Busy=>Held || InFlight || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
     // FIX.U7B: answering the player's call (Q) walks, as in the garden (ChaoPlayerCall).
@@ -42,9 +42,42 @@ internal sealed partial class ExpeditionCompanion
         var context=PhysiologyContext;
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         Pet.State.Physiology.Step(context,dt);
-        // The impact contract's display timer (a companion is never thrown; hard landings still count).
+        // The impact contract's display timer (hard landings, and since FIX.U7B a throw).
         if(Impact.Showing || upsetShown){Impact.Advance(dt);upsetShown=Impact.Showing;Orb?.SetUpset(upsetShown);}
+        distress.Tick(dt);Orb?.SetDistressed(distress.Upset);
     }
+    // FIX.U7B: the garden's pickup reaction, throw and landing (ChaoDistress, ChaoPlayerThrow).
+    private readonly ChaoDistress distress=new();
+    private Vector3 throwVelocity;
+    private float flightTime;
+    internal bool InFlight { get; private set; }
+    internal bool Distressed=>distress.Busy;
+    internal int Throws { get; private set; }
+    internal int Landings { get; private set; }
+    // Thrown from the player's arms: the carry ends as "thrown", the flight belongs to Distress.
+    internal void Thrown(Vector3 impulse)
+    {
+        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"thrown");
+        motion.Reset();throwVelocity=impulse;flightTime=0;InFlight=true;Throws++;
+        Intent=ExpeditionIntent.Observe;Remaining=0;
+        ChaoPlayerThrow.Begin(Pet.State,Pet.State.CanAct,true,distress,Impact);
+    }
+    // In the air until the landing; a flight over nothing (off the area) comes down on the area's
+    // nearest safe ground, and a landing in deep water or on unwalkable ground is moved there too.
+    internal void StepThrown(float dt,ExpeditionNavigation nav)
+    {
+        var state=Pet.State;
+        StepPhysiology(dt);voice.Step(Art,state,false,dt);
+        flightTime+=dt;
+        if(flightTime>6 || Body.Position.Y<nav.Height(Body.Position.X,Body.Position.Z)-4)
+        {Body.Position=nav.Nearest(Body.Position)+Vector3.Up*.6f;Body.ResetPhysicsInterpolation();flightTime=0;}
+        if(!distress.ThrowStep(Body,Art,ref throwVelocity,dt,hasPond:false,state))return;
+        InFlight=false;Landings++;motion.Reset();
+        if(!nav.Safe(Body.Position)){Body.Position=nav.Nearest(Body.Position);Body.ResetPhysicsInterpolation();}
+        SetIntent(ExpeditionIntent.Observe,Body.Position,1.2f);
+    }
+    // A relocation of the team while a companion flies: it lands where it is put.
+    internal void AbortFlight(){if(!InFlight)return;InFlight=false;throwVelocity=Vector3.Zero;distress.Reset();motion.Reset();}
     // U.6 FIX: a fall from a ledge or a failed flight lands through the same contract as Mori and
     // the residents: one HardLanding upset per landing, 9 s of display.
     internal readonly ChaoImpact Impact=new();
@@ -160,6 +193,7 @@ internal sealed partial class ExpeditionCompanion
         }
         var body=Body;
         if(!Pet.State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",CancelForPickup,()=>GodotObject.IsInstanceValid(body)))CancelForPickup();
+        distress.PickUp(Art,Pet.State.Carry.WokeOnPickup);
         Intent=ExpeditionIntent.Observe; Remaining=0;
     }
     internal void StepHeld(float dt)
@@ -171,7 +205,7 @@ internal sealed partial class ExpeditionCompanion
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)
     {
-        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
+        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); distress.PutDown(); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
         SetIntent(ExpeditionIntent.Observe,at,1.2f);
     }
@@ -182,6 +216,7 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
         SyncActionPhase();
+        if(distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
         if(state.RestCycle.Owns(this) && state.RestCycle.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)state.RestCycle.Finish(this);
         if (CompanionThinking)

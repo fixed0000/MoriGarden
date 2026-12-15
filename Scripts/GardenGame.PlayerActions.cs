@@ -49,13 +49,17 @@ public partial class GardenGame
         Save();
     }
 
+    // E throws instead of setting down while the player moves, or (a Chao that can act) jumps.
+    private bool? throwForCheck;
+    private bool PlayerThrows(bool chaoInArms)=>throwForCheck ?? (MovementAxes().LengthSquared()>0 || chaoInArms && IsPlayerAirborne());
+
     private bool IsPlayerAirborne() => verticalSpeed>.05f ||
         player.MoveAndCollide(Vector3.Down*.10f,testOnly:true) is not { } floor || floor.GetNormal().Y<.58f;
 
     private void Interact()
     {
-        // A carried expedition companion: E sets it down (no throwing a companion).
-        if (heldCompanion!=null) { if(!pickingItem && releasePose<=0)SetCompanionDown(); return; }
+        // A carried expedition companion: the same set-down or throw as a garden resident.
+        if (heldCompanion!=null) { if(!pickingItem && releasePose<=0)ReleaseCompanion(PlayerThrows(heldCompanion.Pet.State.CanAct)); return; }
         if(Wildlife?.Interact(player)==true)return;
         if(SiteMission?.Interact(player)==true)return;
         if (CanTakeMeal())
@@ -65,8 +69,7 @@ public partial class GardenGame
         }
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || moriInFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
         var pickup=NearestPickup();
-        bool throwItem=MovementAxes().LengthSquared()>0 ||
-            ((carrying && pet.CanAct || heldEgg is {Data.Hatched:true,Chao:not null}) && IsPlayerAirborne());
+        bool throwItem=PlayerThrows(carrying && pet.CanAct || heldEgg is {Data.Hatched:true,Chao:not null});
         if (heldEgg!=null)
         {
             ReleaseObject(heldEgg.Position,throwItem,impulse=>
@@ -311,8 +314,7 @@ public partial class GardenGame
         if (toss)
         {
             throwVelocity = ThrowImpulse();
-            if (pet.CanAct) moriDistress.BeginThrow();
-            moriImpact.Thrown(pet,!pet.IsEgg);
+            ChaoPlayerThrow.Begin(pet,pet.CanAct,!pet.IsEgg,moriDistress,moriImpact);
             if (pet.CanAct) Save();
         }
         Notify(toss ? "Mori was thrown." : "You set Mori down.");

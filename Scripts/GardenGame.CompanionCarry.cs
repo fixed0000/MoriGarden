@@ -39,6 +39,17 @@ public partial class GardenGame
         return GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count>0;
     }
 
+    // FIX.U7B: E with a companion in the arms sets it down, or throws it while moving or jumping,
+    // exactly as with a garden resident (ChaoPlayerThrow).
+    private void ReleaseCompanion(bool toss)
+    {
+        if (heldCompanion is not {} member) return;
+        if (!toss) { SetCompanionDown(); return; }
+        heldCompanion=null;
+        ReleaseObject(member.Body.Position,true,impulse=>member.Thrown(impulse));
+        Notify($"{member.Pet.State.Name} was thrown.");
+    }
+
     private void SetCompanionDown()
     {
         if (heldCompanion is not {} member) return;

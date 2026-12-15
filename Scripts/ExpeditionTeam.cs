@@ -130,7 +130,7 @@ internal sealed class ExpeditionTeam
         int heard=0;
         foreach(var member in Members)
         {
-            if(member.Held)continue; // in the player's arms already
+            if(member.Held || member.InFlight)continue; // in the player's arms or in the air
             if(command=="Call" && (!member.Pet.State.RespondsToCall || member.Sleeping && member.Pet.State.Energy<12))continue;
             if(command=="Call")heard++;
             // Unified cancel with individual readiness: only companions that respond stop their action.
@@ -183,6 +183,7 @@ internal sealed class ExpeditionTeam
         foreach(var m in Members)
         {
             if(m.Held){m.StepHeld(dt);continue;} // carried: the others go on as usual
+            if(m.InFlight){m.StepThrown(dt,nav);continue;} // thrown: Distress owns it until the landing
             if(!m.Pet.State.CanAct)continue;
             float distance=ExpeditionCompanion.Flat(m.Body.Position,player);
             bool mustRegroup=Order==ExpeditionOrder.Follow && distance>9+(m.Pet.State.Curiosity+100)*.012f;
@@ -198,7 +199,7 @@ internal sealed class ExpeditionTeam
             m.Step(dt,nav,camera,player);
             Discoveries.Present(m,player,dt);
         }
-        ChaoContacts.Resolve(Members.Where(m=>!m.Held).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
+        ChaoContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)
             if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2 &&
                 Shared.For(m.Pet.Id) is {Type:"ExpeditionSharedRest"} rest && rest.MemberFor(peer.Pet.Id)!=null)
@@ -335,7 +336,7 @@ internal sealed class ExpeditionTeam
     }
     internal void PushPlayer(CharacterBody3D player)
     {
-        var list=Members.Where(m=>!m.Held).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList();
+        var list=Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList();
         list.Add(new(player,true,.26f));ChaoContacts.Resolve(list);
     }
     internal void Reposition(Vector3 player)
@@ -345,6 +346,6 @@ internal sealed class ExpeditionTeam
         formation.Clear();
         lastPlayer=player;
         var placed=new List<Vector3>();
-        foreach(var m in Members.Where(m=>!m.Held)) { m.ResetWaterTravel();m.Body.Position=Spawn(player,placed.Count,placed);placed.Add(m.Body.Position);m.Body.ResetPhysicsInterpolation();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3); }
+        foreach(var m in Members.Where(m=>!m.Held)) { m.AbortFlight();m.ResetWaterTravel();m.Body.Position=Spawn(player,placed.Count,placed);placed.Add(m.Body.Position);m.Body.ResetPhysicsInterpolation();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,3); }
     }
 }
