@@ -37,7 +37,7 @@ public static class ExpeditionDecisions
             ExpeditionIntent.Explore=>new(.5f,0,curiosity*3+.45f*traits.Curious+.3f*traits.Energetic,Initiative:initiative*2),
             ExpeditionIntent.Observe=>new(1.2f,0,(1-curiosity)*2-.25f*traits.Energetic),
             ExpeditionIntent.Rest=>new(.35f,(100-pet.Energy)/22f,-.18f*traits.Energetic),
-            ExpeditionIntent.Sleep=>new(0,ChaoRestPolicy.SleepNeed(pet.Energy,ChaoRestContext.Expedition),0),
+            ExpeditionIntent.Sleep=>new(0,ChaoRestPolicy.SleepNeed(pet,ChaoRestContext.Expedition),0),
             ExpeditionIntent.Social=>new(.1f,.15f*pet.SocialNeed/100,
                 pet.Sociability/22f+(pet.Kindness+100)/160f-(pet.Aggressiveness+100)/300f
                 +.45f*traits.Chatty-.6f*traits.Solitude),
@@ -50,7 +50,7 @@ public static class ExpeditionDecisions
         action switch
         {
             ExpeditionIntent.Investigate=>"Requires a concrete discovery target",
-            ExpeditionIntent.Sleep when ChaoRestPolicy.SleepReadiness(pet.Energy,ChaoRestContext.Expedition) is {Allowed:false} not_ready=>not_ready.Reason,
+            ExpeditionIntent.Sleep when ChaoRestPolicy.SleepReadiness(pet,ChaoRestContext.Expedition) is {Allowed:false} not_ready=>not_ready.Reason,
             ExpeditionIntent.Rest or ExpeditionIntent.Sleep when !safeRest=>"No safe resting surface",
             ExpeditionIntent.Social when !company=>"No available mutual acquaintance",
             ExpeditionIntent.Follow when !allowFollow=>"Wait order limits activity to the anchor",

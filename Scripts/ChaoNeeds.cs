@@ -22,6 +22,11 @@ public sealed class ChaoNeeds
     private readonly Dictionary<ChaoNeed,(NeedUrgency Level,double Seconds)> levels=new();
     private static readonly ChaoNeed[] AllNeeds=Enum.GetValues<ChaoNeed>();
     private double aloneSeconds;
+    // Points on the shared 0–100 need scale that a context asked about, with their latched state.
+    private readonly Dictionary<(ChaoNeed Need,float Point),bool> crossings=new();
+    private readonly Dictionary<(ChaoNeed Need,float Point),float> bands=new();
+    // The same 5-point band the urgency levels use to fall back (a level drops below level*25-5).
+    public const float HysteresisBand=5;
     public const float AwakeSocialRate=.02f, SleepingSocialRate=.001f, LonelySocialRate=.015f;
     public const double LonelyAfterSeconds=1200;
     internal ChaoNeeds(PetState pet) => this.pet=pet;
@@ -29,6 +34,8 @@ public sealed class ChaoNeeds
     {
         var copy=new ChaoNeeds(owner){aloneSeconds=aloneSeconds};
         foreach(var entry in levels)copy.levels[entry.Key]=entry.Value;
+        foreach(var entry in crossings)copy.crossings[entry.Key]=entry.Value;
+        foreach(var entry in bands)copy.bands[entry.Key]=entry.Value;
         return copy;
     }
     public float Hunger => 100-Meter(pet.Fullness);
@@ -60,6 +67,8 @@ public sealed class ChaoNeeds
         pet.SocialNeed=Math.Clamp(pet.SocialNeed+seconds*(sleeping ? SleepingSocialRate : AwakeSocialRate)+(float)lonelyTime*LonelySocialRate,0,100);
         Refresh();
         foreach(var key in AllNeeds){var state=levels[key];levels[key]=(state.Level,Math.Min(1e9,state.Seconds+seconds));}
+        // Latched points follow every physiological step, so reading them (diagnostics) never decides.
+        foreach(var point in crossings.Keys.ToArray())Past(point.Need,point.Point,bands[point]);
     }
     internal void PositiveContact(float relief)
     { pet.SocialNeed=Math.Clamp(pet.SocialNeed-relief,0,100);aloneSeconds=0;Refresh(); }
@@ -71,6 +80,18 @@ public sealed class ChaoNeeds
         foreach(var need in AllNeeds) signature=(signature<<2)|(int)levels[need].Level;
         return signature;
     }
+
+    // A context's point on the shared scale (e.g. expedition sleep at Fatigue 60): passed above the
+    // point, and it stays passed until the value falls below point - band.
+    public bool Past(ChaoNeed need,float point,float band=HysteresisBand)
+    {
+        float value=Value(need);
+        bool was=Latched(need,point);
+        bool now=value>point || was && band>0 && value>point-band;
+        crossings[(need,point)]=now;bands[(need,point)]=band;
+        return now;
+    }
+    public bool Latched(ChaoNeed need,float point)=>crossings.TryGetValue((need,point),out bool latched) && latched;
 
     public NeedEvaluation Evaluate(NeedActionContext context=NeedActionContext.None)
     {

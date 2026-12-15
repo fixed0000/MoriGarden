@@ -136,7 +136,7 @@ public sealed class ChaoPhysiology
     public object SleepAvailability()
     {
         var context=owner ?? lastContext;
-        var readiness=ChaoRestPolicy.SleepReadiness(pet.Energy,context?.Rest ?? ChaoRestContext.Garden,pet.DailyRhythm);
+        var readiness=ChaoRestPolicy.SleepReadiness(pet,context?.Rest ?? ChaoRestContext.Garden,pet.DailyRhythm);
         return new{context=context?.Name ?? "none",ready=readiness.Allowed,reason=readiness.Reason,
             place=context?.Rest==ChaoRestContext.Garden ? pet.GardenSleepAvailability : context?.Rest==ChaoRestContext.Expedition ? "Requires a safe resting surface of the area" : "No sleep in this context",
             criticalFatigue=ChaoRestPolicy.CriticalFatigue(pet)};
@@ -318,10 +318,13 @@ public sealed record ChaoRestReadiness(bool Allowed,string Reason);
 
 // Context parameters of the shared rest policy. The values are the published per-context rules,
 // kept as explicit parameters instead of separate implementations.
-public sealed record ChaoRestContext(string Name,float SleepBelowEnergy,float? NightSleepAtOrBelowEnergy,float NightIntensity,bool UsesDailyRhythm,string NotTiredReason)
+// FatigueHysteresis > 0 (U.6 FIX, the expedition): readiness is a point on the shared ChaoNeeds Fatigue
+// scale (FatiguePoint = 100 - SleepBelowEnergy) latched with that band, not an Energy comparison.
+public sealed record ChaoRestContext(string Name,float SleepBelowEnergy,float? NightSleepAtOrBelowEnergy,float NightIntensity,bool UsesDailyRhythm,string NotTiredReason,float FatigueHysteresis=0)
 {
+    public float FatiguePoint=>100-SleepBelowEnergy;
     public static readonly ChaoRestContext Garden=new("garden",58,75,.60f,true,"");
-    public static readonly ChaoRestContext Expedition=new("expedition",40,null,0,false,"Not tired enough to sleep");
+    public static readonly ChaoRestContext Expedition=new("expedition",40,null,0,false,"Not tired enough to sleep",ChaoNeeds.HysteresisBand);
     public static readonly ChaoRestContext None=new("no rest",0,null,0,false,"Sleep is not available here");
 }
 
@@ -334,6 +337,15 @@ public static class ChaoRestPolicy
 
     // Physiological readiness to sleep. Fatigue itself comes from ChaoNeeds; the night rule only
     // widens readiness where the context really has garden time.
+    // A context on the shared Fatigue scale decides from the Chao's own ChaoNeeds, with hysteresis.
+    public static ChaoRestReadiness SleepReadiness(PetState pet,ChaoRestContext context,GardenRhythmContext? rhythm=null)
+    {
+        if(context.FatigueHysteresis<=0)return SleepReadiness(pet.Energy,context,rhythm);
+        float point=context.FatiguePoint;
+        if(!pet.Needs.Past(ChaoNeed.Fatigue,point,context.FatigueHysteresis))return new(false,context.NotTiredReason);
+        return pet.Needs.Fatigue>point ? new(true,$"Tired: Fatigue > {point:0}")
+            : new(true,$"Still tired: Fatigue > {point-context.FatigueHysteresis:0} since passing {point:0}");
+    }
     public static ChaoRestReadiness SleepReadiness(float energy,ChaoRestContext context,GardenRhythmContext? rhythm=null)
     {
         if(context.NightSleepAtOrBelowEnergy is not {} night)
@@ -349,6 +361,8 @@ public static class ChaoRestPolicy
     // Bed and ground sleep (Mori and residents): the minimum sleep has passed and Energy is full.
     public static bool WakesNaturally(float minimumSleepLeft,float energy)=>minimumSleepLeft<=0 && energy>=Rested;
     public static float SleepNeed(float energy,ChaoRestContext context)=>Math.Max(0,(context.SleepBelowEnergy-energy)/5f);
+    // The same factor measured on the shared Fatigue scale: (Fatigue - point)/5, 0 at the point.
+    public static float SleepNeed(PetState pet,ChaoRestContext context)=>Math.Max(0,(pet.Needs.Fatigue-context.FatiguePoint)/5f);
     public static bool CriticalFatigue(PetState pet)=>pet.Needs.Evaluate().Priorities[(int)ChaoNeed.Fatigue].Level==NeedUrgency.Critical;
     public static bool CriticalHunger(PetState pet)=>pet.Needs.Evaluate().Priorities[(int)ChaoNeed.Hunger].Level==NeedUrgency.Critical;
     internal static string Format(float value)=>value.ToString("0.##",CultureInfo.InvariantCulture);
