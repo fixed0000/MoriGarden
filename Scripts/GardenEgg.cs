@@ -347,26 +347,7 @@ public partial class GardenEgg : CharacterBody3D
             motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf);
         if (autonomy.StepFrame(frame,dt,out bool inWater)) return false;
         if (autonomy.StepSleep(frame,dt)) return false;
-        if (ImportedChao.StepActionPause(visual,dt)) return false;
-        if (!motion.Airborne && !islandNap.IsVisiting && !pillar.Active && Courtship?.Sit(this,visual,state,Data.Color,(Node3D)GetParent(),dt)==true)
-        {
-            rest.Cancel(); leisure.Cancel(visual);
-            return false;
-        }
-        ActivityAdapter.Select(!motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0);
-        if(GetTree().CurrentScene is GardenGame ownerGame && ownerGame.GardenSocialUses(this))return false;
-        bool coordinatedLeisure=ActivityAdapter.Allows(ChaoActivity.Leisure);
-        // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
-        bool perchTime=coordinatedLeisure || ActivityAdapter.Allows(ChaoActivity.Wander);
-        bool startCliff=perchTime && pillar.RouteRequested && !motion.OnCliffRoute && callRemaining<=0 && !inWater && !motion.Airborne &&
-            !motion.LeavingPond && !islandNap.IsVisiting && !rest.Requested && !leisure.Active && !pillar.Active && state.Energy>=ChaoRestPolicy.CliffRouteMinimum;
-        Vector3? cliff=callRemaining>0 ? null : motion.CliffTarget(Position,dt,startCliff);
-        if (startCliff && cliff!=null)
-        {
-            pillar.RouteStarted();
-            interests.Cancel(this,visual);
-            wateringCan?.Cancel(this);
-        }
+        if (autonomy.StepChoice(frame,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         // A Leisure swim owns the Chao until it is back on the shore (see ChaoSwimOuting).
         if (cliff==null && swimOuting.Active)
         {
@@ -386,15 +367,7 @@ public partial class GardenEgg : CharacterBody3D
                 return swimLanding;
             }
         }
-        if (cliff==null && wateringCan?.Step(this,visual,state,motion,dt,coordinatedLeisure && callRemaining<=0 && !rest.Requested && !islandNap.IsVisiting && !leisure.Active)==true)
-            return false;
-        if (pillar.Active && pillar.Step(this,visual,state,motion,dt)) return false;
-        bool canChoose=coordinatedLeisure && !motion.Airborne && !motion.LeavingPond && !inWater && callRemaining<=0 &&
-            !rest.Requested && !islandNap.IsVisiting && !leisure.Active;
-        if (cliff==null && interests.Step(this,visual,state,motion,dt,false,fruitSlots ?? Enumerable.Empty<FruitTree>(),
-            toys,out bool fed))
-            return fed;
-        if (cliff==null && !motion.LeavingPond && fruitReaction.Step(this,visual,state,motion,fruitCarrier,dt)) return false;
+        if (autonomy.StepCareAndInterests(frame,dt,cliff==null,coordinatedLeisure,inWater,out bool careResult)) return careResult;
         callRemaining=Mathf.Max(0,callRemaining-dt);
         bool called=callRemaining>0 && Position.DistanceTo(callTarget)>1.2f;
         if (autonomy.StepIslandNap(frame,dt,cliff==null,coordinatedLeisure,called)) return false;

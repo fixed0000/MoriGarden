@@ -130,4 +130,53 @@ internal sealed class ChaoAutonomyExecutor
         }
         return true;
     }
+
+    // Action pause, courtship seat, coordinator choice, social ownership, rock route start.
+    // True: the frame ends here.
+    internal bool StepChoice(in ChaoAutonomyContext c,float dt,bool inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)
+    {
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        coordinatedLeisure=perchTime=false;cliff=null;
+        if (ImportedChao.StepActionPause(visual,dt)) return true;
+        // U.8.3 (row 25): courtship stays outside the U.4 cycle (designer decision 10).
+        if (!motion.Airborne && !IslandNap.IsVisiting && !Perch.Active && c.Courtship?.Sit(body,visual,state,c.Color,c.World,dt)==true)
+        {
+            Rest.Cancel(); Leisure.Cancel(visual);
+            return true;
+        }
+        // U.8.3 (row 22): the coordinator's free-time set differs (Mori: swim outing; resident: watering can).
+        c.Actor().Select(!motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0);
+        if(c.Garden?.GardenSocialUses(body)==true)return true;
+        coordinatedLeisure=c.Actor().Allows(ChaoActivity.Leisure);
+        // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
+        perchTime=coordinatedLeisure || c.Actor().Allows(ChaoActivity.Wander);
+        bool startCliff=perchTime && Perch.RouteRequested && !motion.OnCliffRoute && CallRemaining<=0 && !inWater && !motion.Airborne &&
+            !motion.LeavingPond && !IslandNap.IsVisiting && !Rest.Requested && !Leisure.Active && !Perch.Active && state.Energy>=ChaoRestPolicy.CliffRouteMinimum;
+        cliff=CallRemaining>0 ? null : motion.CliffTarget(body.Position,dt,startCliff);
+        if (startCliff && cliff!=null)
+        {
+            Perch.RouteStarted();
+            Interests.Cancel(body,visual);
+            c.WateringCan?.Cancel(body);
+        }
+        return false;
+    }
+
+    // Watering can, perch visit, interests (food and toys), reaction to the player's fruit.
+    // True: the frame ends here with the owner's result in "result".
+    internal bool StepCareAndInterests(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,bool inWater,out bool result)
+    {
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        result=false;
+        if (noCliff && c.WateringCan?.Step(body,visual,state,motion,dt,coordinatedLeisure && CallRemaining<=0 && !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active)==true)
+            return true;
+        if (Perch.Active && Perch.Step(body,visual,state,motion,dt)) return true;
+        bool canChoose=coordinatedLeisure && !motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0 &&
+            !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active;
+        if (noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
+            c.Toys,out bool fed))
+        {result=fed;return true;}
+        if (noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
+        return false;
+    }
 }
