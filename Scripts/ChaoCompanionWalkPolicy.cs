@@ -48,7 +48,7 @@ internal sealed class ChaoCompanionWalkPolicy
         {
             x.Needs.PositiveContact(4);y.Needs.PositiveContact(4);
             // U.7: the social trace of a finished walk or rest is the shared semantic event.
-            if(root!=null)ChaoSocial.SpentTimeTogether(root,activity,new[]{(a,x),(b,y)},activity==ChaoSocialActivity.SharedRest ? "rest-garden" : "walk-garden","garden",eventId);
+            if(root!=null)ChaoSocial.SpentTimeTogether(root,activity,new[]{(a,x),(b,y)},activity==ChaoSocialActivity.RestBreak ? "rest-garden" : "walk-garden","garden",eventId);
             else {x.SocialSelection.LastCompletedPartner=b;y.SocialSelection.LastCompletedPartner=a;}
         }
     }

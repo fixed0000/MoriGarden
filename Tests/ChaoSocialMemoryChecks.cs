@@ -76,6 +76,8 @@ internal static class ChaoSocialMemoryChecks
             check(link.Partner && link.Score==55,"courtship keeps its values (Partner, score at least 55)");
             var walkRoot=Root("b");var wa=walkRoot;var wb=walkRoot.GardenEggs[0].Chao!;
             ChaoSocial.SpentTimeTogether(walkRoot,ChaoSocialActivity.CompanionWalk,new[]{("main",wa),("b",wb)},"walk-garden","garden","walk-1");
+            var br=Root("b");ChaoSocial.SpentTimeTogether(br,ChaoSocialActivity.RestBreak,new[]{("main",br),("b",br.GardenEggs[0].Chao!)},"rest-garden","garden","rest-b");
+            check(br.History.Events.Count==0 && br.GardenEggs[0].Chao!.History.Events.Count==0 && br.SocialSelection.LastCompletedPartner=="b","the garden rest break keeps its U.4 rule: no memory or relationship, only partner recency");
             check(wa.History.Events.Count==0 && wa.SocialSelection.LastCompletedPartner=="b" && wb.SocialSelection.LastCompletedPartner=="main",
                 "a finished walk changes only partner recency (no memory or relationship value, as before)");
         }
@@ -95,8 +97,8 @@ internal static class ChaoSocialMemoryChecks
             check(!new ChaoImpact().Landing(Chao("x"),false,site) && new ChaoImpact().Landing(Chao("y"),true,null),"an ordinary landing leaves nothing; without a site the U.6 reaction is unchanged");
 
             var root=Root("r","c");var r=root.GardenEggs[0].Chao!;var c=root.GardenEggs[1].Chao!;Know(root,"main","r",10,10);Know(root,"r","c",10,10);
-            ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.SharedRest,new[]{("main",root),("r",r)},"rest-garden","garden","rest-1");
-            ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.SharedRest,new[]{("r",r),("c",c)},"rest-garden","garden","rest-2");
+            ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.SharedRest,new[]{("main",root),("r",r)},"rest-meadow","meadow","rest-1");
+            ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.SharedRest,new[]{("r",r),("c",c)},"rest-meadow","meadow","rest-2");
             string Rest(PetState p,string peer)=>Signature(p.History.Events.Single(e=>e.Kind==ChaoMemoryKind.SharedRest && e.Participants.Contains(peer)));
             check(Rest(root,"r")==Rest(r,"main") && Rest(r,"c")==Rest(c,"r") && Rest(root,"r")==Rest(c,"r"),
                 "a shared rest is written once to each participant, identically for every pairing of roles");

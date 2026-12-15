@@ -90,7 +90,7 @@ internal sealed class ChaoSharedRest
         if(Phase=="Rising")
         {
             first!.Rising.Step(first.Chao.Art,dt);second!.Rising.Step(second.Chao.Art,dt);
-            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet,socialRoot,ChaoSocialActivity.SharedRest,"rest-"+session?.Id);Completed++;completed?.Invoke(first.Chao,second.Chao);Cleanup();EndSession(ChaoActionOutcome.Success,"Shared rest completed");}
+            if(!first.Rising.Active && !second.Rising.Active){cooldown.End(first.Chao.Id,second.Chao.Id,true,first.Chao.Pet,second.Chao.Pet,socialRoot,ChaoSocialActivity.RestBreak,"rest-"+session?.Id);Completed++;completed?.Invoke(first.Chao,second.Chao);Cleanup();EndSession(ChaoActionOutcome.Success,"Shared rest completed");}
             return;
         }
         rest+=dt;

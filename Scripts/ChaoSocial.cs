@@ -11,7 +11,7 @@ namespace Mori;
 // "this shared event happened between these Chao". Who may be a partner, how the partner is scored and
 // what an event writes into memory and relationships is decided here, identically for Mori, a garden
 // resident and an expedition companion.
-public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation }
+public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation }
 
 // What the context knows about one candidate. The context measures (distance, line of sight via
 // ChaoPerception, navigation reachability, safe ground, executor gates); ChaoSocial decides.
@@ -121,8 +121,9 @@ public static class ChaoSocial
                 ChaoSocialPartnerScorer.CompleteShared(activity==ChaoSocialActivity.Ball ? "shared-ball" : "music-ensemble",participants,completionId ?? eventId ?? source);
                 break;
         }
-        // Greeting and walk: the needs relief stays with the physiology of the executor; socially only the
-        // recency of the partner changes (no memory or relationship value, as before U.7).
+        // Greeting, walk and the garden rest break (a short awake rest side by side, U.4: "joint rest changes
+        // no memory, relationship, personality, preference or habit"): the needs relief stays with the
+        // executor's physiology; socially only the recency of the partner changes.
         foreach(var member in participants)
         {
             var peer=participants.First(p=>p.Id!=member.Id).Id;
@@ -210,7 +211,8 @@ public static class ChaoSocial
         "Introduction"=>ChaoSocialActivity.Introduction,
         "CasualGreeting"=>ChaoSocialActivity.Greeting,
         "CompanionWalk" or "ExpeditionSocial"=>ChaoSocialActivity.CompanionWalk,
-        "SharedRest" or "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
+        "SharedRest"=>ChaoSocialActivity.RestBreak,
+        "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
         "BallPlay"=>ChaoSocialActivity.Ball,
         "MusicEnsemble"=>ChaoSocialActivity.Music,
         "ExpeditionSharedStudy"=>ChaoSocialActivity.SharedStudy,

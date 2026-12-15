@@ -115,11 +115,13 @@ public partial class GardenGame
                 var session=SharedSessions.For("main");
                 for(int f=0;f<9000 && sharedRest.Active;f++)Step(.02f);
                 string[] mori=NewRecords(pet,counts.Mori),resident=NewRecords(bea.Pet,counts.Bea);
-                Check(mori.Length==1 && mori.SequenceEqual(resident) && mori[0].StartsWith("SharedRest|rest-garden|garden|"),
-                    $"garden rest: one identical SharedRest record per participant ({string.Join(",",mori)} | {string.Join(",",resident)})");
-                gardenRest=mori.FirstOrDefault() ?? "";
+                // U.4 rule kept: the garden rest break changes no memory or relationship, only partner recency.
+                Check(mori.Length==0 && resident.Length==0 && pet.SocialSelection.LastCompletedPartner=="sm-bea" && bea.Pet.SocialSelection.LastCompletedPartner=="main" &&
+                    Journal(actors[0]) is {Kind:"Together",Activity:"RestBreak"} && Journal(bea) is {Kind:"Together",Activity:"RestBreak"},
+                    $"garden rest break: no memory on either side (U.4), the same recency and journal entry ({string.Join(",",mori)} | {string.Join(",",resident)})");
+                gardenRest="RestBreak";
                 int dup=pet.SocialDuplicates;
-                bool repeated=session!=null && ChaoSocial.SpentTimeTogether(pet,ChaoSocialActivity.SharedRest,new[]{("sm-bea",bea.Pet),("main",pet)},"rest-garden","garden","rest-"+session.Id);
+                bool repeated=session!=null && ChaoSocial.SpentTimeTogether(pet,ChaoSocialActivity.RestBreak,new[]{("sm-bea",bea.Pet),("main",pet)},"rest-garden","garden","rest-"+session.Id);
                 if(session!=null)SharedSessions.Ended(session);
                 Check(!repeated && pet.SocialDuplicates==dup+1 && NewRecords(pet,counts.Mori).SequenceEqual(mori),"a repeated completion callback of the rest changes nothing (counted as a duplicate)");
                 report.Add(new{scenario="garden-rest",mori,resident});
@@ -258,10 +260,8 @@ public partial class GardenGame
                     await Run(session,60*40);
                     string[] ra=NewRecords(a.Pet.State,counts.A,false),rb=NewRecords(b.Pet.State,counts.B,false);
                     var restA=ra.Where(r=>r.StartsWith("SharedRest|")).ToArray();var restB=rb.Where(r=>r.StartsWith("SharedRest|")).ToArray();
-                    string gardenShape=gardenRest.Split('|') is {Length:6} g ? $"{g[0]}|{g[3]}|{g[4]}|{g[5]}" : "";
-                    string tripShape=restA.FirstOrDefault()?.Split('|') is {Length:6} t ? $"{t[0]}|{t[3]}|{t[4]}|{t[5]}" : "";
-                    Check(session?.CompletedTogether==true && restA.Length==1 && restA.SequenceEqual(restB) && tripShape==gardenShape,
-                        $"expedition rest: one SharedRest record per companion, the same kind/valence/importance as the garden rest ({string.Join(",",restA)} vs garden {gardenRest})");
+                    Check(session?.CompletedTogether==true && restA.Length==1 && restA.SequenceEqual(restB) && restA[0].StartsWith("SharedRest|rest-") && restA[0].EndsWith("|0.6|0.65|1"),
+                        $"expedition rest side by side: one identical SharedRest record per companion, written once at the natural end ({string.Join(",",restA)} | {string.Join(",",restB)}; garden: {gardenRest})");
                     report.Add(new{scenario="expedition-rest",a=ra,b=rb,outcome=session?.Outcome?.ToString()});
                 }
                 // Walk together: completed walk is partner recency only, as in the garden.
