@@ -21,17 +21,25 @@ public partial class GardenEgg : CharacterBody3D
     private Vector3 velocity;
     private Node3D visual = null!;
     private Label3D? nameLabel;
-    private float roam, gait, sleepDelay=14, callRemaining, petAnimation, petCooldown;
-    private Vector3 callTarget;
-    private readonly ChaoInterests interests=new();
-    private readonly ChaoPillarVisit pillar=new();
-    private readonly ChaoWander wander=new();
-    private readonly ChaoSwimOuting swimOuting=new();
+    private float petCooldown;
+    // U.8.1: the autonomy loop and its executors live in ChaoAutonomyExecutor; the names below are the
+    // owner's views of them (player interaction and checks still use them as before).
+    private readonly ChaoAutonomyExecutor autonomy=new();
+    private float roam { get=>autonomy.Roam; set=>autonomy.Roam=value; }
+    private float gait { get=>autonomy.Gait; set=>autonomy.Gait=value; }
+    private float sleepDelay { get=>autonomy.SleepDelay; set=>autonomy.SleepDelay=value; }
+    private float callRemaining { get=>autonomy.CallRemaining; set=>autonomy.CallRemaining=value; }
+    private float petAnimation { get=>autonomy.PetAnimation; set=>autonomy.PetAnimation=value; }
+    private Vector3 callTarget { get=>autonomy.CallTarget; set=>autonomy.CallTarget=value; }
+    private ChaoInterests interests=>autonomy.Interests;
+    private ChaoPillarVisit pillar=>autonomy.Perch;
+    private ChaoWander wander=>autonomy.Wander;
+    private ChaoSwimOuting swimOuting=>autonomy.SwimOuting;
     internal ChaoSwimOuting SwimOuting=>swimOuting;
-    private readonly ChaoWanderPause wanderPause=new();
-    private readonly ChaoLeisure leisure=new();
+    private ChaoWanderPause wanderPause=>autonomy.WanderPause;
+    private ChaoLeisure leisure=>autonomy.Leisure;
     internal ChaoLeisure LeisureExecutor=>leisure;
-    private Vector3 wanderTarget;
+    private Vector3 wanderTarget { get=>autonomy.WanderTarget; set=>autonomy.WanderTarget=value; }
     internal Vector3 WanderGoal=>wanderTarget;
     internal ChaoMotion Motion=>motion;
     internal Node3D Visual=>visual;
@@ -40,10 +48,10 @@ public partial class GardenEgg : CharacterBody3D
     internal void SetWanderGoal(Vector3 goal,float seconds){wanderTarget=goal;roam=seconds;}
     internal ChaoWander Wander=>wander;
     private bool reserved;
-    private readonly ChaoRest rest=new();
-    private readonly IslandNap islandNap=new();
+    private ChaoRest rest=>autonomy.Rest;
+    private IslandNap islandNap=>autonomy.IslandNap;
     private readonly ChaoVocal voice=new();
-    private readonly FruitReaction fruitReaction=new();
+    private FruitReaction fruitReaction=>autonomy.FruitReaction;
     internal ChaoReservations BedSpaces { set=>rest.Spaces=value; }
     internal ChaoReservations IslandSpaces { set => islandNap.Spaces=value; }
     internal void ConfuseOverOffer() => fruitReaction.Confuse();
@@ -79,14 +87,13 @@ public partial class GardenEgg : CharacterBody3D
     internal GardenCourtship? Courtship { get; set; }
     private bool tossed;
     internal ChaoPillarVisit Perch => pillar; // test hook: start a chosen perch directly
-    private float napRemaining;
-    private readonly ChaoRising rising=new();
-    private readonly ChaoTouch touch=new();
-    private bool leapAfterRising;
+    private float napRemaining { get=>autonomy.NapRemaining; set=>autonomy.NapRemaining=value; }
+    private ChaoRising rising=>autonomy.Rising;
+    private ChaoTouch touch=>autonomy.Touch;
+    private bool leapAfterRising { get=>autonomy.LeapAfterRising; set=>autonomy.LeapAfterRising=value; }
     internal bool BeingPetted=>touch.Active;
     internal void ContinuePetting(bool held) => touch.Held=held;
     private AudioStreamPlayer3D swimSound = null!;
-    private float swimBeat;
     // U.6: the resident's sleep is a view of the shared rest cycle (owner: its ChaoRest executor).
     public bool Asleep
     {
@@ -98,6 +105,8 @@ public partial class GardenEgg : CharacterBody3D
     // that loop (a check driving one resident) is a standalone step of its own.
     internal ChaoSimulationContext? GardenPhysiology { get; set; }
     private readonly ChaoSimulationContext standalonePhysiology=new("resident (direct)",ChaoRestContext.Garden);
+    private System.Func<GardenActivityAdapter>? actorView;
+    private System.Action<float>? physiologyStep;
     private void StepPhysiology(float dt)
     {
         if(Data.Chao is not {} state)return;
@@ -331,36 +340,12 @@ public partial class GardenEgg : CharacterBody3D
         ImportedChao.ApplyDevelopment(visual,state);
         if (nameLabel!=null) nameLabel.Text=state.Name;
         voice.Step(visual,state,Asleep || islandNap.IsNapping,dt,reserved || Courtship?.IsPaired(this)==true);
-        if (reserved || Courtship?.IsPaired(this)==true) { StepPhysiology(dt); return false; }
-        StepPhysiology(dt);
-        if (!state.CanAct || distress.HoldPose(visual,state,dt)) return false;
-        pillar.Tick(this,motion,dt);
-        bool inWater=motion.IsSwimmingAt(Position);
-        if (rising.Active)
-        {
-            if (leapAfterRising && !rest.KeepSupport(this, motion, state, visual, dt, sleeping:false))
-            {
-                leapAfterRising=false;
-                rising.Cancel();
-                rest.Cancel(ChaoActionOutcome.Interrupted,"Rising interrupted by loss of support");
-                return false;
-            }
-            rising.Step(visual,dt);
-            if(!rising.Active)rest.FinishWake();
-            if (!rising.Active && leapAfterRising) { leapAfterRising=false; motion.LeapFromBed(this,state); }
-            return false;
-        }
-        if (touch.Step(visual,dt)) return false;
         var toys=extraToys ?? new[]{toy,rattle,flute}.OfType<ToyCar>();
-        if (toys.Any(item=>item.PlayPose(this,visual))) return false;
-        if (!inWater && motion.Recover(visual,dt)) return false;
-        if (petAnimation>0)
-        {
-            petAnimation=Mathf.Max(0,petAnimation-dt);
-            visual.Rotation=new(0,0,Mathf.Sin(petAnimation*22)*.10f);
-            return false;
-        }
-        if (rest.StepDisplaced(this, motion, state, visual, dt)) return false;
+        var frame=new ChaoAutonomyContext(this,visual,actorView ??=()=>ActivityAdapter,state,Data.Id,
+            IsInsideTree() ? GetTree().CurrentScene as GardenGame : null,GetParent() as Node3D ?? this,
+            fruitSlots ?? Enumerable.Empty<FruitTree>(),toys,fruitCarrier,wateringCan,Courtship,Data.Color,
+            motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf);
+        if (autonomy.StepFrame(frame,dt,out bool inWater)) return false;
         if (Asleep)
         {
             if (!rest.KeepSupport(this, motion, state, visual, dt, sleeping:true))
@@ -413,7 +398,7 @@ public partial class GardenEgg : CharacterBody3D
                 bool swimmer=ChaoTraversalProfile.CanSwim(state);
                 if (swimMoving || inWater) gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
                 ImportedChao.MovePose(visual,gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
-                SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref swimBeat);
+                SwimAudio.Paddle(swimSound,dt,inWater && (swimMoving || !swimmer),ref autonomy.SwimBeat);
                 if (swimOuting.Finished(Position,inWater)) { swimOuting.ArrivedOnShore(); roam=0; }
                 return swimLanding;
             }
@@ -504,7 +489,7 @@ public partial class GardenEgg : CharacterBody3D
         if (moving || inWater) gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
-        SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref swimBeat);
+        SwimAudio.Paddle(swimSound,dt,inWater && (moving || !swimming),ref autonomy.SwimBeat);
         return impact.Landing(state,hardLanding,hardLanding ? ExperienceSite() : null);
     }
     // U.7: where a physical event of this resident happened (a perch visit names its perch).
