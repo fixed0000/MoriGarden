@@ -12,7 +12,7 @@ public partial class GardenGame
         if (pet.GardenEggs.Count>=12) return;
         var state=new GardenEggState { Color=color,X=position.X,Y=position.Y,Z=position.Z };
         pet.GardenEggs.Add(state);
-        world.AddChild(new GardenEgg { Data=state,Position=position,BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship });
+        AddResidentNode(state,position);
         Notify($"A {color.ToLowerInvariant()} egg appeared!");
         Save();
     }
@@ -27,7 +27,7 @@ public partial class GardenGame
         child.Slot=GardenChaoSlots.Capture(pet).First(s=>s.Id==null).Index;
         while(pet.GardenEggs.Any(e=>e.Id==child.Id))child.Id=Guid.NewGuid().ToString("N");
         pet.GardenEggs.Add(child);
-        world.AddChild(new GardenEgg{Data=child,Position=position,BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship});
+        AddResidentNode(child,position);
         Notify($"A {child.Color.ToLowerInvariant()} egg appeared!");Save();
     }
 

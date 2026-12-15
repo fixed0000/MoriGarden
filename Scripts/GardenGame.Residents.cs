@@ -67,7 +67,48 @@ public partial class GardenGame
                 world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
         if (zone!=GardenZone.Garden) return;
         foreach (var egg in pet.GardenEggs)
-            world.AddChild(new GardenEgg { Data=egg,Position=GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)),BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship });
+            AddResidentNode(egg,GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
+    }
+
+    // FIX.U7B: the one way a resident's node enters the world, for every source (garden entry, the
+    // Chao Editor, a laid egg). Only the garden builds resident nodes; in any other zone the record
+    // waits in PetState.GardenEggs (the expedition roster reads the same list) and gets its node at
+    // the next garden entry. A new node is placed through the shared set-down contract once the
+    // physics space has seen it: a saved spot inside the world's geometry (found in a real save: a
+    // rock pocket of the pond floor, the Chao invisible under the water) moves to the nearest valid
+    // point, else to its slot's home spot. A valid spot is kept exactly as saved.
+    private readonly List<(GardenEgg Node,int Frames)> residentsToPlace=new();
+    internal readonly List<string> ResidentPlacements=new();
+    private GardenEgg? AddResidentNode(GardenEggState record,Vector3 position)
+    {
+        if (zone!=GardenZone.Garden) return null;
+        var node=new GardenEgg { Data=record,Position=position,BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship };
+        world.AddChild(node);
+        residentsToPlace.Add((node,2));
+        return node;
+    }
+    private static Vector3 ResidentHome(PetState owner,GardenEggState record)
+    {
+        int slot=record.Slot ?? Math.Max(0,owner.GardenEggs.IndexOf(record));
+        return new(-2-(slot%4)*.85f,0,6+(slot/4)*.95f);
+    }
+    private void PlaceNewResidents()
+    {
+        for (int i=residentsToPlace.Count-1;i>=0;i--)
+        {
+            var (node,frames)=residentsToPlace[i];
+            if (frames>0) { residentsToPlace[i]=(node,frames-1); continue; }
+            residentsToPlace.RemoveAt(i);
+            if (!IsInstanceValid(node) || !node.IsInsideTree() || node==heldEgg || node.IsCarried || node.InFlight) continue;
+            var exclude=new Godot.Collections.Array<Rid>{player.GetRid(),node.GetRid()};
+            var space=GetWorld3D().DirectSpaceState;var size=ChaoBodySize.Of(node);var area=new GardenSetDownArea(this);
+            if (ChaoSetDown.Check(space,size,node.Position,area,exclude,System.Array.Empty<ChaoSetDown.Other>(),out _)==null) continue;
+            var placed=ChaoSetDown.Choose(space,size,node.Position,area,exclude,System.Array.Empty<ChaoSetDown.Other>(),ResidentHome(pet,node.Data));
+            ResidentPlacements.Add($"{node.Data.Id} {node.Data.Color}: {node.Position} -> {placed.Point} ({placed.Reason.Replace("set down at the player's spot","the slot's home spot").Replace("player's spot","slot's home spot")})");
+            GD.Print("Resident placement: "+ResidentPlacements[^1]);
+            node.Position=placed.Point; node.ResetPhysicsInterpolation(); node.Motion.Reset();
+            node.Data.X=placed.Point.X; node.Data.Y=placed.Point.Y; node.Data.Z=placed.Point.Z;
+        }
     }
 
     private GardenEgg? NearbyEgg() => zone!=GardenZone.Garden ? null :
@@ -169,6 +210,7 @@ public partial class GardenGame
     {
         recentCardTime=Math.Max(0,recentCardTime-dt);
         if (zone!=GardenZone.Garden) return;
+        PlaceNewResidents();
         GardenPhysiology.BeginStep();
         try
         {

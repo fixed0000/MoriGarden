@@ -51,8 +51,10 @@ public partial class GardenGame
                         if (changedArt) ReplaceMoriModel(preserve);
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);
-                    if(editor.CreatedId is {} createdId && pet.GardenEggs.Find(e=>e.Id==createdId) is {} created)
-                        world.AddChild(new GardenEgg{Data=created,Position=new(created.X,created.Y,created.Z),BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship});
+                    // Only the garden builds the node; elsewhere the record waits for the next garden entry.
+                    if(editor.CreatedId is {} createdId && pet.GardenEggs.Find(e=>e.Id==createdId) is {} created &&
+                        !GardenResidents.Any(e=>e.Data.Id==createdId))
+                        AddResidentNode(created,new(created.X,created.Y,created.Z));
                     expeditionTeam?.RefreshStates(pet);
                     SiteMission?.RefreshOwner(pet);
                     CaptureEggShells();SyncEggShells();
