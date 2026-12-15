@@ -31,7 +31,7 @@ internal sealed class ExpeditionTeam
         this.owner=owner; nav=new(world); lastPlayer=anchor=player;
         Physiology=new("expedition/"+nav.Area,ChaoRestContext.Expedition);
         Reservations=(world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new();
-        Shared=new(Reservations.SessionId,Reservations);
+        Shared=new(Reservations.SessionId,Reservations){Concluded=SessionConcluded};
         var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
         foreach(var id in selected)
         {
@@ -48,6 +48,23 @@ internal sealed class ExpeditionTeam
             Reservations,Shared);
     }
     private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
+    // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
+    // shared action is written once, when every participant ends it naturally (PeriodElapsed); an
+    // interrupted one (pickup, regroup, sleep, end of trip) leaves no memory for anyone.
+    private readonly HashSet<System.Guid> restContact=new(), walkContact=new();
+    private void SessionConcluded(ChaoSharedAction session)
+    {
+        if(ChaoSocial.ActivityOf(session.Type) is not {} activity)return;
+        var parts=session.Members.Select(m=>MemberOf(m.ChaoId)).Where(m=>m!=null).Select(m=>(m!.Pet.Id,m.Pet.State)).ToArray();
+        bool contact=activity==ChaoSocialActivity.SharedRest ? restContact.Remove(session.Id) :
+            activity==ChaoSocialActivity.CompanionWalk ? walkContact.Remove(session.Id) : true;
+        if(activity is ChaoSocialActivity.SharedRest or ChaoSocialActivity.CompanionWalk && session.CompletedTogether && contact && parts.Length==2)
+            ChaoSocial.SpentTimeTogether(owner,activity,parts,activity==ChaoSocialActivity.SharedRest ? "rest-"+nav.Area : "walk-"+nav.Area,nav.Area,
+                (activity==ChaoSocialActivity.SharedRest ? "rest-" : "walk-")+session.Id);
+        else if(!session.CompletedTogether)
+        {var (outcome,reason)=ChaoSocial.EarlyEnd(session);ChaoSocial.Interrupted(parts,activity,outcome,reason);}
+        else if(!contact)ChaoSocial.Interrupted(parts,activity,"PeriodElapsed","Ended before the pair met");
+    }
     // Pair activities (social walk, shared rest): both companions already chose and started
     // their own actions; those actions are handed over into one shared session.
     private void StartPair(ExpeditionCompanion first,ExpeditionCompanion second,string type)
@@ -60,7 +77,7 @@ internal sealed class ExpeditionTeam
         ChaoSharedAction.TryStart(Shared,type,"ExpeditionTeam",seats,(member,outcome,why)=>MemberOf(member.ChaoId)?.Cancel(outcome,why),
             ActivityInterruptibility.LongOptional,"Pair accepted")?.Confirm(ChaoActionPhase.Approaching,"Meeting");
     }
-    internal void StartPairForCheck(ExpeditionCompanion first,ExpeditionCompanion second)=>StartPair(first,second,"ExpeditionSocial");
+    internal void StartPairForCheck(ExpeditionCompanion first,ExpeditionCompanion second,string type="ExpeditionSocial")=>StartPair(first,second,type);
     // Team replacement and the end of the trip: every companion's action and every shared
     // session ends with the same reason; discoveries release their slots without resuming.
     internal void End(string reason)
@@ -183,8 +200,9 @@ internal sealed class ExpeditionTeam
         }
         ChaoContacts.Resolve(Members.Where(m=>!m.Held).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)
-            if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2)
-                ChaoExperience.Together(owner,m.Pet.Id,m.Pet.State,peer.Pet.Id,peer.Pet.State,ChaoMemoryKind.SharedRest,"rest-"+nav.Area,nav.Area);
+            if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2 &&
+                Shared.For(m.Pet.Id) is {Type:"ExpeditionSharedRest"} rest && rest.MemberFor(peer.Pet.Id)!=null)
+                restContact.Add(rest.Id);
         foreach(var m in Members)
         {
             if(m.Partner is not {} other || string.CompareOrdinal(m.Pet.Id,other.Pet.Id)>=0 ||
@@ -204,6 +222,7 @@ internal sealed class ExpeditionTeam
             m.UpdateGoal(firstGoal);other.UpdateGoal(secondGoal);
             m.HoldSocial(travel+8);other.HoldSocial(travel+8);
             m.WalkedTogether=other.WalkedTogether=true;
+            if(Shared.For(m.Pet.Id) is {Type:"ExpeditionSocial"} walk && walk.MemberFor(other.Pet.Id)!=null)walkContact.Add(walk.Id);
             m.ReportWalkTogether();other.ReportWalkTogether();
             m.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
             other.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
@@ -232,15 +251,23 @@ internal sealed class ExpeditionTeam
     internal void Decide(ExpeditionCompanion m,Vector3 player)
     {
         m.Partner=null;
-        var friends=Members.Where(n=>n!=m && !n.Busy && n.Partner==null && ExpeditionCompanion.Flat(n.Body.Position,m.Body.Position)<9 &&
-            owner.SocialLink(m.Pet.Id,n.Pet.Id) is { Met:true } link && link.ScoreFrom(m.Pet.Id)>=0 && link.ScoreFrom(n.Pet.Id)>=0).OrderBy(n=>n.Pet.Id,System.StringComparer.Ordinal).ToArray();
-        var intent=ExpeditionDecisions.Choose(m.Pet.State,friends.Length>0,m.Random,nav.Safe(m.Body.Position),
+        // U.7: the shared eligibility filter (context values: 9 m, acquainted, no negative direction,
+        // line of sight through ChaoPerception), then the shared partner scorer. The meeting point's
+        // reachability and safety depend on the pair and are checked once the partner is chosen.
+        var facts=Members.Where(n=>n!=m).OrderBy(n=>n.Pet.Id,System.StringComparer.Ordinal).Select(n=>
+        {
+            float distance=ExpeditionCompanion.Flat(n.Body.Position,m.Body.Position);
+            bool free=!n.Busy && n.Partner==null;
+            return new SocialCandidateFacts(n.Pet.Id,distance,free,free && distance<SocialContextRules.Expedition.Radius && ChaoPerception.SeesPeer(m.Body,n.Body));
+        }).ToArray();
+        bool anyFriend=ChaoSocial.Eligible(owner,m.Pet.Id,facts,SocialContextRules.Expedition).Any(e=>e.Eligible);
+        var intent=ExpeditionDecisions.Choose(m.Pet.State,anyFriend,m.Random,nav.Safe(m.Body.Position),
             Order==ExpeditionOrder.Follow,Order==ExpeditionOrder.Follow && playerSpeed>1.2f,out var decision);
         m.Pet.State.ExpeditionDecision=decision;
         var center=Order==ExpeditionOrder.Wait ? anchor : player;
-        if(intent==ExpeditionIntent.Social && friends.Length>0)
+        if(intent==ExpeditionIntent.Social && anyFriend &&
+            MemberOf(ChaoSocial.ChoosePartner(owner,m.Pet.Id,m.Pet.State,facts,SocialContextRules.Expedition,"ExpeditionSocial") ?? "") is {} other)
         {
-            var other=friends.OrderByDescending(f=>m.Random.NextDouble()*(1+m.Pet.State.History.PartnerBias(f.Pet.Id))).First();
             bool resting=m.Pet.State.Energy<50 && other.Pet.State.Energy<65;
             var point=nav.Nearest((m.Body.Position+other.Body.Position)*.5f);
             var occupied=Members.Where(n=>n!=m && n!=other).Select(n=>n.Body.Position).ToArray();
