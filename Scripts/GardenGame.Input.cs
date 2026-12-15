@@ -93,30 +93,7 @@ public partial class GardenGame
         if (code == Key.Q)
         {
             if (racing) { Cheer(); return; }
-            if (zone==GardenZone.Garden)
-            {
-                CancelSharedSessions("Player called the Chao",performers:false);
-                foreach(var resident in world.GetChildren().OfType<GardenEgg>()) resident.Call(player.Position);
-            }
-            if (!friend.Visible || carrying || !pet.CanAct || offerTime>0 || eatTime>0) return;
-            if (!pet.RespondsToCall)
-            {
-                Notify("Mori is not ready to come when called. Try feeding or hugging him.");
-                return;
-            }
-            mainActivity?.CancelAction("Called by player");
-            CanInGarden?.Cancel(friend);
-            if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
-            leapAfterRising=sleeping && !moriRest.GroundRest;
-            pet.RestCycle.Interrupt(ChaoWakeCause.Command);
-            moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-            moriPillar.Cancel();
-            chaoMotion.StopCliffRoute();
-            moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt); ImportedChao.CloseEyes(friendArt,false);
-            sleeping = false; following = true; callTime = 12;
-            swimmingTrip = false;
-            wanderTarget = friend.Position; wanderTime = 2;
-            Notify("Mori heard your call.");
+            CallChao();
         }
         if (code == Key.R && heldEgg==null && pet.CanAct && offerTime<=0 && eatTime<=0)
         {
@@ -146,5 +123,35 @@ public partial class GardenGame
             if (button.ButtonIndex == MouseButton.WheelUp) cameraRig.Distance = Math.Max(3, cameraRig.Distance - .5f);
             if (button.ButtonIndex == MouseButton.WheelDown) cameraRig.Distance = Math.Min(9, cameraRig.Distance + .5f);
         }
+    }
+
+    // Q in the garden or the coastal cove: the residents and Mori answer the player's call (the
+    // expedition calls its team through ExpeditionTeam.Command("Call")).
+    private void CallChao()
+    {
+        if (zone==GardenZone.Garden)
+        {
+            CancelSharedSessions("Player called the Chao",performers:false);
+            foreach(var resident in world.GetChildren().OfType<GardenEgg>()) resident.Call(player.Position);
+        }
+        if (!friend.Visible || carrying || !pet.CanAct || offerTime>0 || eatTime>0) return;
+        if (!pet.RespondsToCall)
+        {
+            Notify("Mori is not ready to come when called. Try feeding or hugging him.");
+            return;
+        }
+        mainActivity?.CancelAction("Called by player");
+        CanInGarden?.Cancel(friend);
+        if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
+        leapAfterRising=sleeping && !moriRest.GroundRest;
+        pet.RestCycle.Interrupt(ChaoWakeCause.Command);
+        moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
+        moriPillar.Cancel();
+        chaoMotion.StopCliffRoute();
+        moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt); ImportedChao.CloseEyes(friendArt,false);
+        sleeping = false; following = true; callTime = 12;
+        swimmingTrip = false;
+        wanderTarget = friend.Position; wanderTime = 2;
+        Notify("Mori heard your call.");
     }
 }

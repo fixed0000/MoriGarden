@@ -204,6 +204,7 @@ public partial class GardenGame : Node3D
         "--carry-check",
         "--physiology-check",
         "--social-memory-check",
+        "--player-actions-check",
         "--water-jump-check",
         "--player-stars-check",
         "--water-check",

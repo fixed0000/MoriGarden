@@ -55,6 +55,7 @@ internal sealed partial class ExpeditionCompanion
     internal int Recoveries { get; private set; }
     internal readonly Random Random, AssessmentRandom, ChoiceVariation;
     private readonly ChaoMotion motion=new() { GardenPond=false };
+    internal ChaoMotion MotionForCheck=>motion;
     private readonly ChaoWander steering=new() { GardenLandmarks=false };
     private readonly ChaoRising rising=new();
     private readonly ChaoVocal voice=new();
