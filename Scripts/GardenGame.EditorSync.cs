@@ -51,10 +51,7 @@ public partial class GardenGame
                         if (changedArt) ReplaceMoriModel(preserve);
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);
-                    // Only the garden builds the node; elsewhere the record waits for the next garden entry.
-                    if(editor.CreatedId is {} createdId && pet.GardenEggs.Find(e=>e.Id==createdId) is {} created &&
-                        !GardenResidents.Any(e=>e.Data.Id==createdId))
-                        AddResidentNode(created,new(created.X,created.Y,created.Z));
+                    if(editor.CreatedId is {} createdId)AddEditorCreatedResident(createdId);
                     expeditionTeam?.RefreshStates(pet);
                     SiteMission?.RefreshOwner(pet);
                     CaptureEggShells();SyncEggShells();
@@ -70,6 +67,12 @@ public partial class GardenGame
             }
         }
     }
+    // A Chao created in the editor: one node, and only in the garden; elsewhere the record waits for
+    // the next garden entry (the bridge itself refuses creation outside a free garden).
+    internal GardenEgg? AddEditorCreatedResident(string createdId)=>
+        pet.GardenEggs.Find(e=>e.Id==createdId) is {} created && !GardenResidents.Any(e=>e.Data.Id==createdId)
+            ? AddResidentNode(created,new(created.X,created.Y,created.Z)) : null;
+
     // Mori's model is rebuilt for an edited form or stage. An acting Mori keeps its executors,
     // actions, pose authority and paw contacts (moved to the new model with the presentation);
     // only a change of what the body is cancels the shared activities.

@@ -181,6 +181,7 @@ internal sealed class ChaoReservations
 
     internal object Metrics()=>new{Acquired,Released,Transferred,Rejected,Invalidated,Remaining=current.Count};
 
+    internal int ActiveFor(string chaoId)=>current.Values.Count(row=>row.Owner.ChaoId==chaoId);
     internal object Diagnostic(string chaoId)=>new
     {
         Active=current.Values.Where(row=>row.Owner.ChaoId==chaoId).Select(row=>new

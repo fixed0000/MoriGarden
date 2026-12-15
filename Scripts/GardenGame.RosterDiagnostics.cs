@@ -48,10 +48,11 @@ public partial class GardenGame
     }
 
     // The resident's own collision sphere against the static world: what it is stuck inside, if anything.
-    internal string[] EmbeddedIn(CharacterBody3D body)
+    // sink: how far into the ground a body may sit before it counts (resting contact is a few cm).
+    internal string[] EmbeddedIn(CharacterBody3D body,float sink=0)
     {
         using var probe=new SphereShape3D{Radius=.16f};
-        using var query=new PhysicsShapeQueryParameters3D{Shape=probe,CollisionMask=1,Transform=new(Basis.Identity,body.GlobalPosition+Vector3.Up*.18f),
+        using var query=new PhysicsShapeQueryParameters3D{Shape=probe,CollisionMask=1,Transform=new(Basis.Identity,body.GlobalPosition+Vector3.Up*(.18f+sink)),
             Exclude=new(){body.GetRid(),player.GetRid()}};
         return GetWorld3D().DirectSpaceState.IntersectShape(query,8).Select(hit=>hit["collider"].AsGodotObject() is Node n ? n.GetPath().ToString() : "?").ToArray();
     }
