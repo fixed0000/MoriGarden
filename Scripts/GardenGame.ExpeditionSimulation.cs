@@ -23,12 +23,15 @@ public partial class GardenGame
         int seed=int.TryParse(seedText,out int s) ? s : 1450;
         float seconds=float.TryParse(lengthText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float l) ? l : 600;
         var random=new Random(seed);
+        // MORI_EXPEDITION_SIM_TIRED=1 starts tired and hungry (Energy 35–50, Fullness 20–40) with the same draws.
+        bool tiredStart=OS.GetEnvironment("MORI_EXPEDITION_SIM_TIRED")=="1";
         var nav=team.Navigation;
         foreach(var m in team.Members)
         {
             var st=m.Pet.State;
             st.Curiosity=random.Next(-100,101);st.Sociability=random.Next(-100,101);st.Initiative=random.Next(0,1001);
-            st.Energy=55+random.Next(0,45);st.Fullness=60+random.Next(0,40);
+            int energyDraw=random.Next(0,45),fullnessDraw=random.Next(0,40);
+            st.Energy=tiredStart ? 35+energyDraw/3f : 55+energyDraw;st.Fullness=tiredStart ? 20+fullnessDraw/2f : 60+fullnessDraw;
             st.Swim=random.Next(0,900);st.Fly=random.Next(0,500);st.Run=random.Next(100,900);
             owner(m).Expedition.Memory(m.Pet.Id).Objects.Clear();
         }
@@ -56,6 +59,8 @@ public partial class GardenGame
         var lastThought=team.Members.ToDictionary(m=>m.Pet.Id,m=>(object?)m.Pet.State.Deliberation);
         var water=new Dictionary<string,int>();var lastWater=team.Members.ToDictionary(m=>m.Pet.Id,m=>m.WaterDebug);
         var memoryBefore=team.Members.ToDictionary(m=>m.Pet.Id,m=>m.Pet.State.History.Events.Count);
+        var decisionReasons=new SortedDictionary<string,int>(StringComparer.Ordinal);var sleepRowReasons=new SortedDictionary<string,int>(StringComparer.Ordinal);
+        var lastDecision=team.Members.ToDictionary(m=>m.Pet.Id,m=>(object?)null);
         float distance=0,maxSpread=0;int sleeping=0,held=0;
         ExpeditionCompanion? carried=null;float carryLeft=0;
         var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -90,6 +95,12 @@ public partial class GardenGame
                 var thought=m.Pet.State.Deliberation;
                 if(thought is {State:"Thinking"} && !ReferenceEquals(thought,lastThought[id]) && (lastThought[id] as ChaoDeliberationSnapshot)?.Profile!=thought.Profile)thoughts[id]++;
                 lastThought[id]=thought;
+                if(m.Pet.State.ExpeditionDecision is {} made && !ReferenceEquals(made.Options,lastDecision[id]))
+                {
+                    lastDecision[id]=made.Options;
+                    string picked=(made.Decision.Selected?.ActionId ?? "none")+": "+made.Decision.Reason;decisionReasons[picked]=decisionReasons.GetValueOrDefault(picked)+1;
+                    if(made.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep") is {} sleepRow){string why=sleepRow.Option.AvailabilityReason;sleepRowReasons[why]=sleepRowReasons.GetValueOrDefault(why)+1;}
+                }
                 string stage=m.WaterDebug.Split(' ')[0];
                 if(stage!=lastWater[id] && stage!="none"){water[stage]=water.GetValueOrDefault(stage)+1;}
                 lastWater[id]=stage;
@@ -106,6 +117,7 @@ public partial class GardenGame
             ["playerDistance"]=Math.Round(distance,1),["maxSpread"]=Math.Round(maxSpread,1),
             ["intents"]=intents,["events"]=new SortedDictionary<string,int>(events),["thoughtStarts"]=thoughts,
             ["waterStages"]=new SortedDictionary<string,int>(water),["memory"]=new SortedDictionary<string,int>(kinds),
+            ["tiredStart"]=tiredStart,["decisionReasons"]=decisionReasons,["sleepRowReasons"]=sleepRowReasons,
             ["sleepingSeconds"]=sleeping,["pickups"]=held,["recoveries"]=team.Members.Sum(m=>m.Recoveries),
             ["visits"]=team.Members.ToDictionary(m=>m.Pet.Id,m=>pet.Expedition.Memory(m.Pet.Id).Objects.Sum(o=>o.Visits))
         };
