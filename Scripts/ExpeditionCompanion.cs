@@ -18,7 +18,8 @@ internal sealed partial class ExpeditionCompanion
     internal Vector3 Goal { get; private set; }
     internal bool AtGoal=>route.Status==ChaoRouteStatus.Arrived;
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
-    internal bool Held { get; private set; }
+    // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
+    internal bool Held=>Pet.State.Carry.HeldBy(ImportedChao.PlayerCarry);
     internal bool Busy=>Held || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
@@ -153,8 +154,8 @@ internal sealed partial class ExpeditionCompanion
             ResetGroundRoute("picked up"); blockedEdges.Clear();
         }
         var body=Body;
-        if(!Pet.State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",CancelForPickup,()=>GodotObject.IsInstanceValid(body) && Held))CancelForPickup();
-        Intent=ExpeditionIntent.Observe; Remaining=0; Held=true;
+        if(!Pet.State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",CancelForPickup,()=>GodotObject.IsInstanceValid(body)))CancelForPickup();
+        Intent=ExpeditionIntent.Observe; Remaining=0;
     }
     internal void StepHeld(float dt)
     {
@@ -165,7 +166,7 @@ internal sealed partial class ExpeditionCompanion
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)
     {
-        Held=false; Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
+        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
         SetIntent(ExpeditionIntent.Observe,at,1.2f);
     }

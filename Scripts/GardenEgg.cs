@@ -68,7 +68,11 @@ public partial class GardenEgg : CharacterBody3D
         if(Chao!=null && (rising.Active || distress.Busy || motion.Recovering || motion.Airborne || motion.WallClimbing || ImportedChao.Pausing(visual)))
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
     }
-    private bool held;
+    // U.6 FIX: a hatched resident's "held" is a view of the shared carry contract (carrier: the player),
+    // like Mori's carrying. Only an unhatched egg, which has no carry contract, keeps an adapter flag;
+    // heldTime only drives the held pose.
+    private bool eggHeld;
+    private bool held => Data.Hatched && Data.Chao!=null ? Data.Chao.Carry.HeldBy(ImportedChao.PlayerCarry) : eggHeld;
     private float heldTime;
     internal bool IsCarried => held;
     internal GardenCourtship? Courtship { get; set; }
@@ -151,11 +155,10 @@ public partial class GardenEgg : CharacterBody3D
                     pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
                     rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
                     wander.ClearRoute("picked up");
-                },()=>IsInstanceValid(this) && held);
+                },()=>IsInstanceValid(this));
                 distress.PickUp(visual,Data.Chao.Carry.WokeOnPickup);
             }
             else Data.Chao!.Carry.Lifted(ImportedChao.PlayerCarry);
-            held=true;
             StepPhysiology(dt);
             distress.Tick(dt);
             (visual.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(distress.Upset);
@@ -166,6 +169,7 @@ public partial class GardenEgg : CharacterBody3D
             Asleep=false;
             leapAfterRising=false;
         }
+        else eggHeld=true;
         if (shaking) ShakeTime+=dt;
         Position=at;
         if (Data.Hatched) { heldTime+=dt; ImportedChao.HeldPose(visual,heldTime); }
@@ -175,7 +179,7 @@ public partial class GardenEgg : CharacterBody3D
 
     public void Release(Vector3 impulse,bool thrown)
     {
-        held=false;
+        eggHeld=false;
         Data.Chao?.Carry.Release(ImportedChao.PlayerCarry,thrown ? "thrown" : "set down");
         velocity=impulse;
         InFlight=true;
