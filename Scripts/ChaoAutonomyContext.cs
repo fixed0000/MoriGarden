@@ -53,7 +53,12 @@ internal readonly record struct ChaoAutonomyContext(
     // U.8.3 (row 15, decision 2): the live leader of a call (Mori follows the player as he moves).
     Vector3 Leader=default,
     // The owner's wake ring on the water (Mori): visible; pulse = also set its breathing scale.
-    Action<bool,bool>? Wake=null)
+    Action<bool,bool>? Wake=null,
+    // U.8.3 (rows 2, 4, 5; decision 1): the owner's ground filter of a point (Mori: KeepInGarden: pond,
+    // trees, kitchen; allowWater). Null: no filter (resident).
+    Func<Vector3,bool,Vector3>? Keep=null,
+    // The owner's splashes while paddling (Mori).
+    Action<bool>? Splash=null)
 {
     internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
 }
@@ -107,6 +112,23 @@ internal sealed record ChaoAutonomyVariant
     // (resident); Mori: only while it really wanders (not called, leaving the pond, on a rock route or
     // swimming).
     internal bool WanderClockAlways { get; init; }=true;
+    // U.8.3 (row 5; decision 1): leaving the pond leads to this exit (Mori: GardenArt.SwimExit);
+    // null: the resident keeps its wander goal.
+    internal Vector3? PondExit { get; init; }
+    // U.8.3 (row 2; decision 1): wander pick radius and the hold after a found goal (base + 2r),
+    // and whether a new pick forgets being blocked (resident).
+    internal float WanderRadius { get; init; }=4.7f;
+    internal float WanderHold { get; init; }=4.6f;
+    internal bool ClearBlockedOnPick { get; init; }=true;
+    // U.8.3 (new; decision 8): goals on land in Coastal Cove (Mori there).
+    internal bool CoveLand { get; init; }
+    // U.8.3 (new; decision 8): the wander route's landmark context is set every walk (Mori: Mori Garden
+    // only); null: left as it is (resident).
+    internal bool? GardenLandmarks { get; init; }
+    // U.8.3 (new; decision 8): closer than this to the step target the Chao stands (Mori .17 m); 0: none.
+    internal float ArriveRadius { get; init; }
+    // U.8.3 (new; decision 8): a hard landing is reported before the pose (Mori) or after it (resident).
+    internal bool LandingFirst { get; init; }
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the
