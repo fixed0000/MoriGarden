@@ -447,7 +447,13 @@ public partial class GardenGame
         carrying = true; SwitchZone(GardenZone.Garden); carrying = false;
         cameraRig.Yaw = 0;
         player.Position = bed;
+        // U.8.4ж: there is no R key (Mori sleeps like every Chao, through the coordinator): R at the bed
+        // does nothing; the rest request itself goes to the executor directly.
+        bool restBeforeR=moriRest.Requested;string noticeBeforeR=toast.Text;
         _UnhandledKeyInput(new InputEventKey { PhysicalKeycode = Key.R, Pressed = true });
+        if (moriRest.Requested!=restBeforeR || toast.Text!=noticeBeforeR || ContextActions().Contains("R:"))
+            throw new Exception("R at the bed still requests rest, answers or is offered");
+        if (!moriRest.Requested) { MainActivity.CancelAction("Rest requested by the check"); moriRest.Request(friend.Position); }
         if (!moriRest.Requested || sleeping) throw new Exception("Rest command teleported Mori");
         friend.Position=bed+Vector3.Back*1.9f;
         moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriRest.Request(friend.Position);

@@ -55,7 +55,7 @@ public partial class GardenGame
         }
         if(code==Key.T && zone!=GardenZone.Expedition){RemoveShell(true);return;}
         if(code==Key.Y && zone!=GardenZone.Expedition){RemoveShell(false);return;}
-        if(heldShell!=null && code is Key.F or Key.Q or Key.R)return;
+        if(heldShell!=null && code is Key.F or Key.Q)return;
         if (code == Key.B) { showBag=!showBag; bagCatalogKey=""; UpdateUi(); }
         if (code == Key.G && CanStoreFruit())
         {
@@ -94,21 +94,6 @@ public partial class GardenGame
         {
             if (racing) { Cheer(); return; }
             CallChao();
-        }
-        if (code == Key.R && heldEgg==null && pet.CanAct && offerTime<=0 && eatTime<=0)
-        {
-            if (zone != GardenZone.Garden || FlatDistance(player.Position, bed) > 2.5f) Notify("Find the resting spot in the garden.");
-            else if (racing) Notify("Finish the race first.");
-            else
-            {
-                if (!carrying && !moriRest.Requested && !sleeping)
-                {
-                    MainActivity.CancelAction("Player requested rest");
-                    moriRest.Request(friend.Position);
-                }
-                following=false; callTime=0; swimmingTrip=false;
-                Notify(moriRest.Requested || sleeping ? "Mori is heading to the resting spot." : "Mori could not start resting.");
-            }
         }
         GetViewport().SetInputAsHandled();
     }

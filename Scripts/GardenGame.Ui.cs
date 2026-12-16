@@ -420,8 +420,6 @@ public partial class GardenGame
             action=AppendAction(action,"F: Pet Chao");
         if (CanOfferBagFruit(true)) action=AppendAction(action,"V: Take Heart Fruit");
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
-        if (zone==GardenZone.Garden && pet.CanAct && FlatDistance(player.Position,bed)<2.5f)
-            action=AppendAction(action,"R: Rest");
         if (friend.Visible && pet.CanAct && !carrying && pet.RespondsToCall)
             action=AppendAction(action,"Q: Call Mori");
         return AppendAction(action,ShellRemovalHint());
