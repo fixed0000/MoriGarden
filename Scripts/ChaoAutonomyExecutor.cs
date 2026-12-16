@@ -60,6 +60,10 @@ internal sealed class ChaoAutonomyExecutor
     // U.8.4б (decision 4): set down by the player (put down, thrown, dropped from the hands): stay where
     // it is and wait SetDownWait before the next wander decision. The same for every Chao.
     internal const float SetDownWait=1.2f;
+    // U.8.4в (decision 11): on a rock route the wander clock is held this long, so no wander decision
+    // (Wander.Pick) is taken on the way: a pick every few seconds broke the wall steering of a blocked
+    // route (mountain-check "mori-blocked"), for any Chao. The same for every Chao.
+    internal const float CliffHold=3;
     internal void SetDown(Vector3 at){WanderTarget=at;Roam=SetDownWait;}
     // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
     internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
@@ -273,7 +277,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
     {
         var rules=c.Rules;
-        if (cliff!=null && rules.CliffRoam is float hold) Roam=hold; // U.8.4 (row 7): Mori only
+        if (cliff!=null) Roam=CliffHold; // U.8.4в (decision 11): no wander decision on a rock route
         c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the walk's water
         if (rules.CallAfterLeisure) called=CountCall(c,dt);
         Roam-=dt;

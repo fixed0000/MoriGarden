@@ -114,10 +114,6 @@ internal sealed record ChaoAutonomyVariant
     internal float WanderRadius { get; init; }=4.7f;
     internal float WanderHold { get; init; }=4.6f;
     internal bool ClearBlockedOnPick { get; init; }=true;
-    // U.8.4 (row 7; decision 8, U.8.3 designer decision б): a rock route holds the next wander decision
-    // this long (Mori 3 s). Without it a wander pick every few seconds breaks the wall steering on a
-    // blocked rock route (mountain-check "mori-blocked"); the shared rule is decided in U.8.4.
-    internal float? CliffRoam { get; init; }
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the
