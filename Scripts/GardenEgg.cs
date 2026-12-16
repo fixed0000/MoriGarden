@@ -93,7 +93,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     public bool CanReceive => layer.CanReceive;
     internal bool CanSocialize => layer.SocialReady(false);
     internal bool CanJoinPlay => layer.SocialReady(true);
-    internal void PauseForSocial() { interests.Cancel(this,visual); leisure.Cancel(visual); ImportedChao.ClearActionPause(visual); }
+    internal void PauseForSocial()=>layer.PauseForSocial();
     public bool CanPet => layer.CanPet;
 
     // U.8.5б: what this owner gives the interaction layer (its node, model, state and neighbours).

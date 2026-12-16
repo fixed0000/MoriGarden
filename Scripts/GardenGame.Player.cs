@@ -55,11 +55,11 @@ public partial class GardenGame
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;
         float speed = inWater ? 3.7f*.63f : dashTime > 0 ? 10 : Held(Key.Shift) ? 5.5f : 3.7f;
-        if (carrying || heldCompanion!=null) speed *= .7f;
+        if (HandsHoldChao) speed *= .7f;
         playerWaterSteps.SetArea(zone);
         pushResistance=Mathf.MoveToward(pushResistance,0,dt);
         if (pushResistance>0) speed*=.965f;
-        if (machineLoad>0 || pickingItem || (carrying && pickupTime<PickupDuration) || (releasePose>0 && !throwingPose) || pettingTime>0 || treeReachTime>0) speed = 0;
+        if (machineLoad>0 || pickingItem || (HandsHoldChao && pickupTime<PickupDuration) || (releasePose>0 && !throwingPose) || pettingTime>0 || treeReachTime>0) speed = 0;
         Vector3 target = KeepInGarden(player.Position + direction*speed*dt,allowWater:true,allowFeeder:verticalSpeed!=0 || player.Position.Y>.16f);
         if(zone==GardenZone.CoastalCove)
         {
@@ -113,7 +113,7 @@ public partial class GardenGame
             var below=player.MoveAndCollide(Vector3.Down*(nearStones ? .72f : .34f),testOnly:true);
             lowStep=below!=null && below.GetNormal().Y>.58f;
         }
-        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,carrying,verticalSpeed,inWater);
+        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldChao,verticalSpeed,inWater);
         playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-.47f*offerLean,1-Mathf.Exp(-12*dt)),0);
         bool wetNow=WaterArt.PlayerWet(zone,player.Position);
         bool wading=wetNow && grounded && speedNow>.2f;
@@ -216,8 +216,8 @@ public partial class GardenGame
 
     private void PoseChao(float dt,bool moving,bool swimming)
     {
-        if (moving) chaoGait+=dt*(swimming ? 8.5f : 12);
-        ImportedChao.Gait(friendArt,chaoGait,moving,swimming);
+        if (moving) moriAutonomy.Gait+=dt*(swimming ? 8.5f : 12);
+        ImportedChao.Gait(friendArt,moriAutonomy.Gait,moving,swimming);
     }
 
     private bool TryStepUp(Vector3 motion)
@@ -245,7 +245,7 @@ public partial class GardenGame
 
     private void UpdatePickupPose(float dt)
     {
-        bool picking=carrying || pickingItem;
+        bool picking=HandsHoldChao || pickingItem;
         if (picking) pickupTime = Math.Min(PickupDuration,pickupTime+dt);
         float t = picking ? pickupTime/PickupDuration : 0;
         if (picking && t<.46f)

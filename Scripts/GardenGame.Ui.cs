@@ -151,7 +151,7 @@ public partial class GardenGame
 
     private void OpenRelationships()
     {
-        relationshipSubject=carrying ? "main" : heldEgg?.Chao!=null ? heldEgg.Data.Id :
+        relationshipSubject=heldChao is {State:not null} held ? held.Id :
             recentCardTime>0 && recentHatch?.Chao!=null ? recentHatch.Data.Id : "main";
         var roster=RelationshipRoster().ToArray();
         string name=roster.FirstOrDefault(chao=>chao.Id==relationshipSubject).Chao?.Name ?? pet.Name;
@@ -289,7 +289,7 @@ public partial class GardenGame
         }
         if (racing) FinishRace(0,cancelled:true);
         if (machineOpen || machineOpening) CloseMachine();
-        carrying=false;
+        EmptyHandsOfChao();
         FinishOffer();
         fruitGrowth.Clear();
         foreach (var tree in location.Trees ?? Array.Empty<GardenFruitSave>())
@@ -300,8 +300,8 @@ public partial class GardenGame
                     slot.X is float x && slot.Y is float y && slot.Z is float z ? new Vector3(x,y,z) : (Vector3?)null,
                     Mathf.Clamp(slot.Bites,0,FruitTree.BiteCount))).ToArray();
         }
-        moriDistress.Reset();
-        upsetTime=pettingTime=0; MainLayer.PetCooldown=0;
+        MainLayer.Distress.Reset();
+        MainLayer.Upset=pettingTime=0; MainLayer.PetCooldown=0;
         pet=loaded;
         pet.Stadium.Cancel();
         travel.ExpeditionArea=travel.RestoreArea(location.AreaId,pet.Expedition);
@@ -319,8 +319,8 @@ public partial class GardenGame
         if (friend.Visible && petZonePosition.IsFinite()) friend.Position=zone==GardenZone.CoastalCove ? CoastalCove.LandPoint(petZonePosition) : petZonePosition;
         player.ResetPhysicsInterpolation();
         cameraRig.Follow(player.Position,0,true);
-        wanderTarget=friend.Position+Vector3.Left*2;
-        wanderTime=4;
+        moriAutonomy.WanderTarget=friend.Position+Vector3.Left*2;
+        moriAutonomy.Roam=4;
         slotMode=SlotMode.Closed;
         pausedByFocus=paused=false;
         Save();
@@ -349,8 +349,8 @@ public partial class GardenGame
         if (formLabel == null) return;
         gardenHudRoot.Visible=!StadiumBlocking;
         mainName.Text=pet.Name;
-        PetState inspected=carrying ? pet : heldEgg?.Chao ?? (recentCardTime>0 ? recentHatch?.Chao : null) ?? pet;
-        details.Visible=!StadiumBlocking && (carrying || showStats || heldEgg?.Chao!=null || recentCardTime>0);
+        PetState inspected=heldChao?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Chao : null) ?? pet;
+        details.Visible=!StadiumBlocking && (heldChao?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
         controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause";
         if (details.Visible)
@@ -384,7 +384,7 @@ public partial class GardenGame
     {
         if (shopOpen || machineOpen || machineOpening || machineLoad>0) return "";
         if (!paused && transition<0 && CanTakeMeal()) return "E: Take fruit";
-        if (paused || transition>=0 || releasePose>0 || moriInFlight || offerTime>0 || thinkTime>0 || eatTime>0) return "";
+        if (paused || transition>=0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return "";
         if(StadiumBlocking)return "";
         if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Chao Race / Chao Karate";
         if(Wildlife is {} wildlife && wildlife.Hint(player) is { Length:>0 } wildlifeHint)return wildlifeHint;
@@ -393,16 +393,15 @@ public partial class GardenGame
         var pickup=NearestPickup();
         if (heldCompanion!=null) return $"E: Set {heldCompanion.Pet.State.Name} down";
         if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Chao?.Name}";
-        if (heldEgg!=null) return $"Hold X: Rock egg ({heldEgg.ShakeTime:0.0}s)     E: Set down or throw";
+        if (heldEgg!=null || heldChao is {Hatched:false}) return $"Hold X: Rock egg ({heldChao!.ShakeTime:0.0}s)     E: Set down or throw";
         if(heldShell!=null)return "Face a free Chao to offer the eggshell   |   E: Set down or throw";
         if (heldToy!=null) return $"Face a Chao to offer the {heldToy.ItemName}   |   E: Set down or throw";
-        if (carrying && pet.IsEgg) return $"Hold X: Rock egg ({mainEggShake:0.0}s)     E: Set down or throw";
-        if (zone==GardenZone.Lobby && !carrying && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
+        if (zone==GardenZone.Lobby && !HandsHoldChao && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
             return "E: Egg Shop";
         if (CanOpenEmptyMachine()) return "E: Open Chao Machine";
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
-        if (!carrying && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
-        if (!carrying && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
+        if (!HandsHoldChao && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
+        if (!HandsHoldChao && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
         if (heldChao==null && heldFruit==null && heldAnimal==null && LayerOf(pickup) is {} chao) return chao.Hatched ? $"E: Pick up {NameOf(chao)}" : "E: Pick up egg";
         if (heldFruit!=null) action=CanStoreFruit() ? "E: Release fruit     G: Store in bag" : "E: Release fruit";
         else if (heldAnimal!=null) action=ChaoReadyNearby(2.6f) ? "Face a Chao to hand over animal  |  E: Release" : "E: Release animal";
@@ -415,7 +414,7 @@ public partial class GardenGame
         if (PettableChao() is {} pettable) action=AppendAction(action,$"F: Pet {NameOf(pettable)}");
         if (CanOfferBagFruit(true)) action=AppendAction(action,"V: Take Heart Fruit");
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
-        if (friend.Visible && pet.CanAct && !carrying && pet.RespondsToCall)
+        if (friend.Visible && pet.CanAct && !MainLayer.Held && pet.RespondsToCall)
             action=AppendAction(action,"Q: Call Mori");
         return AppendAction(action,ShellRemovalHint());
     }

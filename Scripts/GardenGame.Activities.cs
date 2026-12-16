@@ -20,7 +20,6 @@ public partial class GardenGame
     private readonly ChaoCasualSocial casualSocial=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
-    private ChaoWanderPause moriWanderPause=>moriAutonomy.WanderPause;
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
@@ -40,10 +39,10 @@ public partial class GardenGame
         {
             var rows=new System.Collections.Generic.Dictionary<string,object>
             {
-                ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriLeisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
-                    wander=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),leisure=moriLeisure.Diagnostic(),
+                ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+                    wander=moriAutonomy.Wander.Diagnostic("Wander",MainLayer.Motion.BlockedTime),leisure=moriAutonomy.Leisure.Diagnostic(),
                     reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
-                    visual=ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase)}
+                    visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
@@ -117,7 +116,7 @@ public partial class GardenGame
         sharedRest.RebindPlayer(actor,updated,art);
     }
     internal System.Guid ActionSession=>Reservations.SessionId;
-    private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriInterests,moriRest,moriLeisure,chaoMotion,"main",ActionSession);
+    private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriAutonomy.Interests,moriAutonomy.Rest,moriAutonomy.Leisure,MainLayer.Motion,"main",ActionSession);
     private GardenRhythmContext EditorRhythmContext=>new(pet.GardenSeconds,travel.AreaId(zone),"main",GardenActivitiesEnabled);
     // Adapters keep the context between frames; toys are enumerated from the current index
     // when used, so a toy freed since the last frame is never touched.
@@ -172,7 +171,7 @@ public partial class GardenGame
             rests.RemoveAll(c=>!InvitationAvailable(self,c));if(rests.Count==0)return false;
             string? id=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,rests.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"SharedRest");
             var peer=rests.FirstOrDefault(c=>c.Id==id);if(peer==null)return false;
-            ChaoMotion Motion(CharacterBody3D body)=>body is GardenEgg egg ? egg.Motion : chaoMotion;
+            ChaoMotion Motion(CharacterBody3D body)=>LayerOf(body)!.Motion;
             var permission=RequestSocial(self,peer);if(permission==null)return false;
             if(!sharedRest.TryStart(pet,self,peer,Motion(actor),Motion(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
             try{socialReactions.Began(pet,self,peer,permission);return true;}
@@ -198,13 +197,13 @@ public partial class GardenGame
             walks.RemoveAll(c=>!InvitationAvailable(self,c));if(walks.Count==0)return false;
             string? id=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,walks.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"CompanionWalk");
             var peer=walks.FirstOrDefault(c=>c.Id==id);if(peer==null)return false;
-            ChaoMotion MotionFor(CharacterBody3D body)=>body is GardenEgg egg ? egg.Motion : chaoMotion;
+            ChaoMotion MotionFor(CharacterBody3D body)=>LayerOf(body)!.Motion;
             var permission=RequestSocial(self,peer);if(permission==null)return false;
             if(!companionWalk.TryStart(pet,self,peer,MotionFor(self.Actor),MotionFor(peer.Actor),CasualReady(self,initiator:true),CasualReady(peer),onCompleted:(a,b)=>CompleteSocialReaction(permission,a,b)))return false;
             try
             {
                 socialReactions.Began(pet,self,peer,permission);
-                foreach(var c in new[]{self,peer}){if(c.Actor is GardenEgg resident)resident.Wander.ClearRoute();else moriWander.ClearRoute();}
+                foreach(var c in new[]{self,peer})LayerOf(c.Actor)?.Autonomy.Wander.ClearRoute();
                 return true;
             }
             catch{companionWalk.Cancel(reason:"Reservation failed",outcome:ChaoActionOutcome.StartFailed);return false;}

@@ -53,6 +53,12 @@ internal sealed class ChaoAutonomyExecutor
     // U.8.4е: a swim requested from outside (a check, the twin probe) gets its plan at the next step.
     internal bool SwimRequested;
     internal void RequestSwim()=>SwimRequested=true;
+    // A swim requested or under way; false cancels both (a zone change, a cocoon).
+    internal bool SwimPlanned
+    {
+        get=>SwimOuting.Active || SwimRequested;
+        set{ if(value) RequestSwim(); else { SwimRequested=false; SwimOuting.End("interrupted"); } }
+    }
     internal int Decisions;
 
     // ---- Commands and views for the owner's player-interaction layer (logic unchanged, U.8.1). ----

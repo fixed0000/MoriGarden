@@ -38,9 +38,8 @@ public partial class GardenGame
     private IReadOnlyList<ChaoSetDown.Other> OtherChao(Node3D except)
     {
         var others=new List<ChaoSetDown.Other>();
-        if(friend.Visible && friend!=except && !carrying)others.Add(new(friend.Position,ChaoBodySize.Of(friend).Radius));
-        if(zone==GardenZone.Garden)
-            foreach(var egg in GardenResidents.Where(e=>e!=except && !e.IsCarried && e.Data.Hatched))others.Add(new(egg.Position,ChaoBodySize.Of(egg).Radius));
+        foreach(var chao in GardenChao().Where(c=>c.Body!=except && !c.Held && c.Hatched)) // U.8.5з: every Chao of the area
+            others.Add(new(chao.Body.Position,ChaoBodySize.Of(chao.Body).Radius));
         if(expeditionTeam!=null)
             foreach(var m in expeditionTeam.Members.Where(m=>m.Body!=except && !m.Held && IsInstanceValid(m.Body)))others.Add(new(m.Body.Position,ChaoBodySize.Of(m.Body).Radius));
         return others;

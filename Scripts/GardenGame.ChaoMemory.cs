@@ -94,7 +94,7 @@ public partial class GardenGame
         {foreach(var member in expeditionTeam.Members)Bind(member.Pet.State,member.Art,member.Body,false,member.Pet.Id);}
         else
         {
-            if(friend.Visible)Bind(pet,friendArt,friend,carrying,"main");
+            if(friend.Visible)Bind(pet,friendArt,friend,MainLayer.Held,"main");
             foreach(var egg in GardenResidents)if(egg.Chao is {} state)Bind(state,egg.Art,egg,egg.IsCarried,egg.Data.Id);
         }
         foreach(var node in quietRest.Keys.Where(n=>!GodotObject.IsInstanceValid(n) || !n.IsInsideTree()).ToArray())quietRest.Remove(node);

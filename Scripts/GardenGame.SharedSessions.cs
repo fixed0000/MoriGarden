@@ -37,8 +37,7 @@ public partial class GardenGame
     {
         if(SharedActor(chaoId,slot) is not {} actor)return false;
         AdapterFor(actor).YieldForShared(reason);
-        if(actor is GardenEgg egg)egg.PauseForSocial();
-        else{moriInterests.Cancel(friend,friendArt);moriLeisure.Cancel(friendArt);ImportedChao.ClearActionPause(friendArt);}
+        LayerOf(actor)?.PauseForSocial();
         return slot.Lifecycle.Current==null;
     }
     // Unified cancel: the owner of each participant's action receives the concrete reason.

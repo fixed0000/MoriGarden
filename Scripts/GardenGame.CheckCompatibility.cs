@@ -32,4 +32,48 @@ public partial class GardenGame
         if (releaseObject!=null) { var putDown=releaseObject; releaseObject=null; putDown(); }
         releasePose=0;
     }
+    // U.8.5з: the main Chao's old field names, moved here from game code: thin views of its layer and
+    // executor for the checks and the twin probe (which read them by name). Game code uses the layer.
+    private float chaoGait { get=>moriAutonomy.Gait; set=>moriAutonomy.Gait=value; }
+    private ChaoMotion chaoMotion=>MainLayer.Motion;
+    private bool tossedMori { get=>MainLayer.Tossed; set=>MainLayer.Tossed=value; }
+    private ChaoTouch moriTouch=>moriAutonomy.Touch;
+    private ChaoRising moriRising=>moriAutonomy.Rising;
+    private bool leapAfterRising { get=>moriAutonomy.LeapAfterRising; set=>moriAutonomy.LeapAfterRising=value; }
+    private float callTime { get=>moriAutonomy.CallRemaining; set=>moriAutonomy.CallRemaining=value; }
+    private float swimTime { get=>moriAutonomy.SwimTime; set=>moriAutonomy.SwimTime=value; }
+    private int activity { get=>moriAutonomy.Decisions; set=>moriAutonomy.Decisions=value; }
+    private bool swimmingTrip { get=>moriSwim.Active || moriAutonomy.SwimRequested;
+        set{ if(value) moriAutonomy.RequestSwim(); else { moriAutonomy.SwimRequested=false; moriSwim.End("interrupted"); } } }
+    private bool leavingWater { get=>moriSwim.Leaving; set{ if(value) moriSwim.Leave(pet); } }
+    private bool carrying
+    {
+        get=>MainLayer.Held;
+        set{if(value){MainLayer.TakeIntoHands();heldChao=MainLayer;}else{MainLayer.LeaveHands("set down");if(heldChao==MainLayer)heldChao=null;}}
+    }
+    private float mainEggShake { get=>MainLayer.ShakeTime; set=>MainLayer.ShakeTime=value; }
+    private ChaoImpact moriImpact=>MainLayer.Impact;
+    private float upsetTime { get=>moriImpact.ShowSeconds; set=>moriImpact.SetShown(value); }
+    private bool mainEggCracked { get=>MainLayer.Cracked; set=>MainLayer.Cracked=value; }
+    private ChaoRest moriRest=>moriAutonomy.Rest;
+    private ChaoLeisure moriLeisure=>moriAutonomy.Leisure;
+    private IslandNap moriIslandNap=>moriAutonomy.IslandNap;
+    private ChaoDistress moriDistress=>MainLayer.Distress;
+    private ChaoVocal moriVoice=>MainLayer.Voice;
+    private FruitReaction moriFruitReaction=>moriAutonomy.FruitReaction;
+    private ChaoInterests moriInterests=>moriAutonomy.Interests;
+    private ChaoPillarVisit moriPillar=>moriAutonomy.Perch;
+    private ChaoWander moriWander=>moriAutonomy.Wander;
+    private Vector3 throwVelocity { get=>MainLayer.Velocity; set=>MainLayer.Velocity=value; }
+    private bool moriInFlight { get=>MainLayer.InFlight; set=>MainLayer.InFlight=value; }
+    private float wanderTime { get=>moriAutonomy.Roam; set=>moriAutonomy.Roam=value; }
+    private bool following { get=>moriAutonomy.Following; set=>moriAutonomy.Following=value; }
+    private bool sleeping
+    {
+        get=>pet.RestCycle.IsSleeping(moriRest);
+        set{if(value)pet.RestCycle.Enter(moriRest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,moriRest.GroundRest ? "ground" : "bed");else if(pet.RestCycle.IsSleeping(moriRest))pet.RestCycle.Release(moriRest);}
+    }
+    private float napRemaining { get=>moriAutonomy.NapRemaining; set=>moriAutonomy.NapRemaining=value; }
+    private Vector3 wanderTarget { get=>moriAutonomy.WanderTarget; set=>moriAutonomy.WanderTarget=value; }
+    private ChaoWanderPause moriWanderPause=>moriAutonomy.WanderPause;
 }

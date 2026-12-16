@@ -18,7 +18,7 @@ public partial class GardenGame
         // expedition: leaving it means setting it down first.
         if (CarryBlocksRoute(route.To))
         { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving the expedition."); return; }
-        if (WorldCatalog.Default.IsExpedition(route.To) && (carrying || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
+        if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldChao || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Chao and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
         { ChooseExpeditionTeam();return; }
@@ -59,8 +59,8 @@ public partial class GardenGame
         CanInGarden?.CancelCurrent();
         CloseRelationships();
         courtship.Clear();
-        moriPillar.Cancel();
-        moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
+        moriAutonomy.Perch.Cancel();
+        moriAutonomy.Interests.Cancel(friend,friendArt); moriAutonomy.Leisure.Cancel(friendArt);
         FinishOffer();
         stadium?.Dispose();stadium=null;
         RemoveChild(world); world.QueueFree();
@@ -68,24 +68,24 @@ public partial class GardenGame
         heldAnimal = null;
         if (!restoring && heldFruit is { SingleUse:true,Bites:0 } && eatTime<=0) pet.AddFruit(heldFruit.Kind,1);
         heldFruit = null;
-        heldEgg = null; recentHatch=null; recentCardTime=0; shopOpen=false; machineLoad=0; moriRest.Cancel(); moriLeisure.Cancel(friendArt);
-        EndPetSession(); moriTouch.Cancel(); moriRising.Cancel(); leapAfterRising=false;
-        sleeping=false; moriFruitReaction.Interrupt(friendArt);
-        moriIslandNap.Cancel(friendArt);
+        heldEgg = null; recentHatch=null; recentCardTime=0; shopOpen=false; machineLoad=0; moriAutonomy.Rest.Cancel(); moriAutonomy.Leisure.Cancel(friendArt);
+        EndPetSession(); moriAutonomy.Touch.Cancel(); moriAutonomy.Rising.Cancel(); moriAutonomy.LeapAfterRising=false;
+        MainLayer.Asleep=false; moriAutonomy.FruitReaction.Interrupt(friendArt);
+        moriAutonomy.IslandNap.Cancel(friendArt);
         offerTime = eatTime = thinkTime = 0;
         pickingItem=false; releaseObject=null;
         offerLean=0;
         heldToy=null;heldShell=null;shellContacts.Clear();
         treeReachTime=0; shakingTree=null;
-        moriInFlight = false;
-        chaoMotion.Reset(); tossedMori=false;
+        MainLayer.InFlight = false;
+        MainLayer.Motion.Reset(); MainLayer.Tossed=false;
         releasePose = 0;
-        swimmingTrip = false; callTime = 0; following = false; wanderTime = 0;
+        moriAutonomy.SwimPlanned = false; moriAutonomy.CallRemaining = 0; moriAutonomy.Following = false; moriAutonomy.Roam = 0;
         var arrival=travel.Pending;
         if (next==GardenZone.Expedition && arrival!=null) travel.ExpeditionArea=arrival.To;
         zone = next; EnsureGardenTrees(); world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
-        chaoMotion.GardenPond=zone==GardenZone.Garden; moriWander.GardenLandmarks=zone==GardenZone.Garden;
-        moriWander.ClearRoute("zone changed"); moriWander.ForgetProblems(); ChaoLeisure.ForgetReachability();
+        MainLayer.Motion.GardenPond=zone==GardenZone.Garden; moriAutonomy.Wander.GardenLandmarks=zone==GardenZone.Garden;
+        moriAutonomy.Wander.ClearRoute("zone changed"); moriAutonomy.Wander.ForgetProblems(); ChaoLeisure.ForgetReachability();
         // Pond fish shy away from Chao swimming nearby (Mori and the residents).
         if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
@@ -111,11 +111,11 @@ public partial class GardenGame
         if(zone==GardenZone.CoastalCove)player.Position=CoastalCove.Restore(player.Position);
         player.ResetPhysicsInterpolation();
         cameraRig.Yaw = player.Rotation.Y+Mathf.Pi; cameraRig.Follow(player.Position, 0, true);
-        if (carrying) { petZone = zone; sleeping = false; }
+        if (MainLayer.Held) { petZone = zone; MainLayer.Asleep = false; }
         friend.Visible = petZone == zone;
-        if (friend.Visible) friend.Position = carrying ? player.Position + Vector3.Right : KeepInGarden(GardenArt.RelocateFromRear(petZonePosition));
-        if(friend.Visible && zone==GardenZone.CoastalCove && !carrying)friend.Position=CoastalCove.LandPoint(petZonePosition);
-        if (carrying) pickupTime = PickupDuration;
+        if (friend.Visible) friend.Position = MainLayer.Held ? player.Position + Vector3.Right : KeepInGarden(GardenArt.RelocateFromRear(petZonePosition));
+        if(friend.Visible && zone==GardenZone.CoastalCove && !MainLayer.Held)friend.Position=CoastalCove.LandPoint(petZonePosition);
+        if (MainLayer.Held) pickupTime = PickupDuration;
         RestoreExpeditionTeam();
         RestoreCarriedCompanion();
         if(carriedShellId!=null)

@@ -12,7 +12,7 @@ public partial class GardenGame
         if(zone!=GardenZone.Stadium)return;
         stadium=new(this,world,()=>pet,Save,text=>Notify(text,7),visible=>{friend.Visible=visible && petZone==zone;}){ViewBuilt=ApplyRenderDistance};
     }
-    private void StartRace(){if(zone==GardenZone.Stadium){carrying=false;stadium?.Open();}}
+    private void StartRace(){if(zone==GardenZone.Stadium){EmptyHandsOfChao();stadium?.Open();}}
     private bool CanCheer()=>stadium?.CanCheer==true;
     private void Cheer()=>stadium?.Cheer();
     private void UpdateRace(float dt)=>stadium?.Step(dt,camera);

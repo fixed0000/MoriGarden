@@ -89,6 +89,11 @@ internal sealed class ChaoInteractionLayer
         owner.Courtship?.IsBlooming(Body)!=true && !Asleep && !Autonomy.IslandNap.IsNapping && !InFlight && !Distress.Busy && !Reserved;
     internal bool CanPet=>!Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body.Position) && !Asleep && !Autonomy.IslandNap.IsNapping &&
         !InFlight && !Held && !Reserved && !Distress.Busy && State?.CanAct==true && (PetCooldown<=0 || Autonomy.Interests.HasMeal);
+    // A shared session takes this Chao: what it was doing on its own stops (every Chao).
+    internal void PauseForSocial()
+    {
+        Autonomy.Interests.Cancel(Body,Art); Autonomy.Leisure.Cancel(Art); ImportedChao.ClearActionPause(Art);
+    }
     internal bool SocialReady(bool forPlay)
     {
         var a=Autonomy;

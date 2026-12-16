@@ -43,7 +43,7 @@ public partial class GardenGame
             return;
         }
         if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null || heldShell!=null) &&
-            !racing && !carrying && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
+            !racing && !HandsHoldChao && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
         {
             // U.8.5г: one rule for every Chao: the nearest one that can receive and faces the player
             // (on a tie the first listed, the main Chao). A temporarily unwilling nearest receiver
@@ -274,7 +274,7 @@ public partial class GardenGame
     private bool UsingItem(CharacterBody3D actor) =>
         GardenToys.Any(toy=>toy.PlayedBy(actor)) ||
         CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) ||
-        (actor==friend ? moriInterests.HasMeal : actor is GardenEgg egg && egg.HasMeal);
+        LayerOf(actor)?.Autonomy.Interests.HasMeal==true;
 
     private static Vector3 RejectImpulse(CharacterBody3D chao) =>
         -chao.GlobalBasis.Z.Normalized()*2.8f+Vector3.Up*2.4f;

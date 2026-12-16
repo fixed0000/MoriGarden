@@ -49,14 +49,14 @@ public partial class GardenGame
             uint layer=!held && actor.Visible && state.CanAct ? EggShellBody.ChaoContactLayer : 0;
             if(contact.CollisionLayer!=layer)contact.CollisionLayer=layer;
         }
-        if(friendArt!=null)Bind("main",pet,friendArt,friend,carrying || moriInFlight);
+        if(friendArt!=null)Bind("main",pet,friendArt,friend,MainLayer.Held || MainLayer.InFlight);
         foreach(var egg in GardenResidents)if(egg.Chao is {} chao)Bind(egg.Data.Id,chao,egg.Art,egg,egg.IsCarried || egg.InFlight);
         if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)Bind(member.Pet.Id,member.Pet.State,member.Art,member.Body,false);
     }
     private void PushEggShells(float dt)
     {
-        var actors=GardenResidents.Where(e=>!e.IsCarried).Cast<CharacterBody3D>().ToList();
-        actors.Add(player);if(friend.Visible && !carrying)actors.Add(friend);
+        var actors=GardenChao().Where(c=>!c.Held).Select(c=>c.Body).ToList(); // U.8.5з: every Chao of the area
+        actors.Add(player);
         foreach(var actor in actors)
         {
             var movement=actor.Position-shellContacts.GetValueOrDefault(actor,actor.Position);
@@ -112,9 +112,8 @@ public partial class GardenGame
     {
         if(!HandsAvailable || zone is not (GardenZone.Garden or GardenZone.CoastalCove))return null;
         var options=new List<(string,CharacterBody3D,Node3D)>();
-        if(friend.Visible && pet.CanAct && !sleeping && !moriIslandNap.IsNapping && !moriInFlight && !moriRising.Active && !moriDistress.Busy && !UsingItem(friend) && !GardenSocialUses(friend))
-            options.Add(("main",friend,friendArt));
-        foreach(var egg in GardenResidents)if(egg.Chao?.CanAct==true && egg.CanReceive && !egg.IsCarried && !UsingItem(egg) && !GardenSocialUses(egg))options.Add((egg.Data.Id,egg,egg.Art));
+        foreach(var chao in GardenChao()) // U.8.5з: one rule for every Chao
+            if(chao.State?.CanAct==true && chao.CanReceive && !chao.Held && !UsingItem(chao.Body) && !GardenSocialUses(chao.Body))options.Add((chao.Id,chao.Body,chao.Art));
         return options.Where(c=>c.Item2.Position.DistanceTo(player.Position)<1.5f && (WornShell(c.Item1,true)!=null || WornShell(c.Item1,false)!=null))
             .OrderBy(c=>c.Item2.Position.DistanceSquaredTo(player.Position)).Select(c=>((string,CharacterBody3D,Node3D)?)c).FirstOrDefault();
     }

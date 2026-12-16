@@ -59,7 +59,7 @@ public partial class GardenGame
             TakeMeal();
             return;
         }
-        if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || moriInFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
+        if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldChao is {Hatched:true,State:not null});
         // U.8.5в: any held Chao (the main one too) is set down or thrown the same way.
@@ -81,12 +81,12 @@ public partial class GardenGame
             });
             return;
         }
-        if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !carrying)
+        if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !HandsHoldChao)
         { shopOpen=true; return; }
         if (CanOpenEmptyMachine()) { OpenMachine(null); return; }
-        if (!carrying && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
+        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
         {heldShell=shellBody;BeginPickup(shellBody.GlobalPosition);shellBody.Hold(pickupStart);Notify("Face a free Chao to offer the shell. E: set down or throw.");return;}
-        if (!carrying && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
+        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
         {
             heldToy=toy;
             CancelItemApproach(toy);
@@ -96,7 +96,7 @@ public partial class GardenGame
             Notify($"Face a Chao to offer the {toy.ItemName}.");
             return;
         }
-        if (!carrying && heldAnimal==null && heldFruit==null && CompanionOf(pickup) is {} companion)
+        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && CompanionOf(pickup) is {} companion)
         { PickUpCompanion(companion); return; }
         if (!racing && heldAnimal==null && heldFruit==null && LayerOf(pickup) is {} chao)
         {
@@ -127,7 +127,7 @@ public partial class GardenGame
             return;
         }
         if (racing) { FinishRace(0,cancelled:true); Notify("Race cancelled."); return; }
-        if (zone == GardenZone.Stadium && FlatDistance(player.Position, new(0,0,5)) < 2.5f) { carrying = false; StartRace(); return; }
+        if (zone == GardenZone.Stadium && FlatDistance(player.Position, new(0,0,5)) < 2.5f) { EmptyHandsOfChao(); StartRace(); return; }
         if (heldAnimal != null)
         {
             ReleaseObject(heldAnimal.Position,false,_=>
@@ -139,14 +139,14 @@ public partial class GardenGame
             Notify("You set the animal down here.");
             return;
         }
-        if (!carrying && pickup is TrainingAnimal animal)
+        if (!HandsHoldChao && pickup is TrainingAnimal animal)
         {
             heldAnimal = animal;
             BeginPickup(animal.Position);
             Notify($"Picked up {animal.AnimalName}. Bring it to Mori and press E.");
             return;
         }
-        if (zone == GardenZone.Garden && !carrying && pickup is FruitTree tree)
+        if (zone == GardenZone.Garden && !HandsHoldChao && pickup is FruitTree tree)
         {
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)

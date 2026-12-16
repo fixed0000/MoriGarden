@@ -15,17 +15,11 @@ public partial class GardenGame : Node3D
     private Node3D friendArt = null!;
     private AvatarWalk? avatarWalk;
     private CpuParticles3D playerSplashes = null!;
-    private float chaoGait { get=>moriAutonomy.Gait; set=>moriAutonomy.Gait=value; }
-    private ChaoMotion chaoMotion=>MainLayer.Motion;
-    private bool tossedMori { get=>MainLayer.Tossed; set=>MainLayer.Tossed=value; }
     private WaterFootsteps playerWaterSteps = null!;
     private bool showStats, showBag;
     private float pettingTime, treeReachTime;
     // U.8.5г: the Chao the player's hands are petting (the session itself is the Chao's, PetSession).
     private ChaoInteractionLayer? pettedChao;
-    private ChaoTouch moriTouch=>moriAutonomy.Touch;
-    private ChaoRising moriRising=>moriAutonomy.Rising;
-    private bool leapAfterRising { get=>moriAutonomy.LeapAfterRising; set=>moriAutonomy.LeapAfterRising=value; }
     private FruitTree? shakingTree;
     private const float TreeActionDuration=FruitTree.ShakeDuration+.94f;
     private Panel hintPanel = null!;
@@ -61,15 +55,6 @@ public partial class GardenGame : Node3D
     private Action? releaseObject;
     private Vector3 pickupStart;
     private const float PickupDuration = .58f;
-    private float callTime { get=>moriAutonomy.CallRemaining; set=>moriAutonomy.CallRemaining=value; }
-    private float swimTime { get=>moriAutonomy.SwimTime; set=>moriAutonomy.SwimTime=value; }
-    private int activity { get=>moriAutonomy.Decisions; set=>moriAutonomy.Decisions=value; }
-    // U.8.4е: Mori swims through the shared SwimOuting; the old names are views of it (checks and the
-    // twin probe read and write them): true requests a swim (planned at the next step, as before), false
-    // ends it; leaving = the outing heads back to the shore.
-    private bool swimmingTrip { get=>moriSwim.Active || moriAutonomy.SwimRequested;
-        set{ if(value) moriAutonomy.RequestSwim(); else { moriAutonomy.SwimRequested=false; moriSwim.End("interrupted"); } } }
-    private bool leavingWater { get=>moriSwim.Leaving; set{ if(value) moriSwim.Leave(pet); } }
     private Node3D playerArt = null!;
     private Camera3D camera = null!;
     private ThirdPersonCamera cameraRig = null!;
@@ -81,13 +66,6 @@ public partial class GardenGame : Node3D
     private Control details = null!;
     private float transition = -1, portalCooldown = 2, verticalSpeed;
     private bool zoneSwapped;
-    // U.6: carrying Mori is a view of the shared carry contract (carrier: the player); U.8.5в: of the
-    // main Chao's interaction layer (an egg has no contract: the hands hold it).
-    private bool carrying
-    {
-        get=>MainLayer.Held;
-        set{if(value){MainLayer.TakeIntoHands();heldChao=MainLayer;}else{MainLayer.LeaveHands("set down");if(heldChao==MainLayer)heldChao=null;}}
-    }
     private GardenZone petZone = GardenZone.Garden;
     private Vector3 petZonePosition = new(1.8f,0,3);
     private Label stats = null!, formLabel = null!, hint = null!, toast = null!, raceLabel = null!;
@@ -107,12 +85,6 @@ public partial class GardenGame : Node3D
     private Label machineTitle = null!;
     private LineEdit renameInput = null!;
     private Button renameApply = null!;
-    private float mainEggShake { get=>MainLayer.ShakeTime; set=>MainLayer.ShakeTime=value; }
-    // U.6 FIX: throw contacts, rock bumps and hard landings go through the shared impact contract;
-    // upsetTime is only its display timer (other reactions may still show or clear it).
-    private ChaoImpact moriImpact=>MainLayer.Impact;
-    private float upsetTime { get=>moriImpact.ShowSeconds; set=>moriImpact.SetShown(value); }
-    private bool mainEggCracked { get=>MainLayer.Cracked; set=>MainLayer.Cracked=value; }
     private bool shopOpen, pausedByFocus;
     private const int SaveSlotCount=20;
     private Panel pauseMenu = null!;
@@ -144,27 +116,16 @@ public partial class GardenGame : Node3D
     // U.8.2: Mori's autonomy loop and its executors live in ChaoAutonomyExecutor, like a resident's.
     // It is created HERE, where Mori's leisure used to be: its leisure and perch draw GD.Randf at
     // construction (leisure first, as the old field order did); nothing between them draws.
-    // The old names below are views of it (checks, player actions and probes use them by name).
+    // Game code uses it directly; the old field names are views of it in GardenGame.CheckCompatibility.cs.
     private readonly ChaoAutonomyExecutor moriAutonomy=new(){Rest={ChaoId="main"}};
-    private ChaoRest moriRest=>moriAutonomy.Rest;
-    private ChaoLeisure moriLeisure=>moriAutonomy.Leisure;
-    private IslandNap moriIslandNap=>moriAutonomy.IslandNap;
-    private ChaoDistress moriDistress=>MainLayer.Distress;
-    private ChaoVocal moriVoice=>MainLayer.Voice;
     private ChaoReservations bedSpaces=>Reservations;
     private ChaoReservations islandSpaces=>Reservations;
-    private FruitReaction moriFruitReaction=>moriAutonomy.FruitReaction;
     private GardenSky gardenSky=null!;
     private Vector3? FruitCarrier => heldFruit!=null && offerTime<=0 && eatTime<=0
         ? player.Position : null;
-    private ChaoInterests moriInterests=>moriAutonomy.Interests;
-    private ChaoPillarVisit moriPillar=>moriAutonomy.Perch;
-    private ChaoWander moriWander=>moriAutonomy.Wander;
     private float machineLoad;
     private Vector3 machineTossStart;
     private bool machineThrowStarted;
-    private Vector3 throwVelocity { get=>MainLayer.Velocity; set=>MainLayer.Velocity=value; }
-    private bool moriInFlight { get=>MainLayer.InFlight; set=>MainLayer.InFlight=value; }
     private float releasePose;
     private bool throwingPose;
     private Vector3 setDownFrom, setDownTo;
@@ -177,15 +138,7 @@ public partial class GardenGame : Node3D
     // The garden's presentation clock (the wake ring's breathing, U.8.5д).
     internal float PresentationTime=>time;
     private float time, saveTimer, dashTime, dashCooldown, messageTime;
-    private float wanderTime { get=>moriAutonomy.Roam; set=>moriAutonomy.Roam=value; }
     private bool paused, testMode;
-    private bool following { get=>moriAutonomy.Following; set=>moriAutonomy.Following=value; }
-    // U.6: Mori's sleep is a view of the shared rest cycle (owner: Mori's ChaoRest executor).
-    private bool sleeping
-    {
-        get=>pet.RestCycle.IsSleeping(moriRest);
-        set{if(value)pet.RestCycle.Enter(moriRest,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,moriRest.GroundRest ? "ground" : "bed");else if(pet.RestCycle.IsSleeping(moriRest))pet.RestCycle.Release(moriRest);}
-    }
     // The garden simulation context (Mori Garden and Coastal Cove): one step per update loop.
     internal readonly ChaoSimulationContext GardenPhysiology=new("garden",ChaoRestContext.Garden);
     // U.8.5ж: the main Chao's physiology steps once per physics frame through its layer, as a
@@ -193,9 +146,7 @@ public partial class GardenGame : Node3D
     // for checks and probes that step it before _PhysicsProcess: the frame then does not step it again.
     internal void StepMoriPhysiology(float dt)=>MainLayer.StepPhysiologyForCheck(dt);
     private void StepMainPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);}
-    private float napRemaining { get=>moriAutonomy.NapRemaining; set=>moriAutonomy.NapRemaining=value; }
     private int frame;
-    private Vector3 wanderTarget { get=>moriAutonomy.WanderTarget; set=>moriAutonomy.WanderTarget=value; }
     private string savePath = "";
 
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).
@@ -309,7 +260,7 @@ public partial class GardenGame : Node3D
         AddChild(environment);
         gardenSky=new GardenSky(environment.Environment);
         AddChild(gardenSky);
-        moriRest.Spaces=bedSpaces; moriRest.Actor=friend; moriIslandNap.Spaces=islandSpaces;
+        moriAutonomy.Rest.Spaces=bedSpaces; moriAutonomy.Rest.Actor=friend; moriAutonomy.IslandNap.Spaces=islandSpaces;
         EnsureGardenTrees();
         world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         PopulateEggs();
@@ -344,8 +295,8 @@ public partial class GardenGame : Node3D
         friend.AddChild(new CollisionShape3D { Position = new(0,.235f,0),
             Shape = new CapsuleShape3D { Radius=.14f, Height=.41f } });
         AddChild(friend);
-        wanderTarget=friend.Position+Vector3.Left*2.4f;
-        wanderTime=4;
+        moriAutonomy.WanderTarget=friend.Position+Vector3.Left*2.4f;
+        moriAutonomy.Roam=4;
         // U.8.5д: the spare splash particles of the garden's Chao, made here (where the main Chao's own
         // splashes were made), so no Chao draws the global random stream for them later.
         var spareSplashes=new Node3D { Name="SpareSplashes",Visible=false };
@@ -473,7 +424,7 @@ public partial class GardenGame : Node3D
     private void ResolveChaoContacts()
     {
         var bodies=new List<ChaoContacts.Member>();
-        if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,carrying));
+        if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,MainLayer.Held));
         foreach(var egg in GardenResidents)
             if (egg.Chao?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
         ChaoContacts.Resolve(bodies);
@@ -502,15 +453,15 @@ public partial class GardenGame : Node3D
     private void OnLifeChanged()
     {
         CancelLifeActivities(friend);
-        moriInterests.Cancel(friend,friendArt);moriLeisure.Cancel(friendArt);moriRest.Cancel();moriIslandNap.Cancel(friendArt);
-        moriPillar.Cancel();moriRising.Cancel();moriTouch.Cancel();moriFruitReaction.Interrupt(friendArt);moriDistress.Reset();chaoMotion.Reset();
-        napRemaining=0;EndPetSession();
+        moriAutonomy.Interests.Cancel(friend,friendArt);moriAutonomy.Leisure.Cancel(friendArt);moriAutonomy.Rest.Cancel();moriAutonomy.IslandNap.Cancel(friendArt);
+        moriAutonomy.Perch.Cancel();moriAutonomy.Rising.Cancel();moriAutonomy.Touch.Cancel();moriAutonomy.FruitReaction.Interrupt(friendArt);MainLayer.Distress.Reset();MainLayer.Motion.Reset();
+        moriAutonomy.NapRemaining=0;EndPetSession();
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
-        sleeping = false;
-        swimmingTrip = false;
-        callTime = 0;
-        wanderTime = 0;
+        MainLayer.Asleep = false;
+        moriAutonomy.SwimPlanned = false;
+        moriAutonomy.CallRemaining = 0;
+        moriAutonomy.Roam = 0;
         if (pet.InCocoon)
         {
             friend.Position = KeepInGarden(friend.Position);

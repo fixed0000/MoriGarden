@@ -21,7 +21,7 @@ public partial class GardenGame
                 var roster=new Dictionary<string,PetState> { ["main"]=pet };
                 foreach (var egg in pet.GardenEggs)
                     if (egg.Chao!=null) roster.TryAdd(egg.Id,egg.Chao);
-                var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !moriInFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics,zone==GardenZone.Garden);
+                var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !MainLayer.InFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics,zone==GardenZone.Garden);
                 if (editor.PlayerChanged)
                 {
                     // Star balance set from the editor on the live profile: save it and show it (shop, bag).
@@ -80,7 +80,7 @@ public partial class GardenGame
         var previousArt=friendArt;
         friendArt=BuildLifeArt();
         ImportedChao.RebindPresentation(previousArt,friendArt,preserveInteraction:preserve);
-        ImportedChao.BindPresentation(friendArt,pet,carrying,id:"main");
+        ImportedChao.BindPresentation(friendArt,pet,MainLayer.Held,id:"main");
         previousArt.QueueFree();
     }
 }

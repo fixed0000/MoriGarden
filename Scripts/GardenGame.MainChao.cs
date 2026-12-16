@@ -49,6 +49,18 @@ public partial class GardenGame
     // U.8.5в: what the player's hands hold (any garden Chao, the main one too).
     private ChaoInteractionLayer? heldChao;
 
+    // The player's hands hold a Chao: a garden Chao (heldChao) or an expedition companion. Every Chao
+    // the same (U.8.5з; before, only the main Chao's carry contract counted, in the expedition too).
+    private bool HandsHoldChao=>heldChao!=null || heldCompanion!=null;
+
+    // The hands let go of whatever Chao they hold, where it is (a race, a loaded save): any Chao.
+    private void EmptyHandsOfChao()
+    {
+        if (heldChao is not {} chao) return;
+        chao.LeaveHands("set down");
+        heldChao=null;
+    }
+
     // One frame of a Chao in the player's hands (the same for every Chao).
     private void HoldInHands(ChaoInteractionLayer chao,float dt)
     {

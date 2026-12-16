@@ -217,10 +217,9 @@ public partial class GardenGame
     private IReadOnlyList<ChaoIntroductions.Candidate> BallParticipants()
     {
         var result=new List<ChaoIntroductions.Candidate>();
-        if (friend.Visible && !carrying && !moriInFlight && !sleeping) result.Add(new("main",friend,friendArt,pet));
-        foreach (var egg in GardenResidents)
-            if (egg!=heldEgg && egg.Data.Hatched && egg.Chao is {} state)
-                result.Add(new(egg.Data.Id,egg,egg.Art,state));
+        foreach (var chao in GardenChao()) // U.8.5з: one rule for every Chao
+            if (chao!=heldChao && !chao.Held && chao.Hatched && !chao.InFlight && !chao.Asleep && chao.State is {} state)
+                result.Add(new(chao.Id,chao.Body,chao.Art,state));
         return result;
     }
 
@@ -230,25 +229,24 @@ public partial class GardenGame
         if (IndividualActionFor(candidate.Actor)?.Lifecycle.Current is { SharedSessionId: not null, Outcome: null })
             return;
         AdapterFor(candidate.Actor).ReserveSocial();
-        if(candidate.Actor is GardenEgg egg) egg.PauseForSocial();
-        else { moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); ImportedChao.ClearActionPause(friendArt); }
+        LayerOf(candidate.Actor)?.PauseForSocial();
     }
     private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates(bool forPlay,bool respectCoordinator=true,bool includeCasual=false)
     {
         var candidates=new List<ChaoIntroductions.Candidate>();
         if (racing || machineOpen || machineOpening || machineLoad>0) return candidates;
-        bool mainFree=(includeCasual || !casualSocial.Uses(friend) && !companionWalk.Uses(friend) && !sharedRest.Uses(friend)) && !moriRising.Active && !moriTouch.Active && !ImportedChao.Pausing(friendArt) && !ballGame.Uses(friend) && !musicGroup.Uses(friend) && !introductions.Uses(friend) && friend.Visible && pet.CanAct && !carrying && !sleeping && !moriInFlight &&
-            !moriDistress.Busy && !moriRest.Requested && !moriIslandNap.IsVisiting && !moriPillar.Active &&
-            (!moriInterests.Busy || forPlay && moriInterests.CanPauseForSocial) &&
-            (!moriLeisure.Active || forPlay && moriLeisure.CanPauseForSocial) && !moriFruitReaction.Busy && !swimmingTrip && !chaoMotion.Airborne &&
-            !chaoMotion.Recovering && !chaoMotion.LeavingPond && !chaoMotion.OnCliffRoute && callTime<=0 &&
-            pettingTime<=0 && releasePose<=0 && !GardenArt.IsPondWater(friend.Position) &&
-            offeredChao!=MainLayer;
-        if (mainFree && CanSocializeHere(friend))
-            candidates.Add(new("main",friend,friendArt,pet));
-        foreach (var egg in GardenResidents)
-            if ((includeCasual || !casualSocial.Uses(egg) && !companionWalk.Uses(egg) && !sharedRest.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && !egg.Layer.InMachine && egg.Layer!=offeredChao && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
-                candidates.Add(new(egg.Data.Id,egg,egg.Art,egg.Chao!));
+        // U.8.5з: one rule for every Chao of the area (the main Chao's old conditions and the resident's
+        // together): free of shared sessions and the player's hands, ready by its layer, on firm ground.
+        foreach (var chao in GardenChao())
+        {
+            var body=chao.Body;
+            if ((includeCasual || !casualSocial.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
+                !ballGame.Uses(body) && !musicGroup.Uses(body) && !introductions.Uses(body) &&
+                chao!=heldChao && !chao.InMachine && chao!=offeredChao && chao.SocialReady(forPlay) && !ImportedChao.Pausing(chao.Art) &&
+                !chao.Asleep && !chao.InFlight && !chao.Distress.Busy && !chao.Autonomy.SwimPlanned &&
+                pettingTime<=0 && releasePose<=0 && CanSocializeHere(body))
+                candidates.Add(new(chao.Id,body,chao.Art,chao.State!));
+        }
         return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
     }
 
