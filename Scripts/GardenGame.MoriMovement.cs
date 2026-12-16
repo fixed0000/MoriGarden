@@ -184,9 +184,6 @@ public partial class GardenGame
         if (moriAutonomy.StepChoice(moriFrame,dt,frameWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return;
         if (moriAutonomy.StepSwimOuting(moriFrame,dt,cliff==null,coordinatedLeisure,ref frameWater,out _)) return;
         if (moriAutonomy.StepCareAndInterests(moriFrame,dt,cliff==null,coordinatedLeisure,out _)) return;
-        bool canChoose=coordinatedLeisure && !chaoMotion.Airborne &&
-            !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
-            !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip;
         bool called=moriAutonomy.CallBeforePlaces(moriFrame,dt);
         if (moriAutonomy.StepIslandNap(moriFrame,dt,cliff==null,coordinatedLeisure,called)) return;
         if (moriAutonomy.StepPerchChoice(moriFrame,cliff==null,called,perchTime,frameWater)) return;

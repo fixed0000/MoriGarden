@@ -38,8 +38,9 @@ internal sealed class ChaoAutonomyExecutor
 
     // Loop state. Roam: time to the next wander decision (also the wobble clock of a flight);
     // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call (Following: Mori's
-    // live-call view); SwimmingTrip/LeavingWater/SwimTime: Mori's swim trip (U.8.3 row 6); Decisions:
-    // wander decisions taken. The resident owner changes them only through the narrow commands below;
+    // live-call view); SwimmingTrip/LeavingWater: Mori's swim trip (U.8.3 row 6). SwimTime and
+    // Decisions only keep the storage of Mori's old swimTime/activity, which checks still write and
+    // nothing reads (U.8.2е). The resident owner changes them only through the narrow commands below;
     // GardenGame keeps Mori's old field names as views of them (checks and probes read them by name).
     internal float Roam, Gait, CallRemaining, NapRemaining, SwimBeat, SwimTime;
     internal Vector3 CallTarget, WanderTarget;
@@ -392,13 +393,11 @@ internal sealed class ChaoAutonomyExecutor
     private void DecideWander(in ChaoAutonomyContext c,bool coordinatedLeisure)
     {
         var rules=c.Rules;var body=c.Owner;
-        Decisions++;
         // U.8.3 (row 6; decisions 3, 6): Mori's swim trip starts with the wander decision (Mori Garden).
         if (rules.TripSwim && rules.HomeGarden && coordinatedLeisure && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual))
         {
             SwimmingTrip=true;
             LeavingWater=false;
-            SwimTime=0;
         }
         // U.8.3 (row 2): Mori picks within 5.4 m through KeepInGarden (pond, tree, kitchen), 4.5+2r s.
         var keep=c.Keep;
