@@ -150,8 +150,7 @@ public partial class GardenGame
         moriPillar.Cancel();
         chaoMotion.StopCliffRoute();
         moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt); ImportedChao.CloseEyes(friendArt,false);
-        sleeping = false; moriAutonomy.BeginCall(friend.Position); // U.8.4д: the shared call
-        swimmingTrip = false;
+        sleeping = false; moriAutonomy.BeginCall(friend.Position); // U.8.4д: the shared call (it ends a swim)
         Notify("Mori heard your call.");
     }
 }

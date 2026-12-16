@@ -25,7 +25,6 @@ public partial class GardenGame
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private ChaoAutonomyVariant MoriRules()=>new()
     {
-        TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
     };
     private void ShowWake(bool visible,bool pulse)
     {

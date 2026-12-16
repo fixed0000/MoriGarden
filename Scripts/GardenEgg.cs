@@ -67,7 +67,7 @@ public partial class GardenEgg : CharacterBody3D
     {
         if(Chao is {} state && GetTree().CurrentScene is GardenGame game)
             ActivityAdapter.Begin(dt,state,game.ActivityContext,Asleep,held || reserved || autonomy.Called || touch.Active || InFlight,
-                game.GardenSocialUses(this),islandNap.IsVisiting || pillar.Active || pillar.RouteRequested || motion.OnCliffRoute || game.GardenWateringUses(this));
+                game.GardenSocialUses(this),islandNap.IsVisiting || pillar.Active || pillar.RouteRequested || motion.OnCliffRoute || swimOuting.Active || game.GardenWateringUses(this)); // U.8.4е: the swim outing too
         if(Chao!=null && (rising.Active || distress.Busy || motion.Recovering || motion.Airborne || motion.WallClimbing || ImportedChao.Pausing(visual)))
             ActivityAdapter.Coordinator.ProtectTransition("protected physical transition");
     }

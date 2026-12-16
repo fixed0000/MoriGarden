@@ -65,8 +65,12 @@ public partial class GardenGame : Node3D
     private float callTime { get=>moriAutonomy.CallRemaining; set=>moriAutonomy.CallRemaining=value; }
     private float swimTime { get=>moriAutonomy.SwimTime; set=>moriAutonomy.SwimTime=value; }
     private int activity { get=>moriAutonomy.Decisions; set=>moriAutonomy.Decisions=value; }
-    private bool swimmingTrip { get=>moriAutonomy.SwimmingTrip; set=>moriAutonomy.SwimmingTrip=value; }
-    private bool leavingWater { get=>moriAutonomy.LeavingWater; set=>moriAutonomy.LeavingWater=value; }
+    // U.8.4е: Mori swims through the shared SwimOuting; the old names are views of it (checks and the
+    // twin probe read and write them): true requests a swim (planned at the next step, as before), false
+    // ends it; leaving = the outing heads back to the shore.
+    private bool swimmingTrip { get=>moriSwim.Active || moriAutonomy.SwimRequested;
+        set{ if(value) moriAutonomy.RequestSwim(); else { moriAutonomy.SwimRequested=false; moriSwim.End("interrupted"); } } }
+    private bool leavingWater { get=>moriSwim.Leaving; set{ if(value) moriSwim.Leave(pet); } }
     private Node3D playerArt = null!;
     private Camera3D camera = null!;
     private ThirdPersonCamera cameraRig = null!;

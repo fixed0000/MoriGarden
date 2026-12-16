@@ -98,9 +98,6 @@ internal readonly record struct ChaoAutonomyEnvironment(
 internal sealed record ChaoAutonomyVariant
 {
     internal static readonly ChaoAutonomyVariant Resident=new();
-    // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (SwimmingTrip, started with the wander decision,
-    // steered in the walk) instead of the resident's swim outing that owns the frame.
-    internal bool TripSwim { get; init; }
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the
