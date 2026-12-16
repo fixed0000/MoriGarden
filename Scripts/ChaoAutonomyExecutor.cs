@@ -139,7 +139,7 @@ internal sealed class ChaoAutonomyExecutor
             if (!Rising.Active && LeapAfterRising) { LeapAfterRising=false; motion.LeapFromBed(body,state); }
             return true;
         }
-        if (Touch.Step(visual,dt)) { if (!Touch.Active) c.TouchEnded?.Invoke(); return true; }
+        if (Touch.Step(visual,dt)) return true;
         if (c.Toys.Any(item=>item.PlayPose(body,visual))) return true;
         if (!inWater && motion.Recover(visual,dt)) return true;
         if (Rest.StepDisplaced(body, motion, state, visual, dt)) return true;
@@ -248,7 +248,7 @@ internal sealed class ChaoAutonomyExecutor
         if (Perch.Active && Perch.Step(body,visual,state,motion,dt)) return true;
         if (c.Place.HomeGarden && noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
             c.Toys,out bool fed))
-        {result=fed;if (fed) c.MealFinished?.Invoke();return true;}
+        {result=fed;return true;}
         if (c.Place.HomeGarden && noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
         return false;
     }
@@ -288,7 +288,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool CountCall(in ChaoAutonomyContext c,float dt)
     {
         CallRemaining=Mathf.Max(0,CallRemaining-dt);
-        Following=CallRemaining>0 && Flat(c.Owner.Position,c.Leader)>CallArrival;
+        Following=CallRemaining>0 && Flat(c.Owner.Position,Leader(c))>CallArrival;
         if (!Following) CallRemaining=0;
         return Following;
     }
@@ -302,6 +302,8 @@ internal sealed class ChaoAutonomyExecutor
         return called;
     }
     private static float Flat(Vector3 a,Vector3 b){a.Y=0;b.Y=0;return a.DistanceTo(b);}
+    // U.8.4д/U.8.5е: the live leader of a call is the garden's player (every Chao).
+    private static Vector3 Leader(in ChaoAutonomyContext c)=>c.Garden?.PlayerPosition ?? default;
 
     // A raised place to climb (and maybe fly from) competes with the other free-time choices:
     // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
@@ -338,7 +340,7 @@ internal sealed class ChaoAutonomyExecutor
         // U.8.3: the clock ran in PrepareWalk; a new wander decision whenever it runs out.
         if (Roam<=0) DecideWander(c);
         Vector3 goal;
-        if (called) goal=c.Leader; // U.8.4д: the player's live position
+        if (called) goal=Leader(c); // U.8.4д: the player's live position
         else if (toPondExit) goal=GardenArt.SwimExit; // U.8.4г (decision 1): out of the water to the bank
         else if (cliff is Vector3 rock) goal=rock;
         else goal=WanderTarget;

@@ -38,18 +38,9 @@ internal readonly record struct ChaoAutonomyContext(
     bool Reserved,
     // Random source. Today the global GD.Randf (consumption unchanged).
     Func<float> Random,
-    // ---- U.8.2: the owner's hooks (all default to nothing; U.8.5 decides them). ----
-    // U.8.3 (row 17, decision 3): the owner's petting session ends with the touch (Mori).
-    Action? TouchEnded=null,
-    // A meal finished in this frame: the owner saves at once (Mori). The resident reports it as the
-    // step's result instead.
-    Action? MealFinished=null,
-    // U.8.4д (decision 2): the player's position now, the live leader of a call (every Chao).
-    Vector3 Leader=default,
-    // The owner's wake ring on the water (Mori): visible; pulse = also set its breathing scale.
-    Action<bool,bool>? Wake=null,
-    // The owner's splashes while paddling (Mori).
-    Action<bool>? Splash=null,
+    // U.8.5е: no owner hooks: the petting session is the Chao's own (its layer), a finished meal is
+    // the step's result, the call's leader is the garden's player and the water effects are the
+    // executor's own component.
     // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
     ChaoAutonomyEnvironment? Environment=null)
 {

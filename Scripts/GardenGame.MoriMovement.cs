@@ -12,13 +12,10 @@ public partial class GardenGame
     private ChaoExperienceSite? MoriSite()=>pet.IsEgg ? null : ChaoExperience.SiteAt(pet,friend.Position.X,friend.Position.Y,friend.Position.Z,moriPillar.ExperienceSource);
     // U.8.2: Mori's frame for the shared executor. U.8.4: no rules of its own; only the owner's hooks.
     private Func<GardenActivityAdapter>? moriActorView;
-    private Action? moriMealFinished;
     private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,MainChaoColor,
         chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,MainLayer.Reserved,GD.Randf,
-        MealFinished:moriMealFinished ??=Save,
-        Leader:player.Position,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private void MoveFriend(float dt)
     {
@@ -54,7 +51,7 @@ public partial class GardenGame
         // U.8.5в: thrown, dropped or set down: the same flight and landing as any Chao.
         if (moriInFlight) { ApplyLayerStep(chao,chao.StepFlight(dt)); return; }
         // U.8.2: from rising and touch on, Mori's loop is the shared executor (ChaoAutonomyExecutor).
-        moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute);
+        if (moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute)) Save(); // U.8.5е: save is the step's result (every Chao)
     }
 
 }

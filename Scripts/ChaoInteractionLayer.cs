@@ -390,7 +390,6 @@ internal sealed class ChaoInteractionLayer
             garden,owner.World,
             items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
             Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=owner.StepPhysiology,Reserved,GD.Randf,
-            Leader:garden?.PlayerPosition ?? default,
             Environment:owner.Environment);
         return Autonomy.Step(frame,dt,ref usingGroundRoute);
     }
