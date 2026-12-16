@@ -38,9 +38,7 @@ internal readonly record struct ChaoAutonomyContext(
     bool Reserved,
     // Random source. Today the global GD.Randf (consumption unchanged).
     Func<float> Random,
-    // ---- U.8.2: what Mori's loop still does differently (all default to the resident's behaviour). ----
-    // Rules: the switches of ChaoAutonomyVariant; null = the resident's rules.
-    ChaoAutonomyVariant? Variant=null,
+    // ---- U.8.2: the owner's hooks (all default to nothing; U.8.5 decides them). ----
     // U.8.3 (row 17, decision 3): the owner's petting session ends with the touch (Mori).
     Action? TouchEnded=null,
     // A meal finished in this frame: the owner saves at once (Mori). The resident reports it as the
@@ -55,7 +53,6 @@ internal readonly record struct ChaoAutonomyContext(
     // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
     ChaoAutonomyEnvironment? Environment=null)
 {
-    internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
     internal ChaoAutonomyEnvironment Place=>Environment ?? ChaoAutonomyEnvironment.Garden;
 }
 
@@ -90,14 +87,6 @@ internal readonly record struct ChaoAutonomyEnvironment(
         CoveLand:zone==GardenZone.CoastalCove,
         GardenLandmarks:zone==GardenZone.Garden,
         Zone:zone);
-}
-
-// U.8.2: the remaining differences of Mori's loop as data. Every switch defaults to the resident's
-// behaviour; GardenGame sets Mori's values in ONE place (MoriRules). U.8.3 removed the resident-canon
-// switches; what remains is Mori's mechanics, decided in U.8.4–U.8.5 (designer decisions 1–6).
-internal sealed record ChaoAutonomyVariant
-{
-    internal static readonly ChaoAutonomyVariant Resident=new();
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the

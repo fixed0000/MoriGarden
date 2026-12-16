@@ -10,8 +10,7 @@ public partial class GardenGame
     private ChaoSwimOuting moriSwim=>moriAutonomy.SwimOuting;
     // U.7: where one of Mori's physical events happened (a perch visit names its perch).
     private ChaoExperienceSite? MoriSite()=>pet.IsEgg ? null : ChaoExperience.SiteAt(pet,friend.Position.X,friend.Position.Y,friend.Position.Z,moriPillar.ExperienceSource);
-    // U.8.2: Mori's frame for the shared executor. Mori's own values of the remaining differences are set
-    // here and only here (MoriRules); everything else is what Mori's loop read before.
+    // U.8.2: Mori's frame for the shared executor. U.8.4: no rules of its own; only the owner's hooks.
     private Func<GardenActivityAdapter>? moriActorView;
     private Action? moriTouchEnded, moriMealFinished;
     private Action<bool,bool>? moriWake;
@@ -20,12 +19,9 @@ public partial class GardenGame
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
         chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,false,GD.Randf,
-        Variant:MoriRules(),TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
+        TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
         Leader:player.Position,Wake:moriWake ??=ShowWake,Splash:moriSplash ??=PetSplash,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
-    private ChaoAutonomyVariant MoriRules()=>new()
-    {
-    };
     private void ShowWake(bool visible,bool pulse)
     {
         wake.Visible=visible;

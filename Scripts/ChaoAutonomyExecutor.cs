@@ -7,8 +7,8 @@ namespace Mori;
 // U.8.1: the autonomy loop of one Chao, one instance per Chao. It owns the autonomous executors and
 // their timers; the owner passes everything else in ChaoAutonomyContext each frame. There is no
 // "Mori" or "resident" branch in here: differences come from the context.
-// U.8.2: Mori runs on it too (GardenGame.moriAutonomy). Its remaining differences are the switches of
-// ChaoAutonomyVariant (defaults: the resident), set in one place (GardenGame.MoriRules).
+// U.8.2: Mori runs on it too (GardenGame.moriAutonomy). U.8.4: the rules are the same for every Chao;
+// the owner's remaining hooks (touch end, meal save, wake, splash) are context callbacks (U.8.5).
 //
 // The order of steps is EXACTLY the resident's order before U.8.1 (GardenEgg.AdvanceChao), line for
 // line; the canonical order of the U.8.0 audit (§7) comes only in U.8.2–U.8.3. Places where Mori's loop
@@ -116,7 +116,7 @@ internal sealed class ChaoAutonomyExecutor
     // displaced rest. True: the frame ends here (the owner returns "no change").
     internal bool StepFrame(in ChaoAutonomyContext c,float dt,out bool inWater)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         inWater=false;
         if (c.Reserved || c.Courtship?.IsPaired(body)==true) { c.StepPhysiology(dt); return true; }
         c.StepPhysiology(dt);
@@ -208,7 +208,7 @@ internal sealed class ChaoAutonomyExecutor
     // True: the frame ends here.
     internal bool StepChoice(in ChaoAutonomyContext c,float dt,bool inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         coordinatedLeisure=perchTime=false;cliff=null;
         if (ImportedChao.StepActionPause(visual,dt)) return true;
         // U.8.3 (row 25): courtship stays outside the U.4 cycle (designer decision 10).
@@ -239,7 +239,7 @@ internal sealed class ChaoAutonomyExecutor
     // True: the frame ends here with the owner's result in "result".
     internal bool StepCareAndInterests(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,out bool result)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         result=false;
         if (noCliff && c.WateringCan?.Step(body,visual,state,motion,dt,coordinatedLeisure && CallRemaining<=0 && !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active)==true)
             return true;
