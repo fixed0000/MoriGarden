@@ -34,10 +34,10 @@ public partial class GardenGame
     }
     private void AdvanceMoriLife(float dt)
     {
-        if(pet.IsEgg && (carrying || moriInFlight || releasePose>0 && loweringMori))return;
+        if(pet.IsEgg && (MainLayer.Held || MainLayer.InFlight))return; // U.8.5в: as a resident egg (in the hands or in flight)
         bool wasEgg=pet.IsEgg,wasCocoon=pet.InCocoon;string previousForm=pet.Form;
         if(!pet.AdvanceLife(dt))return;
-        if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,"White",true);
+        if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainChaoColor,true);
         if(!wasEgg && !wasCocoon && pet.CanAct && pet.Form!="seed" && previousForm==pet.Form)
         {ImportedChao.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
         OnLifeChanged();
@@ -45,6 +45,6 @@ public partial class GardenGame
     private bool HatchMori()
     {
         if(!pet.Hatch())return false;
-        LeaveEggShells(friend,"White",true);OnLifeChanged();return true;
+        LeaveEggShells(friend,MainChaoColor,true);OnLifeChanged();return true;
     }
 }

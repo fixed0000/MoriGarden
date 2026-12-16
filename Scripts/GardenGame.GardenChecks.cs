@@ -232,7 +232,7 @@ public partial class GardenGame
                 bool carried=carrying && friend.Visible && petZone==GardenZone.Garden && friend.Position.DistanceTo(player.Position)<1.5f;
                 ReleaseMori(false);var setDown=setDownTo;
                 // The set-down animation runs in the player update (paused here); finish it at its real target.
-                friend.Position=setDownTo;releasePose=0;loweringMori=false;await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                FinishSetDownForCheck();friend.Position=setDownTo;await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // U.8.5в: the shared set-down
                 // The plaza gate stands at the pond's edge: set down right there, Mori may land in the shallows and paddles out (3.3).
                 bool wetAtSetDown=GardenArt.IsPondWater(setDown);float outAt=-1;
                 for(int f=0;f<60/dt;f++){pet.GardenSeconds+=dt;MoveFriend(dt);if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!chaoMotion.IsSwimmingAt(friend.Position) && !chaoMotion.Airborne){outAt=f*dt;if(f*dt>2)break;}}

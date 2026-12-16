@@ -109,6 +109,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     GardenActivityAdapter? IChaoLayerOwner.AdapterIfCreated=>activityAdapter;
     GardenCourtship? IChaoLayerOwner.Courtship=>Courtship;
     AudioStreamPlayer3D IChaoLayerOwner.SwimSound=>swimSound;
+    ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>(IsInsideTree() ? GetTree().CurrentScene as GardenGame : null)?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
     void IChaoLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
 
     public static Color Pigment(string name) => new(name switch
@@ -147,14 +148,21 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     public void FinishOffer()=>layer.FinishOffer();
     public void EatPose(float remaining) => ImportedChao.EatPose(visual,remaining);
 
+    // The last step of the layer (the garden tells a hard bump of any Chao).
+    internal ChaoLayerStep LastStep { get; private set; }
     public bool Advance(float dt,IEnumerable<FruitTree>? fruitSlots=null,ToyCar? toy=null,Vector3? fruitCarrier=null,
         ToyCar? rattle=null,ToyCar? flute=null,WateringCan? wateringCan=null,IEnumerable<ToyCar>? extraToys=null)
     {
         var toys=extraToys ?? new[]{toy,rattle,flute}.OfType<ToyCar>();
-        var step=layer.Advance(dt,new(fruitSlots,toys,fruitCarrier,wateringCan));
+        var step=LastStep=layer.Advance(dt,new(fruitSlots,toys,fruitCarrier,wateringCan));
+        ApplyStep(step);
+        return step.Changed;
+    }
+    // What a step of the layer asks of this body: record where it landed, hatch into a new body.
+    internal void ApplyStep(ChaoLayerStep step)
+    {
         if (step.Landed) { Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z; }
         if (step.Hatch) Hatch();
-        return step.Changed;
     }
 
     public void AdvanceGrowth(float dt)

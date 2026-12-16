@@ -63,7 +63,9 @@ public partial class GardenGame
     // Navigation scenarios measure plain Wander, so they can hold the coordinator off.
     private bool navigationWanderOnly;
     // U.8.3а: the autonomy environment of this area for a resident (residents live only in Mori Garden).
-    internal ChaoAutonomyEnvironment ResidentEnvironment=>ChaoAutonomyEnvironment.For(zone);
+    // U.8.5в: the area's environment, the same for every Chao in it (the navigation fixture suspends its
+    // coordinator: GardenGame.navigationWanderOnly).
+    internal ChaoAutonomyEnvironment ChaoEnvironment=>ChaoAutonomyEnvironment.For(zone,navigationWanderOnly);
     // U.8.4д: the player's position now (the live leader of a call), for every Chao's frame.
     internal Vector3 PlayerPosition=>player.Position;
     // U.8.4г (decision 1): the ground filter of an area, a service of the environment for every Chao

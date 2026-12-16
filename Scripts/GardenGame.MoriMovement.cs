@@ -17,7 +17,7 @@ public partial class GardenGame
     private Action<bool>? moriSplash;
     private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
-        new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
+        new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,MainChaoColor,
         chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,false,GD.Randf,
         TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
         Leader:player.Position,Wake:moriWake ??=ShowWake,Splash:moriSplash ??=PetSplash,
@@ -29,25 +29,6 @@ public partial class GardenGame
     }
     private void PetSplash(bool on)=>SetSplashes(petSplashes,on,friend.Position.Y);
     private void EndMoriPetting(){ if (pettedResident==null) { petSession=false; pettingTime=0; } }
-    // The player's carry of Mori (layer, before the executor's step: U.8.3б).
-    private bool CarryStep(float dt)
-    {
-        if (!carrying) return false;
-        if (pickupTime>=PickupDuration) pet.Carry.Lifted(ImportedChao.PlayerCarry);
-        Vector3 hands=HandPosition()-Vector3.Up*(pet.IsEgg ? .20f : .15f);
-        friend.Position = PickupPoint(hands);
-        friend.Rotation = player.Rotation;
-        if (!pet.IsEgg) ImportedChao.HeldPose(friendArt,time);
-        friendArt.Position = Vector3.Zero;
-        if (pet.IsEgg && Held(Key.X))
-        {
-            mainEggShake+=dt;
-            friendArt.Rotation=new(0,0,Mathf.Sin(mainEggShake*38)*.29f);
-        }
-        else friendArt.Rotation=Vector3.Zero;
-        return true;
-    }
-
     private void MoveFriend(float dt)
     {
         bool usingGroundRoute=false;
@@ -59,66 +40,33 @@ public partial class GardenGame
 
     private void MoveFriend(float dt,ref bool usingGroundRoute)
     {
-        if(friend.Visible)moriVoice.Step(friendArt,pet,sleeping || moriIslandNap.IsNapping,dt,GardenSocialUses(friend));
         ImportedChao.ApplyDevelopment(friendArt,pet);
-        if(GardenActivitiesEnabled && friend.Visible && pet.CanAct)
-            MainActivity.Begin(dt,pet,ActivityContext,sleeping,carrying || moriInFlight || callTime>0 || moriTouch.Active || ((offerTime>0 || thinkTime>0 || eatTime>0) && offeredResident==null),
-                GardenSocialUses(friend),moriIslandNap.IsVisiting || moriPillar.Active || moriPillar.RouteRequested || chaoMotion.OnCliffRoute || swimmingTrip || CanInGarden?.IsUsing(friend)==true);
-        if(GardenActivitiesEnabled && friend.Visible && (moriRising.Active || moriDistress.Busy || chaoMotion.Recovering || chaoMotion.Airborne || chaoMotion.WallClimbing || ImportedChao.Pausing(friendArt)))
-            MainActivity.Coordinator.ProtectTransition("protected physical transition");
-        if (testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289)) return;
-        if (!friend.Visible || racing || courtship.IsPaired(friend) || (GardenSocialUses(friend))) return;
-        moriImpact.Advance(dt);
-        moriDistress.Tick(dt);
-        if (friendArt.FindChild("MoodOrb",true,false) is EmotionOrb moodOrb)
+        if (!friend.Visible) return;
+        var chao=MainLayer;
+        bool held=heldChao==chao;
+        // U.8.5в: in the hands the coordinator frame is the hold's (HoldInHands), as a resident's.
+        if (!held)
         {
-            moodOrb.SetUpset(upsetTime>0);
-            moodOrb.SetDistressed(moriDistress.Upset);
+            moriVoice.Step(friendArt,pet,sleeping || moriIslandNap.IsNapping,dt,GardenSocialUses(friend));
+            if(GardenActivitiesEnabled && pet.CanAct)
+                MainActivity.Begin(dt,pet,ActivityContext,sleeping,moriInFlight || callTime>0 || moriTouch.Active || ((offerTime>0 || thinkTime>0 || eatTime>0) && offeredResident==null),
+                    GardenSocialUses(friend),moriIslandNap.IsVisiting || moriPillar.Active || moriPillar.RouteRequested || chaoMotion.OnCliffRoute || swimmingTrip || CanInGarden?.IsUsing(friend)==true);
+            if(GardenActivitiesEnabled && (moriRising.Active || moriDistress.Busy || chaoMotion.Recovering || chaoMotion.Airborne || chaoMotion.WallClimbing || ImportedChao.Pausing(friendArt)))
+                MainActivity.Coordinator.ProtectTransition("protected physical transition");
         }
+        if (testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289)) return;
+        if (racing || courtship.IsPaired(friend) || (GardenSocialUses(friend))) return;
+        // U.8.5в: the hands hold the main Chao as any Chao (pose, egg rocking, physiology, distress).
+        if (held) { HoldInHands(chao,dt); return; }
+        chao.AdvanceClocks(dt);
         wake.Hide();
         petSplashes.Emitting=false;
         if (machineOpen && machinePet==pet) return;
-        if (moriInFlight)
-        {
-            if (tossedMori && pet.CanAct)
-            {
-                if (moriDistress.ThrowStep(friend,friendArt,ref throwVelocity,dt,zone==GardenZone.Garden,pet))
-                {
-                    moriInFlight=tossedMori=false;
-                    moriAutonomy.SetDown(friend.Position); // U.8.4б: landed after a throw
-                    Save();
-                }
-                return;
-            }
-            bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
-            moriInFlight = !ThrowMotion.Step(friend,ref throwVelocity,dt,hit=>
-            {
-                var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
-                switch(moriImpact.Contact(pet,!pet.IsEgg,tossedMori,-throwVelocity.Dot(hit.GetNormal()),surface,MoriSite()))
-                {
-                    case ChaoImpactOutcome.Hatch:mainEggCracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
-                    case ChaoImpactOutcome.Crack:mainEggCracked=true;break;
-                    case ChaoImpactOutcome.Upset:Notify("Mori bumped into a rock and is upset.");Save();break;
-                }
-            });
-            if(hatchImpact && HatchMori())
-            {
-                tossedMori=false;moriInFlight=true;moriImpact.BeginFlight();throwVelocity=ThrowMotion.HatchImpulse(hatchNormal);Save();return;
-            }
-            friendArt.Rotation = moriInFlight ? new(.22f,0,Mathf.Sin(time*13)*.30f) : Vector3.Zero;
-            if (!moriInFlight)
-            {
-                tossedMori=false;moriImpact.FlightEnded();
-                moriAutonomy.SetDown(friend.Position); // U.8.4б: set down or landed
-                if (mainEggCracked) HatchMori();
-            }
-            return;
-        }
-        if (releasePose > 0 && loweringMori) return;
+        // U.8.5в: thrown, dropped or set down: the same flight and landing as any Chao.
+        if (moriInFlight) { ApplyLayerStep(chao,chao.StepFlight(dt)); return; }
         if ((offerTime>0 || eatTime>0 || thinkTime>0) && offeredResident==null) return;
-        // U.8.3б: the player's carry is the layer's, before the loop (as a held resident's, before Advance).
-        if (CarryStep(dt)) return;
         // U.8.2: from rising and touch on, Mori's loop is the shared executor (ChaoAutonomyExecutor).
         moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute);
     }
+
 }

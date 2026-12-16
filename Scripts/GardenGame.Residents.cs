@@ -111,9 +111,12 @@ public partial class GardenGame
         }
     }
 
-    private GardenEgg? NearbyEgg() => zone!=GardenZone.Garden ? null :
-        GardenResidents.Where(egg=>egg!=machineResident && !egg.InFlight && !courtship.IsPaired(egg) &&
-            player.Position.DistanceTo(egg.Position)<1.25f).OrderBy(egg=>player.Position.DistanceSquaredTo(egg.Position)).FirstOrDefault();
+    // U.8.5в: the Chao the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
+    // or in the machine, within reach (an egg a little farther). The same rule for every Chao.
+    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>chao.Owner is not GardenEgg egg || egg!=machineResident)
+        .Where(chao=>(chao.State?.CanAct==true || !chao.Hatched) && !chao.InFlight && !courtship.IsPaired(chao.Body) &&
+            player.Position.DistanceTo(chao.Body.Position)<(chao.Hatched ? 2.2f : 2.6f))
+        .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
 
     private static Vector3 MachineRest => ZoneArt.ChaoMachine+Vector3.Up*.22f;
 
@@ -123,7 +126,7 @@ public partial class GardenGame
         var hatch=world.GetNodeOrNull<Node3D>("MachineHatch");
         if (hatch==null) return;
         if (machineLoad<=0 && !machineOpen && !machineOpening && !pickingItem &&
-            (carrying && pet.CanAct && pickupTime>=PickupDuration || heldEgg is {Data.Hatched:true,Chao:not null}) &&
+            heldChao is {Hatched:true,State.CanAct:true} &&
             player.Position.Y>=.09f && player.Position.Y<.27f &&
             FlatDistance(player.Position,ZoneArt.MachineStep)<.53f)
         {
@@ -150,25 +153,19 @@ public partial class GardenGame
         if (!machineThrowStarted)
         {
             machineThrowStarted=true;
-            machineTossStart=heldEgg?.Position ?? friend.Position;
+            machineTossStart=heldChao?.Body.Position ?? friend.Position;
         }
         float t=1-machineLoad/.52f;
         Vector3 at=machineTossStart.Lerp(MachineRest,t)+Vector3.Up*(Mathf.Sin(t*Mathf.Pi)*.34f);
-        if (heldEgg!=null) heldEgg.Position=at;
-        else friend.Position=at;
+        if (heldChao!=null) heldChao.Body.Position=at;
         if (machineLoad>0) return;
-        if (heldEgg?.Chao is PetState resident)
+        // U.8.5в: the machine takes the held Chao out of the hands (the main one too).
+        if (heldChao is {State:{} chaoState} chao)
         {
-            var actor=heldEgg;
-            heldEgg=null;
-            actor.Park(MachineRest);
-            OpenMachine(resident,actor);
-        }
-        else if (carrying && pet.CanAct)
-        {
-            carrying=false;
-            friend.Position=MachineRest;
-            OpenMachine(pet,null);
+            heldChao=null;
+            chao.LeaveHands("machine");
+            if (chao.Owner is GardenEgg actor) { actor.Park(MachineRest); OpenMachine(chaoState,actor); }
+            else { friend.Position=MachineRest; OpenMachine(pet,null); }
         }
     }
 
@@ -220,15 +217,11 @@ public partial class GardenGame
             egg.GardenPhysiology=GardenPhysiology;
             if ((GardenSocialUses(egg)))
             { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Physiology.Step(GardenPhysiology,dt); egg.PrepareActivityFrame(dt); continue; }
-            if (egg==heldEgg)
-            {
-                egg.Hold(CarryPoint(HandPosition()-Vector3.Up*(egg.Data.Hatched ? .14f : .19f)),
-                    !egg.Data.Hatched && Held(Key.X),dt);
-                egg.Rotation=player.Rotation; egg.PrepareActivityFrame(dt);
-                continue;
-            }
+            if (egg.Layer==heldChao) { HoldInHands(egg.Layer,dt); continue; }
             bool wasHatched=egg.Data.Hatched;
-            if (!egg.Advance(dt,FruitSlots(),fruitCarrier:FruitCarrier,wateringCan:CanInGarden,extraToys:GardenToys)) continue;
+            bool changed=egg.Advance(dt,FruitSlots(),fruitCarrier:FruitCarrier,wateringCan:CanInGarden,extraToys:GardenToys);
+            if (egg.LastStep.Upset) TellBump(egg.Layer); // U.8.5в: told for every Chao
+            if (!changed) continue;
             if (!wasHatched && egg.Data.Hatched)
             {
                 recentHatch=egg;

@@ -63,7 +63,9 @@ public partial class GardenGame
             Check(carrying && !sharedRest.Active && !GardenSocialUses(b.Actor) && pet.SocialNeed==need,"actual pickup cancels and releases both without a completion benefit");
             carrying=false;player.Position=new(40,0,30);pet.GardenSeconds+=300;
             int initial=pet.GardenEggShells.Count;
-            pet.Form="seed";pet.CocoonSeconds=0;pet.IsEgg=true;pet.EggSeconds=28;OnLifeChanged();friend.Position=new(20,0,20);mainEggCracked=true;loweringMori=true;setDownFrom=setDownTo=friend.Position;releasePose=.01f;pickupTime=PickupDuration;UpdatePickupPose(.1f);
+            pet.Form="seed";pet.CocoonSeconds=0;pet.IsEgg=true;pet.EggSeconds=28;OnLifeChanged();friend.Position=new(20,0,20);
+            // U.8.5в: the egg is rocked in the hands and set down the shared way; it hatches when it lands.
+            carrying=true;mainEggShake=6;ReleaseMori(false);FinishSetDownForCheck();for(int f=0;f<60 && moriInFlight;f++)MoveFriend(1f/60);
             Check(!pet.IsEgg && pet.GardenEggShells.Count==initial+1,"Mori gentle release after rocking leaves exactly one pair");
             Check(!HatchMori() && pet.GardenEggShells.Count==initial+1,"repeated hatch and visual rebuilding cannot create a second pair");OnLifeChanged();
             foreach(bool thrown in new[]{false,true})

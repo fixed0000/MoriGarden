@@ -156,14 +156,19 @@ public partial class GardenGame
             });
             GardenContact.SeparatePlayer(player,actor.Position+offset,radius,height);
         }
-        bool MoriSwimming=zone==GardenZone.Garden && GardenArt.IsPondWater(friend.Position) && pet.CanAct;
-        if (friend.Visible && !carrying && !moriInFlight && !loweringMori)
-            Push(friend,MoriSwimming ? .25f : .16f,.40f,MoriSwimming ? friend.Basis.Z*.17f : Vector3.Zero);
-        foreach (var egg in GardenResidents)
-            if (egg!=heldEgg && egg!=machineResident && !egg.InFlight && !egg.IsCarried)
+        // U.8.5в: the player pushes every Chao body the same way (not one in the hands, in flight or in the machine).
+        foreach (var chao in GardenChao())
+            if (chao!=heldChao && (chao.Owner is not GardenEgg egg || egg!=machineResident) && !chao.InFlight && !chao.Held)
             {
-                bool swimming=egg.Data.Hatched && GardenArt.IsPondWater(egg.Position);
-                Push(egg,swimming ? .25f : .17f,.40f,swimming ? egg.Basis.Z*.17f : Vector3.Zero);
+                bool swimming=zone==GardenZone.Garden && chao.Hatched && GardenArt.IsPondWater(chao.Body.Position);
+                float radius=swimming ? .25f : .17f;
+                if (chao.AtPlayersFeet)
+                {
+                    // Just set down at the feet: no shove until the player has stepped clear of it.
+                    if (FlatDistance(player.Position,chao.Body.Position)<.30f+radius+.05f) continue;
+                    chao.AtPlayersFeet=false;
+                }
+                Push(chao.Body,radius,.40f,swimming ? chao.Body.Basis.Z*.17f : Vector3.Zero);
             }
         foreach (var fruit in FruitSlots())
         {
@@ -253,23 +258,13 @@ public partial class GardenGame
         float crouch = picking ? Mathf.Sin(t*Mathf.Pi) : 0;
         float bend = crouch*.22f;
         if (pickingItem && pickupTime>=PickupDuration) pickingItem=false;
-        bool handsFull = heldShell!=null || carrying || heldCompanion!=null || heldAnimal != null || heldFruit != null || heldEgg!=null || heldToy!=null;
+        bool handsFull = heldShell!=null || heldChao!=null || heldCompanion!=null || heldAnimal != null || heldFruit != null || heldToy!=null;
         if (releasePose>0)
         {
             releasePose = Math.Max(0,releasePose-dt);
             float progress = 1-releasePose/SetDownDuration;
             crouch=throwingPose ? 0 : Mathf.Sin(progress*Mathf.Pi);
             bend = Mathf.Sin(progress*Mathf.Pi) * (throwingPose ? -.55f : .22f);
-            if (loweringMori)
-            {
-                // The shared set-down contract is asked again just before Mori is released.
-                if (!setDownRechecked && progress>=.4f) { setDownRechecked=true; setDownTo=SafeChaoSetDown(friend,pet,setDownTo); }
-                friend.Position=setDownFrom.Lerp(setDownTo,Mathf.SmoothStep(0,1,Mathf.Min(1,progress*2)));
-                if (progress>=.5f) moriDistress.PutDown();
-                if (releasePose==0 && !mainEggCracked && pet.CanAct && zone==GardenZone.Garden)
-                    courtship.PutDown(friend);
-                if (releasePose==0 && mainEggCracked) HatchMori();
-            }
             if (releaseObject!=null && progress>=.5f)
             {
                 var putDown=releaseObject;
@@ -302,7 +297,7 @@ public partial class GardenGame
         avatarWalk?.UpperBody(.52f*reach+.30f*treeGrip+.42f*crouch+.48f*offerLean,treeGrip*treeSway*.10f);
         if (offerLean>0 || crouch>0) avatarWalk?.Crouch(Mathf.Max(offerLean,crouch));
         if (picking || releasePose>0) playerArt.Position=new(0,-.34f*Mathf.Max(offerLean,crouch),0);
-        bool shaking=Held(Key.X) && (carrying && pet.IsEgg || heldEgg is { Data.Hatched:false });
+        bool shaking=Held(Key.X) && heldChao is { Hatched:false };
         float shake=shaking ? Mathf.Sin(time*38)*.73f : 0;
         avatarWalk?.Arms(handsFull && offerTime<=0 && eatTime<=0 && thinkTime<=0,
             Math.Max(reach,offerTime>0 ? .92f : machineLoad>.36f ? 1 : 0),stroke,shake);

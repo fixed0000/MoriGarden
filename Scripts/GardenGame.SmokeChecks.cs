@@ -659,6 +659,7 @@ public partial class GardenGame
         mainEggShake=5.1f;
         Interact();
         UpdatePickupPose(SetDownDuration);
+        for (int f=0;f<120 && moriInFlight;f++) MoveFriend(1f/60); // U.8.5в: set down the shared way, it hatches as it lands
         if (pet.IsEgg || !pet.CanAct) throw new Exception("Rocked egg did not hatch on placement");
         pet.Care = 10;
         pet.TrainWithAnimal("Power");
@@ -682,10 +683,13 @@ public partial class GardenGame
         float carriedHeight = friend.Position.Y;
         Interact();
         UpdatePickupPose(.14f);
-        if (carrying || releasePose<=0 || friend.Position.Y>=carriedHeight || friend.Position.Y<=.04f)
+        MoveFriend(.02f); // U.8.5в: the shared hands lower the Chao in the Chao's own step
+        if (releasePose<=0 || friend.Position.Y>=carriedHeight || friend.Position.Y<=.04f)
             throw new Exception("Mori did not lower gradually");
         UpdatePickupPose(.34f);
         if (Mathf.Abs(friend.Position.Y-setDownTo.Y)>.025f) throw new Exception("Set-down did not reach the surface");
+        for (int f=0;f<30 && moriInFlight;f++) MoveFriend(.02f);
+        if (carrying || moriInFlight) throw new Exception("Set-down did not let go of Mori");
         Interact();
         UpdatePickupPose(PickupDuration);
         MoveFriend(.02f);

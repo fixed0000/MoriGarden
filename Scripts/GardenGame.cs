@@ -16,8 +16,8 @@ public partial class GardenGame : Node3D
     private AvatarWalk? avatarWalk;
     private CpuParticles3D playerSplashes = null!, petSplashes = null!;
     private float chaoGait { get=>moriAutonomy.Gait; set=>moriAutonomy.Gait=value; }
-    private readonly ChaoMotion chaoMotion=new();
-    private bool tossedMori;
+    private ChaoMotion chaoMotion=>MainLayer.Motion;
+    private bool tossedMori { get=>MainLayer.Tossed; set=>MainLayer.Tossed=value; }
     private WaterFootsteps playerWaterSteps = null!;
     private bool showStats, showBag;
     private float pettingTime, treeReachTime, petHoldElapsed;
@@ -82,11 +82,12 @@ public partial class GardenGame : Node3D
     private Control details = null!;
     private float transition = -1, portalCooldown = 2, verticalSpeed;
     private bool zoneSwapped;
-    // U.6: carrying Mori is a view of the shared carry contract (carrier: the player).
+    // U.6: carrying Mori is a view of the shared carry contract (carrier: the player); U.8.5в: of the
+    // main Chao's interaction layer (an egg has no contract: the hands hold it).
     private bool carrying
     {
-        get=>pet.Carry.HeldBy(ImportedChao.PlayerCarry);
-        set{if(value)pet.Carry.PickUp(ImportedChao.PlayerCarry,"Player");else pet.Carry.Release(ImportedChao.PlayerCarry,"set down");}
+        get=>MainLayer.Held;
+        set{if(value){MainLayer.TakeIntoHands();heldChao=MainLayer;}else{MainLayer.LeaveHands("set down");if(heldChao==MainLayer)heldChao=null;}}
     }
     private GardenZone petZone = GardenZone.Garden;
     private Vector3 petZonePosition = new(1.8f,0,3);
@@ -94,7 +95,9 @@ public partial class GardenGame : Node3D
     private Label controlsHint=null!,cameraHint=null!;
     private Control gardenHudRoot=null!;
     private TrainingAnimal? heldAnimal;
-    private GardenEgg? heldEgg, recentHatch, machineResident;
+    private GardenEgg? recentHatch, machineResident;
+    // U.8.5в: a held resident is what the hands hold (heldChao) when it is a resident.
+    private GardenEgg? heldEgg { get=>heldChao?.Owner as GardenEgg; set=>heldChao=value?.Layer; }
     private float recentCardTime, groundHold;
     private Label3D mainName = null!;
     private bool machineOpen, machineOpening;
@@ -103,12 +106,12 @@ public partial class GardenGame : Node3D
     private Label machineTitle = null!;
     private LineEdit renameInput = null!;
     private Button renameApply = null!;
-    private float mainEggShake;
+    private float mainEggShake { get=>MainLayer.ShakeTime; set=>MainLayer.ShakeTime=value; }
     // U.6 FIX: throw contacts, rock bumps and hard landings go through the shared impact contract;
     // upsetTime is only its display timer (other reactions may still show or clear it).
-    private readonly ChaoImpact moriImpact=new();
+    private ChaoImpact moriImpact=>MainLayer.Impact;
     private float upsetTime { get=>moriImpact.ShowSeconds; set=>moriImpact.SetShown(value); }
-    private bool mainEggCracked;
+    private bool mainEggCracked { get=>MainLayer.Cracked; set=>MainLayer.Cracked=value; }
     private bool shopOpen, pausedByFocus;
     private const int SaveSlotCount=20;
     private Panel pauseMenu = null!;
@@ -144,8 +147,8 @@ public partial class GardenGame : Node3D
     private ChaoRest moriRest=>moriAutonomy.Rest;
     private ChaoLeisure moriLeisure=>moriAutonomy.Leisure;
     private IslandNap moriIslandNap=>moriAutonomy.IslandNap;
-    private readonly ChaoDistress moriDistress=new();
-    private readonly ChaoVocal moriVoice=new();
+    private ChaoDistress moriDistress=>MainLayer.Distress;
+    private ChaoVocal moriVoice=>MainLayer.Voice;
     private ChaoReservations bedSpaces=>Reservations;
     private ChaoReservations islandSpaces=>Reservations;
     private FruitReaction moriFruitReaction=>moriAutonomy.FruitReaction;
@@ -158,10 +161,10 @@ public partial class GardenGame : Node3D
     private float machineLoad;
     private Vector3 machineTossStart;
     private bool machineThrowStarted;
-    private Vector3 throwVelocity;
-    private bool moriInFlight;
+    private Vector3 throwVelocity { get=>MainLayer.Velocity; set=>MainLayer.Velocity=value; }
+    private bool moriInFlight { get=>MainLayer.InFlight; set=>MainLayer.InFlight=value; }
     private float releasePose;
-    private bool throwingPose, loweringMori;
+    private bool throwingPose;
     private Vector3 setDownFrom, setDownTo;
     private const float SetDownDuration = .46f;
     private WorldMusicController music = null!;

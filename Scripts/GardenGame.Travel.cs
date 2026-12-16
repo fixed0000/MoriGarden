@@ -11,7 +11,8 @@ public partial class GardenGame
     {
         if(teamUi.Choosing || StadiumBlocking)return;
         if (portalCooldown > 0 || transition >= 0 ||
-            pickingItem || releasePose>0 || offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
+            (pickingItem && heldChao==null) || releasePose>0 || // U.8.5в: a Chao being lifted may be carried through at once
+            offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
         if (travel.Detect(zone,player.Position,pet.Expedition) is not { } route) return;
         // A carried companion may go on to another expedition area in the player's arms, but stays with the
         // expedition: leaving it means setting it down first.
