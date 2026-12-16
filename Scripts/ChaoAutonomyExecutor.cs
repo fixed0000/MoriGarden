@@ -87,14 +87,17 @@ internal sealed class ChaoAutonomyExecutor
     // displaced rest. True: the frame ends here (the owner returns "no change").
     internal bool StepFrame(in ChaoAutonomyContext c,float dt,out bool inWater)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
         inWater=false;
         if (c.Reserved || c.Courtship?.IsPaired(body)==true) { c.StepPhysiology(dt); return true; }
         c.StepPhysiology(dt);
-        if (!state.CanAct || c.Distress.HoldPose(visual,state,dt)) return true;
-        Perch.Tick(body,motion,dt);
+        if (rules.HoldFirst) // U.8.3 (rows 14, 27)
+        {
+            if (!state.CanAct || c.Distress.HoldPose(visual,state,dt)) return true;
+            Perch.Tick(body,motion,dt);
+        }
         inWater=motion.IsSwimmingAt(body.Position);
-        if (Rising.Active)
+        if (Rising.Active && !c.Carried)
         {
             if (LeapAfterRising && !Rest.KeepSupport(body, motion, state, visual, dt, sleeping:false))
             {
@@ -108,9 +111,11 @@ internal sealed class ChaoAutonomyExecutor
             if (!Rising.Active && LeapAfterRising) { LeapAfterRising=false; motion.LeapFromBed(body,state); }
             return true;
         }
-        if (Touch.Step(visual,dt)) return true;
+        if (Touch.Step(visual,dt)) { if (!Touch.Active) c.TouchEnded?.Invoke(); return true; }
+        if (c.Hold?.Invoke(dt)==true) return true; // U.8.3 (row 18)
+        if (!rules.HoldFirst && (!state.CanAct || c.Distress.HoldPose(visual,state,dt))) return true;
         if (c.Toys.Any(item=>item.PlayPose(body,visual))) return true;
-        if (!inWater && motion.Recover(visual,dt)) return true;
+        if (!Wet(c,inWater) && motion.Recover(visual,dt)) return true;
         if (Rest.StepDisplaced(body, motion, state, visual, dt)) return true;
         return false;
     }
@@ -133,6 +138,7 @@ internal sealed class ChaoAutonomyExecutor
         {
             LeapAfterRising=false;
             NapRemaining=0;
+            if (c.Rules.SleepRestartsWander) Roam=0; // U.8.3 (row 10)
             return true;
         }
         using(var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state)))
@@ -141,6 +147,7 @@ internal sealed class ChaoAutonomyExecutor
         if (ChaoRestPolicy.WakesNaturally(NapRemaining,state.Energy))
         {
             bool ground=Rest.GroundRest; Rest.Wake(state); Rising.Begin(visual); LeapAfterRising=!ground;
+            if (c.Rules.SleepRestartsWander) Roam=0; // U.8.3 (row 10)
         }
         return true;
     }
@@ -332,6 +339,9 @@ internal sealed class ChaoAutonomyExecutor
         SwimAudio.Paddle(c.SwimSound,dt,inWater && (moving || !swimming),ref SwimBeat);
         return c.Impact.Landing(state,hardLanding,hardLanding ? ExperienceSite(c,Perch) : null);
     }
+
+    // U.8.3 (new, decision 8): the water test of a check before the walk (see ChaoAutonomyVariant.LiveWater).
+    private static bool Wet(in ChaoAutonomyContext c,bool once)=>c.Rules.LiveWater ? c.Motion.IsSwimmingAt(c.Owner.Position) : once;
 
     // U.7: where a physical event of this Chao happened (a perch visit names its perch).
     internal static ChaoExperienceSite? ExperienceSite(in ChaoAutonomyContext c,ChaoPillarVisit perch)=>

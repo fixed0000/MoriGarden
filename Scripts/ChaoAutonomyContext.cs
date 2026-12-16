@@ -37,4 +37,41 @@ internal readonly record struct ChaoAutonomyContext(
     // Reserved for a player offer: the loop only keeps physiology running.
     bool Reserved,
     // Random source. Today the global GD.Randf (consumption unchanged).
-    Func<float> Random);
+    Func<float> Random,
+    // ---- U.8.2: what Mori's loop still does differently (all default to the resident's behaviour). ----
+    // Rules: the switches of ChaoAutonomyVariant; null = the resident's rules.
+    ChaoAutonomyVariant? Variant=null,
+    // U.8.3 (row 18, decision 3): the owner's own hold of the body (Mori's carry by the player) is
+    // checked after rising and touch; Carried skips the rising while held.
+    bool Carried=false,
+    Func<float,bool>? Hold=null,
+    // U.8.3 (row 17, decision 3): the owner's petting session ends with the touch (Mori).
+    Action? TouchEnded=null)
+{
+    internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
+}
+
+// U.8.2: the remaining differences of Mori's loop as data. Every switch defaults to the resident's
+// behaviour; GardenGame sets Mori's values in ONE place (MoriRules). Each disappears in U.8.3 by the
+// designer decision named on it (U.8.0 §9а); none of them is an "is this Mori" switch.
+internal sealed record ChaoAutonomyVariant
+{
+    internal static readonly ChaoAutonomyVariant Resident=new();
+    // U.8.3 (rows 14, 27; decision 8): "can act / distress pose" and the perch clock come first in the
+    // frame (resident). Mori: the perch clock runs in the owner layer before throws and flight, and the
+    // "can act / distress" check comes after rising, touch and the carry.
+    internal bool HoldFirst { get; init; }=true;
+    // U.8.3 (new, decision 8): water is read once per frame (resident) or live at each check (Mori).
+    internal bool LiveWater { get; init; }
+    // U.8.3 (row 10, decision 8): losing the bed or waking up also restarts the wander decision (Mori).
+    internal bool SleepRestartsWander { get; init; }
+}
+
+// U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the
+// frame (Mori's fruit slots and toys were read lazily at the step that used them).
+internal sealed class ChaoDeferredItems<T>(Func<IEnumerable<T>> source) : IEnumerable<T>
+{
+    private IEnumerable<T>? items;
+    public IEnumerator<T> GetEnumerator()=>(items ??= source()).GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()=>GetEnumerator();
+}
