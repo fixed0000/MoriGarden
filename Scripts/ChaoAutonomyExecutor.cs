@@ -277,11 +277,8 @@ internal sealed class ChaoAutonomyExecutor
     {
         var rules=c.Rules;
         if (cliff!=null && rules.CliffRoam is float hold) Roam=hold;
-        if (rules.LiveWater)
-        {
-            inWater=c.Place.WaterCounts && c.Motion.IsSwimmingAt(c.Owner.Position);
-            c.Wake?.Invoke(inWater,true);
-        }
+        if (rules.LiveWater) inWater=c.Place.WaterCounts && c.Motion.IsSwimmingAt(c.Owner.Position);
+        c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the walk's water
         if (rules.CallAfterLeisure) called=CountCall(c,dt);
         if (rules.WanderClockAlways) Roam-=dt;
         return called;

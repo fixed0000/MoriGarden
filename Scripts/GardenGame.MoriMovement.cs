@@ -42,7 +42,6 @@ public partial class GardenGame
     // U.8.2: Mori's frame for the shared executor. Mori's own values of the remaining differences are set
     // here and only here (MoriRules); everything else is what Mori's loop read before.
     private Func<GardenActivityAdapter>? moriActorView;
-    private Func<float,bool>? moriCarryStep;
     private Action? moriTouchEnded, moriMealFinished;
     private Action<bool,bool>? moriWake;
     private Func<Vector3,bool,Vector3>? moriKeep;
@@ -51,14 +50,12 @@ public partial class GardenGame
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
         chaoMotion,moriDistress,moriImpact,mainSwimSound,MoriPhysiologyInProcess,false,GD.Randf,
-        MoriRules(),carrying,moriCarryStep ??=CarryStep,moriTouchEnded ??=EndMoriPetting,moriMealFinished ??=Save,
-        player.Position,moriWake ??=ShowWake,moriKeep ??=(point,water)=>KeepInGarden(point,water),moriSplash ??=PetSplash,
-        ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
+        Variant:MoriRules(),TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
+        Leader:player.Position,Wake:moriWake ??=ShowWake,Keep:moriKeep ??=(point,water)=>KeepInGarden(point,water),Splash:moriSplash ??=PetSplash,
+        Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private ChaoAutonomyVariant MoriRules()=>new()
     {
-        HoldFirst=false,          // U.8.3 (rows 14, 27; decision 8)
-        LiveWater=true,           // U.8.3 (new; decision 8)
-        SleepRestartsWander=true, // U.8.3 (row 10; decision 8)
+        SleepRestartsWander=true,                // U.8.3 (row 10; decision 8): removed in U.8.3в with ArriveRadius
         CliffDropsLeisure=true,                  // U.8.3 (new; decision 8)
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
         CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
@@ -74,7 +71,6 @@ public partial class GardenGame
         WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)
         ClearBlockedOnPick=false,                // U.8.3 (row 2; decision 1)
         ArriveRadius=.17f,                       // U.8.3 (new; decision 8)
-        LandingFirst=true,                       // U.8.3 (new; decision 8)
     };
     private void ShowWake(bool visible,bool pulse)
     {
@@ -83,7 +79,7 @@ public partial class GardenGame
     }
     private void PetSplash(bool on)=>SetSplashes(petSplashes,on,friend.Position.Y);
     private void EndMoriPetting(){ if (pettedResident==null) { petSession=false; pettingTime=0; } }
-    // The player's carry of Mori (layer before the executor; the executor asks after rising and touch).
+    // The player's carry of Mori (layer, before the executor's step: U.8.3б).
     private bool CarryStep(float dt)
     {
         if (!carrying) return false;
@@ -121,7 +117,6 @@ public partial class GardenGame
             MainActivity.Coordinator.ProtectTransition("protected physical transition");
         if (testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289)) return;
         if (!friend.Visible || racing || courtship.IsPaired(friend) || (GardenSocialUses(friend))) return;
-        moriPillar.Tick(friend,chaoMotion,dt);
         moriImpact.Advance(dt);
         moriDistress.Tick(dt);
         if (friendArt.FindChild("MoodOrb",true,false) is EmotionOrb moodOrb)
@@ -171,6 +166,8 @@ public partial class GardenGame
         }
         if (releasePose > 0 && loweringMori) return;
         if ((offerTime>0 || eatTime>0 || thinkTime>0) && offeredResident==null) return;
+        // U.8.3б: the player's carry is the layer's, before the loop (as a held resident's, before Advance).
+        if (CarryStep(dt)) return;
         // U.8.2: from rising and touch on, Mori's loop is the shared executor (ChaoAutonomyExecutor).
         moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute);
     }
