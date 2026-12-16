@@ -177,21 +177,6 @@ public partial class GardenGame
         if (releasePose > 0 && loweringMori) return;
         if ((offerTime>0 || eatTime>0 || thinkTime>0) && offeredResident==null) return;
         // U.8.2: from rising and touch on, Mori's loop is the shared executor (ChaoAutonomyExecutor).
-        var moriFrame=MoriFrame();
-        if (moriAutonomy.StepFrame(moriFrame,dt,out bool frameWater)) return;
-        if (moriAutonomy.StepSleep(moriFrame,dt)) return;
-
-        if (moriAutonomy.StepChoice(moriFrame,dt,frameWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return;
-        if (moriAutonomy.StepSwimOuting(moriFrame,dt,cliff==null,coordinatedLeisure,ref frameWater,out _)) return;
-        if (moriAutonomy.StepCareAndInterests(moriFrame,dt,cliff==null,coordinatedLeisure,out _)) return;
-        bool called=moriAutonomy.CallBeforePlaces(moriFrame,dt);
-        if (moriAutonomy.StepIslandNap(moriFrame,dt,cliff==null,coordinatedLeisure,called)) return;
-        if (moriAutonomy.StepPerchChoice(moriFrame,cliff==null,called,perchTime,frameWater)) return;
-        if (moriAutonomy.StepRest(moriFrame,dt,cliff==null,frameWater,called)) return;
-        if (moriAutonomy.StepLeisure(moriFrame,dt,cliff==null,frameWater,coordinatedLeisure,called)) return;
-        bool inWater=frameWater;
-        called=moriAutonomy.PrepareWalk(moriFrame,dt,cliff,ref inWater,called);
-        if (moriAutonomy.TryStartSwim(moriFrame,cliff==null,called,coordinatedLeisure,inWater)) return;
-        moriAutonomy.StepWalk(moriFrame,dt,cliff,called,inWater,coordinatedLeisure,ref usingGroundRoute);
+        moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute);
     }
 }

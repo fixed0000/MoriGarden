@@ -7,6 +7,8 @@ namespace Mori;
 // U.8.1: the autonomy loop of one Chao, one instance per Chao. It owns the autonomous executors and
 // their timers; the owner passes everything else in ChaoAutonomyContext each frame. There is no
 // "Mori" or "resident" branch in here: differences come from the context.
+// U.8.2: Mori runs on it too (GardenGame.moriAutonomy). Its remaining differences are the switches of
+// ChaoAutonomyVariant (defaults: the resident), set in one place (GardenGame.MoriRules).
 //
 // The order of steps is EXACTLY the resident's order before U.8.1 (GardenEgg.AdvanceChao), line for
 // line; the canonical order of the U.8.0 audit (§7) comes only in U.8.2–U.8.3. Places where Mori's loop
