@@ -46,10 +46,10 @@ public partial class GardenGame
     private Action<bool,bool>? moriWake;
     private Func<Vector3,bool,Vector3>? moriKeep;
     private Action<bool>? moriSplash;
-    private static readonly Action<float> MoriPhysiologyInProcess=_=>{}; // U.8.3 (row 1, decision 7): Mori steps physiology in _Process
+    private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
-        chaoMotion,moriDistress,moriImpact,mainSwimSound,MoriPhysiologyInProcess,false,GD.Randf,
+        chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,false,GD.Randf,
         Variant:MoriRules(),TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
         Leader:player.Position,Wake:moriWake ??=ShowWake,Keep:moriKeep ??=(point,water)=>KeepInGarden(point,water),Splash:moriSplash ??=PetSplash,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
@@ -95,6 +95,7 @@ public partial class GardenGame
     {
         bool usingGroundRoute=false;
         MoveFriend(dt,ref usingGroundRoute);
+        EndMoriPhysiologyFrame(dt); // U.8.3д: the layer's early returns step here; no-op if the executor stepped
         if(!usingGroundRoute && moriWander.CurrentGoal.HasValue)
             moriWander.ClearRoute(carrying ? "picked up" : sleeping ? "sleep" : "another action owns movement");
     }

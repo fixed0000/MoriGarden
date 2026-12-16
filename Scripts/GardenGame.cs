@@ -177,7 +177,15 @@ public partial class GardenGame : Node3D
     }
     // The garden simulation context (Mori Garden and Coastal Cove): one step per update loop.
     internal readonly ChaoSimulationContext GardenPhysiology=new("garden",ChaoRestContext.Garden);
-    internal void StepMoriPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);}
+    // U.8.3д (decision 7): Mori's physiology is a step of its physics frame, like a resident's: the
+    // executor's StepFrame steps it (ChaoAutonomyContext.StepPhysiology), the end of MoveFriend covers the
+    // layer's early returns (flight, held, offer, machine, race, pair, social use), _PhysicsProcess the
+    // stadium. Exactly one step per physics frame. StepMoriPhysiology stays for checks and probes that step
+    // it themselves before _PhysicsProcess: the frame then does not step it again.
+    private bool moriPhysiologyStepped;
+    internal void StepMoriPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);moriPhysiologyStepped=true;}
+    private void StepMoriFramePhysiology(float dt){ if (!moriPhysiologyStepped && friend.Visible && pet.CanAct) StepMoriPhysiology(dt); }
+    private void EndMoriPhysiologyFrame(float dt){ StepMoriFramePhysiology(dt); moriPhysiologyStepped=false; }
     private float napRemaining { get=>moriAutonomy.NapRemaining; set=>moriAutonomy.NapRemaining=value; }
     private int frame;
     private Vector3 wanderTarget { get=>moriAutonomy.WanderTarget; set=>moriAutonomy.WanderTarget=value; }
@@ -378,7 +386,6 @@ public partial class GardenGame : Node3D
         petCooldown = Math.Max(0, petCooldown - dt);
         dashCooldown = Math.Max(0, dashCooldown - dt);
         dashTime = Math.Max(0, dashTime - dt);
-        if (friend.Visible && pet.CanAct) StepMoriPhysiology(dt);
         if (Held(Key.J)) cameraRig.Yaw += dt * 1.8f;
         if (Held(Key.L)) cameraRig.Yaw -= dt * 1.8f;
         if (Held(Key.I)) cameraRig.Pitch = Math.Min(.7f, cameraRig.Pitch + dt);
@@ -409,6 +416,7 @@ public partial class GardenGame : Node3D
         long profileStart;
         PauseIdleGesturePresentations(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         if(OS.GetCmdlineUserArgs().Contains("--personality-review")){ReviewPersonalityPhysics((float)delta);return;}
+        if (StadiumBlocking && !paused && !teamUi.Choosing && transition<0) EndMoriPhysiologyFrame((float)delta); // U.8.3д: Mori's step in the stadium
         if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
         // Sessions whose participants were ended by their own executor (or by leaving the garden) close here.
         sharedSessions?.Tick();
