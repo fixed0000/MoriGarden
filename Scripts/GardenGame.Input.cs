@@ -140,6 +140,7 @@ public partial class GardenGame
             Notify("Mori is not ready to come when called. Try feeding or hugging him.");
             return;
         }
+        if (!ChaoAutonomyExecutor.InCallRange(friend.Position,player.Position)) return; // U.8.4д: 16 m for every Chao
         mainActivity?.CancelAction("Called by player");
         CanInGarden?.Cancel(friend);
         if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
@@ -149,9 +150,8 @@ public partial class GardenGame
         moriPillar.Cancel();
         chaoMotion.StopCliffRoute();
         moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt); ImportedChao.CloseEyes(friendArt,false);
-        sleeping = false; following = true; callTime = 12;
+        sleeping = false; moriAutonomy.BeginCall(friend.Position); // U.8.4д: the shared call
         swimmingTrip = false;
-        wanderTarget = friend.Position; wanderTime = 2;
         Notify("Mori heard your call.");
     }
 }

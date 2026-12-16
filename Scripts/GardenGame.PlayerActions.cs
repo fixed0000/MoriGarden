@@ -214,6 +214,7 @@ public partial class GardenGame
                 courtship.Suspend(friend);
                 moriPillar.Cancel(); chaoMotion.StopCliffRoute();
                 moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
+                moriAutonomy.PickedUp(); // U.8.4д (decision 3): picking up ends the swim and the call
             });
             moriDistress.PickUp(friendArt,pet.Carry.WokeOnPickup);
             leapAfterRising=false;
@@ -300,7 +301,6 @@ public partial class GardenGame
         tossedMori=toss;
         StartReleasePose(toss);
         loweringMori = !toss;
-        following = false; callTime = 0;
         setDownFrom = friend.Position;
         setDownTo = KeepInGarden(friend.Position,allowWater:true);
         var ray = PhysicsRayQueryParameters3D.Create(setDownTo+Vector3.Up*(friend.Position.Y+1),setDownTo+Vector3.Down*3,1);

@@ -154,8 +154,8 @@ public partial class GardenEgg : CharacterBody3D
                     GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
                     Courtship?.Suspend(this);
                     interests.Cancel(this,visual);
-                    // U.8.3 (row 18): Mori's pickup keeps its swim (swimmingTrip) planned.
-                    pillar.Cancel();motion.StopCliffRoute();swimOuting.End("picked up");
+                    // U.8.4д (decision 3): picking up ends the swim and the call (every Chao).
+                    pillar.Cancel();motion.StopCliffRoute();autonomy.PickedUp();
                     rising.Cancel(); touch.Cancel(); ImportedChao.ClearActionPause(visual);
                     wander.ClearRoute("picked up");
                 },()=>IsInstanceValid(this));
@@ -197,8 +197,9 @@ public partial class GardenEgg : CharacterBody3D
 
     public void Call(Vector3 at)
     {
-        if (Chao is not { CanAct:true, RespondsToCall:true } || InFlight || reserved || interests.HasMeal ||
-            Position.DistanceTo(at)>16) return;
+        // U.8.4д (decision 2): a meal does not refuse the call (answering interrupts it); 16 m for every Chao.
+        if (Chao is not { CanAct:true, RespondsToCall:true } || InFlight || reserved ||
+            !ChaoAutonomyExecutor.InCallRange(Position,at)) return;
         activityAdapter?.CancelAction("Called by player");
         GetParent().GetNodeOrNull<WateringCan>("WateringCan")?.Cancel(this);
         interests.Cancel(this,visual);
@@ -208,7 +209,7 @@ public partial class GardenEgg : CharacterBody3D
         if (Asleep) autonomy.SetLeapAfterRising(!rest.GroundRest);
         Data.Chao?.RestCycle.Interrupt(ChaoWakeCause.Command);
         rest.Cancel(); if (!rising.Active) leisure.Cancel(visual); islandNap.Cancel(visual); ImportedChao.CloseEyes(visual,false); Asleep=false;
-        autonomy.BeginCall(at,11); // U.8.3 (row 15)
+        autonomy.BeginCall(Position); // U.8.4д: follows the player, ends on arrival
     }
 
     public void Pet(bool eatingGift=false)
@@ -218,7 +219,7 @@ public partial class GardenEgg : CharacterBody3D
         if (leisure.WatchingSky) rising.Begin(visual);
         leisure.Cancel(visual);
         touch.Begin(Chao,visual,eating);
-        autonomy.RestartWander(); // U.8.3 (row 17): Mori's petting also ends its call and swim
+        autonomy.Petted(Position); // U.8.4д (decision 3): petting ends the call, not a planned swim
         petCooldown=12;
     }
 
@@ -339,6 +340,7 @@ public partial class GardenEgg : CharacterBody3D
             garden,GetParent() as Node3D ?? this,
             fruitSlots ?? Enumerable.Empty<FruitTree>(),toys,fruitCarrier,wateringCan,Courtship,Data.Color,
             motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf,
+            Leader:garden?.PlayerPosition ?? default,
             Environment:garden?.ResidentEnvironment ?? ChaoAutonomyEnvironment.Garden);
         return autonomy.Step(frame,dt,ref usingGroundRoute);
     }

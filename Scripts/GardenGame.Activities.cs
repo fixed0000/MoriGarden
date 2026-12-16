@@ -64,6 +64,8 @@ public partial class GardenGame
     private bool navigationWanderOnly;
     // U.8.3а: the autonomy environment of this area for a resident (residents live only in Mori Garden).
     internal ChaoAutonomyEnvironment ResidentEnvironment=>ChaoAutonomyEnvironment.For(zone);
+    // U.8.4д: the player's position now (the live leader of a call), for every Chao's frame.
+    internal Vector3 PlayerPosition=>player.Position;
     // U.8.4г (decision 1): the ground filter of an area, a service of the environment for every Chao
     // (and the player's own walk): Mori Garden keeps a point out of the pond (unless water is allowed),
     // the trees and the kitchen; Coastal Cove on its land; other areas inside their circle.

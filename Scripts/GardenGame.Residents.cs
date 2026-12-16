@@ -49,7 +49,7 @@ public partial class GardenGame
         if (moriLeisure.WatchingSky) moriRising.Begin(friendArt);
         moriLeisure.Cancel(friendArt);
         Face(friend.Position); petSession=true; pettedResident=null; petHoldElapsed=0; pettingTime=.95f;
-        wanderTarget=friend.Position; wanderTime=0; callTime=0; swimmingTrip=false;
+        moriAutonomy.Petted(friend.Position); // U.8.4д (decision 3): petting ends the call, not a planned swim
         moriTouch.Begin(pet,friendArt,eating); petCooldown=12;
         Notify(eating ? "Mori did not want his meal interrupted." : "Mori enjoyed being petted. Care +1."); Save();
     }

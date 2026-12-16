@@ -46,7 +46,7 @@ internal readonly record struct ChaoAutonomyContext(
     // A meal finished in this frame: the owner saves at once (Mori). The resident reports it as the
     // step's result instead.
     Action? MealFinished=null,
-    // U.8.3 (row 15, decision 2): the live leader of a call (Mori follows the player as he moves).
+    // U.8.4д (decision 2): the player's position now, the live leader of a call (every Chao).
     Vector3 Leader=default,
     // The owner's wake ring on the water (Mori): visible; pulse = also set its breathing scale.
     Action<bool,bool>? Wake=null,
@@ -101,12 +101,6 @@ internal sealed record ChaoAutonomyVariant
     // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (SwimmingTrip, started with the wander decision,
     // steered in the walk) instead of the resident's swim outing that owns the frame.
     internal bool TripSwim { get; init; }
-    // U.8.3 (row 16; decision 2): the call counts down after leisure, just before the walk (Mori);
-    // before that, "called" is only "the call timer runs".
-    internal bool CallAfterLeisure { get; init; }
-    // U.8.3 (row 15; decision 2): the call follows the live Leader and ends on arrival (flat distance
-    // 1.25 m, Mori); resident: the fixed call point, 1.2 m, until the timer ends.
-    internal bool LiveCall { get; init; }
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the

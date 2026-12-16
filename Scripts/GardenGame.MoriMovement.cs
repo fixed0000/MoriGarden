@@ -26,8 +26,6 @@ public partial class GardenGame
     private ChaoAutonomyVariant MoriRules()=>new()
     {
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
-        CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
-        LiveCall=true,                           // U.8.3 (row 15; decision 2)
     };
     private void ShowWake(bool visible,bool pulse)
     {

@@ -40,13 +40,13 @@ internal sealed class ChaoAutonomyExecutor
     internal const float RestGait=6;
 
     // Loop state. Roam: time to the next wander decision (also the wobble clock of a flight);
-    // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call (Following: Mori's
-    // live-call view); SwimmingTrip/LeavingWater: Mori's swim trip (U.8.3 row 6). SwimTime and
+    // Gait: walk-cycle phase; CallRemaining: an answered player call (Following: still on the way to the
+    // player); SwimmingTrip/LeavingWater: Mori's swim trip (U.8.3 row 6). SwimTime and
     // Decisions only keep the storage of Mori's old swimTime/activity, which checks still write and
     // nothing reads (U.8.2е). The resident owner changes them only through the narrow commands below;
     // GardenGame keeps Mori's old field names as views of them (checks and probes read them by name).
     internal float Roam, Gait, CallRemaining, NapRemaining, SwimBeat, SwimTime;
-    internal Vector3 CallTarget, WanderTarget;
+    internal Vector3 WanderTarget;
     internal bool LeapAfterRising, Following, SwimmingTrip, LeavingWater;
     internal int Decisions;
 
@@ -73,10 +73,19 @@ internal sealed class ChaoAutonomyExecutor
     internal void SetDown(Vector3 at){WanderTarget=at;Roam=SetDownWait;}
     // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
     internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
-    // U.8.3 (row 15): the resident answers for 11 s and walks to the fixed call point.
-    internal void BeginCall(Vector3 at,float seconds){CallTarget=at;CallRemaining=seconds;}
+    // ---- U.8.4д (decisions 2, 3): the player's call, one mechanic for every Chao. ----
+    // The Chao follows the player's live position (context Leader) for CallSeconds and the call ends
+    // on arrival (flat distance CallArrival); a Chao farther than CallRange does not hear it. A meal
+    // does not refuse the call: answering interrupts it (the owner cancels the interests).
+    internal const float CallSeconds=12, CallRange=16, CallArrival=1.25f;
+    internal static bool InCallRange(Vector3 chao,Vector3 player)=>chao.DistanceTo(player)<=CallRange;
+    internal void BeginCall(Vector3 at){CallRemaining=CallSeconds;Following=true;WanderTarget=at;Roam=2;}
+    internal void ClearCall(){CallRemaining=0;Following=false;}
+    // Petting ends the call (not a planned swim); picking up ends the call and the swim.
+    internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
+    internal void PickedUp(){SwimOuting.End("picked up");SwimmingTrip=LeavingWater=false;ClearCall();}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
-    internal void ClearCallAndNap(){NapRemaining=CallRemaining=0;}
+    internal void ClearCallAndNap(){NapRemaining=0;ClearCall();}
     // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
     internal void FallAsleep(PetState? state){SetAsleep(state,true);NapRemaining=ChaoRest.MinimumSleep;}
 
@@ -90,7 +99,7 @@ internal sealed class ChaoAutonomyExecutor
         if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
         if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,out bool careResult)) return careResult;
-        bool called=CallBeforePlaces(c,dt);
+        bool called=CountCall(c,dt); // U.8.4д: counted before the places, every Chao
         if (StepIslandNap(c,dt,cliff==null,coordinatedLeisure,called)) return false;
         if (StepPerchChoice(c,cliff==null,called,perchTime,inWater)) return false;
         if (StepRest(c,dt,cliff==null,inWater,called)) return false;
@@ -262,30 +271,22 @@ internal sealed class ChaoAutonomyExecutor
         return true;
     }
 
-    // The answered call counts down; "called" while the Chao is still away from the call point.
-    // U.8.3 (rows 15, 16): Mori follows the live player for 12 s and counts down after leisure.
+    // U.8.4д: the answered call counts down once per frame, before the places (island nap, perch, rest,
+    // leisure); "called" while the Chao is still farther than CallArrival from the player. Arrival ends
+    // the call at once, so the places of the same frame already see it free.
     internal bool CountCall(in ChaoAutonomyContext c,float dt)
     {
         CallRemaining=Mathf.Max(0,CallRemaining-dt);
-        if (c.Rules.LiveCall) // U.8.3 (row 15)
-        {
-            Following=CallRemaining>0 && Flat(c.Owner.Position,c.Leader)>1.25f;
-            if (!Following) CallRemaining=0;
-            return Following;
-        }
-        return CallRemaining>0 && c.Owner.Position.DistanceTo(CallTarget)>1.2f;
+        Following=CallRemaining>0 && Flat(c.Owner.Position,c.Leader)>CallArrival;
+        if (!Following) CallRemaining=0;
+        return Following;
     }
-    // "Called" for the island nap, perch choice, rest and leisure. U.8.3 (row 16): with the call
-    // counted after leisure it is only "the call timer runs".
-    internal bool CallBeforePlaces(in ChaoAutonomyContext c,float dt)=>c.Rules.CallAfterLeisure ? CallRemaining>0 : CountCall(c,dt);
-    // Between leisure and the walk: the wake ring, the late call count (U.8.4 row 16) and the wander
-    // clock (U.8.3: every frame that reaches the walk, for every Chao). Returns "called".
+    // Between leisure and the walk: the rock-route hold, the wake ring and the wander clock (every frame
+    // that reaches the walk, for every Chao). Returns "called".
     internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
     {
-        var rules=c.Rules;
         if (cliff!=null) Roam=CliffHold; // U.8.4в (decision 11): no wander decision on a rock route
         c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the walk's water
-        if (rules.CallAfterLeisure) called=CountCall(c,dt);
         Roam-=dt;
         return called;
     }
@@ -330,7 +331,7 @@ internal sealed class ChaoAutonomyExecutor
         // U.8.3: the clock ran in PrepareWalk; a new wander decision whenever it runs out.
         if (Roam<=0) DecideWander(c,coordinatedLeisure,wandering);
         Vector3 goal;
-        if (called) goal=rules.LiveCall ? c.Leader : CallTarget; // U.8.3 (row 15)
+        if (called) goal=c.Leader; // U.8.4д: the player's live position
         else if (toPondExit) goal=GardenArt.SwimExit; // U.8.4г (decision 1): out of the water to the bank
         else if (cliff is Vector3 rock) goal=rock;
         else if (!wandering) goal=SteerSwimTrip(c,dt,inWater);
