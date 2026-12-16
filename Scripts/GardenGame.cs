@@ -184,7 +184,8 @@ public partial class GardenGame : Node3D
     // it themselves before _PhysicsProcess: the frame then does not step it again.
     private bool moriPhysiologyStepped;
     internal void StepMoriPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);moriPhysiologyStepped=true;}
-    private void StepMoriFramePhysiology(float dt){ if (!moriPhysiologyStepped && friend.Visible && pet.CanAct) StepMoriPhysiology(dt); }
+    // U.8.3д2: no CanAct condition, as a resident's: Mori's needs drain in the cocoon too.
+    private void StepMoriFramePhysiology(float dt){ if (!moriPhysiologyStepped && friend.Visible) StepMoriPhysiology(dt); }
     private void EndMoriPhysiologyFrame(float dt){ StepMoriFramePhysiology(dt); moriPhysiologyStepped=false; }
     private float napRemaining { get=>moriAutonomy.NapRemaining; set=>moriAutonomy.NapRemaining=value; }
     private int frame;
