@@ -192,7 +192,7 @@ public partial class GardenGame
         }
     }
 
-    private static CpuParticles3D CreateSplashes(Node3D actor)
+    internal static CpuParticles3D CreateSplashes(Node3D actor)
     {
         var drops=new CpuParticles3D
         {
@@ -208,7 +208,7 @@ public partial class GardenGame
         return drops;
     }
 
-    private static void SetSplashes(CpuParticles3D drops,bool active,float feetY,float waterY=.025f)
+    internal static void SetSplashes(CpuParticles3D drops,bool active,float feetY,float waterY=.025f)
     {
         drops.Position=new(0,waterY-feetY,0);
         drops.Emitting=active;

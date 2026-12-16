@@ -13,21 +13,13 @@ public partial class GardenGame
     // U.8.2: Mori's frame for the shared executor. U.8.4: no rules of its own; only the owner's hooks.
     private Func<GardenActivityAdapter>? moriActorView;
     private Action? moriMealFinished;
-    private Action<bool,bool>? moriWake;
-    private Action<bool>? moriSplash;
     private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,MainChaoColor,
         chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,MainLayer.Reserved,GD.Randf,
         MealFinished:moriMealFinished ??=Save,
-        Leader:player.Position,Wake:moriWake ??=ShowWake,Splash:moriSplash ??=PetSplash,
+        Leader:player.Position,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
-    private void ShowWake(bool visible,bool pulse)
-    {
-        wake.Visible=visible;
-        if (pulse) wake.Scale=new Vector3(1,1,1)*(1 + .14f*Mathf.Sin(time*4));
-    }
-    private void PetSplash(bool on)=>SetSplashes(petSplashes,on,friend.Position.Y);
     private void MoveFriend(float dt)
     {
         bool usingGroundRoute=false;
@@ -58,8 +50,6 @@ public partial class GardenGame
         // U.8.5в: the hands hold the main Chao as any Chao (pose, egg rocking, physiology, distress).
         if (held) { HoldInHands(chao,dt); return; }
         chao.AdvanceClocks(dt);
-        wake.Hide();
-        petSplashes.Emitting=false;
         if (chao.InMachine) return; // U.8.5г: frozen by the machine (physiology steps at the frame's end)
         // U.8.5в: thrown, dropped or set down: the same flight and landing as any Chao.
         if (moriInFlight) { ApplyLayerStep(chao,chao.StepFlight(dt)); return; }

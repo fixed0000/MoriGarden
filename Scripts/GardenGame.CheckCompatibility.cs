@@ -21,6 +21,8 @@ public partial class GardenGame
     private float petCooldown { get=>MainLayer.PetCooldown; set=>MainLayer.PetCooldown=value; }
     private bool CanPetMori()=>HandsFreeToPet() && MainLayer.CanPet && !GardenSocialUses(friend) &&
         friend.Visible && player.Position.DistanceTo(friend.Position)<1.65f;
+    // U.8.5д: the main Chao's wake ring (the shared water component of its executor).
+    private MeshInstance3D wake=>moriAutonomy.Water.RingOn(friend);
     // A check that runs no player update finishes the set-down animation at its real target.
     private void FinishSetDownForCheck()
     {

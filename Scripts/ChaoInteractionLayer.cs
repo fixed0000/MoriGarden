@@ -138,6 +138,7 @@ internal sealed class ChaoInteractionLayer
     internal void Hold(Vector3 at,bool shaking,float dt)
     {
         var a=Autonomy;
+        a.Water.Hide();
         if (owner.Hatched)
         {
             if (!Held) PickUp();
@@ -319,6 +320,7 @@ internal sealed class ChaoInteractionLayer
     // The impact and distress clocks and the mood orb of this frame.
     internal void AdvanceClocks(float dt)
     {
+        Autonomy.Water.Hide(); // U.8.5д: the step shows the water effects again where they belong
         Impact.Advance(dt);
         PetCooldown=Mathf.Max(0,PetCooldown-dt);
         Distress.Tick(dt);

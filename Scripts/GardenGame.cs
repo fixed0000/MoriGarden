@@ -14,7 +14,7 @@ public partial class GardenGame : Node3D
     private CharacterBody3D friend = null!;
     private Node3D friendArt = null!;
     private AvatarWalk? avatarWalk;
-    private CpuParticles3D playerSplashes = null!, petSplashes = null!;
+    private CpuParticles3D playerSplashes = null!;
     private float chaoGait { get=>moriAutonomy.Gait; set=>moriAutonomy.Gait=value; }
     private ChaoMotion chaoMotion=>MainLayer.Motion;
     private bool tossedMori { get=>MainLayer.Tossed; set=>MainLayer.Tossed=value; }
@@ -61,7 +61,6 @@ public partial class GardenGame : Node3D
     private Action? releaseObject;
     private Vector3 pickupStart;
     private const float PickupDuration = .58f;
-    private MeshInstance3D wake = null!;
     private float callTime { get=>moriAutonomy.CallRemaining; set=>moriAutonomy.CallRemaining=value; }
     private float swimTime { get=>moriAutonomy.SwimTime; set=>moriAutonomy.SwimTime=value; }
     private int activity { get=>moriAutonomy.Decisions; set=>moriAutonomy.Decisions=value; }
@@ -175,6 +174,8 @@ public partial class GardenGame : Node3D
     private Button renameButton = null!;
     private readonly Vector3 kitchen = new(-5,0,4), bed = new(5,0,4);
     private float pushResistance;
+    // The garden's presentation clock (the wake ring's breathing, U.8.5д).
+    internal float PresentationTime=>time;
     private float time, saveTimer, dashTime, dashCooldown, messageTime;
     private float wanderTime { get=>moriAutonomy.Roam; set=>moriAutonomy.Roam=value; }
     private bool paused, testMode;
@@ -350,9 +351,6 @@ public partial class GardenGame : Node3D
         AddChild(friend);
         wanderTarget=friend.Position+Vector3.Left*2.4f;
         wanderTime=4;
-        wake = GardenArt.Shape(friend,new TorusMesh { InnerRadius=.14f,OuterRadius=.17f },new(0,.017f,0),Vector3.One,new("92bac2"));
-        wake.Hide();
-        petSplashes = CreateSplashes(friend);
         friendArt = BuildLifeArt();
         mainSwimSound=SwimAudio.Attach(friend);
         mainName=GardenArt.Sign(friend,pet.Name,new(0,.64f,0),Colors.White);
@@ -516,7 +514,7 @@ public partial class GardenGame : Node3D
         if (pet.InCocoon)
         {
             friend.Position = KeepInGarden(friend.Position);
-            wake.Hide();
+            moriAutonomy.Water.Hide();
             Notify("Mori formed a cocoon. Give him a moment to grow.",8);
         }
         else if (pet.Form == "seed")

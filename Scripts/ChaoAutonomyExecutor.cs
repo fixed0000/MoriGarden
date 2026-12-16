@@ -26,6 +26,8 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoLeisure Leisure;
     internal readonly ChaoRest Rest=new();
     internal readonly IslandNap IslandNap=new();
+    // U.8.5д: the wake ring and splashes of this Chao (presentation; draws no random numbers).
+    internal readonly ChaoWaterEffects Water=new();
     internal readonly FruitReaction FruitReaction=new();
     internal readonly ChaoRising Rising=new();
     internal readonly ChaoTouch Touch=new();
@@ -261,7 +263,7 @@ internal sealed class ChaoAutonomyExecutor
         if (!(noCliff && SwimOuting.Active)) return false;
         // U.8.4е: a call ends the swim (every Chao); petting does not, picking up does (PickedUp).
         if (CallRemaining>0) { SwimOuting.End("called by the player"); return false; }
-        c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the swim's water
+        Water.Ring(body,inWater,true,c.Garden?.PresentationTime ?? 0); // the wake ring follows the swim's water (every Chao)
         // Another need wins: swim out calmly. U.8.4е: only where the coordinator chooses (a wander-only
         // fixture that suspends it has no competing need).
         if (c.Place.Coordinated && !coordinatedLeisure) SwimOuting.Leave(state);
@@ -269,11 +271,11 @@ internal sealed class ChaoAutonomyExecutor
         var toward=aim-body.Position; toward.Y=0;
         bool swimMoving=motion.Step(body,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
         inWater=motion.IsSwimmingAt(body.Position);
-        c.Wake?.Invoke(inWater,false);
+        Water.Ring(body,inWater,false,0);
         bool swimmer=ChaoTraversalProfile.CanSwim(state);
         if (swimMoving || inWater) Gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,Gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
-        c.Splash?.Invoke(inWater && (swimMoving || !swimmer));
+        Water.Splash(body,inWater && (swimMoving || !swimmer));
         SwimAudio.Paddle(c.SwimSound,dt,inWater && (swimMoving || !swimmer),ref SwimBeat);
         if (SwimOuting.Finished(body.Position,inWater)) { SwimOuting.ArrivedOnShore(); Roam=0; }
         result=swimLanding;
@@ -295,7 +297,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
     {
         if (cliff!=null) Roam=CliffHold; // U.8.4в (decision 11): no wander decision on a rock route
-        c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the walk's water
+        Water.Ring(c.Owner,inWater,true,c.Garden?.PresentationTime ?? 0); // the wake ring follows the walk's water (every Chao)
         Roam-=dt;
         return called;
     }
@@ -380,12 +382,12 @@ internal sealed class ChaoAutonomyExecutor
         }
         if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(body.Position))usingGroundRoute=false;
         inWater=c.Place.WaterCounts && motion.IsSwimmingAt(body.Position);
-        c.Wake?.Invoke(inWater,false);
+        Water.Ring(body,inWater,false,0);
         bool landed=false;
         if (moving || inWater) Gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,Gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
-        c.Splash?.Invoke(inWater && (moving || !swimming));
+        Water.Splash(body,inWater && (moving || !swimming));
         SwimAudio.Paddle(c.SwimSound,dt,inWater && (moving || !swimming),ref SwimBeat);
         landed=c.Impact.Landing(state,hardLanding,hardLanding ? ExperienceSite(c,Perch) : null);
         return landed;
