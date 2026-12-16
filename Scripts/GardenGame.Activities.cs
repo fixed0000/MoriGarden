@@ -64,6 +64,39 @@ public partial class GardenGame
     private bool navigationWanderOnly;
     // U.8.3а: the autonomy environment of this area for a resident (residents live only in Mori Garden).
     internal ChaoAutonomyEnvironment ResidentEnvironment=>ChaoAutonomyEnvironment.For(zone);
+    // U.8.4г (decision 1): the ground filter of an area, a service of the environment for every Chao
+    // (and the player's own walk): Mori Garden keeps a point out of the pond (unless water is allowed),
+    // the trees and the kitchen; Coastal Cove on its land; other areas inside their circle.
+    internal Vector3 KeepInZone(GardenZone area,Vector3 point,bool allowWater=false,bool allowFeeder=false)
+    {
+        point.Y = 0;
+        if (area==GardenZone.Expedition) return point; // Physical cliffs bound expedition terrain.
+        if (area==GardenZone.CoastalCove)
+        {
+            point=new(Mathf.Clamp(point.X,-29,29),0,Mathf.Clamp(point.Z,-22,22));
+            return allowWater ? point : CoastalCove.LandPoint(point);
+        }
+        if (area != GardenZone.Garden)
+            return point.Length() > 11.7f ? point.Normalized()*11.7f : point;
+        point.X = Mathf.Clamp(point.X,GardenArt.GardenMinX,GardenArt.GardenHalfWidth);
+        point.Z = Mathf.Clamp(point.Z,GardenArt.RearBoundary+.20f,GardenArt.GardenHalfDepth);
+        Vector3 pond = GardenArt.Pond;
+        Vector3 fromPond = point - pond;
+        if (!allowWater && fromPond.Length() < GardenArt.PondRadius+.3f)
+            point = pond + (fromPond.LengthSquared() < .001f ? Vector3.Right : fromPond.Normalized()) * (GardenArt.PondRadius+.3f);
+        foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
+            point=AvoidCircle(point,tree.Position,.90f*tree.Scale.X);
+        if (!allowFeeder) point = AvoidCircle(point, kitchen, 1.35f);
+        return point;
+    }
+    // The current area's filter (the player's walk, set-down spots, Mori's area changes).
+    private Vector3 KeepInGarden(Vector3 point, bool allowWater = false,bool allowFeeder=false)=>KeepInZone(zone,point,allowWater,allowFeeder);
+
+    private static Vector3 AvoidCircle(Vector3 point, Vector3 center, float radius)
+    {
+        Vector3 offset = point-center; offset.Y=0;
+        return offset.Length() >= radius ? point : center + (offset.LengthSquared() < .001f ? Vector3.Right : offset.Normalized()) * radius;
+    }
     private bool GardenActivitiesEnabled=>!navigationWanderOnly && zone is GardenZone.Garden or GardenZone.CoastalCove;
     private void RebindGardenExecutors(string id,PetState updated)
     {

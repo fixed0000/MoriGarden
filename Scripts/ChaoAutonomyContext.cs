@@ -50,9 +50,6 @@ internal readonly record struct ChaoAutonomyContext(
     Vector3 Leader=default,
     // The owner's wake ring on the water (Mori): visible; pulse = also set its breathing scale.
     Action<bool,bool>? Wake=null,
-    // U.8.3 (rows 2, 4, 5; decision 1): the owner's ground filter of a point (Mori: KeepInGarden: pond,
-    // trees, kitchen; allowWater). Null: no filter (resident).
-    Func<Vector3,bool,Vector3>? Keep=null,
     // The owner's splashes while paddling (Mori).
     Action<bool>? Splash=null,
     // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
@@ -79,7 +76,10 @@ internal readonly record struct ChaoAutonomyEnvironment(
     // Walk goals are kept on the cove's land (Coastal Cove).
     bool CoveLand,
     // The wander route uses the garden landmarks (Mori Garden); elsewhere open ground.
-    bool GardenLandmarks)
+    bool GardenLandmarks,
+    // U.8.4г (decision 1): the area itself, for its ground filter (GardenGame.KeepInZone), the same
+    // service for every Chao in it.
+    GardenZone Zone)
 {
     internal static readonly ChaoAutonomyEnvironment Garden=For(GardenZone.Garden);
     internal static ChaoAutonomyEnvironment For(GardenZone zone,bool coordinatorSuspended=false)=>new(
@@ -88,7 +88,8 @@ internal readonly record struct ChaoAutonomyEnvironment(
         LeisurePlaces:zone is GardenZone.Garden or GardenZone.CoastalCove,
         WaterCounts:zone==GardenZone.Garden,
         CoveLand:zone==GardenZone.CoastalCove,
-        GardenLandmarks:zone==GardenZone.Garden);
+        GardenLandmarks:zone==GardenZone.Garden,
+        Zone:zone);
 }
 
 // U.8.2: the remaining differences of Mori's loop as data. Every switch defaults to the resident's
@@ -106,14 +107,6 @@ internal sealed record ChaoAutonomyVariant
     // U.8.3 (row 15; decision 2): the call follows the live Leader and ends on arrival (flat distance
     // 1.25 m, Mori); resident: the fixed call point, 1.2 m, until the timer ends.
     internal bool LiveCall { get; init; }
-    // U.8.3 (row 5; decision 1): leaving the pond leads to this exit (Mori: GardenArt.SwimExit);
-    // null: the resident keeps its wander goal.
-    internal Vector3? PondExit { get; init; }
-    // U.8.3 (row 2; decision 1): wander pick radius and the hold after a found goal (base + 2r),
-    // and whether a new pick forgets being blocked (resident).
-    internal float WanderRadius { get; init; }=4.7f;
-    internal float WanderHold { get; init; }=4.6f;
-    internal bool ClearBlockedOnPick { get; init; }=true;
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the

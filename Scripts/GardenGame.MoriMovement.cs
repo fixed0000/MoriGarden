@@ -8,35 +8,6 @@ namespace Mori;
 public partial class GardenGame
 {
     private ChaoSwimOuting moriSwim=>moriAutonomy.SwimOuting;
-    private Vector3 KeepInGarden(Vector3 point, bool allowWater = false,bool allowFeeder=false)
-    {
-        point.Y = 0;
-        if (zone==GardenZone.Expedition) return point; // Physical cliffs bound expedition terrain.
-        if (zone==GardenZone.CoastalCove)
-        {
-            point=new(Mathf.Clamp(point.X,-29,29),0,Mathf.Clamp(point.Z,-22,22));
-            return allowWater ? point : CoastalCove.LandPoint(point);
-        }
-        if (zone != GardenZone.Garden)
-            return point.Length() > 11.7f ? point.Normalized()*11.7f : point;
-        point.X = Mathf.Clamp(point.X,GardenArt.GardenMinX,GardenArt.GardenHalfWidth);
-        point.Z = Mathf.Clamp(point.Z,GardenArt.RearBoundary+.20f,GardenArt.GardenHalfDepth);
-        Vector3 pond = GardenArt.Pond;
-        Vector3 fromPond = point - pond;
-        if (!allowWater && fromPond.Length() < GardenArt.PondRadius+.3f)
-            point = pond + (fromPond.LengthSquared() < .001f ? Vector3.Right : fromPond.Normalized()) * (GardenArt.PondRadius+.3f);
-        foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
-            point=AvoidCircle(point,tree.Position,.90f*tree.Scale.X);
-        if (!allowFeeder) point = AvoidCircle(point, kitchen, 1.35f);
-        return point;
-    }
-
-    private static Vector3 AvoidCircle(Vector3 point, Vector3 center, float radius)
-    {
-        Vector3 offset = point-center; offset.Y=0;
-        return offset.Length() >= radius ? point : center + (offset.LengthSquared() < .001f ? Vector3.Right : offset.Normalized()) * radius;
-    }
-
     // U.7: where one of Mori's physical events happened (a perch visit names its perch).
     private ChaoExperienceSite? MoriSite()=>pet.IsEgg ? null : ChaoExperience.SiteAt(pet,friend.Position.X,friend.Position.Y,friend.Position.Z,moriPillar.ExperienceSource);
     // U.8.2: Mori's frame for the shared executor. Mori's own values of the remaining differences are set
@@ -44,24 +15,19 @@ public partial class GardenGame
     private Func<GardenActivityAdapter>? moriActorView;
     private Action? moriTouchEnded, moriMealFinished;
     private Action<bool,bool>? moriWake;
-    private Func<Vector3,bool,Vector3>? moriKeep;
     private Action<bool>? moriSplash;
     private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
         chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,false,GD.Randf,
         Variant:MoriRules(),TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
-        Leader:player.Position,Wake:moriWake ??=ShowWake,Keep:moriKeep ??=(point,water)=>KeepInGarden(point,water),Splash:moriSplash ??=PetSplash,
+        Leader:player.Position,Wake:moriWake ??=ShowWake,Splash:moriSplash ??=PetSplash,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private ChaoAutonomyVariant MoriRules()=>new()
     {
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
         CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
         LiveCall=true,                           // U.8.3 (row 15; decision 2)
-        PondExit=GardenArt.SwimExit,             // U.8.3 (row 5; decision 1)
-        WanderRadius=5.4f,                       // U.8.3 (row 2; decision 1)
-        WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)
-        ClearBlockedOnPick=false,                // U.8.3 (row 2; decision 1)
     };
     private void ShowWake(bool visible,bool pulse)
     {

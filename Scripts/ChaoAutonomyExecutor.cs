@@ -64,6 +64,12 @@ internal sealed class ChaoAutonomyExecutor
     // (Wander.Pick) is taken on the way: a pick every few seconds broke the wall steering of a blocked
     // route (mountain-check "mori-blocked"), for any Chao. The same for every Chao.
     internal const float CliffHold=3;
+    // U.8.4г (decision 1): the wander pick radius and the hold after a found goal (base + 2r).
+    internal const float WanderRadius=5.4f, WanderHold=4.5f;
+    // U.8.4г (decision 1): the area's ground filter of a point (GardenGame.KeepInZone); no garden scene
+    // (a standalone fixture): no filter.
+    private static Vector3 Keep(in ChaoAutonomyContext c,Vector3 point,bool allowWater)=>
+        c.Garden is {} garden ? garden.KeepInZone(c.Place.Zone,point,allowWater) : point;
     internal void SetDown(Vector3 at){WanderTarget=at;Roam=SetDownWait;}
     // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
     internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
@@ -319,13 +325,13 @@ internal sealed class ChaoAutonomyExecutor
         if (rules.TripSwim && !SwimmingTrip && SwimOuting.Active) SwimOuting.End("interrupted");
         // What leads the walk: a call (no rock route while a call runs); U.8.3 (row 5) Mori: leaving the
         // pond leads to its exit; a rock route; U.8.3 (row 6) Mori: a swim trip steers itself; else wander.
-        bool toPondExit=!called && rules.PondExit!=null && motion.LeavingPond && !SwimmingTrip;
+        bool toPondExit=!called && motion.LeavingPond && !SwimmingTrip;
         bool wandering=!called && !toPondExit && cliff==null && !SwimmingTrip;
         // U.8.3: the clock ran in PrepareWalk; a new wander decision whenever it runs out.
         if (Roam<=0) DecideWander(c,coordinatedLeisure,wandering);
         Vector3 goal;
         if (called) goal=rules.LiveCall ? c.Leader : CallTarget; // U.8.3 (row 15)
-        else if (toPondExit) goal=rules.PondExit!.Value;
+        else if (toPondExit) goal=GardenArt.SwimExit; // U.8.4г (decision 1): out of the water to the bank
         else if (cliff is Vector3 rock) goal=rock;
         else if (!wandering) goal=SteerSwimTrip(c,dt,inWater);
         else goal=WanderTarget;
@@ -333,19 +339,19 @@ internal sealed class ChaoAutonomyExecutor
         if(c.Place.Coordinated && ordinaryWalk && c.Actor().Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
             WanderPause.Step(state,c.Id,new Vector2(body.Position.X-goal.X,body.Position.Z-goal.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
         {c.Actor().PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
-        // U.8.3 (row 4): Mori's social wander goal also passes its ground filter.
+        // U.8.4г (decision 1): the social wander goal passes the area's ground filter too.
         if (ordinaryWalk && c.Garden is {} game)
         {
             goal=game.SocialWanderGoal(body,visual,state,c.Id,goal,Wander);
-            if (c.Keep is {} keepGoal) goal=keepGoal(goal,false);
+            goal=Keep(c,goal,false);
         }
         if (c.Place.CoveLand) goal=CoastalCove.LandPoint(goal);
         var exit=c.Place.HomeGarden ? motion.RouteOffUpperPlatform(body.Position,goal) : goal;
         usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
         Wander.GardenLandmarks=c.Place.GardenLandmarks; // U.8.3а: environment of the zone
         Vector3 target=usingGroundRoute ? Wander.Next(body,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
-        // Mori filters the step target (water allowed when swimming, in water, on a rock route or called).
-        Vector3 offset=(c.Keep is {} keep ? keep(target,SwimmingTrip || inWater || cliff!=null || called) : target)-body.Position;
+        // The step target passes the area's filter (water allowed when swimming, in water, on a rock route or called).
+        Vector3 offset=Keep(c,target,SwimmingTrip || inWater || cliff!=null || called)-body.Position;
         offset.Y=0;
         bool wantsGround=usingGroundRoute && !offset.IsZeroApprox();
         bool swimming=ChaoTraversalProfile.CanSwim(state);
@@ -393,12 +399,12 @@ internal sealed class ChaoAutonomyExecutor
             SwimmingTrip=true;
             LeavingWater=false;
         }
-        // U.8.3 (row 2): Mori picks within 5.4 m through KeepInGarden (pond, tree, kitchen), 4.5+2r s.
-        var keep=c.Keep;
-        var pick=Wander.Pick(body,body.Position,rules.WanderRadius,keep==null ? null : p=>keep(p,false));
+        // U.8.4г (decision 1): every Chao picks within WanderRadius through the area's ground filter
+        // (pond, trees, kitchen), WanderHold+2r s; being blocked is not forgotten by a new pick.
+        var garden=c.Garden;var area=c.Place.Zone;
+        var pick=Wander.Pick(body,body.Position,WanderRadius,garden==null ? null : p=>garden.KeepInZone(area,p,false));
         WanderTarget=pick.Goal;
-        if (rules.ClearBlockedOnPick) c.Motion.ClearBlocked();
-        Roam=pick.Found ? rules.WanderHold+c.Random()*2 : 1.5f+c.Random();
+        Roam=pick.Found ? WanderHold+c.Random()*2 : 1.5f+c.Random();
     }
 
     // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (ChaoSwimOuting): waypoints in open water, then
