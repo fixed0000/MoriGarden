@@ -136,7 +136,7 @@ public partial class GardenGame : Node3D
     // It is created HERE, where Mori's leisure used to be: its leisure and perch draw GD.Randf at
     // construction (leisure first, as the old field order did); nothing between them draws.
     // The old names below are views of it (checks, player actions and probes use them by name).
-    private readonly ChaoAutonomyExecutor moriAutonomy=new(leisureDrawsFirst:true){Rest={ChaoId="main"}};
+    private readonly ChaoAutonomyExecutor moriAutonomy=new(){Rest={ChaoId="main"}};
     private ChaoRest moriRest=>moriAutonomy.Rest;
     private ChaoLeisure moriLeisure=>moriAutonomy.Leisure;
     private IslandNap moriIslandNap=>moriAutonomy.IslandNap;

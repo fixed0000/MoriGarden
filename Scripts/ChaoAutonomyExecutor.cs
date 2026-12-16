@@ -17,7 +17,7 @@ internal sealed class ChaoAutonomyExecutor
 {
     // Construction order matters: ChaoPillarVisit and ChaoLeisure draw GD.Randf in their field
     // initializers (perch rest and decideIn, leisure delay); the others draw nothing. GardenEgg created
-    // the perch first, GardenGame created Mori's leisure first (U.8.2: see the constructor).
+    // the perch first; since U.8.3г Mori's executor does the same (see the constructor).
     internal readonly ChaoInterests Interests=new();
     internal readonly ChaoPillarVisit Perch;
     internal readonly ChaoWander Wander=new();
@@ -30,12 +30,10 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoRising Rising=new();
     internal readonly ChaoTouch Touch=new();
 
-    // U.8.3 (RNG order): the order of the two draws at construction. Resident: perch, then leisure
-    // (GardenEgg); Mori: leisure, then perch (GardenGame field order). Goes away with the U.8.3 baseline.
-    internal ChaoAutonomyExecutor(bool leisureDrawsFirst=false)
+    // U.8.3г: one construction order for every Chao (the resident's): the perch draws, then the leisure.
+    internal ChaoAutonomyExecutor()
     {
-        if(leisureDrawsFirst){Leisure=new();Perch=new();}
-        else{Perch=new();Leisure=new();}
+        Perch=new();Leisure=new();
     }
 
     // Loop state. Roam: time to the next wander decision (also the wobble clock of a flight);
