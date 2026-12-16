@@ -206,21 +206,7 @@ public partial class GardenGame
         foreach (var egg in GardenResidents)
         {
             egg.GardenPhysiology=GardenPhysiology;
-            if (egg.Layer.InMachine) { egg.Layer.StepFrozen(dt); continue; } // U.8.5г: as the main Chao in the machine
-            if ((GardenSocialUses(egg)))
-            { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Physiology.Step(GardenPhysiology,dt); egg.PrepareActivityFrame(dt); continue; }
-            if (egg.Layer==heldChao) { HoldInHands(egg.Layer,dt); continue; }
-            bool wasHatched=egg.Data.Hatched;
-            bool changed=egg.Advance(dt,FruitSlots(),fruitCarrier:FruitCarrier,wateringCan:CanInGarden,extraToys:GardenToys);
-            if (egg.LastStep.Upset) TellBump(egg.Layer); // U.8.5в: told for every Chao
-            if (!changed) continue;
-            if (!wasHatched && egg.Data.Hatched)
-            {
-                recentHatch=egg;
-                recentCardTime=8;
-                Notify("The shell cracked. A new Chao hatched!");
-            }
-            Save();
+            StepChao(egg.Layer,dt); // U.8.5ж: the same frame as the main Chao
         }
         }
         // The garden context is lent for this loop only: a resident driven directly afterwards (a

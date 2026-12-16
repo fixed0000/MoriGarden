@@ -112,6 +112,12 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>(IsInsideTree() ? GetTree().CurrentScene as GardenGame : null)?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
     void IChaoLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
     void IChaoLayerOwner.Place(Vector3 at){ Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z; }
+    void IChaoLayerOwner.Hatch()
+    {
+        bool was=Data.Hatched;
+        Hatch();
+        if (!was && Data.Hatched && IsInsideTree() && GetTree().CurrentScene is GardenGame game) game.ResidentHatched(this);
+    }
 
     public static Color Pigment(string name) => new(name switch
     {
@@ -136,7 +142,8 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         }
     }
 
-    public void Hold(Vector3 at,bool shaking,float dt)=>layer.Hold(at,shaking,dt);
+    // A check holds this body directly: one frame in the hands (physiology once, no fallback), as Advance.
+    public void Hold(Vector3 at,bool shaking,float dt){ layer.Hold(at,shaking,dt); layer.EndPhysiologyFrame(dt,stepIfMissing:false); }
     public void Release(Vector3 impulse,bool thrown)=>layer.Release(impulse,thrown);
     public void Call(Vector3 at)=>layer.Call(at);
     public void Pet(bool eatingGift=false)=>layer.Pet(eatingGift);
@@ -155,15 +162,12 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         ToyCar? rattle=null,ToyCar? flute=null,WateringCan? wateringCan=null,IEnumerable<ToyCar>? extraToys=null)
     {
         var toys=extraToys ?? new[]{toy,rattle,flute}.OfType<ToyCar>();
+        // A check drives this body directly: one frame of its layer (physiology once, no fallback).
         var step=LastStep=layer.Advance(dt,new(fruitSlots,toys,fruitCarrier,wateringCan));
-        ApplyStep(step);
-        return step.Changed;
-    }
-    // What a step of the layer asks of this body: record where it landed, hatch into a new body.
-    internal void ApplyStep(ChaoLayerStep step)
-    {
+        layer.EndPhysiologyFrame(dt,stepIfMissing:false);
         if (step.Landed) { Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z; }
         if (step.Hatch) Hatch();
+        return step.Changed;
     }
 
     public void AdvanceGrowth(float dt)

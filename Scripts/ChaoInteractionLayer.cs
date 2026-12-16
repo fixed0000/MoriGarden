@@ -25,8 +25,10 @@ internal interface IChaoLayerOwner
     ChaoAutonomyEnvironment Environment { get; }
     // One physiology step of this Chao in the current context (the garden loop's or its own).
     void StepPhysiology(float dt);
-    // The world puts the body at a spot (the Chao machine, a reset); the owner records it.
+    // The world puts the body at a spot (the Chao machine, a reset, a landing); the owner records it.
     void Place(Vector3 at);
+    // The egg hatched: the owner builds the new body's model (its own node and data).
+    void Hatch();
 }
 
 // U.8.5: the result of one step of the layer: what the owner must do with its body and save
@@ -104,7 +106,7 @@ internal sealed class ChaoInteractionLayer
         if(!owner.Environment.Coordinated)return; // U.8.5в: the area's coordinator (suspended by the navigation fixture)
         if(State is {} state && owner.Garden is {} game)
             owner.Adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || Reserved || a.Called || a.Touch.Active || InFlight,
-                game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too
+                game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too; U.8.5ж: a requested one is already the excursion (the main Chao's rule)
         if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
             owner.Adapter.Coordinator.ProtectTransition("protected physical transition");
     }
@@ -143,7 +145,7 @@ internal sealed class ChaoInteractionLayer
         {
             if (!Held) PickUp();
             else State!.Carry.Lifted(ImportedChao.PlayerCarry);
-            owner.StepPhysiology(dt);
+            StepPhysiology(dt);
             Distress.Tick(dt);
             (Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(Distress.Upset);
             a.Rest.Cancel(); a.Leisure.Cancel(Art);
@@ -279,7 +281,38 @@ internal sealed class ChaoInteractionLayer
     internal float PetHoldElapsed;
     // Frozen by an external owner (the Chao machine): only its clocks and physiology go on.
     internal bool InMachine;
-    internal void StepFrozen(float dt){ AdvanceClocks(dt); owner.StepPhysiology(dt); }
+    internal void StepFrozen(float dt){ AdvanceClocks(dt); StepPhysiology(dt); }
+
+    // U.8.5ж: physiology steps once per physics frame, whichever branch of the frame runs (a check or
+    // probe may step it before the frame: the frame then does not step it again). The frame's end
+    // steps a hatched Chao no branch stepped (a race, a test fixture's held frames).
+    private bool physiologyStepped;
+    internal void StepPhysiology(float dt)
+    {
+        if (physiologyStepped) return;
+        physiologyStepped=true;
+        owner.StepPhysiology(dt);
+    }
+    // A check's or probe's own step (outside the frame): always steps, and the frame then does not.
+    internal void StepPhysiologyForCheck(float dt)
+    {
+        physiologyStepped=true;
+        owner.StepPhysiology(dt);
+    }
+    internal void EndPhysiologyFrame(float dt,bool stepIfMissing=true)
+    {
+        if (stepIfMissing && owner.Hatched) StepPhysiology(dt);
+        physiologyStepped=false;
+    }
+
+    // Used by a social session (ball, music, walk, shared rest…): it owns the body; this Chao keeps its
+    // physiology and its coordinator frame.
+    internal void SocialFrame(float dt)
+    {
+        if (Autonomy.Wander.CurrentGoal.HasValue) Autonomy.Wander.ClearRoute("social action");
+        StepPhysiology(dt);
+        PrepareActivityFrame(dt);
+    }
     internal void ParkAt(Vector3 at){ Park(); owner.Place(at); }
 
     // Placed somewhere by the world (the Chao machine, a reset): everything in flight or under way stops.
@@ -305,7 +338,7 @@ internal sealed class ChaoInteractionLayer
     {
         if(owner.Hatched)PrepareActivityFrame(dt);
         AdvanceClocks(dt);
-        if(owner.Hatched && InFlight)owner.StepPhysiology(dt);
+        if(owner.Hatched && InFlight)StepPhysiology(dt);
         if (owner.Hatched && !InFlight)
         {
             bool usingGroundRoute=false;
@@ -389,7 +422,7 @@ internal sealed class ChaoInteractionLayer
         var frame=new ChaoAutonomyContext(Body,Art,actorView ??=()=>owner.Adapter,state,owner.Id,
             garden,owner.World,
             items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
-            Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=owner.StepPhysiology,Reserved,GD.Randf,
+            Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=StepPhysiology,Reserved,GD.Randf,
             Environment:owner.Environment);
         return Autonomy.Step(frame,dt,ref usingGroundRoute);
     }

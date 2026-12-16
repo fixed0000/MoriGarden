@@ -28,8 +28,9 @@ public partial class GardenGame
         public GardenCourtship? Courtship=>game.courtship;
         public AudioStreamPlayer3D SwimSound=>game.mainSwimSound;
         public ChaoAutonomyEnvironment Environment=>game.ChaoEnvironment;
-        public void StepPhysiology(float dt)=>game.StepMoriFramePhysiology(dt);
+        public void StepPhysiology(float dt)=>game.StepMainPhysiology(dt);
         public void Place(Vector3 at)=>game.friend.Position=at;
+        public void Hatch()=>game.HatchMori();
     }
     // Created on first use, after the fields: the executor (moriAutonomy) was created where Mori's
     // leisure used to be (its construction draws GD.Randf).
@@ -84,15 +85,34 @@ public partial class GardenGame
     // egg gets its new body, a hard bump is told, anything changed is saved.
     private void ApplyLayerStep(ChaoInteractionLayer chao,ChaoLayerStep step)
     {
-        if (chao.Owner is GardenEgg egg)
-        {
-            bool wasHatched=egg.Data.Hatched;
-            egg.ApplyStep(step);
-            if (!wasHatched && egg.Data.Hatched) { recentHatch=egg; recentCardTime=8; Notify("The shell cracked. A new Chao hatched!"); }
-        }
-        else if (step.Hatch) HatchMori();
+        if (step.Landed) chao.Owner.Place(chao.Body.Position);
+        if (step.Hatch) chao.Owner.Hatch();
         if (step.Upset) TellBump(chao);
         if (step.Changed) Save();
+    }
+    internal void ResidentHatched(GardenEgg egg){ recentHatch=egg; recentCardTime=8; Notify("The shell cracked. A new Chao hatched!"); }
+
+    // U.8.5ж: one physics frame of any Chao of the area — the residents' loop and the main Chao's call
+    // (at their old places in the frame) take the same one. Frozen by the machine, used by a social
+    // session, in the hands, else its own frame (autonomy or flight); physiology once.
+    private void StepChao(ChaoInteractionLayer chao,float dt)
+    {
+        if (chao.InMachine) chao.StepFrozen(dt);
+        else if (GardenSocialUses(chao.Body)) chao.SocialFrame(dt);
+        else if (chao==heldChao) HoldInHands(chao,dt);
+        else ApplyLayerStep(chao,chao.Advance(dt,new(FruitSlots(),GardenToys,FruitCarrier,CanInGarden)));
+        chao.EndPhysiologyFrame(dt);
+    }
+
+    // The main Chao's body is in this area unless it is elsewhere (not visible) or racing in the
+    // stadium (the race owns it). Test fixture, not a Chao rule: the smoke check holds the body still
+    // in a few opening frames.
+    private void StepMainChao(float dt)
+    {
+        bool here=friend.Visible;
+        bool fixtureHold=testMode && (frame is >=15 and <=44 || frame is >=95 and <=114 || frame is >=132 and <=145 || frame is >=166 and <=209 || frame is >=240 and <=289);
+        if (here && !racing && !fixtureHold) StepChao(MainLayer,dt);
+        else MainLayer.EndPhysiologyFrame(dt,stepIfMissing:here);
     }
 
     // What one step of a Chao's layer asks of the garden: a hard rock bump is told (at most once in

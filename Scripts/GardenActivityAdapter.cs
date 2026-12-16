@@ -42,7 +42,7 @@ internal sealed record GardenActivityContext(Node3D World,bool MainGarden,string
     GardenActivityClaims Claims,Func<CharacterBody3D,int> SocialTargets,Func<CharacterBody3D,bool> StartSocial,double GardenSeconds=0,bool UseGardenTime=false);
 
 // Connects the pure selector to the same executors used by both old update paths.
-// Step/physics/animation remain in MoveFriend, GardenEgg and their components.
+// Step/physics/animation remain in the Chao's interaction layer (GardenGame.StepChao) and its components.
 internal sealed class GardenActivityAdapter
 {
     private readonly CharacterBody3D actor;

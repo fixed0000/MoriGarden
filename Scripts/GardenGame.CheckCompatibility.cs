@@ -23,6 +23,9 @@ public partial class GardenGame
         friend.Visible && player.Position.DistanceTo(friend.Position)<1.65f;
     // U.8.5д: the main Chao's wake ring (the shared water component of its executor).
     private MeshInstance3D wake=>moriAutonomy.Water.RingOn(friend);
+    // U.8.5ж: the checks' "one frame of Mori" is the main Chao's shared frame (StepMainChao).
+    private void MoveFriend(float dt)=>StepMainChao(dt);
+    private ChaoSwimOuting moriSwim=>moriAutonomy.SwimOuting;
     // A check that runs no player update finishes the set-down animation at its real target.
     private void FinishSetDownForCheck()
     {
