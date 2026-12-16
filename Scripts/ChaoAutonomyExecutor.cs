@@ -324,7 +324,7 @@ internal sealed class ChaoAutonomyExecutor
         // U.8.3 (rows 2, 6): the resident's clock already ran (PrepareWalk) and it decides whenever it
         // runs out; Mori's clock runs and decides only while it really wanders.
         if (!rules.WanderClockAlways && wandering) Roam-=dt;
-        if (Roam<=0 && (rules.WanderClockAlways || wandering)) DecideWander(c,coordinatedLeisure);
+        if (Roam<=0 && (rules.WanderClockAlways || wandering)) DecideWander(c,coordinatedLeisure,wandering);
         Vector3 goal;
         if (called) goal=rules.LiveCall ? c.Leader : CallTarget; // U.8.3 (row 15)
         else if (toPondExit) goal=rules.PondExit!.Value;
@@ -389,11 +389,12 @@ internal sealed class ChaoAutonomyExecutor
 
     // A new wander goal (and Mori's swim trip may start with it). No safe goal: stand briefly, then
     // look again; never fake movement.
-    private void DecideWander(in ChaoAutonomyContext c,bool coordinatedLeisure)
+    private void DecideWander(in ChaoAutonomyContext c,bool coordinatedLeisure,bool wandering)
     {
         var rules=c.Rules;var body=c.Owner;
-        // U.8.3 (row 6; decisions 3, 6): Mori's swim trip starts with the wander decision (Mori Garden).
-        if (rules.TripSwim && c.Place.HomeGarden && coordinatedLeisure && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual))
+        // U.8.4 (row 6; decisions 3, 6): Mori's swim trip starts with the wander decision (Mori Garden),
+        // only while it really wanders (U.8.3в: the decision itself now runs on the resident's clock).
+        if (wandering && rules.TripSwim && c.Place.HomeGarden && coordinatedLeisure && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual))
         {
             SwimmingTrip=true;
             LeavingWater=false;

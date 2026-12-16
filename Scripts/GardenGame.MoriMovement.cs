@@ -55,22 +55,15 @@ public partial class GardenGame
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private ChaoAutonomyVariant MoriRules()=>new()
     {
-        SleepRestartsWander=true,                // U.8.3 (row 10; decision 8): removed in U.8.3в with ArriveRadius
-        CliffDropsLeisure=true,                  // U.8.3 (new; decision 8)
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
         CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
         LiveCall=true,                           // U.8.3 (row 15; decision 2)
-        RestHeedsCall=false,                     // U.8.3 (new; decision 2)
         RestGait=6,                              // U.8.3 (row 9; decision 5)
         RestGaitWithPose=true,                   // U.8.3 (row 9; decision 5)
-        LeisureNeedsDryLand=false,               // U.8.3 (row 8; decision 8)
-        CliffRoam=3,                             // U.8.3 (row 7; decision 8)
-        WanderClockAlways=false,                 // U.8.3 (rows 2, 6; decision 8)
         PondExit=GardenArt.SwimExit,             // U.8.3 (row 5; decision 1)
         WanderRadius=5.4f,                       // U.8.3 (row 2; decision 1)
         WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)
         ClearBlockedOnPick=false,                // U.8.3 (row 2; decision 1)
-        ArriveRadius=.17f,                       // U.8.3 (new; decision 8)
     };
     private void ShowWake(bool visible,bool pulse)
     {
