@@ -127,8 +127,7 @@ public partial class GardenGame
                 if (moriDistress.ThrowStep(friend,friendArt,ref throwVelocity,dt,zone==GardenZone.Garden,pet))
                 {
                     moriInFlight=tossedMori=false;
-                    wanderTarget=friend.Position;
-                    wanderTime=3;
+                    moriAutonomy.SetDown(friend.Position); // U.8.4б: landed after a throw
                     Save();
                 }
                 return;
@@ -152,7 +151,7 @@ public partial class GardenGame
             if (!moriInFlight)
             {
                 tossedMori=false;moriImpact.FlightEnded();
-                wanderTarget=friend.Position; wanderTime=3;
+                moriAutonomy.SetDown(friend.Position); // U.8.4б: set down or landed
                 if (mainEggCracked) HatchMori();
             }
             return;

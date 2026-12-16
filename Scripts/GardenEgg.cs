@@ -270,7 +270,7 @@ public partial class GardenEgg : CharacterBody3D
             if (!distress.ThrowStep(this,visual,ref velocity,dt,hasPond:true,state:Chao)) return false;
             tossed=InFlight=false;
             Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z;
-            autonomy.RestartWander();
+            autonomy.SetDown(Position); // U.8.4б: landed after a throw
             return true;
         }
         bool changed=false;
@@ -305,7 +305,7 @@ public partial class GardenEgg : CharacterBody3D
         tossed=false;
         Data.X=Position.X; Data.Y=Position.Y; Data.Z=Position.Z;
         if (Cracked && !Data.Hatched) Hatch();
-        autonomy.RestartWander(); // U.8.3 (row 19): set-down wait
+        autonomy.SetDown(Position); // U.8.4б: set down or landed
         return true;
     }
 

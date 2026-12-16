@@ -55,9 +55,12 @@ internal sealed class ChaoAutonomyExecutor
     internal Vector3 WanderGoal=>WanderTarget;
     internal float GaitPhase=>Gait;
     internal void SetWanderGoal(Vector3 goal,float seconds){WanderTarget=goal;Roam=seconds;}
-    // Decide the next wander step at once (after petting, an offer, a landing or parking).
-    // U.8.3 (row 19): the wait after a set-down differs (Mori 3 s, resident 0, companion 1.2 s).
+    // Decide the next wander step at once (after petting, an offer or parking).
     internal void RestartWander()=>Roam=0;
+    // U.8.4б (decision 4): set down by the player (put down, thrown, dropped from the hands): stay where
+    // it is and wait SetDownWait before the next wander decision. The same for every Chao.
+    internal const float SetDownWait=1.2f;
+    internal void SetDown(Vector3 at){WanderTarget=at;Roam=SetDownWait;}
     // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
     internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
     // U.8.3 (row 15): the resident answers for 11 s and walks to the fixed call point.

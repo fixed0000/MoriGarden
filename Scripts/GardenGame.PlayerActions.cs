@@ -300,14 +300,14 @@ public partial class GardenGame
         tossedMori=toss;
         StartReleasePose(toss);
         loweringMori = !toss;
-        following = false; callTime = 0; wanderTime = 3;
+        following = false; callTime = 0;
         setDownFrom = friend.Position;
         setDownTo = KeepInGarden(friend.Position,allowWater:true);
         var ray = PhysicsRayQueryParameters3D.Create(setDownTo+Vector3.Up*(friend.Position.Y+1),setDownTo+Vector3.Down*3,1);
         var ground = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if (ground.Count>0) setDownTo.Y=((Vector3)ground["position"]).Y;
         if (!toss) setDownTo=SafeChaoSetDown(friend,pet,setDownTo);
-        wanderTarget = setDownTo;
+        moriAutonomy.SetDown(setDownTo); // U.8.4б: the shared set-down wait
         moriInFlight = toss;
         mainEggCracked = pet.IsEgg && !toss && mainEggShake>5;
         mainEggShake=0;
