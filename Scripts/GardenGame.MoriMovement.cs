@@ -44,11 +44,13 @@ public partial class GardenGame
     private Func<GardenActivityAdapter>? moriActorView;
     private Func<float,bool>? moriCarryStep;
     private Action? moriTouchEnded, moriMealFinished;
+    private Action<bool,bool>? moriWake;
     private static readonly Action<float> MoriPhysiologyInProcess=_=>{}; // U.8.3 (row 1, decision 7): Mori steps physiology in _Process
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
         chaoMotion,moriDistress,moriImpact,mainSwimSound,MoriPhysiologyInProcess,false,GD.Randf,
-        MoriRules(),carrying,moriCarryStep ??=CarryStep,moriTouchEnded ??=EndMoriPetting,moriMealFinished ??=Save);
+        MoriRules(),carrying,moriCarryStep ??=CarryStep,moriTouchEnded ??=EndMoriPetting,moriMealFinished ??=Save,
+        player.Position,moriWake ??=ShowWake);
     private ChaoAutonomyVariant MoriRules()=>new()
     {
         HoldFirst=false,          // U.8.3 (rows 14, 27; decision 8)
@@ -58,7 +60,22 @@ public partial class GardenGame
         Coordinated=GardenActivitiesEnabled,     // U.8.3 (row 22; decision 8)
         CliffDropsLeisure=true,                  // U.8.3 (new; decision 8)
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
+        CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
+        LiveCall=true,                           // U.8.3 (row 15; decision 2)
+        RestHeedsCall=false,                     // U.8.3 (new; decision 2)
+        RestGait=6,                              // U.8.3 (row 9; decision 5)
+        RestGaitWithPose=true,                   // U.8.3 (row 9; decision 5)
+        LeisurePlaces=zone is GardenZone.Garden or GardenZone.CoastalCove, // U.8.3 (row 8; decision 8)
+        LeisureNeedsDryLand=false,               // U.8.3 (row 8; decision 8)
+        CliffRoam=3,                             // U.8.3 (row 7; decision 8)
+        WaterCounts=zone==GardenZone.Garden,     // U.8.3 (new; decision 8)
+        WanderClockAlways=false,                 // U.8.3 (rows 2, 6; decision 8)
     };
+    private void ShowWake(bool visible,bool pulse)
+    {
+        wake.Visible=visible;
+        if (pulse) wake.Scale=new Vector3(1,1,1)*(1 + .14f*Mathf.Sin(time*4));
+    }
     private void EndMoriPetting(){ if (pettedResident==null) { petSession=false; pettingTime=0; } }
     // The player's carry of Mori (layer before the executor; the executor asks after rising and touch).
     private bool CarryStep(float dt)
@@ -159,42 +176,13 @@ public partial class GardenGame
         bool canChoose=coordinatedLeisure && !chaoMotion.Airborne &&
             !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
             !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !swimmingTrip;
-        if (zone==GardenZone.Garden && cliff==null && (moriIslandNap.IsVisiting || (coordinatedLeisure && !chaoMotion.LeavingPond && callTime<=0 && !moriRest.Requested && !moriLeisure.Active)) &&
-            moriIslandNap.Step(friend,friendArt,pet,chaoMotion,dt)) return;
-        // A raised place to climb (and maybe fly from) competes with the other free-time choices:
-        // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
-        bool perchFree=perchTime && !chaoMotion.Airborne && !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && callTime<=0 &&
-            !moriRest.Requested && !moriIslandNap.IsVisiting && !moriLeisure.Active && !moriInterests.Busy && !swimmingTrip;
-        // A chosen rock route starts next frame (startCliff); nothing else begins in between.
-        if (zone==GardenZone.Garden && cliff==null && perchFree && moriPillar.TryChoose(friend,pet,chaoMotion,GD.Randf)!=null) return;
-        Vector3 beforeRest=friend.Position;
-        if (cliff==null && !chaoMotion.Airborne && !chaoMotion.LeavingPond && !chaoMotion.IsSwimmingAt(friend.Position) && moriRest.Step(friend,pet,dt,out bool arrived,friendArt))
-        {
-            if (!moriRest.HandlesPose && !arrived)
-            {
-                bool walking=FlatDistance(beforeRest,friend.Position)>dt*.075f;
-                if (walking) chaoGait+=dt*6;
-                ImportedChao.MovePose(friendArt,chaoGait,walking,false,false,false,false,false);
-            }
-            if (arrived)
-            {
-                sleeping=true; napRemaining=ChaoRest.MinimumSleep;
-                using var pose=ImportedChao.AuthorizeSleep(friendArt,moriRest,()=>sleeping);
-                if(pose.Granted)ImportedChao.SleepPose(friendArt,manners:pet.Manners);
-            }
-            return;
-        }
-        // Leisure runs in every area that has places of its own (Mori Garden, Coastal Cove).
-        if ((zone is GardenZone.Garden or GardenZone.CoastalCove) && cliff==null && !chaoMotion.Airborne && !chaoMotion.LeavingPond &&
-            moriLeisure.Step(friend,friendArt,pet,chaoMotion,dt,coordinatedLeisure && callTime<=0 && !moriRest.Requested &&
-                !moriIslandNap.IsVisiting && !moriPillar.Active && !moriInterests.Busy && !swimmingTrip)) return;
-        if (cliff!=null) wanderTime=3;
-        bool inWater = zone == GardenZone.Garden && chaoMotion.IsSwimmingAt(friend.Position);
-        wake.Visible = inWater;
-        wake.Scale = new Vector3(1,1,1)*(1 + .14f*Mathf.Sin(time*4));
-        callTime = Math.Max(0,callTime-dt);
-        following = callTime > 0 && FlatDistance(friend.Position,player.Position)>1.25f;
-        if (!following) callTime = 0;
+        bool called=moriAutonomy.CallBeforePlaces(moriFrame,dt);
+        if (moriAutonomy.StepIslandNap(moriFrame,dt,cliff==null,coordinatedLeisure,called)) return;
+        if (moriAutonomy.StepPerchChoice(moriFrame,cliff==null,called,perchTime,frameWater)) return;
+        if (moriAutonomy.StepRest(moriFrame,dt,cliff==null,frameWater,called)) return;
+        if (moriAutonomy.StepLeisure(moriFrame,dt,cliff==null,frameWater,coordinatedLeisure,called)) return;
+        bool inWater=frameWater;
+        moriAutonomy.PrepareWalk(moriFrame,dt,cliff,ref inWater,called);
 
         // A swim interrupted from outside (pickup, call, zone change) releases the outing.
         if (!swimmingTrip && moriSwim.Active) moriSwim.End("interrupted");

@@ -49,7 +49,11 @@ internal readonly record struct ChaoAutonomyContext(
     Action? TouchEnded=null,
     // A meal finished in this frame: the owner saves at once (Mori). The resident reports it as the
     // step's result instead.
-    Action? MealFinished=null)
+    Action? MealFinished=null,
+    // U.8.3 (row 15, decision 2): the live leader of a call (Mori follows the player as he moves).
+    Vector3 Leader=default,
+    // The owner's wake ring on the water (Mori): visible; pulse = also set its breathing scale.
+    Action<bool,bool>? Wake=null)
 {
     internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
 }
@@ -79,6 +83,30 @@ internal sealed record ChaoAutonomyVariant
     // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (SwimmingTrip, started with the wander decision,
     // steered in the walk) instead of the resident's swim outing that owns the frame.
     internal bool TripSwim { get; init; }
+    // U.8.3 (row 16; decision 2): the call counts down after leisure, just before the walk (Mori);
+    // before that, "called" is only "the call timer runs".
+    internal bool CallAfterLeisure { get; init; }
+    // U.8.3 (row 15; decision 2): the call follows the live Leader and ends on arrival (flat distance
+    // 1.25 m, Mori); resident: the fixed call point, 1.2 m, until the timer ends.
+    internal bool LiveCall { get; init; }
+    // U.8.3 (new; decision 2): an answered call keeps the Chao from walking to its bed (resident).
+    internal bool RestHeedsCall { get; init; }=true;
+    // U.8.3 (row 9; decision 5): the gait rate of the walk to the bed (resident 12/s, Mori 6/s) and
+    // whether it advances only while the rest executor leaves the pose to the loop (Mori).
+    internal float RestGait { get; init; }=12;
+    internal bool RestGaitWithPose { get; init; }
+    // U.8.3 (row 8; decision 8): areas with leisure places (Mori: Mori Garden and Coastal Cove) and
+    // whether leisure waits for dry land (resident).
+    internal bool LeisurePlaces { get; init; }=true;
+    internal bool LeisureNeedsDryLand { get; init; }=true;
+    // U.8.3 (row 7; decision 8): a rock route holds the next wander decision this long (Mori 3 s).
+    internal float? CliffRoam { get; init; }
+    // U.8.3 (new; decision 8): water counts for the walk (Mori: only in Mori Garden).
+    internal bool WaterCounts { get; init; }=true;
+    // U.8.3 (rows 2, 6; decision 8): the wander clock runs every frame that reaches the walk
+    // (resident); Mori: only while it really wanders (not called, leaving the pond, on a rock route or
+    // swimming).
+    internal bool WanderClockAlways { get; init; }=true;
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the

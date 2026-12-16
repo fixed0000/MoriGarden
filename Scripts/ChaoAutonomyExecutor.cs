@@ -73,12 +73,12 @@ internal sealed class ChaoAutonomyExecutor
         if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
         if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,out bool careResult)) return careResult;
-        bool called=CountCall(c,dt);
+        bool called=CallBeforePlaces(c,dt);
         if (StepIslandNap(c,dt,cliff==null,coordinatedLeisure,called)) return false;
         if (StepPerchChoice(c,cliff==null,called,perchTime,inWater)) return false;
         if (StepRest(c,dt,cliff==null,inWater,called)) return false;
         if (StepLeisure(c,dt,cliff==null,inWater,coordinatedLeisure,called)) return false;
-        Roam-=dt;
+        called=PrepareWalk(c,dt,cliff,ref inWater,called);
         if (TryStartSwim(c,cliff==null,called,coordinatedLeisure,inWater)) return false;
         return StepWalk(c,dt,cliff,called,inWater,ref usingGroundRoute);
     }
@@ -154,20 +154,20 @@ internal sealed class ChaoAutonomyExecutor
 
     // Island nap (visit, nap, walk back). True: the frame ends here.
     internal bool StepIslandNap(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,bool called)=>
-        noCliff && (IslandNap.IsVisiting || (coordinatedLeisure && !c.Motion.LeavingPond && !called && !Rest.Requested && !Leisure.Active)) &&
+        c.Rules.HomeGarden && noCliff && (IslandNap.IsVisiting || (coordinatedLeisure && !c.Motion.LeavingPond && !called && !Rest.Requested && !Leisure.Active)) &&
         IslandNap.Step(c.Owner,c.Visual,c.State,c.Motion,dt);
 
     // Walk to the bed or a ground spot and lie down (requests come from the coordinator).
     // True: the frame ends here.
     internal bool StepRest(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool called)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
         Vector3 beforeRest=body.Position;
-        if (!(noCliff && !motion.Airborne && !motion.LeavingPond && !inWater && !called && Rest.Step(body,state,dt,out bool arrived,visual)))
+        if (!(noCliff && !motion.Airborne && !motion.LeavingPond && !Wet(c,inWater) && (!rules.RestHeedsCall || !called) && Rest.Step(body,state,dt,out bool arrived,visual)))
             return false;
         var travel=body.Position-beforeRest; travel.Y=0;
         bool walking=!arrived && travel.Length()>dt*.075f;
-        if (walking) Gait+=dt*12; // U.8.3 (row 9): Mori's rest walk advances the gait by dt*6
+        if (walking && (!rules.RestGaitWithPose || !Rest.HandlesPose)) Gait+=dt*rules.RestGait; // U.8.3 (row 9)
         if (!Rest.HandlesPose && !arrived)
         {
             ImportedChao.MovePose(visual,Gait,walking,false,false,false,false,false);
@@ -257,8 +257,33 @@ internal sealed class ChaoAutonomyExecutor
     internal bool CountCall(in ChaoAutonomyContext c,float dt)
     {
         CallRemaining=Mathf.Max(0,CallRemaining-dt);
+        if (c.Rules.LiveCall) // U.8.3 (row 15)
+        {
+            Following=CallRemaining>0 && Flat(c.Owner.Position,c.Leader)>1.25f;
+            if (!Following) CallRemaining=0;
+            return Following;
+        }
         return CallRemaining>0 && c.Owner.Position.DistanceTo(CallTarget)>1.2f;
     }
+    // "Called" for the island nap, perch choice, rest and leisure. U.8.3 (row 16): with the call
+    // counted after leisure it is only "the call timer runs".
+    internal bool CallBeforePlaces(in ChaoAutonomyContext c,float dt)=>c.Rules.CallAfterLeisure ? CallRemaining>0 : CountCall(c,dt);
+    // Between leisure and the walk: rock-route hold of the wander decision, the walk's water test and the
+    // wake ring, the late call count, the wander clock (all U.8.3 rows 2, 6, 7, 16). Returns "called".
+    internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
+    {
+        var rules=c.Rules;
+        if (cliff!=null && rules.CliffRoam is float hold) Roam=hold;
+        if (rules.LiveWater)
+        {
+            inWater=rules.WaterCounts && c.Motion.IsSwimmingAt(c.Owner.Position);
+            c.Wake?.Invoke(inWater,true);
+        }
+        if (rules.CallAfterLeisure) called=CountCall(c,dt);
+        if (rules.WanderClockAlways) Roam-=dt;
+        return called;
+    }
+    private static float Flat(Vector3 a,Vector3 b){a.Y=0;b.Y=0;return a.DistanceTo(b);}
 
     // A raised place to climb (and maybe fly from) competes with the other free-time choices:
     // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
@@ -266,19 +291,19 @@ internal sealed class ChaoAutonomyExecutor
     // True: the frame ends here.
     internal bool StepPerchChoice(in ChaoAutonomyContext c,bool noCliff,bool called,bool perchTime,bool inWater)
     {
-        var motion=c.Motion;
-        bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0 &&
-            !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active && !Interests.Busy && !SwimOuting.Active;
-        return noCliff && !called && perchFree && Perch.TryChoose(c.Owner,c.State,motion,c.Random)!=null;
+        var motion=c.Motion;var rules=c.Rules;
+        bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !Wet(c,inWater) && CallRemaining<=0 &&
+            !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active && !Interests.Busy && !(rules.TripSwim ? SwimmingTrip : SwimOuting.Active);
+        return rules.HomeGarden && noCliff && !called && perchFree && Perch.TryChoose(c.Owner,c.State,motion,c.Random)!=null;
     }
 
     // Leisure places (sky, view, route). Autonomous rest requests come only from the coordinator.
     // True: the frame ends here.
     internal bool StepLeisure(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool coordinatedLeisure,bool called)
     {
-        var motion=c.Motion;
-        return noCliff && !motion.Airborne && !motion.LeavingPond && !inWater &&
-            Leisure.Step(c.Owner,c.Visual,c.State,motion,dt,coordinatedLeisure && !called && !Rest.Requested && !IslandNap.IsVisiting && !Perch.Active && !Interests.Busy);
+        var motion=c.Motion;var rules=c.Rules;
+        return rules.LeisurePlaces && noCliff && !motion.Airborne && !motion.LeavingPond && (!rules.LeisureNeedsDryLand || !Wet(c,inWater)) &&
+            Leisure.Step(c.Owner,c.Visual,c.State,motion,dt,coordinatedLeisure && !called && !Rest.Requested && !IslandNap.IsVisiting && !Perch.Active && !Interests.Busy && !SwimmingTrip);
     }
 
     // A Leisure swim may start when the wander timer runs out.
