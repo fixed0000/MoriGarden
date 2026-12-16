@@ -1,0 +1,320 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Mori;
+
+// U.8.5: what an owner of a garden Chao body gives the shared interaction layer. These are data of
+// the body (its node, model, state, area and neighbours), never rules: every Chao is the same Chao.
+internal interface IChaoLayerOwner
+{
+    CharacterBody3D Body { get; }
+    Node3D Art { get; }
+    PetState? State { get; }
+    // An unhatched egg has no carry contract and does not act.
+    bool Hatched { get; }
+    string Id { get; }
+    string Color { get; }
+    GardenGame? Garden { get; }
+    Node3D World { get; }
+    GardenActivityAdapter Adapter { get; }
+    GardenActivityAdapter? AdapterIfCreated { get; }
+    GardenCourtship? Courtship { get; }
+    AudioStreamPlayer3D SwimSound { get; }
+    // One physiology step of this Chao in the current context (the garden loop's or its own).
+    void StepPhysiology(float dt);
+}
+
+// U.8.5: the result of one step of the layer: what the owner must do with its body and save
+// (Changed: save; Hatch: the egg hatched, the owner rebuilds its body; Landed: record where it is).
+internal readonly record struct ChaoLayerStep(bool Changed,bool Hatch=false,bool Landed=false);
+
+// U.8.5б: the interaction layer of one garden Chao, one instance per Chao: the player's hands (hold,
+// set down, throw), flight and landing, the egg, offers, petting, the call, voice and mood orb, and
+// the autonomy loop behind them. Moved from GardenEgg without changing the resident's behaviour.
+internal sealed class ChaoInteractionLayer
+{
+    private readonly IChaoLayerOwner owner;
+    // Construction order is the resident's old field order: only the executor draws GD.Randf.
+    internal readonly ChaoImpact Impact=new();
+    internal readonly ChaoAutonomyExecutor Autonomy;
+    internal readonly ChaoVocal Voice=new();
+    internal readonly ChaoMotion Motion=new();
+    internal readonly ChaoDistress Distress=new();
+    internal ChaoInteractionLayer(IChaoLayerOwner owner,ChaoAutonomyExecutor? autonomy=null)
+    {
+        this.owner=owner;
+        Autonomy=autonomy ?? new ChaoAutonomyExecutor();
+    }
+
+    private CharacterBody3D Body=>owner.Body;
+    private Node3D Art=>owner.Art;
+    private PetState? State=>owner.State;
+
+    internal bool InFlight { get; private set; }
+    internal bool Cracked { get; set; }
+    internal float ShakeTime { get; private set; }
+    internal Vector3 Velocity;
+    private bool tossed;
+    internal bool Tossed=>tossed;
+    internal float PetCooldown;
+    internal bool Reserved;
+    private bool eggHeld;
+    private float heldTime;
+    // U.6 FIX: a hatched Chao's "held" is a view of the shared carry contract (carrier: the player).
+    // Only an unhatched egg, which has no carry contract, keeps a flag; heldTime drives the held pose.
+    internal bool Held=>owner.Hatched && State!=null ? State.Carry.HeldBy(ImportedChao.PlayerCarry) : eggHeld;
+
+    // U.6: sleep is a view of the shared rest cycle (owner: the Chao's ChaoRest executor).
+    internal bool Asleep
+    {
+        get=>Autonomy.IsAsleep(State);
+        set=>Autonomy.SetAsleep(State,value);
+    }
+
+    internal float Upset { get=>Impact.ShowSeconds; set=>Impact.SetShown(value); }
+    internal void ShowUpset(float duration=5)=>Impact.Show(duration);
+
+    internal bool CanReceive=>!Autonomy.Rising.Active && !Autonomy.Touch.Active && !Motion.IsSwimmingAt(Body.Position) &&
+        owner.Courtship?.IsBlooming(Body)!=true && !Asleep && !Autonomy.IslandNap.IsNapping && !InFlight && !Distress.Busy && !Reserved;
+    internal bool CanPet=>!Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body.Position) && !Asleep && !Autonomy.IslandNap.IsNapping &&
+        !InFlight && !Held && !Reserved && !Distress.Busy && State?.CanAct==true && (PetCooldown<=0 || Autonomy.Interests.HasMeal);
+    internal bool SocialReady(bool forPlay)
+    {
+        var a=Autonomy;
+        return State?.CanAct==true && CanReceive && !Held && !a.IslandNap.IsVisiting &&
+            !Motion.Airborne && !Motion.Recovering && !Motion.LeavingPond && !Motion.OnCliffRoute &&
+            !a.Rest.Requested && (!a.Interests.Busy || forPlay && a.Interests.CanPauseForSocial) &&
+            (!a.Leisure.Active || forPlay && a.Leisure.CanPauseForSocial) && !a.Perch.Active && !a.FruitReaction.Busy &&
+            !a.Called && !GardenArt.IsPondWater(Body.Position);
+    }
+
+    // The coordinator's frame of this Chao: what holds it, and which places own its movement.
+    internal void PrepareActivityFrame(float dt)
+    {
+        var a=Autonomy;
+        if(State is {} state && owner.Garden is {} game)
+            owner.Adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || Reserved || a.Called || a.Touch.Active || InFlight,
+                game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too
+        if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
+            owner.Adapter.Coordinator.ProtectTransition("protected physical transition");
+    }
+
+    private WateringCan? Can=>owner.World.GetNodeOrNull<WateringCan>("WateringCan");
+
+    // The player's hands hold this Chao at a point this frame (shaking: an egg rocked with X).
+    internal void Hold(Vector3 at,bool shaking,float dt)
+    {
+        var a=Autonomy;
+        if (owner.Hatched)
+        {
+            if (!Held)
+            {
+                // Shared carry contract: this adapter cancels what the Chao was doing; the
+                // contract wakes the rest once (WakeDisturbed) and owns the Held state.
+                State!.Carry.PickUp(ImportedChao.PlayerCarry,"Player",()=>
+                {
+                    owner.AdapterIfCreated?.CancelAction("Picked up by player");
+                    Can?.Cancel(Body);
+                    owner.Courtship?.Suspend(Body);
+                    a.Interests.Cancel(Body,Art);
+                    // U.8.4д (decision 3): picking up ends the swim and the call (every Chao).
+                    a.Perch.Cancel();Motion.StopCliffRoute();a.PickedUp();
+                    a.Rising.Cancel(); a.Touch.Cancel(); ImportedChao.ClearActionPause(Art);
+                    a.Wander.ClearRoute("picked up");
+                },()=>GodotObject.IsInstanceValid(Body));
+                Distress.PickUp(Art,State.Carry.WokeOnPickup);
+            }
+            else State!.Carry.Lifted(ImportedChao.PlayerCarry);
+            owner.StepPhysiology(dt);
+            Distress.Tick(dt);
+            (Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(Distress.Upset);
+            a.Rest.Cancel(); a.Leisure.Cancel(Art);
+            a.IslandNap.Cancel(Art);
+            ImportedChao.CloseEyes(Art,false);
+            a.FruitReaction.Interrupt(Art);
+            Asleep=false;
+            a.SetLeapAfterRising(false);
+        }
+        else eggHeld=true;
+        if (shaking) ShakeTime+=dt;
+        Body.Position=at;
+        if (owner.Hatched) { heldTime+=dt; ImportedChao.HeldPose(Art,heldTime); }
+        Art.Position=Vector3.Zero;
+        Art.Rotation=new(0,0,shaking ? Mathf.Sin(ShakeTime*38)*.25f : 0);
+    }
+
+    internal void Release(Vector3 impulse,bool thrown)
+    {
+        eggHeld=false;
+        State?.Carry.Release(ImportedChao.PlayerCarry,thrown ? "thrown" : "set down");
+        Velocity=impulse;
+        InFlight=true;
+        Motion.Reset();
+        tossed=thrown;
+        if (thrown) ChaoPlayerThrow.Begin(State,owner.Hatched && State!=null,owner.Hatched,Distress,Impact);
+        else Impact.BeginFlight();
+        Cracked=!owner.Hatched && !thrown && ShakeTime>5;
+        Art.Rotation=Vector3.Zero;
+        ShakeTime=0;
+    }
+
+    internal void Call(Vector3 at)
+    {
+        var a=Autonomy;
+        // U.8.4д (decision 2): a meal does not refuse the call (answering interrupts it); 16 m for every Chao.
+        if (State is not { CanAct:true, RespondsToCall:true } || InFlight || Reserved ||
+            !ChaoAutonomyExecutor.InCallRange(Body.Position,at)) return;
+        owner.AdapterIfCreated?.CancelAction("Called by player");
+        Can?.Cancel(Body);
+        a.Interests.Cancel(Body,Art);
+        a.Perch.Cancel();
+        Motion.StopCliffRoute();
+        if (Asleep || a.Leisure.WatchingSky || a.IslandNap.IsNapping) a.Rising.Begin(Art);
+        if (Asleep) a.SetLeapAfterRising(!a.Rest.GroundRest);
+        State?.RestCycle.Interrupt(ChaoWakeCause.Command);
+        a.Rest.Cancel(); if (!a.Rising.Active) a.Leisure.Cancel(Art); a.IslandNap.Cancel(Art); ImportedChao.CloseEyes(Art,false); Asleep=false;
+        a.BeginCall(Body.Position); // U.8.4д: follows the player, ends on arrival
+    }
+
+    internal void Pet(bool eatingGift=false)
+    {
+        var a=Autonomy;
+        if ((!CanPet && !eatingGift) || State==null) return;
+        bool eating=a.Interests.InterruptMeal(Body,Art) || eatingGift;
+        if (a.Leisure.WatchingSky) a.Rising.Begin(Art);
+        a.Leisure.Cancel(Art);
+        a.Touch.Begin(State,Art,eating);
+        a.Petted(Body.Position); // U.8.4д (decision 3): petting ends the call, not a planned swim
+        PetCooldown=12;
+    }
+
+    internal FruitTree? TakeMeal()
+    {
+        var fruit=Autonomy.Interests.TakeMeal(Art,State!);
+        if (fruit!=null) ShowUpset();
+        return fruit;
+    }
+
+    internal void ReserveForOffer()
+    {
+        var a=Autonomy;
+        Can?.Cancel(Body);
+        Reserved=true;
+        a.IslandNap.Cancel(Art);
+        a.Rest.Cancel(); a.Leisure.Cancel(Art);
+        a.Interests.Cancel(Body,Art);
+        a.FruitReaction.Interrupt(Art);
+    }
+    internal void FinishOffer() { Reserved=false; Autonomy.RestartWander(); }
+
+    // Placed somewhere by the world (the Chao machine, a reset): everything in flight or under way stops.
+    internal void Park()
+    {
+        var a=Autonomy;
+        a.Interests.Cancel(Body,Art);
+        a.Interests.Reconsider();
+        a.Rest.Cancel(); a.Leisure.Cancel(Art);
+        a.IslandNap.Cancel(Art);
+        a.Perch.Cancel();
+        Motion.Reset();
+        Asleep=false;
+        InFlight=false; Cracked=false; Velocity=Vector3.Zero; a.RestartWander();
+    }
+
+    // The garden's items of this frame for the autonomy loop.
+    internal readonly record struct Items(IEnumerable<FruitTree>? FruitSlots,IEnumerable<ToyCar> Toys,Vector3? FruitCarrier,WateringCan? WateringCan);
+
+    // One frame of a Chao that is not held: the impact and distress clocks, the mood orb, then the
+    // autonomy loop (on the ground) or the flight (thrown, dropped or set down).
+    internal ChaoLayerStep Advance(float dt,in Items items)
+    {
+        if(owner.Hatched)PrepareActivityFrame(dt);
+        Impact.Advance(dt);
+        PetCooldown=Mathf.Max(0,PetCooldown-dt);
+        Distress.Tick(dt);
+        if (Art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
+        {
+            orb.SetUpset(Upset>0);
+            orb.SetDistressed(Distress.Upset);
+        }
+        if(owner.Hatched && InFlight)owner.StepPhysiology(dt);
+        if (owner.Hatched && !InFlight)
+        {
+            bool usingGroundRoute=false;
+            bool changed=StepAutonomy(dt,items,ref usingGroundRoute);
+            if(!usingGroundRoute && Autonomy.Wander.CurrentGoal.HasValue)
+                Autonomy.Wander.ClearRoute(Asleep ? "sleep" : "another action owns movement");
+            return new(changed);
+        }
+        if (!InFlight) return new(false);
+        if (tossed && State?.CanAct==true)
+        {
+            if (!Distress.ThrowStep(Body,Art,ref Velocity,dt,hasPond:true,state:State)) return new(false);
+            tossed=InFlight=false;
+            Autonomy.SetDown(Body.Position); // U.8.4б: landed after a throw
+            return new(true,Landed:true);
+        }
+        bool landedChanged=false;
+        bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
+        bool settled=ThrowMotion.Step(Body,ref Velocity,dt,hit=>
+        {
+            var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
+            switch(Impact.Contact(State,owner.Hatched,tossed,-Velocity.Dot(hit.GetNormal()),surface,ExperienceSite()))
+            {
+                case ChaoImpactOutcome.Hatch:Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
+                case ChaoImpactOutcome.Crack:Cracked=true;break;
+                case ChaoImpactOutcome.Upset:landedChanged=true;break;
+            }
+        });
+        if(hatchImpact)
+        {
+            tossed=false;Impact.BeginFlight();Velocity=ThrowMotion.HatchImpulse(hatchNormal);InFlight=true;
+            return new(true,Hatch:true,Landed:true);
+        }
+        if (!settled)
+        {
+            float wobble=Autonomy.FlightWobble(dt);
+            if (owner.Hatched) Art.Rotation=new(.25f,0,Mathf.Sin(wobble*21)*.21f);
+            return new(landedChanged);
+        }
+        InFlight=false;Impact.FlightEnded();
+        if (!tossed && owner.Hatched)
+        {
+            Distress.PutDown();
+            owner.Courtship?.PutDown(Body);
+        }
+        tossed=false;
+        bool hatch=Cracked && !owner.Hatched;
+        Autonomy.SetDown(Body.Position); // U.8.4б: set down or landed
+        return new(true,Hatch:hatch,Landed:true);
+    }
+
+    private System.Func<GardenActivityAdapter>? actorView;
+    private System.Action<float>? physiologyStep;
+    private bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute)
+    {
+        var state=State!;
+        ImportedChao.ApplyDevelopment(Art,state);
+        Voice.Step(Art,state,Asleep || Autonomy.IslandNap.IsNapping,dt,Reserved || owner.Courtship?.IsPaired(Body)==true);
+        var garden=owner.Garden;
+        var frame=new ChaoAutonomyContext(Body,Art,actorView ??=()=>owner.Adapter,state,owner.Id,
+            garden,owner.World,
+            items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
+            Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=owner.StepPhysiology,Reserved,GD.Randf,
+            Leader:garden?.PlayerPosition ?? default,
+            Environment:garden?.ResidentEnvironment ?? ChaoAutonomyEnvironment.Garden);
+        return Autonomy.Step(frame,dt,ref usingGroundRoute);
+    }
+
+    // U.7: where a physical event of this Chao happened (a perch visit names its perch).
+    internal ChaoExperienceSite? ExperienceSite()=>State is {} chao ? ChaoExperience.SiteAt(chao,Body.Position.X,Body.Position.Y,Body.Position.Z,Autonomy.Perch.ExperienceSource) : null;
+
+    // The body changed what it is (egg, hatching, death): what it was doing ends.
+    internal void Reset()
+    {
+        var a=Autonomy;
+        a.Interests.Cancel(Body,Art);a.Leisure.Cancel(Art);a.Rest.Cancel();a.IslandNap.Cancel(Art);a.Perch.Cancel();a.Rising.Cancel();a.Touch.Cancel();
+        a.FruitReaction.Interrupt(Art);Distress.Reset();Motion.Reset();Asleep=false;Reserved=false;a.ClearCallAndNap();
+    }
+}
