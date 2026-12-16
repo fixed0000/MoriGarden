@@ -46,7 +46,10 @@ internal readonly record struct ChaoAutonomyContext(
     bool Carried=false,
     Func<float,bool>? Hold=null,
     // U.8.3 (row 17, decision 3): the owner's petting session ends with the touch (Mori).
-    Action? TouchEnded=null)
+    Action? TouchEnded=null,
+    // A meal finished in this frame: the owner saves at once (Mori). The resident reports it as the
+    // step's result instead.
+    Action? MealFinished=null)
 {
     internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
 }
@@ -65,6 +68,17 @@ internal sealed record ChaoAutonomyVariant
     internal bool LiveWater { get; init; }
     // U.8.3 (row 10, decision 8): losing the bed or waking up also restarts the wander decision (Mori).
     internal bool SleepRestartsWander { get; init; }
+    // U.8.3 (rows 7, 11, 12, 13, 25; decision 8): Mori Garden places (courtship seat, rock route,
+    // interests, fruit reaction, island nap, perch choice, upper-platform exit, pond physics). Mori:
+    // only while in Mori Garden.
+    internal bool HomeGarden { get; init; }=true;
+    // U.8.3 (row 22; decision 8): the coordinator chooses (Mori: only while GardenActivitiesEnabled).
+    internal bool Coordinated { get; init; }=true;
+    // U.8.3 (new; decision 8): starting the rock route also cancels leisure (Mori).
+    internal bool CliffDropsLeisure { get; init; }
+    // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (SwimmingTrip, started with the wander decision,
+    // steered in the walk) instead of the resident's swim outing that owns the frame.
+    internal bool TripSwim { get; init; }
 }
 
 // U.8.2: an item list read only when a step first enumerates it, and then reused for the rest of the
