@@ -36,6 +36,9 @@ internal sealed class ChaoAutonomyExecutor
         Perch=new();Leisure=new();
     }
 
+    // U.8.4а (decision 5): the gait rate of the walk to the bed, the same for every Chao.
+    internal const float RestGait=6;
+
     // Loop state. Roam: time to the next wander decision (also the wobble clock of a flight);
     // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call (Following: Mori's
     // live-call view); SwimmingTrip/LeavingWater: Mori's swim trip (U.8.3 row 6). SwimTime and
@@ -155,13 +158,14 @@ internal sealed class ChaoAutonomyExecutor
     // True: the frame ends here.
     internal bool StepRest(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool called)
     {
-        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;var rules=c.Rules;
+        var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         Vector3 beforeRest=body.Position;
         if (!(noCliff && !motion.Airborne && !motion.LeavingPond && !inWater && !called && Rest.Step(body,state,dt,out bool arrived,visual)))
             return false;
         var travel=body.Position-beforeRest; travel.Y=0;
         bool walking=!arrived && travel.Length()>dt*.075f;
-        if (walking && (!rules.RestGaitWithPose || !Rest.HandlesPose)) Gait+=dt*rules.RestGait; // U.8.3 (row 9)
+        // U.8.4а (decision 5): one gait rule for the walk to the bed: dt·6, only while the loop owns the pose.
+        if (walking && !Rest.HandlesPose) Gait+=dt*RestGait;
         if (!Rest.HandlesPose && !arrived)
         {
             ImportedChao.MovePose(visual,Gait,walking,false,false,false,false,false);

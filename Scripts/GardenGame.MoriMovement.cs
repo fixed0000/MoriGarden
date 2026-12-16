@@ -58,8 +58,6 @@ public partial class GardenGame
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
         CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
         LiveCall=true,                           // U.8.3 (row 15; decision 2)
-        RestGait=6,                              // U.8.3 (row 9; decision 5)
-        RestGaitWithPose=true,                   // U.8.3 (row 9; decision 5)
         PondExit=GardenArt.SwimExit,             // U.8.3 (row 5; decision 1)
         WanderRadius=5.4f,                       // U.8.3 (row 2; decision 1)
         WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)

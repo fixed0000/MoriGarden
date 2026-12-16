@@ -106,10 +106,6 @@ internal sealed record ChaoAutonomyVariant
     // U.8.3 (row 15; decision 2): the call follows the live Leader and ends on arrival (flat distance
     // 1.25 m, Mori); resident: the fixed call point, 1.2 m, until the timer ends.
     internal bool LiveCall { get; init; }
-    // U.8.3 (row 9; decision 5): the gait rate of the walk to the bed (resident 12/s, Mori 6/s) and
-    // whether it advances only while the rest executor leaves the pose to the loop (Mori).
-    internal float RestGait { get; init; }=12;
-    internal bool RestGaitWithPose { get; init; }
     // U.8.3 (row 5; decision 1): leaving the pond leads to this exit (Mori: GardenArt.SwimExit);
     // null: the resident keeps its wander goal.
     internal Vector3? PondExit { get; init; }
