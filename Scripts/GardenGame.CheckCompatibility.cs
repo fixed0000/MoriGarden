@@ -15,6 +15,12 @@ public partial class GardenGame
         ReleaseHeldChao(toss);
         if (!toss) FinishSetDownForCheck(); // the old call let go of Mori at once
     }
+    // U.8.5г: views of the shared gift, petting and machine state as the checks knew them.
+    private GardenEgg? offeredResident=>offeredChao?.Owner as GardenEgg;
+    private bool petSession { get=>pettedChao!=null; set { if (!value) EndPetSession(); } }
+    private float petCooldown { get=>MainLayer.PetCooldown; set=>MainLayer.PetCooldown=value; }
+    private bool CanPetMori()=>HandsFreeToPet() && MainLayer.CanPet && !GardenSocialUses(friend) &&
+        friend.Visible && player.Position.DistanceTo(friend.Position)<1.65f;
     // A check that runs no player update finishes the set-down animation at its real target.
     private void FinishSetDownForCheck()
     {

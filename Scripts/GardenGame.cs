@@ -20,9 +20,9 @@ public partial class GardenGame : Node3D
     private bool tossedMori { get=>MainLayer.Tossed; set=>MainLayer.Tossed=value; }
     private WaterFootsteps playerWaterSteps = null!;
     private bool showStats, showBag;
-    private float pettingTime, treeReachTime, petHoldElapsed;
-    private bool petSession;
-    private GardenEgg? pettedResident;
+    private float pettingTime, treeReachTime;
+    // U.8.5г: the Chao the player's hands are petting (the session itself is the Chao's, PetSession).
+    private ChaoInteractionLayer? pettedChao;
     private ChaoTouch moriTouch=>moriAutonomy.Touch;
     private ChaoRising moriRising=>moriAutonomy.Rising;
     private bool leapAfterRising { get=>moriAutonomy.LeapAfterRising; set=>moriAutonomy.LeapAfterRising=value; }
@@ -95,13 +95,15 @@ public partial class GardenGame : Node3D
     private Label controlsHint=null!,cameraHint=null!;
     private Control gardenHudRoot=null!;
     private TrainingAnimal? heldAnimal;
-    private GardenEgg? recentHatch, machineResident;
+    private GardenEgg? recentHatch;
+    // U.8.5г: the Chao in the machine (frozen in its own layer, InMachine) and its live state.
+    private ChaoInteractionLayer? machineChao;
+    private PetState? machinePet=>machineChao?.State;
     // U.8.5в: a held resident is what the hands hold (heldChao) when it is a resident.
     private GardenEgg? heldEgg { get=>heldChao?.Owner as GardenEgg; set=>heldChao=value?.Layer; }
     private float recentCardTime, groundHold;
     private Label3D mainName = null!;
     private bool machineOpen, machineOpening;
-    private PetState? machinePet;
     private Control machinePanel = null!;
     private Label machineTitle = null!;
     private LineEdit renameInput = null!;
@@ -138,7 +140,8 @@ public partial class GardenGame : Node3D
     private FruitTree? heldFruit;
     private ToyCar? heldToy;
     private readonly Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]> fruitGrowth=new();
-    private GardenEgg? offeredResident;
+    // U.8.5г: the Chao a gift is handed to (any Chao; reserved in its own layer).
+    private ChaoInteractionLayer? offeredChao;
     // U.8.2: Mori's autonomy loop and its executors live in ChaoAutonomyExecutor, like a resident's.
     // It is created HERE, where Mori's leisure used to be: its leisure and perch draw GD.Randf at
     // construction (leisure first, as the old field order did); nothing between them draws.
@@ -172,7 +175,7 @@ public partial class GardenGame : Node3D
     private Button renameButton = null!;
     private readonly Vector3 kitchen = new(-5,0,4), bed = new(5,0,4);
     private float pushResistance;
-    private float time, saveTimer, petCooldown, dashTime, dashCooldown, messageTime;
+    private float time, saveTimer, dashTime, dashCooldown, messageTime;
     private float wanderTime { get=>moriAutonomy.Roam; set=>moriAutonomy.Roam=value; }
     private bool paused, testMode;
     private bool following { get=>moriAutonomy.Following; set=>moriAutonomy.Following=value; }
@@ -391,7 +394,6 @@ public partial class GardenGame : Node3D
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         UpdateHorizon(dt);
         ImportedChao.ApplyDevelopment(friendArt,pet);
-        petCooldown = Math.Max(0, petCooldown - dt);
         dashCooldown = Math.Max(0, dashCooldown - dt);
         dashTime = Math.Max(0, dashTime - dt);
         if (Held(Key.J)) cameraRig.Yaw += dt * 1.8f;
@@ -504,7 +506,7 @@ public partial class GardenGame : Node3D
         CancelLifeActivities(friend);
         moriInterests.Cancel(friend,friendArt);moriLeisure.Cancel(friendArt);moriRest.Cancel();moriIslandNap.Cancel(friendArt);
         moriPillar.Cancel();moriRising.Cancel();moriTouch.Cancel();moriFruitReaction.Interrupt(friendArt);moriDistress.Reset();chaoMotion.Reset();
-        pettingTime=napRemaining=0;petSession=false;
+        napRemaining=0;EndPetSession();
         friendArt.QueueFree();
         friendArt = BuildLifeArt();
         sleeping = false;

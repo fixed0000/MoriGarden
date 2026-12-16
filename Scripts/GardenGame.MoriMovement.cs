@@ -12,14 +12,14 @@ public partial class GardenGame
     private ChaoExperienceSite? MoriSite()=>pet.IsEgg ? null : ChaoExperience.SiteAt(pet,friend.Position.X,friend.Position.Y,friend.Position.Z,moriPillar.ExperienceSource);
     // U.8.2: Mori's frame for the shared executor. U.8.4: no rules of its own; only the owner's hooks.
     private Func<GardenActivityAdapter>? moriActorView;
-    private Action? moriTouchEnded, moriMealFinished;
+    private Action? moriMealFinished;
     private Action<bool,bool>? moriWake;
     private Action<bool>? moriSplash;
     private Action<float>? moriFramePhysiology; // U.8.3д: Mori's physiology step of the frame (GardenGame.StepMoriFramePhysiology)
     private ChaoAutonomyContext MoriFrame()=>new(friend,friendArt,moriActorView ??=()=>MainActivity,pet,"main",this,world,
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,MainChaoColor,
-        chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,false,GD.Randf,
-        TouchEnded:moriTouchEnded ??=EndMoriPetting,MealFinished:moriMealFinished ??=Save,
+        chaoMotion,moriDistress,moriImpact,mainSwimSound,moriFramePhysiology ??=StepMoriFramePhysiology,MainLayer.Reserved,GD.Randf,
+        MealFinished:moriMealFinished ??=Save,
         Leader:player.Position,Wake:moriWake ??=ShowWake,Splash:moriSplash ??=PetSplash,
         Environment:ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private void ShowWake(bool visible,bool pulse)
@@ -28,7 +28,6 @@ public partial class GardenGame
         if (pulse) wake.Scale=new Vector3(1,1,1)*(1 + .14f*Mathf.Sin(time*4));
     }
     private void PetSplash(bool on)=>SetSplashes(petSplashes,on,friend.Position.Y);
-    private void EndMoriPetting(){ if (pettedResident==null) { petSession=false; pettingTime=0; } }
     private void MoveFriend(float dt)
     {
         bool usingGroundRoute=false;
@@ -49,7 +48,7 @@ public partial class GardenGame
         {
             moriVoice.Step(friendArt,pet,sleeping || moriIslandNap.IsNapping,dt,GardenSocialUses(friend));
             if(GardenActivitiesEnabled && pet.CanAct)
-                MainActivity.Begin(dt,pet,ActivityContext,sleeping,moriInFlight || callTime>0 || moriTouch.Active || ((offerTime>0 || thinkTime>0 || eatTime>0) && offeredResident==null),
+                MainActivity.Begin(dt,pet,ActivityContext,sleeping,moriInFlight || callTime>0 || moriTouch.Active || chao.Reserved,
                     GardenSocialUses(friend),moriIslandNap.IsVisiting || moriPillar.Active || moriPillar.RouteRequested || chaoMotion.OnCliffRoute || swimmingTrip || CanInGarden?.IsUsing(friend)==true);
             if(GardenActivitiesEnabled && (moriRising.Active || moriDistress.Busy || chaoMotion.Recovering || chaoMotion.Airborne || chaoMotion.WallClimbing || ImportedChao.Pausing(friendArt)))
                 MainActivity.Coordinator.ProtectTransition("protected physical transition");
@@ -61,10 +60,9 @@ public partial class GardenGame
         chao.AdvanceClocks(dt);
         wake.Hide();
         petSplashes.Emitting=false;
-        if (machineOpen && machinePet==pet) return;
+        if (chao.InMachine) return; // U.8.5г: frozen by the machine (physiology steps at the frame's end)
         // U.8.5в: thrown, dropped or set down: the same flight and landing as any Chao.
         if (moriInFlight) { ApplyLayerStep(chao,chao.StepFlight(dt)); return; }
-        if ((offerTime>0 || eatTime>0 || thinkTime>0) && offeredResident==null) return;
         // U.8.2: from rising and touch on, Mori's loop is the shared executor (ChaoAutonomyExecutor).
         moriAutonomy.Step(MoriFrame(),dt,ref usingGroundRoute);
     }

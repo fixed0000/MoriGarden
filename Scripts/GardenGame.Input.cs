@@ -112,30 +112,19 @@ public partial class GardenGame
 
     // Q in the garden or the coastal cove: the residents and Mori answer the player's call (the
     // expedition calls its team through ExpeditionTeam.Command("Call")).
+    // U.8.5г: every Chao of the area answers through its own layer (one rule); the notice names who came
+    // or who is not ready yet.
     private void CallChao()
     {
-        if (zone==GardenZone.Garden)
+        if (zone==GardenZone.Garden) CancelSharedSessions("Player called the Chao",performers:false);
+        ChaoInteractionLayer? heard=null, unwilling=null; int answered=0;
+        foreach (var chao in GardenChao())
         {
-            CancelSharedSessions("Player called the Chao",performers:false);
-            foreach(var resident in world.GetChildren().OfType<GardenEgg>()) resident.Call(player.Position);
+            if (chao.Call(player.Position)) { heard??=chao; answered++; }
+            else if (chao.State is { CanAct:true, RespondsToCall:false } && !chao.Held &&
+                ChaoAutonomyExecutor.InCallRange(chao.Body.Position,player.Position)) unwilling??=chao;
         }
-        if (!friend.Visible || carrying || !pet.CanAct || offerTime>0 || eatTime>0) return;
-        if (!pet.RespondsToCall)
-        {
-            Notify("Mori is not ready to come when called. Try feeding or hugging him.");
-            return;
-        }
-        if (!ChaoAutonomyExecutor.InCallRange(friend.Position,player.Position)) return; // U.8.4д: 16 m for every Chao
-        mainActivity?.CancelAction("Called by player");
-        CanInGarden?.Cancel(friend);
-        if (sleeping || moriLeisure.WatchingSky || moriIslandNap.IsNapping) moriRising.Begin(friendArt);
-        leapAfterRising=sleeping && !moriRest.GroundRest;
-        pet.RestCycle.Interrupt(ChaoWakeCause.Command);
-        moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt);
-        moriPillar.Cancel();
-        chaoMotion.StopCliffRoute();
-        moriRest.Cancel(); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt); ImportedChao.CloseEyes(friendArt,false);
-        sleeping = false; moriAutonomy.BeginCall(friend.Position); // U.8.4д: the shared call (it ends a swim)
-        Notify("Mori heard your call.");
+        if (heard!=null) Notify(answered==1 ? $"{NameOf(heard)} heard your call." : "The Chao heard your call.");
+        else if (unwilling!=null) Notify($"{NameOf(unwilling)} is not ready to come when called. Try feeding or hugging it.");
     }
 }

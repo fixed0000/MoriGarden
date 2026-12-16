@@ -65,7 +65,7 @@ public partial class GardenGame
         // U.8.1: the loop's executors and timers live in the resident's ChaoAutonomyExecutor ("autonomy").
         var autonomy=Field(node,"autonomy");
         var distress=Field(node,"distress");var rest=Field(autonomy!,"Rest");var rising=Field(autonomy!,"Rising");
-        return new{machine=node==machineResident,intro=introductions.Uses(node),ball=ballGame.Uses(node),music=musicGroup.Uses(node),casual=casualSocial.Uses(node),walk=companionWalk.Uses(node),sharedRest=sharedRest.Uses(node),held=node==heldEgg,reserved=Field(node,"reserved"),paired=courtship.IsPaired(node),distressBusy=Prop(distress,"Busy"),distressUpset=Prop(distress,"Upset"),
+        return new{machine=LayerOf(node)?.InMachine==true,intro=introductions.Uses(node),ball=ballGame.Uses(node),music=musicGroup.Uses(node),casual=casualSocial.Uses(node),walk=companionWalk.Uses(node),sharedRest=sharedRest.Uses(node),held=node==heldEgg,reserved=Field(node,"reserved"),paired=courtship.IsPaired(node),distressBusy=Prop(distress,"Busy"),distressUpset=Prop(distress,"Upset"),
             rising=Prop(rising,"Active"),callRemaining=Field(autonomy!,"CallRemaining"),
             restRequested=Prop(rest,"Requested"),restDisplaced=Prop(rest,"Displaced"),swimming=node.Motion.IsSwimmingAt(node.Position),
             airborne=node.Motion.Airborne,leavingPond=node.Motion.LeavingPond,groundSpeed=node.Motion.GroundSpeed,blocked=node.Motion.BlockedTime,

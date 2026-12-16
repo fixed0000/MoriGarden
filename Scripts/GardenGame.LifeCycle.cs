@@ -16,7 +16,7 @@ public partial class GardenGame
     // Release the existing owners before replacing a life-stage model; preserve the PetState itself.
     internal void CancelLifeActivities(CharacterBody3D actor)
     {
-        if((offeredResident is null ? friend : offeredResident)==actor && (offerTime>0 || thinkTime>0 || eatTime>0))
+        if(offeredChao?.Body==actor && (offerTime>0 || thinkTime>0 || eatTime>0))
         {FinishOffer();offerTime=thinkTime=eatTime=0;}
         CancelSharedFor(actor,"Life model replaced");
         CanInGarden?.Cancel(actor);courtship.Suspend(actor);AdapterFor(actor).Reset();

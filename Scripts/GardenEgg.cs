@@ -111,6 +111,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     AudioStreamPlayer3D IChaoLayerOwner.SwimSound=>swimSound;
     ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>(IsInsideTree() ? GetTree().CurrentScene as GardenGame : null)?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
     void IChaoLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
+    void IChaoLayerOwner.Place(Vector3 at){ Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z; }
 
     public static Color Pigment(string name) => new(name switch
     {
@@ -217,11 +218,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         return material;
     }
 
-    public void Park(Vector3 at)
-    {
-        layer.Park();
-        Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z;
-    }
+    public void Park(Vector3 at)=>layer.ParkAt(at);
 
     public static void ShellBurst(Node3D parent,Color color,bool sparkles=false)
     {

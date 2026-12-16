@@ -11,7 +11,7 @@ public partial class GardenGame
     private void UpdateOffering(float dt)
     {
         if ((offerTime>0 || thinkTime>0 || eatTime>0) &&
-            GardenArt.IsPondWater(offeredResident?.Position ?? friend.Position))
+            offeredChao is {} wet && GardenArt.IsPondWater(wet.Body.Position))
         {
             FinishOffer();
             heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
@@ -26,15 +26,14 @@ public partial class GardenGame
             return player.Position.DistanceTo(at)<range && delta.LengthSquared()>.04f &&
                 forward.Dot(delta.Normalized())>.76f;
         }
-        if (offerTime>0 && (walking || !Faces(offeredResident?.Position ?? friend.Position,1.4f)))
+        if (offerTime>0 && offeredChao is {} turned && (walking || !Faces(turned.Body.Position,1.4f)))
         {
             if (heldFruit!=null)
             {
-                (offeredResident?.Chao ?? pet).ChangeRelationship(-.28f);
+                turned.State?.ChangeRelationship(-.28f);
                 Save();
             }
-            if (offeredResident!=null) offeredResident.ConfuseOverOffer();
-            else moriFruitReaction.Confuse();
+            turned.ConfuseOverOffer();
             offerTime=0;
             FinishOffer();
             var hands=HandPosition();
@@ -46,56 +45,42 @@ public partial class GardenGame
         if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null || heldShell!=null) &&
             !racing && !carrying && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
         {
-            GardenEgg? candidate=zone==GardenZone.Garden ? GardenResidents
-                .Where(egg=>egg.Chao is { CanAct:true } && egg.CanReceive && !introductions.Uses(egg) &&
-                    Faces(egg.Position,1.25f))
-                .OrderBy(egg=>player.Position.DistanceSquaredTo(egg.Position)).FirstOrDefault() : null;
-            bool mainReady=!moriRising.Active && !moriTouch.Active && !chaoMotion.IsSwimmingAt(friend.Position) && friend.Visible && !introductions.Uses(friend) && !courtship.IsBlooming(friend) && !moriDistress.Busy && !sleeping && !moriIslandNap.IsNapping && pet.CanAct && !moriInFlight &&
-                Faces(friend.Position,1.25f);
-            if (candidate!=null && mainReady && player.Position.DistanceSquaredTo(friend.Position)<=
-                player.Position.DistanceSquaredTo(candidate.Position)) candidate=null;
-            mainReady=mainReady && candidate==null;
-            // Choose the closest receiver first; a temporarily unwilling neighbour must not send the gift past it.
-            if (heldFruit is { IsHeartFruit:false })
+            // U.8.5г: one rule for every Chao: the nearest one that can receive and faces the player
+            // (on a tie the first listed, the main Chao). A temporarily unwilling nearest receiver
+            // does not send the gift past it.
+            var candidate=GardenChao()
+                .Where(chao=>chao.State is { CanAct:true } && chao.CanReceive && !introductions.Uses(chao.Body) &&
+                    Faces(chao.Body.Position,1.25f))
+                .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
+            if (heldFruit is { IsHeartFruit:false } && candidate!=null && zone==GardenZone.Garden &&
+                !UsingItem(candidate.Body) && !candidate.CanAcceptFruit) candidate=null;
+            if (heldShell!=null && candidate!=null && (UsingItem(candidate.Body) || GardenSocialUses(candidate.Body) ||
+                candidate.Autonomy.Perch.Active || candidate.Autonomy.Leisure.Active || candidate.Motion.OnCliffRoute)) candidate=null;
+            if (candidate!=null)
             {
-                if (candidate!=null && !UsingItem(candidate) && !candidate.CanAcceptFruit) candidate=null;
-                if (mainReady && zone==GardenZone.Garden && !UsingItem(friend) && !moriFruitReaction.CanAcceptFruit(pet)) mainReady=false;
-            }
-            if(heldShell!=null)
-            {
-                if(candidate!=null && (UsingItem(candidate) || GardenSocialUses(candidate)))candidate=null;
-                if(mainReady && (UsingItem(friend) || GardenSocialUses(friend) || moriPillar.Active || moriLeisure.Active || chaoMotion.OnCliffRoute))mainReady=false;
-            }
-            if (candidate!=null || mainReady)
-            {
-                offeredResident=candidate;
+                offeredChao=candidate;
                 offerTime=HandoffDuration;
-                welcomeFruit=heldFruit!=null && (candidate?.AnticipatesFruit ?? moriFruitReaction.AnticipatesFruit);
-                if (welcomeFruit)
-                {
-                    if (candidate!=null) candidate.ClearUpset();
-                    else upsetTime=0;
-                }
-                rejectFruit=heldFruit!=null && (candidate?.Chao ?? pet).Fullness>=99.9f;
-                rejectToy=heldToy!=null && (candidate?.Chao ?? pet).Fun>=99.9f;
-                CharacterBody3D receiver=candidate!=null ? candidate : friend;
-                chaoGreeting.Begin(candidate?.Art ?? friendArt); preparingGift=true; offerLean=0;
+                welcomeFruit=heldFruit!=null && candidate.AnticipatesFruit;
+                if (welcomeFruit) candidate.Upset=0;
+                rejectFruit=heldFruit!=null && candidate.State!.Fullness>=99.9f;
+                rejectToy=heldToy!=null && candidate.State!.Fun>=99.9f;
+                CharacterBody3D receiver=candidate.Body;
+                chaoGreeting.Begin(candidate.Art); preparingGift=true; offerLean=0;
                 foreach(var item in GardenToys) item.CancelPlay(receiver);
                 CancelSharedFor(receiver,"Player offered an item"); CanInGarden?.Cancel(receiver);
-
-                if (candidate!=null) candidate.ReserveForOffer();
-                else
-                {
-                    moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); moriIslandNap.Cancel(friendArt);
-                    moriFruitReaction.Interrupt(friendArt);
-                    friendArt.Rotation=Vector3.Zero; friendArt.Position=Vector3.Zero;
-                    wake.Hide(); petSplashes.Emitting=false;
-                }
+                candidate.ReserveForOffer();
             }
         }
-        CharacterBody3D subject=offeredResident!=null ? offeredResident : friend;
-        PetState recipient=offeredResident?.Chao ?? pet;
-        Node3D art=offeredResident?.Art ?? friendArt;
+        if (offeredChao is not { State:{} recipient } target)
+        {
+            // No receiver: nothing is handed over; the hands keep what they carry.
+            offerTime=thinkTime=eatTime=0;
+            heldFruit?.Hold(CarryPoint(HandPosition(),.18f));
+            heldToy?.Hold(CarryPoint(HandPosition()));heldShell?.Hold(CarryPoint(HandPosition(),.26f));
+            return;
+        }
+        CharacterBody3D subject=target.Body;
+        Node3D art=target.Art;
         Vector3 mouth=subject.Position+new Vector3(0,.225f,.135f).Rotated(Vector3.Up,subject.Rotation.Y);
         if (offerTime>0)
         {
@@ -229,8 +214,7 @@ public partial class GardenGame
             {
                 fruitMeal.ThrowBehind(heldFruit,subject,art);
                 heldFruit=null;
-                if (offeredResident!=null) offeredResident.ShowUpset(fruitMeal.RejectedForTaste ? 1 : 5);
-                else upsetTime=fruitMeal.RejectedForTaste ? 1 : 5;
+                target.ShowUpset(fruitMeal.RejectedForTaste ? 1 : 5);
                 Notify(fruitMeal.RejectedForTaste ? $"{recipient.Name} does not like this fruit." :
                     $"{recipient.Name} is full and threw the fruit away.");
                 FinishOffer(true);
@@ -252,10 +236,9 @@ public partial class GardenGame
             else if (heldFruit!=null && player.Position.DistanceTo(subject.Position)>1.5f)
             {
                 // The receiver keeps the meal; the player can pick up and offer another item.
-                var food=heldFruit; var progress=fruitMeal; var resident=offeredResident;
+                var food=heldFruit; var progress=fruitMeal;
                 FinishOffer(); heldFruit=null; eatTime=0; fruitMeal=new();
-                if (resident!=null) resident.ContinueGivenMeal(food,progress);
-                else moriInterests.ContinueGivenMeal(food,progress);
+                target.ContinueGivenMeal(food,progress);
             }
         }
         else
@@ -272,20 +255,20 @@ public partial class GardenGame
         heldToy?.ReleaseCarryGrip();
         if(!completed){heldShell?.ResetHeldMesh();shellAccepted=false;}
         preparingGift=false;
-        var art=offeredResident?.Art ?? friendArt;
-        if(!completed)
+        if (offeredChao is {} target)
         {
-            var receiver=offeredResident?.Chao ?? pet;
-            if(receiver.Deliberation?.Profile.Context.Reason is "Consider offered toy" or "Consider offered shell")
+            var art=target.Art;
+            if(!completed && target.State is {} receiver &&
+                receiver.Deliberation?.Profile.Context.Reason is "Consider offered toy" or "Consider offered shell")
             {
                 ChaoDecisionEngine.CancelThought(receiver,offeringThought,"Handoff interrupted");
                 ChaoThought.Clear(art,receiver,offeringThought);
             }
+            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
+            if (completed) ImportedChao.PauseAfterAction(art);
+            target.FinishOffer(); // U.8.5г: the receiver's wander restarts (every Chao)
         }
-        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
-        if (completed) { ImportedChao.PauseAfterAction(art); if (offeredResident==null) wanderTime=0; }
-        offeredResident?.FinishOffer();
-        offeredResident=null;
+        offeredChao=null;
     }
 
     private bool UsingItem(CharacterBody3D actor) =>
@@ -300,17 +283,14 @@ public partial class GardenGame
         .Where(toy=>toy.CanPickUp && toy.Position.DistanceTo(player.Position)<1.55f)
         .OrderBy(toy=>toy.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
 
-    private bool MoriNearby(float range) => friend.Visible && player.Position.DistanceTo(friend.Position)<range;
-    private bool CanPetMori() => !moriRising.Active && !chaoMotion.IsSwimmingAt(friend.Position) && !(GardenSocialUses(friend)) && !courtship.IsBlooming(friend) && !moriDistress.Busy && !carrying && !racing && !sleeping && !moriInFlight &&
-        heldAnimal == null && (heldFruit == null || eatTime>0) && heldShell==null && heldEgg==null && heldToy==null && pet.CanAct && (petCooldown<=0 || moriInterests.HasMeal || eatTime>0 && offeredResident==null) && MoriNearby(1.65f);
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&
         eatTime<=0 && heldFruit is { Bites:0 } && pet.FruitCount(heldFruit.Kind)<12;
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
-        heldAnimal==null && heldShell==null && heldEgg==null && heldToy==null && !carrying && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
-        ((!chaoMotion.IsSwimmingAt(friend.Position) && !sleeping && !moriInFlight && pet.CanAct && MoriNearby(2.1f)) ||
-            (zone==GardenZone.Garden && GardenResidents.Any(egg=>
-                egg.CanReceive && egg.Chao is { CanAct:true } &&
-                player.Position.DistanceTo(egg.Position)<2.1f)));
+        heldAnimal==null && heldShell==null && heldChao==null && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
+        ChaoReadyNearby(2.1f);
+    // U.8.5г: a Chao that can act and receive is within range (the same rule for every Chao).
+    private bool ChaoReadyNearby(float range) => GardenChao().Any(chao=>chao.CanReceive && chao.State is { CanAct:true } &&
+        player.Position.DistanceTo(chao.Body.Position)<range);
 
     private void Face(Vector3 target)
     {

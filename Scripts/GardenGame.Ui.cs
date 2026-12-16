@@ -301,7 +301,7 @@ public partial class GardenGame
                     Mathf.Clamp(slot.Bites,0,FruitTree.BiteCount))).ToArray();
         }
         moriDistress.Reset();
-        upsetTime=pettingTime=petCooldown=0;
+        upsetTime=pettingTime=0; MainLayer.PetCooldown=0;
         pet=loaded;
         pet.Stadium.Cancel();
         travel.ExpeditionArea=travel.RestoreArea(location.AreaId,pet.Expedition);
@@ -403,21 +403,16 @@ public partial class GardenGame
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
         if (!carrying && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
         if (!carrying && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
-        if (!carrying && heldFruit==null && heldAnimal==null && pickup is GardenEgg egg) return egg.Data.Hatched ? $"E: Pick up {egg.Chao?.Name}" : "E: Pick up egg";
+        if (heldChao==null && heldFruit==null && heldAnimal==null && LayerOf(pickup) is {} chao) return chao.Hatched ? $"E: Pick up {NameOf(chao)}" : "E: Pick up egg";
         if (heldFruit!=null) action=CanStoreFruit() ? "E: Release fruit     G: Store in bag" : "E: Release fruit";
-        else if (heldAnimal!=null) action=MoriNearby(2.6f) && pet.CanAct && !sleeping ? "Face Mori to hand over animal  |  E: Release" : "E: Release animal";
-        else if (carrying) action="E: Set Mori down or throw while moving";
-        else if (pet.IsEgg && pickup==friend) action="E: Pick up egg";
+        else if (heldAnimal!=null) action=ChaoReadyNearby(2.6f) ? "Face a Chao to hand over animal  |  E: Release" : "E: Release animal";
+        else if (heldChao!=null) action=$"E: Set {NameOf(heldChao)} down or throw while moving";
         else if (zone==GardenZone.Stadium && friend.Visible && pet.CanAct && pet.Energy>=15 &&
             FlatDistance(player.Position,new(0,0,5))<2.5f) action="E: Start race";
         else if (pickup is TrainingAnimal animal) action=$"E: Pick up {animal.AnimalName}";
         else if (pickup is FruitTree tree && tree.CanInteract)
             action=tree.HasFruitOnGround ? "E: Pick up fruit" : "E: Shake tree";
-        else if (pickup==friend && pet.CanAct) action=$"E: Pick up {pet.Name}";
-        if (CanPetMori()) action=AppendAction(action,$"F: Pet {pet.Name}");
-        else if (zone==GardenZone.Garden && !carrying && heldEgg==null && heldFruit==null && heldAnimal==null &&
-            GardenResidents.Any(egg=>egg.CanPet && egg.Position.DistanceTo(player.Position)<1.65f))
-            action=AppendAction(action,"F: Pet Chao");
+        if (PettableChao() is {} pettable) action=AppendAction(action,$"F: Pet {NameOf(pettable)}");
         if (CanOfferBagFruit(true)) action=AppendAction(action,"V: Take Heart Fruit");
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
         if (friend.Visible && pet.CanAct && !carrying && pet.RespondsToCall)

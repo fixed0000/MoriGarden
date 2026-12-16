@@ -29,6 +29,7 @@ public partial class GardenGame
         public AudioStreamPlayer3D SwimSound=>game.mainSwimSound;
         public ChaoAutonomyEnvironment Environment=>game.ChaoEnvironment;
         public void StepPhysiology(float dt)=>game.StepMoriFramePhysiology(dt);
+        public void Place(Vector3 at)=>game.friend.Position=at;
     }
     // Created on first use, after the fields: the executor (moriAutonomy) was created where Mori's
     // leisure used to be (its construction draws GD.Randf).

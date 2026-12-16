@@ -25,6 +25,8 @@ internal interface IChaoLayerOwner
     ChaoAutonomyEnvironment Environment { get; }
     // One physiology step of this Chao in the current context (the garden loop's or its own).
     void StepPhysiology(float dt);
+    // The world puts the body at a spot (the Chao machine, a reset); the owner records it.
+    void Place(Vector3 at);
 }
 
 // U.8.5: the result of one step of the layer: what the owner must do with its body and save
@@ -214,12 +216,13 @@ internal sealed class ChaoInteractionLayer
         ShakeTime=0;
     }
 
-    internal void Call(Vector3 at)
+    internal bool Call(Vector3 at)
     {
         var a=Autonomy;
         // U.8.4д (decision 2): a meal does not refuse the call (answering interrupts it); 16 m for every Chao.
-        if (State is not { CanAct:true, RespondsToCall:true } || InFlight || Reserved ||
-            !ChaoAutonomyExecutor.InCallRange(Body.Position,at)) return;
+        // U.8.5г: a Chao in the hands does not answer (it is with the player already).
+        if (State is not { CanAct:true, RespondsToCall:true } || InFlight || Reserved || Held ||
+            !ChaoAutonomyExecutor.InCallRange(Body.Position,at)) return false;
         owner.AdapterIfCreated?.CancelAction("Called by player");
         Can?.Cancel(Body);
         a.Interests.Cancel(Body,Art);
@@ -230,6 +233,7 @@ internal sealed class ChaoInteractionLayer
         State?.RestCycle.Interrupt(ChaoWakeCause.Command);
         a.Rest.Cancel(); if (!a.Rising.Active) a.Leisure.Cancel(Art); a.IslandNap.Cancel(Art); ImportedChao.CloseEyes(Art,false); Asleep=false;
         a.BeginCall(Body.Position); // U.8.4д: follows the player, ends on arrival
+        return true;
     }
 
     internal void Pet(bool eatingGift=false)
@@ -262,6 +266,20 @@ internal sealed class ChaoInteractionLayer
         a.FruitReaction.Interrupt(Art);
     }
     internal void FinishOffer() { Reserved=false; Autonomy.RestartWander(); }
+
+    internal string Id=>owner.Id;
+    // U.8.5г: a gift handoff, the petting session and the machine are the target Chao's own state.
+    internal bool AnticipatesFruit=>Autonomy.FruitReaction.AnticipatesFruit;
+    internal bool CanAcceptFruit=>State!=null && Autonomy.FruitReaction.CanAcceptFruit(State);
+    internal void ConfuseOverOffer()=>Autonomy.FruitReaction.Confuse();
+    internal void ContinueGivenMeal(FruitTree fruit,FruitMeal progress)=>Autonomy.Interests.ContinueGivenMeal(fruit,progress);
+    // Petted by the player: the session lasts while the touch does (the player's hands point here).
+    internal bool PetSession;
+    internal float PetHoldElapsed;
+    // Frozen by an external owner (the Chao machine): only its clocks and physiology go on.
+    internal bool InMachine;
+    internal void StepFrozen(float dt){ AdvanceClocks(dt); owner.StepPhysiology(dt); }
+    internal void ParkAt(Vector3 at){ Park(); owner.Place(at); }
 
     // Placed somewhere by the world (the Chao machine, a reset): everything in flight or under way stops.
     internal void Park()

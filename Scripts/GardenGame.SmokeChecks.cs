@@ -788,7 +788,7 @@ public partial class GardenGame
         player.Position=friend.Position+Vector3.Back;
         var interruptedFruit=new FruitTree { IsFeeder=true,Position=friend.Position };
         world.AddChild(interruptedFruit); interruptedFruit.Hold(friend.Position+Vector3.Up*.2f);
-        heldFruit=interruptedFruit; eatTime=10; offeredResident=null; petCooldown=0;
+        heldFruit=interruptedFruit; eatTime=10; offeredChao=MainLayer; petCooldown=0;
         float mealJoy=pet.Joy,mealRelation=pet.RelationshipWith(); int mealCare=pet.Care;
         PetFriend();
         if (heldFruit!=null || eatTime!=0 || !moriTouch.Active || pet.Joy>=mealJoy ||

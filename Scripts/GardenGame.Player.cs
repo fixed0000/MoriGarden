@@ -158,7 +158,7 @@ public partial class GardenGame
         }
         // U.8.5в: the player pushes every Chao body the same way (not one in the hands, in flight or in the machine).
         foreach (var chao in GardenChao())
-            if (chao!=heldChao && (chao.Owner is not GardenEgg egg || egg!=machineResident) && !chao.InFlight && !chao.Held)
+            if (chao!=heldChao && !chao.InMachine && !chao.InFlight && !chao.Held)
             {
                 bool swimming=zone==GardenZone.Garden && chao.Hatched && GardenArt.IsPondWater(chao.Body.Position);
                 float radius=swimming ? .25f : .17f;
@@ -272,7 +272,7 @@ public partial class GardenGame
                 putDown();
             }
         }
-        if (!petSession) pettingTime = Math.Max(0,pettingTime-dt);
+        if (pettedChao==null) pettingTime = Math.Max(0,pettingTime-dt);
         float treeGrip=0, treeSway=0;
         if (treeReachTime>0 && shakingTree!=null)
         {

@@ -15,35 +15,27 @@ public partial class GardenGame
             Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y).Dot(toward.Normalized())>.7f;
     }
 
-    private bool MoriMealNearby => moriInterests.HasMeal && CanReachMeal(friend.Position);
-
-    private GardenEgg? ResidentMeal() => GardenResidents
-        .FirstOrDefault(egg=>egg.HasMeal && CanReachMeal(egg.Position));
+    // U.8.5г: the meal the hands can take back: the first Chao within reach that has one (every Chao).
+    private ChaoInteractionLayer? ChaoMeal() => GardenChao()
+        .FirstOrDefault(chao=>chao.Autonomy.Interests.HasMeal && CanReachMeal(chao.Body.Position));
 
     private bool CanTakeMeal() =>
-        zone==GardenZone.Garden && !carrying && heldShell==null && heldEgg==null && heldToy==null && heldAnimal==null &&
+        zone==GardenZone.Garden && heldChao==null && heldShell==null && heldToy==null && heldAnimal==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && !machineOpen && !machineOpening && machineLoad<=0 &&
-        (eatTime>0 && heldFruit!=null ? CanReachMeal(offeredResident?.Position ?? friend.Position)
-            : heldFruit==null && (MoriMealNearby || ResidentMeal()!=null));
+        (eatTime>0 && heldFruit!=null ? offeredChao!=null && CanReachMeal(offeredChao.Body.Position)
+            : heldFruit==null && ChaoMeal()!=null);
 
     private void TakeMeal()
     {
-        if (eatTime>0 && heldFruit!=null)
+        if (eatTime>0 && heldFruit!=null && offeredChao is {} eater)
         {
-            (offeredResident?.Chao ?? pet).ChangeRelationship(-.65f);
-            var art=offeredResident?.Art ?? friendArt;
-            (art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetMealUpset(false);
-            if (offeredResident!=null) offeredResident.ShowUpset();
-            else upsetTime=5;
+            eater.State?.ChangeRelationship(-.65f);
+            (eater.Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetMealUpset(false);
+            eater.ShowUpset();
             eatTime=0;
             FinishOffer();
         }
-        else if (MoriMealNearby)
-        {
-            heldFruit=moriInterests.TakeMeal(friendArt,pet);
-            upsetTime=5;
-        }
-        else heldFruit=ResidentMeal()?.TakeMeal();
+        else heldFruit=ChaoMeal()?.TakeMeal();
         if (heldFruit==null) return;
         BeginPickup(heldFruit.FruitPosition);
         Save();
@@ -91,7 +83,7 @@ public partial class GardenGame
         }
         if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !carrying)
         { shopOpen=true; return; }
-        if (CanOpenEmptyMachine()) { OpenMachine(null,null); return; }
+        if (CanOpenEmptyMachine()) { OpenMachine(null); return; }
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
         {heldShell=shellBody;BeginPickup(shellBody.GlobalPosition);shellBody.Hold(pickupStart);Notify("Face a free Chao to offer the shell. E: set down or throw.");return;}
         if (!carrying && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)

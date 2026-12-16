@@ -7,51 +7,44 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    // U.8.5г: the petting session belongs to the petted Chao (its layer); the hands only point at it.
     private void UpdatePetSession(float dt)
     {
-        if (!petSession) return;
-        bool active=pettedResident?.BeingPetted ?? moriTouch.Active;
-        if (!active) { petSession=false; pettingTime=0; pettedResident=null; return; }
-        petHoldElapsed+=dt;
-        var at=pettedResident?.Position ?? friend.Position;
-        bool held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(at)<1.8f;
-        if (pettedResident!=null) pettedResident.ContinuePetting(held); else moriTouch.Held=held;
-        pettingTime=.95f-Mathf.PosMod(petHoldElapsed,.90f);
+        if (pettedChao is not {} chao) return;
+        if (!chao.Autonomy.Touch.Active) { EndPetSession(); return; }
+        chao.PetHoldElapsed+=dt;
+        chao.Autonomy.Touch.Held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(chao.Body.Position)<1.8f;
+        pettingTime=.95f-Mathf.PosMod(chao.PetHoldElapsed,.90f);
     }
+
+    private void EndPetSession()
+    {
+        if (pettedChao!=null) pettedChao.PetSession=false;
+        pettedChao=null; pettingTime=0;
+    }
+
+    // The Chao the free hands can pet: the nearest one that can be petted (one rule for every Chao).
+    private ChaoInteractionLayer? PettableChao() => HandsFreeToPet() ? GardenChao()
+        .Where(chao=>chao.CanPet && !GardenSocialUses(chao.Body) && player.Position.DistanceTo(chao.Body.Position)<1.65f)
+        .OrderBy(chao=>chao.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
+    private bool HandsFreeToPet() => !racing && heldChao==null && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
 
     private void PetFriend()
     {
-        if (petSession) return;
-        bool eatingGift=eatTime>0 && heldFruit!=null;
-        GardenEgg? mealResident=eatingGift ? offeredResident : null;
-        bool ateMori=eatingGift && mealResident==null;
-        if (eatingGift)
+        if (pettedChao!=null) return;
+        // Petting the Chao that is eating the gift stops the meal (no petting bonus).
+        var meal=eatTime>0 && heldFruit!=null ? offeredChao : null;
+        if (meal!=null)
         {
-            var body=(CharacterBody3D?)mealResident ?? friend;
-            if (player.Position.DistanceTo(body.Position)>1.65f || GardenArt.IsPondWater(body.Position)) return;
-            heldFruit!.Place(body.Position+body.Basis.Z*.55f+Vector3.Up*.18f);
+            if (player.Position.DistanceTo(meal.Body.Position)>1.65f || GardenArt.IsPondWater(meal.Body.Position)) return;
+            heldFruit!.Place(meal.Body.Position+meal.Body.Basis.Z*.55f+Vector3.Up*.18f);
             heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
         }
-        if (!ateMori && zone==GardenZone.Garden && !carrying && heldShell==null && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null)
-        {
-            var resident=mealResident ?? GardenResidents.Where(egg=>egg.CanPet &&
-                !(GardenSocialUses(egg)) && egg.Position.DistanceTo(player.Position)<1.65f)
-                .OrderBy(egg=>egg.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
-            if (resident!=null && (!CanPetMori() || resident==mealResident || resident.Position.DistanceSquaredTo(player.Position)<friend.Position.DistanceSquaredTo(player.Position)))
-            {
-                Face(resident.Position); resident.Pet(eatingGift); pettedResident=resident;
-                petSession=true; petHoldElapsed=0; pettingTime=.95f;
-                Notify(eatingGift ? $"{resident.Chao?.Name} did not want its meal interrupted." : $"{resident.Chao?.Name} enjoyed being petted."); Save(); return;
-            }
-        }
-        if (!CanPetMori() && !ateMori) return;
-        bool eating=moriInterests.InterruptMeal(friend,friendArt) || ateMori;
-        if (moriLeisure.WatchingSky) moriRising.Begin(friendArt);
-        moriLeisure.Cancel(friendArt);
-        Face(friend.Position); petSession=true; pettedResident=null; petHoldElapsed=0; pettingTime=.95f;
-        moriAutonomy.Petted(friend.Position); // U.8.4д (decision 3): petting ends the call, not a planned swim
-        moriTouch.Begin(pet,friendArt,eating); petCooldown=12;
-        Notify(eating ? "Mori did not want his meal interrupted." : "Mori enjoyed being petted. Care +1."); Save();
+        var chao=meal ?? PettableChao();
+        if (chao==null) return;
+        Face(chao.Body.Position); chao.Pet(meal!=null);
+        pettedChao=chao; chao.PetSession=true; chao.PetHoldElapsed=0; pettingTime=.95f;
+        Notify(meal!=null ? $"{NameOf(chao)} did not want the meal interrupted." : $"{NameOf(chao)} enjoyed being petted."); Save();
     }
 
     private TrainingAnimal? NearbyAnimal() => zone == GardenZone.Garden
@@ -113,7 +106,7 @@ public partial class GardenGame
 
     // U.8.5в: the Chao the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
     // or in the machine, within reach (an egg a little farther). The same rule for every Chao.
-    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>chao.Owner is not GardenEgg egg || egg!=machineResident)
+    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>!chao.InMachine)
         .Where(chao=>(chao.State?.CanAct==true || !chao.Hatched) && !chao.InFlight && !courtship.IsPaired(chao.Body) &&
             player.Position.DistanceTo(chao.Body.Position)<(chao.Hatched ? 2.2f : 2.6f))
         .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
@@ -160,25 +153,25 @@ public partial class GardenGame
         if (heldChao!=null) heldChao.Body.Position=at;
         if (machineLoad>0) return;
         // U.8.5в: the machine takes the held Chao out of the hands (the main one too).
-        if (heldChao is {State:{} chaoState} chao)
+        if (heldChao is {State:not null} chao)
         {
             heldChao=null;
             chao.LeaveHands("machine");
-            if (chao.Owner is GardenEgg actor) { actor.Park(MachineRest); OpenMachine(chaoState,actor); }
-            else { friend.Position=MachineRest; OpenMachine(pet,null); }
+            chao.ParkAt(MachineRest); OpenMachine(chao);
         }
     }
 
-    private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && !carrying &&
-        heldShell==null && heldEgg==null && heldFruit==null && heldAnimal==null && heldToy==null &&
+    private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && heldChao==null &&
+        heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null &&
         FlatDistance(player.Position,ZoneArt.MachineStep)<1.45f;
 
-    private void OpenMachine(PetState? chao,GardenEgg? resident)
+    // U.8.5г: the machine freezes the Chao it holds (the layer's state, the same for every Chao).
+    private void OpenMachine(ChaoInteractionLayer? chao)
     {
-        machinePet=chao; machineResident=resident; machineOpening=true;
-        machineTitle.Text=$"CHAO MACHINE · {chao?.Name ?? "No Chao"}";
-        renameInput.Text=chao?.Name ?? "";
-        renameButton.Disabled=renameApply.Disabled=chao==null;
+        machineChao=chao; if (chao!=null) chao.InMachine=true; machineOpening=true;
+        machineTitle.Text=$"CHAO MACHINE · {machinePet?.Name ?? "No Chao"}";
+        renameInput.Text=machinePet?.Name ?? "";
+        renameButton.Disabled=renameApply.Disabled=machinePet==null;
         renameInput.Hide(); renameApply.Hide();
     }
 
@@ -196,9 +189,8 @@ public partial class GardenGame
     private void CloseMachine()
     {
         machineOpen=machineOpening=false;
-        if (machineResident!=null) machineResident.Park(ZoneArt.ChaoMachine+Vector3.Back*2.50f);
-        else if (machinePet==pet) { friend.Position=ZoneArt.ChaoMachine+Vector3.Back*2.50f; wanderTime=0; }
-        machineResident=null; machinePet=null;
+        if (machineChao is {} chao) { chao.InMachine=false; chao.ParkAt(ZoneArt.ChaoMachine+Vector3.Back*2.50f); }
+        machineChao=null;
         machinePanel.Hide();
         Save();
     }
@@ -213,8 +205,8 @@ public partial class GardenGame
         {
         foreach (var egg in GardenResidents)
         {
-            if (egg==machineResident) continue;
             egg.GardenPhysiology=GardenPhysiology;
+            if (egg.Layer.InMachine) { egg.Layer.StepFrozen(dt); continue; } // U.8.5г: as the main Chao in the machine
             if ((GardenSocialUses(egg)))
             { if(egg.Wander.CurrentGoal.HasValue)egg.Wander.ClearRoute("social action"); egg.Chao?.Physiology.Step(GardenPhysiology,dt); egg.PrepareActivityFrame(dt); continue; }
             if (egg.Layer==heldChao) { HoldInHands(egg.Layer,dt); continue; }
@@ -265,11 +257,11 @@ public partial class GardenGame
             (!moriLeisure.Active || forPlay && moriLeisure.CanPauseForSocial) && !moriFruitReaction.Busy && !swimmingTrip && !chaoMotion.Airborne &&
             !chaoMotion.Recovering && !chaoMotion.LeavingPond && !chaoMotion.OnCliffRoute && callTime<=0 &&
             pettingTime<=0 && releasePose<=0 && !GardenArt.IsPondWater(friend.Position) &&
-            (offeredResident!=null || (offerTime<=0 && thinkTime<=0 && eatTime<=0));
+            offeredChao!=MainLayer;
         if (mainFree && CanSocializeHere(friend))
             candidates.Add(new("main",friend,friendArt,pet));
         foreach (var egg in GardenResidents)
-            if ((includeCasual || !casualSocial.Uses(egg) && !companionWalk.Uses(egg) && !sharedRest.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && egg!=machineResident && egg!=offeredResident && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
+            if ((includeCasual || !casualSocial.Uses(egg) && !companionWalk.Uses(egg) && !sharedRest.Uses(egg)) && !ballGame.Uses(egg) && !musicGroup.Uses(egg) && !introductions.Uses(egg) && egg!=heldEgg && !egg.Layer.InMachine && egg.Layer!=offeredChao && (forPlay ? egg.CanJoinPlay : egg.CanSocialize) && !ImportedChao.Pausing(egg.Art) && CanSocializeHere(egg))
                 candidates.Add(new(egg.Data.Id,egg,egg.Art,egg.Chao!));
         return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
     }

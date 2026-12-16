@@ -69,7 +69,7 @@ public partial class GardenGame
         if (!restoring && heldFruit is { SingleUse:true,Bites:0 } && eatTime<=0) pet.AddFruit(heldFruit.Kind,1);
         heldFruit = null;
         heldEgg = null; recentHatch=null; recentCardTime=0; shopOpen=false; machineLoad=0; moriRest.Cancel(); moriLeisure.Cancel(friendArt);
-        petSession=false; pettedResident=null; pettingTime=0; moriTouch.Cancel(); moriRising.Cancel(); leapAfterRising=false;
+        EndPetSession(); moriTouch.Cancel(); moriRising.Cancel(); leapAfterRising=false;
         sleeping=false; moriFruitReaction.Interrupt(friendArt);
         moriIslandNap.Cancel(friendArt);
         offerTime = eatTime = thinkTime = 0;

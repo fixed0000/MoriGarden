@@ -39,7 +39,6 @@ public partial class GardenGame
                             entry.Chao=edited;
                             if (changedArt && GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
                                 resident.RefreshArt(preserve);
-                            if (machineResident?.Data==entry) machinePet=edited;
                         }
                     }
                     else
@@ -47,7 +46,6 @@ public partial class GardenGame
                         bool changedArt=pet.Form!=edited.Form || pet.LifeStage!=edited.LifeStage;
                         bool preserve=pet.CanAct && edited.CanAct;
                         pet=edited;
-                        if (machinePet!=null && machineResident==null) machinePet=pet;
                         if (changedArt) ReplaceMoriModel(preserve);
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);

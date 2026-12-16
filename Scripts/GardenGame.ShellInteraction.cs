@@ -68,7 +68,7 @@ public partial class GardenGame
     private void BeginShellThought(PetState state)
     {
         ReleaseShellGrip();
-        string id=offeredResident?.Data.Id ?? "main";
+        string id=offeredChao!.Id;
         shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<ChaoShellPolicy.WearChance(state,ShellMinimumIntelligence);
         var profile=ChaoDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
             .55f,.45f,0,.3f,.12f,2));
@@ -80,7 +80,7 @@ public partial class GardenGame
     {
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
-        {if(ChaoDecisionEngine.OwnsThought(offeredResident?.Chao ?? pet,offeringThought))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        {if(ChaoDecisionEngine.OwnsThought(offeredChao!.State!,offeringThought))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
         var grip=(shellGrip??=new(heldShell)).Hold(art);
         ImportedChao.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));
@@ -93,7 +93,7 @@ public partial class GardenGame
     {
         ReleaseShellGrip();
         if(heldShell==null)return;
-        string id=offeredResident?.Data.Id ?? "main";
+        string id=offeredChao!.Id;
         if(shellAccepted && WornShell(id,heldShell.Top)==null && recipient.CanAct)
         {
             heldShell.Worn(id,pet.GardenSeconds,travel.AreaId(zone));SyncEggShells();
