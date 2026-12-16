@@ -266,6 +266,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
     {
         var rules=c.Rules;
+        if (cliff!=null && rules.CliffRoam is float hold) Roam=hold; // U.8.4 (row 7): Mori only
         c.Wake?.Invoke(inWater,true); // the owner's wake ring (Mori) follows the walk's water
         if (rules.CallAfterLeisure) called=CountCall(c,dt);
         Roam-=dt;

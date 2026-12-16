@@ -64,6 +64,7 @@ public partial class GardenGame
         WanderRadius=5.4f,                       // U.8.3 (row 2; decision 1)
         WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)
         ClearBlockedOnPick=false,                // U.8.3 (row 2; decision 1)
+        CliffRoam=3,                             // U.8.4 (row 7; U.8.3 designer decision б)
     };
     private void ShowWake(bool visible,bool pulse)
     {
