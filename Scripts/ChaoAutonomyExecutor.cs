@@ -14,25 +14,37 @@ namespace Mori;
 internal sealed class ChaoAutonomyExecutor
 {
     // Construction order matters: ChaoPillarVisit and ChaoLeisure draw GD.Randf in their field
-    // initializers (perch rest and decideIn, leisure delay). This is the order GardenEgg created them in.
+    // initializers (perch rest and decideIn, leisure delay); the others draw nothing. GardenEgg created
+    // the perch first, GardenGame created Mori's leisure first (U.8.2: see the constructor).
     internal readonly ChaoInterests Interests=new();
-    internal readonly ChaoPillarVisit Perch=new();
+    internal readonly ChaoPillarVisit Perch;
     internal readonly ChaoWander Wander=new();
     internal readonly ChaoSwimOuting SwimOuting=new();
     internal readonly ChaoWanderPause WanderPause=new();
-    internal readonly ChaoLeisure Leisure=new();
+    internal readonly ChaoLeisure Leisure;
     internal readonly ChaoRest Rest=new();
     internal readonly IslandNap IslandNap=new();
     internal readonly FruitReaction FruitReaction=new();
     internal readonly ChaoRising Rising=new();
     internal readonly ChaoTouch Touch=new();
 
-    // Loop timers. Roam: time to the next wander decision (also the wobble clock of a flight);
-    // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call. The owner changes them
-    // only through the narrow commands below.
-    private float Roam, Gait, CallRemaining, NapRemaining, SwimBeat;
-    private Vector3 CallTarget, WanderTarget;
-    private bool LeapAfterRising;
+    // U.8.3 (RNG order): the order of the two draws at construction. Resident: perch, then leisure
+    // (GardenEgg); Mori: leisure, then perch (GardenGame field order). Goes away with the U.8.3 baseline.
+    internal ChaoAutonomyExecutor(bool leisureDrawsFirst=false)
+    {
+        if(leisureDrawsFirst){Leisure=new();Perch=new();}
+        else{Perch=new();Leisure=new();}
+    }
+
+    // Loop state. Roam: time to the next wander decision (also the wobble clock of a flight);
+    // Gait: walk-cycle phase; CallRemaining/CallTarget: an answered player call (Following: Mori's
+    // live-call view); SwimmingTrip/LeavingWater/SwimTime: Mori's swim trip (U.8.3 row 6); Decisions:
+    // wander decisions taken. The resident owner changes them only through the narrow commands below;
+    // GardenGame keeps Mori's old field names as views of them (checks and probes read them by name).
+    internal float Roam, Gait, CallRemaining, NapRemaining, SwimBeat, SwimTime;
+    internal Vector3 CallTarget, WanderTarget;
+    internal bool LeapAfterRising, Following, SwimmingTrip, LeavingWater;
+    internal int Decisions;
 
     // ---- Commands and views for the owner's player-interaction layer (logic unchanged, U.8.1). ----
     internal bool Called=>CallRemaining>0;

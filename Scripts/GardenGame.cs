@@ -15,7 +15,7 @@ public partial class GardenGame : Node3D
     private Node3D friendArt = null!;
     private AvatarWalk? avatarWalk;
     private CpuParticles3D playerSplashes = null!, petSplashes = null!;
-    private float chaoGait;
+    private float chaoGait { get=>moriAutonomy.Gait; set=>moriAutonomy.Gait=value; }
     private readonly ChaoMotion chaoMotion=new();
     private bool tossedMori;
     private WaterFootsteps playerWaterSteps = null!;
@@ -23,9 +23,9 @@ public partial class GardenGame : Node3D
     private float pettingTime, treeReachTime, petHoldElapsed;
     private bool petSession;
     private GardenEgg? pettedResident;
-    private readonly ChaoTouch moriTouch=new();
-    private readonly ChaoRising moriRising=new();
-    private bool leapAfterRising;
+    private ChaoTouch moriTouch=>moriAutonomy.Touch;
+    private ChaoRising moriRising=>moriAutonomy.Rising;
+    private bool leapAfterRising { get=>moriAutonomy.LeapAfterRising; set=>moriAutonomy.LeapAfterRising=value; }
     private FruitTree? shakingTree;
     private const float TreeActionDuration=FruitTree.ShakeDuration+.94f;
     private Panel hintPanel = null!;
@@ -53,7 +53,7 @@ public partial class GardenGame : Node3D
     private CpuParticles3D impactSpray = null!;
     private WateringCan? CanInGarden => world.GetNodeOrNull<WateringCan>("WateringCan");
     private float wadeStride;
-    private float mainSwimBeat;
+    private ref float mainSwimBeat=>ref moriAutonomy.SwimBeat;
     private float offerLean;
     private const float HandoffDuration=.72f;
     private float pickupTime;
@@ -62,9 +62,11 @@ public partial class GardenGame : Node3D
     private Vector3 pickupStart;
     private const float PickupDuration = .58f;
     private MeshInstance3D wake = null!;
-    private float callTime, swimTime;
-    private int activity;
-    private bool swimmingTrip, leavingWater;
+    private float callTime { get=>moriAutonomy.CallRemaining; set=>moriAutonomy.CallRemaining=value; }
+    private float swimTime { get=>moriAutonomy.SwimTime; set=>moriAutonomy.SwimTime=value; }
+    private int activity { get=>moriAutonomy.Decisions; set=>moriAutonomy.Decisions=value; }
+    private bool swimmingTrip { get=>moriAutonomy.SwimmingTrip; set=>moriAutonomy.SwimmingTrip=value; }
+    private bool leavingWater { get=>moriAutonomy.LeavingWater; set=>moriAutonomy.LeavingWater=value; }
     private Node3D playerArt = null!;
     private Camera3D camera = null!;
     private ThirdPersonCamera cameraRig = null!;
@@ -130,20 +132,25 @@ public partial class GardenGame : Node3D
     private ToyCar? heldToy;
     private readonly Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]> fruitGrowth=new();
     private GardenEgg? offeredResident;
-    private readonly ChaoRest moriRest=new(){ChaoId="main"};
-    private readonly ChaoLeisure moriLeisure=new();
-    private readonly IslandNap moriIslandNap=new();
+    // U.8.2: Mori's autonomy loop and its executors live in ChaoAutonomyExecutor, like a resident's.
+    // It is created HERE, where Mori's leisure used to be: its leisure and perch draw GD.Randf at
+    // construction (leisure first, as the old field order did); nothing between them draws.
+    // The old names below are views of it (checks, player actions and probes use them by name).
+    private readonly ChaoAutonomyExecutor moriAutonomy=new(leisureDrawsFirst:true){Rest={ChaoId="main"}};
+    private ChaoRest moriRest=>moriAutonomy.Rest;
+    private ChaoLeisure moriLeisure=>moriAutonomy.Leisure;
+    private IslandNap moriIslandNap=>moriAutonomy.IslandNap;
     private readonly ChaoDistress moriDistress=new();
     private readonly ChaoVocal moriVoice=new();
     private ChaoReservations bedSpaces=>Reservations;
     private ChaoReservations islandSpaces=>Reservations;
-    private readonly FruitReaction moriFruitReaction=new();
+    private FruitReaction moriFruitReaction=>moriAutonomy.FruitReaction;
     private GardenSky gardenSky=null!;
     private Vector3? FruitCarrier => heldFruit!=null && offerTime<=0 && eatTime<=0
         ? player.Position : null;
-    private readonly ChaoInterests moriInterests=new();
-    private readonly ChaoPillarVisit moriPillar=new();
-    private readonly ChaoWander moriWander=new();
+    private ChaoInterests moriInterests=>moriAutonomy.Interests;
+    private ChaoPillarVisit moriPillar=>moriAutonomy.Perch;
+    private ChaoWander moriWander=>moriAutonomy.Wander;
     private float machineLoad;
     private Vector3 machineTossStart;
     private bool machineThrowStarted;
@@ -158,8 +165,10 @@ public partial class GardenGame : Node3D
     private Button renameButton = null!;
     private readonly Vector3 kitchen = new(-5,0,4), bed = new(5,0,4);
     private float pushResistance;
-    private float time, saveTimer, petCooldown, dashTime, dashCooldown, messageTime, wanderTime;
-    private bool following, paused, testMode;
+    private float time, saveTimer, petCooldown, dashTime, dashCooldown, messageTime;
+    private float wanderTime { get=>moriAutonomy.Roam; set=>moriAutonomy.Roam=value; }
+    private bool paused, testMode;
+    private bool following { get=>moriAutonomy.Following; set=>moriAutonomy.Following=value; }
     // U.6: Mori's sleep is a view of the shared rest cycle (owner: Mori's ChaoRest executor).
     private bool sleeping
     {
@@ -169,9 +178,9 @@ public partial class GardenGame : Node3D
     // The garden simulation context (Mori Garden and Coastal Cove): one step per update loop.
     internal readonly ChaoSimulationContext GardenPhysiology=new("garden",ChaoRestContext.Garden);
     internal void StepMoriPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);}
-    private float napRemaining;
+    private float napRemaining { get=>moriAutonomy.NapRemaining; set=>moriAutonomy.NapRemaining=value; }
     private int frame;
-    private Vector3 wanderTarget;
+    private Vector3 wanderTarget { get=>moriAutonomy.WanderTarget; set=>moriAutonomy.WanderTarget=value; }
     private string savePath = "";
 
     // Check/review modes that run on a fresh in-memory pet with the user://smoke profile (never the real save).

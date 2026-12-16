@@ -20,7 +20,7 @@ public partial class GardenGame
     private readonly ChaoCasualSocial casualSocial=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
-    private readonly ChaoWanderPause moriWanderPause=new();
+    private ChaoWanderPause moriWanderPause=>moriAutonomy.WanderPause;
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;

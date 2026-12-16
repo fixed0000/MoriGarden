@@ -7,7 +7,7 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    private readonly ChaoSwimOuting moriSwim=new();
+    private ChaoSwimOuting moriSwim=>moriAutonomy.SwimOuting;
     private Vector3 KeepInGarden(Vector3 point, bool allowWater = false,bool allowFeeder=false)
     {
         point.Y = 0;
