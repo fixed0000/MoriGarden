@@ -351,6 +351,11 @@ public partial class GardenGame : Node3D
         AddChild(friend);
         wanderTarget=friend.Position+Vector3.Left*2.4f;
         wanderTime=4;
+        // U.8.5д: the spare splash particles of the garden's Chao, made here (where the main Chao's own
+        // splashes were made), so no Chao draws the global random stream for them later.
+        var spareSplashes=new Node3D { Name="SpareSplashes",Visible=false };
+        AddChild(spareSplashes);
+        ChaoWaterEffects.Prepare(spareSplashes,16);
         friendArt = BuildLifeArt();
         mainSwimSound=SwimAudio.Attach(friend);
         mainName=GardenArt.Sign(friend,pet.Name,new(0,.64f,0),Colors.White);

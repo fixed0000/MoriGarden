@@ -4,14 +4,40 @@ namespace Mori;
 
 // U.8.5д: the water presentation of one Chao — the wake ring around the body and the paddling
 // splashes — the same component on every Chao (the executor shows it, the layer hides it every frame
-// before the step). The nodes are made on the Chao's body the first time it touches water.
+// before the step). The ring is made on the Chao's body the first time it touches water, the splash
+// particles the first time they are switched on. Godot's particle constructor draws its seed from the
+// global random stream (the one GD.Randf uses): a presentation node must not change behaviour, so the
+// particles come from a spare set the garden makes once at its start (Prepare), where the main Chao's
+// own splashes were made before U.8.5; only past that set is a new one made.
 internal sealed class ChaoWaterEffects
 {
     private Node3D? body;
     private MeshInstance3D? ring;
     private CpuParticles3D? drops;
 
-    private bool Attached(Node3D at)=>body==at && GodotObject.IsInstanceValid(ring) && GodotObject.IsInstanceValid(drops);
+    private static readonly System.Collections.Generic.Stack<CpuParticles3D> spare=new();
+
+    // At the garden's start: the spare splash particles (hidden, not emitting) under holder.
+    internal static void Prepare(Node3D holder,int count)
+    {
+        spare.Clear();
+        for (int i=0;i<count;i++) spare.Push(GardenGame.CreateSplashes(holder));
+    }
+
+    private static CpuParticles3D Take(Node3D at)
+    {
+        while (spare.Count>0)
+        {
+            var drops=spare.Pop();
+            if (!GodotObject.IsInstanceValid(drops)) continue;
+            drops.GetParent()?.RemoveChild(drops);
+            at.AddChild(drops);
+            return drops;
+        }
+        return GardenGame.CreateSplashes(at);
+    }
+
+    private bool Attached(Node3D at)=>body==at && GodotObject.IsInstanceValid(ring);
 
     private void Attach(Node3D at)
     {
@@ -19,7 +45,7 @@ internal sealed class ChaoWaterEffects
         body=at;
         ring=GardenArt.Shape(at,new TorusMesh { InnerRadius=.14f,OuterRadius=.17f },new(0,.017f,0),Vector3.One,new("92bac2"));
         ring.Hide();
-        drops=GardenGame.CreateSplashes(at);
+        drops=null;
     }
 
     // The ring node (made if missing): what a check looks at.
@@ -44,8 +70,9 @@ internal sealed class ChaoWaterEffects
     // Splashes at the water line while paddling.
     internal void Splash(Node3D at,bool on)
     {
-        if (!on && !Attached(at)) return;
+        if (!on && (!Attached(at) || !GodotObject.IsInstanceValid(drops))) return;
         Attach(at);
+        if (!GodotObject.IsInstanceValid(drops)) drops=Take(at);
         GardenGame.SetSplashes(drops!,on,at.Position.Y);
     }
 }
