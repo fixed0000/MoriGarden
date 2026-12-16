@@ -62,6 +62,8 @@ public partial class GardenGame
     internal bool GardenWateringUses(CharacterBody3D actor)=>CanInGarden?.IsUsing(actor)==true;
     // Navigation scenarios measure plain Wander, so they can hold the coordinator off.
     private bool navigationWanderOnly;
+    // U.8.3а: the autonomy environment of this area for a resident (residents live only in Mori Garden).
+    internal ChaoAutonomyEnvironment ResidentEnvironment=>ChaoAutonomyEnvironment.For(zone);
     private bool GardenActivitiesEnabled=>!navigationWanderOnly && zone is GardenZone.Garden or GardenZone.CoastalCove;
     private void RebindGardenExecutors(string id,PetState updated)
     {

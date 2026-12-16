@@ -157,7 +157,7 @@ internal sealed class ChaoAutonomyExecutor
 
     // Island nap (visit, nap, walk back). True: the frame ends here.
     internal bool StepIslandNap(in ChaoAutonomyContext c,float dt,bool noCliff,bool coordinatedLeisure,bool called)=>
-        c.Rules.HomeGarden && noCliff && (IslandNap.IsVisiting || (coordinatedLeisure && !c.Motion.LeavingPond && !called && !Rest.Requested && !Leisure.Active)) &&
+        c.Place.HomeGarden && noCliff && (IslandNap.IsVisiting || (coordinatedLeisure && !c.Motion.LeavingPond && !called && !Rest.Requested && !Leisure.Active)) &&
         IslandNap.Step(c.Owner,c.Visual,c.State,c.Motion,dt);
 
     // Walk to the bed or a ground spot and lie down (requests come from the coordinator).
@@ -192,20 +192,20 @@ internal sealed class ChaoAutonomyExecutor
         coordinatedLeisure=perchTime=false;cliff=null;
         if (ImportedChao.StepActionPause(visual,dt)) return true;
         // U.8.3 (row 25): courtship stays outside the U.4 cycle (designer decision 10).
-        if (rules.HomeGarden && !motion.Airborne && !IslandNap.IsVisiting && !Perch.Active && c.Courtship?.Sit(body,visual,state,c.Color,c.World,dt)==true)
+        if (c.Place.HomeGarden && !motion.Airborne && !IslandNap.IsVisiting && !Perch.Active && c.Courtship?.Sit(body,visual,state,c.Color,c.World,dt)==true)
         {
             Rest.Cancel(); Leisure.Cancel(visual);
             return true;
         }
         // U.8.3 (row 22): the coordinator's free-time set differs (Mori: swim outing; resident: watering can).
-        if (rules.Coordinated) c.Actor().Select(!motion.Airborne && !motion.LeavingPond && !Wet(c,inWater) && CallRemaining<=0);
-        if (rules.Coordinated && c.Garden?.GardenSocialUses(body)==true) return true;
-        coordinatedLeisure=rules.Coordinated && c.Actor().Allows(ChaoActivity.Leisure);
+        if (c.Place.Coordinated) c.Actor().Select(!motion.Airborne && !motion.LeavingPond && !Wet(c,inWater) && CallRemaining<=0);
+        if (c.Place.Coordinated && c.Garden?.GardenSocialUses(body)==true) return true;
+        coordinatedLeisure=c.Place.Coordinated && c.Actor().Allows(ChaoActivity.Leisure);
         // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
-        perchTime=coordinatedLeisure || rules.Coordinated && c.Actor().Allows(ChaoActivity.Wander);
+        perchTime=coordinatedLeisure || c.Place.Coordinated && c.Actor().Allows(ChaoActivity.Wander);
         bool startCliff=perchTime && Perch.RouteRequested && !motion.OnCliffRoute && CallRemaining<=0 && !SwimmingTrip && !Wet(c,inWater) && !motion.Airborne &&
             !motion.LeavingPond && !IslandNap.IsVisiting && !Rest.Requested && !Leisure.Active && !Perch.Active && state.Energy>=ChaoRestPolicy.CliffRouteMinimum;
-        cliff=!rules.HomeGarden || CallRemaining>0 || SwimmingTrip ? null : motion.CliffTarget(body.Position,dt,startCliff);
+        cliff=!c.Place.HomeGarden || CallRemaining>0 || SwimmingTrip ? null : motion.CliffTarget(body.Position,dt,startCliff);
         if (startCliff && cliff!=null)
         {
             Perch.RouteStarted();
@@ -225,10 +225,10 @@ internal sealed class ChaoAutonomyExecutor
         if (noCliff && c.WateringCan?.Step(body,visual,state,motion,dt,coordinatedLeisure && CallRemaining<=0 && !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active && !SwimmingTrip)==true)
             return true;
         if (Perch.Active && Perch.Step(body,visual,state,motion,dt)) return true;
-        if (rules.HomeGarden && noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
+        if (c.Place.HomeGarden && noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
             c.Toys,out bool fed))
         {result=fed;if (fed) c.MealFinished?.Invoke();return true;}
-        if (rules.HomeGarden && noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
+        if (c.Place.HomeGarden && noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
         return false;
     }
 
@@ -279,7 +279,7 @@ internal sealed class ChaoAutonomyExecutor
         if (cliff!=null && rules.CliffRoam is float hold) Roam=hold;
         if (rules.LiveWater)
         {
-            inWater=rules.WaterCounts && c.Motion.IsSwimmingAt(c.Owner.Position);
+            inWater=c.Place.WaterCounts && c.Motion.IsSwimmingAt(c.Owner.Position);
             c.Wake?.Invoke(inWater,true);
         }
         if (rules.CallAfterLeisure) called=CountCall(c,dt);
@@ -297,7 +297,7 @@ internal sealed class ChaoAutonomyExecutor
         var motion=c.Motion;var rules=c.Rules;
         bool perchFree=perchTime && !motion.Airborne && !motion.LeavingPond && !Wet(c,inWater) && CallRemaining<=0 &&
             !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active && !Interests.Busy && !(rules.TripSwim ? SwimmingTrip : SwimOuting.Active);
-        return rules.HomeGarden && noCliff && !called && perchFree && Perch.TryChoose(c.Owner,c.State,motion,c.Random)!=null;
+        return c.Place.HomeGarden && noCliff && !called && perchFree && Perch.TryChoose(c.Owner,c.State,motion,c.Random)!=null;
     }
 
     // Leisure places (sky, view, route). Autonomous rest requests come only from the coordinator.
@@ -305,7 +305,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool StepLeisure(in ChaoAutonomyContext c,float dt,bool noCliff,bool inWater,bool coordinatedLeisure,bool called)
     {
         var motion=c.Motion;var rules=c.Rules;
-        return rules.LeisurePlaces && noCliff && !motion.Airborne && !motion.LeavingPond && (!rules.LeisureNeedsDryLand || !Wet(c,inWater)) &&
+        return c.Place.LeisurePlaces && noCliff && !motion.Airborne && !motion.LeavingPond && (!rules.LeisureNeedsDryLand || !Wet(c,inWater)) &&
             Leisure.Step(c.Owner,c.Visual,c.State,motion,dt,coordinatedLeisure && !called && !Rest.Requested && !IslandNap.IsVisiting && !Perch.Active && !Interests.Busy && !SwimmingTrip);
     }
 
@@ -335,7 +335,7 @@ internal sealed class ChaoAutonomyExecutor
         else if (!wandering) goal=SteerSwimTrip(c,dt,inWater);
         else goal=WanderTarget;
         bool ordinaryWalk=!called && !SwimmingTrip && cliff==null && !motion.LeavingPond && !motion.Airborne && !inWater;
-        if(rules.Coordinated && ordinaryWalk && c.Actor().Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
+        if(c.Place.Coordinated && ordinaryWalk && c.Actor().Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
             WanderPause.Step(state,c.Id,new Vector2(body.Position.X-goal.X,body.Position.Z-goal.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
         {c.Actor().PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
         // U.8.3 (row 4): Mori's social wander goal also passes its ground filter.
@@ -344,10 +344,10 @@ internal sealed class ChaoAutonomyExecutor
             goal=game.SocialWanderGoal(body,visual,state,c.Id,goal,Wander);
             if (c.Keep is {} keepGoal) goal=keepGoal(goal,false);
         }
-        if (rules.CoveLand) goal=CoastalCove.LandPoint(goal); // U.8.3 (new)
-        var exit=rules.HomeGarden ? motion.RouteOffUpperPlatform(body.Position,goal) : goal;
+        if (c.Place.CoveLand) goal=CoastalCove.LandPoint(goal);
+        var exit=c.Place.HomeGarden ? motion.RouteOffUpperPlatform(body.Position,goal) : goal;
         usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
-        if (rules.GardenLandmarks is bool landmarks) Wander.GardenLandmarks=landmarks; // U.8.3 (new)
+        Wander.GardenLandmarks=c.Place.GardenLandmarks; // U.8.3а: environment of the zone
         Vector3 target=usingGroundRoute ? Wander.Next(body,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
         // U.8.3 (new): Mori stands within ArriveRadius and filters the step target (water allowed when
         // swimming, in water, on a rock route or called).
@@ -365,7 +365,7 @@ internal sealed class ChaoAutonomyExecutor
         // The walk across the lawn to the foot of the rocks is ordinary ground: same local obstacle
         // and neighbour avoidance (the trail marker post, the bed, trees), not a straight press.
         else if (motion.CliffApproach && !inWater){offset=Wander.Steer(body,offset,dt);offset=ChaoMotion.AvoidNeighbors(body,offset);}
-        bool moving=motion.Step(body,offset,state,ChaoPlayerCall.Runs(ChaoActionContext.Garden,called,false,offset.Length()),inWater,dt,rules.HomeGarden,out bool hardLanding,allowIslandDrift:!called);
+        bool moving=motion.Step(body,offset,state,ChaoPlayerCall.Runs(ChaoActionContext.Garden,called,false,offset.Length()),inWater,dt,c.Place.HomeGarden,out bool hardLanding,allowIslandDrift:!called);
         if(usingGroundRoute)
         {
             var routeStatus=Wander.Track(body,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));
@@ -377,7 +377,7 @@ internal sealed class ChaoAutonomyExecutor
         }
         if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(body.Position))usingGroundRoute=false;
         if (!inWater && motion.BlockedTime>.7f && SwimmingTrip && !LeavingWater) LeavingWater=true; // U.8.3 (row 6)
-        inWater=rules.WaterCounts && motion.IsSwimmingAt(body.Position);
+        inWater=c.Place.WaterCounts && motion.IsSwimmingAt(body.Position);
         c.Wake?.Invoke(inWater,false);
         bool landed=false;
         if (rules.LandingFirst) landed=c.Impact.Landing(state,hardLanding,hardLanding ? ExperienceSite(c,Perch) : null); // U.8.3 (new)
@@ -396,7 +396,7 @@ internal sealed class ChaoAutonomyExecutor
     {
         var rules=c.Rules;var body=c.Owner;
         // U.8.3 (row 6; decisions 3, 6): Mori's swim trip starts with the wander decision (Mori Garden).
-        if (rules.TripSwim && rules.HomeGarden && coordinatedLeisure && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual))
+        if (rules.TripSwim && c.Place.HomeGarden && coordinatedLeisure && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual))
         {
             SwimmingTrip=true;
             LeavingWater=false;

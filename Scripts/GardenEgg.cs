@@ -334,10 +334,12 @@ public partial class GardenEgg : CharacterBody3D
         if (nameLabel!=null) nameLabel.Text=state.Name;
         voice.Step(visual,state,Asleep || islandNap.IsNapping,dt,reserved || Courtship?.IsPaired(this)==true);
         var toys=extraToys ?? new[]{toy,rattle,flute}.OfType<ToyCar>();
+        var garden=IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
         var frame=new ChaoAutonomyContext(this,visual,actorView ??=()=>ActivityAdapter,state,Data.Id,
-            IsInsideTree() ? GetTree().CurrentScene as GardenGame : null,GetParent() as Node3D ?? this,
+            garden,GetParent() as Node3D ?? this,
             fruitSlots ?? Enumerable.Empty<FruitTree>(),toys,fruitCarrier,wateringCan,Courtship,Data.Color,
-            motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf);
+            motion,distress,impact,swimSound,physiologyStep ??=StepPhysiology,reserved,GD.Randf,
+            Environment:garden?.ResidentEnvironment ?? ChaoAutonomyEnvironment.Garden);
         return autonomy.Step(frame,dt,ref usingGroundRoute);
     }
     // U.7: where a physical event of this resident happened (a perch visit names its perch).

@@ -58,9 +58,41 @@ internal readonly record struct ChaoAutonomyContext(
     // trees, kitchen; allowWater). Null: no filter (resident).
     Func<Vector3,bool,Vector3>? Keep=null,
     // The owner's splashes while paddling (Mori).
-    Action<bool>? Splash=null)
+    Action<bool>? Splash=null,
+    // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
+    ChaoAutonomyEnvironment? Environment=null)
 {
     internal ChaoAutonomyVariant Rules=>Variant ?? ChaoAutonomyVariant.Resident;
+    internal ChaoAutonomyEnvironment Place=>Environment ?? ChaoAutonomyEnvironment.Garden;
+}
+
+// U.8.3а: the environment of an area, the same for every Chao in it (one function of the zone, not a
+// per-Chao switch). Mori Garden: everything a resident does there; Coastal Cove: leisure and land goals
+// of the cove; Expedition (and other areas): nothing of the garden.
+internal readonly record struct ChaoAutonomyEnvironment(
+    // Garden places: courtship seat, rock route, interests, fruit reaction, island nap, perch choice,
+    // the upper-platform exit and the garden pond in the body's physics.
+    bool HomeGarden,
+    // The activity coordinator chooses (garden areas). The navigation checks suspend it for their
+    // wander-only fixture (GardenGame.navigationWanderOnly); residents are not part of that fixture.
+    bool Coordinated,
+    // Leisure places exist (Mori Garden and Coastal Cove).
+    bool LeisurePlaces,
+    // The pond counts as water for the walk (Mori Garden).
+    bool WaterCounts,
+    // Walk goals are kept on the cove's land (Coastal Cove).
+    bool CoveLand,
+    // The wander route uses the garden landmarks (Mori Garden); elsewhere open ground.
+    bool GardenLandmarks)
+{
+    internal static readonly ChaoAutonomyEnvironment Garden=For(GardenZone.Garden);
+    internal static ChaoAutonomyEnvironment For(GardenZone zone,bool coordinatorSuspended=false)=>new(
+        HomeGarden:zone==GardenZone.Garden,
+        Coordinated:!coordinatorSuspended && zone is GardenZone.Garden or GardenZone.CoastalCove,
+        LeisurePlaces:zone is GardenZone.Garden or GardenZone.CoastalCove,
+        WaterCounts:zone==GardenZone.Garden,
+        CoveLand:zone==GardenZone.CoastalCove,
+        GardenLandmarks:zone==GardenZone.Garden);
 }
 
 // U.8.2: the remaining differences of Mori's loop as data. Every switch defaults to the resident's
@@ -77,12 +109,6 @@ internal sealed record ChaoAutonomyVariant
     internal bool LiveWater { get; init; }
     // U.8.3 (row 10, decision 8): losing the bed or waking up also restarts the wander decision (Mori).
     internal bool SleepRestartsWander { get; init; }
-    // U.8.3 (rows 7, 11, 12, 13, 25; decision 8): Mori Garden places (courtship seat, rock route,
-    // interests, fruit reaction, island nap, perch choice, upper-platform exit, pond physics). Mori:
-    // only while in Mori Garden.
-    internal bool HomeGarden { get; init; }=true;
-    // U.8.3 (row 22; decision 8): the coordinator chooses (Mori: only while GardenActivitiesEnabled).
-    internal bool Coordinated { get; init; }=true;
     // U.8.3 (new; decision 8): starting the rock route also cancels leisure (Mori).
     internal bool CliffDropsLeisure { get; init; }
     // U.8.3 (row 6; decisions 3, 6): Mori's swim trip (SwimmingTrip, started with the wander decision,
@@ -100,14 +126,10 @@ internal sealed record ChaoAutonomyVariant
     // whether it advances only while the rest executor leaves the pose to the loop (Mori).
     internal float RestGait { get; init; }=12;
     internal bool RestGaitWithPose { get; init; }
-    // U.8.3 (row 8; decision 8): areas with leisure places (Mori: Mori Garden and Coastal Cove) and
-    // whether leisure waits for dry land (resident).
-    internal bool LeisurePlaces { get; init; }=true;
+    // U.8.3 (row 8; decision 8): leisure waits for dry land (resident).
     internal bool LeisureNeedsDryLand { get; init; }=true;
     // U.8.3 (row 7; decision 8): a rock route holds the next wander decision this long (Mori 3 s).
     internal float? CliffRoam { get; init; }
-    // U.8.3 (new; decision 8): water counts for the walk (Mori: only in Mori Garden).
-    internal bool WaterCounts { get; init; }=true;
     // U.8.3 (rows 2, 6; decision 8): the wander clock runs every frame that reaches the walk
     // (resident); Mori: only while it really wanders (not called, leaving the pond, on a rock route or
     // swimming).
@@ -120,11 +142,6 @@ internal sealed record ChaoAutonomyVariant
     internal float WanderRadius { get; init; }=4.7f;
     internal float WanderHold { get; init; }=4.6f;
     internal bool ClearBlockedOnPick { get; init; }=true;
-    // U.8.3 (new; decision 8): goals on land in Coastal Cove (Mori there).
-    internal bool CoveLand { get; init; }
-    // U.8.3 (new; decision 8): the wander route's landmark context is set every walk (Mori: Mori Garden
-    // only); null: left as it is (resident).
-    internal bool? GardenLandmarks { get; init; }
     // U.8.3 (new; decision 8): closer than this to the step target the Chao stands (Mori .17 m); 0: none.
     internal float ArriveRadius { get; init; }
     // U.8.3 (new; decision 8): a hard landing is reported before the pose (Mori) or after it (resident).

@@ -52,14 +52,13 @@ public partial class GardenGame
         new ChaoDeferredItems<FruitTree>(FruitSlots),new ChaoDeferredItems<ToyCar>(()=>GardenToys),FruitCarrier,CanInGarden,courtship,"White",
         chaoMotion,moriDistress,moriImpact,mainSwimSound,MoriPhysiologyInProcess,false,GD.Randf,
         MoriRules(),carrying,moriCarryStep ??=CarryStep,moriTouchEnded ??=EndMoriPetting,moriMealFinished ??=Save,
-        player.Position,moriWake ??=ShowWake,moriKeep ??=(point,water)=>KeepInGarden(point,water),moriSplash ??=PetSplash);
+        player.Position,moriWake ??=ShowWake,moriKeep ??=(point,water)=>KeepInGarden(point,water),moriSplash ??=PetSplash,
+        ChaoAutonomyEnvironment.For(zone,navigationWanderOnly));
     private ChaoAutonomyVariant MoriRules()=>new()
     {
         HoldFirst=false,          // U.8.3 (rows 14, 27; decision 8)
         LiveWater=true,           // U.8.3 (new; decision 8)
         SleepRestartsWander=true, // U.8.3 (row 10; decision 8)
-        HomeGarden=zone==GardenZone.Garden,      // U.8.3 (rows 7, 11, 12, 13, 25; decision 8)
-        Coordinated=GardenActivitiesEnabled,     // U.8.3 (row 22; decision 8)
         CliffDropsLeisure=true,                  // U.8.3 (new; decision 8)
         TripSwim=true,                           // U.8.3 (row 6; decisions 3, 6)
         CallAfterLeisure=true,                   // U.8.3 (row 16; decision 2)
@@ -67,17 +66,13 @@ public partial class GardenGame
         RestHeedsCall=false,                     // U.8.3 (new; decision 2)
         RestGait=6,                              // U.8.3 (row 9; decision 5)
         RestGaitWithPose=true,                   // U.8.3 (row 9; decision 5)
-        LeisurePlaces=zone is GardenZone.Garden or GardenZone.CoastalCove, // U.8.3 (row 8; decision 8)
         LeisureNeedsDryLand=false,               // U.8.3 (row 8; decision 8)
         CliffRoam=3,                             // U.8.3 (row 7; decision 8)
-        WaterCounts=zone==GardenZone.Garden,     // U.8.3 (new; decision 8)
         WanderClockAlways=false,                 // U.8.3 (rows 2, 6; decision 8)
         PondExit=GardenArt.SwimExit,             // U.8.3 (row 5; decision 1)
         WanderRadius=5.4f,                       // U.8.3 (row 2; decision 1)
         WanderHold=4.5f,                         // U.8.3 (row 2; decision 1)
         ClearBlockedOnPick=false,                // U.8.3 (row 2; decision 1)
-        CoveLand=zone==GardenZone.CoastalCove,   // U.8.3 (new; decision 8)
-        GardenLandmarks=zone==GardenZone.Garden, // U.8.3 (new; decision 8)
         ArriveRadius=.17f,                       // U.8.3 (new; decision 8)
         LandingFirst=true,                       // U.8.3 (new; decision 8)
     };
