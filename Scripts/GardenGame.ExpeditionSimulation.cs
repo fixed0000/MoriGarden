@@ -22,6 +22,7 @@ public partial class GardenGame
         string seedText=OS.GetEnvironment("MORI_EXPEDITION_SIM_SEED"),lengthText=OS.GetEnvironment("MORI_EXPEDITION_SIM_SECONDS");
         int seed=int.TryParse(seedText,out int s) ? s : 1450;
         float seconds=float.TryParse(lengthText,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float l) ? l : 600;
+        var audit=OS.GetCmdlineUserArgs().Contains("--expedition-audit-probe") ? new ExpeditionAuditProbe(team) : null;
         var random=new Random(seed);
         // MORI_EXPEDITION_SIM_TIRED=1 starts tired and hungry (Energy 35–50, Fullness 20–40) with the same draws.
         bool tiredStart=OS.GetEnvironment("MORI_EXPEDITION_SIM_TIRED")=="1";
@@ -82,6 +83,7 @@ public partial class GardenGame
             }
             team.Step(dt,playerAt,camera);
             ExpeditionSimulationTick(team);
+            audit?.Sample(team);
             if(carried!=null)carried.Body.Position=playerAt+Vector3.Up*.9f;
             foreach(var ev in team.Discoveries.Events)
             {string key="discovery:"+(ev.Action.StartsWith("cancelled",StringComparison.Ordinal) ? ev.Action : ev.Action.Split(':')[0]);events[key]=events.GetValueOrDefault(key)+1;}
@@ -125,5 +127,6 @@ public partial class GardenGame
         string json=JsonSerializer.Serialize(report);
         GD.Print("EXPEDITION_SIM: "+json);
         System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,$"expedition-sim-{seed}.json"),json);
+        audit?.Write(savePath,seed,seconds,team);
     }
 }
