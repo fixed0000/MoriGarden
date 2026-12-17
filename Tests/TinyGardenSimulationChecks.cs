@@ -15,13 +15,15 @@ internal static class TinyGardenSimulationChecks
     // A generated garden: Mori, `residents` hatched Chao, and (optionally) one egg and one cocoon.
     internal static PetState Garden(int residents=1,bool resting=true)
     {
-        var root=PetState.NewEgg();root.Hatch();root.Name="Mori";root.GardenEggs.Clear();
+        // U.9.1b: a seeded source makes the generated Chao (statistics, personality, favourite) the same every run.
+        var random=new Random(9100+residents*2+(resting ? 1 : 0));
+        var root=PetState.NewEgg(random);root.Hatch();root.Name="Mori";root.GardenEggs.Clear();
         string[] colors={"Black","White","Yellow","Red","Green","Pink","Purple"};
-        for(int i=0;i<residents;i++){var r=PetState.NewEgg();r.Hatch();r.Name=i==0 ? "Pebble" : "Resident"+i;root.GardenEggs.Add(new(){Id=i==0 ? "pebble" : "r"+i,Hatched=true,Chao=r,Color=colors[i%colors.Length],X=3+i,Z=-2});}
+        for(int i=0;i<residents;i++){var r=PetState.NewEgg(random);r.Hatch();r.Name=i==0 ? "Pebble" : "Resident"+i;root.GardenEggs.Add(new(){Id=i==0 ? "pebble" : "r"+i,Hatched=true,Chao=r,Color=colors[i%colors.Length],X=3+i,Z=-2});}
         if(resting)
         {
             root.GardenEggs.Add(new(){Id="egg-1",Hatched=false,Color="Yellow",X=1,Z=1});
-            var cocoon=PetState.NewEgg();cocoon.Hatch();cocoon.Name="Sleepy";cocoon.CocoonSeconds=9;root.GardenEggs.Add(new(){Id="cocoon-1",Hatched=true,Chao=cocoon,Color="Green"});
+            var cocoon=PetState.NewEgg(random);cocoon.Hatch();cocoon.Name="Sleepy";cocoon.CocoonSeconds=9;root.GardenEggs.Add(new(){Id="cocoon-1",Hatched=true,Chao=cocoon,Color="Green"});
         }
         root.AddFruit(FruitKinds.Garden,3);root.Validate();return root;
     }

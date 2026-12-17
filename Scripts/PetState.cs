@@ -108,7 +108,13 @@ public sealed partial class PetState
     public bool CanAct => !IsEgg && !InCocoon;
     public string LifeStage => IsEgg ? "Egg" : InCocoon ? "Cocoon" : Form == "seed" ? "Child" : SecondEvolutionProgress>=1 ? "Second evolution" : "Adult";
 
-    public static PetState NewEgg() { var pet=new PetState { IsEgg=true,EggSeconds=28 };pet.InitializeFreshStatistics();pet.InitializeFreshPersonality();return pet; }
+    // U.9.1b: checks may pass a seeded source; the game keeps Random.Shared (random==null).
+    public static PetState NewEgg(Random? random=null)
+    {
+        var pet=new PetState { IsEgg=true,EggSeconds=28 };
+        if(random!=null)pet.FavoriteFruit=FruitKinds.NewFavorite(random);
+        pet.InitializeFreshStatistics(random);pet.InitializeFreshPersonality(random);return pet;
+    }
 
     public bool Hatch()
     {
@@ -392,7 +398,7 @@ public static class FruitKinds
     public static bool CanBag(string kind)=>IsSpecial(kind) || kind==Moonblossom;
     public static bool IsSpecial(string kind) => Array.IndexOf(Special,kind)>=0;
     public static bool CanGrow(string kind) => Array.IndexOf(Growable,kind)>=0;
-    public static string NewFavorite() => Special[Random.Shared.Next(Special.Length)];
+    public static string NewFavorite(Random? random=null) => Special[(random ?? Random.Shared).Next(Special.Length)];
 }
 
 public sealed class GardenTreeState

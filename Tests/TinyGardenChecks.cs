@@ -10,8 +10,10 @@ internal static class TinyGardenChecks
 {
     private static PetState Garden()
     {
-        var root=PetState.NewEgg();root.Hatch();root.Name="Mori";root.GardenEggs.Clear();
-        var resident=PetState.NewEgg();resident.Hatch();resident.Name="Pebble";root.GardenEggs.Add(new(){Id="pebble",Hatched=true,Chao=resident,X=3,Z=-2});
+        // U.9.1b: seeded generated Chao, the same every run.
+        var random=new Random(9101);
+        var root=PetState.NewEgg(random);root.Hatch();root.Name="Mori";root.GardenEggs.Clear();
+        var resident=PetState.NewEgg(random);resident.Hatch();resident.Name="Pebble";root.GardenEggs.Add(new(){Id="pebble",Hatched=true,Chao=resident,X=3,Z=-2});
         root.Validate();return root;
     }
     internal static void Run(Action<bool,string> check)
