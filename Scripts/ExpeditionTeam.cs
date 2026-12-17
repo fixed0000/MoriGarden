@@ -153,8 +153,9 @@ internal sealed class ExpeditionTeam
                 ChaoSounds.Play(member.Art,"voice");
             }
         }
-        // A team order changes everyone's plan. A call only interrupts participants who heard it.
-        if(command!="Call")Discoveries.CancelAll("command");
+        // The team's signal ends research independently of whether a Companion
+        // accepts the player's call and begins approaching.
+        Discoveries.CancelAll("command");
         Shared.Tick();
         if(command=="Call")Message=$"Come here · {heard}/{Members.Count} responded";
     }
