@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
+using Godot;
 
 namespace Mori;
 
@@ -59,5 +61,51 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
         };
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(savePath)!,$"expedition-audit-{seed}.json"),
             JsonSerializer.Serialize(report));
+    }
+
+    // Two shape configurations on the same test floor, started at matching heights.
+    // Collision layer 16 isolates the fixture from the expedition geometry.
+    internal static async Task MeasureThrow(SceneTree tree,string savePath,int seed)
+    {
+        const uint fixtureLayer=1u<<15;
+        const float dt=1f/60;
+        var root=new Node3D { Name="ExpeditionAuditThrow",Position=new(0,500,0) };
+        var floor=new StaticBody3D { CollisionLayer=fixtureLayer,CollisionMask=0,Position=new(0,-.5f,0) };
+        floor.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(30,1,30) } });
+        root.AddChild(floor);
+        tree.CurrentScene.AddChild(root);
+        try
+        {
+            var state=new PetState { FavoriteFruit=FruitKinds.Special[0],Bond=60,Energy=80,Fullness=80 };
+            async Task<object> Run(Shape3D shape,float center)
+            {
+                var body=new CharacterBody3D { CollisionLayer=0,CollisionMask=fixtureLayer,Position=new(0,1,0) };
+                body.AddChild(new CollisionShape3D { Shape=shape,Position=Vector3.Up*center });
+                var art=new Node3D();
+                body.AddChild(art);
+                root.AddChild(body);
+                await tree.ToSignal(tree,SceneTree.SignalName.PhysicsFrame);
+                var distress=new ChaoDistress();
+                ChaoPlayerThrow.Begin(state,true,true,distress,new ChaoImpact());
+                var velocity=new Vector3(5,4,0);
+                int contact=0,landing=0;
+                for(int tick=1;tick<=120;tick++)
+                {
+                    float priorY=velocity.Y;
+                    bool landed=distress.ThrowStep(body,art,ref velocity,dt,false,state);
+                    if(contact==0 && priorY<0 && velocity.Y>0)contact=tick;
+                    if(landed){landing=tick;break;}
+                }
+                var result=new { contact,landing,seconds=landing==0 ? (float?)null : landing*dt,groundOffset=body.Position.Y };
+                root.RemoveChild(body);
+                body.QueueFree();
+                return result;
+            }
+            var capsule=await Run(new CapsuleShape3D { Radius=.14f,Height=.41f },.235f);
+            var sphere=await Run(new SphereShape3D { Radius=.17f },.18f);
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(savePath)!,$"expedition-throw-{seed}.json"),
+                JsonSerializer.Serialize(new { seed,ticksPerSecond=60,capsule,sphere }));
+        }
+        finally { root.QueueFree(); }
     }
 }

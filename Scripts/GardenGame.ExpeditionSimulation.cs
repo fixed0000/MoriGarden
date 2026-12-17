@@ -128,5 +128,7 @@ public partial class GardenGame
         GD.Print("EXPEDITION_SIM: "+json);
         System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,$"expedition-sim-{seed}.json"),json);
         audit?.Write(savePath,seed,seconds,team);
+        if(audit!=null && OS.GetCmdlineUserArgs().Contains("--expedition-audit-throw"))
+            await ExpeditionAuditProbe.MeasureThrow(GetTree(),savePath,seed);
     }
 }
