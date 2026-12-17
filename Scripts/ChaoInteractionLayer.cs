@@ -23,6 +23,7 @@ internal interface IChaoLayerOwner
     AudioStreamPlayer3D SwimSound { get; }
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
+    ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
     // One physiology step of this Chao in the current context (the garden loop's or its own).
     void StepPhysiology(float dt);
     // The world puts the body at a spot (the Chao machine, a reset, a landing); the owner records it.
@@ -66,6 +67,7 @@ internal sealed class ChaoInteractionLayer
     internal float ShakeTime { get; set; }
     internal Vector3 Velocity;
     private bool tossed;
+    private float flightSeconds;
     internal bool Tossed { get=>tossed; set=>tossed=value; }
     internal float PetCooldown;
     internal bool Reserved;
@@ -214,6 +216,7 @@ internal sealed class ChaoInteractionLayer
         AtPlayersFeet=false;
         State?.Carry.Release(ImportedChao.PlayerCarry,thrown ? "thrown" : "set down");
         Velocity=impulse;
+        flightSeconds=0;
         InFlight=true;
         Motion.Reset();
         tossed=thrown;
@@ -373,11 +376,20 @@ internal sealed class ChaoInteractionLayer
     internal ChaoLayerStep StepFlight(float dt)
     {
         if (!InFlight) return new(false);
+        var surface=owner.FlightSurface;
         if (tossed && State?.CanAct==true)
         {
             // U.8.5в: the garden pond is the area's (the environment's), not a flag of the Chao.
-            if (!Distress.ThrowStep(Body,Art,ref Velocity,dt,hasPond:owner.Environment.HomeGarden,state:State)) return new(false);
+            flightSeconds+=dt;
+            if(surface.Nearest is {} nearest && surface.NeedsRescue(Body.Position,flightSeconds))
+            {
+                owner.Place(nearest(Body.Position)+Vector3.Up*surface.RescueLift);
+                flightSeconds=0;
+            }
+            if (!Distress.ThrowStep(Body,Art,ref Velocity,dt,hasPond:surface.HasPond,state:State)) return new(false);
             tossed=InFlight=false;
+            if(surface.Nearest is {} safe && surface.Safe?.Invoke(Body.Position)==false)
+                owner.Place(safe(Body.Position));
             Autonomy.SetDown(Body.Position); // U.8.4б: landed after a throw
             return new(true,Landed:true);
         }
@@ -385,8 +397,8 @@ internal sealed class ChaoInteractionLayer
         bool hatchImpact=false;Vector3 hatchNormal=Vector3.Up;
         bool settled=ThrowMotion.Step(Body,ref Velocity,dt,hit=>
         {
-            var surface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
-            switch(Impact.Contact(State,owner.Hatched,tossed,-Velocity.Dot(hit.GetNormal()),surface,ExperienceSite()))
+            var contactSurface=hit.GetCollider() is GodotObject body && body.HasMeta("stone") ? ChaoImpactSurface.Stone : ChaoImpactSurface.Ground;
+            switch(Impact.Contact(State,owner.Hatched,tossed,-Velocity.Dot(hit.GetNormal()),contactSurface,ExperienceSite()))
             {
                 case ChaoImpactOutcome.Hatch:Cracked=hatchImpact=true;hatchNormal=hit.GetNormal();break;
                 case ChaoImpactOutcome.Crack:Cracked=true;break;

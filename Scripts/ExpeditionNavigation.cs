@@ -26,6 +26,7 @@ internal sealed class ExpeditionNavigation
     internal NavigationContext Ground { get; }
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
     internal NaturalWaterBody Water=>water;
+    internal ChaoFlightSurface FlightSurface { get; }
     internal bool ClearWaterLine(Vector3 at)
     {
         probe.Transform=new(Basis.Identity,at+Vector3.Up*.32f);
@@ -44,6 +45,7 @@ internal sealed class ExpeditionNavigation
         this.bounds=bounds;
         this.water=water;
         this.height=height;
+        FlightSurface=new(false,Safe,Nearest,Height,RescueAfter:6,RescueBelow:4,RescueLift:.6f);
         Ground=new(false,bounds,Water:p=>water.Depth(new(p.X,p.Z))>.015f);
         grid=Area==WorldCatalog.Meadow ? 1.6f : 1.1f;
         var space=world.GetWorld3D().DirectSpaceState;
