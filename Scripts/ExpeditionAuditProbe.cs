@@ -40,8 +40,14 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
                 if(afterYield)sample.ExtraStepsAfterYield++;
                 else sample.ExtraStepsOutsideYield++;
             }
+            var at=companion.Body.Position;
+            var xz=new Vector2(at.X,at.Z);
+            var water=team.Navigation.Water;
+            bool submerged=!companion.MotionForCheck.Airborne &&
+                ChaoTraversalProfile.InDeepWater(water.Depth(xz),at.Y,water.LevelAt(xz));
             string phase=companion.Held ? "Held" : companion.InFlight ? "Thrown" :
                 !state.CanAct ? "CannotAct" : state.Deliberation is {State:"Thinking"} ? "Thinking" :
+                submerged ? "DeepWater" : companion.MotionForCheck.Airborne ? "Airborne" :
                 state.Physiology.State.ToString();
             string key=$"{phase}/{steps}";
             sample.StepsPerState[key]=sample.StepsPerState.GetValueOrDefault(key)+1;
@@ -127,6 +133,7 @@ public partial class GardenGame
         const int ticks=1200;
         var member=team.Members.First(m=>m.Pet.Id=="main");
         var companion=team.Members.First(m=>m!=member);
+        var swimmer=team.Members.First(m=>m!=member && m!=companion);
         var audit=new ExpeditionAuditProbe(team);
         team.Discoveries.Enabled=false;
         team.Command("Wait",player.Position);
@@ -143,6 +150,13 @@ public partial class GardenGame
                     break;
                 case 360:
                     ReleaseCompanion(true);
+                    break;
+                case 480:
+                    // Enter the existing lake immersed, so the normal water recovery branch runs.
+                    var point=new Vector2(49,-47);
+                    swimmer.SetIntent(ExpeditionIntent.Observe,swimmer.Body.Position,12);
+                    swimmer.Body.Position=new(point.X,team.Navigation.Water.LevelAt(point)-.25f,point.Y);
+                    swimmer.Body.ResetPhysicsInterpolation();
                     break;
                 case 720:
                     if(!member.Held && !member.InFlight)
