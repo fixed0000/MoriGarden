@@ -292,8 +292,7 @@ public partial class GardenGame : Node3D
         impactSound=SwimAudio.Attach(player,impact:true);
         friend = new CharacterBody3D { Position = new(1.8f,0,3), CollisionLayer = 0 };
         friend.AddToGroup("GardenChao");
-        friend.AddChild(new CollisionShape3D { Position = new(0,.235f,0),
-            Shape = new CapsuleShape3D { Radius=.14f, Height=.41f } });
+        friend.AddChild(ChaoBodyShape.Capsule.Collider());
         AddChild(friend);
         moriAutonomy.WanderTarget=friend.Position+Vector3.Left*2.4f;
         moriAutonomy.Roam=4;

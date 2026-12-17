@@ -116,7 +116,7 @@ internal sealed partial class ExpeditionCompanion
         AssessmentRandom=new Random(seed^0x31A82D);ChoiceVariation=new Random(seed^0x427B91);
         InitLifecycle(seed,session ?? Guid.NewGuid());
         Body=new CharacterBody3D { Name="ExpeditionChao"+slot,Position=at,CollisionLayer=0,CollisionMask=1,FloorSnapLength=.18f };
-        Body.AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });
+        Body.AddChild(ChaoBodyShape.Ball.Collider());
         parent.AddChild(Body); Body.AddToGroup("GardenChao");
         Art=GardenEgg.BuildChaoArt(Body,pet.State,pet.Color); ImportedChao.ApplyDevelopment(Art,pet.State);
         this.navigation=navigation;

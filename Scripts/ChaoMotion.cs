@@ -82,12 +82,11 @@ internal sealed class ChaoMotion
     // Height of the body origin above the floor it stands on (the collider's lowest point on the floor).
     internal static float StandOffset(CharacterBody3D body)
     {
-        if (body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault() is not {} shape) return 0;
-        float half=shape.Shape is CapsuleShape3D capsule ? capsule.Height*.5f : shape.Shape is SphereShape3D sphere ? sphere.Radius : 0;
-        return half-shape.Position.Y+.006f;
+        if (ChaoBody.Collider(body) is not {} shape) return 0;
+        return ChaoBody.SoleBelowRoot(shape)+.006f;
     }
     internal static float BodyRadius(CharacterBody3D body) =>
-        body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault()?.Shape switch { CapsuleShape3D c=>c.Radius, SphereShape3D s=>s.Radius, _=>.15f };
+        ChaoBody.Collider(body)?.Shape switch { CapsuleShape3D c=>c.Radius, SphereShape3D s=>s.Radius, _=>.15f };
     // Where the body origin hangs when its paws reach the top edge (shoulders about .2 above it).
     private float HangY(CharacterBody3D body) => wallTopY+StandOffset(body)-ChaoTraversalProfile.ClimbHangBelowTop;
 
@@ -835,9 +834,9 @@ internal sealed class ChaoMotion
                 if (support.GetTravel().Y<-.003f) body.MoveAndCollide(Vector3.Down*.07f);
                 // The grass mesh is flat. Keep collider soles on the same plane across triangle seams.
                 if (support.GetNormal().Y>.999f && Mathf.Abs(support.GetPosition().Y)<.001f &&
-                    body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault() is {} shape)
+                    ChaoBody.Collider(body) is {} shape)
                 {
-                    float half=shape.Shape is CapsuleShape3D capsule ? capsule.Height*.5f : shape.Shape is SphereShape3D sphere ? sphere.Radius : 0;
+                    float half=ChaoBody.Half(shape.Shape);
                     if (half>0) body.Position=new(body.Position.X,half-shape.Position.Y+.004f,body.Position.Z);
                 }
             }
@@ -925,8 +924,8 @@ internal sealed class ChaoMotion
     }
     private static void SnapLawn(CharacterBody3D body)
     {
-        if (body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault() is not {} shape) return;
-        float half=shape.Shape is CapsuleShape3D capsule ? capsule.Height*.5f : shape.Shape is SphereShape3D sphere ? sphere.Radius : 0;
+        if (ChaoBody.Collider(body) is not {} shape) return;
+        float half=ChaoBody.Half(shape.Shape);
         if (half>0) body.Position=new(body.Position.X,half-shape.Position.Y+.006f,body.Position.Z);
     }
 
