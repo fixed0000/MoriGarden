@@ -291,10 +291,11 @@ internal sealed class ChaoAutonomyExecutor
     // U.8.4д: the answered call counts down once per frame, before the places (island nap, perch, rest,
     // leisure); "called" while the Chao is still farther than CallArrival from the player. Arrival ends
     // the call at once, so the places of the same frame already see it free.
-    internal bool CountCall(in ChaoAutonomyContext c,float dt)
+    internal bool CountCall(in ChaoAutonomyContext c,float dt)=>CountCall(c.Owner.Position,Leader(c),dt);
+    internal bool CountCall(Vector3 from,Vector3 leader,float dt)
     {
         CallRemaining=Mathf.Max(0,CallRemaining-dt);
-        Following=CallRemaining>0 && Flat(c.Owner.Position,Leader(c))>CallArrival;
+        Following=CallRemaining>0 && Flat(from,leader)>CallArrival;
         if (!Following) CallRemaining=0;
         return Following;
     }

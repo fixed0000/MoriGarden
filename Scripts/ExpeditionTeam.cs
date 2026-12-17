@@ -131,7 +131,7 @@ internal sealed class ExpeditionTeam
         foreach(var member in Members)
         {
             if(member.Held || member.InFlight)continue; // in the player's arms or in the air
-            if(command=="Call" && (!member.Pet.State.RespondsToCall || member.Sleeping && member.Pet.State.Energy<12))continue;
+            if(command=="Call" && !member.Layer.Call(player))continue;
             if(command=="Call")heard++;
             // Unified cancel with individual readiness: only companions that respond stop their action.
             member.Cancel(ChaoActionOutcome.Interrupted,"command");
@@ -139,24 +139,26 @@ internal sealed class ExpeditionTeam
             member.CancelWaterPlanning();
             if(command=="Call")member.NoteWaterCall();
             var intent=command=="Wait" ? ExpeditionIntent.Observe : ExpeditionIntent.Follow;
-            float seconds=command=="Wait" ? 3 : command=="Call" ? 14 : 5;
+            float seconds=command=="Wait" ? 3 : command=="Call" ? ChaoAutonomyExecutor.CallSeconds : 5;
             member.Pet.State.ExpeditionDecision=new("Expedition command",
                 new(new(intent.ToString(),null,ChaoFeasibility.Routine,"Accepted command",seconds),command),
                 System.Array.Empty<ChaoOptionScore>());
             if(command=="Wait")member.SetIntent(intent,member.Body.Position,seconds);
             else
             {
-                member.SetIntent(intent,Formation(member,player),seconds);
-                if(command=="Call")member.AnswerCall(seconds);else member.HonorFollowOrder(seconds);
+                bool call=command=="Call";
+                member.SetIntent(intent,call ? CallGoal(player) : Formation(member,player),seconds,keepCall:call);
+                if(!call)member.HonorFollowOrder(seconds);
                 member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();
                 ChaoSounds.Play(member.Art,"voice");
             }
         }
-        // Companions that did not respond still lose their discovery (as before); they resume.
-        Discoveries.CancelAll("command");
+        // A team order changes everyone's plan. A call only interrupts participants who heard it.
+        if(command!="Call")Discoveries.CancelAll("command");
         Shared.Tick();
         if(command=="Call")Message=$"Come here · {heard}/{Members.Count} responded";
     }
+    private Vector3 CallGoal(Vector3 player)=>nav.Safe(player) ? player : nav.Nearest(player);
     private Vector3 Formation(ExpeditionCompanion m,Vector3 player)
     {
         int i=Members.IndexOf(m);float angle=i*Mathf.Tau/3+.5f;
@@ -192,7 +194,11 @@ internal sealed class ExpeditionTeam
             if(m.Intent==ExpeditionIntent.Follow)
             {
                 m.ConsiderWater(dt,nav,player,Members,owner);
-                if(Order==ExpeditionOrder.Follow && !m.ControllingWaterGoal)m.UpdateGoal(Formation(m,player));
+                if(!m.ControllingWaterGoal)
+                {
+                    if(m.AnsweringCall)m.UpdateGoal(CallGoal(player));
+                    else if(Order==ExpeditionOrder.Follow)m.UpdateGoal(Formation(m,player));
+                }
             }
             if(m.Remaining<=0 && !m.Busy)Decide(m,player);
             if(m.Partner is {} partner && (partner.Partner!=m || partner.Remaining<=0))m.Partner=null;

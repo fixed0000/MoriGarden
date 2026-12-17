@@ -20,14 +20,12 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Layer.Held;
-    internal bool Busy=>Held || InFlight || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool Busy=>Held || InFlight || AnsweringCall || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
     // FIX.U7B: answering the player's call (Q) walks, as in the garden (ChaoPlayerCall).
-    internal bool AnsweringCall=>Intent==ExpeditionIntent.Follow && clock<answerCallUntil;
-    internal void AnswerCall(float seconds){HonorFollowOrder(seconds);answerCallUntil=clock+seconds;}
-    private float answerCallUntil;
+    internal bool AnsweringCall=>Layer.Autonomy.Called;
     internal bool Transitioning=>rising.Active || ImportedChao.Pausing(Art);
     internal float NavigationFailure=>route.Status==ChaoRouteStatus.Unreachable ? 9 : route.Progress.NoProgressTime;
     internal float TargetTolerance { get; set; }=.45f;
@@ -160,14 +158,15 @@ internal sealed partial class ExpeditionCompanion
         Body.RemoveChild(previousArt);previousArt.QueueFree();
     }
     internal void SetIntent(ExpeditionIntent intent,Vector3 goal,float duration,bool idea=false,ChaoDeliberationProfile? thought=null,
-        string owner=Executor,Action<ChaoActionOutcome,string>? cancel=null)
+        string owner=Executor,Action<ChaoActionOutcome,string>? cancel=null,bool keepCall=false)
     {
         // The previous action ends first: its period elapsed, or the new intent interrupted it.
         EndAction(Remaining<=0 ? ChaoActionOutcome.PeriodElapsed : ChaoActionOutcome.Interrupted,"Intent replaced: "+intent);
         Pet.State.RestCycle.Wake(this,Remaining<=0 ? ChaoWakeCause.Natural : ChaoWakeCause.Interrupted,rising:lying);
         if((lying || intent==ExpeditionIntent.Investigate && ImportedChao.IsCrawling(Art)) && !rising.Active) { rising.Begin(Art); lying=false; }
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
-        followOrderUntil=answerCallUntil=0;
+        followOrderUntil=0;
+        if(!keepCall)Layer.Autonomy.ClearCall();
         Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0;
         ChaoDecisionEngine.CancelThought(Pet.State,this,"Intent replaced");
         if(idea)ChaoDecisionEngine.BeginThought(Pet.State,this,thought ?? ChaoDecisionEngine.Deliberate(Pet.State,
@@ -236,6 +235,11 @@ internal sealed partial class ExpeditionCompanion
         StepPhysiology(dt); voice.Step(Art,state,Sleeping,dt);
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
+        if(AnsweringCall && !Layer.Autonomy.CountCall(Body.Position,player,dt))
+        {
+            if(waterTrip==null)SetIntent(ExpeditionIntent.Observe,Body.Position,0);
+            else Remaining=0;
+        }
         SyncActionPhase();
         // The reaction holds the body only on support: a sulking companion put off the ground still falls.
         if(Body.TestMove(Body.GlobalTransform,Vector3.Down*.12f) && distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
