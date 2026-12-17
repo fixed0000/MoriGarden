@@ -12,6 +12,10 @@ namespace Mori;
 // A sample reads the simulation after a tick and never advances or seeds it.
 internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
 {
+    private sealed record RouteWindow(int StartTick,int EndTick,string StartIntent,bool StartedDuringCall,
+        string EndIntent,bool EndedDuringCall,
+        float Failure,string Body,string Goal,string Detail);
+
     private sealed class Member(long previousSteps)
     {
         internal long PreviousSteps=previousSteps;
@@ -19,15 +23,21 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
         internal int LongestStationaryRouteTicks;
         internal int ExtraStepsAfterYield;
         internal int ExtraStepsOutsideYield;
+        internal RouteWindow? WorstRoute;
+        internal string RouteStartIntent="";
+        internal bool RouteStartCall;
         internal readonly SortedDictionary<string,int> Intents=new(StringComparer.Ordinal);
         internal readonly SortedDictionary<string,int> StepsPerState=new(StringComparer.Ordinal);
     }
 
     private readonly Dictionary<string,Member> members=team.Members.ToDictionary(
         m=>m.Pet.Id,m=>new Member(m.Pet.State.Physiology.Steps));
+    private readonly bool routeDetail=OS.GetCmdlineUserArgs().Contains("--expedition-core-route-detail");
+    private int tick;
 
     internal void Sample(ExpeditionTeam team,bool afterYield)
     {
+        tick++;
         foreach(var companion in team.Members)
         {
             var sample=members[companion.Pet.Id];
@@ -54,7 +64,19 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
             sample.PreviousSteps=state.Physiology.Steps;
             sample.StationaryRouteTicks=!companion.AtGoal && companion.NavigationFailure>0 &&
                 !companion.Held && !companion.InFlight ? sample.StationaryRouteTicks+1 : 0;
-            sample.LongestStationaryRouteTicks=Math.Max(sample.LongestStationaryRouteTicks,sample.StationaryRouteTicks);
+            if(routeDetail && sample.StationaryRouteTicks==1)
+            {
+                sample.RouteStartIntent=intent;
+                sample.RouteStartCall=companion.AnsweringCall;
+            }
+            if(sample.StationaryRouteTicks>sample.LongestStationaryRouteTicks)
+            {
+                sample.LongestStationaryRouteTicks=sample.StationaryRouteTicks;
+                if(routeDetail)
+                    sample.WorstRoute=new(tick-sample.StationaryRouteTicks+1,tick,sample.RouteStartIntent,
+                        sample.RouteStartCall,intent,companion.AnsweringCall,
+                        companion.NavigationFailure,at.ToString(),companion.Goal.ToString(),companion.RouteDebug);
+            }
         }
     }
 
@@ -73,8 +95,13 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
                     state.Energy,state.Fullness,state.Fun,state.SocialNeed,state.Joy,state.Bond,m.Throws,m.Landings,m.Recoveries };
             }).ToArray()
         };
-        File.WriteAllText(Path.Combine(Path.GetDirectoryName(savePath)!,$"expedition-audit-{seed}.json"),
+        string directory=Path.GetDirectoryName(savePath)!;
+        File.WriteAllText(Path.Combine(directory,$"expedition-audit-{seed}.json"),
             JsonSerializer.Serialize(report));
+        if(routeDetail)
+            File.WriteAllText(Path.Combine(directory,$"expedition-route-detail-{seed}.json"),
+                JsonSerializer.Serialize(members.OrderBy(kv=>kv.Key,StringComparer.Ordinal)
+                    .ToDictionary(kv=>kv.Key,kv=>kv.Value.WorstRoute)));
     }
 
     // Two shape configurations on the same test floor, started at matching heights.
