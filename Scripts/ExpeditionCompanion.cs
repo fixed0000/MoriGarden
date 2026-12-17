@@ -46,6 +46,9 @@ internal sealed partial class ExpeditionCompanion
         if(Impact.Showing || upsetShown){Impact.Advance(dt);upsetShown=Impact.Showing;Orb?.SetUpset(upsetShown);}
         distress.Tick(dt);Orb?.SetDistressed(distress.Upset);
     }
+    // A cocoon still belongs to the team's physics context. Only its intentions
+    // and movement are suspended.
+    internal void StepInactive(float dt)=>StepPhysiology(dt);
     // FIX.U7B: the garden's pickup reaction, throw and landing (ChaoDistress, ChaoPlayerThrow).
     private readonly ChaoDistress distress=new();
     private Vector3 throwVelocity;
