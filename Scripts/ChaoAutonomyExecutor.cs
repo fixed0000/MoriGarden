@@ -33,9 +33,9 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoTouch Touch=new();
 
     // U.8.3г: one construction order for every Chao (the resident's): the perch draws, then the leisure.
-    internal ChaoAutonomyExecutor()
+    internal ChaoAutonomyExecutor(bool gardenPlaces=true)
     {
-        Perch=new();Leisure=new();
+        Perch=new(gardenPlaces);Leisure=new(initialDelay:gardenPlaces ? null : 4);
     }
 
     // U.8.4а (decision 5): the gait rate of the walk to the bed, the same for every Chao.

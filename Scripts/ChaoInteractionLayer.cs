@@ -24,6 +24,7 @@ internal interface IChaoLayerOwner
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
     ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
+    void InterruptInteraction(string reason) {}
     // One physiology step of this Chao in the current context (the garden loop's or its own).
     void StepPhysiology(float dt);
     // The world puts the body at a spot (the Chao machine, a reset, a landing); the owner records it.
@@ -128,9 +129,9 @@ internal sealed class ChaoInteractionLayer
         AtPlayersFeet=false;
         var a=Autonomy;
         if (!owner.Hatched || State==null) { eggHeld=true; return; }
-        if (Held) return;
-        State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",()=>
+        bool started=State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",()=>
         {
+            owner.InterruptInteraction("Picked up");
             owner.AdapterIfCreated?.CancelAction("Picked up by player");
             Can?.Cancel(Body);
             owner.Courtship?.Suspend(Body);
@@ -140,7 +141,7 @@ internal sealed class ChaoInteractionLayer
             a.Rising.Cancel(); a.Touch.Cancel(); ImportedChao.ClearActionPause(Art);
             a.Wander.ClearRoute("picked up");
         },()=>GodotObject.IsInstanceValid(Body));
-        Distress.PickUp(Art,State.Carry.WokeOnPickup);
+        if(started)Distress.PickUp(Art,State.Carry.WokeOnPickup);
     }
 
     // The player's hands hold this Chao at a point this frame (shaking: an egg rocked with X).
@@ -225,6 +226,16 @@ internal sealed class ChaoInteractionLayer
         Cracked=!owner.Hatched && !thrown && ShakeTime>5;
         Art.Rotation=Vector3.Zero;
         ShakeTime=0;
+    }
+
+    internal void AbortFlight()
+    {
+        if(!InFlight)return;
+        InFlight=Tossed=false;
+        flightSeconds=0;
+        Velocity=Vector3.Zero;
+        Distress.Reset();
+        Motion.Reset();
     }
 
     internal bool Call(Vector3 at)

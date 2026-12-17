@@ -19,7 +19,7 @@ internal sealed partial class ExpeditionCompanion
     internal bool AtGoal=>route.Status==ChaoRouteStatus.Arrived;
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
-    internal bool Held=>Pet.State.Carry.HeldBy(ImportedChao.PlayerCarry);
+    internal bool Held=>Layer.Held;
     internal bool Busy=>Held || InFlight || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
@@ -37,68 +37,61 @@ internal sealed partial class ExpeditionCompanion
     // takes a standalone step of its own.
     internal ChaoSimulationContext? PhysiologyContext { get; set; }
     private readonly ChaoSimulationContext standalonePhysiology=new("companion (direct)",ChaoRestContext.Expedition);
-    private void StepPhysiology(float dt)
+    private void StepMeters(float dt)
     {
         var context=PhysiologyContext;
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         Pet.State.Physiology.Step(context,dt);
-        // The impact contract's display timer (hard landings, and since FIX.U7B a throw).
-        if(Impact.Showing || upsetShown){Impact.Advance(dt);upsetShown=Impact.Showing;Orb?.SetUpset(upsetShown);}
-        distress.Tick(dt);Orb?.SetDistressed(distress.Upset);
     }
+    private void StepPhysiology(float dt){Layer.StepPhysiologyForCheck(dt);Layer.AdvanceClocks(dt);}
     // A cocoon still belongs to the team's physics context. Only its intentions
     // and movement are suspended.
     internal void StepInactive(float dt)=>StepPhysiology(dt);
     // FIX.U7B: the garden's pickup reaction, throw and landing (ChaoDistress, ChaoPlayerThrow).
-    private readonly ChaoDistress distress=new();
-    private Vector3 throwVelocity;
-    private float flightTime;
-    internal bool InFlight { get; private set; }
+    private ChaoDistress distress=>Layer.Distress;
+    internal bool InFlight=>Layer.InFlight;
     internal bool Distressed=>distress.Busy;
     internal int Throws { get; private set; }
     internal int Landings { get; private set; }
     // Thrown from the player's arms: the carry ends as "thrown", the flight belongs to Distress.
     internal void Thrown(Vector3 impulse)
     {
-        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"thrown");
-        motion.Reset();throwVelocity=impulse;flightTime=0;InFlight=true;Throws++;
+        Layer.Release(impulse,true);
+        Throws++;
         Intent=ExpeditionIntent.Observe;Remaining=0;
-        ChaoPlayerThrow.Begin(Pet.State,Pet.State.CanAct,true,distress,Impact);
     }
     // In the air until the landing; a flight over nothing (off the area) comes down on the area's
     // nearest safe ground, and a landing in deep water or on unwalkable ground is moved there too.
     internal void StepThrown(float dt,ExpeditionNavigation nav)
     {
-        var state=Pet.State;
-        StepPhysiology(dt);voice.Step(Art,state,false,dt);
-        flightTime+=dt;
-        if(flightTime>6 || Body.Position.Y<nav.Height(Body.Position.X,Body.Position.Z)-4)
-        {Body.Position=nav.Nearest(Body.Position)+Vector3.Up*.6f;Body.ResetPhysicsInterpolation();flightTime=0;}
-        if(!distress.ThrowStep(Body,Art,ref throwVelocity,dt,hasPond:false,state))return;
-        InFlight=false;Landings++;motion.Reset();
-        if(!nav.Safe(Body.Position)){Body.Position=nav.Nearest(Body.Position);Body.ResetPhysicsInterpolation();}
-        SetIntent(ExpeditionIntent.Observe,Body.Position,1.2f);
+        navigation=nav;
+        StepPhysiology(dt);
+        if(!Layer.StepFlight(dt).Landed)return;
+        Landings++;
+        motion.Reset();
+        SetIntent(ExpeditionIntent.Observe,Body.Position,ChaoAutonomyExecutor.SetDownWait);
     }
     // A relocation of the team while a companion flies: it lands where it is put.
-    internal void AbortFlight(){if(!InFlight)return;InFlight=false;throwVelocity=Vector3.Zero;distress.Reset();motion.Reset();}
+    internal void AbortFlight()=>Layer.AbortFlight();
     // U.6 FIX: a fall from a ledge or a failed flight lands through the same contract as Mori and
     // the residents: one HardLanding upset per landing, 9 s of display.
-    internal readonly ChaoImpact Impact=new();
-    private bool upsetShown;
+    internal ChaoImpact Impact=>Layer.Impact;
     private bool Move(Vector3 direction,PetState state,bool running,bool water,float dt,float? surface=null)
     {
         bool moving=motion.Step(Body,direction,state,running,water,dt,false,out bool hardLanding,expeditionSurface:surface);
-        if(Impact.Landing(state,hardLanding,hardLanding ? ChaoExperience.SiteAt(state,Body.Position.X,Body.Position.Y,Body.Position.Z,null,ActionArea.Replace("expedition/","")) : null)){upsetShown=true;Orb?.SetUpset(true);}
+        if(Impact.Landing(state,hardLanding,hardLanding ? ChaoExperience.SiteAt(state,Body.Position.X,Body.Position.Y,Body.Position.Z,null,ActionArea.Replace("expedition/","")) : null))Orb?.SetUpset(true);
         return moving;
     }
     internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
     internal int Recoveries { get; private set; }
     internal readonly Random Random, AssessmentRandom, ChoiceVariation;
-    private readonly ChaoMotion motion=new() { GardenPond=false };
+    internal ChaoInteractionLayer Layer { get; }
+    private ExpeditionNavigation? navigation;
+    private ChaoMotion motion=>Layer.Motion;
     internal ChaoMotion MotionForCheck=>motion;
     private readonly ChaoWander steering=new() { GardenLandmarks=false };
     private readonly ChaoRising rising=new();
-    private readonly ChaoVocal voice=new();
+    private ChaoVocal voice=>Layer.Voice;
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
     private readonly Dictionary<(long,long),float> blockedEdges=new();
     private bool CompanionThinking => ChaoDecisionEngine.OwnsThought(Pet.State,this);
@@ -114,7 +107,7 @@ internal sealed partial class ExpeditionCompanion
             replans=route.Retries, replanReason=route.ReplanReason, cancelReason=route.CancelReason,
             noProgressTime=route.Progress.NoProgressTime, stallTime=route.Progress.StallTime, lastFailure=route.Failure } };
 
-    internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot,Guid? session=null)
+    internal ExpeditionCompanion(Node3D parent,ExpeditionPet pet,Vector3 at,int slot,Guid? session=null,ExpeditionNavigation? navigation=null)
     {
         Pet=pet;int seed=17;foreach(char letter in pet.Id)seed=unchecked(seed*31+letter);Random=new Random(seed);
         AssessmentRandom=new Random(seed^0x31A82D);ChoiceVariation=new Random(seed^0x427B91);
@@ -123,7 +116,31 @@ internal sealed partial class ExpeditionCompanion
         Body.AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });
         parent.AddChild(Body); Body.AddToGroup("GardenChao");
         Art=GardenEgg.BuildChaoArt(Body,pet.State,pet.Color); ImportedChao.ApplyDevelopment(Art,pet.State);
+        this.navigation=navigation;
+        Layer=new(new LayerOwner(this,parent),new ChaoAutonomyExecutor(gardenPlaces:false));
+        motion.GardenPond=false;
         Goal=at; Remaining=2+slot*1.7f;
+    }
+    private sealed class LayerOwner(ExpeditionCompanion member,Node3D world) : IChaoLayerOwner
+    {
+        public CharacterBody3D Body=>member.Body;
+        public Node3D Art=>member.Art;
+        public PetState State=>member.Pet.State;
+        public bool Hatched=>!State.IsEgg;
+        public string Id=>member.Pet.Id;
+        public string Color=>member.Pet.Color;
+        public GardenGame? Garden=>null;
+        public Node3D World=>world;
+        public GardenActivityAdapter Adapter=>throw new InvalidOperationException("The expedition owns its intent slot.");
+        public GardenActivityAdapter? AdapterIfCreated=>null;
+        public GardenCourtship? Courtship=>null;
+        public AudioStreamPlayer3D SwimSound=>throw new InvalidOperationException("The expedition owns its water traversal.");
+        public ChaoAutonomyEnvironment Environment=>ChaoAutonomyEnvironment.For(GardenZone.Expedition);
+        public ChaoFlightSurface FlightSurface=>member.navigation?.FlightSurface ?? new(false);
+        public void StepPhysiology(float dt)=>member.StepMeters(dt);
+        public void Place(Vector3 at){Body.Position=at;Body.ResetPhysicsInterpolation();}
+        public void Hatch()=>throw new InvalidOperationException("Eggs cannot join an expedition.");
+        public void InterruptInteraction(string reason)=>member.CancelForInteraction(reason);
     }
     // Editor rebind: only the view changes. The action (identity, target, phase, reservations,
     // shared session), the water phase, the route and every generator stay; thought ownership
@@ -184,33 +201,34 @@ internal sealed partial class ExpeditionCompanion
     // Shared carry contract (the same as Mori and the residents): this adapter's cancellation runs
     // inside the contract, which wakes the rest once and owns the Held state. A companion carried
     // into the next area is already held by the player: no second reaction, the held time goes on.
+    private void CancelForInteraction(string reason)
+    {
+        Cancel(ChaoActionOutcome.Interrupted,reason);
+        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0;
+        ChaoDecisionEngine.CancelThought(Pet.State,this,reason);
+        ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
+        ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
+        ResetGroundRoute(reason); blockedEdges.Clear();
+        Intent=ExpeditionIntent.Observe; Remaining=0;
+    }
     internal void BeginHeld()
     {
-        void CancelForPickup()
-        {
-            Cancel(ChaoActionOutcome.Interrupted,"Picked up");
-            ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0; ChaoDecisionEngine.CancelThought(Pet.State,this,"Picked up");
-            ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
-            ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
-            ResetGroundRoute("picked up"); blockedEdges.Clear();
-        }
-        var body=Body;
-        if(!Pet.State.Carry.PickUp(ImportedChao.PlayerCarry,"Player",CancelForPickup,()=>GodotObject.IsInstanceValid(body)))CancelForPickup();
-        distress.PickUp(Art,Pet.State.Carry.WokeOnPickup);
-        Intent=ExpeditionIntent.Observe; Remaining=0;
+        if(Held)CancelForInteraction("Resumed carry");
+        Layer.PickUp();
     }
     internal void StepHeld(float dt)
     {
-        var state=Pet.State;
-        state.Carry.Lifted(ImportedChao.PlayerCarry);
-        StepPhysiology(dt); voice.Step(Art,state,false,dt); ImportedChao.ApplyDevelopment(Art,state);
+        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
+        Layer.Hold(Body.Position,false,dt);
     }
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)
     {
-        Pet.State.Carry.Release(ImportedChao.PlayerCarry,"set down"); distress.PutDown(); Body.Position=at; Body.Rotation=new(0,Body.Rotation.Y,0); Body.ResetPhysicsInterpolation(); motion.Reset();
+        Layer.Owner.Place(at);
+        Body.Rotation=new(0,Body.Rotation.Y,0);
+        Layer.SetDownHere();
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
-        SetIntent(ExpeditionIntent.Observe,at,1.2f);
+        SetIntent(ExpeditionIntent.Observe,at,ChaoAutonomyExecutor.SetDownWait);
     }
     internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
     {

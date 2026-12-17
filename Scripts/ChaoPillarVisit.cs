@@ -175,7 +175,7 @@ internal sealed class ChaoPillarVisit
     private void Release(){if(reservation!=null)registry?.Release(reservation);reservation=null;}
     private int pillar=-1;
     private Vector3 top, face, heading, stepFrom;
-    private float elapsed, gait, look, clock, footingY, rest=8+GD.Randf()*12;
+    private float elapsed, gait, look, clock, footingY, rest;
     private bool fly, routeActive, turningBack, hasHop;
     private Vector3 hop;
     private readonly List<Vector3> legs=new(3);
@@ -187,7 +187,12 @@ internal sealed class ChaoPillarVisit
     private static readonly Vector3[] TerraceEnds={new(-1.2f,0,16.5f),new(12.0f,0,26.2f)};
     private int hopFails;
     private const float HopLength=5.5f;
-    private float requestUntil, decideIn=4+GD.Randf()*4, lastAsked=-1;
+    private float requestUntil, decideIn, lastAsked=-1;
+    internal ChaoPillarVisit(bool gardenPlaces=true)
+    {
+        rest=8+(gardenPlaces ? GD.Randf()*12 : 0);
+        decideIn=4+(gardenPlaces ? GD.Randf()*4 : 0);
+    }
     // A rock route chosen and waiting for the owner to start it through ChaoMotion.CliffTarget.
     internal bool RouteRequested { get; private set; }
     internal void RouteStarted() { RouteRequested=false; routeActive=true; }

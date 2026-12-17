@@ -33,7 +33,8 @@ internal sealed class ChaoLeisure
     private string habitSession="";
     private PetState? owner;
     private System.Collections.Generic.IReadOnlyList<LeisurePlaceScore> scores=System.Array.Empty<LeisurePlaceScore>();
-    internal ChaoLeisure(System.Random? random=null){destinationRandom=random ?? new System.Random();injectedRandom=random!=null;}
+    internal ChaoLeisure(System.Random? random=null,float? initialDelay=null)
+    {delay=initialDelay ?? (4+GD.Randf()*5);destinationRandom=random ?? new System.Random();injectedRandom=random!=null;}
     internal ChaoGardenObservation Observation {get;}=new();
     // An unbound executor (no area yet) behaves as in Mori Garden, as before.
     private string Zone=>area.Length==0 ? LeisureDestinationCatalog.Area : area;
@@ -51,7 +52,7 @@ internal sealed class ChaoLeisure
     private void Publish()
     {if(owner!=null)owner.LeisureSelection=new(area,CurrentDestinationId,recentRoute,recentSky,outcome,scores);}
     internal void RebindState(PetState state){owner=state;Publish();}
-    private float delay=4+GD.Randf()*5, pause, elapsed, gait, restTime;
+    private float delay, pause, elapsed, gait, restTime;
     private int waypoint;
     internal int ReplanTotal => steer.ReplanTotal;
     internal Vector3? CurrentWaypoint=>Observation.Goal ?? (Active ? goal : null);

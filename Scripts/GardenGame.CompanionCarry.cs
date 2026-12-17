@@ -69,8 +69,6 @@ public partial class GardenGame
         if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { member.Pet.State.Carry.Release(ImportedChao.PlayerCarry,"companion left the area"); heldCompanion=null; return; }
         member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*.14f);
         member.Body.Rotation=player.Rotation;
-        ImportedChao.HeldPose(member.Art,time);
-        member.Art.Position=Vector3.Zero;
     }
 
     // Leaving the expedition (or moving mid pickup/set-down) with a companion in the arms is not allowed.

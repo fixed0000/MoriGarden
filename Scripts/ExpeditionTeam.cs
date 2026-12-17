@@ -37,7 +37,7 @@ internal sealed class ExpeditionTeam
         {
             var entry=ExpeditionRoster.Available(owner).First(p=>p.Id==id);
             var spawn=Spawn(player,Members.Count,Members.Select(m=>m.Body.Position));
-            Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId){ActionArea="expedition/"+nav.Area});
+            Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId,nav){ActionArea="expedition/"+nav.Area});
         }
         foreach(var m in Members)
         {
