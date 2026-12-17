@@ -24,7 +24,7 @@ public partial class GardenGame
     }
 
     // The Chao the free hands can pet: the nearest one that can be petted (one rule for every Chao).
-    private ChaoInteractionLayer? PettableChao() => HandsFreeToPet() ? GardenChao()
+    private ChaoInteractionLayer? PettableChao() => HandsFreeToPet() ? PlayerCareChao()
         .Where(chao=>chao.CanPet && !GardenSocialUses(chao.Body) && player.Position.DistanceTo(chao.Body.Position)<1.65f)
         .OrderBy(chao=>chao.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
     private bool HandsFreeToPet() => !racing && heldChao==null && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;

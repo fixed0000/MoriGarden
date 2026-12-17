@@ -48,7 +48,7 @@ public partial class GardenGame
             // U.8.5г: one rule for every Chao: the nearest one that can receive and faces the player
             // (on a tie the first listed, the main Chao). A temporarily unwilling nearest receiver
             // does not send the gift past it.
-            var candidate=GardenChao()
+            var candidate=(heldFruit!=null ? PlayerCareChao() : GardenChao())
                 .Where(chao=>chao.State is { CanAct:true } && chao.CanReceive && !introductions.Uses(chao.Body) &&
                     Faces(chao.Body.Position,1.25f))
                 .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
@@ -289,8 +289,9 @@ public partial class GardenGame
         heldAnimal==null && heldShell==null && heldChao==null && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
         ChaoReadyNearby(2.1f);
     // U.8.5г: a Chao that can act and receive is within range (the same rule for every Chao).
-    private bool ChaoReadyNearby(float range) => GardenChao().Any(chao=>chao.CanReceive && chao.State is { CanAct:true } &&
+    private bool ChaoReadyNearby(float range) => PlayerCareChao().Any(chao=>chao.CanReceive && chao.State is { CanAct:true } &&
         player.Position.DistanceTo(chao.Body.Position)<range);
+    internal void SaveExpeditionCare()=>Save();
 
     private void Face(Vector3 target)
     {

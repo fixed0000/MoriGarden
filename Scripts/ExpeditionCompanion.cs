@@ -20,7 +20,7 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Layer.Held;
-    internal bool Busy=>Held || InFlight || AnsweringCall || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool Busy=>Held || InFlight || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
@@ -135,6 +135,8 @@ internal sealed partial class ExpeditionCompanion
         public AudioStreamPlayer3D SwimSound=>throw new InvalidOperationException("The expedition owns its water traversal.");
         public ChaoAutonomyEnvironment Environment=>ChaoAutonomyEnvironment.For(GardenZone.Expedition);
         public ChaoFlightSurface FlightSurface=>member.navigation?.FlightSurface ?? new(false);
+        public bool CareBlocked=>member.lying || member.rising.Active || member.motion.Airborne ||
+            member.ControllingWaterGoal || member.Held;
         public void StepPhysiology(float dt)=>member.StepMeters(dt);
         public void Place(Vector3 at){Body.Position=at;Body.ResetPhysicsInterpolation();}
         public void Hatch()=>throw new InvalidOperationException("Eggs cannot join an expedition.");
@@ -245,6 +247,11 @@ internal sealed partial class ExpeditionCompanion
         if(Body.TestMove(Body.GlobalTransform,Vector3.Down*.12f) && distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
         if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
         if(state.RestCycle.Owns(this) && state.RestCycle.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)state.RestCycle.Finish(this);
+        if(Layer.StepPlayerCare(dt,out bool careChanged))
+        {
+            if(careChanged && Body.GetTree().CurrentScene is GardenGame game)game.SaveExpeditionCare();
+            return;
+        }
         if (CompanionThinking)
         {
             if(ChaoDecisionEngine.CriticalNeed(state))

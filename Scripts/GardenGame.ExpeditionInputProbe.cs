@@ -50,13 +50,31 @@ public partial class GardenGame
         player.ResetPhysicsInterpolation();
         Face(member.Body.Position);
         float bond=member.Pet.State.Bond;
+        Press(Key.Q);
+        bool callBeforePet=member.AnsweringCall;
         Press(Key.F);
         bool petSession=pettedChao?.Body==member.Body;
+        bool callAfterPet=member.AnsweringCall;
+        float petBondChange=member.Pet.State.Bond-bond;
+        for(int tick=0;tick<240 && pettedChao!=null;tick++)await Frame();
+        player.Position=member.Body.Position+line.Direction;
+        player.ResetPhysicsInterpolation();
+        Face(member.Body.Position);
+        member.Pet.State.Fullness=55;
+        float fullnessBefore=member.Pet.State.Fullness;
         pet.BagFruit++;
         Press(Key.H);
         bool fruitInHand=heldFruit!=null;
-        for(int tick=0;tick<30;tick++)await Frame();
-        bool fruitOffered=offeredChao?.Body==member.Body;
+        bool fruitOffered=false;
+        int bites=0;
+        for(int tick=0;tick<1800 && heldFruit!=null;tick++)
+        {
+            await Frame();
+            fruitOffered|=offeredChao?.Body==member.Body;
+            bites=heldFruit?.Bites ?? bites;
+            if(bites>0)break;
+        }
+        float foodGain=member.Pet.State.Fullness-fullnessBefore;
         if(offeredChao!=null)FinishOffer();
         if(heldFruit is {} fruit){fruit.Regrow();heldFruit=null;}
         player.Position=member.Body.Position+line.Direction;
@@ -94,8 +112,8 @@ public partial class GardenGame
         var travelResult=new { heldBefore,heldAfter=Snapshot(moved),restingBefore,restingAfter=Snapshot(other),
             sameHeldState=ReferenceEquals(member.Pet.State,moved.Pet.State),
             sameRestingState=ReferenceEquals(resting.Pet.State,other.Pet.State) };
-        var result=new { calls,care=new { petSession,bondChange=member.Pet.State.Bond-bond,fruitInHand,
-            fruitOffered },setDown,travel=travelResult };
+        var result=new { calls,care=new { petSession,petBondChange,callBeforePet,callAfterPet,fruitInHand,
+            fruitOffered,bites,foodGain },setDown,travel=travelResult };
         string path=Path.Combine(Path.GetDirectoryName(savePath)!,"expedition-inputs.json");
         File.WriteAllText(path,JsonSerializer.Serialize(result));
         GD.Print("EXPEDITION_INPUTS: "+path);

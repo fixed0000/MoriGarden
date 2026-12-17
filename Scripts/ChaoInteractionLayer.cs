@@ -24,6 +24,7 @@ internal interface IChaoLayerOwner
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
     ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
+    bool CareBlocked=>false;
     void InterruptInteraction(string reason) {}
     // One physiology step of this Chao in the current context (the garden loop's or its own).
     void StepPhysiology(float dt);
@@ -88,9 +89,9 @@ internal sealed class ChaoInteractionLayer
     internal float Upset { get=>Impact.ShowSeconds; set=>Impact.SetShown(value); }
     internal void ShowUpset(float duration=5)=>Impact.Show(duration);
 
-    internal bool CanReceive=>!Autonomy.Rising.Active && !Autonomy.Touch.Active && !Motion.IsSwimmingAt(Body.Position) &&
+    internal bool CanReceive=>!owner.CareBlocked && !Autonomy.Rising.Active && !Autonomy.Touch.Active && !Motion.IsSwimmingAt(Body.Position) &&
         owner.Courtship?.IsBlooming(Body)!=true && !Asleep && !Autonomy.IslandNap.IsNapping && !InFlight && !Distress.Busy && !Reserved;
-    internal bool CanPet=>!Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body.Position) && !Asleep && !Autonomy.IslandNap.IsNapping &&
+    internal bool CanPet=>!owner.CareBlocked && !Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body.Position) && !Asleep && !Autonomy.IslandNap.IsNapping &&
         !InFlight && !Held && !Reserved && !Distress.Busy && State?.CanAct==true && (PetCooldown<=0 || Autonomy.Interests.HasMeal);
     // A shared session takes this Chao: what it was doing on its own stops (every Chao).
     internal void PauseForSocial()
@@ -263,6 +264,7 @@ internal sealed class ChaoInteractionLayer
         var a=Autonomy;
         if ((!CanPet && !eatingGift) || State==null) return;
         bool eating=a.Interests.InterruptMeal(Body,Art) || eatingGift;
+        owner.InterruptInteraction("Petted by player");
         if (a.Leisure.WatchingSky) a.Rising.Begin(Art);
         a.Leisure.Cancel(Art);
         a.Touch.Begin(State,Art,eating);
@@ -280,6 +282,7 @@ internal sealed class ChaoInteractionLayer
     internal void ReserveForOffer()
     {
         var a=Autonomy;
+        owner.InterruptInteraction("Player offered an item");
         Can?.Cancel(Body);
         Reserved=true;
         a.IslandNap.Cancel(Art);
@@ -288,6 +291,18 @@ internal sealed class ChaoInteractionLayer
         a.FruitReaction.Interrupt(Art);
     }
     internal void FinishOffer() { Reserved=false; Autonomy.RestartWander(); }
+    internal bool PlayerCareActive=>Reserved || Autonomy.Touch.Active || Autonomy.Interests.HasMeal;
+
+    // Drive only care that the player already started. The area still owns
+    // autonomous decisions, item selection and movement.
+    internal bool StepPlayerCare(float dt,out bool changed)
+    {
+        changed=false;
+        if(Reserved || Autonomy.Touch.Step(Art,dt))return true;
+        return State is {} state && Autonomy.Interests.HasMeal &&
+            Autonomy.Interests.Step(Body,Art,state,Motion,dt,false,System.Array.Empty<FruitTree>(),
+                System.Array.Empty<ToyCar>(),out changed);
+    }
 
     internal string Id=>owner.Id;
     // U.8.5г: a gift handoff, the petting session and the machine are the target Chao's own state.
