@@ -130,7 +130,9 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     {
         rest.Actor=this;
         rest.ChaoId=Data.Id;
-        ChaoBodyFactory.Attach(this);
+        CollisionLayer=0;
+        AddToGroup("GardenChao");
+        AddChild(new CollisionShape3D { Position=new(0,.18f,0),Shape=new SphereShape3D { Radius=.17f } });
         swimSound=SwimAudio.Attach(this);
         if (Data.Hatched) MakeHatchling();
         else
