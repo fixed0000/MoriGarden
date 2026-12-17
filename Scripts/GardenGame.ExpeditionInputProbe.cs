@@ -9,11 +9,69 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    // Position-controlled throws complement player-actions-check, which tests
+    // the full keyboard-to-carry path. Motion and recovery use the live team.
+    private async Task MeasureExpeditionFlightSurfaces(ExpeditionTeam team)
+    {
+        team.Discoveries.Enabled=false;
+        team.Command("Wait",player.Position);
+        var member=team.Members.First(m=>m.Pet.Id=="main");
+        var nav=team.Navigation;
+        var ground=StraightExpeditionLine(nav,8)!.Value.From;
+        var rock=world.GetChildren().OfType<MeadowObstacleSite>()
+            .First(site=>site.Data.Kind==MeadowObstacleKind.ClimbableRock).Data.Landings[0];
+        var lake=new Vector2(49,-47);
+        var edge=nav.Ground.Bounds!.Value.End;
+        float outsideX=edge.X+2;
+        var cases=new (string Surface,Vector3 Start)[]{
+            ("dry ground",ground+Vector3.Up),
+            ("rock shelf",rock+Vector3.Left*3.8f+Vector3.Up),
+            ("deep water",new(lake.X,nav.Water.LevelAt(lake)+1,lake.Y)),
+            ("below expedition edge",new(outsideX,nav.Height(outsideX,0)-4.1f,0))
+        };
+        var results=new List<object>();
+        bool allLandedSafely=true;
+        foreach(var test in cases)
+        {
+            member.AbortFlight();
+            member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,30);
+            member.Body.Position=test.Start;
+            member.Body.ResetPhysicsInterpolation();
+            var state=member.Pet.State;
+            float joy=state.Joy;
+            float relationship=state.RelationshipWith();
+            int upsets=member.Impact.Upsets;
+            member.Thrown(Vector3.Right*6.2f+Vector3.Up*4.6f);
+            int ticks=0;
+            var previous=test.Start;
+            float largestMotion=0;
+            while(member.InFlight && ticks<600)
+            {
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                largestMotion=Mathf.Max(largestMotion,previous.DistanceTo(member.Body.Position));
+                previous=member.Body.Position;
+                ticks++;
+            }
+            bool landed=!member.InFlight,safe=nav.Safe(previous);
+            allLandedSafely&=landed && safe;
+            results.Add(new { test.Surface,ticks,landed,safe,
+                finalPosition=previous.ToString(),largestMotion,joyChange=state.Joy-joy,
+                relationshipChange=state.RelationshipWith()-relationship,
+                upsets=member.Impact.Upsets-upsets,pose=(member.Art as ImportedChao)?.PoseKind.ToString() });
+        }
+        string path=Path.Combine(Path.GetDirectoryName(savePath)!,"expedition-flight-surfaces.json");
+        File.WriteAllText(path,JsonSerializer.Serialize(results));
+        GD.Print("EXPEDITION_FLIGHT_SURFACES: "+path);
+        if(!allLandedSafely)throw new System.InvalidOperationException("A controlled throw did not land on safe expedition ground");
+    }
+
     // Measure the actual keyboard dispatch on the expedition scene. This probe
     // owns its isolated player and member positions, but does not step the team.
     private async Task MeasureExpeditionInputs(ExpeditionTeam team)
     {
         var member=team.Members.First(m=>m.Pet.Id=="main");
+        if(int.TryParse(OS.GetEnvironment("MORI_EXPEDITION_PROBE_RUN"),out int run))
+            member.Pet.State.Run=run;
         team.Discoveries.Enabled=false;
         team.Command("Wait",player.Position);
         var line=StraightExpeditionLine(team.Navigation,18)
@@ -112,7 +170,7 @@ public partial class GardenGame
         var travelResult=new { heldBefore,heldAfter=Snapshot(moved),restingBefore,restingAfter=Snapshot(other),
             sameHeldState=ReferenceEquals(member.Pet.State,moved.Pet.State),
             sameRestingState=ReferenceEquals(resting.Pet.State,other.Pet.State) };
-        var result=new { calls,care=new { petSession,petBondChange,callBeforePet,callAfterPet,fruitInHand,
+        var result=new { run=member.Pet.State.Run,calls,care=new { petSession,petBondChange,callBeforePet,callAfterPet,fruitInHand,
             fruitOffered,bites,foodGain },setDown,travel=travelResult };
         string path=Path.Combine(Path.GetDirectoryName(savePath)!,"expedition-inputs.json");
         File.WriteAllText(path,JsonSerializer.Serialize(result));

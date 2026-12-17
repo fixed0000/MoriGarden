@@ -48,6 +48,12 @@ public partial class GardenGame
                 GetTree().Quit();
                 return;
             }
+            if(OS.GetCmdlineUserArgs().Contains("--expedition-core-flight-probe"))
+            {
+                await MeasureExpeditionFlightSurfaces(team);
+                GetTree().Quit();
+                return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--expedition-audit-live"))
             {
                 await MeasureLiveExpedition(team);
