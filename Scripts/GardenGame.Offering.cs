@@ -11,7 +11,7 @@ public partial class GardenGame
     private void UpdateOffering(float dt)
     {
         if ((offerTime>0 || thinkTime>0 || eatTime>0) &&
-            offeredChao is {} wet && GardenArt.IsPondWater(wet.Body.Position))
+            offeredChao is { InWaterForOffer:true })
         {
             FinishOffer();
             heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
@@ -286,7 +286,7 @@ public partial class GardenGame
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&
         eatTime<=0 && heldFruit is { Bites:0 } && pet.FruitCount(heldFruit.Kind)<12;
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
-        heldAnimal==null && heldShell==null && heldChao==null && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
+        heldAnimal==null && heldShell==null && !HandsHoldChao && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
         ChaoReadyNearby(2.1f);
     // U.8.5г: a Chao that can act and receive is within range (the same rule for every Chao).
     private bool ChaoReadyNearby(float range) => PlayerCareChao().Any(chao=>chao.CanReceive && chao.State is { CanAct:true } &&

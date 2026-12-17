@@ -27,7 +27,7 @@ public partial class GardenGame
     private ChaoInteractionLayer? PettableChao() => HandsFreeToPet() ? PlayerCareChao()
         .Where(chao=>chao.CanPet && !GardenSocialUses(chao.Body) && player.Position.DistanceTo(chao.Body.Position)<1.65f)
         .OrderBy(chao=>chao.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
-    private bool HandsFreeToPet() => !racing && heldChao==null && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
+    private bool HandsFreeToPet() => !racing && !HandsHoldChao && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
 
     private void PetFriend()
     {
@@ -36,7 +36,7 @@ public partial class GardenGame
         var meal=eatTime>0 && heldFruit!=null ? offeredChao : null;
         if (meal!=null)
         {
-            if (player.Position.DistanceTo(meal.Body.Position)>1.65f || GardenArt.IsPondWater(meal.Body.Position)) return;
+            if (player.Position.DistanceTo(meal.Body.Position)>1.65f || meal.InWaterForOffer) return;
             heldFruit!.Place(meal.Body.Position+meal.Body.Basis.Z*.55f+Vector3.Up*.18f);
             heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
         }

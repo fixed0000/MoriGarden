@@ -41,7 +41,12 @@ internal sealed partial class ExpeditionCompanion
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         Pet.State.Physiology.Step(context,dt);
     }
-    private void StepPhysiology(float dt){Layer.StepPhysiologyForCheck(dt);Layer.AdvanceClocks(dt);}
+    private void StepPhysiology(float dt)
+    {
+        Layer.StepPhysiology(dt);
+        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
+        Layer.AdvanceClocks(dt);
+    }
     // A cocoon still belongs to the team's physics context. Only its intentions
     // and movement are suspended.
     internal void StepInactive(float dt)=>StepPhysiology(dt);
@@ -135,8 +140,18 @@ internal sealed partial class ExpeditionCompanion
         public AudioStreamPlayer3D SwimSound=>throw new InvalidOperationException("The expedition owns its water traversal.");
         public ChaoAutonomyEnvironment Environment=>ChaoAutonomyEnvironment.For(GardenZone.Expedition);
         public ChaoFlightSurface FlightSurface=>member.navigation?.FlightSurface ?? new(false);
+        public bool InWaterForOffer
+        {
+            get
+            {
+                if(member.navigation is not {} nav)return false;
+                var at=Body.Position;
+                var point=new Vector2(at.X,at.Z);
+                return ChaoTraversalProfile.InDeepWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
+            }
+        }
         public bool CareBlocked=>member.lying || member.rising.Active || member.motion.Airborne ||
-            member.ControllingWaterGoal || member.Held;
+            member.ControllingWaterGoal || member.Held || InWaterForOffer;
         public void StepPhysiology(float dt)=>member.StepMeters(dt);
         public void Place(Vector3 at){Body.Position=at;Body.ResetPhysicsInterpolation();}
         public void Hatch()=>throw new InvalidOperationException("Eggs cannot join an expedition.");
@@ -219,8 +234,8 @@ internal sealed partial class ExpeditionCompanion
     }
     internal void StepHeld(float dt)
     {
-        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
         Layer.Hold(Body.Position,false,dt);
+        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
     }
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)

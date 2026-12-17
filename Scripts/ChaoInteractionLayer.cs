@@ -24,6 +24,7 @@ internal interface IChaoLayerOwner
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
     ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
+    bool InWaterForOffer=>GardenArt.IsPondWater(Body.Position);
     bool CareBlocked=>false;
     void InterruptInteraction(string reason) {}
     // One physiology step of this Chao in the current context (the garden loop's or its own).
@@ -62,6 +63,7 @@ internal sealed class ChaoInteractionLayer
     internal Node3D Art=>owner.Art;
     internal PetState? State=>owner.State;
     internal bool Hatched=>owner.Hatched;
+    internal bool InWaterForOffer=>owner.InWaterForOffer;
 
     // Flight state (settable: checks stage flights through the main Chao's compatibility views).
     internal bool InFlight { get; set; }
