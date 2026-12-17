@@ -26,9 +26,19 @@ public partial class GardenGame
         var random=new Random(seed);
         // MORI_EXPEDITION_SIM_TIRED=1 starts tired and hungry (Energy 35–50, Fullness 20–40) with the same draws.
         bool tiredStart=OS.GetEnvironment("MORI_EXPEDITION_SIM_TIRED")=="1";
+        bool auditTwin=audit!=null && OS.GetCmdlineUserArgs().Contains("--expedition-audit-twin");
         var nav=team.Navigation;
         foreach(var m in team.Members)
         {
+            if(auditTwin && m.Pet.Id=="main")
+            {
+                // Keep the input fixture and consume the legacy setup draws so the player script
+                // and the remaining members receive the same sequence for this seed.
+                random.Next(-100,101);random.Next(-100,101);random.Next(0,1001);
+                random.Next(0,45);random.Next(0,40);
+                random.Next(0,900);random.Next(0,500);random.Next(100,900);
+                continue;
+            }
             var st=m.Pet.State;
             st.Curiosity=random.Next(-100,101);st.Sociability=random.Next(-100,101);st.Initiative=random.Next(0,1001);
             int energyDraw=random.Next(0,45),fullnessDraw=random.Next(0,40);
@@ -83,7 +93,7 @@ public partial class GardenGame
             }
             team.Step(dt,playerAt,camera);
             ExpeditionSimulationTick(team);
-            audit?.Sample(team);
+            audit?.Sample(team,i%240==1);
             if(carried!=null)carried.Body.Position=playerAt+Vector3.Up*.9f;
             foreach(var ev in team.Discoveries.Events)
             {string key="discovery:"+(ev.Action.StartsWith("cancelled",StringComparison.Ordinal) ? ev.Action : ev.Action.Split(':')[0]);events[key]=events.GetValueOrDefault(key)+1;}

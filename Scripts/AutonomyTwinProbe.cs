@@ -127,7 +127,7 @@ internal static class AutonomyTwinProbe
     // The call needs Bond >= CallBondThreshold (both loops); the free fixture keeps Bond 0, so only call scenarios raise it.
     private static void Bonded(Subject s)=>s.State.Bond=Math.Max(s.State.Bond,PetState.CallBondThreshold);
 
-    private static PetState Twin(string name)=>new()
+    internal static PetState Twin(string name)=>new()
     {
         Name=name,Run=180,Swim=320,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,
         Personality=new(){Curious=60,Energetic=60,Carefree=40,Chatty=0,Solitude=0},FavoriteToy="Rattle"
@@ -192,6 +192,8 @@ internal static class AutonomyTwinProbe
             if(scenario=="garden"){await Garden(g,directory,seed,seconds);return;}
             g.SetPhysicsProcess(false);GD.Seed(seed);
             var twin=Twin("Twin");
+            if(OS.GetCmdlineUserArgs().Contains("--expedition-audit-twin"))
+                twin.FavoriteFruit=FruitKinds.Blue;
             if(scenario is "call-meal"){twin.Fullness=12;}
             var host=variant=="mori" ? twin : Twin("Host");
             host.GardenEggs.Clear();

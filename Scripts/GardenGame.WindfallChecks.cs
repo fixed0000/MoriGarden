@@ -16,7 +16,12 @@ public partial class GardenGame
         try
         {
             GD.Seed(71217);
-            pet=new PetState { Name="Mori",Run=35,Energy=100,Fullness=100,Bond=90 };
+            bool auditTwin=OS.GetCmdlineUserArgs().Contains("--expedition-sim") &&
+                OS.GetCmdlineUserArgs().Contains("--expedition-audit-probe") &&
+                OS.GetCmdlineUserArgs().Contains("--expedition-audit-twin");
+            pet=auditTwin ? AutonomyTwinProbe.Twin("Twin") :
+                new PetState { Name="Mori",Run=35,Energy=100,Fullness=100,Bond=90 };
+            if(auditTwin)pet.FavoriteFruit=FruitKinds.Blue;
             for(int i=1;i<=2;i++)pet.GardenEggs.Add(new() { Id=$"meadow-test-{i}",Hatched=true,Color=i==1 ? "Black" : "Yellow",
                 Chao=new() { Run=35,Energy=100,Fullness=100,Bond=90 } });
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
@@ -37,6 +42,12 @@ public partial class GardenGame
             var team=expeditionTeam!;
             if(travel.ExpeditionArea!=WorldCatalog.Meadow || team.Members.Count!=3)throw new Exception("Meadow entry lost the team");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            if(OS.GetCmdlineUserArgs().Contains("--expedition-audit-live"))
+            {
+                await MeasureLiveExpedition(team);
+                GetTree().Quit();
+                return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--expedition-sim"))
             {
                 await SimulateExpedition(team);
