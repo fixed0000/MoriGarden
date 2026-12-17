@@ -14,7 +14,8 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
 {
     private sealed record RouteWindow(int StartTick,int EndTick,string StartIntent,bool StartedDuringCall,
         string EndIntent,bool EndedDuringCall,
-        float Failure,string Body,string Goal,string Detail);
+        float Failure,string Body,string Goal,string Detail,
+        string StartBody="",float MaxDisplacement=0,string Player="",float PlayerDistance=0,float NearestMember=0,string Water="");
 
     private sealed class Member(long previousSteps)
     {
@@ -26,6 +27,8 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
         internal RouteWindow? WorstRoute;
         internal string RouteStartIntent="";
         internal bool RouteStartCall;
+        internal Vector3 RouteStartBody;
+        internal float RouteDisplacement;
         internal readonly SortedDictionary<string,int> Intents=new(StringComparer.Ordinal);
         internal readonly SortedDictionary<string,int> StepsPerState=new(StringComparer.Ordinal);
     }
@@ -68,14 +71,21 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
             {
                 sample.RouteStartIntent=intent;
                 sample.RouteStartCall=companion.AnsweringCall;
+                sample.RouteStartBody=at;sample.RouteDisplacement=0;
             }
+            if(routeDetail && sample.StationaryRouteTicks>0)
+                sample.RouteDisplacement=Math.Max(sample.RouteDisplacement,ExpeditionCompanion.Flat(at,sample.RouteStartBody));
             if(sample.StationaryRouteTicks>sample.LongestStationaryRouteTicks)
             {
                 sample.LongestStationaryRouteTicks=sample.StationaryRouteTicks;
                 if(routeDetail)
                     sample.WorstRoute=new(tick-sample.StationaryRouteTicks+1,tick,sample.RouteStartIntent,
                         sample.RouteStartCall,intent,companion.AnsweringCall,
-                        companion.NavigationFailure,at.ToString(),companion.Goal.ToString(),companion.RouteDebug);
+                        companion.NavigationFailure,at.ToString(),companion.Goal.ToString(),companion.RouteDebug,
+                        sample.RouteStartBody.ToString(),sample.RouteDisplacement,team.LastPlayerForCheck.ToString(),
+                        ExpeditionCompanion.Flat(at,team.LastPlayerForCheck),
+                        team.Members.Where(o=>o!=companion).Select(o=>ExpeditionCompanion.Flat(at,o.Body.Position)).DefaultIfEmpty(99).Min(),
+                        companion.WaterDebug);
             }
         }
     }

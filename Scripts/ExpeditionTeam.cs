@@ -15,6 +15,8 @@ internal sealed class ExpeditionTeam
     private readonly ExpeditionNavigation nav;
     internal ExpeditionNavigation Navigation=>nav;
     private Vector3 anchor,lastPlayer;
+    // Read-only, for the expedition audit probe (U.9.1b route windows).
+    internal Vector3 LastPlayerForCheck=>lastPlayer;
     private readonly Dictionary<string,(Vector3 Desired,Vector3 Goal)> formation=new();
     private float playerSpeed;
     // The trip is a context: one action session (the garden's reservations) and one index of
