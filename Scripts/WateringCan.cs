@@ -170,7 +170,7 @@ public partial class WateringCan : Node3D
                     ChaoThought.Clear(art,pet,this);
                     Next(Stage.Pond);
                 }
-                else if(ChaoDecisionEngine.OwnsThought(pet,this))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                else if(ChaoDecisionEngine.OwnsThought(pet,this))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                 break;
             case Stage.Pond:
                 if (CarryTo(actor,art,pet,motion,PondBank,dt))

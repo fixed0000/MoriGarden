@@ -719,7 +719,7 @@ internal sealed class ChaoBallGame
     }
     private static bool Facing(ChaoIntroductions.Candidate c,ChaoIntroductions.Candidate other)
     {var to=other.Actor.Position-c.Actor.Position;to.Y=0;var forward=c.Actor.GlobalBasis.Z;forward.Y=0;return to.LengthSquared()>1e-4f && forward.Normalized().Dot(to.Normalized())>.94f;}
-    private static EmotionOrb? Orb(ChaoIntroductions.Candidate c)=>c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+    private static EmotionOrb? Orb(ChaoIntroductions.Candidate c)=>c.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
     private static void Face(ChaoIntroductions.Candidate c,Vector3 at,float dt){var delta=at-c.Actor.Position;c.Actor.Rotation=new(0,Mathf.LerpAngle(c.Actor.Rotation.Y,Mathf.Atan2(delta.X,delta.Z),1-Mathf.Exp(-10*dt)),0);}
     private void Next(Phase next)
     {

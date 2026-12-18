@@ -266,7 +266,7 @@ public partial class ToyCar : CharacterBody3D
             member.placementFrom=member.Position; member.placementRotation=member.Rotation; member.placementTurn=member.Quaternion.Normalized();
             member.placementTo=member.PlacementPoint(member.player);
             member.playing=member.PlayDuration;
-            member.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stop();
+            member.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
         }
     }
     public virtual bool CanPickUp => !held && !inFlight;
@@ -406,7 +406,7 @@ public partial class ToyCar : CharacterBody3D
             CompleteLearnedPlay();
             FinishEnsemble(successful:true);
             if(!shared)CompleteSoloHabit();
-            GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stop();
+            GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
             placementFrom=Position;
             placementRotation=Rotation; placementTurn=Quaternion.Normalized();
             placementTo=PlacementPoint(player);
@@ -440,8 +440,8 @@ public partial class ToyCar : CharacterBody3D
         socialActorId=null;
         preferenceSession="";
         habitSession="";
-        GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stop();
-        if (IsInstanceValid(playArt)) { playArt!.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,null,false); ImportedChao.PauseAfterAction(playArt); }
+        GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
+        if (IsInstanceValid(playArt)) { playArt!.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,null,false); ImportedChao.PauseAfterAction(playArt); }
         if (strap!=null) strap.Hide();
         if (IsBeachBall) DropBall();
         player=null;

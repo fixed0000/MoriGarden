@@ -137,7 +137,7 @@ internal sealed class ChaoInteractionLayer
             owner.Adapter.Coordinator.ProtectTransition("protected physical transition");
     }
 
-    private WateringCan? Can=>owner.World.GetNodeOrNull<WateringCan>("WateringCan");
+    private WateringCan? Can=>owner.World.GetNodeOrNull<WateringCan>(NodeNames.WateringCan);
 
     // The player's hands take this Chao. Shared carry contract: this adapter cancels what the Chao was
     // doing; the contract wakes the rest once (WakeDisturbed) and owns the Held state. An egg has no

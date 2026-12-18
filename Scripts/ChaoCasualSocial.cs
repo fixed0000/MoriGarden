@@ -142,7 +142,7 @@ internal sealed class ChaoCasualSocial
     {
         riseA.Cancel();riseB.Cancel();
         foreach(var c in new[]{a,b})if(c!=null && Valid(c))
-        {ImportedChao.ClearActionPause(c.Art);ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);c.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,null,false);}
+        {ImportedChao.ClearActionPause(c.Art);ImportedChao.MovePose(c.Art,0,false,false,false,false,false,false);c.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,null,false);}
         a=b=null;completed=null;
         availability=Runtime.Phase==CasualSocialPhase.Finish ? "Inactive; completed" : "Inactive; "+Runtime.LastCancellationReason;
     }

@@ -101,7 +101,7 @@ internal sealed partial class ExpeditionCompanion
     private bool CompanionThinking => ChaoDecisionEngine.OwnsThought(Pet.State,this);
     private float nextPlan, clock, elapsed, phase, followOrderUntil;
     private bool lying, sitRest;
-    private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+    private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
     internal object NavigationDiagnostic=>NavigationView();
     internal object NavigationView(object? reservations=null,object? expedition=null)=>new { owner=ControllingWaterGoal ? "Water crossing" : "Expedition",reservations,expedition,

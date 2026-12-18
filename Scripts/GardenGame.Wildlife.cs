@@ -6,7 +6,7 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    private WildlifeWorld? Wildlife=>zone==GardenZone.Expedition ? world.GetNodeOrNull<WildlifeWorld>("Wildlife") : null;
+    private WildlifeWorld? Wildlife=>zone==GardenZone.Expedition ? world.GetNodeOrNull<WildlifeWorld>(NodeNames.Wildlife) : null;
     private OptionButton bagAnimals=null!;
     private Button takeAnimalButton=null!;
     private Label animalBagLabel=null!;

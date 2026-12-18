@@ -88,8 +88,8 @@ public partial class GardenGame
             var model=(ImportedChao)friendArt;model.StepVocal(pet,false,0);var artId=model.GetInstanceId();var voiceId=model.GetNode<AudioStreamPlayer3D>("ChaoVoice").GetInstanceId();
             pet.Fun=5;Check(flute.BeginPlay(friend,pet),"real flute session starts");flute.PlayPose(friend,friendArt);
             int itemCount=pet.LearnedPreferences.ToyPreferences["flute"].ExperienceCount;int habitCount=pet.ActivityHabits.Entries["Play"].ExperienceCount;
-            var stream=flute.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream;Check(Edit("main","toys","flute",.12m)!=null,"edit during actual musical play");flute.PlayPose(friend,friendArt);model.StepVocal(pet,false,0);
-            Check(flute.Performing && model.GetInstanceId()==artId && voiceId==model.GetNode<AudioStreamPlayer3D>("ChaoVoice").GetInstanceId() && ReferenceEquals(stream,flute.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream),"play, audio channels and model survive runtime rebind");
+            var stream=flute.GetNode<AudioStreamPlayer3D>(NodeNames.ChaoCue).Stream;Check(Edit("main","toys","flute",.12m)!=null,"edit during actual musical play");flute.PlayPose(friend,friendArt);model.StepVocal(pet,false,0);
+            Check(flute.Performing && model.GetInstanceId()==artId && voiceId==model.GetNode<AudioStreamPlayer3D>("ChaoVoice").GetInstanceId() && ReferenceEquals(stream,flute.GetNode<AudioStreamPlayer3D>(NodeNames.ChaoCue).Stream),"play, audio channels and model survive runtime rebind");
             pet.History.Seconds+=150;
             for(float t=0;t<flute.PlayDuration+.6f;t+=.05f){StepMoriPhysiology(.05f);flute.Advance(.05f);if(flute.PlayedBy(friend))flute.PlayPose(friend,friendArt);}
             Check(pet.LearnedPreferences.ToyPreferences["flute"].ExperienceCount==itemCount+1 && pet.ActivityHabits.Entries["Play"].ExperienceCount==habitCount+1,"real completion after rebind credits item and habit exactly once");

@@ -92,7 +92,7 @@ internal partial class GreenhouseMission : Node3D
         {
             var awake=team.Members.Where(m=>!m.Sleeping && ExpeditionCompanion.Flat(m.Body.Position,player.Position)<12).ToArray();
             foreach(var pet in awake)
-                pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();
+                pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
             if(awake.Length>0)ChaoSounds.Play(awake[0].Art,"voice");changed=false;reactionDelay=6;
         }
     }

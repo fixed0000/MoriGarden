@@ -165,7 +165,7 @@ public partial class GardenGame
                 var watcher=new object();
                 ImportedChao.Attend(art,watcher,role.Actor.GlobalPosition+role.Actor.GlobalBasis.Z*2+Vector3.Up*.3f,60,seconds:5);
                 ImportedChao.Express(art,watcher,ChaoExpression.Delighted,5);
-                art.GetNode<EmotionOrb>("MoodOrb").SetIdea(watcher,"!",true);
+                art.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetIdea(watcher,"!",true);
                 Present(role);
                 int transfers=ChaoGrip.Transfers;
                 var old=art;
@@ -177,7 +177,7 @@ public partial class GardenGame
                 Check(next!=old && ChaoGrip.Transfers==transfers+1 && moved!=null && ReferenceEquals(moved,holder.Lease) &&
                     ChaoGrip.Owned(next) && ChaoGrip.OwnedBy(next,item) && newGap<=ChaoGrip.ContactTolerance,
                     $"{role.Name}: the grip moves to the replacement and reaches with the new arms (gap {newGap:F4} m)");
-                Check(next.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph=="!" && next.Expression==ChaoExpression.Delighted &&
+                Check(next.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph=="!" && next.Expression==ChaoExpression.Delighted &&
                     next.ExpressionOwnerName=="Object",
                     $"{role.Name}: face and symbol keep their owner on the replacement");
                 holder.Release();
@@ -201,7 +201,7 @@ public partial class GardenGame
                 _=before;
 
                 // 7. Owner-scoped face and symbol: no foreign clear, freed owners lapse.
-                var orb=third.GetNode<EmotionOrb>("MoodOrb");
+                var orb=third.GetNode<EmotionOrb>(NodeNames.MoodOrb);
                 var a=new Node();AddChild(a);var b=new object();
                 orb.SetIdea(a,"?",false);orb.SetIdea(b,null,false);
                 Check(orb.CurrentGlyph=="?",$"{role.Name}: another owner cannot clear a symbol");

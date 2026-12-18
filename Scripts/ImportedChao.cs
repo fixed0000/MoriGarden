@@ -1016,7 +1016,7 @@ public partial class ImportedChao : Node3D
         ReceivePose(art,.88f);
         Pose(art,ChaoPoseKind.Distress);Express(art,CryOwner,ChaoExpression.Sad,.3f);
         art.Rotation=new(.22f,0,.07f*Mathf.Sin(remaining*23));
-        var tears=art.GetNodeOrNull<Node3D>("Tears");
+        var tears=art.GetNodeOrNull<Node3D>(NodeNames.Tears);
         if (tears==null)
         {
             tears=new Node3D { Name="Tears" };
@@ -1028,7 +1028,7 @@ public partial class ImportedChao : Node3D
         tears.Position=Vector3.Up*(.225f-Mathf.PosMod(remaining*-.27f,.13f));
     }
 
-    public static void StopCrying(Node3D art) => art.GetNodeOrNull<Node3D>("Tears")?.Hide();
+    public static void StopCrying(Node3D art) => art.GetNodeOrNull<Node3D>(NodeNames.Tears)?.Hide();
 
     public static void SetHappy(Node3D art,bool happy)
     {

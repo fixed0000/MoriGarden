@@ -14,7 +14,7 @@ internal static class ChaoThought
     {
         if(ChaoDecisionEngine.ForeignThought(pet,owner))return;
         ImportedChao.EndThink(art);
-        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(owner,null,false);
+        art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(owner,null,false);
     }
 }
 

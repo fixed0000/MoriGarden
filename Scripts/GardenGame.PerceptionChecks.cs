@@ -87,7 +87,7 @@ public partial class GardenGame
             Check(ChaoPerception.Check(observer,point,range:-1).Status==ChaoVisibility.InvalidQuery &&
                 ChaoPerception.Check(observer,point,facing:Vector3.Zero,minimumDot:0).Status==ChaoVisibility.InvalidQuery,
                 "Invalid query parameters are rejected before raycasting");
-            var orbital=grown.GetNode<EmotionOrb>("MoodOrb");
+            var orbital=grown.GetNode<EmotionOrb>(NodeNames.MoodOrb);
             orbital.SetIdea(next,"!",false);
             orbital.SetIdea(a,null,false);
             orbital.SetIdea(this,null,false);
@@ -151,13 +151,13 @@ public partial class GardenGame
             Check(channels.Owns(right,leftArm),"Releasing the old owner leaves the new owner intact");
             var replacement=ImportedChao.Build(observer,"stone");
             var orbOwner=ChaoAttentionOwner.Runtime("replacement fixture");
-            grown.GetNode<EmotionOrb>("MoodOrb").SetIdea(orbOwner,"!",false);
+            grown.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetIdea(orbOwner,"!",false);
             ImportedChao.Attend(grown,orbOwner,observer.GlobalPosition+Vector3.Back*3,65,seconds:2);
             var blinkDeadline=grown.BlinkDeadline;
             var clock=grown.PresentationClock;
             ImportedChao.RebindPresentation(grown,replacement);
             Check(replacement.PresentationClock==clock && replacement.BlinkDeadline==blinkDeadline &&
-                replacement.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph=="!",
+                replacement.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph=="!",
                 "A replacement model retains the running visual clock, blink deadline and scoped symbol");
             Check(!replacement.VisualOwnership.Owns(right,leftArm),"A replacement cannot accept the old model's channel lease");
             var carriedPet=new PetState();

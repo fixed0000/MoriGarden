@@ -70,7 +70,7 @@ internal static class ChaoSounds
     public static void Play(Node3D owner,string cue,float start=0)
     {
         if(owner is ImportedChao model && cue is "voice" or "angry" or "sniff" or "breath" or "snore" && model.PlayAnimationVoice(cue,start))return;
-        var audio=owner.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue");
+        var audio=owner.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue);
         if (audio==null)
         {
             audio=new AudioStreamPlayer3D { Name="ChaoCue",VolumeDb=-11,MaxDistance=15 };

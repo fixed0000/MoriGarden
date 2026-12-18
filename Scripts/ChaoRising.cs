@@ -40,16 +40,16 @@ internal sealed class ChaoTouch
         if (eating)
         {
             pet.Upset(ChaoUpset.MealInterrupted);
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetHappy(false);
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.ReactUpset(8);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetHappy(false);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.ReactUpset(8);
         }
-        else { pet.Pet(); art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.WaitForPetting(); }
+        else { pet.Pet(); art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.WaitForPetting(); }
     }
     public void Cancel()
     {
         Active=false; Held=false;
-        if (GodotObject.IsInstanceValid(currentArt)) currentArt!.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
+        if (GodotObject.IsInstanceValid(currentArt)) currentArt!.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
         currentArt=null;
     }
     public bool Step(Node3D art,float dt)
@@ -59,13 +59,13 @@ internal sealed class ChaoTouch
         if (!upset && elapsed>=2 && !celebrated)
         {
             celebrated=true;
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(true);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(true);
         }
         if (elapsed>=5 || !Held && elapsed>=(upset ? .95f : 3.1f))
         {
             Active=false; Held=false;
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
             ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             ImportedChao.PauseAfterAction(art);
             return true;

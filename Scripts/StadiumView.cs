@@ -110,7 +110,7 @@ internal sealed class StadiumView
         if(Root.FindChild("RefereeFlagR",true,false) is Node3D right)right.Rotation=new(0,0,fight.Finished && fight.Winner==fight.B.Id ? .1f : .65f);
     }
 
-    internal void Celebrate(){if(actors.Count>0)actors[0].Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,"!",true);}
+    internal void Celebrate(){if(actors.Count>0)actors[0].Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,"!",true);}
     private void ReleaseResources(){if(released)return;released=true;cameraShell.Dispose();}
     internal void Dispose(){ReleaseResources();if(GodotObject.IsInstanceValid(Root)){Root.GetParent().RemoveChild(Root);Root.QueueFree();}}
 }

@@ -31,7 +31,7 @@ public partial class GardenGame
             var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).ToArray();var actors=new CharacterBody3D[]{friend}.Concat(residents).ToArray();
             var models=new[]{(ImportedChao)friendArt}.Concat(residents.Select(e=>(ImportedChao)e.Art)).ToArray();var states=new[]{pet}.Concat(residents.Select(e=>e.Chao!)).ToArray();
             var ids=new[]{"main"}.Concat(residents.Select(e=>e.Data.Id)).ToArray();
-            for(int i=0;i<4;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>("MoodOrb").WaitForPetting();}
+            for(int i=0;i<4;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();}
             IdleGestureDiagnostic D(int i)=>models[i].IdleGestureDiagnostics ?? throw new Exception("No bound idle controller: "+ids[i]);
             void Visual(int frames=1)
             {for(int f=0;f<frames;f++)for(int i=0;i<4;i++){ImportedChao.MovePose(models[i],0,false,false,false,false,false,false);models[i]._PhysicsProcess(1f/60);}}

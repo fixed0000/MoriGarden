@@ -27,7 +27,7 @@ public partial class GardenGame
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).ToArray();var actors=new CharacterBody3D[]{friend}.Concat(residents).ToArray();
             var models=new[]{(ImportedChao)friendArt}.Concat(residents.Select(e=>(ImportedChao)e.Art)).ToArray();var states=new[]{pet}.Concat(residents.Select(e=>e.Chao!)).ToArray();var ids=new[]{"main"}.Concat(residents.Select(e=>e.Data.Id)).ToArray();
-            for(int i=0;i<4;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>("MoodOrb").WaitForPetting();}
+            for(int i=0;i<4;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();}
             Check(models.All(m=>m.GetChildren().OfType<AudioStreamPlayer3D>().Count(a=>a.Name=="ChaoVoice")==1),"each bound model owns exactly one channel even before its first voice");
             ChaoVocalDiagnostic D(int i)=>models[i].VocalDiagnostics ?? throw new Exception("Missing actual voice");
             var suppressionSamples=new Dictionary<string,int>();
@@ -66,11 +66,11 @@ public partial class GardenGame
             var sharedBall=new ChaoBallGame(null,BallVariant.Ground);bool sawToss=false;int pairVoices=D(0).SpecialCount+D(1).SpecialCount;
             for(int f=0;f<2400;f++)
             {sharedBall.Advance(1f/30,pet,both,both,new[]{beach});for(int i=0;i<2;i++){states[i].AdvanceCurrentState(1f/30,false);models[i].StepVocal(states[i],false,1f/30,true);models[i]._PhysicsProcess(1f/30);}sawToss|=sharedBall.Stage=="Toss";if(f%200==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(f>2 && !sharedBall.Active)break;}
-            Check(sawToss && D(0).SpecialCount+D(1).SpecialCount>pairVoices && beach.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stream is AudioStreamWav,"actual ball pair uses personal voices while ball retains its own WAV channel");sharedBall.Cancel();Idle();
+            Check(sawToss && D(0).SpecialCount+D(1).SpecialCount>pairVoices && beach.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stream is AudioStreamWav,"actual ball pair uses personal voices while ball retains its own WAV channel");sharedBall.Cancel();Idle();
             ImportedChao.BindPresentation(friendArt,pet,false,"main");Idle();var instrument=world.GetChildren().OfType<ToyCar>().First(t=>t.IsFlute);pet.Fun=0;
-            Check(instrument.BeginPlay(friend,pet),"real flute starts");instrument.PlayPose(friend,friendArt);var stream=instrument.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream;int voices=D(0).AmbientCount;
+            Check(instrument.BeginPlay(friend,pet),"real flute starts");instrument.PlayPose(friend,friendArt);var stream=instrument.GetNode<AudioStreamPlayer3D>(NodeNames.ChaoCue).Stream;int voices=D(0).AmbientCount;
             for(int f=0;f<30*60;f++){instrument.Advance(1f/60);instrument.PlayPose(friend,friendArt);pet.AdvanceCurrentState(1f/60,false);models[0].StepVocal(pet,false,1f/60);models[0]._PhysicsProcess(1f/60);}
-            Check(ReferenceEquals(stream,instrument.GetNode<AudioStreamPlayer3D>("ChaoCue").Stream) && stream is AudioStreamWav && D(0).AmbientCount==voices,"real instrument WAV/channel preserved, background voice suppressed");instrument.CancelPlay(friend);Idle();
+            Check(ReferenceEquals(stream,instrument.GetNode<AudioStreamPlayer3D>(NodeNames.ChaoCue).Stream) && stream is AudioStreamWav && D(0).AmbientCount==voices,"real instrument WAV/channel preserved, background voice suppressed");instrument.CancelPlay(friend);Idle();
             Tick(2);for(int i=0;i<4;i++)ImportedChao.SleepPose(models[i],5,states[i].Manners);Tick(12,true);
             Check(D(0).LastVocalKind=="SleepBreath" && D(0).SleepCount>0,"normal non-snoring sleep uses original Breath");
             states[1].Personality!.BigEater=75;Tick(10,true);Check(D(1).LastVocalKind=="Snore","original Glutton snore rule preserved");

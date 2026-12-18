@@ -40,7 +40,7 @@ public partial class GardenGame
             ChaoShellAttachment.Sync(art,true,state.CanAct ? WornShell(id,true) : null);
             // Chao deliberately use collision layer 0 for their existing navigation.
             // This shell-only contact surface leaves that navigation and player contacts intact.
-            var contact=actor.GetNodeOrNull<AnimatableBody3D>("ShellContact");
+            var contact=actor.GetNodeOrNull<AnimatableBody3D>(NodeNames.ShellContact);
             if(contact==null)
             {
                 contact=new AnimatableBody3D{Name="ShellContact",Position=new(0,.225f,0),SyncToPhysics=false,CollisionMask=EggShellBody.ShellLayer};
@@ -80,7 +80,7 @@ public partial class GardenGame
     {
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
-        {if(ChaoDecisionEngine.OwnsThought(offeredChao!.State!,offeringThought))art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        {if(ChaoDecisionEngine.OwnsThought(offeredChao!.State!,offeringThought))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
         var grip=(shellGrip??=new(heldShell)).Hold(art);
         ImportedChao.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));

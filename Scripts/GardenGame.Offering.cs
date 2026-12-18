@@ -139,7 +139,7 @@ public partial class GardenGame
                             "Consider offered toy",1-familiarity,familiarity,experience,.15f,.08f,rejectToy ? 2 : 1));
                         ChaoDecisionEngine.BeginThought(recipient,offeringThought,profile);
                         thinkTime=Math.Max(float.Epsilon,profile.Seconds);
-                        if(profile.Seconds>0)art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                        if(profile.Seconds>0)art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                     }
                 }
                 else if (heldFruit!=null)
@@ -167,7 +167,7 @@ public partial class GardenGame
                 {
                     heldToy?.HoldByChao(subject,art);
                     if(ChaoDecisionEngine.OwnsThought(recipient,offeringThought))
-                        art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetThinking(true);
+                        art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                 }
             }
             else
@@ -264,7 +264,7 @@ public partial class GardenGame
                 ChaoDecisionEngine.CancelThought(receiver,offeringThought,"Handoff interrupted");
                 ChaoThought.Clear(art,receiver,offeringThought);
             }
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetMealHappy(false);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
             if (completed) ImportedChao.PauseAfterAction(art);
             target.FinishOffer(); // U.8.5г: the receiver's wander restarts (every Chao)
         }

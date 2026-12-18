@@ -175,7 +175,7 @@ internal sealed class ChaoMusicGroup
             !leadInstrument.Performing || !visitor.Pet.CanAct || !leader.Pet.CanAct || GardenArt.IsPondWater(visitor.Actor.Position) || (lease-=dt)<=0)
         { Cancel(null,ChaoActionOutcome.ExecutionFailed,"Ensemble no longer available to join"); return; }
         time+=dt;
-        var orb=visitor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+        var orb=visitor.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
         if (stage==0)
         {
             if(!ChaoDecisionEngine.AdvanceThought(visitor.Pet,this,dt))
@@ -209,7 +209,7 @@ internal sealed class ChaoMusicGroup
         var musicianId=leader.Id;
         var member=visitorSeat;
         instrument=null; instrumentReservation=null; visitor=leader=null; leadInstrument=null; scan=4; visitorSeat=null;
-        actor.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,"",true);
+        actor.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,"",true);
         // The visitor's own action continues into its performance (no restart); the instrument ends it.
         if (!propToPlay.BeginReservedPlay(actor.Actor,actor.Pet,reserved,member?.Slot,member?.Action))
         {

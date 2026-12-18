@@ -53,7 +53,7 @@ internal static class ChaoBody
     }
 
     internal static CollisionShape3D? Collider(Node3D body) =>
-        body.GetNodeOrNull<CollisionShape3D>("ChaoCollider") ?? body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
+        body.GetNodeOrNull<CollisionShape3D>(NodeNames.ChaoCollider) ?? body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
 
     // Half the vertical extent of the collision shape (0 for shapes a Chao body never uses).
     internal static float Half(Shape3D? shape) =>

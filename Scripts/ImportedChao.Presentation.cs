@@ -55,8 +55,8 @@ public partial class ImportedChao
             AttentionTarget=model.attention?.ToString(), AirPhase=phase.ToString(),
             GripOwner=ChaoGrip.Owned(art) ? ChaoGrip.For(art).Owner?.GetType().Name : null,
             ExpressionOwner=model.ExpressionCurrent ? model.expressionAction?.Owner ?? model.ExpressionOwnerName : null,
-            SymbolOwner=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.IdeaOwner,
-            Symbol=model.GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph
+            SymbolOwner=model.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.IdeaOwner,
+            Symbol=model.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.CurrentGlyph
         } : null;
     private Quaternion previousHead;
     private bool headInitialized,poseInitialized,heldExternally;
@@ -108,7 +108,7 @@ public partial class ImportedChao
             next.expressionIntensity=previous.expressionIntensity;
             next.expressionPose=previous.expressionPose;
         }
-        if(previous.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} oldOrb && next.GetNodeOrNull<EmotionOrb>("MoodOrb") is {} newOrb)
+        if(previous.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb) is {} oldOrb && next.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb) is {} newOrb)
             oldOrb.CopyReactionTo(newOrb);
         // The logical authority over the base pose and an active paw contact move to the new model.
         // The owner keeps its identity and lifetime; the new model's own joints are written by the

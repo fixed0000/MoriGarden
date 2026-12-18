@@ -71,7 +71,7 @@ public partial class ImportedChao
     {
         if(art is not ImportedChao chao)return float.NaN;
         var actor=(Node3D)chao.GetParent();
-        chao.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(f,!finished && f.CheerReaction>0 || finished && winner==f.Id ? "!" : null,!finished && f.CheerReaction>0 || finished && winner==f.Id);
+        chao.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(f,!finished && f.CheerReaction>0 || finished && winner==f.Id ? "!" : null,!finished && f.CheerReaction>0 || finished && winner==f.Id);
         var fight=FightPose(f,actor,out var face);
         if(finished){FinishPose(chao,f,fight,face,winner,method,endAge);return float.NaN;}
         if(f.Action is KarateAction.Approach or KarateAction.Retreat)

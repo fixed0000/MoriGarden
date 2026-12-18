@@ -40,7 +40,7 @@ public partial class GardenGame
             touch.Cancel();
             state.Mood.React(ChaoEmotion.Afraid,.8f,3,"visual-check",95);
             ImportedChao.BindPresentation(friendArt,state,false,"needs-test");ImportedChao.ApplyDevelopment(friendArt,state);
-            friendArt.GetNode<EmotionOrb>("MoodOrb").WaitForPetting();
+            friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();
             ImportedChao.CloseEyes(friendArt,false);ImportedChao.HalfEyes(friendArt,false);ImportedChao.SmileEyes(friendArt,false);
             ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);AdvanceVisualCheck(friendArt,.5f);
             if(((ImportedChao)friendArt).Expression!=ChaoExpression.Afraid)throw new Exception("Idle presentation did not use current emotional state");

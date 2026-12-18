@@ -114,12 +114,12 @@ public partial class GardenGame
         for (int i=0;i<2700 && hungry.Bond==2;i++)
         {
             reaction.Step(friend,friendArt,hungry,run,carrier,1f/60);
-            noticed|=friendArt.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph=="!";
+            noticed|=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph=="!";
         }
         reaction.Step(friend,friendArt,hungry,run,carrier,1f/60);
         if (!noticed || hungry.Bond!=1 || FlatDistance(friend.Position,carrier)>1.35f ||
-            friendArt.GetNodeOrNull<Node3D>("Tears") is not { Visible:true })
-            throw new Exception($"Hungry Chao reaction: noticed={noticed}, bond={hungry.Bond}, at={friend.Position}, tears={friendArt.GetNodeOrNull<Node3D>("Tears")?.Visible}, airborne={run.Airborne}, hit={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetNormal()}");
+            friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears) is not { Visible:true })
+            throw new Exception($"Hungry Chao reaction: noticed={noticed}, bond={hungry.Bond}, at={friend.Position}, tears={friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears)?.Visible}, airborne={run.Airborne}, hit={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetNormal()}");
         reaction.Interrupt(friendArt);
         friend.Position=new(9,0,6);
         player.Position=new(8,0,6);
@@ -215,7 +215,7 @@ public partial class GardenGame
             heldToy.Position.DistanceTo(friend.Position+Vector3.Up*.16f)>.60f)
             throw new Exception($"The item did not follow the avatar's hands to the Chao: {heldToy.Position} / {friend.Position}");
         for (int i=0;i<25;i++) UpdateOffering(1f/60);
-        if (thinkTime<=0 || heldToy!=toy || friendArt.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph!="?")
+        if (thinkTime<=0 || heldToy!=toy || friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="?")
             throw new Exception("Chao did not think about the toy before rejecting it");
         RunOfferCheck();
         if (heldToy!=null || toy.CanPickUp) throw new Exception("Rejected toy was not thrown");
@@ -718,7 +718,7 @@ public partial class GardenGame
         MoveFriend(.02f);
         MoveFriend(.42f);
         MoveFriend(.02f);
-        if (friendArt.GetNodeOrNull<Node3D>("Tears") is not { Visible:true })
+        if (friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears) is not { Visible:true })
             throw new Exception("Thrown Chao did not cry after lying still");
         moriDistress.PickUp(friendArt,true);
         moriDistress.PutDown();
@@ -807,16 +807,16 @@ public partial class GardenGame
         touch.Begin(touched,friendArt,false);
         int care=touched.Care;
         touch.Step(friendArt,1.99f);
-        if (friendArt.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph!="") throw new Exception("Petting happiness appeared before two seconds");
+        if (friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="") throw new Exception("Petting happiness appeared before two seconds");
         touch.Step(friendArt,.02f);
-        if (friendArt.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph!="♥") throw new Exception("Petting happiness did not appear after two seconds");
+        if (friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="♥") throw new Exception("Petting happiness did not appear after two seconds");
         for(int i=0;i<178;i++) touch.Step(friendArt,1f/60);
         if (!touch.Active || touched.Care!=care) throw new Exception("Held petting ended early or repeated its bonus");
         for(int i=0;i<3;i++) touch.Step(friendArt,1f/60);
         if (touch.Active || !ImportedChao.Pausing(friendArt)) throw new Exception("Held petting did not end after five seconds");
         float joy=touched.Joy,relation=touched.RelationshipWith();
         touch.Begin(touched,friendArt,true);
-        if (touched.Joy>=joy || touched.RelationshipWith()>=relation || friendArt.GetNode<EmotionOrb>("MoodOrb").CurrentGlyph!="spring")
+        if (touched.Joy>=joy || touched.RelationshipWith()>=relation || friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="spring")
             throw new Exception("Interrupting a meal did not upset the Chao");
         touch.Cancel(); ImportedChao.ClearActionPause(friendArt);
         ImportedChao.SleepPose(friendArt,12,60);
@@ -920,7 +920,7 @@ public partial class GardenGame
         for(int i=0;i<500;i++) fruit.PushAside(Vector3.Right*.008f);
         if (fruit.FruitPosition.Y<.17f || fruit.FruitPosition.X<29) throw new Exception("A pushed fruit sank into the ground");
         world.RemoveChild(fruit); fruit.QueueFree();
-        var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
+        var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
         foreach(string glyph in new[]{"♥","?","!","spring"})
         {
             orb.WaitForPetting(); orb.SetDistressed(false); orb.SetIdea(this,glyph=="spring" ? null : glyph,false);
@@ -939,7 +939,7 @@ public partial class GardenGame
         if (musician.FavoriteInstrument!="Drums" || !drums.IsFavorite(musician) || !drums.BeginPlay(friend,musician))
             throw new Exception("Drums are unavailable or cannot be a favorite instrument");
         drums.PlayPose(friend,friendArt);
-        if (drums.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stream is not AudioStreamWav || drums.PlayDuration!=60)
+        if (drums.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stream is not AudioStreamWav || drums.PlayDuration!=60)
             throw new Exception("Drums do not play sound for the normal music duration");
         drums.CancelPlay(friend); ImportedChao.ClearActionPause(friendArt);
     }
@@ -1369,7 +1369,7 @@ public partial class GardenGame
         {
             var instrument=world.GetNode<ToyCar>(name); first.Fun=0;
             if (!instrument.BeginPlay(friend,first) || !instrument.PlayPose(friend,friendArt) ||
-                instrument.GetNodeOrNull<AudioStreamPlayer3D>("ChaoCue")?.Stream==null)
+                instrument.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stream==null)
                 throw new Exception("Instrument animation or sound missing: "+name);
             instrument.Advance(instrument.PlayDuration+.5f);
             if (instrument.PlayedBy(friend)) throw new Exception("Instrument was not placed after playing");
@@ -1410,7 +1410,7 @@ public partial class GardenGame
                         taster.Fullness!=fullness || taster.Bond!=bond || taster.RelationshipWith()!=affection)
                         throw new Exception("A Chao ate an unfavorite special fruit");
                     taste.ThrowBehind(food,friend,friendArt);
-                    var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
+                    var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
                     if (orb.CurrentGlyph!="spring") throw new Exception("Taste refusal did not show a spring");
                     orb._PhysicsProcess(1.01f);
                     if (orb.CurrentGlyph=="spring") throw new Exception("Taste refusal spring lasted longer than one second");
@@ -1483,7 +1483,7 @@ public partial class GardenGame
             new ChaoIntroductions.Candidate[]{new("main",friend,friendArt,pet),new(eggState.Id,other,other.Art,otherState)};
         int saves=0;
         bool thought=false, idea=false, smiled=false, touched=false;
-        var mainOrb=friendArt.GetNode<EmotionOrb>("MoodOrb");
+        var mainOrb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
         var eye=(MeshInstance3D)other.Art.FindChild("Left_Eye",true,false);
         var firstPaw=(Node3D)friendArt.FindChild("PaddleR",true,false);
         var secondPaw=(Node3D)other.Art.FindChild("PaddleR",true,false);
@@ -1688,7 +1688,7 @@ public partial class GardenGame
         friend.Position=new(13,0,8);
         car.Position=friend.Position+Vector3.Back*.28f;
         rattle.Position=friend.Position+Vector3.Back*.39f;
-        var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
+        var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
         orb.SetHappy(false);
         orb.SetUpset(false);
         orb.SetMealUpset(false);
@@ -2046,7 +2046,7 @@ public partial class GardenGame
                 prop.BeginPlay(friend,new PetState { Fun=30 });
             }
             prop.PlayPose(friend,friendArt);
-            friendArt.GetNode<EmotionOrb>("MoodOrb").SetIdea(this,"",true);
+            friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetIdea(this,"",true);
             camera.GlobalPosition=friend.Position+new Vector3(.55f,.72f,.67f);
             camera.LookAt(friend.Position+new Vector3(0,.18f,.05f));
         }
@@ -2097,7 +2097,7 @@ public partial class GardenGame
         {
             if (frame==202) foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(friend);
             friend.Position=new(13,0,12); friend.Rotation=Vector3.Zero;
-            var orb=friendArt.GetNode<EmotionOrb>("MoodOrb");
+            var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
             orb.SetDistressed(false); orb.WaitForPetting(); orb.SetIdea(this,"",true);
             ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
             camera.GlobalPosition=friend.Position+new Vector3(.22f,.34f,.58f);
@@ -2124,7 +2124,7 @@ public partial class GardenGame
             {
                 foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(friend);
                 pet.Run=80; drums.BeginPlay(friend,new PetState { Fun=20 });
-                friendArt.GetNode<EmotionOrb>("MoodOrb").WaitForPetting();
+                friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();
             }
             drums.PlayPose(friend,friendArt);
             camera.GlobalPosition=friend.Position+new Vector3(.55f,.58f,.67f);

@@ -123,7 +123,7 @@ internal partial class WildAnimal : TrainingAnimal,IDiscoveryInteraction
         Trust=Mathf.Min(1,Trust+AnimalEncounterRules.ChaoHelp(pet.Pet.State));Helped=true;helpCooldown=25;
         pet.Pet.State.History.Record(ChaoMemoryKind.AnimalSeen,"animal-"+Species.Id,Habitat.Area,$"Made friends with a {Species.Name.ToLowerInvariant()}.",.7f,.75f);
         Change(WildAnimalIntent.Interact,5);goal=Position;ChaoSounds.Play(pet.Art,"voice");
-        pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.Celebrate();return true;
+        pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();return true;
     }
     public void Pose(ExpeditionCompanion pet,float time)
     { DiscoveryPresentation.Look(pet,Position+Vector3.Up*.2f,1f/60); }

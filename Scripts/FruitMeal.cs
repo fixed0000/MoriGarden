@@ -132,6 +132,6 @@ internal sealed class FruitMeal
         fruit.Hold(chao.Position+back*.24f+Vector3.Up*.38f);
         fruit.Release(back*2.8f+Vector3.Up*2.25f);
         if (RejectedForTaste)
-            art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.ReactUpset(1);
+            art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.ReactUpset(1);
     }
 }

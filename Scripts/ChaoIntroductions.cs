@@ -216,7 +216,7 @@ internal sealed class ChaoIntroductions
     private void Mood(Candidate member,string? glyph,bool happy=false)
     {
         if(session?.MemberFor(member.Id)?.Action is {} action)
-            member.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(this,glyph,happy,action);
+            member.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,glyph,happy,action);
     }
     private static void Normal(Candidate member) =>
         ImportedChao.MovePose(member.Art,0,false,false,false,false,false,false);

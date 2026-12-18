@@ -344,7 +344,7 @@ internal sealed class ChaoInterests
 
     private void Next(Stage next) { stage=next; elapsed=0;if(next!=Stage.Idle)PublishPhase(); }
 
-    private static EmotionOrb? Orb(Node3D art) => art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+    private static EmotionOrb? Orb(Node3D art) => art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
 
     private static void Face(CharacterBody3D actor,Vector3 direction)
     {

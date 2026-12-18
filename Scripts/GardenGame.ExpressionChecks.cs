@@ -32,7 +32,7 @@ public partial class GardenGame
             var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).ToArray();
             var actors=new CharacterBody3D[]{friend}.Concat(residents).ToArray();var models=actors.Select(a=>a==friend ? (ImportedChao)friendArt : (ImportedChao)((GardenEgg)a).Art).ToArray();
             var states=new[]{pet}.Concat(residents.Select(e=>e.Chao!)).ToArray();var ids=new[]{"main"}.Concat(residents.Select(e=>e.Data.Id)).ToArray();
-            for(int i=0;i<3;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>("MoodOrb").WaitForPetting();}
+            for(int i=0;i<3;i++){models[i].SetPhysicsProcess(false);ImportedChao.ApplyDevelopment(models[i],states[i]);ImportedChao.BindPresentation(models[i],states[i],false,ids[i]);models[i].GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();}
             void Visual(int frames,bool walking=false)
             {
                 for(int frame=0;frame<frames;frame++)for(int i=0;i<3;i++)
@@ -260,7 +260,7 @@ public partial class GardenGame
             foreach(var model in models)model._PhysicsProcess(dt);
             for(int i=0;i<models.Length;i++)
             {
-                var d=models[i].ExpressionDiagnostics;string glyph=models[i].GetNodeOrNull<EmotionOrb>("MoodOrb")?.CurrentGlyph ?? "";
+                var d=models[i].ExpressionDiagnostics;string glyph=models[i].GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.CurrentGlyph ?? "";
                 var top=states[i].Mood.ActiveReactions.OrderByDescending(r=>r.Priority).FirstOrDefault();
                 string key=$"{d.CurrentExpression} | {d.Source}: {d.SuppressionReason} | mood {d.DominantEmotion} ({top?.Source ?? "meters"}) | orb '{glyph}' | {d.CurrentPose}";
                 time[i][key]=time[i].GetValueOrDefault(key)+dt;

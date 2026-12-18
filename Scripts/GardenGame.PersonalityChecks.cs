@@ -32,7 +32,7 @@ public partial class GardenGame
             var eyes=models[0].FindChildren("*_Eye","MeshInstance3D",true,false).OfType<Node3D>().ToDictionary(n=>n,n=>n.Position);
             void Tick(ImportedChao model,ChaoExpression expression,int count=80)
             {
-                model.GetNode<EmotionOrb>("MoodOrb").WaitForPetting();ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);ImportedChao.CloseEyes(model,false);
+                model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);ImportedChao.CloseEyes(model,false);
                 for(int i=0;i<count;i++){ImportedChao.MovePose(model,0,false,false,false,false,false,false);ImportedChao.Express(model,this,expression);model._PhysicsProcess(1f/60);}
             }
             foreach(var expression in Enum.GetValues<ChaoExpression>())

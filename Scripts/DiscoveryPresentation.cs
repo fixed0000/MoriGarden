@@ -21,7 +21,7 @@ internal static class DiscoveryPresentation
     internal static void Clear(DiscoverySession session)
     {
         ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
-        session.Pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb")?.SetIdea(session.AttentionOwner,null,false);
+        session.Pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(session.AttentionOwner,null,false);
         ImportedChao.ReleaseAttention(session.Pet.Art,session.AttentionOwner);
     }
     internal static void Look(ExpeditionCompanion pet,Vector3 target,float dt)
@@ -33,7 +33,7 @@ internal static class DiscoveryPresentation
     {
         var pet=session.Pet;var item=session.Item;
         if(!GodotObject.IsInstanceValid(item))return;
-        var orb=pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
+        var orb=pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
         ImportedChao.Express(pet.Art,session,session.Phase switch { DiscoveryPhase.Notice=>session.Novel ? ChaoExpression.Surprised : ChaoExpression.Curious,
             DiscoveryPhase.Think=>ChaoExpression.Curious,DiscoveryPhase.Inspect=>ChaoExpression.Focused,
             DiscoveryPhase.React when !session.Completed=>ChaoExpression.Curious,

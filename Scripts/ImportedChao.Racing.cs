@@ -28,7 +28,7 @@ public partial class ImportedChao
         bool moving=racer.Action==RaceAction.Move && !traversal.OwnsMovement;
         bool water=surface==RaceSurface.Swim,air=surface==RaceSurface.Fly;
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
-        art.GetNode<EmotionOrb>("MoodOrb").SetIdea(racer,racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
+        art.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetIdea(racer,racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
         float gait=traversal.Travelled*13;
         MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(racer.Pet),!racer.Winded && ChaoWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air && RaceGuidedFlight(racer.Pet,stage),authoredPhase:water || air,forceCrawl:racer.Winded);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*ChaoTraversalProfile.ClimbPhasePerMetre);

@@ -45,7 +45,7 @@ public partial class GardenGame : Node3D
     private bool rejectFruit, rejectToy, welcomeFruit;
     private AudioStreamPlayer3D mainSwimSound = null!, wadeSound = null!, impactSound = null!;
     private CpuParticles3D impactSpray = null!;
-    private WateringCan? CanInGarden => world.GetNodeOrNull<WateringCan>("WateringCan");
+    private WateringCan? CanInGarden => world.GetNodeOrNull<WateringCan>(NodeNames.WateringCan);
     private float wadeStride;
     private ref float mainSwimBeat=>ref moriAutonomy.SwimBeat;
     private float offerLean;

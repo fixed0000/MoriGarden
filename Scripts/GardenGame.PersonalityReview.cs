@@ -86,7 +86,7 @@ public partial class GardenGame
         personalityReviewFrame++;float time=personalityReviewTime;
         foreach(var model in personalityModels)
         {
-            model.GetNode<EmotionOrb>("MoodOrb").WaitForPetting();ImportedChao.CloseEyes(model,false);ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);
+            model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedChao.CloseEyes(model,false);ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);
             ImportedChao.MovePose(model,0,false,false,false,false,false,false);
         }
         if(time<24)
