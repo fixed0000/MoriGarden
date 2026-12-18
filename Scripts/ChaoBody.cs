@@ -29,14 +29,27 @@ internal static class ChaoBody
         if(Mathf.IsEqualApprox(collider.Position.Y,profile.Center) &&
             (collider.Shape is CapsuleShape3D c && Mathf.IsEqualApprox(c.Radius,profile.Radius) && Mathf.IsEqualApprox(c.Height,profile.Height) ||
              collider.Shape is SphereShape3D s && profile.Height==0 && Mathf.IsEqualApprox(s.Radius,profile.Radius)))return;
-        float oldSole=FeetY(body);
-        collider.Shape=profile.Height>0
+        Shape3D next=profile.Height>0
             ? new CapsuleShape3D { Radius=profile.Radius,Height=profile.Height }
             : new SphereShape3D { Radius=profile.Radius };
+        float rootY=FeetY(body)+Half(next)-profile.Center;
+        if(body.IsInsideTree() && !Fits(body,next,profile.Center,rootY))return;
+        collider.Shape=next;
         collider.Position=new(0,profile.Center,0);
-        float newRoot=RootAtFeetY(body,oldSole);
-        if(!Mathf.IsEqualApprox(body.Position.Y,newRoot))
-            body.Position=new(body.Position.X,newRoot,body.Position.Z);
+        if(!Mathf.IsEqualApprox(body.Position.Y,rootY))
+            body.Position=new(body.Position.X,rootY,body.Position.Z);
+    }
+
+    private static bool Fits(CharacterBody3D body,Shape3D shape,float center,float rootY)
+    {
+        var transform=body.GlobalTransform;
+        transform.Origin+=Vector3.Up*(rootY-body.Position.Y)+transform.Basis*new Vector3(0,center,0);
+        using var probe=new PhysicsShapeQueryParameters3D
+        {
+            Shape=shape,Transform=transform,CollisionMask=body.CollisionMask,
+            Exclude=new Godot.Collections.Array<Rid>{body.GetRid()}
+        };
+        return body.GetWorld3D().DirectSpaceState.IntersectShape(probe,1).Count==0;
     }
 
     internal static CollisionShape3D? Collider(Node3D body) =>

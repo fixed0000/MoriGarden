@@ -51,8 +51,20 @@ public partial class GardenGame
             Check(!sharedRest.Active && !GardenSocialUses(friend) && !GardenSocialUses(resident) && !resident.LeisureExecutor.Active,"cocoon transition releases old shared and autonomous activities");
             Save();var saved=SaveStore.Load(savePath,out _);Check(saved.InCocoon && saved.GardenEggs.Single(e=>e.Id==residentId).Chao!.InCocoon,"both cocoon timers survive actual save/load");
             int mainPoints=main.Stat("Swim").Points,residentPoints=other.Stat("Power").Points;
+            var lowCeiling=new Node3D();
+            world.AddChild(lowCeiling);
+            ZoneArt.Solid(lowCeiling,resident.Position+Vector3.Up*.42f,new(.75f,.08f,.75f));
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            var originalSole=ChaoBody.FeetY(resident);
             AdvanceGardenAges(9);AdvanceMoriLife(9);
             Check(main.Form=="tide" && other.Form=="stone" && main.CanAct && other.CanAct && friendArt is ImportedChao && resident.Art is ImportedChao,"both cocoons emerge into their existing experience-selected adult models");
+            Check(ChaoBody.Collider(resident)?.Shape is SphereShape3D &&
+                Mathf.IsEqualApprox(originalSole,ChaoBody.FeetY(resident)),
+                "evolution completes under a low ceiling while the collision keeps its safe dimensions");
+            world.RemoveChild(lowCeiling);
+            lowCeiling.QueueFree();
+            await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            ImportedChao.ApplyDevelopment(resident.Art,other);
             Check(ChaoBody.Collider(friend)?.Shape is CapsuleShape3D adultMain &&
                 ChaoBody.Collider(resident)?.Shape is CapsuleShape3D adultResident &&
                 adultMain.Height==adultResident.Height && adultMain.Radius==adultResident.Radius,

@@ -79,6 +79,32 @@ public partial class GardenGame
         if(team.Members.Any(m=>m.Intent==ExpeditionIntent.Investigate) || discoveries.Reservations.Count!=0)
             throw new Exception("An unavailable target left an invitation approach active");
 
+        Prepare();
+        if(discoveries.BeginPlayerInvitation(item,observer)==null)throw new Exception("Blocked route fixture could not start");
+        var blocked=team.Members.First(m=>m.Intent==ExpeditionIntent.Investigate);
+        blocked.UpdateGoal(observer+Vector3.Right*500);
+        for(int i=0;i<60 && blocked.Intent==ExpeditionIntent.Investigate;i++)team.Step(1f/60,observer,camera);
+        if(blocked.Intent==ExpeditionIntent.Investigate ||
+            !team.Members.Any(m=>m!=blocked && m.Intent==ExpeditionIntent.Investigate))
+            throw new Exception($"One blocked route did not resolve independently: {blocked.RouteDebug}; "+
+                string.Join(", ",team.Members.Select(m=>$"{m.Pet.Id}/{m.Intent}")));
+
+        Prepare();
+        if(discoveries.BeginPlayerInvitation(item,observer)==null)throw new Exception("Same-step arrival fixture could not start");
+        var contenders=team.Members.Where(m=>m.Intent==ExpeditionIntent.Investigate)
+            .OrderBy(m=>m.Pet.Id,StringComparer.Ordinal).ToArray();
+        if(contenders.Length<2)throw new Exception("Same-step arrival needs two contenders");
+        discoveries.Events.Clear();
+        foreach(var contender in contenders)
+        {
+            contender.Body.Position=contender.Goal;
+            contender.Body.ResetPhysicsInterpolation();
+        }
+        for(int i=0;i<8;i++)team.Step(1f/60,observer,camera);
+        var arrivals=discoveries.Events.Where(e=>e.Action=="player invitation arrival").ToArray();
+        if(arrivals.Length!=1 || arrivals[0].Pet!=contenders[0].Pet.Id || discoveries.Reservations.Count>1)
+            throw new Exception("Two physically eligible bodies did not share one deterministic arrival result");
+
         int attempts=0;
         while(discoveries.StudiesGranted==awards && attempts++<8)
         {

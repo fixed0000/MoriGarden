@@ -94,6 +94,8 @@ public partial class ImportedChao : Node3D
     {
         if (art is not ImportedChao model) return;
         model.crawls=ChaoWalkingPace.Crawls(state.Run);
+        // Keep the current reach until the item executor releases its contact.
+        if(ChaoGrip.Owned(model))return;
         float progress=state.Form=="seed" ? 0 : state.SecondEvolutionProgress;
         model.development=new(1+progress*(state.Form=="stone" ? .12f : .025f),
             1+progress*(state.Form=="comet" ? .10f : .035f),1+progress*.025f);

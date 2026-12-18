@@ -113,6 +113,7 @@ internal sealed partial class DiscoverySystem
         if(winner==null)return;
         EndPlayerApproach("Participant reached the object");
         var actor=winner.Pet;
+        Log(actor,item,"player invitation arrival");
         var plan=Choose(actor,item);
         if(Start(actor,item,plan,Memory(actor).Find(item.Definition.Id)==null))
             playerStudy=sessions[actor.Pet.Id];
