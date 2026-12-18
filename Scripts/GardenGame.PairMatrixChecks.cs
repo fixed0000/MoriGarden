@@ -43,6 +43,7 @@ public partial class GardenGame
                 return hit.Count>0 ? ((Vector3)hit["position"]).Y : float.NaN;
             }
             bool adult=OS.GetEnvironment("MORI_PAIR_ADULT")=="1";
+            bool contactPad=OS.GetEnvironment("MORI_PAIR_CONTACT_PAD")=="1";
             PetState Subject()
             {
                 var s=AutonomyTwinProbe.Twin("Twin");
@@ -59,6 +60,7 @@ public partial class GardenGame
             {
                 var row=results[role]=new();
                 ChaoInteractionLayer layer=null!;ExpeditionTeam? team=null;Vector3 start=default,dir=Vector3.Right;
+                float? padY=null;
                 async Task Fixture()
                 {
                     GD.Seed(seed);
@@ -88,11 +90,26 @@ public partial class GardenGame
                         if(role=="Resident"){friend.Visible=false;layer=GardenResidents.Single(e=>e.Data.Id=="pm-twin").Layer;MainLayer.ParkAt(new(60,0,44));}
                         else{layer=MainLayer;GardenResidents.Single().Layer.ParkAt(new(60,0,40));}
                     }
+                    if(contactPad)
+                    {
+                        // Identical translated floor and orientation for the take/put/throw fixture.
+                        // Long calls and free autonomy still extend into the real terrain.
+                        dir=Vector3.Right;
+                        float top=Enumerable.Range(-3,10).SelectMany(x=>Enumerable.Range(-3,7).Select(z=>
+                            Floor(start+new Vector3(x,0,z)))).Where(float.IsFinite).DefaultIfEmpty(start.Y).Max()+.08f;
+                        ZoneArt.Solid(world,new(start.X+1.5f,top-.15f,start.Z),new(10,.30f,7));
+                        padY=top;
+                        start.Y=top;
+                        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                        await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                    }
                 }
                 ExpeditionCompanion? Member()=>team?.Members.Single(m=>m.Pet.Id=="pm-twin");
+                float SurfaceAt(Vector3 at)=>padY is float y && at.X>=start.X-3.5f && at.X<=start.X+6.5f && Mathf.Abs(at.Z-start.Z)<=3.5f
+                    ? y : role=="Companion" ? team!.Navigation.Height(at.X,at.Z) : 0;
                 async Task Place(Vector3 at)
                 {
-                    at.Y=role=="Companion" ? team!.Navigation.Height(at.X,at.Z) : at.Y;
+                    at.Y=SurfaceAt(at);
                     if(Member() is {} m){m.AbortFlight();m.SetIntent(ExpeditionIntent.Observe,at,30);}
                     else layer.Park();
                     layer.Body.Position=at;layer.Body.Rotation=new(0,Mathf.Atan2(-dir.X,-dir.Z),0);layer.Body.ResetPhysicsInterpolation();
@@ -100,7 +117,7 @@ public partial class GardenGame
                 }
                 void PlayerAt(Vector3 at)
                 {
-                    at.Y=role=="Companion" ? team!.Navigation.Height(at.X,at.Z) : 0;
+                    at.Y=SurfaceAt(at);
                     player.Position=at;player.ResetPhysicsInterpolation();Face(layer.Body.Position);
                 }
                 void Call(){if(role=="Companion")team!.Command("Call",player.Position);else CallChao();}
@@ -108,6 +125,7 @@ public partial class GardenGame
                 await Fixture();
                 var state=layer.State!;
                 row["start"]=start.ToString();row["direction"]=dir.ToString();
+                row["contactPad"]=padY is float pad ? new{height=pad,width=10,length=7} : null;
                 row["body"]=new{stage=state.LifeStage,shape=ChaoBody.Collider(layer.Body)?.Shape?.GetClass(),
                     soleOffset=ChaoBody.FeetY(layer.Body)-layer.Body.Position.Y};
                 row["levelAlong18m"]=Enumerable.Range(0,19).Select(i=>start+dir*i).Select(p=>role=="Companion" ? team!.Navigation.Height(p.X,p.Z) : Floor(p))

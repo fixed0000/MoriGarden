@@ -11,12 +11,15 @@ internal sealed partial class DiscoverySystem
     private readonly DiscoveryIndicator indicator;
     internal void UpdateIndicator(float dt,Vector3 player,Camera3D camera,bool enabled)=>
         indicator.Update(dt,player,camera,enabled && Enabled,owner(),Perception,sessions.Values,
-            PlayerInvitationsEnabled,PlayerInvitationLabel,CanInviteAt);
+            PlayerInvitationsEnabled,DiscoveryLabel,CanInviteAt);
 
     internal DiscoveryPerception Perception { get; }
     internal DiscoveryReservations Reservations { get; }
     internal IReadOnlyCollection<DiscoverySession> Sessions=>sessions.Values;
     internal List<DiscoveryEvent> Events { get; }=new();
+    internal List<object>? Trace { get; set; }
+    private int droppedTraceRows;
+    internal int DroppedTraceRows=>droppedTraceRows;
     internal bool Enabled { get; set; }=true;
     internal bool AutoScan { get; set; }=true;
     private readonly Func<PetState> owner;
@@ -42,6 +45,19 @@ internal sealed partial class DiscoverySystem
     private void Log(ExpeditionCompanion pet,DiscoveryInterest item,string action)
     {
         if(Events.Count>=128)Events.RemoveAt(0);Events.Add(new(Now,pet.Pet.Id,item.Definition.Id,action));
+        if(Trace!=null)TraceStage(pet,item,action);
+    }
+    private void TraceStage(ExpeditionCompanion pet,DiscoveryInterest item,string phase,object? facts=null)
+    {
+        if(Trace is not {} trace)return;
+        if(trace.Count>=8192){droppedTraceRows++;return;}
+        trace.Add(new{time=Now,chao=pet.Pet.Id,item=item.Definition.Id,kind=item.Definition.Kind.ToString(),phase,
+            actionId=pet.Action?.Id,owner=pet.Action?.Owner,facts});
+    }
+    private string? DiscoveryLabel(DiscoveryInterest item)
+    {
+        var live=sessions.Values.FirstOrDefault(s=>s.Item==item);
+        return live!=null ? DiscoveryPresentation.Label(live) : PlayerInvitationLabel(item);
     }
     internal void Step(float dt,Vector3 player,float playerSpeed,Vector3? waitAnchor)
     {
@@ -60,7 +76,11 @@ internal sealed partial class DiscoverySystem
                 session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");continue; }
             if(pet.Pet.State.Energy<15 || ExpeditionCompanion.Flat(pet.Body.Position,player)>19 || session.Age>110)
             { Cancel(pet,pet.Pet.State.Energy<15 ? "tired" : "group left");continue; }
-            if(session.Advance(dt,player,this))Finish(session);
+            var phase=session.Phase;
+            bool done=session.Advance(dt,player,this);
+            if(Trace!=null && phase!=session.Phase)
+                TraceStage(pet,session.Item,session.Phase.ToString(),new{route=pet.RouteDebug,reserved=session.Reservation!=null});
+            if(done)Finish(session);
         }
         if(!AutoScan || playerSpeed>1.6f)return;
         for(int index=0;index<team.Count;index++)
@@ -86,7 +106,9 @@ internal sealed partial class DiscoverySystem
             .Where(p=>p.Score>.06f).OrderByDescending(p=>p.Score).ThenBy(p=>p.Item.Definition.Id,StringComparer.Ordinal).ToArray();
         if(candidates.Length==0)return;
         var target=candidates[0].Item;
-        if(!Perception.Visible(pet,target)) { occluded[(pet.Pet.Id,target.Definition.Id)]=Now+6;return; }
+        if(Trace!=null)TraceStage(pet,target,"detected",new{candidates=candidates.Select(x=>new{id=x.Item.Definition.Id,x.Score}).ToArray()});
+        if(!Perception.Visible(pet,target)) { occluded[(pet.Pet.Id,target.Definition.Id)]=Now+6;
+            if(Trace!=null)TraceStage(pet,target,"occluded");return; }
         var plan=Choose(pet,target,ranked:true);
         bool novel=memory.Find(target.Definition.Id)==null;
         if(target.Interaction is WildAnimal animal)
@@ -106,6 +128,7 @@ internal sealed partial class DiscoverySystem
             safe,pet.AssessmentRandom,interaction?.Difficulty ?? .35f,
             interaction?.Risk ?? .12f,interaction?.Familiarity(actor),requested,ranked);
         actor.ExpeditionDecision=plan.Decision;
+        if(Trace!=null)TraceStage(pet,item,"choice",new{safe,requested,invited,actor.Energy,actor.Fullness,plan.Decision});
         return plan;
     }
     internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false,bool ranked=false)
@@ -116,7 +139,7 @@ internal sealed partial class DiscoverySystem
             !requested && !firstStudyInvitation && !Memory(pet).CanConsider(item.Definition,Now) || plan.Choice==DiscoveryChoice.Ignore)return false;
         ResourceReservation? lease=null;
         var point=plan.Choice==DiscoveryChoice.Approach ? Reservations.Reserve(item,pet,nav,team,out lease) : pet.Body.Position;
-        if(point==null)return false;
+        if(point==null){if(Trace!=null)TraceStage(pet,item,"reservation rejected");return false;}
         try
         {
             Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
@@ -132,6 +155,7 @@ internal sealed partial class DiscoverySystem
             }
             session.Reservation=held;
             sessions[pet.Pet.Id]=session;
+            if(Trace!=null)TraceStage(pet,item,"session started",new{spot=point.ToString(),reserved=held!=null});
         }
         catch{Reservations.Release(lease);throw;}
         Log(pet,item,plan.Choice==DiscoveryChoice.Approach ? "approach" : "observe");return true;
@@ -152,7 +176,9 @@ internal sealed partial class DiscoverySystem
     {
         var pet=session.Pet;var item=session.Item.Definition;
         // Only the live study action may record a result; a cancelled or replaced one is not a success.
-        if(!pet.Lifecycle.Owns(session.Action) || session.Completed){StaleCompletions++;return false;}
+        if(!pet.Lifecycle.Owns(session.Action) || !sessions.TryGetValue(pet.Pet.Id,out var current) ||
+            current!=session || session.ResultAttempted){StaleCompletions++;return false;}
+        session.ResultAttempted=true;
         bool completed=Memory(pet).Complete(item,pet.Pet.State,Now);
         if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name);StudiesGranted++;}
         // U.7: one completed study is one event; help and shared study go through the shared contract.
@@ -160,6 +186,7 @@ internal sealed partial class DiscoverySystem
         if(completed && session.Guide is {} guide)
             ChaoSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
         bool acted=session.Item.Interaction?.Inspected(pet,session.Requested)==true;
+        if(Trace!=null)TraceStage(pet,session.Item,"result",new{experience=completed,mechanism=acted,visits=Memory(pet).Find(item.Id)?.Visits,rewards=StudiesGranted});
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;
         Log(pet,session.Item,"studied");
@@ -242,7 +269,9 @@ internal sealed partial class DiscoverySystem
             ? ChaoActionOutcome.ExecutionFailed : reason=="priority" ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled),"Discovery: "+reason);
         ChaoDecisionEngine.CancelThought(pet.Pet.State,session,reason);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
-            pet.Pet.State.ExpeditionDecision=planned with { Status="Cancelled",Outcome=reason };
+            pet.Pet.State.ExpeditionDecision=planned with { Status=session.Completed ? "Completed" : "Cancelled",
+                Outcome=session.Completed ? "Study completed" : reason };
+        invitationFeedback=(session.Item,session.Completed ? "Исследование завершено" : "Исследование прервано",Now+4);
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
@@ -264,11 +293,15 @@ internal sealed partial class DiscoverySystem
         var pet=session.Pet;
         if(!sessions.TryGetValue(pet.Pet.Id,out var current) || !ReferenceEquals(session,current))return;
         Reservations.Release(session.Reservation);sessions.Remove(pet.Pet.Id);
-        pet.EndAction(session.Action,session.Completed ? ChaoActionOutcome.Success : ChaoActionOutcome.PeriodElapsed,
-            session.Completed ? "Study completed" : "Observation session ended");
+        string result=session.Completed ? "Study completed" :
+            session.ResultAttempted ? "Study produced no result" : "Observation session ended";
+        pet.EndAction(session.Action,session.Completed ? ChaoActionOutcome.Success :
+            session.ResultAttempted ? ChaoActionOutcome.ExecutionFailed : ChaoActionOutcome.PeriodElapsed,result);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status="Completed",
-                Outcome=session.Completed ? "Study completed" : "Observation session ended" };
+                Outcome=result };
+        invitationFeedback=(session.Item,session.Completed ? "Исследование завершено" :
+            session.ResultAttempted ? "Результат не получен" : "Наблюдение завершено",Now+4);
         DiscoveryPresentation.Clear(session);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+45;resume(pet);
     }
 }

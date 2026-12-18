@@ -32,6 +32,8 @@ internal sealed class ChaoGardenObservation
     private float elapsed,watch,duration,gait,verify;
     internal bool Active=>target!=null;
     private Vector3 Focus=>target?.Follow?.Invoke() ?? target?.Look ?? Vector3.Zero;
+    internal Vector3? ActiveFocus=>Active ? Focus : null;
+    internal string LastAdmission { get; private set; }="Not evaluated";
     internal bool Watching=>Active && Phase=="Observe";
     internal string Phase {get;private set;}="Inactive";
     internal GardenObservationKind? Kind=>target?.Kind;
@@ -136,9 +138,13 @@ internal sealed class ChaoGardenObservation
     }
     internal bool TryBegin(CharacterBody3D actor,Node3D art,PetState state,GardenObservationKind? specific=null,float? probability=null)
     {
-        if(Active || !Ready || (probability ?? ChaoObservationPolicy.Probability(state))<=0)return false;
+        if(Active || !Ready || (probability ?? ChaoObservationPolicy.Probability(state))<=0)
+        {
+            LastAdmission=Active ? "Observation already active" : !Ready ? "Context or cooldown" : "No positive interest";
+            return false;
+        }
         var options=Targets(actor).Where(t=>specific==null || t.Kind==specific).ToArray();
-        if(options.Length==0)return false;
+        if(options.Length==0){LastAdmission="No visible reachable target of this kind";return false;}
         float curious=ChaoPersonalityActivityWeights.Normalize(state.Personality).Curious;
         var rows=options.Select(option=>ChaoDecisionEngine.Evaluate(
             new(option.Kind.ToString(),option.Source.Name,ChaoFeasibility.Routine,"Candidate passed observation route checks",0),
@@ -149,22 +155,32 @@ internal sealed class ChaoGardenObservation
         var choice=options[Array.IndexOf(rows,picked)];
         var focus=choice.Follow?.Invoke() ?? choice.Look;
         if(!Valid(choice.Source) || !Safe(actor,choice.Goal,out var floor) || !Reachable(actor,choice.Goal) ||
-            !Visible(actor,choice.Source,focus) || !Visible(actor,choice.Source,focus,floor))return false;
+            !Visible(actor,choice.Source,focus) || !Visible(actor,choice.Source,focus,floor))
+        {
+            LastAdmission="Selected target changed before execution";
+            return false;
+        }
         var decision=new ChaoDecision(picked.Option,"Selected reachable scenery");
         if(individual!=null)
         {
             action=individual.Plan(nameof(ChaoGardenObservation),"Observation",choice.Source.Name.ToString(),ChaoActivity.Leisure,
                 ActivityInterruptibility.LongOptional,"Selected reachable scenery",(result,reason)=>Cancel(art,reason,result),
                 decision,replaceWander:true);
-            if(action==null)return false;
-            individual.Confirm(action,ChaoActionPhase.Approaching);
+            if(action==null){LastAdmission="Action slot unavailable";return false;}
+            if(!individual.Confirm(action,ChaoActionPhase.Approaching))
+            {
+                individual.End(action,ChaoActionOutcome.StartFailed,"Observation confirmation refused");
+                action=null;
+                LastAdmission="Observation confirmation refused";
+                return false;
+            }
         }
         // The fish get a little longer to follow the school. This is presentation, not another choice.
         attentionOwner=action is {} owned ? new(nameof(ChaoGardenObservation),owned.Id) :
             ChaoAttentionOwner.Runtime(nameof(ChaoGardenObservation));
         target=choice;elapsed=watch=gait=verify=0;
         duration=ChaoObservationPolicy.Duration(state,random.NextDouble())+(choice.Kind==GardenObservationKind.Fish ? 1.5f : 0);
-        Phase="Notice";LastReason="None";
+        Phase="Notice";LastReason="None";LastAdmission="Accepted";
         state.RecordGardenDecision(GardenDecisionStage.Observation,new("Observation target",
             decision,Array.AsReadOnly(rows),Measure:"Relative weight",Probability:probability));
         state.Mood.React(ChaoEmotion.Curious,.22f,Math.Min(12,duration+3),"garden-observation",20);return true;

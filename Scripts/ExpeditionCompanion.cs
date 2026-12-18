@@ -400,15 +400,8 @@ internal sealed partial class ExpeditionCompanion
             ChaoGroundNavigation.CheckSegment(Body,Body.Position,next,nav.Ground)==GroundRejection.None))
             aim=route.Aim(Body.Position,waypointRadius) ?? Goal;
         var toward=aim-Body.Position;toward.Y=0;
-        toward=ChaoMotion.AvoidNeighbors(Body,toward);
-        var toPlayer=player-Body.Position;toPlayer.Y=0;
-        if(toward.LengthSquared()>.03f && toPlayer.Length()<1.15f)
-        {
-            var aheadPlayer=toward.Normalized();var sidePlayer=aheadPlayer.Cross(Vector3.Up);
-            float aheadDistance=aheadPlayer.Dot(toPlayer),across=sidePlayer.Dot(toPlayer);
-            if(aheadDistance>0 && Mathf.Abs(across)<.65f)
-                toward=(aheadPlayer+sidePlayer*(across>.03f ? -1.5f : 1.5f)).Normalized()*toward.Length();
-        }
+        route.Sides.Tick(dt);
+        toward=ChaoMotion.AvoidNeighbors(Body,toward,player,route.Sides);
         steering.ContextOverride=nav.Ground;
         toward=steering.Steer(Body,toward,dt);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;

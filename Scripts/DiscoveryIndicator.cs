@@ -47,15 +47,20 @@ internal sealed class DiscoveryIndicator
             nextScan=.13f;
             current=null;
             float best=float.MaxValue;
+            bool activeTarget=false;
             foreach(var item in perception.Nearby(player,Radius))
             {
                 if(!item.HasImplementedInteraction || !item.Usable(state))continue;
                 var at=Anchor(item,camera);
                 if(!camera.IsPositionInFrustum(at))continue;
                 float distance=item.GlobalPosition.DistanceSquaredTo(player);
-                if(distance>=best || !ClearView(camera,at,item))continue;
+                bool active=false;
+                foreach(var session in sessions)
+                    if(session.Item==item){active=true;break;}
+                if((activeTarget && !active || activeTarget==active && distance>=best) || !ClearView(camera,at,item))continue;
                 current=item;
                 best=distance;
+                activeTarget=active;
             }
             interested=false;
             foreach(var session in sessions)
@@ -77,9 +82,7 @@ internal sealed class DiscoveryIndicator
             return;
         }
         marker.GlobalPosition=Anchor(current,camera);
-        marker.Text=invitations
-            ? invitationLabel(current) ?? (canInviteCurrent ? "◆" : "◇")
-            : "◇";
+        marker.Text=invitationLabel(current) ?? (canInviteCurrent ? "◆" : "◇");
         marker.Modulate=interested ? new Color("ebecd4f2") : new Color("d6e6c7dd");
         marker.Show();
     }

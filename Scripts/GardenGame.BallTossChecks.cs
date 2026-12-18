@@ -118,6 +118,64 @@ public partial class GardenGame
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             return game;
         }
+        if(OS.GetCmdlineUserArgs().Contains("--growth-contact"))
+        {
+            var oldArt=friendArt;
+            string oldForm=pet.Form;
+            float oldAge=pet.AdultSeconds;
+            pet.Form="tide";pet.AdultSeconds=0;
+            friend.RemoveChild(oldArt);
+            friendArt=BuildLifeArt();
+            initiator=initiator with { Art=friendArt };
+            var growthGame=await Holding();
+            var grip=ChaoGrip.For(friendArt);
+            var lease=grip.Token;
+            var ballAt=prop.BallCentre;
+            float gap=PawSurfaceGap(friendArt,prop);
+            float originalHeight=(ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height ?? 0;
+            pet.AdultSeconds=PetState.SecondEvolutionSeconds;
+            ImportedChao.ApplyDevelopment(friendArt,pet);
+            Check(lease!=null && ReferenceEquals(lease,grip.Token) && grip.Owns(lease) &&
+                prop.BallHolder==friend && prop.BallCentre.DistanceTo(ballAt)<.001f &&
+                gap<.012f && PawSurfaceGap(friendArt,prop)<.012f,
+                "growth during the actual ball hold preserves both contact points, the ball and the grip token");
+            growthGame.Cancel(friend);
+            Check(await SettleBall(prop),"grown Chao releases the ball through ordinary play cleanup");
+            ImportedChao.ApplyDevelopment(friendArt,pet);
+            Check((ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height>originalHeight &&
+                !ChaoGrip.Owned(friendArt),"grown collision applies after the old grip is released");
+            if(friendArt is ImportedChao performer)
+                foreach(string item in new[]{"Flute","Rattle"})
+                {
+                    var instrument=world.GetNodeOrNull<ToyCar>(item);
+                    if(instrument==null){Check(false,$"growth fixture has {item}");continue;}
+                    pet.AdultSeconds=0;pet.Fun=20;
+                    ImportedChao.ApplyDevelopment(performer,pet);
+                    Check(instrument.BeginPlay(friend,pet),$"{item} starts through its normal player");
+                    for(int f=0;f<35;f++)
+                    {
+                        performer.LastReach.Clear();
+                        instrument.Advance(1f/60);
+                        instrument.PlayPose(friend,performer);
+                    }
+                    var heldInstrument=ChaoGrip.For(performer).Token;
+                    var instrumentTransform=instrument.GlobalTransform;
+                    pet.AdultSeconds=PetState.SecondEvolutionSeconds;
+                    ImportedChao.ApplyDevelopment(performer,pet);
+                    Check(heldInstrument!=null && ChaoGrip.For(performer).Owns(heldInstrument) &&
+                        instrument.GlobalTransform==instrumentTransform && instrument.PlayActor==friend &&
+                        performer.LastReach.Count>=(item=="Rattle" ? 1 : 2) &&
+                        performer.LastReach.Values.All(reach=>reach.Gap<.025f),
+                        $"growth keeps the real {item} grip and contact points");
+                    instrument.CancelPlay(friend);
+                }
+            friendArt.QueueFree();
+            friendArt=oldArt;
+            friend.AddChild(oldArt);
+            pet.Form=oldForm;pet.AdultSeconds=oldAge;
+            ImportedChao.ApplyDevelopment(friendArt,pet);
+            initiator=initiator with { Art=friendArt };
+        }
         var held=await Holding();Check(prop.BallHolder==friend && ChaoGrip.OwnedBy(friendArt,held),"fixture: the ball is in Mori's paws");
         prop.TakeFromPlay();prop.Hold(friend.Position+Vector3.Up*.9f);held.Advance(.1f,pet,new[]{initiator},none,new[]{prop});
         Check(!held.Active && prop.MotionOwner=="player" && !ChaoGrip.Owned(friendArt) && prop.BallHolder==null,"player taking the held ball releases the Chao's grip, the player owns it");

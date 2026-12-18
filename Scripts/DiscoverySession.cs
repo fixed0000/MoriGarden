@@ -21,6 +21,7 @@ internal sealed class DiscoverySession
     internal float PhaseTime { get; private set; }
     internal float Age { get; private set; }
     internal bool Completed { get; private set; }
+    internal bool ResultAttempted { get; set; }
     internal bool Invited { get; set; }
     internal bool AttentionSent { get; private set; }
     internal Vector3? PeerLook { get; private set; }

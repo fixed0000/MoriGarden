@@ -71,6 +71,26 @@ public partial class GardenGame
         if(!first.AtGoal || first.Goal!=camp || closest<.44f)
             throw new InvalidOperationException($"Player on the route: arrived {first.AtGoal}, closest {closest:F2} m: {first.RouteDebug}");
         GD.Print($"EXPEDITION_PLAYER_BLOCK: passed the player at {closest:F2} m and arrived");
+
+        // The seed-31 route passed between the player and another Chao. Use actual
+        // team contacts, with Wait keeping the test's Follow destination fixed.
+        var laneGoal=nav.Nearest(new(-1.6f,0,17.6f));
+        team.Command("Wait",camp);
+        player.Position=camp;
+        first.Body.Position=new(.735f,nav.Height(.735f,17.01f),17.01f);
+        second.Body.Position=new(.38f,nav.Height(.38f,16.91f),16.91f);
+        second.SetIntent(ExpeditionIntent.Observe,second.Body.Position,60);
+        team.Members[2].SetIntent(ExpeditionIntent.Observe,team.Members[2].Body.Position,60);
+        first.SetIntent(ExpeditionIntent.Follow,laneGoal,60);
+        float greatestFailure=0;
+        for(int i=0;i<720 && !first.AtGoal;i++)
+        {
+            team.Step(dt,player.Position,camera);
+            greatestFailure=Mathf.Max(greatestFailure,first.NavigationFailure);
+        }
+        if(!first.AtGoal || first.Goal!=laneGoal)
+            throw new InvalidOperationException($"Crowded Follow route did not reach its original destination: {first.RouteDebug}");
+        GD.Print($"EXPEDITION_CROWDED_FOLLOW_OK: peak no-progress {greatestFailure:F2} s");
         first.BeginHeld();
         if(first.AtGoal)throw new InvalidOperationException("Pickup kept a finished route");
 

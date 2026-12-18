@@ -4,6 +4,20 @@ namespace Mori;
 
 internal static class DiscoveryPresentation
 {
+    internal static string Label(DiscoverySession session)
+    {
+        string phase=session.Phase switch
+        {
+            DiscoveryPhase.Notice=>"Заметил",
+            DiscoveryPhase.Think=>"Размышляет",
+            DiscoveryPhase.Travel=>"Подходит",
+            DiscoveryPhase.Inspect=>"Исследует",
+            DiscoveryPhase.Observe=>"Наблюдает",
+            DiscoveryPhase.React when !session.Completed=>"Не удалось",
+            _=>session.Completed ? "Завершил исследование" : "Завершает наблюдение"
+        };
+        return session.Item.Name+" · "+session.Pet.Pet.State.Name+"\n"+phase;
+    }
     internal static void Clear(DiscoverySession session)
     {
         ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
@@ -21,10 +35,16 @@ internal static class DiscoveryPresentation
         if(!GodotObject.IsInstanceValid(item))return;
         var orb=pet.Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
         ImportedChao.Express(pet.Art,session,session.Phase switch { DiscoveryPhase.Notice=>session.Novel ? ChaoExpression.Surprised : ChaoExpression.Curious,
-            DiscoveryPhase.Think=>ChaoExpression.Curious,DiscoveryPhase.Inspect=>ChaoExpression.Focused,DiscoveryPhase.React or DiscoveryPhase.Acknowledge=>ChaoExpression.Delighted,
+            DiscoveryPhase.Think=>ChaoExpression.Curious,DiscoveryPhase.Inspect=>ChaoExpression.Focused,
+            DiscoveryPhase.React when !session.Completed=>ChaoExpression.Curious,
+            DiscoveryPhase.React or DiscoveryPhase.Acknowledge=>ChaoExpression.Delighted,
             _=>ChaoExpression.Neutral },.3f,action:session.Action);
         if(session.Phase!=DiscoveryPhase.Inspect)item.Interaction?.EndPose(pet);
-        if(session.Phase==DiscoveryPhase.Travel)return;
+        if(session.Phase==DiscoveryPhase.Travel)
+        {
+            ImportedChao.Attend(pet.Art,session.AttentionOwner,item.LookPoint,80,action:session.Action);
+            return;
+        }
         var target=session.Phase==DiscoveryPhase.CallPlayer ? player+Vector3.Up : session.PeerLook is {} peer && session.Age<session.PeerLookUntil ? peer : item.LookPoint;
         pet.Face(target,dt);
         ImportedChao.Attend(pet.Art,session.AttentionOwner,target,80,action:session.Action);

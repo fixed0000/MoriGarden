@@ -588,25 +588,41 @@ internal sealed class ChaoMotion
     }
 
     public static Vector3 AvoidNeighbors(CharacterBody3D actor,Vector3 intent)
+        =>AvoidNeighbors(actor,intent,null,null);
+
+    internal static Vector3 AvoidNeighbors(CharacterBody3D actor,Vector3 intent,Vector3? player,DetourSideMemory? sides)
     {
         float length=intent.Length();
         if (length<.30f) return intent;
         Vector3 heading=intent/length;
+        Vector3 side=heading.Cross(Vector3.Up);
+        float nearest=float.MaxValue,preferred=0,strength=0;
+        void Consider(Vector3 delta,float reach,float width,float deadband,float turn)
+        {
+            delta.Y=0;
+            float ahead=heading.Dot(delta),across=side.Dot(delta);
+            if(ahead<=.03f || ahead>reach || Mathf.Abs(across)>width || delta.LengthSquared()>=nearest)return;
+            nearest=delta.LengthSquared();
+            preferred=across>deadband ? -1 : 1;
+            strength=turn;
+        }
         foreach (var node in actor.GetTree().GetNodesInGroup("GardenChao"))
         {
             if (node is not CharacterBody3D other || other==actor || !other.IsVisibleInTree() ||
                 Mathf.Abs(other.Position.Y-actor.Position.Y)>.35f) continue;
-            Vector3 delta=other.Position-actor.Position;
-            delta.Y=0;
-            float ahead=heading.Dot(delta);
-            if (ahead<=.03f || ahead>.60f) continue;
-            Vector3 side=heading.Cross(Vector3.Up);
-            float across=side.Dot(delta);
-            if (Mathf.Abs(across)>.31f) continue;
-            // Keep the chosen side relative to the original destination, not the previous frame's turn.
-            return (heading+side*(across>.025f ? -.9f : .9f)).Normalized()*length;
+            Consider(other.Position-actor.Position,.60f,.31f,.025f,.9f);
+            if(preferred!=0 && sides==null)break;
         }
-        return intent;
+        if(player is {} at)
+        {
+            var delta=at-actor.Position;delta.Y=0;
+            if(Mathf.Abs(at.Y-actor.Position.Y)<.6f && delta.LengthSquared()<1.15f*1.15f)
+                Consider(delta,1.15f,.65f,.03f,1.5f);
+        }
+        if(preferred==0)return intent;
+        float chosen=sides?.Preferred(preferred) ?? preferred;
+        if(sides?.Side!=chosen)sides?.Choose(chosen);
+        return (heading+side*(chosen*strength)).Normalized()*length;
     }
 
     private void Advance(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,

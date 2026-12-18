@@ -34,10 +34,12 @@ public partial class GardenGame
             {
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();companionWalk.Cancel();sharedRest.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
+                GD.Seed(47190);
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
                 foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))Rested(st);
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
+                Life().ManualClock=true;
                 player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
                 foreach(var e in world.GetChildren().OfType<GardenEgg>())e.Position=new(60,0,40);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -160,13 +162,13 @@ public partial class GardenGame
                     if(moriLeisure.Observation.Watching)
                     {
                         watching+=dt;
-                        var look=(kind==GardenObservationKind.Fish ? life.Schools.OrderBy(s=>s.Center.DistanceTo(friend.Position)).First().Center : life.Dragonflies.OrderBy(d=>d.Position.DistanceTo(friend.Position)).First().Position)-friend.Position;look.Y=0;
+                        var look=(moriLeisure.Observation.ActiveFocus ?? friend.Position)-friend.Position;look.Y=0;
                         if(watching>1.2f && look.LengthSquared()>.01f)facing=Math.Min(facing,friend.GlobalBasis.Z.Dot(look.Normalized()));
                         turned=Math.Max(turned,Math.Abs(Mathf.AngleDifference(yaw0,friend.Rotation.Y)));
                     }
                 }
                 bool done=moriLeisure.Observation.Completed==before+1;
-                var r=new{name="watch-"+kind,began,done,watching=Math.Round(watching,1),facing=Math.Round(facing,2),wet,moved=Math.Round(friend.Position.DistanceTo(start),2),reason=moriLeisure.Observation.LastReason,turned=Math.Round(Mathf.RadToDeg(turned))};
+                var r=new{name="watch-"+kind,began,done,watching=Math.Round(watching,1),facing=Math.Round(facing,2),wet,moved=Math.Round(friend.Position.DistanceTo(start),2),reason=moriLeisure.Observation.LastReason,admission=moriLeisure.Observation.LastAdmission,turned=Math.Round(Mathf.RadToDeg(turned))};
                 GD.Print("POND_WATCH: "+JsonSerializer.Serialize(r));reports.Add(r);
                 return (began,done,watching,facing,wet,friend.Position.DistanceTo(start),moriLeisure.Observation.LastReason,turned);
             }

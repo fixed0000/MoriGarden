@@ -81,10 +81,7 @@ internal sealed partial class DiscoverySystem
     private void AdvancePlayerInvitation(Vector3 player)
     {
         if(playerStudy is {} study && (!sessions.TryGetValue(study.Pet.Pet.Id,out var current) || current!=study))
-        {
-            invitationFeedback=(study.Item,study.Completed ? "Исследование завершено" : "Исследование окончено",Now+4);
             playerStudy=null;
-        }
         if(invitationFeedback is {} feedback && (Now>=feedback.Until || !IsUsable(feedback.Item)))invitationFeedback=null;
         if(playerInvitation is not {} invitation)return;
         var item=invitation.Item;
@@ -124,15 +121,6 @@ internal sealed partial class DiscoverySystem
     {
         if(playerInvitation is {} invitation && invitation.Item==item)
             return "Подход · "+string.Join(", ",invitation.Approaches.Select(a=>a.Pet.Pet.State.Name))+"\nU · Отменить";
-        if(playerStudy is not {} study || study.Item!=item)
-            return invitationFeedback is {} feedback && feedback.Item==item ? feedback.Text : null;
-        string phase=study.Phase switch
-        {
-            DiscoveryPhase.Notice or DiscoveryPhase.Think=>"Размышление",
-            DiscoveryPhase.Travel=>"Подход",
-            DiscoveryPhase.Inspect or DiscoveryPhase.Observe=>"Исследование",
-            _=>"Завершение"
-        };
-        return phase+" · "+study.Pet.Pet.State.Name+"\nU · Отменить";
+        return invitationFeedback is {} feedback && feedback.Item==item ? feedback.Text : null;
     }
 }

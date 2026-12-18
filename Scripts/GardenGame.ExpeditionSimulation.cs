@@ -58,6 +58,7 @@ public partial class GardenGame
         var pickups=new SortedDictionary<int,int>();
         for(int t=50+random.Next(0,60);t<seconds;t+=90+random.Next(0,90))pickups[t]=random.Next(team.Members.Count);
         team.Discoveries.Enabled=true;team.Discoveries.AutoScan=true;
+        if(OS.GetCmdlineUserArgs().Contains("--expedition-discovery-trace"))team.Discoveries.Trace=new();
         var playerAt=nav.Nearest(new(0,0,18));
         team.Reposition(playerAt);
         team.Command("Follow",playerAt);
@@ -134,10 +135,21 @@ public partial class GardenGame
             ["visits"]=team.Members.ToDictionary(m=>m.Pet.Id,m=>pet.Expedition.Memory(m.Pet.Id).Objects.Sum(o=>o.Visits))
         };
         ExpeditionSimulationExtra(team,report);
+        if(team.Discoveries.Trace!=null)
+        {
+            int activeBefore=team.Reservations.Entries.Count();
+            team.End("Simulation finished");
+            report["cleanup"]=new{activeBefore,reservations=team.Reservations.Entries.Count(),
+                discoverySessions=team.Discoveries.Sessions.Count,sharedSessions=team.Shared.Active.Count,
+                activeActions=team.Members.Count(m=>m.Lifecycle.Current!=null)};
+        }
         string json=JsonSerializer.Serialize(report);
         GD.Print("EXPEDITION_SIM: "+json);
         System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,$"expedition-sim-{seed}.json"),json);
         audit?.Write(savePath,seed,seconds,team);
+        if(team.Discoveries.Trace is {} trace)
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,$"expedition-discovery-{seed}.json"),
+                JsonSerializer.Serialize(new{seed,dropped=team.Discoveries.DroppedTraceRows,events=trace}));
         if(audit!=null && OS.GetCmdlineUserArgs().Contains("--expedition-audit-throw"))
             await ExpeditionAuditProbe.MeasureThrow(GetTree(),savePath,seed);
     }
