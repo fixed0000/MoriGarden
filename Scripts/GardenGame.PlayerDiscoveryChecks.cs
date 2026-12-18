@@ -105,7 +105,7 @@ public partial class GardenGame
         if(arrivals.Length!=1 || arrivals[0].Pet!=contenders[0].Pet.Id || discoveries.Reservations.Count>1)
             throw new Exception("Two physically eligible bodies did not share one deterministic arrival result");
 
-        int attempts=0;
+        int attempts=0;var labels=new System.Collections.Generic.HashSet<string>();
         while(discoveries.StudiesGranted==awards && attempts++<8)
         {
             Prepare();
@@ -114,6 +114,7 @@ public partial class GardenGame
             for(int i=0;i<5400;i++)
             {
                 team.Step(1f/60,observer,camera);
+                foreach(var live in discoveries.Sessions)labels.Add(DiscoveryPresentation.Label(live));
                 if(!resolved && team.Members.Count(m=>m.Intent==ExpeditionIntent.Investigate)<=1)
                 {
                     resolved=true;
@@ -127,6 +128,16 @@ public partial class GardenGame
             discoveries.StaleCompletions!=0 || team.Members.Any(m=>
                 (pet.Expedition.Memory(m.Pet.Id).Find(item.Definition.Id)?.Visits ?? 0)>1))
             throw new Exception("The arrival did not produce a single study result per accepted participant");
+        // Visual clarity: every label names the object and the Chao, the visible phase shows the
+        // object's manner while studying and the outcome after it.
+        GD.Print("PLAYER_DISCOVERY_LABELS "+string.Join(" | ",labels.Select(l=>l.Replace("\n"," / "))));
+        if(labels.Count==0 || labels.Any(l=>!l.StartsWith(DiscoveryPresentation.Title(item)+" · ") || !team.Members.Any(m=>l.Contains(m.Pet.State.Name))) ||
+            !labels.Any(l=>l.EndsWith("\n"+DiscoveryPresentation.Doing(item))) || !labels.Any(l=>l.EndsWith("\nНовое открытие") || l.EndsWith("\nУзнал больше")))
+            throw new Exception("Research labels do not show the object, the Chao, its manner and the result");
+        foreach(var interest in discoveries.Perception.Interests)
+            GD.Print($"DISCOVERY_MANNER {interest.Definition.Id} {interest.Definition.Reactions} -> {DiscoveryPresentation.MannerOf(interest)} \"{DiscoveryPresentation.Title(interest)}: {DiscoveryPresentation.Doing(interest)}\"");
+        if(discoveries.Perception.Interests.Any(i=>DiscoveryPresentation.Title(i)==i.Name || DiscoveryPresentation.Title(i) is "Находка"))
+            throw new Exception("A research object has no player-facing name");
         GD.Print($"PLAYER_DISCOVERY_INVITATION_OK: first arrival resolved, {discoveries.StudiesGranted-awards} study results");
     }
 }

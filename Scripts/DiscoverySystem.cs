@@ -187,6 +187,7 @@ internal sealed partial class DiscoverySystem
             ChaoSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
         bool acted=session.Item.Interaction?.Inspected(pet,session.Requested)==true;
         if(Trace!=null)TraceStage(pet,session.Item,"result",new{experience=completed,mechanism=acted,visits=Memory(pet).Find(item.Id)?.Visits,rewards=StudiesGranted});
+        session.Result=acted ? "Сработало" : completed ? session.Novel ? "Новое открытие" : "Узнал больше" : "Без результата";
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;
         Log(pet,session.Item,"studied");

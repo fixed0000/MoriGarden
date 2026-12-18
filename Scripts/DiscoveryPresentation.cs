@@ -4,19 +4,57 @@ namespace Mori;
 
 internal static class DiscoveryPresentation
 {
+    // One reusable manner per object, derived from its declared reactions: touch, lean in, listen or watch.
+    internal enum Manner { Mechanism, Touch, Lean, Listen, Watch }
+    internal static Manner MannerOf(DiscoveryInterest item)
+    {
+        var r=item.Definition.Reactions;
+        return item.Interaction!=null ? Manner.Mechanism : (r & DiscoveryReaction.Touch)!=0 ? Manner.Touch :
+            (r & DiscoveryReaction.Inspect)!=0 ? Manner.Lean : (r & DiscoveryReaction.Listen)!=0 ? Manner.Listen : Manner.Watch;
+    }
+    // The one player-facing name of a research object: node names are internal.
+    internal static string Title(DiscoveryInterest item)
+    {
+        string id=item.Definition.Id;
+        if(item.Interaction is WildAnimal animal)return animal.Species.Id switch
+        {
+            "rabbit"=>"Кролик","songbird"=>"Певчая птица","bear-cub"=>"Медвежонок","penguin"=>"Пингвин","parrot"=>"Попугай","gorilla"=>"Горилла",_=>animal.Species.Name
+        };
+        if(item.GetParent() is PuzzleElement element)return element.Kind switch
+        {
+            PuzzleElementKind.Switch=>"Рычаг",PuzzleElementKind.Rotary=>"Поворотный вентиль",PuzzleElementKind.Plate=>"Нажимная плита",_=>"Кнопка сброса"
+        };
+        return id switch
+        {
+            "windfall/bellflowers"=>"Колокольчики","windfall/veined-stone"=>"Камень с прожилками","windfall/hollow-timber"=>"Полое бревно",
+            "windfall/pond-ripples"=>"Рябь на пруду","windfall/woodland-overlook"=>"Вид на лес","windfall/rustling-grass"=>"Шуршащая трава",
+            "windfall/fern-nest"=>"Гнездо в папоротнике",
+            _=>item.Definition.Kind switch
+            {
+                DiscoveryKind.Plant=>"Растение",DiscoveryKind.Stone=>"Камень",DiscoveryKind.Shelter=>"Укрытие",DiscoveryKind.Vista=>"Вид",
+                DiscoveryKind.Water=>"Вода",DiscoveryKind.Sound=>"Звук",DiscoveryKind.Hidden=>"Тайник",DiscoveryKind.Animal=>"Животное",_=>"Находка"
+            }
+        };
+    }
+    internal static string Doing(DiscoveryInterest item)=>MannerOf(item) switch
+    {
+        Manner.Mechanism=>item.Definition.Kind==DiscoveryKind.Animal ? "Знакомится" : "Пробует механизм",
+        Manner.Touch=>"Трогает",Manner.Lean=>"Рассматривает вблизи",Manner.Listen=>"Слушает",_=>"Наблюдает"
+    };
     internal static string Label(DiscoverySession session)
     {
         string phase=session.Phase switch
         {
-            DiscoveryPhase.Notice=>"Заметил",
-            DiscoveryPhase.Think=>"Размышляет",
+            DiscoveryPhase.Notice=>session.Requested ? "Пришёл по просьбе" : "Заметил",
+            DiscoveryPhase.Think=>"Решает",
             DiscoveryPhase.Travel=>"Подходит",
-            DiscoveryPhase.Inspect=>"Исследует",
-            DiscoveryPhase.Observe=>"Наблюдает",
-            DiscoveryPhase.React when !session.Completed=>"Не удалось",
-            _=>session.Completed ? "Завершил исследование" : "Завершает наблюдение"
+            DiscoveryPhase.Inspect=>Doing(session.Item),
+            DiscoveryPhase.Observe=>"Наблюдает издали",
+            DiscoveryPhase.React or DiscoveryPhase.CallPlayer or DiscoveryPhase.AwaitPlayer or DiscoveryPhase.Acknowledge=>session.Result ?? "Без результата",
+            _=>session.Result ?? "Закончил"
         };
-        return session.Item.Name+" · "+session.Pet.Pet.State.Name+"\n"+phase;
+        string who=session.Pet.Pet.State.Name+(session.Guide is {} guide ? " ← "+guide.Pet.State.Name : "");
+        return Title(session.Item)+" · "+who+"\n"+phase;
     }
     internal static void Clear(DiscoverySession session)
     {
@@ -54,8 +92,8 @@ internal static class DiscoveryPresentation
             case DiscoveryPhase.Think: ChaoThought.Present(pet.Art,pet.Pet.State,session);break;
             case DiscoveryPhase.Inspect:
                 if(item.Interaction!=null)item.Interaction.Pose(pet,session.PhaseTime);
-                else if((item.Definition.Reactions & DiscoveryReaction.Touch)!=0)
-                    ImportedChao.ReceivePose(pet.Art,Mathf.Sin(Mathf.Min(session.PhaseTime/4,1)*Mathf.Pi)*.7f);
+                else if(MannerOf(item) is Manner.Touch or Manner.Lean)
+                    ImportedChao.ReceivePose(pet.Art,Mathf.Sin(Mathf.Min(session.PhaseTime/4,1)*Mathf.Pi)*(MannerOf(item)==Manner.Touch ? .7f : .3f));
                 break;
             case DiscoveryPhase.React: orb?.SetIdea(session.AttentionOwner,session.Novel ? "!" : null,true,session.Action);break;
             case DiscoveryPhase.CallPlayer: orb?.SetIdea(session.AttentionOwner,"!",true,session.Action);break;

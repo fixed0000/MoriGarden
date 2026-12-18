@@ -22,6 +22,8 @@ internal sealed class DiscoverySession
     internal float Age { get; private set; }
     internal bool Completed { get; private set; }
     internal bool ResultAttempted { get; set; }
+    // Visible outcome text once the inspection resolved.
+    internal string? Result { get; set; }
     internal bool Invited { get; set; }
     internal bool AttentionSent { get; private set; }
     internal Vector3? PeerLook { get; private set; }
