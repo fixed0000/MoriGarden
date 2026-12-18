@@ -112,12 +112,16 @@ public partial class GardenGame
                     floorGap=layer.Body.Position.Y-Floor(layer.Body.Position),feetGap=ChaoBody.FeetY(layer.Body)-Floor(layer.Body.Position),firstStepFrames=resume};
 
                 // 2. Throw on level ground.
+                await Until(()=>releasePose<=0 && !pickingItem,240);
                 await Place(start);
                 PlayerAt(start-dir*1.1f);await Frames(2);
-                Interact();await Frames((int)(PickupDuration/dt)+5);
+                Interact();
+                await Until(()=>layer.Held && !pickingItem,240);
+                if(!layer.Held)throw new Exception($"{role}: pickup for the throw did not complete");
                 float joy=state.Joy,relation=state.RelationshipWith();int upsets=layer.Impact.Upsets;
                 throwForCheck=true;Interact();throwForCheck=null;
                 bool flying=layer.InFlight;
+                if(!flying)throw new Exception($"{role}: throw input did not start flight");
                 int flight=await Until(()=>!layer.InFlight,600);
                 bool lying=layer.Distress.Busy;string? pose=(layer.Art as ImportedChao)?.PoseKind.ToString();
                 var landed=layer.Body.Position;
