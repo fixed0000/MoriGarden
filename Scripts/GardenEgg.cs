@@ -143,7 +143,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     }
 
     // A check holds this body directly: one frame in the hands (physiology once, no fallback), as Advance.
-    public void Hold(Vector3 at,bool shaking,float dt){ layer.Hold(at,shaking,dt); layer.EndPhysiologyFrame(dt,stepIfMissing:false); }
+    public void Hold(Vector3 at,bool shaking,float dt)=>layer.AdvanceCarriedFrame(at,shaking,dt);
     public void Release(Vector3 impulse,bool thrown)=>layer.Release(impulse,thrown);
     public void Call(Vector3 at)=>layer.Call(at);
     public void Pet(bool eatingGift=false)=>layer.Pet(eatingGift);

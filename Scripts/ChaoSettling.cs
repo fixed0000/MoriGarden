@@ -5,6 +5,17 @@ namespace Mori;
 internal static class ChaoThought
 {
     public const float Minimum=4;
+    // Returns true while the owner's thought still occupies this step.
+    internal static bool Continue(Node3D art,PetState pet,object owner,float dt)
+    {
+        if(ChaoDecisionEngine.AdvanceThought(pet,owner,dt))
+        {
+            Clear(art,pet,owner);
+            return false;
+        }
+        Present(art,pet,owner);
+        return true;
+    }
     internal static void Present(Node3D art, PetState pet,object owner)
     {
         if (ChaoDecisionEngine.OwnsThought(pet,owner) && pet.Deliberation is {} thought)

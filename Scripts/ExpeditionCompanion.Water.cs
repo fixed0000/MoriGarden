@@ -350,12 +350,7 @@ internal sealed partial class ExpeditionCompanion
                 return false;
             }
             Face(trip.Peer?.Body.Position ?? route.Far,dt);
-            if(!ChaoDecisionEngine.AdvanceThought(p,trip,dt))
-            {
-                ChaoThought.Present(Art,p,trip);
-                return true;
-            }
-            ChaoThought.Clear(Art,p,trip);
+            if(ChaoThought.Continue(Art,p,trip,dt))return true;
             string? blocked=CrossingFacts(trip.Choice,trip,nav,dt).Blocked;
             if(blocked==null && trip.Choice==WaterChoice.Detour && nav.Plan(Body,route.Far,null,out _).Length==0)
                 blocked="Dry bypass is no longer reachable";

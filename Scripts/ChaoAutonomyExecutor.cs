@@ -232,11 +232,12 @@ internal sealed class ChaoAutonomyExecutor
             return true;
         }
         // U.8.3 (row 22): the coordinator's free-time set differs (Mori: swim outing; resident: watering can).
-        if (c.Place.Coordinated) c.Actor().Select(!motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0);
+        var coordinator=c.Place.Coordinated ? c.Actor() : null;
+        coordinator?.Select(!motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0);
         if (c.Place.Coordinated && c.Garden?.GardenSocialUses(body)==true) return true;
-        coordinatedLeisure=c.Place.Coordinated && c.Actor().Allows(ChaoActivity.Leisure);
+        coordinatedLeisure=coordinator?.Allows(ChaoActivity.Leisure)==true;
         // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
-        perchTime=coordinatedLeisure || c.Place.Coordinated && c.Actor().Allows(ChaoActivity.Wander);
+        perchTime=coordinatedLeisure || coordinator?.Allows(ChaoActivity.Wander)==true;
         bool startCliff=perchTime && Perch.RouteRequested && !motion.OnCliffRoute && CallRemaining<=0 && !inWater && !motion.Airborne &&
             !motion.LeavingPond && !IslandNap.IsVisiting && !Rest.Requested && !Leisure.Active && !Perch.Active && state.Energy>=ChaoRestPolicy.CliffRouteMinimum;
         cliff=!c.Place.HomeGarden || CallRemaining>0 ? null : motion.CliffTarget(body.Position,dt,startCliff);
@@ -288,7 +289,7 @@ internal sealed class ChaoAutonomyExecutor
         if (swimMoving || inWater) Gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
         ImportedChao.MovePose(visual,Gait,swimMoving,inWater,swimmer,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         Water.Splash(body,inWater && (swimMoving || !swimmer));
-        SwimAudio.Paddle(c.SwimSound,dt,inWater && (swimMoving || !swimmer),ref SwimBeat);
+        if(c.SwimSound is {} audio)SwimAudio.Paddle(audio,dt,inWater && (swimMoving || !swimmer),ref SwimBeat);
         if (SwimOuting.Finished(body.Position,inWater)) { SwimOuting.ArrivedOnShore(); Roam=0; }
         result=swimLanding;
         return true;
@@ -341,7 +342,8 @@ internal sealed class ChaoAutonomyExecutor
 
     // A Leisure swim (in the garden pond) may start when the wander timer runs out (U.8.4е: every Chao).
     internal bool TryStartSwim(in ChaoAutonomyContext c,bool noCliff,bool called,bool coordinatedLeisure,bool inWater)=>
-        c.Place.HomeGarden && Roam<=0 && noCliff && !called && coordinatedLeisure && !inWater && SwimOuting.TryStart(c.State,c.Random,binding:c.Actor().Individual);
+        c.Place.HomeGarden && Roam<=0 && noCliff && !called && coordinatedLeisure && !inWater &&
+        c.Actor() is {} coordinator && SwimOuting.TryStart(c.State,c.Random,binding:coordinator.Individual);
 
     // Wander goal, wander pause, the walk itself (ground route, rock route, call, water) and the pose.
     internal bool StepWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,bool called,bool inWater,bool coordinatedLeisure,ref bool usingGroundRoute)
@@ -358,9 +360,9 @@ internal sealed class ChaoAutonomyExecutor
         else if (cliff is Vector3 rock) goal=rock;
         else goal=WanderTarget;
         bool ordinaryWalk=!called && cliff==null && !motion.LeavingPond && !motion.Airborne && !inWater;
-        if(c.Place.Coordinated && ordinaryWalk && c.Actor().Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
+        if(c.Place.Coordinated && ordinaryWalk && c.Actor() is {} coordinator && coordinator.Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
             WanderPause.Step(state,c.Id,new Vector2(body.Position.X-goal.X,body.Position.Z-goal.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
-        {c.Actor().PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
+        {coordinator.PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
         // U.8.4г (decision 1): the social wander goal passes the area's ground filter too.
         if (ordinaryWalk && c.Garden is {} game)
         {
@@ -391,7 +393,7 @@ internal sealed class ChaoAutonomyExecutor
             var routeStatus=Wander.Track(body,target,wantsGround,dt,ChaoWalkingPace.Evaluate(state.Run,state.RunAbility,false));
             if(!called)
             {
-                c.Actor().ObserveWander(Wander.CurrentGoal,routeStatus,Wander.Replans);
+                c.Actor()?.ObserveWander(Wander.CurrentGoal,routeStatus,Wander.Replans);
                 if(routeStatus==WanderStatus.Failed)Roam=0;
             }
         }
@@ -403,7 +405,7 @@ internal sealed class ChaoAutonomyExecutor
         ImportedChao.MovePose(visual,Gait,moving,inWater,swimming,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         motion.PoseClimb(visual);
         Water.Splash(body,inWater && (moving || !swimming));
-        SwimAudio.Paddle(c.SwimSound,dt,inWater && (moving || !swimming),ref SwimBeat);
+        if(c.SwimSound is {} audio)SwimAudio.Paddle(audio,dt,inWater && (moving || !swimming),ref SwimBeat);
         landed=c.Impact.Landing(state,hardLanding,hardLanding ? ExperienceSite(c,Perch) : null);
         return landed;
     }

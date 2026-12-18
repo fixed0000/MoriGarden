@@ -17,10 +17,10 @@ internal interface IChaoLayerOwner
     string Color { get; }
     GardenGame? Garden { get; }
     Node3D World { get; }
-    GardenActivityAdapter Adapter { get; }
+    GardenActivityAdapter? Adapter=>null;
     GardenActivityAdapter? AdapterIfCreated { get; }
     GardenCourtship? Courtship { get; }
-    AudioStreamPlayer3D SwimSound { get; }
+    AudioStreamPlayer3D? SwimSound=>null;
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
     ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
@@ -39,6 +39,7 @@ internal interface IChaoLayerOwner
 // (Changed: save; Hatch: the egg hatched, the owner rebuilds its body; Landed: record where it is;
 // Upset: a flight hit a rock hard enough to upset the Chao).
 internal readonly record struct ChaoLayerStep(bool Changed,bool Hatch=false,bool Landed=false,bool Upset=false);
+internal enum ChaoPhysicalPriority { None, Held, Flight, Inactive }
 
 // U.8.5б: the interaction layer of one garden Chao, one instance per Chao: the player's hands (hold,
 // set down, throw), flight and landing, the egg, offers, petting, the call, voice and mood orb, and
@@ -130,11 +131,12 @@ internal sealed class ChaoInteractionLayer
     {
         var a=Autonomy;
         if(!owner.Environment.Coordinated)return; // U.8.5в: the area's coordinator (suspended by the navigation fixture)
+        if(owner.Adapter is not {} adapter)return;
         if(State is {} state && owner.Garden is {} game)
-            owner.Adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
+            adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
                 game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too; U.8.5ж: a requested one is already the excursion (the main Chao's rule)
         if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
-            owner.Adapter.Coordinator.ProtectTransition("protected physical transition");
+            adapter.Coordinator.ProtectTransition("protected physical transition");
     }
 
     private WateringCan? Can=>owner.World.GetNodeOrNull<WateringCan>(NodeNames.WateringCan);
@@ -357,6 +359,45 @@ internal sealed class ChaoInteractionLayer
         physiologyStepped=false;
     }
 
+    internal void AdvanceCarriedFrame(Vector3 at,bool shaking,float dt)
+    {
+        Hold(at,shaking,dt);
+        EndPhysiologyFrame(dt,stepIfMissing:false);
+    }
+
+    internal void AdvanceUncontrolledFrame(float dt)
+    {
+        StepPhysiology(dt);
+        EndPhysiologyFrame(dt,stepIfMissing:false);
+        AdvanceClocks(dt);
+    }
+
+    internal ChaoPhysicalPriority PhysicalPriority=>Held ? ChaoPhysicalPriority.Held :
+        InFlight ? ChaoPhysicalPriority.Flight :
+        State is {CanAct:false} ? ChaoPhysicalPriority.Inactive : ChaoPhysicalPriority.None;
+
+    // The placement of a carried body and the response to a landing belong to
+    // the caller. A priority frame consumes the ordinary action's whole step.
+    internal bool TryAdvancePhysicalPriority(float dt,out ChaoLayerStep result)
+    {
+        result=default;
+        switch(PhysicalPriority)
+        {
+            case ChaoPhysicalPriority.Held:
+                AdvanceCarriedFrame(Body.Position,false,dt);
+                return true;
+            case ChaoPhysicalPriority.Flight:
+                AdvanceUncontrolledFrame(dt);
+                result=StepFlight(dt);
+                return true;
+            case ChaoPhysicalPriority.Inactive:
+                AdvanceUncontrolledFrame(dt);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // Used by a social session (ball, music, walk, shared rest…): it owns the body; this Chao keeps its
     // physiology and its coordinator frame.
     internal void SocialFrame(float dt)
@@ -472,7 +513,7 @@ internal sealed class ChaoInteractionLayer
         return new(true,Hatch:hatch,Landed:true,Upset:upset);
     }
 
-    private System.Func<GardenActivityAdapter>? actorView;
+    private System.Func<GardenActivityAdapter?>? actorView;
     private System.Action<float>? physiologyStep;
     private bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute)
     {

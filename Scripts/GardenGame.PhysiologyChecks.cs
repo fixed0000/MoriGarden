@@ -298,7 +298,7 @@ public partial class GardenEgg
 
 internal sealed partial class ExpeditionCompanion
 {
-    internal void PhysiologyFixtureStep(float dt)=>StepPhysiology(dt);
+    internal void PhysiologyFixtureStep(float dt)=>Layer.AdvanceUncontrolledFrame(dt);
     internal void PhysiologyFixtureSleep()
     {
         Pet.State.RestCycle.Enter(this,ChaoRestKind.Sleep,ChaoRestPhase.Sleeping,"check");

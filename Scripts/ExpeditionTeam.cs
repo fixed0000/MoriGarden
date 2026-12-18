@@ -189,9 +189,7 @@ internal sealed class ExpeditionTeam
             }
         foreach(var m in Members)
         {
-            if(m.Held){m.StepHeld(dt);continue;} // carried: the others go on as usual
-            if(m.InFlight){m.StepThrown(dt,nav);continue;} // thrown: Distress owns it until the landing
-            if(!m.Pet.State.CanAct){m.StepInactive(dt);continue;}
+            if(m.AdvancePhysicalPriority(dt,nav))continue;
             float distance=ExpeditionCompanion.Flat(m.Body.Position,player);
             bool mustRegroup=Order==ExpeditionOrder.Follow && distance>9+(m.Pet.State.Curiosity+100)*.012f;
             if(mustRegroup && !m.Busy && m.Intent!=ExpeditionIntent.Follow)

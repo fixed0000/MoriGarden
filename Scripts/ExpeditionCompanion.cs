@@ -41,15 +41,6 @@ internal sealed partial class ExpeditionCompanion
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         Pet.State.Physiology.Step(context,dt);
     }
-    private void StepPhysiology(float dt)
-    {
-        Layer.StepPhysiology(dt);
-        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
-        Layer.AdvanceClocks(dt);
-    }
-    // A cocoon still belongs to the team's physics context. Only its intentions
-    // and movement are suspended.
-    internal void StepInactive(float dt)=>StepPhysiology(dt);
     // FIX.U7B: the garden's pickup reaction, throw and landing (ChaoDistress, ChaoPlayerThrow).
     private ChaoDistress distress=>Layer.Distress;
     internal bool InFlight=>Layer.InFlight;
@@ -65,14 +56,17 @@ internal sealed partial class ExpeditionCompanion
     }
     // In the air until the landing; a flight over nothing (off the area) comes down on the area's
     // nearest safe ground, and a landing in deep water or on unwalkable ground is moved there too.
-    internal void StepThrown(float dt,ExpeditionNavigation nav)
+    internal bool AdvancePhysicalPriority(float dt,ExpeditionNavigation nav)
     {
-        navigation=nav;
-        StepPhysiology(dt);
-        if(!Layer.StepFlight(dt).Landed)return;
-        Landings++;
-        motion.Reset();
-        SetIntent(ExpeditionIntent.Observe,Body.Position,ChaoAutonomyExecutor.SetDownWait);
+        if(InFlight)navigation=nav;
+        if(!Layer.TryAdvancePhysicalPriority(dt,out var step))return false;
+        if(step.Landed)
+        {
+            Landings++;
+            motion.Reset();
+            SetIntent(ExpeditionIntent.Observe,Body.Position,ChaoAutonomyExecutor.SetDownWait);
+        }
+        return true;
     }
     // A relocation of the team while a companion flies: it lands where it is put.
     internal void AbortFlight()=>Layer.AbortFlight();
@@ -135,10 +129,8 @@ internal sealed partial class ExpeditionCompanion
         public string Color=>member.Pet.Color;
         public GardenGame? Garden=>null;
         public Node3D World=>world;
-        public GardenActivityAdapter Adapter=>throw new InvalidOperationException("The expedition owns its intent slot.");
         public GardenActivityAdapter? AdapterIfCreated=>null;
         public GardenCourtship? Courtship=>null;
-        public AudioStreamPlayer3D SwimSound=>throw new InvalidOperationException("The expedition owns its water traversal.");
         public ChaoAutonomyEnvironment Environment=>ChaoAutonomyEnvironment.For(GardenZone.Expedition);
         public ChaoFlightSurface FlightSurface=>member.navigation?.FlightSurface ?? new(false);
         public bool InWaterForOffer
@@ -233,11 +225,7 @@ internal sealed partial class ExpeditionCompanion
         if(Held)CancelForInteraction("Resumed carry");
         Layer.PickUp();
     }
-    internal void StepHeld(float dt)
-    {
-        Layer.Hold(Body.Position,false,dt);
-        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
-    }
+    internal void StepHeld(float dt)=>Layer.AdvanceCarriedFrame(Body.Position,false,dt);
     // Set down: it looks around for a moment and then decides afresh from where it now is.
     internal void EndHeld(Vector3 at)
     {
@@ -258,7 +246,7 @@ internal sealed partial class ExpeditionCompanion
             ImportedChao.CloseEyes(Art,false);
             SetIntent(ExpeditionIntent.Observe,Body.Position,0);
         }
-        StepPhysiology(dt); voice.Step(Art,state,Sleeping,dt);
+        Layer.AdvanceUncontrolledFrame(dt); voice.Step(Art,state,Sleeping,dt);
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
         if(AnsweringCall && !Layer.Autonomy.CountCall(Body.Position,player,dt))
@@ -285,12 +273,7 @@ internal sealed partial class ExpeditionCompanion
                 return;
             }
             Face(Goal,dt);
-            if (!ChaoDecisionEngine.AdvanceThought(state,this,dt))
-            {
-                ChaoThought.Present(Art,state,this);
-                return;
-            }
-            ChaoThought.Clear(Art,state,this);
+            if(ChaoThought.Continue(Art,state,this,dt))return;
         }
         if(StepWater(dt,nav,player))
         {

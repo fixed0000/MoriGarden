@@ -13,7 +13,7 @@ internal readonly record struct ChaoAutonomyContext(
     Node3D Visual,
     // Actor: the coordinator adapter (activity choice, leases, cancel). Lazy, like the owner's own
     // property, so a frame that never reaches the choice does not create it.
-    Func<GardenActivityAdapter> Actor,
+    Func<GardenActivityAdapter?> Actor,
     // State: the Chao's PetState and its id (wander pauses, reservations).
     PetState State,
     string Id,
@@ -31,7 +31,7 @@ internal readonly record struct ChaoAutonomyContext(
     ChaoMotion Motion,
     ChaoDistress Distress,
     ChaoImpact Impact,
-    AudioStreamPlayer3D SwimSound,
+    AudioStreamPlayer3D? SwimSound,
     // Physiology step of this owner (garden context or its standalone one, U.6).
     Action<float> StepPhysiology,
     // Reserved for a player offer: the loop only keeps physiology running.
