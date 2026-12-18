@@ -45,6 +45,9 @@ public partial class GardenGame
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         if (!restoring) CaptureGardenState();
+        var reactionState=new Dictionary<PetState,ChaoInteractionLayer.SceneState>();
+        foreach(var layer in ZoneInteractionLayers())
+            if(layer.State is {} state)reactionState[state]=layer.CaptureSceneState();
         RememberCarriedCompanion();
         CancelSharedSessions("Zone changed");
         mainActivity?.Reset();
@@ -117,6 +120,9 @@ public partial class GardenGame
         if(friend.Visible && zone==GardenZone.CoastalCove && !MainLayer.Held)friend.Position=CoastalCove.LandPoint(petZonePosition);
         if (MainLayer.Held) pickupTime = PickupDuration;
         RestoreExpeditionTeam();
+        foreach(var layer in ZoneInteractionLayers())
+            if(layer.State is {} state && reactionState.TryGetValue(state,out var reaction))
+                layer.RestoreSceneState(reaction);
         RestoreCarriedCompanion();
         if(carriedShellId!=null)
         {

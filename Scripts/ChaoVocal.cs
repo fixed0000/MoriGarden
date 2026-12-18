@@ -15,6 +15,11 @@ public partial class ImportedChao
     private AudioStreamPlayer3D? voiceAudio;
     private Tween? voiceFade;
     private bool vocalWasSleeping;
+    internal ChaoVoicePolicy? VoiceAcrossScenes
+    {
+        get=>vocal;
+        set { if(value!=null)vocal=value; }
+    }
     internal ChaoVocalDiagnostic? VocalDiagnostics=>vocal==null ? null : vocal.Diagnostic(personality?.VocalSignals.Count ?? 0) with { WhetherVocalIsPlaying=voiceAudio?.Playing==true };
     internal void BindVocal(string id)
     {

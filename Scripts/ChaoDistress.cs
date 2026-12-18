@@ -10,6 +10,13 @@ internal sealed class ChaoDistress
     public bool Upset => bounced || lying>0 || reacting>0 || wakeUpset>0 || sulking>0 || waterUpset>0;
     public bool Busy => lying>0 || reacting>0 || sulking>0;
 
+    internal ChaoDistress BetweenScenes()
+    {
+        var copy=(ChaoDistress)MemberwiseClone();
+        copy.bounced=copy.thrown=false;
+        return copy;
+    }
+
     public void Reset()
     {
         bounced=wokeWhileHeld=thrown=false;

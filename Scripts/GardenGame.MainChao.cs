@@ -49,6 +49,8 @@ public partial class GardenGame
             return team.Members.Select(member=>member.Layer);
         return GardenChao();
     }
+    private IEnumerable<ChaoInteractionLayer> ZoneInteractionLayers()=>
+        expeditionTeam is {} team ? team.Members.Select(member=>member.Layer) : GardenChao();
     private ChaoInteractionLayer? LayerOf(GodotObject? body)=>body==friend ? MainLayer : body is GardenEgg egg ? egg.Layer : null;
     private static string NameOf(ChaoInteractionLayer chao)=>chao.State?.Name ?? "the Chao";
 

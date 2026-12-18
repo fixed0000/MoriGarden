@@ -47,11 +47,26 @@ internal sealed class ChaoInteractionLayer
 {
     private readonly IChaoLayerOwner owner;
     // Construction order is the resident's old field order: only the executor draws GD.Randf.
-    internal readonly ChaoImpact Impact=new();
+    internal ChaoImpact Impact { get; private set; }=new();
     internal readonly ChaoAutonomyExecutor Autonomy;
     internal readonly ChaoVocal Voice=new();
     internal readonly ChaoMotion Motion=new();
-    internal readonly ChaoDistress Distress=new();
+    internal ChaoDistress Distress { get; private set; }=new();
+
+    internal readonly record struct SceneState(ChaoImpact Impact,ChaoDistress Distress,
+        ChaoVoicePolicy? Voice,float PetCooldown,float HeldTime);
+
+    internal SceneState CaptureSceneState()=>new(Impact.BetweenScenes(),Distress.BetweenScenes(),
+        (Art as ImportedChao)?.VoiceAcrossScenes,PetCooldown,heldTime);
+
+    internal void RestoreSceneState(SceneState state)
+    {
+        Impact=state.Impact;
+        Distress=state.Distress;
+        PetCooldown=state.PetCooldown;
+        heldTime=state.HeldTime;
+        if(Art is ImportedChao model)model.VoiceAcrossScenes=state.Voice;
+    }
     internal ChaoInteractionLayer(IChaoLayerOwner owner,ChaoAutonomyExecutor? autonomy=null)
     {
         this.owner=owner;

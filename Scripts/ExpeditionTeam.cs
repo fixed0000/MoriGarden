@@ -89,6 +89,8 @@ internal sealed class ExpeditionTeam
         Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
         Discoveries.CancelAll(reason,restore:false);
         foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
+        foreach(var member in Members)
+            member.Pet.State.RestCycle.Release(member);
         Shared.Tick();
     }
     internal object LifecycleDiagnostic(string chaoId)=>new

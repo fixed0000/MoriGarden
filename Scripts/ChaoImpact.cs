@@ -72,6 +72,12 @@ public sealed class ChaoImpact
     public void SetShown(float seconds)=>ShowSeconds=Math.Max(0,seconds);
     public void Advance(float seconds)=>ShowSeconds=Math.Max(0,ShowSeconds-seconds);
     public bool Showing=>ShowSeconds>0;
+    internal ChaoImpact BetweenScenes()
+    {
+        var copy=(ChaoImpact)MemberwiseClone();
+        copy.FlightEnded();
+        return copy;
+    }
 
     private ChaoImpactOutcome Report(ChaoImpactOutcome outcome,string source){LastOutcome=outcome;LastSource=source;return outcome;}
     public object Snapshot()=>new{showSeconds=Math.Round(ShowSeconds,1),upsets=Upsets,episodes=Episodes,lastOutcome=LastOutcome.ToString(),lastSource=LastSource};
