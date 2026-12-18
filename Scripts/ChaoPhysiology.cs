@@ -191,12 +191,14 @@ public sealed class ChaoRestCycle
     public bool Active=>Phase is not (ChaoRestPhase.None or ChaoRestPhase.Finished);
 
     // An executor starts or moves to a phase. Entering Sleeping starts a new sleep episode.
-    public void Enter(object who,ChaoRestKind kind,ChaoRestPhase phase,string place="")
+    public bool Enter(object who,ChaoRestKind kind,ChaoRestPhase phase,string place="")
     {
+        if(Active && owner!=null && !Owns(who))return false;
         if(!Owns(who)){owner=who;OwnerName=who.GetType().Name;disturbedReported=false;}
         if(Kind!=kind)Kind=kind;
         if(place.Length>0)Place=place;
         SetPhase(phase);
+        return true;
     }
     // Only the owning executor changes its phase.
     public bool Progress(object who,ChaoRestPhase phase)
@@ -266,6 +268,7 @@ public enum ChaoCarryPhase { None, Lifting, Held, Lowering }
 // of the previous action, the contract orders it, wakes the rest once and owns the held time.
 public sealed class ChaoCarryState
 {
+    public const float SetDownRecoverySeconds=1.2f;
     private readonly PetState pet;
     private object? carrier;
     private Func<bool>? attached;
@@ -277,13 +280,15 @@ public sealed class ChaoCarryState
     public int Pickups { get; private set; }
     public string LastSetDown { get; private set; }="";
     public string LastRefusal { get; private set; }="";
+    public float RecoveryRemaining { get; private set; }
+    public bool Recovering=>RecoveryRemaining>0;
     // The carrier's adapter keeps the physical attachment; a carry whose attachment ended (the
     // carrier's node or the executor's hold is gone) is released instead of staying Held forever.
     // Reading never changes the state (diagnostics read it too); Advance clears an ended carry.
     public bool Held=>Phase!=ChaoCarryPhase.None && (attached==null || attached());
     public bool HeldBy(object who)=>Held && ReferenceEquals(carrier,who);
     internal ChaoCarryState CopyFor(PetState next)=>new(next){carrier=carrier,attached=attached,Phase=Phase,CarrierName=CarrierName,HeldSeconds=HeldSeconds,
-        WokeOnPickup=WokeOnPickup,Pickups=Pickups,LastSetDown=LastSetDown,LastRefusal=LastRefusal};
+        WokeOnPickup=WokeOnPickup,Pickups=Pickups,LastSetDown=LastSetDown,LastRefusal=LastRefusal,RecoveryRemaining=RecoveryRemaining};
 
     // Returns false when this carrier already holds the Chao (a moved area keeps the same carry:
     // no second reaction, no reset of the held time).
@@ -291,6 +296,7 @@ public sealed class ChaoCarryState
     {
         if(HeldBy(who)){if(attachment!=null)attached=attachment;return false;}
         cancelPrevious?.Invoke();
+        RecoveryRemaining=0;
         WokeOnPickup=pet.RestCycle.Interrupt(ChaoWakeCause.PickedUp);
         carrier=who;attached=attachment;CarrierName=name;Phase=ChaoCarryPhase.Lifting;HeldSeconds=0;Pickups++;
         return true;
@@ -298,6 +304,7 @@ public sealed class ChaoCarryState
     public void Lifted(object who){if(HeldBy(who))Phase=ChaoCarryPhase.Held;}
     public void Lowering(object who){if(HeldBy(who))Phase=ChaoCarryPhase.Lowering;}
     public void Refused(string reason)=>LastRefusal=reason;
+    internal void Settled()=>RecoveryRemaining=SetDownRecoverySeconds;
     // Back to autonomy.
     // The carrier's own release: valid even if its adapter already dropped the attachment flag.
     public void Release(object who,string setDown)
@@ -309,9 +316,10 @@ public sealed class ChaoCarryState
     {
         if(Phase!=ChaoCarryPhase.None && !Held){LastSetDown="attachment ended";carrier=null;attached=null;Phase=ChaoCarryPhase.None;CarrierName="";}
         if(Held)HeldSeconds+=seconds;
+        else RecoveryRemaining=RecoveryRemaining-seconds<=.00001f ? 0 : RecoveryRemaining-seconds;
     }
     public object Snapshot()=>new{phase=Phase.ToString(),carrier=CarrierName,heldSeconds=Math.Round(HeldSeconds,1),wokeOnPickup=WokeOnPickup,
-        pickups=Pickups,lastSetDown=LastSetDown,lastRefusal=LastRefusal};
+        pickups=Pickups,lastSetDown=LastSetDown,lastRefusal=LastRefusal,recoveryRemaining=Math.Round(RecoveryRemaining,3)};
 }
 
 public sealed record ChaoRestReadiness(bool Allowed,string Reason);

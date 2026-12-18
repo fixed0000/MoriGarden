@@ -77,6 +77,8 @@ def physiology_lines(physiology):
         lines.append(f"Carried · {carry.get('carrier')} · {carry.get('phase')} · {carry.get('heldSeconds')} s")
     if carry.get("lastSetDown") or carry.get("lastRefusal"):
         lines.append(f"Last set-down · {carry.get('lastSetDown') or '-'} · refusal · {carry.get('lastRefusal') or '-'}")
+    if carry.get("recoveryRemaining", 0):
+        lines.append(f"Set-down recovery · {carry['recoveryRemaining']:.2f} s remaining")
     if physiology.get("duplicateRefusals") or physiology.get("foreignRefusals"):
         lines.append(f"Refused updates · duplicate {physiology.get('duplicateRefusals')} · foreign {physiology.get('foreignRefusals')}")
     if physiology.get("lastEvent"):

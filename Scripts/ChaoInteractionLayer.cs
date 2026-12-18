@@ -99,7 +99,7 @@ internal sealed class ChaoInteractionLayer
     // U.6: sleep is a view of the shared rest cycle (owner: the Chao's ChaoRest executor).
     internal bool Asleep
     {
-        get=>Autonomy.IsAsleep(State);
+        get=>State?.RestCycle.IsSleeping()==true;
         set=>Autonomy.SetAsleep(State,value);
     }
 
@@ -118,7 +118,7 @@ internal sealed class ChaoInteractionLayer
     internal bool SocialReady(bool forPlay)
     {
         var a=Autonomy;
-        return State?.CanAct==true && CanReceive && !Held && !a.IslandNap.IsVisiting &&
+        return State is {CanAct:true,Carry.Recovering:false} && CanReceive && !Held && !a.IslandNap.IsVisiting &&
             !Motion.Airborne && !Motion.Recovering && !Motion.LeavingPond && !Motion.OnCliffRoute &&
             !a.Rest.Requested && (!a.Interests.Busy || forPlay && a.Interests.CanPauseForSocial) &&
             (!a.Leisure.Active || forPlay && a.Leisure.CanPauseForSocial) && !a.Perch.Active && !a.FruitReaction.Busy &&
@@ -131,7 +131,7 @@ internal sealed class ChaoInteractionLayer
         var a=Autonomy;
         if(!owner.Environment.Coordinated)return; // U.8.5в: the area's coordinator (suspended by the navigation fixture)
         if(State is {} state && owner.Garden is {} game)
-            owner.Adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || Reserved || a.Called || a.Touch.Active || InFlight,
+            owner.Adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
                 game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too; U.8.5ж: a requested one is already the excursion (the main Chao's rule)
         if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
             owner.Adapter.Coordinator.ProtectTransition("protected physical transition");
@@ -222,7 +222,8 @@ internal sealed class ChaoInteractionLayer
             owner.Courtship?.PutDown(Body);
         }
         bool hatch=Cracked && !owner.Hatched;
-        Autonomy.SetDown(Body.Position); // U.8.4б: the shared set-down wait
+        Autonomy.SetWanderGoal(Body.Position,0);
+        if(owner.Hatched)State?.Carry.Settled();
         return new(true,Hatch:hatch,Landed:true);
     }
 

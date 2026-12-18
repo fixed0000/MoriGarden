@@ -66,6 +66,8 @@ internal static class ChaoPhysiologyChecks
         s.RestCycle.Progress(bed,ChaoRestPhase.Preparing);check(s.Physiology.Resolve()==ChaoPhysiologicalState.Awake,"preparing to sleep is still awake");
         s.RestCycle.Progress(bed,ChaoRestPhase.Sleeping);check(s.Physiology.Resolve()==ChaoPhysiologicalState.Sleeping,"actual sleep is the sleep state");
         check(!s.RestCycle.Progress(new object(),ChaoRestPhase.Finished),"another executor cannot change the phase");
+        check(!s.RestCycle.Enter(new object(),ChaoRestKind.CalmRest,ChaoRestPhase.Resting) &&
+            s.RestCycle.IsSleeping(bed),"a second rest executor cannot replace the sleeping owner");
         int before=s.Mood.ActiveReactions.Count;
         s.RestCycle.Wake(bed,ChaoWakeCause.Natural);
         check(s.RestCycle.Phase==ChaoRestPhase.Rising && s.Physiology.Resolve()==ChaoPhysiologicalState.Awake && s.Mood.ActiveReactions.Count==before && s.RestCycle.NaturalWakes==1,
@@ -90,6 +92,13 @@ internal static class ChaoPhysiologyChecks
         check(!k.Carry.PickUp(player,"Player",()=>cancelled++) && cancelled==1 && k.Carry.Pickups==1,"the same carrier again (area move): no second reaction, no reset");
         garden.BeginStep();k.Physiology.Step(garden,3);check(Near((float)k.Carry.HeldSeconds,3),"held time advances with the physiological step");
         k.Carry.Release(player,"set down");check(!k.Carry.Held && k.Physiology.Resolve()==ChaoPhysiologicalState.Awake && k.Carry.LastSetDown=="set down","release returns autonomy");
+        k.Carry.Settled();
+        for(int i=0;i<71;i++){garden.BeginStep();k.Physiology.Step(garden,1f/60);}
+        check(k.Carry.Recovering,"set-down recovery lasts through frame 71");
+        garden.BeginStep();k.Physiology.Step(garden,1f/60);
+        check(!k.Carry.Recovering,"set-down recovery completes on frame 72");
+        k.Carry.Settled();
+        check(k.Carry.PickUp(player,"Player") && !k.Carry.Recovering,"pickup can interrupt set-down recovery");
         bool holding=true;var adapter=Normal();adapter.Carry.PickUp(player,"Player",null,()=>holding);holding=false;adapter.Carry.Release(player,"set down");
         check(adapter.Carry.Phase==ChaoCarryPhase.None && adapter.Carry.LastSetDown=="set down","the carrier's release works after its adapter dropped the hold flag");
         bool attached=true;var lost=Normal();lost.Carry.PickUp(player,"Player",null,()=>attached);attached=false;

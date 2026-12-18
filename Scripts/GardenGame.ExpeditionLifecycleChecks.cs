@@ -66,6 +66,12 @@ public partial class GardenGame
             }
             DiscoverySession Begin(ExpeditionCompanion m)
             {
+                if(m.Pet.State.Carry.Recovering)
+                {
+                    Require(!team!.Discoveries.Start(m,flower,new(DiscoveryChoice.Approach,4,false,false),true),
+                        "discovery cannot acquire the action or reservation during set-down recovery");
+                    for(int frame=0;frame<73 && m.Pet.State.Carry.Recovering;frame++)Advance(1);
+                }
                 Require(team!.Discoveries.Start(m,flower,new(DiscoveryChoice.Approach,4,false,false),true),"a discovery starts for "+m.Pet.Id);
                 return team.Discoveries.Sessions.Single(s=>s.Pet==m);
             }

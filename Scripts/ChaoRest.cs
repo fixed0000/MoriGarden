@@ -137,12 +137,14 @@ internal sealed class ChaoRest
         bool water = motion.IsSwimmingAt(actor);
         motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
         water = motion.IsSwimmingAt(actor);
-        if (!motion.Airborne && !water) return true;
+        bool leftBed=slot>=0 && new Vector2(actor.Position.X-destination.X,actor.Position.Z-destination.Z).Length()>.85f;
+        if (!motion.Airborne && !water && !leftBed) return true;
 
         // Loss of support wakes through the shared contract (WakeDisturbed once), then physical
         // recovery owns the body; the protected sleep never blocks it.
-        if (sleeping) state.RestCycle.Wake(this,ChaoWakeCause.LostSupport,rising:false);
-        Cancel(ChaoActionOutcome.Interrupted,"Lost support while resting; physical recovery took over");
+        if (sleeping) state.RestCycle.Wake(this,leftBed && !motion.Airborne && !water
+            ? ChaoWakeCause.Interrupted : ChaoWakeCause.LostSupport,rising:false);
+        Cancel(ChaoActionOutcome.Interrupted,leftBed ? "Left the reserved bed slot" : "Lost support while resting; physical recovery took over");
         fallingFromRest = motion.Airborne;
         ImportedChao.CloseEyes(art, false);
         ShowDisplacedPose(art, motion, state, water);

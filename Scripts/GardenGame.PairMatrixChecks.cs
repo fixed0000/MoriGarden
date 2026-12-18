@@ -42,7 +42,14 @@ public partial class GardenGame
                 var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.5f,at+Vector3.Down*3,1,new(){player.GetRid()}));
                 return hit.Count>0 ? ((Vector3)hit["position"]).Y : float.NaN;
             }
-            PetState Subject(){var s=AutonomyTwinProbe.Twin("Twin");s.Bond=90;return s;}
+            bool adult=OS.GetEnvironment("MORI_PAIR_ADULT")=="1";
+            PetState Subject()
+            {
+                var s=AutonomyTwinProbe.Twin("Twin");
+                s.Bond=90;
+                if(adult)s.Form="tide";
+                return s;
+            }
 
             // This mode owns its own clock. Skip the smoke fixture's pinned-body
             // window without running any of its scripted player inputs.
@@ -61,6 +68,11 @@ public partial class GardenGame
                     else pet.GardenEggs.Add(new(){Id="pm-twin",Hatched=true,Color="White",X=60,Z=40,Chao=Subject()});
                     petZone=GardenZone.Garden;heldChao=null;heldCompanion=null;mainActivity=null;
                     SwitchZone(GardenZone.Garden,restoring:true);
+                    if(role=="Mori")
+                    {
+                        friendArt.QueueFree();
+                        friendArt=BuildLifeArt();
+                    }
                     await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                     if(role=="Companion")
                     {
@@ -96,6 +108,8 @@ public partial class GardenGame
                 await Fixture();
                 var state=layer.State!;
                 row["start"]=start.ToString();row["direction"]=dir.ToString();
+                row["body"]=new{stage=state.LifeStage,shape=ChaoBody.Collider(layer.Body)?.Shape?.GetClass(),
+                    soleOffset=ChaoBody.FeetY(layer.Body)-layer.Body.Position.Y};
                 row["levelAlong18m"]=Enumerable.Range(0,19).Select(i=>start+dir*i).Select(p=>role=="Companion" ? team!.Navigation.Height(p.X,p.Z) : Floor(p))
                     .Aggregate((min:float.MaxValue,max:float.MinValue),(a,h)=>(Mathf.Min(a.min,h),Mathf.Max(a.max,h))) is var lv ? lv.max-lv.min : 0;
 
@@ -107,9 +121,20 @@ public partial class GardenGame
                 bool held=layer.Held;string? heldPose=(layer.Art as ImportedChao)?.PoseKind.ToString();
                 throwForCheck=false;Interact();throwForCheck=null;
                 int release=await Until(()=>!layer.Held,240);
+                float recoveryAtRelease=state.Carry.RecoveryRemaining;
+                bool movedWhileRecovering=false;
+                int recoveryFrames=await Until(()=>
+                {
+                    if(!state.Carry.Recovering)return true;
+                    movedWhileRecovering|=layer.Motion.GroundSpeed>.1f;
+                    return false;
+                },90);
                 int resume=await Until(()=>layer.Motion.GroundSpeed>.1f,60*20);
                 row["pickup"]=new{offered,held,heldPose,releaseFrames=release,setDown=state.Carry.LastSetDown,
-                    floorGap=layer.Body.Position.Y-Floor(layer.Body.Position),feetGap=ChaoBody.FeetY(layer.Body)-Floor(layer.Body.Position),firstStepFrames=resume};
+                    floorGap=layer.Body.Position.Y-Floor(layer.Body.Position),feetGap=ChaoBody.FeetY(layer.Body)-Floor(layer.Body.Position),
+                    recoveryAtRelease,recoveryFrames,movedWhileRecovering,firstStepFrames=recoveryFrames+resume};
+                if(recoveryFrames is <71 or >72 || movedWhileRecovering)
+                    throw new Exception($"{role}: set-down recovery was {recoveryFrames} frames, moved={movedWhileRecovering}");
 
                 // 2. Throw on level ground.
                 await Until(()=>releasePose<=0 && !pickingItem,240);
@@ -173,9 +198,23 @@ public partial class GardenGame
                 // 6. Sleep and rest: a tired Chao left alone.
                 await Place(start);PlayerAt(start-dir*6);
                 state.Energy=8;state.Fullness=80;
-                int asleep=await Until(()=>layer.Asleep,60*90);
+                var sleepChoices=new List<object>();
+                ChaoDecisionSnapshot? lastSleepChoice=state.ExpeditionDecision;
+                int asleep=await Until(()=>
+                {
+                    if(state.ExpeditionDecision is {} choice && !ReferenceEquals(choice,lastSleepChoice))
+                    {
+                        lastSleepChoice=choice;
+                        sleepChoices.Add(new{elapsed=simulatedFrames,energy=state.Energy,
+                            what=choice.Decision.Selected?.ActionId,why=choice.Decision.Reason,
+                            sleep=choice.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep")?.Option.AvailabilityReason});
+                    }
+                    return layer.Asleep;
+                },60*90);
                 float energy=state.Energy;await Frames(60*20);
-                row["sleep"]=new{asleepFrames=asleep,asleep=layer.Asleep,phase=state.RestCycle.Phase.ToString(),energyPer20s=state.Energy-energy};
+                row["sleep"]=new{asleepFrames=asleep,asleep=layer.Asleep,phase=state.RestCycle.Phase.ToString(),energyPer20s=state.Energy-energy,
+                    expeditionOrder=team?.Order.ToString(),decision=state.ExpeditionDecision?.Decision.Reason,
+                    sleepRow=state.ExpeditionDecision?.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep")?.Option.AvailabilityReason,sleepChoices};
 
                 // 7. Cocoon: needs and physiology steps.
                 await Place(start);state.Energy=80;state.Fullness=80;state.Fun=60;

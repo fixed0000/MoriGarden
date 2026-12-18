@@ -70,7 +70,7 @@ internal sealed class ChaoAutonomyExecutor
     internal void RestartWander()=>Roam=0;
     // U.8.4б (decision 4): set down by the player (put down, thrown, dropped from the hands): stay where
     // it is and wait SetDownWait before the next wander decision. The same for every Chao.
-    internal const float SetDownWait=1.2f;
+    internal const float SetDownWait=ChaoCarryState.SetDownRecoverySeconds;
     // U.8.4в (decision 11): on a rock route the wander clock is held this long, so no wander decision
     // (Wander.Pick) is taken on the way: a pick every few seconds broke the wall steering of a blocked
     // route (mountain-check "mori-blocked"), for any Chao. The same for every Chao.
@@ -105,7 +105,13 @@ internal sealed class ChaoAutonomyExecutor
     // whether the wander route still owns movement this frame.
     internal bool Step(in ChaoAutonomyContext c,float dt,ref bool usingGroundRoute)
     {
+        bool recovering=c.State.Carry.Recovering;
         if (StepFrame(c,dt,out bool inWater)) return false;
+        if(recovering)
+        {
+            c.Motion.Step(c.Owner,Vector3.Zero,c.State,false,inWater,dt,c.Place.HomeGarden,out bool hardLanding);
+            return hardLanding && c.Impact.Landing(c.State,true,ExperienceSite(c,Perch));
+        }
         if (StepSleep(c,dt)) return false;
         if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;

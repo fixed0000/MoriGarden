@@ -47,7 +47,11 @@ public partial class GardenGame
         if (!restoring) CaptureGardenState();
         var reactionState=new Dictionary<PetState,ChaoInteractionLayer.SceneState>();
         foreach(var layer in ZoneInteractionLayers())
-            if(layer.State is {} state)reactionState[state]=layer.CaptureSceneState();
+            if(layer.State is {} state)
+            {
+                reactionState[state]=layer.CaptureSceneState();
+                state.RestCycle.Interrupt(ChaoWakeCause.Replaced);
+            }
         RememberCarriedCompanion();
         CancelSharedSessions("Zone changed");
         mainActivity?.Reset();

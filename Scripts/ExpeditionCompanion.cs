@@ -20,7 +20,7 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Layer.Held;
-    internal bool Busy=>Held || InFlight || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal bool Busy=>Held || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
@@ -85,7 +85,8 @@ internal sealed partial class ExpeditionCompanion
         if(Impact.Landing(state,hardLanding,hardLanding ? ChaoExperience.SiteAt(state,Body.Position.X,Body.Position.Y,Body.Position.Z,null,ActionArea.Replace("expedition/","")) : null))Orb?.SetUpset(true);
         return moving;
     }
-    internal bool RestingHere=>lying && resting>5 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep;
+    internal bool RestingHere=>lying && Pet.State.RestCycle.Owns(this) &&
+        Pet.State.RestCycle.PhaseSeconds>5 && Intent==ExpeditionIntent.Rest;
     internal int Recoveries { get; private set; }
     internal readonly Random Random, AssessmentRandom, ChoiceVariation;
     internal ChaoInteractionLayer Layer { get; }
@@ -98,7 +99,7 @@ internal sealed partial class ExpeditionCompanion
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
     private readonly Dictionary<(long,long),float> blockedEdges=new();
     private bool CompanionThinking => ChaoDecisionEngine.OwnsThought(Pet.State,this);
-    private float nextPlan, clock, elapsed, phase, resting, followOrderUntil;
+    private float nextPlan, clock, elapsed, phase, followOrderUntil;
     private bool lying, sitRest;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>("MoodOrb");
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
@@ -184,7 +185,7 @@ internal sealed partial class ExpeditionCompanion
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         followOrderUntil=0;
         if(!keepCall)Layer.Autonomy.ClearCall();
-        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; resting=0; nextPlan=0;
+        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; nextPlan=0;
         ChaoDecisionEngine.CancelThought(Pet.State,this,"Intent replaced");
         if(idea)ChaoDecisionEngine.BeginThought(Pet.State,this,thought ?? ChaoDecisionEngine.Deliberate(Pet.State,
             new(intent.ToString(),"Choose expedition intent",.45f,.55f,0,.25f,.12f,2)));
@@ -220,7 +221,7 @@ internal sealed partial class ExpeditionCompanion
     private void CancelForInteraction(string reason)
     {
         Cancel(ChaoActionOutcome.Interrupted,reason);
-        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false; resting=0;
+        ResetWaterTravel(); Partner=null; rising.Cancel(); lying=false;
         ChaoDecisionEngine.CancelThought(Pet.State,this,reason);
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
@@ -244,11 +245,19 @@ internal sealed partial class ExpeditionCompanion
         Body.Rotation=new(0,Body.Rotation.Y,0);
         Layer.SetDownHere();
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
-        SetIntent(ExpeditionIntent.Observe,at,ChaoAutonomyExecutor.SetDownWait);
+        SetIntent(ExpeditionIntent.Observe,at,0);
     }
     internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
     {
         var state=Pet.State;
+        if(lying && state.RestCycle.Owns(this) && !CanRestOnSupport(nav))
+        {
+            state.RestCycle.Wake(this,ChaoWakeCause.LostSupport,rising:false);
+            state.RestCycle.Release(this);
+            lying=false;
+            ImportedChao.CloseEyes(Art,false);
+            SetIntent(ExpeditionIntent.Observe,Body.Position,0);
+        }
         StepPhysiology(dt); voice.Step(Art,state,Sleeping,dt);
         ImportedChao.ApplyDevelopment(Art,state);
         Remaining-=dt; elapsed+=dt; clock+=dt;
@@ -288,6 +297,11 @@ internal sealed partial class ExpeditionCompanion
             ResetGroundRoute("water or crossing preparation");
             return;
         }
+        if(state.Carry.Recovering)
+        {
+            Move(Vector3.Zero,state,false,false,dt);
+            return;
+        }
         if(motion.Airborne || motion.WallClimbing)
         {
             ResetGroundRoute("special traversal");
@@ -311,22 +325,31 @@ internal sealed partial class ExpeditionCompanion
         Move(Vector3.Zero,state,false,false,dt);
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
-            lying=true; resting+=dt;
-            // Sleep: preparing while lying down, physiological sleep after 2 s. Rest (sitting or
-            // watching the clouds) is calm rest with its own published recovery.
-            if(Intent==ExpeditionIntent.Sleep)state.RestCycle.Enter(this,ChaoRestKind.Sleep,resting>2 ? ChaoRestPhase.Sleeping : ChaoRestPhase.Preparing,"expedition ground");
-            else state.RestCycle.Enter(this,ChaoRestKind.CalmRest,ChaoRestPhase.Resting,sitRest ? "sitting" : "watching the clouds");
+            if(!lying && !CanRestOnSupport(nav))
+            {
+                SetIntent(ExpeditionIntent.Observe,Body.Position,0);
+                return;
+            }
+            var rest=state.RestCycle;
+            bool sleep=Intent==ExpeditionIntent.Sleep;
+            var kind=sleep ? ChaoRestKind.Sleep : ChaoRestKind.CalmRest;
+            if(!rest.Owns(this) && !rest.Enter(this,kind,sleep ? ChaoRestPhase.Preparing : ChaoRestPhase.Resting,
+                sleep ? "expedition ground" : sitRest ? "sitting" : "watching the clouds"))return;
+            lying=true;
+            if(sleep && rest.Phase==ChaoRestPhase.Preparing && rest.PhaseSeconds>=2)
+                rest.Progress(this,ChaoRestPhase.Sleeping);
+            float resting=(float)rest.PhaseSeconds;
             if(sitRest)
             {
                 ImportedChao.StandForAction(Art);ImportedChao.CourtshipPose(Art,0,0);
                 float blend=Mathf.SmoothStep(0,1,Mathf.Min(resting/1.5f,1));Art.Position*=blend;Art.Rotation*=blend;
             }
-            else if(resting<2 || Intent==ExpeditionIntent.Sleep)
+            else if(resting<2 || sleep)
             {
                 using var pose=ImportedChao.AuthorizeSleep(Art,this,()=>lying);
                 if(!pose.Granted){}
-                else if(resting<2)ImportedChao.LieDown(Art,resting/2,state.Manners);
-                else ImportedChao.SleepPose(Art,resting-2,state.Manners);
+                else if(rest.Phase==ChaoRestPhase.Sleeping)ImportedChao.SleepPose(Art,resting,state.Manners);
+                else ImportedChao.LieDown(Art,resting/2,state.Manners);
             }
             else ImportedChao.CloudPose(Art,resting-2);
         }
@@ -340,6 +363,13 @@ internal sealed partial class ExpeditionCompanion
             else if(Art.FindChild("HeadPivot",true,false) is Node3D head)
                 head.Rotation=new(-.12f,Mathf.Sin(elapsed*.36f)*.35f,0);
         }
+    }
+
+    private bool CanRestOnSupport(ExpeditionNavigation nav)
+    {
+        var point=new Vector2(Body.Position.X,Body.Position.Z);
+        return !motion.Airborne && nav.Water.Depth(point)<=.018f &&
+            Body.MoveAndCollide(Vector3.Down*.12f,testOnly:true) is {} floor && floor.GetNormal().Y>.52f;
     }
     private void WalkGround(float dt,ExpeditionNavigation nav,Vector3 player,PetState state,Vector3 delta)
     {
