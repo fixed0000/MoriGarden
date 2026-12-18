@@ -24,7 +24,7 @@ internal interface IChaoLayerOwner
     // What the area offers (one function of the zone, U.8.3а).
     ChaoAutonomyEnvironment Environment { get; }
     ChaoFlightSurface FlightSurface=>new(Environment.HomeGarden);
-    bool InWaterForOffer=>GardenArt.IsPondWater(Body.Position);
+    bool InWaterForOffer=>ChaoBody.InPond(Body,Body.Position);
     bool CareBlocked=>false;
     void InterruptInteraction(string reason) {}
     // One physiology step of this Chao in the current context (the garden loop's or its own).
@@ -122,7 +122,7 @@ internal sealed class ChaoInteractionLayer
             !Motion.Airborne && !Motion.Recovering && !Motion.LeavingPond && !Motion.OnCliffRoute &&
             !a.Rest.Requested && (!a.Interests.Busy || forPlay && a.Interests.CanPauseForSocial) &&
             (!a.Leisure.Active || forPlay && a.Leisure.CanPauseForSocial) && !a.Perch.Active && !a.FruitReaction.Busy &&
-            !a.Called && !GardenArt.IsPondWater(Body.Position);
+            !a.Called && !ChaoBody.InPond(Body,Body.Position);
     }
 
     // The coordinator's frame of this Chao: what holds it, and which places own its movement.

@@ -41,6 +41,28 @@ public partial class GardenGame
         }
 
         int awards=discoveries.StudiesGranted;
+        foreach(var member in team.Members)member.Pet.State.Energy=4;
+        if(discoveries.BeginPlayerInvitation(item,observer)!=null)
+            throw new Exception("Exhausted participants accepted a player invitation");
+        Prepare();
+        var incumbent=team.Members[0];
+        if(!discoveries.Start(incumbent,item,new(DiscoveryChoice.Approach,4,false,false),true) ||
+            discoveries.BeginPlayerInvitation(item,observer)!=null ||
+            discoveries.Sessions.SingleOrDefault()?.Pet!=incumbent)
+            throw new Exception("A player invitation replaced autonomous research");
+
+        Prepare();
+        if(discoveries.BeginPlayerInvitation(item,observer)==null)throw new Exception("Pickup fixture could not start");
+        var carried=team.Members.First(m=>m.Intent==ExpeditionIntent.Investigate);
+        var approach=carried.Action;
+        team.Hold(carried);
+        team.Step(1f/60,observer,camera);
+        if(!carried.Held || approach!=null && carried.Lifecycle.Owns(approach))
+            throw new Exception("Pickup did not release the invitation approach");
+        carried.EndHeld(team.Navigation.Nearest(observer+Vector3.Right));
+        discoveries.TogglePlayerInvitation(observer);
+        for(int i=0;i<120;i++)team.Step(1f/60,observer,camera);
+        Prepare();
         if(discoveries.BeginPlayerInvitation(item,observer)==null ||
             team.Members.Count(m=>m.Intent==ExpeditionIntent.Investigate)<2 ||
             discoveries.Sessions.Count!=0 || discoveries.Reservations.Count!=0)

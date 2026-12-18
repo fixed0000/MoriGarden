@@ -147,7 +147,7 @@ internal sealed partial class ExpeditionCompanion
                 if(member.navigation is not {} nav)return false;
                 var at=Body.Position;
                 var point=new Vector2(at.X,at.Z);
-                return ChaoTraversalProfile.InDeepWater(nav.Water.Depth(point),at.Y,nav.Water.LevelAt(point));
+                return ChaoTraversalProfile.InDeepWater(nav.Water.Depth(point),ChaoBody.FeetY(Body),nav.Water.LevelAt(point));
             }
         }
         public bool CareBlocked=>member.lying || member.rising.Active || member.motion.Airborne ||
