@@ -41,30 +41,40 @@ internal readonly record struct ChaoAutonomyContext(
     // executor's own component.
     // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
     ChaoAutonomyEnvironment? Environment=null,
-    IChaoFieldActivity? FieldActivity=null)
+    IChaoFrameEnvironment? FrameEnvironment=null)
 {
     internal ChaoAutonomyEnvironment Place=>Environment ?? ChaoAutonomyEnvironment.Garden;
 }
 
-// A location can supply an activity with its own target, traversal and choreography.
-// The executor still owns the ordering, physics gates and player intervention.
-internal interface IChaoFieldActivity : IChaoDecisionSource
+// U.9.2: the operations of an environment inside the one frame of ChaoAutonomyExecutor.Step. The
+// executor owns the order of the phases; an environment answers each phase with its own executors
+// (the garden: ChaoAutonomyExecutor.GardenFrame; an expedition: ExpeditionCompanion.FieldFrame).
+// None of them runs physiology, clocks, voice, recovery, the call, the choice or the thought itself.
+internal interface IChaoFrameEnvironment
 {
+    // Phase 1: a rest whose surface is gone ends before rest recovery is credited.
     void ValidateRestSupport();
+    // Phase 3: the clock of the environment's current action.
     void AdvanceActivityTime(float dt);
-    void CallEnded();
+    // Phase 6: the body stands on something (the distress pose holds only then); its water.
+    bool PoseSupported { get; }
+    bool InWater { get; }
     void RouteInterrupted(string reason);
-    void RefreshTarget(float dt);
-    void StepObjectAction(float dt,bool mayChoose);
+    // Phase 7: the call ended this frame; a priority action of the water (a crossing). True: frame ends.
+    void CallEnded();
+    bool TraverseWater(float dt);
+    // Phase 8: care the player already started. True: frame ends with "changed".
+    bool StepPlayerCare(float dt,out bool changed);
+    // Phase 9: the environment's current action before the choice. True: frame ends.
+    bool StepCurrentAction(float dt,bool mayChoose);
+    // Phase 10–11: the candidates and starts of this environment, and the owner of their thought.
+    IChaoDecisionSource? Decisions { get; }
+    object? ThoughtOwner { get; }
     void FaceThought(float dt);
     void ThoughtInterrupted();
-    bool TraverseWater(float dt);
-    bool MoveToTarget(float dt);
-    void PresentAtTarget(float dt);
-    void SaveCare();
+    // Phase 12–13: the action's executor, movement, result and presentation.
+    bool Execute(float dt,bool inWater,bool called,ref bool usingGroundRoute);
     Vector3 PlayerPosition { get; }
-    bool InWater { get; }
-    object ThoughtOwner { get; }
 }
 
 internal enum ChaoStartAttempt { NoCandidate, Started, Retry }

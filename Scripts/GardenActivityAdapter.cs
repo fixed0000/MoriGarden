@@ -188,7 +188,7 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
             started=socialBall=false;nextScan=0;
         }
     }
-    internal void Select(bool mayChoose)=>ChaoAutonomyExecutor.ChooseAndStart(this,mayChoose);
+    internal void Select(bool mayChoose){if(mayChoose)ChaoAutonomyExecutor.ChooseAndStart(this);}
 
     bool IChaoDecisionSource.PrepareDecision()
     {

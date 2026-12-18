@@ -320,7 +320,8 @@ internal sealed class ChaoInteractionLayer
     internal bool StepPlayerCare(float dt,out bool changed)
     {
         changed=false;
-        if(Reserved || Autonomy.Touch.Step(Art,dt))return true;
+        // The touch runs in the frame's recovery phase for every Chao (ChaoAutonomyExecutor.StepFrame).
+        if(Reserved)return true;
         return State is {} state && Autonomy.Interests.HasMeal &&
             Autonomy.Interests.Step(Body,Art,state,Motion,dt,false,System.Array.Empty<FruitTree>(),
                 System.Array.Empty<ToyCar>(),out changed);
@@ -516,14 +517,14 @@ internal sealed class ChaoInteractionLayer
     }
 
     private System.Func<IChaoAutonomyActivities?>? actorView;
-    internal bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute,IChaoFieldActivity? field=null)
+    internal bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute,IChaoFrameEnvironment? field=null)
     {
         var state=State!;
         var frame=new ChaoAutonomyContext(Body,Art,actorView ??=()=>owner.Adapter,state,owner.Id,
             owner.Location,owner.World,
             items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
             Motion,Distress,Impact,owner.SwimSound,this,Reserved,GD.Randf,
-            Environment:owner.Environment,FieldActivity:field);
+            Environment:owner.Environment,FrameEnvironment:field);
         return Autonomy.Step(frame,dt,ref usingGroundRoute);
     }
 

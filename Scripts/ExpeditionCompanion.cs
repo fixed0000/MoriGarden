@@ -250,15 +250,18 @@ internal sealed partial class ExpeditionCompanion
         return true;
     }
 
-    private sealed class FieldFrame(ExpeditionCompanion member) : IChaoFieldActivity
+    // The expedition's operations of a frame. The order of the phases is ChaoAutonomyExecutor.Step's;
+    // this answers them with the team's targets, the study sessions, the water crossing and the walk.
+    private sealed class FieldFrame(ExpeditionCompanion member) : IChaoFrameEnvironment, IChaoDecisionSource
     {
         internal ExpeditionNavigation Navigation=null!;
         internal ExpeditionTeam? Team;
         private bool commitmentElapsed;
         public Vector3 PlayerPosition { get; set; }
         public bool InWater=>member.IsImmersed(Navigation);
-        public object ThoughtOwner=>member;
-        public bool PrepareDecision()=>Team!=null && commitmentElapsed && member.Remaining<=0 && !member.Busy;
+        public bool PoseSupported=>member.Body.TestMove(member.Body.GlobalTransform,Vector3.Down*.12f);
+        public object? ThoughtOwner=>member;
+        public IChaoDecisionSource? Decisions=>Team!=null ? this : null;
         public void ValidateRestSupport()=>member.ValidateRestSupport(Navigation);
         public void AdvanceActivityTime(float dt)
         {
@@ -268,17 +271,34 @@ internal sealed partial class ExpeditionCompanion
         }
         public void CallEnded()=>member.CallEnded();
         public void RouteInterrupted(string reason)=>member.ResetGroundRoute(reason);
-        public void RefreshTarget(float dt)
+        public bool TraverseWater(float dt)
         {
-            if(Team==null)return;
+            if(!member.StepWater(dt,Navigation,PlayerPosition))return false;
+            member.ResetGroundRoute("water or crossing preparation");
+            return true;
+        }
+        public bool StepPlayerCare(float dt,out bool changed)
+        {
+            if(!member.Layer.StepPlayerCare(dt,out changed))return false;
+            if(changed && member.Body.GetTree().CurrentScene is GardenGame game)game.SaveExpeditionCare();
+            return true;
+        }
+        // A study session, a forced regroup and the team's moving goal (Follow, a call) of the
+        // current action: the goal moves, the action and its thought stay.
+        public bool StepCurrentAction(float dt,bool mayChoose)
+        {
+            if(Team==null)return false;
+            Team.StepMemberDiscovery(member,PlayerPosition,dt,mayChoose);
             if(!member.Busy && Team.RegroupTarget(member,PlayerPosition) is {} goal)
             {
                 member.Partner=null;
                 member.SetIntent(ExpeditionIntent.Follow,goal,10);
             }
             Team.RefreshMemberTarget(member,PlayerPosition,dt);
+            return false;
         }
-        public void StepObjectAction(float dt,bool mayChoose)=>Team?.StepMemberDiscovery(member,PlayerPosition,dt,mayChoose);
+        // The slot is free when the current intent's period has run out and nothing owns the body.
+        public bool PrepareDecision()=>Team!=null && commitmentElapsed && member.Remaining<=0 && !member.Busy;
         public ChaoStartAttempt TryStartDecision()
         {
             if(Team==null)return ChaoStartAttempt.NoCandidate;
@@ -287,17 +307,12 @@ internal sealed partial class ExpeditionCompanion
         }
         public void FaceThought(float dt)=>member.Face(member.Goal,dt);
         public void ThoughtInterrupted()=>member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,0);
-        public bool TraverseWater(float dt)
+        public bool Execute(float dt,bool inWater,bool called,ref bool usingGroundRoute)
         {
-            if(!member.StepWater(dt,Navigation,PlayerPosition))return false;
-            member.ResetGroundRoute("water or crossing preparation");
-            return true;
-        }
-        public bool MoveToTarget(float dt)=>member.MoveToTarget(dt,Navigation,PlayerPosition);
-        public void PresentAtTarget(float dt)=>member.PresentAtTarget(dt,Navigation);
-        public void SaveCare()
-        {
-            if(member.Body.GetTree().CurrentScene is GardenGame game)game.SaveExpeditionCare();
+            if(!inWater && TraverseWater(dt))return false;
+            if(!member.MoveToTarget(dt,Navigation,PlayerPosition))member.PresentAtTarget(dt,Navigation);
+            usingGroundRoute=member.route.Goal.HasValue;
+            return false;
         }
     }
 
