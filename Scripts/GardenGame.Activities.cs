@@ -3,8 +3,16 @@ using Godot;
 
 namespace Mori;
 
-public partial class GardenGame
+public partial class GardenGame : IChaoAutonomyLocation
 {
+    Vector3 IChaoAutonomyLocation.PlayerPosition=>PlayerPosition;
+    float IChaoAutonomyLocation.PresentationTime=>PresentationTime;
+    double IChaoAutonomyLocation.ActivitySeconds=>CurrentGardenSeconds;
+    bool IChaoAutonomyLocation.SocialOwns(CharacterBody3D body)=>GardenSocialUses(body);
+    Vector3 IChaoAutonomyLocation.ConstrainGoal(GardenZone area,Vector3 point,bool allowWater)=>KeepInZone(area,point,allowWater);
+    Vector3 IChaoAutonomyLocation.SocialWanderGoal(CharacterBody3D body,Node3D art,PetState state,string id,Vector3 goal,ChaoWander route)=>
+        SocialWanderGoal(body,art,state,id,goal,route);
+
     private GardenActivityAdapter? mainActivity;
     internal ChaoReservations Reservations { get; }=new();
     internal bool IsMoriActor(CharacterBody3D actor)=>actor==friend;

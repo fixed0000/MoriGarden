@@ -178,12 +178,7 @@ internal sealed class ChaoMusicGroup
         var orb=visitor.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
         if (stage==0)
         {
-            if(!ChaoDecisionEngine.AdvanceThought(visitor.Pet,this,dt))
-            {
-                ChaoThought.Present(visitor.Art,visitor.Pet,this);
-                return;
-            }
-            ChaoThought.Clear(visitor.Art,visitor.Pet,this);
+            if(ChaoThought.Continue(visitor.Art,visitor.Pet,this,dt))return;
             stage=1; time=0;
         }
         var target=stage==1 ? instrument.Position : stand;

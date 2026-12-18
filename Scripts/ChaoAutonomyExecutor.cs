@@ -80,7 +80,7 @@ internal sealed class ChaoAutonomyExecutor
     // U.8.4г (decision 1): the area's ground filter of a point (GardenGame.KeepInZone); no garden scene
     // (a standalone fixture): no filter.
     private static Vector3 Keep(in ChaoAutonomyContext c,Vector3 point,bool allowWater)=>
-        c.Garden is {} garden ? garden.KeepInZone(c.Place.Zone,point,allowWater) : point;
+        c.Location is {} location ? location.ConstrainGoal(c.Place.Zone,point,allowWater) : point;
     internal void SetDown(Vector3 at){WanderTarget=at;Roam=SetDownWait;}
     // Flight wobble clock of a thrown or dropped body (reuses the wander timer, as before).
     internal float FlightWobble(float dt){float clock=Roam;Roam+=dt;return clock;}
@@ -234,7 +234,7 @@ internal sealed class ChaoAutonomyExecutor
         // U.8.3 (row 22): the coordinator's free-time set differs (Mori: swim outing; resident: watering can).
         var coordinator=c.Place.Coordinated ? c.Actor() : null;
         coordinator?.Select(!motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0);
-        if (c.Place.Coordinated && c.Garden?.GardenSocialUses(body)==true) return true;
+        if (c.Place.Coordinated && c.Location?.SocialOwns(body)==true) return true;
         coordinatedLeisure=coordinator?.Allows(ChaoActivity.Leisure)==true;
         // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
         perchTime=coordinatedLeisure || coordinator?.Allows(ChaoActivity.Wander)==true;
@@ -276,7 +276,7 @@ internal sealed class ChaoAutonomyExecutor
         if (!(noCliff && SwimOuting.Active)) return false;
         // U.8.4е: a call ends the swim (every Chao); petting does not, picking up does (PickedUp).
         if (CallRemaining>0) { SwimOuting.End("called by the player"); return false; }
-        Water.Ring(body,inWater,true,c.Garden?.PresentationTime ?? 0); // the wake ring follows the swim's water (every Chao)
+        Water.Ring(body,inWater,true,c.Location?.PresentationTime ?? 0); // the wake ring follows the swim's water (every Chao)
         // Another need wins: swim out calmly. U.8.4е: only where the coordinator chooses (a wander-only
         // fixture that suspends it has no competing need).
         if (c.Place.Coordinated && !coordinatedLeisure) SwimOuting.Leave(state);
@@ -311,13 +311,13 @@ internal sealed class ChaoAutonomyExecutor
     internal bool PrepareWalk(in ChaoAutonomyContext c,float dt,Vector3? cliff,ref bool inWater,bool called)
     {
         if (cliff!=null) Roam=CliffHold; // U.8.4в (decision 11): no wander decision on a rock route
-        Water.Ring(c.Owner,inWater,true,c.Garden?.PresentationTime ?? 0); // the wake ring follows the walk's water (every Chao)
+        Water.Ring(c.Owner,inWater,true,c.Location?.PresentationTime ?? 0); // the wake ring follows the walk's water (every Chao)
         Roam-=dt;
         return called;
     }
     private static float Flat(Vector3 a,Vector3 b){a.Y=0;b.Y=0;return a.DistanceTo(b);}
     // U.8.4д/U.8.5е: the live leader of a call is the garden's player (every Chao).
-    private static Vector3 Leader(in ChaoAutonomyContext c)=>c.Garden?.PlayerPosition ?? default;
+    private static Vector3 Leader(in ChaoAutonomyContext c)=>c.Location?.PlayerPosition ?? default;
 
     // A raised place to climb (and maybe fly from) competes with the other free-time choices:
     // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.
@@ -360,13 +360,13 @@ internal sealed class ChaoAutonomyExecutor
         else if (cliff is Vector3 rock) goal=rock;
         else goal=WanderTarget;
         bool ordinaryWalk=!called && cliff==null && !motion.LeavingPond && !motion.Airborne && !inWater;
-        if(c.Place.Coordinated && ordinaryWalk && c.Actor() is {} coordinator && coordinator.Allows(ChaoActivity.Wander) && c.Garden is {} pauseGame &&
-            WanderPause.Step(state,c.Id,new Vector2(body.Position.X-goal.X,body.Position.Z-goal.Z).Length()<.35f,pauseGame.CurrentGardenSeconds))
+        if(c.Place.Coordinated && ordinaryWalk && c.Actor() is {} coordinator && coordinator.Allows(ChaoActivity.Wander) && c.Location is {} pauseLocation &&
+            WanderPause.Step(state,c.Id,new Vector2(body.Position.X-goal.X,body.Position.Z-goal.Z).Length()<.35f,pauseLocation.ActivitySeconds))
         {coordinator.PauseWander();usingGroundRoute=true;motion.Step(body,Vector3.Zero,state,false,false,dt,false,out _);ImportedChao.MovePose(visual,Gait,false,false,false,false,false,false);return false;}
         // U.8.4г (decision 1): the social wander goal passes the area's ground filter too.
-        if (ordinaryWalk && c.Garden is {} game)
+        if (ordinaryWalk && c.Location is {} location)
         {
-            goal=game.SocialWanderGoal(body,visual,state,c.Id,goal,Wander);
+            goal=location.SocialWanderGoal(body,visual,state,c.Id,goal,Wander);
             goal=Keep(c,goal,false);
         }
         if (c.Place.CoveLand) goal=CoastalCove.LandPoint(goal);
@@ -416,8 +416,8 @@ internal sealed class ChaoAutonomyExecutor
         var body=c.Owner;
         // U.8.4г (decision 1): every Chao picks within WanderRadius through the area's ground filter
         // (pond, trees, kitchen), WanderHold+2r s; being blocked is not forgotten by a new pick.
-        var garden=c.Garden;var area=c.Place.Zone;
-        var pick=Wander.Pick(body,body.Position,WanderRadius,garden==null ? null : p=>garden.KeepInZone(area,p,false));
+        var location=c.Location;var area=c.Place.Zone;
+        var pick=Wander.Pick(body,body.Position,WanderRadius,location==null ? null : p=>location.ConstrainGoal(area,p,false));
         WanderTarget=pick.Goal;
         Roam=pick.Found ? WanderHold+c.Random()*2 : 1.5f+c.Random();
     }

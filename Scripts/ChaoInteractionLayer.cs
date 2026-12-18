@@ -513,7 +513,7 @@ internal sealed class ChaoInteractionLayer
         return new(true,Hatch:hatch,Landed:true,Upset:upset);
     }
 
-    private System.Func<GardenActivityAdapter?>? actorView;
+    private System.Func<IChaoAutonomyActivities?>? actorView;
     private System.Action<float>? physiologyStep;
     private bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute)
     {

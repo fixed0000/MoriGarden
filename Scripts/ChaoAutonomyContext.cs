@@ -13,13 +13,12 @@ internal readonly record struct ChaoAutonomyContext(
     Node3D Visual,
     // Actor: the coordinator adapter (activity choice, leases, cancel). Lazy, like the owner's own
     // property, so a frame that never reaches the choice does not create it.
-    Func<GardenActivityAdapter?> Actor,
+    Func<IChaoAutonomyActivities?> Actor,
     // State: the Chao's PetState and its id (wander pauses, reservations).
     PetState State,
     string Id,
-    // Environment: the garden scene (social use, social wander goal, garden clock), null outside it;
-    // the items of this frame; the courtship scene part and the owner's colour for it.
-    GardenGame? Garden,
+    // Optional scene services, the items of this frame, courtship and the owner's colour.
+    IChaoAutonomyLocation? Location,
     Node3D World,
     IEnumerable<FruitTree> FruitSlots,
     IEnumerable<ToyCar> Toys,
@@ -45,6 +44,25 @@ internal readonly record struct ChaoAutonomyContext(
     ChaoAutonomyEnvironment? Environment=null)
 {
     internal ChaoAutonomyEnvironment Place=>Environment ?? ChaoAutonomyEnvironment.Garden;
+}
+
+internal interface IChaoAutonomyActivities
+{
+    ChaoIndividualAction Individual { get; }
+    void Select(bool mayChoose);
+    bool Allows(ChaoActivity activity);
+    void PauseWander();
+    void ObserveWander(Vector3? goal,WanderStatus status,int replans);
+}
+
+internal interface IChaoAutonomyLocation
+{
+    Vector3 PlayerPosition { get; }
+    float PresentationTime { get; }
+    double ActivitySeconds { get; }
+    bool SocialOwns(CharacterBody3D body);
+    Vector3 ConstrainGoal(GardenZone area,Vector3 point,bool allowWater);
+    Vector3 SocialWanderGoal(CharacterBody3D body,Node3D art,PetState state,string id,Vector3 goal,ChaoWander route);
 }
 
 // U.8.3а: the environment of an area, the same for every Chao in it (one function of the zone, not a

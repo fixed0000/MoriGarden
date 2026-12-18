@@ -174,12 +174,8 @@ internal sealed class ChaoInterests
                     Next(Stage.Approach);
                     return true;
                 }
-                if (toy?.IsBeachBall!=true && !ChaoDecisionEngine.AdvanceThought(chao,this,dt))
-                {
-                    ChaoThought.Present(art,chao,this);
-                    return true;
-                }
-                ChaoThought.Clear(art,chao,this);
+                if(toy?.IsBeachBall==true)ChaoThought.Clear(art,chao,this);
+                else if(ChaoThought.Continue(art,chao,this,dt))return true;
                 Face(actor,offset);
                 ImportedChao.MovePose(art,0,false,false,false,false,false,false);
                 if (toy!=null)

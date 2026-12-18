@@ -43,8 +43,14 @@ internal sealed record GardenActivityContext(Node3D World,bool MainGarden,string
 
 // Connects the pure selector to the same executors used by both old update paths.
 // Step/physics/animation remain in the Chao's interaction layer (GardenGame.StepChao) and its components.
-internal sealed class GardenActivityAdapter
+internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
 {
+    ChaoIndividualAction IChaoAutonomyActivities.Individual=>Individual;
+    void IChaoAutonomyActivities.Select(bool mayChoose)=>Select(mayChoose);
+    bool IChaoAutonomyActivities.Allows(ChaoActivity activity)=>Allows(activity);
+    void IChaoAutonomyActivities.PauseWander()=>PauseWander();
+    void IChaoAutonomyActivities.ObserveWander(Vector3? goal,WanderStatus status,int replans)=>ObserveWander(goal,status,replans);
+
     private readonly CharacterBody3D actor;
     private readonly Func<Node3D> art;
     private readonly ChaoInterests interests;

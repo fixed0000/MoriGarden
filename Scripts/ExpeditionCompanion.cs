@@ -88,7 +88,7 @@ internal sealed partial class ExpeditionCompanion
     private ChaoMotion motion=>Layer.Motion;
     internal ChaoMotion MotionForCheck=>motion;
     private readonly ChaoWander steering=new() { GardenLandmarks=false };
-    private readonly ChaoRising rising=new();
+    private ChaoRising rising=>Layer.Autonomy.Rising;
     private ChaoVocal voice=>Layer.Voice;
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
     private readonly Dictionary<(long,long),float> blockedEdges=new();
