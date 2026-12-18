@@ -22,6 +22,7 @@ public partial class BuildingBlocks : ToyCar
     private readonly bool[] falling=new bool[Count];
     private bool settle=true;
     private Random random=new(4127);
+    private int plays;
 
     // Session (runtime only).
     private enum Step { Reach, Lift, Carry, Place, Admire, Tumble, Done }
@@ -82,7 +83,12 @@ public partial class BuildingBlocks : ToyCar
         player=actor;playChao=chao;playing=0;
         preferenceSession=Guid.NewGuid().ToString("N");habitSession=preferenceSession;
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);playOrigin=actor.Position;
-        int seed=17;foreach(char c in preferenceSession)seed=unchecked(seed*31+c);random=new Random(seed);
+        // U.9.2: the building draws come from the play itself (these blocks, the play count and the
+        // Chao's simulated time), not from the session's Guid: the same garden and seed build the
+        // same tower (the Guid made seed-31 garden traces differ between identical runs).
+        plays++;
+        int seed=17;foreach(char c in Id)seed=unchecked(seed*31+c);
+        seed=unchecked(seed*31+plays);seed=unchecked(seed*31+(int)Math.Round(chao.History.Seconds*1000%int.MaxValue));random=new Random(seed);
         // Character: energetic Chao work faster and stop sooner; curious ones try again more often.
         var p=ChaoPersonalityActivityWeights.Normalize(chao.Personality);float energetic=p.Energetic,curious=p.Curious;
         tempo=Mathf.Clamp(1-.28f*energetic,.7f,1.3f);

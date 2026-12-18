@@ -95,12 +95,17 @@ internal sealed class ChaoLeisure
     // A destination is offered only when every waypoint has footing AND the walk from here to the
     // first waypoint and between consecutive waypoints is passable (directly or with one
     // safe detour point) under the area's own ground rules. Results are cached briefly per walker.
-    private static readonly System.Collections.Generic.Dictionary<ulong,(ulong Tick,Vector3 At,string Area,string[] Ids)> reachability=new();
+    // U.9.2: the cache lasts 8 s of the walker's own simulated time (PetState.History.Seconds), not of
+    // the wall clock: with Time.GetTicksMsec the moment a cached answer expired depended on how fast the
+    // machine ran the frames, so the same seed could see different Leisure availability (seed 31).
+    internal const double ReachabilityCacheSeconds=8;
+    private static readonly System.Collections.Generic.Dictionary<ulong,(double Seconds,Vector3 At,string Area,string[] Ids)> reachability=new();
     internal static void ForgetReachability()=>reachability.Clear();
-    private static string[] Reachability(CharacterBody3D actor,string zone)
+    private string[] Reachability(CharacterBody3D actor,string zone)
     {
-        ulong now=Time.GetTicksMsec(),id=actor.GetInstanceId();
-        if(reachability.TryGetValue(id,out var cached) && cached.Area==zone && now-cached.Tick<8000 && cached.At.DistanceTo(actor.Position)<2.5f)return cached.Ids;
+        double now=owner?.History.Seconds ?? double.NaN;ulong id=actor.GetInstanceId();
+        if(double.IsFinite(now) && reachability.TryGetValue(id,out var cached) && cached.Area==zone && now>=cached.Seconds &&
+            now-cached.Seconds<ReachabilityCacheSeconds && cached.At.DistanceTo(actor.Position)<2.5f)return cached.Ids;
         var context=LeisureAreas.Context(zone);
         var ids=LeisureDestinationCatalog.For(zone).Where(d=>
         {
@@ -121,7 +126,6 @@ internal sealed class ChaoLeisure
         }
         return true;
     }
-    internal static int AvailableTargets(CharacterBody3D actor,string zone=LeisureDestinationCatalog.Area)=>Reachability(actor,zone).Length;
     private ChaoActionLifecycle? lifecycle;
     private ChaoIndividualAction? individual;
     private System.Func<Node3D>? currentArt;

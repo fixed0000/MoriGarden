@@ -34,6 +34,22 @@ class PersonalityEditorTests(unittest.TestCase):
         self.window.withdraw()
         with patch.dict(os.environ, MORI_SAVE_DIRECTORY=str(self.directory)):
             self.editor = module.ChaoEditor(self.window)
+        # The stand-in game keeps beating like a live one (Mori republishes every frame): a beat
+        # this fixture wrote is renewed whenever the editor reads, so a slow machine (parallel
+        # batches) cannot age it past LIVE_MS between two steps of one test. A heartbeat a test
+        # writes itself (stale or missing) is never touched.
+        editor_read = self.editor.read
+        def read_live():
+            path = self.directory/"chao-editor-state.json"
+            try:
+                published = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                published = None
+            if published and published.get("pid") == os.getpid() and published.get("heartbeat") == getattr(self, "beat", None):
+                self.snapshot["heartbeat"] = published["heartbeat"] = self.beat = time.time() * 1000
+                path.write_text(json.dumps(published), encoding="utf-8")
+            return editor_read()
+        self.editor.read = read_live
         self.window.update_idletasks()
 
     def tearDown(self):
@@ -45,7 +61,7 @@ class PersonalityEditorTests(unittest.TestCase):
     def write(self):
         # A live game beats every publication; this test process stands in for it.
         self.snapshot.setdefault("pid", os.getpid())
-        self.snapshot["heartbeat"] = time.time() * 1000
+        self.snapshot["heartbeat"] = self.beat = time.time() * 1000
         (self.directory/"chao-editor-state.json").write_text(json.dumps(self.snapshot), encoding="utf-8")
 
     def request(self):
