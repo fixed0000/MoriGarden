@@ -895,7 +895,9 @@ internal sealed class ChaoMotion
         }
         if (impact!=null)
         {
-            if (vertical<0 && impact.GetNormal().Y>.52f)
+            // A wing-borne body that only brushes a rim (nothing under its own axis) glides on
+            // past it; a landing needs support beneath the body, whatever its shape.
+            if (vertical<0 && impact.GetNormal().Y>.52f && !(flying && !SupportedBelow(body)))
             {
                 // A deliberate jump up onto a ledge overshoots by design; only real falls are hard landings.
                 bool hard=!flying && !climbing && peak-body.Position.Y>1.12f;
@@ -933,6 +935,16 @@ internal sealed class ChaoMotion
                 lockedHeading=0;
             }
         }
+    }
+
+    // Whether solid ground lies under the body's own vertical axis, just below the soles.
+    private static bool SupportedBelow(CharacterBody3D body)
+    {
+        float sole=ChaoBody.FeetY(body)-body.Position.Y;
+        var from=body.GlobalPosition+Vector3.Up*(sole+.08f);
+        var query=PhysicsRayQueryParameters3D.Create(from,from+Vector3.Down*.16f,body.CollisionMask,
+            new Godot.Collections.Array<Rid>{body.GetRid()});
+        return body.GetWorld3D().DirectSpaceState.IntersectRay(query).Count>0;
     }
 
     // Set while the last ground step slid up a walkable ramp; both lawn snaps wait until it clears.

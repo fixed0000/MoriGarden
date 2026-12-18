@@ -177,6 +177,22 @@ public partial class GardenGame
             Check(ImportedChao.RaceGuidedFlight(capable,RaceObstaclePhase.Run) && !ImportedChao.RaceGuidedFlight(capable,RaceObstaclePhase.FailedFlight) &&
                 !ImportedChao.RaceGuidedFlight(weak,RaceObstaclePhase.Run),"race flight segments pose guided flight only for a capable racer that is not failing");
 
+            // Every age with the low, middle and high Fly levels, from the pillar and from the east rim
+            // of the same rock step (a launch from its middle lets a weaker glider settle back on it).
+            // The developmental collider is the one in use (ball while young, capsule once grown),
+            // so a wider body must still leave its own perch and only land with support beneath it.
+            foreach(var (age,form,adultSeconds) in new[]{("young","seed",0f),("adult","tide",0f),("second","tide",PetState.SecondEvolutionSeconds*1.2f)})
+            foreach(int level in new[]{60,250,450})
+            foreach(var (site,perch,heading) in new[]{("pillar",pillar+Vector3.Up*.03f,outward),("rock-edge",new Vector3(ledge.Center.X+ledge.Size.X*.5f-.3f,ledgeTop.Y,ledge.Center.Z),Vector3.Right)})
+            {
+                await Fixture();pet.Form=form;pet.AdultSeconds=adultSeconds;pet.EvolutionFoodSeconds=0;ImportedChao.ApplyDevelopment(art,pet);
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                var shape=ChaoBody.Collider(friend)?.Shape;
+                Check(form=="seed" ? shape is SphereShape3D : shape is CapsuleShape3D,$"{age}-{site}-fly{level}: the developmental collider is in use ({shape?.GetType().Name})");
+                await Fly($"{age}-{site}-fly{level}",friend,chaoMotion,art,pet,level,perch,heading,"glide",level>=100);
+            }
+            await Fixture();ImportedChao.ApplyDevelopment(art,pet);
+
             File.WriteAllText(Path.Combine(directory,"flight-pose-check.json"),JsonSerializer.Serialize(new{failures,reports},new JsonSerializerOptions{WriteIndented=true}));
             if(failures.Count>0)throw new Exception($"{failures.Count} flight pose check(s) failed: "+string.Join("; ",failures.Take(6)));
             GD.Print($"FLIGHT_POSE_OK: {reports.Count} flights");
