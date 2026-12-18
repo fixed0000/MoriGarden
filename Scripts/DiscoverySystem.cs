@@ -59,40 +59,44 @@ internal sealed partial class DiscoverySystem
         var live=sessions.Values.FirstOrDefault(s=>s.Item==item);
         return live!=null ? DiscoveryPresentation.Label(live) : PlayerInvitationLabel(item);
     }
-    internal void Step(float dt,Vector3 player,float playerSpeed,Vector3? waitAnchor)
+    internal void BeginFrame(float dt,Vector3 player)
     {
         if(!Enabled)return;
         owner().Expedition.ExplorationSeconds+=dt;
         if(Now>=nextIndex){Perception.Reindex();nextIndex=Now+2;}
         AdvancePlayerInvitation(player);
-        foreach(var session in sessions.Values.ToArray())
+        // These participants will exit the executor before the object-action phase.
+        foreach(var session in sessions.Values.Where(s=>!s.Pet.Pet.State.CanAct || s.Pet.Held || s.Pet.InFlight).ToArray())
+            Cancel(session.Pet,"priority",false);
+    }
+
+    internal void StepMember(ExpeditionCompanion pet,int index,float dt,Vector3 player,bool mayChoose,Vector3? waitAnchor)
+    {
+        if(!Enabled)return;
+        string id=pet.Pet.Id;
+        if(sessions.TryGetValue(id,out var session))
         {
-            var pet=session.Pet;
-            if(!sessions.TryGetValue(pet.Pet.Id,out var current) || !ReferenceEquals(current,session))continue;
-            if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);continue; }
+            if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);return; }
             if(session.Phase==DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
-            { Cancel(pet,"Critical physiological need");continue; }
+            { Cancel(pet,"Critical physiological need");return; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner()) ||
-                session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");continue; }
+                session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");return; }
             if(pet.Pet.State.Energy<15 || ExpeditionCompanion.Flat(pet.Body.Position,player)>19 || session.Age>110)
-            { Cancel(pet,pet.Pet.State.Energy<15 ? "tired" : "group left");continue; }
+            { Cancel(pet,pet.Pet.State.Energy<15 ? "tired" : "group left");return; }
             var phase=session.Phase;
             bool done=session.Advance(dt,player,this);
             if(Trace!=null && phase!=session.Phase)
                 TraceStage(pet,session.Item,session.Phase.ToString(),new{route=pet.RouteDebug,reserved=session.Reservation!=null});
             if(done)Finish(session);
         }
-        if(!AutoScan || playerSpeed>1.6f)return;
-        for(int index=0;index<team.Count;index++)
-        {
-            var pet=team[index];string id=pet.Pet.Id;
-            if(!scanAt.ContainsKey(id)){scanAt[id]=Now+.65+index*.37;continue;}
-            if(Now<scanAt[id] || Now<deferred.GetValueOrDefault(id))continue;
-            scanAt[id]=Now+1.1+index*.17;
-            if(sessions.ContainsKey(id) || pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || !pet.Pet.State.CanAct || pet.Pet.State.Energy<20 ||
-                pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>5 || Now-Memory(pet).LastFinished<45)continue;
-            Scan(pet,waitAnchor);
-        }
+        if(!mayChoose || !AutoScan)return;
+        if(!scanAt.ContainsKey(id)){scanAt[id]=Now+.65+index*.37;return;}
+        if(Now<scanAt[id] || Now<deferred.GetValueOrDefault(id))return;
+        scanAt[id]=Now+1.1+index*.17;
+        if(sessions.ContainsKey(id) || pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery ||
+            pet.Pet.State.Energy<20 || pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>5 ||
+            Now-Memory(pet).LastFinished<45)return;
+        Scan(pet,waitAnchor);
     }
     internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null)
     {

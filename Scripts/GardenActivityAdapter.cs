@@ -46,7 +46,6 @@ internal sealed record GardenActivityContext(Node3D World,bool MainGarden,string
 internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
 {
     ChaoIndividualAction IChaoAutonomyActivities.Individual=>Individual;
-    void IChaoAutonomyActivities.Select(bool mayChoose)=>Select(mayChoose);
     bool IChaoAutonomyActivities.Allows(ChaoActivity activity)=>Allows(activity);
     void IChaoAutonomyActivities.PauseWander()=>PauseWander();
     void IChaoAutonomyActivities.ObserveWander(Vector3? goal,WanderStatus status,int replans)=>ObserveWander(goal,status,replans);
@@ -189,9 +188,11 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
             started=socialBall=false;nextScan=0;
         }
     }
-    internal void Select(bool mayChoose)
+    internal void Select(bool mayChoose)=>ChaoAutonomyExecutor.ChooseAndStart(this,mayChoose);
+
+    bool IChaoDecisionSource.PrepareDecision()
     {
-        if(!mayChoose || asleep || social || Lifecycle.Current is {Outcome:not null})return;
+        if(asleep || social || Lifecycle.Current is {Outcome:not null})return false;
         int levels=pet.Needs.UrgencySignature(out bool urgent);
         if(Coordinator.Now>=nextScan || available.Length==0 || Coordinator.SelectedActivity==null || levels!=lastLevels)
         {available=Probe();lastLevels=levels;nextScan=Coordinator.Now+1+phaseOffset/80;}
@@ -212,33 +213,34 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
             else Coordinator.Complete();
             started=false;
         }
-        if(Coordinator.SelectedActivity!=null || Lifecycle.Current!=null)return;
-        // A failed starter cools down only its category; immediately consider another.
-        for(int attempt=0;attempt<6;attempt++)
+        return Coordinator.SelectedActivity==null && Lifecycle.Current==null;
+    }
+
+    ChaoStartAttempt IChaoDecisionSource.TryStartDecision()
+    {
+        var choice=Coordinator.Choose(pet,available,Rhythm);if(choice==null)return ChaoStartAttempt.NoCandidate;
+        bool success=choice switch
         {
-            var choice=Coordinator.Choose(pet,available,Rhythm);if(choice==null)return;
-            bool success=choice switch
-            {
-                ChaoActivity.Eat or ChaoActivity.Play=>BeginInterest(choice.Value),
-                ChaoActivity.Sleep=>BeginRest(),
-                ChaoActivity.Socialize=>context.StartSocial(actor) || BeginSocialBall(),
-                ChaoActivity.Leisure=>StartLeisure(),
-                _=>true
-            };
-            if(success)
-            {
-                if(choice is ChaoActivity.Wander or ChaoActivity.Sleep)
-                    ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,
-                        new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
-                started=true;
-                // A started shared session already reported its category through its own action.
-                if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null,Category:not null})return;
-                Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
-                if(choice==ChaoActivity.Wander)StartWander();
-                return;
-            }
-            ReleaseClaim();ObserveResult();Coordinator.Fail("Target became unavailable before start");available=Probe();
+            ChaoActivity.Eat or ChaoActivity.Play=>BeginInterest(choice.Value),
+            ChaoActivity.Sleep=>BeginRest(),
+            ChaoActivity.Socialize=>context.StartSocial(actor) || BeginSocialBall(),
+            ChaoActivity.Leisure=>StartLeisure(),
+            _=>true
+        };
+        if(success)
+        {
+            if(choice is ChaoActivity.Wander or ChaoActivity.Sleep)
+                ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,
+                    new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
+            started=true;
+            // A started shared session already reported its category through its own action.
+            if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null,Category:not null})return ChaoStartAttempt.Started;
+            Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
+            if(choice==ChaoActivity.Wander)StartWander();
+            return ChaoStartAttempt.Started;
         }
+        ReleaseClaim();ObserveResult();Coordinator.Fail("Target became unavailable before start");available=Probe();
+        return ChaoStartAttempt.Retry;
     }
     private bool StartLeisure()=>leisure.Reconsider(actor);
     private bool BeginInterest(ChaoActivity activity)

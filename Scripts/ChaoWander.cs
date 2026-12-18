@@ -26,6 +26,7 @@ internal sealed class ChaoWander
     internal NavigationContext Context => ContextOverride ?? (GardenLandmarks ? NavigationContext.Garden : NavigationContext.Open);
 
     private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
+    internal ChaoRoute<Vector3> GroundRoute=>route;
     private DetourSideMemory sides=>route.Sides;
     private int emptyPicks;
 
@@ -194,11 +195,8 @@ internal sealed class ChaoWander
         if(route.Status==ChaoRouteStatus.Unreachable){route.Tick(dt);return WanderStatus.Failed;}
         if(route.Status==ChaoRouteStatus.Arrived)return WanderStatus.Arrived;
         if(route.Complete(actor.Position,arrivalRadius)){ReachedCount++;return WanderStatus.Arrived;}
-        var state=route.Track(actor.Position,actor.Rotation.Y,steeringToward,intent,dt,pace);
-        bool oscillating=sides.Exhausted;
-        if(state==NavigationProgressState.Idle && !oscillating)return WanderStatus.Idle;
-        if(state==NavigationProgressState.Moving && !oscillating)return WanderStatus.Moving;
-        string reason=oscillating ? "detour oscillation" : state==NavigationProgressState.Stalled ? "no movement" : "no route progress";
+        var state=TrackProgress(actor,steeringToward,intent,dt,pace,out string? reason);
+        if(reason==null)return state==NavigationProgressState.Idle ? WanderStatus.Idle : WanderStatus.Moving;
         float preferredSide=sides.Side;
         var blocked=route.Waypoint;
         if(!route.Retry(reason))
@@ -223,6 +221,18 @@ internal sealed class ChaoWander
         return WanderStatus.Moving;
     }
 
+    internal NavigationProgressState TrackProgress(CharacterBody3D actor,Vector3 aim,bool intent,float dt,float pace,out string? failure)
+    {
+        var state=route.Track(actor.Position,actor.Rotation.Y,aim,intent,dt,pace);
+        failure=sides.Exhausted ? "detour oscillation" : state switch
+        {
+            NavigationProgressState.Moving or NavigationProgressState.Idle=>null,
+            NavigationProgressState.Stalled=>"no movement",
+            _=>"no route progress"
+        };
+        return state;
+    }
+
     // New local aim after a lack of progress: around static geometry when it blocks the
     // way, otherwise a short side step past whoever (another Chao) is standing in it.
     internal static Vector3? Replan(CharacterBody3D actor,Vector3 from,Vector3 goal,NavigationContext context,float side)
@@ -242,6 +252,11 @@ internal sealed class ChaoWander
     internal void ClearRoute(string reason="released by action")
     {
         route.Cancel(reason);
+        ResetSteering();
+    }
+
+    internal void ResetSteering()
+    {
         probeTime=0;
         detourTime=0;
         bedSide=0;
@@ -249,9 +264,10 @@ internal sealed class ChaoWander
 
     internal void ForgetProblems() => route.Problems.Clear();
 
-    public Vector3 Steer(CharacterBody3D actor,Vector3 toward,float dt)
+    public Vector3 Steer(CharacterBody3D actor,Vector3 toward,float dt,Vector3? player=null)
     {
         sides.Tick(dt);
+        if(player is {} obstacle)toward=ChaoMotion.AvoidNeighbors(actor,toward,obstacle,sides);
         probeTime-=dt;
         if (toward.LengthSquared()<.05f) return toward;
         detourTime=Mathf.Max(0,detourTime-dt);

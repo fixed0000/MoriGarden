@@ -31,8 +31,7 @@ internal readonly record struct ChaoAutonomyContext(
     ChaoDistress Distress,
     ChaoImpact Impact,
     AudioStreamPlayer3D? SwimSound,
-    // Physiology step of this owner (garden context or its standalone one, U.6).
-    Action<float> StepPhysiology,
+    ChaoInteractionLayer Interaction,
     // Reserved for a player offer: the loop only keeps physiology running.
     bool Reserved,
     // Random source. Today the global GD.Randf (consumption unchanged).
@@ -41,15 +40,44 @@ internal readonly record struct ChaoAutonomyContext(
     // the step's result, the call's leader is the garden's player and the water effects are the
     // executor's own component.
     // U.8.3а: what the area offers (ChaoAutonomyEnvironment.For(zone)); null = Mori Garden.
-    ChaoAutonomyEnvironment? Environment=null)
+    ChaoAutonomyEnvironment? Environment=null,
+    IChaoFieldActivity? FieldActivity=null)
 {
     internal ChaoAutonomyEnvironment Place=>Environment ?? ChaoAutonomyEnvironment.Garden;
 }
 
-internal interface IChaoAutonomyActivities
+// A location can supply an activity with its own target, traversal and choreography.
+// The executor still owns the ordering, physics gates and player intervention.
+internal interface IChaoFieldActivity : IChaoDecisionSource
+{
+    void ValidateRestSupport();
+    void AdvanceActivityTime(float dt);
+    void CallEnded();
+    void RouteInterrupted(string reason);
+    void RefreshTarget(float dt);
+    void StepObjectAction(float dt,bool mayChoose);
+    void FaceThought(float dt);
+    void ThoughtInterrupted();
+    bool TraverseWater(float dt);
+    bool MoveToTarget(float dt);
+    void PresentAtTarget(float dt);
+    void SaveCare();
+    Vector3 PlayerPosition { get; }
+    bool InWater { get; }
+    object ThoughtOwner { get; }
+}
+
+internal enum ChaoStartAttempt { NoCandidate, Started, Retry }
+
+internal interface IChaoDecisionSource
+{
+    bool PrepareDecision();
+    ChaoStartAttempt TryStartDecision();
+}
+
+internal interface IChaoAutonomyActivities : IChaoDecisionSource
 {
     ChaoIndividualAction Individual { get; }
-    void Select(bool mayChoose);
     bool Allows(ChaoActivity activity);
     void PauseWander();
     void ObserveWander(Vector3? goal,WanderStatus status,int replans);

@@ -299,12 +299,19 @@ internal sealed partial class ExpeditionCompanion
         return delta.Normalized();
     }
 
+    private bool IsImmersed(ExpeditionNavigation nav)
+    {
+        if(motion.Airborne)return false;
+        var point=new Vector2(Body.Position.X,Body.Position.Z);
+        return ChaoTraversalProfile.InDeepWater(nav.Water.Depth(point),ChaoBody.FeetY(Body),nav.Water.LevelAt(point));
+    }
+
     private bool StepWater(float dt,ExpeditionNavigation nav,Vector3 player)
     {
         var point=new Vector2(Body.Position.X,Body.Position.Z);
         float depth=nav.Water.Depth(point);
         float surface=nav.Water.LevelAt(point);
-        bool immersed=ChaoTraversalProfile.InDeepWater(depth,ChaoBody.FeetY(Body),surface) && !motion.Airborne;
+        bool immersed=IsImmersed(nav);
         if(!immersed)blockedWaterPosition=null;
         if(waterTrip is not { Stage:WaterStage.Cross or WaterStage.Retreat } && immersed)
         {

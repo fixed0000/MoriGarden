@@ -87,10 +87,9 @@ internal sealed partial class ExpeditionCompanion
     private ExpeditionNavigation? navigation;
     private ChaoMotion motion=>Layer.Motion;
     internal ChaoMotion MotionForCheck=>motion;
-    private readonly ChaoWander steering=new() { GardenLandmarks=false };
+    private ChaoWander steering=>Layer.Autonomy.Wander;
     private ChaoRising rising=>Layer.Autonomy.Rising;
-    private ChaoVocal voice=>Layer.Voice;
-    private readonly ChaoRoute<Vector3> route=new(v=>new(v.X,v.Y,v.Z));
+    private ChaoRoute<Vector3> route=>steering.GroundRoute;
     private readonly Dictionary<(long,long),float> blockedEdges=new();
     private bool CompanionThinking => ChaoDecisionEngine.OwnsThought(Pet.State,this);
     private float nextPlan, clock, elapsed, phase, followOrderUntil;
@@ -116,6 +115,7 @@ internal sealed partial class ExpeditionCompanion
         Art=GardenEgg.BuildChaoArt(Body,pet.State,pet.Color); ImportedChao.ApplyDevelopment(Art,pet.State);
         this.navigation=navigation;
         Layer=new(new LayerOwner(this,parent),new ChaoAutonomyExecutor(gardenPlaces:false));
+        steering.GardenLandmarks=false;
         motion.GardenPond=false;
         Goal=at; Remaining=2+slot*1.7f;
     }
@@ -194,13 +194,12 @@ internal sealed partial class ExpeditionCompanion
         if(Action is {} action && Lifecycle.Owns(action)){action.Target=TargetOf(goal);action.NavigationReplans++;}
         nextPlan=Math.Max(nextPlan,clock+.12f);
         route.SetGoal(goal);
-        steering.ClearRoute("expedition goal moved");
+        steering.ResetSteering();
     }
 
     private void ResetGroundRoute(string reason)
     {
         if(!route.Goal.HasValue)return;
-        route.Cancel(reason);
         steering.ClearRoute(reason);
     }
     internal void HoldSocial(float seconds=8) => Remaining=Mathf.Max(Remaining,seconds);
@@ -234,7 +233,92 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.StandForAction(Art); ImportedChao.MovePose(Art,0,false,false,false,false,false,false);
         SetIntent(ExpeditionIntent.Observe,at,0);
     }
-    internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)
+    private FieldFrame? fieldFrame;
+
+    internal void Step(float dt,ExpeditionNavigation nav,Camera3D camera,Vector3 player)=>Advance(dt,nav,player,null);
+
+    internal bool Advance(float dt,ExpeditionNavigation nav,Vector3 player,ExpeditionTeam? team)
+    {
+        if(AdvancePhysicalPriority(dt,nav))return false;
+        fieldFrame ??= new(this);
+        fieldFrame.Navigation=nav;
+        fieldFrame.PlayerPosition=player;
+        fieldFrame.Team=team;
+        bool usingGroundRoute=false;
+        Layer.StepAutonomy(dt,new(null,Array.Empty<ToyCar>(),null,null),ref usingGroundRoute,fieldFrame);
+        Layer.EndPhysiologyFrame(dt,stepIfMissing:false);
+        return true;
+    }
+
+    private sealed class FieldFrame(ExpeditionCompanion member) : IChaoFieldActivity
+    {
+        internal ExpeditionNavigation Navigation=null!;
+        internal ExpeditionTeam? Team;
+        private bool commitmentElapsed;
+        public Vector3 PlayerPosition { get; set; }
+        public bool InWater=>member.IsImmersed(Navigation);
+        public object ThoughtOwner=>member;
+        public bool PrepareDecision()=>Team!=null && commitmentElapsed && member.Remaining<=0 && !member.Busy;
+        public void ValidateRestSupport()=>member.ValidateRestSupport(Navigation);
+        public void AdvanceActivityTime(float dt)
+        {
+            // The current action owns the entire last committed physics step.
+            commitmentElapsed=member.Remaining<=0;
+            member.AdvanceActivityTime(dt);
+        }
+        public void CallEnded()=>member.CallEnded();
+        public void RouteInterrupted(string reason)=>member.ResetGroundRoute(reason);
+        public void RefreshTarget(float dt)
+        {
+            if(Team==null)return;
+            if(!member.Busy && Team.RegroupTarget(member,PlayerPosition) is {} goal)
+            {
+                member.Partner=null;
+                member.SetIntent(ExpeditionIntent.Follow,goal,10);
+            }
+            Team.RefreshMemberTarget(member,PlayerPosition,dt);
+        }
+        public void StepObjectAction(float dt,bool mayChoose)=>Team?.StepMemberDiscovery(member,PlayerPosition,dt,mayChoose);
+        public ChaoStartAttempt TryStartDecision()
+        {
+            if(Team==null)return ChaoStartAttempt.NoCandidate;
+            member.ChooseIntent(Team,PlayerPosition);
+            return member.Action!=null ? ChaoStartAttempt.Started : ChaoStartAttempt.NoCandidate;
+        }
+        public void FaceThought(float dt)=>member.Face(member.Goal,dt);
+        public void ThoughtInterrupted()=>member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,0);
+        public bool TraverseWater(float dt)
+        {
+            if(!member.StepWater(dt,Navigation,PlayerPosition))return false;
+            member.ResetGroundRoute("water or crossing preparation");
+            return true;
+        }
+        public bool MoveToTarget(float dt)=>member.MoveToTarget(dt,Navigation,PlayerPosition);
+        public void PresentAtTarget(float dt)=>member.PresentAtTarget(dt,Navigation);
+        public void SaveCare()
+        {
+            if(member.Body.GetTree().CurrentScene is GardenGame game)game.SaveExpeditionCare();
+        }
+    }
+
+    internal void ChooseIntent(ExpeditionTeam team,Vector3 player)
+    {
+        Partner=null;
+        var (facts,anyFriend)=team.DecisionCompany(this);
+        var intent=ExpeditionDecisions.Choose(Pet.State,anyFriend,Random,team.Navigation.Safe(Body.Position),
+            team.Order==ExpeditionOrder.Follow,team.PlayerMovingWithFollowOrder,out var decision);
+        Pet.State.ExpeditionDecision=decision;
+        var plan=team.PlanIntentTarget(this,player,intent,decision,facts,anyFriend);
+        SetIntent(plan.Intent,plan.Goal,plan.Seconds,plan.Intent==ExpeditionIntent.Explore || plan.Partner!=null,plan.Thought);
+        if(plan.Partner is not {} peer)return;
+        peer.SetIntent(plan.Intent,plan.PartnerGoal,plan.Seconds,true);
+        Partner=peer;
+        peer.Partner=this;
+        team.StartPair(this,peer,plan.Intent==ExpeditionIntent.Rest ? "ExpeditionSharedRest" : "ExpeditionSocial");
+        ChaoSounds.Play(Art,"voice");
+    }
+
+    private void ValidateRestSupport(ExpeditionNavigation nav)
     {
         var state=Pet.State;
         if(lying && state.RestCycle.Owns(this) && !CanRestOnSupport(nav))
@@ -245,51 +329,33 @@ internal sealed partial class ExpeditionCompanion
             ImportedChao.CloseEyes(Art,false);
             SetIntent(ExpeditionIntent.Observe,Body.Position,0);
         }
-        Layer.AdvanceUncontrolledFrame(dt); voice.Step(Art,state,Sleeping,dt);
-        ImportedChao.ApplyDevelopment(Art,state);
+    }
+
+    private void AdvanceActivityTime(float dt)
+    {
         Remaining-=dt; elapsed+=dt; clock+=dt;
-        if(AnsweringCall && !Layer.Autonomy.CountCall(Body.Position,player,dt))
-        {
-            if(waterTrip==null)SetIntent(ExpeditionIntent.Observe,Body.Position,0);
-            else Remaining=0;
-        }
         SyncActionPhase();
-        // The reaction holds the body only on support: a sulking companion put off the ground still falls.
-        if(Body.TestMove(Body.GlobalTransform,Vector3.Down*.12f) && distress.HoldPose(Art,state,dt)){ResetGroundRoute("throw reaction or sulking");return;}
-        if(rising.Step(Art,dt) || ImportedChao.StepActionPause(Art,dt))return;
-        if(state.RestCycle.Owns(this) && state.RestCycle.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)state.RestCycle.Finish(this);
-        if(Layer.StepPlayerCare(dt,out bool careChanged))
-        {
-            if(careChanged && Body.GetTree().CurrentScene is GardenGame game)game.SaveExpeditionCare();
-            return;
-        }
-        if (CompanionThinking)
-        {
-            if(ChaoDecisionEngine.CriticalNeed(state))
-            {
-                ChaoDecisionEngine.CancelThought(state,this,"Critical physiological need");
-                SetIntent(ExpeditionIntent.Observe,Body.Position,0);
-                return;
-            }
-            Face(Goal,dt);
-            if(ChaoThought.Continue(Art,state,this,dt))return;
-        }
-        if(StepWater(dt,nav,player))
-        {
-            ResetGroundRoute("water or crossing preparation");
-            return;
-        }
-        if(state.Carry.Recovering)
-        {
-            Move(Vector3.Zero,state,false,false,dt);
-            return;
-        }
+        var rest=Pet.State.RestCycle;
+        if(!rising.Active && !ImportedChao.Pausing(Art) && rest.Owns(this) &&
+            rest.Phase is ChaoRestPhase.Rising or ChaoRestPhase.Waking)
+            rest.Finish(this);
+    }
+
+    private void CallEnded()
+    {
+        if(waterTrip==null)SetIntent(ExpeditionIntent.Observe,Body.Position,0);
+        else Remaining=0;
+    }
+
+    private bool MoveToTarget(float dt,ExpeditionNavigation nav,Vector3 player)
+    {
+        var state=Pet.State;
         if(motion.Airborne || motion.WallClimbing)
         {
             ResetGroundRoute("special traversal");
             Move(Vector3.Zero,state,false,false,dt);
             ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,motion.GuidedFlight);
-            return;
+            return true;
         }
 
         Vector3 delta=Goal-Body.Position;delta.Y=0;
@@ -299,11 +365,17 @@ internal sealed partial class ExpeditionCompanion
             if(route.Status is not (ChaoRouteStatus.Arrived or ChaoRouteStatus.Moving) || !route.Complete(Body.Position,TargetTolerance))
             {
                 WalkGround(dt,nav,player,state,delta);
-                return;
+                return true;
             }
             ArrivedAtGoal();
         }
         else ResetGroundRoute("observing");
+        return false;
+    }
+
+    private void PresentAtTarget(float dt,ExpeditionNavigation nav)
+    {
+        var state=Pet.State;
         Move(Vector3.Zero,state,false,false,dt);
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
@@ -347,6 +419,7 @@ internal sealed partial class ExpeditionCompanion
         }
     }
 
+
     private bool CanRestOnSupport(ExpeditionNavigation nav)
     {
         var point=new Vector2(Body.Position.X,Body.Position.Z);
@@ -382,10 +455,8 @@ internal sealed partial class ExpeditionCompanion
             ChaoGroundNavigation.CheckSegment(Body,Body.Position,next,nav.Ground)==GroundRejection.None))
             aim=route.Aim(Body.Position,waypointRadius) ?? Goal;
         var toward=aim-Body.Position;toward.Y=0;
-        route.Sides.Tick(dt);
-        toward=ChaoMotion.AvoidNeighbors(Body,toward,player,route.Sides);
         steering.ContextOverride=nav.Ground;
-        toward=steering.Steer(Body,toward,dt);
+        toward=steering.Steer(Body,toward,dt,player);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
         bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length());
@@ -394,13 +465,12 @@ internal sealed partial class ExpeditionCompanion
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
         bool intent=route.Status==ChaoRouteStatus.Moving;
         float pace=ChaoPlayerCall.Pace(state.Run,state.RunAbility,running);
-        var progress=route.Track(Body.Position,Body.Rotation.Y,aim,intent,dt,pace);
-        if(!intent || progress==NavigationProgressState.Moving && !steering.DetourExhausted)return;
+        var progress=steering.TrackProgress(Body,aim,intent,dt,pace,out string? failure);
+        if(!intent || failure==null && progress==NavigationProgressState.Moving)return;
 
         if(nav.EdgeAt(Body.Position,aim) is {} edge)blockedEdges[edge]=clock+6;
-        route.Retry(steering.DetourExhausted ? "detour oscillation" :
-            progress==NavigationProgressState.Stalled ? "no movement" : "no route progress");
-        steering.ClearRoute("expedition route replanned");
+        route.Retry(failure ?? "no route progress");
+        steering.ResetSteering();
         nextPlan=clock+.25f;
     }
 

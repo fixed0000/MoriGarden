@@ -105,15 +105,58 @@ internal sealed class ChaoAutonomyExecutor
     // whether the wander route still owns movement this frame.
     internal bool Step(in ChaoAutonomyContext c,float dt,ref bool usingGroundRoute)
     {
+        var field=c.FieldActivity;
+        bool supported=true;
+        field?.ValidateRestSupport();
+        if(IsAsleep(c.State))
+            supported=Rest.KeepSupport(c.Owner,c.Motion,c.State,c.Visual,dt,sleeping:true);
+        c.Interaction.StepPhysiology(dt);
+        c.Interaction.PrepareActivityFrame(dt);
+        c.Interaction.AdvanceClocks(dt);
+        field?.AdvanceActivityTime(dt);
+        ImportedChao.ApplyDevelopment(c.Visual,c.State);
+        bool reserved=c.Reserved || c.Courtship?.IsPaired(c.Owner)==true;
+        c.Interaction.Voice.Step(c.Visual,c.State,IsAsleep(c.State) || IslandNap.IsNapping || field!=null && c.State.RestCycle.Phase==ChaoRestPhase.Sleeping,dt,reserved);
+        if(!supported){LeapAfterRising=false;NapRemaining=0;return false;}
+        if(reserved || !c.State.CanAct)return false;
         bool recovering=c.State.Carry.Recovering;
         if (StepFrame(c,dt,out bool inWater)) return false;
+        if(field!=null && Called && !CountCall(c,dt))field.CallEnded();
+        if(inWater && field?.TraverseWater(dt)==true)return false;
         if(recovering)
         {
             c.Motion.Step(c.Owner,Vector3.Zero,c.State,false,inWater,dt,c.Place.HomeGarden,out bool hardLanding);
             return hardLanding && c.Impact.Landing(c.State,true,ExperienceSite(c,Perch));
         }
         if (StepSleep(c,dt)) return false;
-        if (StepChoice(c,dt,inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
+        if(field!=null && c.Interaction.StepPlayerCare(dt,out bool careChanged))
+        {
+            if(careChanged)field.SaveCare();
+            return careChanged;
+        }
+        if(ImportedChao.StepActionPause(c.Visual,dt))return false;
+        bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called;
+        if(field!=null)
+        {
+            field.StepObjectAction(dt,mayChoose);
+            field.RefreshTarget(dt);
+            ChooseAndStart(field,mayChoose);
+            if(ChaoDecisionEngine.OwnsThought(c.State,field.ThoughtOwner))
+            {
+                if(ChaoDecisionEngine.CriticalNeed(c.State))
+                {
+                    ChaoDecisionEngine.CancelThought(c.State,field.ThoughtOwner,"Critical physiological need");
+                    field.ThoughtInterrupted();
+                    return false;
+                }
+                field.FaceThought(dt);
+                if(ChaoThought.Continue(c.Visual,c.State,field.ThoughtOwner,dt))return false;
+            }
+            if(!inWater && field.TraverseWater(dt))return false;
+            if(!field.MoveToTarget(dt))field.PresentAtTarget(dt);
+            return false;
+        }
+        if (StepChoice(c,dt,inWater,mayChoose,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
         if (StepSwimOuting(c,dt,cliff==null,coordinatedLeisure,ref inWater,out bool swimLanding)) return swimLanding;
         if (StepCareAndInterests(c,dt,cliff==null,coordinatedLeisure,out bool careResult)) return careResult;
         bool called=CountCall(c,dt); // U.8.4д: counted before the places, every Chao
@@ -126,17 +169,29 @@ internal sealed class ChaoAutonomyExecutor
         return StepWalk(c,dt,cliff,called,inWater,coordinatedLeisure,ref usingGroundRoute);
     }
 
+    internal static void ChooseAndStart(IChaoDecisionSource? source,bool mayChoose)
+    {
+        if(!mayChoose || source==null || !source.PrepareDecision())return;
+        // Candidate refresh is supplied by the source after a failed start. Nothing
+        // downstream runs before a candidate has been committed or the attempt ends.
+        const int maximumAttempts=6;
+        for(int attempt=0;attempt<maximumAttempts;attempt++)
+            if(source.TryStartDecision()!=ChaoStartAttempt.Retry)return;
+    }
+
     // Step 1–9 of the frame: physiology, distress, perch clock, rising, touch, toys, recovery,
     // displaced rest. True: the frame ends here (the owner returns "no change").
     internal bool StepFrame(in ChaoAutonomyContext c,float dt,out bool inWater)
     {
         var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         inWater=false;
-        if (c.Reserved || c.Courtship?.IsPaired(body)==true) { c.StepPhysiology(dt); return true; }
-        c.StepPhysiology(dt);
-        if (!state.CanAct || c.Distress.HoldPose(visual,state,dt)) return true;
+        if ((c.FieldActivity==null || body.TestMove(body.GlobalTransform,Vector3.Down*.12f)) && c.Distress.HoldPose(visual,state,dt))
+        {
+            c.FieldActivity?.RouteInterrupted("throw reaction or sulking");
+            return true;
+        }
         Perch.Tick(body,motion,dt);
-        inWater=motion.IsSwimmingAt(body);
+        inWater=c.FieldActivity?.InWater ?? motion.IsSwimmingAt(body);
         if (Rising.Active)
         {
             if (LeapAfterRising && !Rest.KeepSupport(body, motion, state, visual, dt, sleeping:false))
@@ -151,7 +206,7 @@ internal sealed class ChaoAutonomyExecutor
             if (!Rising.Active && LeapAfterRising) { LeapAfterRising=false; motion.LeapFromBed(body,state); }
             return true;
         }
-        if (Touch.Step(visual,dt)) return true;
+        if (c.FieldActivity==null && Touch.Step(visual,dt)) return true;
         if (c.Toys.Any(item=>item.PlayPose(body,visual))) return true;
         if (!inWater && motion.Recover(visual,dt)) return true;
         if (Rest.StepDisplaced(body, motion, state, visual, dt)) return true;
@@ -172,12 +227,6 @@ internal sealed class ChaoAutonomyExecutor
     {
         var state=c.State;var visual=c.Visual;
         if (!IsAsleep(state)) return false;
-        if (!Rest.KeepSupport(c.Owner, c.Motion, state, visual, dt, sleeping:true))
-        {
-            LeapAfterRising=false;
-            NapRemaining=0;
-            return true;
-        }
         using(var pose=ImportedChao.AuthorizeSleep(visual,Rest,()=>IsAsleep(state)))
             if(pose.Granted)ImportedChao.SleepPose(visual,ChaoRest.MinimumSleep-NapRemaining,state.Manners);
         NapRemaining-=dt;
@@ -220,11 +269,10 @@ internal sealed class ChaoAutonomyExecutor
 
     // Action pause, courtship seat, coordinator choice, social ownership, rock route start.
     // True: the frame ends here.
-    internal bool StepChoice(in ChaoAutonomyContext c,float dt,bool inWater,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)
+    internal bool StepChoice(in ChaoAutonomyContext c,float dt,bool inWater,bool mayChoose,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)
     {
         var state=c.State;var visual=c.Visual;var motion=c.Motion;var body=c.Owner;
         coordinatedLeisure=perchTime=false;cliff=null;
-        if (ImportedChao.StepActionPause(visual,dt)) return true;
         // U.8.3 (row 25): courtship stays outside the U.4 cycle (designer decision 10).
         if (c.Place.HomeGarden && !motion.Airborne && !IslandNap.IsVisiting && !Perch.Active && c.Courtship?.Sit(body,visual,state,c.Color,c.World,dt)==true)
         {
@@ -233,7 +281,7 @@ internal sealed class ChaoAutonomyExecutor
         }
         // U.8.3 (row 22): the coordinator's free-time set differs (Mori: swim outing; resident: watering can).
         var coordinator=c.Place.Coordinated ? c.Actor() : null;
-        coordinator?.Select(!motion.Airborne && !motion.LeavingPond && !inWater && CallRemaining<=0);
+        ChooseAndStart(coordinator,mayChoose);
         if (c.Place.Coordinated && c.Location?.SocialOwns(body)==true) return true;
         coordinatedLeisure=coordinator?.Allows(ChaoActivity.Leisure)==true;
         // A rock route chosen at the last stroll decision (ChaoPillarVisit.TryChoose) starts here.
@@ -317,7 +365,7 @@ internal sealed class ChaoAutonomyExecutor
     }
     private static float Flat(Vector3 a,Vector3 b){a.Y=0;b.Y=0;return a.DistanceTo(b);}
     // U.8.4д/U.8.5е: the live leader of a call is the garden's player (every Chao).
-    private static Vector3 Leader(in ChaoAutonomyContext c)=>c.Location?.PlayerPosition ?? default;
+    private static Vector3 Leader(in ChaoAutonomyContext c)=>c.FieldActivity?.PlayerPosition ?? c.Location?.PlayerPosition ?? default;
 
     // A raised place to climb (and maybe fly from) competes with the other free-time choices:
     // character, needs and skills decide (ChaoPerchChoice), one decision every few seconds.

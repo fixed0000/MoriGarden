@@ -431,9 +431,6 @@ internal sealed class ChaoInteractionLayer
     // autonomy loop (on the ground) or the flight (thrown, dropped or set down).
     internal ChaoLayerStep Advance(float dt,in Items items)
     {
-        if(owner.Hatched)PrepareActivityFrame(dt);
-        AdvanceClocks(dt);
-        if(owner.Hatched && InFlight)StepPhysiology(dt);
         if (owner.Hatched && !InFlight)
         {
             bool usingGroundRoute=false;
@@ -442,6 +439,9 @@ internal sealed class ChaoInteractionLayer
                 Autonomy.Wander.ClearRoute(Asleep ? "sleep" : "another action owns movement");
             return new(changed);
         }
+        if(owner.Hatched)PrepareActivityFrame(dt);
+        AdvanceClocks(dt);
+        if(owner.Hatched)StepPhysiology(dt);
         return StepFlight(dt);
     }
 
@@ -516,17 +516,14 @@ internal sealed class ChaoInteractionLayer
     }
 
     private System.Func<IChaoAutonomyActivities?>? actorView;
-    private System.Action<float>? physiologyStep;
-    private bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute)
+    internal bool StepAutonomy(float dt,in Items items,ref bool usingGroundRoute,IChaoFieldActivity? field=null)
     {
         var state=State!;
-        ImportedChao.ApplyDevelopment(Art,state);
-        Voice.Step(Art,state,Asleep || Autonomy.IslandNap.IsNapping,dt,Reserved || owner.Courtship?.IsPaired(Body)==true);
         var frame=new ChaoAutonomyContext(Body,Art,actorView ??=()=>owner.Adapter,state,owner.Id,
             owner.Location,owner.World,
             items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
-            Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=StepPhysiology,Reserved,GD.Randf,
-            Environment:owner.Environment);
+            Motion,Distress,Impact,owner.SwimSound,this,Reserved,GD.Randf,
+            Environment:owner.Environment,FieldActivity:field);
         return Autonomy.Step(frame,dt,ref usingGroundRoute);
     }
 
