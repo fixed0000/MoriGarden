@@ -130,7 +130,9 @@ internal static class AutonomyTwinProbe
     internal static PetState Twin(string name)=>new()
     {
         Name=name,Run=180,Swim=320,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,
-        Personality=new(){Curious=60,Energetic=60,Carefree=40,Chatty=0,Solitude=0},FavoriteToy="Rattle"
+        Personality=new(){Curious=60,Energetic=60,Carefree=40,Chatty=0,Solitude=0},FavoriteToy="Rattle",
+        // U.9.1b: seeded by the name, so the saved twin is the same in every run (the game keeps Random.Shared).
+        FavoriteFruit=FruitKinds.NewFavorite(new Random(name.Aggregate(17,(h,c)=>unchecked(h*31+c))))
     };
 
     // The subject's view, identical keys for both loops.

@@ -180,6 +180,7 @@ public partial class GardenGame : Node3D
         "--physiology-check",
         "--social-memory-check",
         "--player-actions-check",
+        "--chao-pair-matrix",
         "--water-jump-check",
         "--player-stars-check",
         "--water-check",
