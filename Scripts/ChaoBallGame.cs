@@ -225,7 +225,7 @@ internal sealed class ChaoBallGame
                     // A consent that can no longer start the partner's action ends only the invitation.
                     if(partnerSeat!=null && session!=null && !session.Accept(partnerSeat,ChaoActionPhase.Approaching,Phase.Answer.ToString()))
                     {partnerSeat=null;ReleasePeer(ChaoActionOutcome.StartFailed,"Partner could not start after consenting");Resume();break;}
-                    Accepted++;ChaoSounds.Play(b.Art,"voice");
+                    Accepted++;partnerJoined=true;ChaoSounds.Play(b.Art,"voice");
                 }
                 if(time>=1.0f){duration=Mathf.Min(78,Mathf.Max(45,duration*2));if(Variant==BallVariant.Ground)Next(Phase.Fetch);else Resume();}break;
             case Phase.Refuse:
@@ -317,6 +317,8 @@ internal sealed class ChaoBallGame
         }
     }
     private bool acceptedInvitation;
+    // Set only by the partner's consent; an unanswered or refused invitee never shares the result.
+    private bool partnerJoined;
     private ChaoIntroductions.Candidate Turn=>towardB && b!=null ? b : a!;
     private ChaoIntroductions.Candidate Other(ChaoIntroductions.Candidate c)=>c.Actor==a!.Actor ? b! : a;
     private ChaoIntroductions.Candidate? Holder()=>ball?.BallHolder is {} h ? (a?.Actor==h ? a : b?.Actor==h ? b : null) : null;
@@ -371,7 +373,7 @@ internal sealed class ChaoBallGame
             if(partnerSeat==null){LastInvitationReason="Partner became unavailable after the answer";return false;}
         }
         Invitations++;ChaoToyAutonomy.For(inviter.Pet).Asked(inviter.Pet);
-        b=peer;acceptedInvitation=answer!=null;if(session==null)reserve?.Invoke(peer);towardB=false;
+        b=peer;acceptedInvitation=answer!=null;partnerJoined=false;if(session==null)reserve?.Invoke(peer);towardB=false;
         bool known=owner.SocialLink(peer.Id,inviter.Id)?.Met==true;
         ChaoDecisionEngine.BeginThought(peer.Pet,this,ChaoDecisionEngine.Deliberate(peer.Pet,new(
             "ball invitation","Consider social invitation",known ? .18f : .72f,known ? .82f : .28f,
@@ -666,6 +668,7 @@ internal sealed class ChaoBallGame
     private PetState? socialRoot;
     private void Finish(bool successful,ChaoActionOutcome failure=ChaoActionOutcome.ExecutionFailed,string reason="")
     {
+        if(b!=null && !partnerJoined)ReleasePeer(ChaoActionOutcome.Interrupted,"Ball play ended before the partner joined");
         bool rewarded=successful && passes>=2 && a!=null && ball!=null;
         if(rewarded)
         {
