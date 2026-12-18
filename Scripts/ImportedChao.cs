@@ -897,8 +897,9 @@ public partial class ImportedChao : Node3D
     }
 
     // Turns the paw toward a world-space target. Returns the distance left between the paw tip
-    // and the target (0 when reached), or NaN when nothing could be done.
-    internal static float ReachPaw(Node3D art,Node3D paw,Vector3 target,float weight=1)
+    // and the target (0 when reached), or NaN when nothing could be done. The shoulder may give
+    // outward by at most `stretch` of the arm's length (ArmGive unless the pose forbids it).
+    internal static float ReachPaw(Node3D art,Node3D paw,Vector3 target,float weight=1,float stretch=ArmGive)
     {
         if (paw.GetParent() is not Node3D shoulder || !target.IsFinite()) return float.NaN;
         weight=Mathf.Clamp(float.IsFinite(weight) ? weight : 0,0,1);
@@ -912,7 +913,7 @@ public partial class ImportedChao : Node3D
         if (length<1e-4f || toward.LengthSquared()<1e-8f || !local.IsFinite()) { paw.Transform=current; return float.NaN; }
         var direction=toward.Normalized();
         var turn=new Quaternion(natural.Normalized(),direction).Normalized();
-        float give=Mathf.Clamp(toward.Length()-length,-ArmFold*length,ArmGive*length);
+        float give=Mathf.Clamp(toward.Length()-length,-ArmFold*length,Mathf.Clamp(stretch,0,ArmGive)*length);
         var reached=new Transform3D(new Basis(turn).Scaled(rest.Scale),pivot+turn*(rest.Position-pivot)+direction*give);
         paw.Transform=weight>=1 ? reached : current.InterpolateWith(reached,weight);
         paw.Scale=rest.Scale;

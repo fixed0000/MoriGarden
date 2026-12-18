@@ -35,6 +35,9 @@ public partial class ImportedChao
         float floor=((Vector3)ground["position"]).Y+.003f;
         float halfStep=Mathf.Pi*individualPace/CrawlPhasePerMetre*.5f;
         Vector3 forward=actor.GlobalBasis.Z.Normalized();
+        // While the body is still easing down onto all fours, every limb's floor contact follows
+        // the same progress, so a paw never stretches the joint toward a floor it cannot reach yet.
+        float settle=Mathf.SmoothStep(0,1,1-crawlShift/CrawlShiftTime);
         foreach(string kind in new[]{"Foot","Paddle"})foreach(int side in new[]{-1,1})
         {
             string suffix=side<0 ? "L" : "R";
@@ -63,7 +66,6 @@ public partial class ImportedChao
                 // Feet turn about their real hip joint. Solve a folded, rearward-facing foot in
                 // character space, then convert through the final trunk and soft-body transforms.
                 var fold=Quaternion.FromEuler(new(Mathf.Clamp(CrawlFootTuck-Mathf.DegToRad(CrawlPitch),.25f,.45f),Mathf.Pi,side*.10f));
-                float settle=Mathf.SmoothStep(0,1,1-crawlShift/CrawlShiftTime);
                 var basis=actor.GlobalBasis.Orthonormalized()*new Basis(Quaternion.Identity.Slerp(fold,settle));
                 basis=new Basis(new Quaternion((basis*tip).Normalized(),toward.Normalized()))*basis;
                 limb.Quaternion=(parent.GlobalBasis.Orthonormalized().Inverse()*basis).GetRotationQuaternion().Normalized();
@@ -71,7 +73,9 @@ public partial class ImportedChao
                 var shift=parent.GlobalBasis.Inverse()*(target-limb.ToGlobal(tip));
                 limb.Position=home+new Vector3(Mathf.Clamp(shift.X,-FootSide,FootSide),Mathf.Clamp(shift.Y,-FootDrop,FootLift),Mathf.Clamp(shift.Z,-.025f,.025f));
             }
-            else ReachPaw(this,limb,target);
+            // On all fours the arm turns about the shoulder (and may fold) but is never pulled out of
+            // the body toward the floor; the body's own height gives the contact.
+            else ReachPaw(this,limb,target,settle,0);
         }
     }
 }
