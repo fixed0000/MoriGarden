@@ -363,7 +363,12 @@ internal sealed partial class ExpeditionCompanion
                 nextPlan=clock+.65f;
             }
         }
-        var aim=route.Aim(Body.Position,.42f) ?? (route.Status==ChaoRouteStatus.Moving ? Goal : Body.Position);
+        const float waypointRadius=.42f;
+        var aim=route.Aim(Body.Position,waypointRadius) ?? (route.Status==ChaoRouteStatus.Moving ? Goal : Body.Position);
+        if(Flat(Body.Position,player)<1.15f && route.TryBypassWaypoint((current,next)=>
+            Mathf.Abs(current.Y-player.Y)<.6f && Flat(current,player)<waypointRadius &&
+            ChaoGroundNavigation.CheckSegment(Body,Body.Position,next,nav.Ground)==GroundRejection.None))
+            aim=route.Aim(Body.Position,waypointRadius) ?? Goal;
         var toward=aim-Body.Position;toward.Y=0;
         toward=ChaoMotion.AvoidNeighbors(Body,toward);
         var toPlayer=player-Body.Position;toPlayer.Y=0;

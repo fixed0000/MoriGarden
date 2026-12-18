@@ -90,6 +90,16 @@ internal static class ChaoGroundNavigationChecks
         check(!new ChaoRoute<Vector3>(point=>point).IsProblem(original),"A different Chao can still plan to a blocked Chao's goal");
         // W (U.4.5) — a waypoint without progress is not chosen again; the goal itself is left to the retry limit.
         var guarded=new ChaoRoute<Vector3>(point=>point);guarded.SetGoal(new(10,0,0));guarded.SetPath(new[]{new Vector3(4,0,2),new Vector3(10,0,0)});
+        var occupied=new Vector3(4,0,2);var destination=new Vector3(10,0,0);
+        var bypass=new ChaoRoute<Vector3>(point=>point);
+        bypass.SetGoal(destination);bypass.SetPath(new[]{occupied,destination});
+        check(!bypass.TryBypassWaypoint((_,_)=>false) && bypass.Waypoint==occupied,
+            "A blocked bypass keeps the current waypoint");
+        check(bypass.TryBypassWaypoint((current,next)=>current==occupied && next==destination) &&
+            bypass.Waypoint==destination && bypass.Goal==destination && bypass.Retries==0,
+            "A safe bypass skips the occupied waypoint without replacing the goal or consuming a retry");
+        check(!bypass.TryBypassWaypoint((_,_)=>true) && bypass.Waypoint==destination,
+            "A bypass cannot skip the final waypoint");
         guarded.MarkBlocked(new(4,0,2));guarded.MarkBlocked(new(10.3f,0,0));
         check(guarded.IsProblem(new(4.5f,0,2)) && !guarded.IsProblem(new(4,0,-2)) && !guarded.IsProblem(new(10,0,0)),
             "Nav W a blocked detour spot is avoided on replanning while the goal stays plannable");

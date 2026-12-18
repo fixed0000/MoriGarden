@@ -113,6 +113,16 @@ internal sealed class ChaoRoute<T> where T : struct
         return Waypoint;
     }
 
+    // A transient occupant can block an intermediate waypoint even when the next
+    // segment is safe. Leave the destination and recovery counters alone.
+    internal bool TryBypassWaypoint(Func<T,T,bool> canBypass)
+    {
+        if(Status!=ChaoRouteStatus.Moving || next+1>=points.Count ||
+            !canBypass(points[next],points[next+1]))return false;
+        next++;
+        return true;
+    }
+
     internal bool Complete(T position,float radius)
     {
         if(Goal is not T goal || !Near(position,goal,radius))return false;
