@@ -60,7 +60,7 @@ public partial class GardenGame
             {
                 var row=results[role]=new();
                 ChaoInteractionLayer layer=null!;ExpeditionTeam? team=null;Vector3 start=default,dir=Vector3.Right;
-                float? padY=null;
+                float? padY=null;Node3D? pad=null;
                 async Task Fixture()
                 {
                     GD.Seed(seed);
@@ -97,7 +97,7 @@ public partial class GardenGame
                         dir=Vector3.Right;
                         float top=Enumerable.Range(-3,10).SelectMany(x=>Enumerable.Range(-3,7).Select(z=>
                             Floor(start+new Vector3(x,0,z)))).Where(float.IsFinite).DefaultIfEmpty(start.Y).Max()+.08f;
-                        ZoneArt.Solid(world,new(start.X+1.5f,top-.15f,start.Z),new(10,.30f,7));
+                        ZoneArt.Solid(world,new(start.X+1.5f,top-.15f,start.Z),new(10,.30f,7));pad=world.GetChild<Node3D>(world.GetChildCount()-1);
                         padY=top;
                         start.Y=top;
                         await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -107,10 +107,10 @@ public partial class GardenGame
                 ExpeditionCompanion? Member()=>team?.Members.Single(m=>m.Pet.Id=="pm-twin");
                 float SurfaceAt(Vector3 at)=>padY is float y && at.X>=start.X-3.5f && at.X<=start.X+6.5f && Mathf.Abs(at.Z-start.Z)<=3.5f
                     ? y : role=="Companion" ? team!.Navigation.Height(at.X,at.Z) : 0;
-                async Task Place(Vector3 at)
+                async Task Place(Vector3 at,bool idle=false)
                 {
                     at.Y=SurfaceAt(at);
-                    if(Member() is {} m){m.AbortFlight();m.SetIntent(ExpeditionIntent.Observe,at,30);}
+                    if(Member() is {} m){m.AbortFlight();m.SetIntent(ExpeditionIntent.Observe,at,idle ? 0 : 30);}
                     else layer.Park();
                     layer.Body.Position=at;layer.Body.Rotation=new(0,Mathf.Atan2(-dir.X,-dir.Z),0);layer.Body.ResetPhysicsInterpolation();
                     await Frames(2);
@@ -125,7 +125,7 @@ public partial class GardenGame
                 await Fixture();
                 var state=layer.State!;
                 row["start"]=start.ToString();row["direction"]=dir.ToString();
-                row["contactPad"]=padY is float pad ? new{height=pad,width=10,length=7} : null;
+                row["contactPad"]=padY is float padTop ? new{height=padTop,width=10,length=7} : null;
                 row["body"]=new{stage=state.LifeStage,shape=ChaoBody.Collider(layer.Body)?.Shape?.GetClass(),
                     soleOffset=ChaoBody.FeetY(layer.Body)-layer.Body.Position.Y};
                 row["levelAlong18m"]=Enumerable.Range(0,19).Select(i=>start+dir*i).Select(p=>role=="Companion" ? team!.Navigation.Height(p.X,p.Z) : Floor(p))
@@ -167,11 +167,16 @@ public partial class GardenGame
                 if(!flying)throw new Exception($"{role}: throw input did not start flight");
                 int flight=await Until(()=>!layer.InFlight,600);
                 bool lying=layer.Distress.Busy;string? pose=(layer.Art as ImportedChao)?.PoseKind.ToString();
+                string emotionAfterThrow=state.Mood.Snapshot.DominantEmotion.ToString();
                 var landed=layer.Body.Position;
                 int reaction=await Until(()=>!layer.Distress.Busy,900);
-                row["throw"]=new{flying,flightFrames=flight,lying,pose,reactionFrames=reaction,joyChange=state.Joy-joy,relationshipChange=state.RelationshipWith()-relation,
+                row["throw"]=new{flying,flightFrames=flight,lying,pose,reactionFrames=reaction,emotion=emotionAfterThrow,joyChange=state.Joy-joy,relationshipChange=state.RelationshipWith()-relation,
                     upsets=layer.Impact.Upsets-upsets,distance=new Vector3(landed.X-start.X,0,landed.Z-start.Z).Length(),floorGap=landed.Y-Floor(landed)};
 
+                // The pad is a physics body only: the expedition route graph does not know it, so a
+                // young companion correctly refuses its edge (HeightStep). Calls, crawling and rest use
+                // each zone's own straight level line.
+                if(pad!=null){pad.QueueFree();pad=null;padY=null;await Frames(2);await Place(start);await Frames(30);}
                 // 3. The call from 8, 15 and 17 m.
                 var calls=new List<object>();
                 foreach(float distance in new[]{8f,15f,17f})
@@ -179,12 +184,23 @@ public partial class GardenGame
                     await Place(start);state.Energy=80;state.Fullness=80;
                     PlayerAt(start+dir*distance);await Frames(1);
                     string refusal=$"canAct {state.CanAct} responds {state.RespondsToCall} flight {layer.InFlight} reserved {layer.Reserved} held {layer.Held}";
-                    Call();bool answered=layer.Autonomy.Called;float maxSpeed=0;
-                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);return !layer.Autonomy.Called;},60*16);
+                    Call();bool answered=layer.Autonomy.Called;float maxSpeed=0;string? routeAtHalf=null;int seen=0;
+                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);if(++seen==60)routeAtHalf=Member() is {} m ? $"{m.RouteDebug}; intent {m.Intent}; busy {m.Busy}; pose {(layer.Art as ImportedChao)?.PoseKind}; distress {layer.Distress.Busy}" : null;return !layer.Autonomy.Called;},60*16);
                     var gap=layer.Body.Position-player.Position;gap.Y=0;
-                    calls.Add(new{distance,answered,callFrames=frames,maxSpeed,remaining=gap.Length(),before=refusal});
+                    calls.Add(new{distance,answered,callFrames=frames,maxSpeed,meanSpeed=frames>0 ? (distance-gap.Length())/(frames/60f) : 0,remaining=gap.Length(),before=refusal,route=routeAtHalf});
                 }
                 row["call"]=calls;
+                // 3b. The same 8 m call answered by crawling (Run below the walking threshold).
+                {
+                    int run=state.Run;state.Run=10;
+                    await Place(start);state.Energy=80;state.Fullness=80;
+                    PlayerAt(start+dir*8);await Frames(1);
+                    Call();bool answered=layer.Autonomy.Called;float maxSpeed=0;bool crawled=false;
+                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);crawled|=(layer.Art as ImportedChao)?.PoseKind==ChaoPoseKind.Crawl;return !layer.Autonomy.Called;},60*30);
+                    var gap=layer.Body.Position-player.Position;gap.Y=0;
+                    row["crawlCall"]=new{answered,callFrames=frames,maxSpeed,meanSpeed=frames>0 ? (8-gap.Length())/(frames/60f) : 0,crawled,remaining=gap.Length()};
+                    state.Run=run;
+                }
 
                 // 4. Petting (after a call: petting clears it).
                 await Place(start);
@@ -214,10 +230,11 @@ public partial class GardenGame
                 eatTime=offerTime=thinkTime=0;
 
                 // 6. Sleep and rest: a tired Chao left alone.
-                await Place(start);PlayerAt(start-dir*6);
-                state.Energy=8;state.Fullness=80;
+                // The player is placed first and stands still, so the expedition does not read the
+                // placement as a moving player (Follow order); then the Chao starts idle.
+                PlayerAt(start-dir*6);await Frames(60);state.Energy=8;state.Fullness=80;await Place(start,idle:true);
                 var sleepChoices=new List<object>();
-                ChaoDecisionSnapshot? lastSleepChoice=state.ExpeditionDecision;
+                ChaoDecisionSnapshot? lastSleepChoice=state.ExpeditionDecision;var sleepTrace=new List<string>();int sleepWatch=0;
                 int asleep=await Until(()=>
                 {
                     if(state.ExpeditionDecision is {} choice && !ReferenceEquals(choice,lastSleepChoice))
@@ -227,12 +244,14 @@ public partial class GardenGame
                             what=choice.Decision.Selected?.ActionId,why=choice.Decision.Reason,
                             sleep=choice.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep")?.Option.AvailabilityReason});
                     }
+                    if(Member() is {} sm && (sleepWatch++)%60==0 && sleepTrace.Count<20)
+                        sleepTrace.Add($"{sleepWatch/60}s intent {sm.Intent} rem {sm.Remaining:0.0} busy {sm.Busy} call {sm.AnsweringCall} care {sm.Layer.PlayerCareActive} carry {state.Carry.Recovering} held {sm.Held} rest {state.RestCycle.Phase}");
                     return layer.Asleep;
                 },60*90);
                 float energy=state.Energy;await Frames(60*20);
                 row["sleep"]=new{asleepFrames=asleep,asleep=layer.Asleep,phase=state.RestCycle.Phase.ToString(),energyPer20s=state.Energy-energy,
                     expeditionOrder=team?.Order.ToString(),decision=state.ExpeditionDecision?.Decision.Reason,
-                    sleepRow=state.ExpeditionDecision?.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep")?.Option.AvailabilityReason,sleepChoices};
+                    sleepRow=state.ExpeditionDecision?.Options.FirstOrDefault(o=>o.Option.ActionId=="Sleep")?.Option.AvailabilityReason,sleepChoices,sleepTrace};
 
                 // 7. Cocoon: needs and physiology steps.
                 await Place(start);state.Energy=80;state.Fullness=80;state.Fun=60;
@@ -243,14 +262,69 @@ public partial class GardenGame
                     energyPerSecond=(state.Energy-e0)/10,fullnessPerSecond=(state.Fullness-f0)/10,funPerSecond=(state.Fun-u0)/10};
                 state.CocoonSeconds=0;
 
+                // 8. Scene change: the same PetState survives the zone switch unchanged.
+                await Place(start);
+                var before=(state.Energy,state.Fullness,state.Fun,state.Bond,state.Run,state.Joy);var sameState=state;bool freeGrip=!ChaoGrip.Owned(layer.Art);
                 if(role=="Companion"){petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);await Frames(2);}
+                else{SwitchZone(GardenZone.Garden,restoring:true);await Frames(2);}
+                var after=role=="Mori" ? pet : pet.GardenEggs.Single(e=>e.Id=="pm-twin").Chao!;
+                row["sceneChange"]=new{sameState=ReferenceEquals(after,sameState),
+                    drift=Mathf.Abs(after.Energy-before.Energy)+Mathf.Abs(after.Fullness-before.Fullness)+Mathf.Abs(after.Fun-before.Fun)+Mathf.Abs(after.Bond-before.Bond)+Mathf.Abs(after.Joy-before.Joy),
+                    runKept=after.Run==before.Run,gripsFree=freeGrip};
                 friend.Visible=true;
             }
             string json=JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true});
             File.WriteAllText(Path.Combine(directory,"pair-matrix.json"),json);
+            if(contactPad)ComparePairMatrix(json,adult);
             GD.Print("CHAO_PAIR_MATRIX_OK: "+Path.Combine(directory,"pair-matrix.json"));
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError("CHAO_PAIR_MATRIX_FAILED: "+error);GetTree().Quit(1);}
+    }
+
+    // Numeric tolerances between Mori, resident and companion on the identical contact pad.
+    private static void ComparePairMatrix(string json,bool adult)
+    {
+        using var doc=JsonDocument.Parse(json);var roles=doc.RootElement.EnumerateObject().ToArray();
+        var failures=new List<string>();var lines=new List<string>();
+        JsonElement At(JsonElement row,string path){foreach(var part in path.Split('.'))row=int.TryParse(part,out int i) ? row[i] : row.GetProperty(part);return row;}
+        void Same(string path)
+        {
+            var values=roles.Select(r=>At(r.Value,path).ToString()).ToArray();
+            lines.Add($"{path}: {string.Join(" / ",values)}");
+            if(values.Distinct().Count()!=1)failures.Add($"{path} differs: {string.Join(" / ",values)}");
+        }
+        void Near(string path,double tolerance,bool relative=false)
+        {
+            var values=roles.Select(r=>At(r.Value,path).GetDouble()).ToArray();
+            double spread=values.Max()-values.Min(),limit=relative ? tolerance*Math.Max(1e-6,values.Select(Math.Abs).Max()) : tolerance;
+            lines.Add($"{path}: {string.Join(" / ",values.Select(v=>v.ToString("0.####")))} (spread {spread:0.####}, limit {limit:0.####})");
+            if(spread>limit)failures.Add($"{path} spread {spread:0.####} > {limit:0.####}");
+        }
+        void Each(string path,Func<JsonElement,bool> ok,string what)
+        {
+            foreach(var r in roles)if(!ok(At(r.Value,path)))failures.Add($"{r.Name}: {path} {what} ({At(r.Value,path)})");
+        }
+        Same("body.stage");Same("body.shape");Near("body.soleOffset",.001);
+        Same("pickup.offered");Same("pickup.held");Same("pickup.heldPose");Same("pickup.setDown");
+        Near("pickup.releaseFrames",2);Near("pickup.feetGap",.005);Each("pickup.recoveryFrames",v=>v.GetInt32() is 71 or 72,"is not the 1.2 s set-down");
+        Same("throw.flying");Same("throw.lying");Same("throw.pose");Same("throw.emotion");Same("throw.upsets");
+        Near("throw.flightFrames",3);Near("throw.distance",.1);Near("throw.joyChange",.01);Near("throw.relationshipChange",.01);Near("throw.reactionFrames",10);
+        for(int i=0;i<3;i++)
+        {
+            Same($"call.{i}.answered");
+            if(At(roles[0].Value,$"call.{i}.answered").GetBoolean())
+            {Near($"call.{i}.callFrames",.1,true);Near($"call.{i}.meanSpeed",.1,true);Each($"call.{i}.remaining",v=>v.GetDouble()<1.6,"stopped too far from the player");}
+        }
+        Same("crawlCall.answered");Same("crawlCall.crawled");Near("crawlCall.callFrames",.1,true);Near("crawlCall.meanSpeed",.15,true);
+        Each("crawlCall.answered",v=>v.GetBoolean(),"did not answer by crawling");Each("crawlCall.crawled",v=>v.GetBoolean(),"did not crawl");
+        Same("pet.session");Same("pet.calledAfter");Near("pet.bondChange",.01);
+        Same("offer.canOffer");Same("offer.given");Same("offer.bites");Near("offer.firstBiteFrames",5);Near("offer.fullnessChange",.05);
+        Same("sleep.asleep");Same("sleep.phase");Near("sleep.asleepFrames",120);Near("sleep.energyPer20s",2);
+        Each("cocoon.physiologySteps",v=>v.GetInt32()==600,"is not one physiology step per frame");
+        Near("cocoon.energyPerSecond",1e-4);Near("cocoon.fullnessPerSecond",1e-4);Near("cocoon.funPerSecond",1e-4);
+        Same("sceneChange.sameState");Same("sceneChange.runKept");Same("sceneChange.gripsFree");Near("sceneChange.drift",1e-4);Each("sceneChange.drift",v=>v.GetDouble()<.05,"state drifted beyond two physiology frames across the zone switch");
+        foreach(var line in lines)GD.Print("CHAO_PAIR_COMPARE "+(adult ? "adult " : "young ")+line);
+        if(failures.Count>0)throw new Exception("pair matrix tolerances: "+string.Join("; ",failures));
     }
 }
