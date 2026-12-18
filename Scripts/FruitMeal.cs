@@ -73,7 +73,11 @@ internal sealed class FruitMeal
         bool pause=elapsed<animationsAt[next];
         float elapsedPause=fruit.Bites>startBites ? elapsed-bitesAt[fruit.Bites-1] : 0;
         float chewTime=Mathf.Max(0,elapsed-animationsAt[next]);
-        float lean=pause ? 0 : Mathf.SmoothStep(0,.42f,chewTime);
+        // Leaning in for a bite, then easing back over the same time once it is taken (a bite does
+        // not snap the held fruit back to the resting point).
+        float leanIn=pause ? 0 : Mathf.SmoothStep(0,.42f,chewTime);
+        float leanBack=fruit.Bites>startBites ? 1-Mathf.SmoothStep(0,.42f,elapsedPause) : 0;
+        float lean=Mathf.Max(leanIn,leanBack);
         var bite=mouth+forward*Mathf.Lerp(.175f,.112f,lean)+Vector3.Up*Mathf.Lerp(-.106f,-.079f,lean);
         float reach=Mathf.Clamp(elapsed/.28f,0,1);
         fruit.Hold(reach>=1 ? bite : from.Lerp(bite,reach)+forward*(Mathf.Sin(reach*Mathf.Pi)*.10f));

@@ -169,6 +169,62 @@ public partial class GardenGame
                         $"growth keeps the real {item} grip and contact points");
                     instrument.CancelPlay(friend);
                 }
+            if(friendArt is ImportedChao eater)
+            {
+                // A fruit through the real meal executor: picked up, held, bitten and released
+                // before, during and after a growth request, with the mouth point the garden uses.
+                Vector3 Mouth()=>friend.Position+new Vector3(0,.225f,.135f).Rotated(Vector3.Up,friend.Rotation.Y);
+                float PawToFruit(FruitTree food)=>new[]{"PaddleL","PaddleR"}.Select(n=>(Node3D)eater.FindChild(n,true,false))
+                    .Max(p=>p.ToGlobal(ImportedChao.PaddleTipLocal(p)).DistanceTo(food.FruitPosition));
+                (bool Ok,float Contact,float ContactStep,float MaxStep,int Bites,bool Released) Meal(bool growDuring)
+                {
+                    var food=new FruitTree{IsFeeder=true,SingleUse=true,FruitKind=FruitKinds.Garden};world.AddChild(food);
+                    food.Place(friend.Position+friend.Basis.Z*.3f);pet.Fullness=20;
+                    var meal=new FruitMeal();meal.Begin(food,pet,food.FruitPosition);
+                    ChaoGrip.Lease? owner=null;bool sameOwner=true,ownedThroughout=true,collisionHeld=true;
+                    float contact=0,contactStep=0,maxStep=0,height0=0;Vector3? last=null;float? lastContact=null;
+                    for(int f=0;f<1200 && meal.Remaining>0 && !meal.Rejected;f++)
+                    {
+                        if(growDuring && f==60)pet.AdultSeconds=PetState.SecondEvolutionSeconds;
+                        ImportedChao.ApplyDevelopment(eater,pet); // as every context does each step
+                        meal.Advance(1f/20,food,pet,eater,Mouth());
+                        if(meal.Remaining<=0 || food.Bites>=FruitTree.BiteCount)break;
+                        float height=(ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height ?? 0;
+                        if(f==10)height0=height;
+                        if(f>=10)
+                        {
+                            var lease=ChaoGrip.For(eater).Token;
+                            owner??=lease;sameOwner&=lease!=null && ReferenceEquals(lease,owner);ownedThroughout&=ChaoGrip.Owned(eater);
+                            float now=PawToFruit(food);contact=Mathf.Max(contact,now);
+                            if(lastContact is {} c0)contactStep=Mathf.Max(contactStep,Mathf.Abs(now-c0));
+                            lastContact=now;
+                            collisionHeld&=Mathf.IsEqualApprox(height,height0);
+                            if(last is {} before)maxStep=Mathf.Max(maxStep,food.FruitPosition.DistanceTo(before));
+                        }
+                        last=food.FruitPosition;
+                    }
+                    int bites=food.Bites;bool released=!ChaoGrip.Owned(eater);
+                    food.QueueFree();
+                    return (sameOwner && ownedThroughout && collisionHeld,contact,contactStep,maxStep,bites,released);
+                }
+                pet.AdultSeconds=0;ImportedChao.ApplyDevelopment(eater,pet);
+                var before=Meal(false);
+                ImportedChao.ApplyDevelopment(eater,pet); // the food eaten so far counts toward development
+                float youngHeight=(ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height ?? 0;
+                var during=Meal(true);
+                float heldHeight=(ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height ?? 0;
+                ImportedChao.ApplyDevelopment(eater,pet);
+                float grownHeight=(ChaoBody.Collider(friend)?.Shape as CapsuleShape3D)?.Height ?? 0;
+                var after=Meal(false);
+                GD.Print($"GROWTH_FRUIT before={before} during={during} after={after} heights={youngHeight:0.0000}/{heldHeight:0.0000}/{grownHeight:0.0000}");
+                Check(before.Ok && before.Bites==FruitTree.BiteCount && before.Released && before.MaxStep<.02f,"fruit meal before growth: one grip owner, all bites, no jump, released");
+                Check(during.Ok && during.Bites==FruitTree.BiteCount && during.Released && during.MaxStep<.02f &&
+                    during.Contact<=before.Contact+.002f && during.ContactStep<=before.ContactStep+.002f,
+                    "growth requested mid-meal keeps the fruit grip owner, the paw contact and the meal, without a jump");
+                Check(Mathf.IsEqualApprox(heldHeight,youngHeight) && grownHeight>youngHeight+.01f,"the grown collision waits for the fruit to be released, then applies");
+                Check(after.Ok && after.Bites==FruitTree.BiteCount && after.Released && after.MaxStep<.02f && Mathf.Abs(after.Contact-before.Contact)<.015f,
+                    "after growth the same meal executor holds and releases the fruit with a matching paw contact");
+            }
             friendArt.QueueFree();
             friendArt=oldArt;
             friend.AddChild(oldArt);
