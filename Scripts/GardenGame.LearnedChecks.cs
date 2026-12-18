@@ -43,24 +43,47 @@ public partial class GardenGame
             {states[0].History.Advance(45);Play(rattle,0);states[1].History.Advance(45);Play(flute,1);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
             if(states[0].LearnedPreferences.ToyPreferences["rattle"].ExperienceCount!=6 || states[1].LearnedPreferences.ToyPreferences["flute"].ExperienceCount!=6 || states[2].LearnedPreferences.ToyPreferences.Count!=0)
                 throw new Exception("Actual completed sessions did not teach independent preferences");
-            double commonTime=states.Max(s=>s.History.Seconds);
+            // One factor at a time: the music rest after real flute sessions is its own gate, so the
+            // comparison starts once every Chao may choose music again.
+            double commonTime=Math.Max(states.Max(s=>s.History.Seconds),states.Max(s=>ChaoToyAutonomy.For(s).InstrumentUntil));
             foreach(var state in states){state.History.Advance((float)(commonTime-state.History.Seconds));state.Fullness=35;state.Energy=80;state.Fun=30;state.Joy=65;state.SocialNeed=35;}
             rattle.Advance(20);flute.Advance(20);
             var adapters=new[]{MainActivity,flutePeer.ActivityAdapter,neutralPeer.ActivityAdapter};
             for(int i=0;i<3;i++)adapters[i].Begin(0,states[i],ActivityContext,false,false,false,false);
-            int[,] counts=new int[3,2];
+            int[,] counts=new int[3,2],expected=new int[3,2];bool weightsMatch=true;string worstWeight="";
             string beforeRanking=JsonSerializer.Serialize(states.Select(s=>s.LearnedPreferences).ToArray());
-            void ChooseTrial(int actor,int seed)
+            float Factor(int actor,string id)=>MathF.Pow(states[actor].LearnedPreferences.Multiplier(LearnedItemGroup.Toy,id,states[actor].History.Seconds),2);
+            // Weights come from the real chooser's decision record; the draw is controlled (u=(seed+.5)/200),
+            // so each choice must be exactly the one those weights give.
+            (float Rattle,float Flute) ChooseTrial(int actor,int seed)
             {
-                var random=new Random(seed);float left=.5f+(float)random.NextDouble()*.12f,right=.5f+(float)random.NextDouble()*.12f;
+                var random=new Random(seed+5100);float left=.5f+(float)random.NextDouble()*.12f,right=.5f+(float)random.NextDouble()*.12f;
                 rattle.Position=bodies[actor].Position+Vector3.Right*left;flute.Position=bodies[actor].Position+Vector3.Left*right;
                 var interest=new ChaoInterests();var props=seed%2==0 ? new[]{rattle,flute} : new[]{flute,rattle};
-                if(!interest.BeginSelected(ChaoActivity.Play,bodies[actor],states[actor],Array.Empty<FruitTree>(),props,adapters[actor].CanUseTarget))throw new Exception("Controlled targets were unavailable");
+                double u=(seed+.5)/200;var stream=ChaoToyAutonomy.For(states[actor]).UseRandomForCheck(new ReactionDraw(u));
+                bool started=interest.BeginSelected(ChaoActivity.Play,bodies[actor],states[actor],Array.Empty<FruitTree>(),props,adapters[actor].CanUseTarget);
+                ChaoToyAutonomy.For(states[actor]).UseRandomForCheck(stream);
+                if(!started)throw new Exception("Controlled targets were unavailable");
                 counts[actor,interest.Target==rattle ? 0 : 1]++;interest.Cancel(bodies[actor],arts[actor]);
+                var used=states[actor].GardenDecisionAt(GardenDecisionStage.Item)!.UsedWeights!;
+                var w=(Rattle:used.Single(x=>x.Key.StartsWith("rattle/")).Value,Flute:used.Single(x=>x.Key.StartsWith("flute/")).Value);
+                double draw=u*(w.Rattle+w.Flute);bool firstWins=draw-(seed%2==0 ? w.Rattle : w.Flute)<0;
+                expected[actor,(seed%2==0)==firstWins ? 0 : 1]++;
+                return w;
             }
-            for(int seed=0;seed<200;seed++)for(int i=0;i<3;i++)ChooseTrial(i,seed+5100);
-            if(counts[0,0]<180 || counts[1,1]<180 || counts[2,0]<50 || counts[2,1]<50 || beforeRanking!=JsonSerializer.Serialize(states.Select(s=>s.LearnedPreferences).ToArray()))
-                throw new Exception($"Controlled target comparison failed: {counts[0,0]}/{counts[1,1]}/{counts[2,0]}/{counts[2,1]}");
+            for(int seed=0;seed<200;seed++)
+            {
+                var w=new (float Rattle,float Flute)[3];for(int i=0;i<3;i++)w[i]=ChooseTrial(i,seed);
+                // Same geometry, personality and favourites: only the learned Bias may differ.
+                foreach(var (actor,id,mine,neutral,factor) in new[]{(0,"rattle",w[0].Rattle,w[2].Rattle,Factor(0,"rattle")),(0,"flute",w[0].Flute,w[2].Flute,Factor(0,"flute")),
+                    (1,"flute",w[1].Flute,w[2].Flute,Factor(1,"flute")),(1,"rattle",w[1].Rattle,w[2].Rattle,Factor(1,"rattle"))})
+                    if(neutral<=0 || Math.Abs(mine/neutral-factor/Factor(2,id))>1e-3f){weightsMatch=false;worstWeight=$"{actor}/{id} {mine}/{neutral} vs {factor}";}
+            }
+            GD.Print($"LEARNED_CONTROLLED: counts {counts[0,0]}/{counts[0,1]} {counts[1,0]}/{counts[1,1]} {counts[2,0]}/{counts[2,1]} expected {expected[0,0]}/{expected[0,1]} {expected[1,0]}/{expected[1,1]} {expected[2,0]}/{expected[2,1]} factors rattle x{Factor(0,"rattle"):0.000} flute x{Factor(1,"flute"):0.000}");
+            bool choicesMatch=Enumerable.Range(0,3).All(i=>counts[i,0]==expected[i,0] && counts[i,1]==expected[i,1]);
+            if(!weightsMatch || !choicesMatch || counts[0,0]<=counts[2,0] || counts[1,1]<=counts[2,1] || counts[2,0]==0 || counts[2,1]==0 ||
+                Factor(0,"rattle")<=1 || Factor(1,"flute")<=1 || beforeRanking!=JsonSerializer.Serialize(states.Select(s=>s.LearnedPreferences).ToArray()))
+                throw new Exception($"Controlled target comparison failed: {counts[0,0]}/{counts[1,1]}/{counts[2,0]}/{counts[2,1]} weights {(weightsMatch ? "ok" : worstWeight)} choices {(choicesMatch ? "ok" : "differ")}");
             // A real wall/occupied toy must still win over acquired preference.
             rattle.Position=friend.Position+Vector3.Right*.7f;flute.Position=friend.Position+Vector3.Left*.7f;
             var wall=new StaticBody3D{Position=friend.Position+new Vector3(.35f,.7f,0),CollisionLayer=1};world.AddChild(wall);
@@ -86,8 +109,10 @@ public partial class GardenGame
             var beach=new ToyCar{IsBeachBall=true};world.AddChild(beach);pet.Fun=5;beach.Position=friend.Position;
             int soloHabitBefore=pet.ActivityHabits.Entries.TryGetValue("Play",out var playHabit) ? playHabit.ExperienceCount : 0;
             beach.BeginPlay(friend,pet);var solo=new ChaoBallGame(null,BallVariant.Ground);var candidate=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);
-            for(int n=0;n<180;n++){StepMoriPhysiology(.05f);solo.Advance(.05f,pet,new[]{candidate},Array.Empty<ChaoIntroductions.Candidate>(),new[]{beach});}
-            if(pet.LearnedPreferences.ToyPreferences["beach-ball"].ExperienceCount!=1)throw new Exception("Natural solo ball completion did not teach the ball type");
+            // As the garden step does: the session advances and Mori moves under it, until it ends by itself.
+            for(int n=0;n<1200 && (n==0 || solo.Active);n++){StepMoriPhysiology(.05f);beach.Advance(.05f);solo.Advance(.05f,pet,new[]{candidate},Array.Empty<ChaoIntroductions.Candidate>(),new[]{beach});MoveFriend(.05f);}
+            if(!pet.LearnedPreferences.ToyPreferences.TryGetValue("beach-ball",out var ballLearned) || ballLearned.ExperienceCount!=1)
+                throw new Exception($"Natural solo ball completion did not teach the ball type (active {solo.Active}, started {solo.SessionsStarted}, solo completed {solo.SoloCompleted}, hits {solo.PhysicalHits}, failure '{solo.LastFailure}', fun {pet.Fun:0.0}, energy {pet.Energy:0.0})");
             if(!pet.ActivityHabits.Entries.TryGetValue("Play",out var soloHabit) || soloHabit.ExperienceCount!=soloHabitBefore+1 || pet.ActivityHabits.Entries.ContainsKey("Socialize"))
                 throw new Exception("Natural solo ball must teach Play, not Socialize");
             FruitTree Food(string kind){var f=new FruitTree{IsFeeder=true,SingleUse=true,FruitKind=kind};world.AddChild(f);f.Place(friend.Position+Vector3.Right*.4f);return f;}
@@ -110,7 +135,16 @@ public partial class GardenGame
             Save();var loaded=SaveStore.Load(savePath,out _);
             if(loaded.GardenEggs.Count!=2 || loaded.GardenEggs[0].Id!="learned-flute" || loaded.LearnedPreferences.ToyPreferences["rattle"].ExperienceCount!=credited || loaded.LearnedPreferences.FruitPreferences[FruitKinds.Garden].ExperienceCount!=2)throw new Exception("Learned save round-trip lost real Chao data");
             var afterLoad=new ChaoInterests();loaded.Fun=30;rattle.Advance(20);rattle.Position=friend.Position+Vector3.Right*.6f;flute.Position=friend.Position+Vector3.Left*.6f;
-            if(!afterLoad.BeginSelected(ChaoActivity.Play,friend,loaded,Array.Empty<FruitTree>(),new[]{flute,rattle},MainActivity.CanUseTarget) || afterLoad.Target!=rattle)throw new Exception("Loaded experience did not affect the real target chooser");afterLoad.Cancel(friend,friendArt);
+            var loadedStream=ChaoToyAutonomy.For(loaded).UseRandomForCheck(new ReactionDraw(.5));
+            bool loadedChose=afterLoad.BeginSelected(ChaoActivity.Play,friend,loaded,Array.Empty<FruitTree>(),new[]{flute,rattle},MainActivity.CanUseTarget);
+            ChaoToyAutonomy.For(loaded).UseRandomForCheck(loadedStream);
+            var loadedWeights=loaded.GardenDecisionAt(GardenDecisionStage.Item)?.UsedWeights;
+            float loadedFactor=MathF.Pow(loaded.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,"rattle",loaded.History.Seconds),2);
+            if(!loadedChose || afterLoad.Target!=rattle || loadedFactor<=1 || loadedWeights==null ||
+                Math.Abs(loadedWeights.Single(x=>x.Key.StartsWith("rattle/")).Value/loadedWeights.Single(x=>x.Key.StartsWith("flute/")).Value-
+                    loadedFactor*MathF.Pow(2.15f/(2.15f*ChaoToyAutonomy.TargetMultiplier(loaded,true,false)),2)/MathF.Pow(loaded.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,"flute",loaded.History.Seconds),2))>1e-3f)
+                throw new Exception("Loaded experience did not affect the real target chooser");
+            afterLoad.Cancel(friend,friendArt);
             string directory=Path.GetDirectoryName(savePath)!;
             var results=states.Select((s,i)=>new{s.Name,Rattle=counts[i,0],Flute=counts[i,1],Preferences=s.LearnedPreferenceDiagnostics()}).ToArray();
             File.WriteAllText(Path.Combine(directory,"learned-check.json"),JsonSerializer.Serialize(new{passed=true,decisionsPerChao=200,results},new JsonSerializerOptions{WriteIndented=true}));

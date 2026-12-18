@@ -18,6 +18,8 @@ internal sealed class ChaoToyAutonomy
     // invitation/reception draws of the main stream.
     internal Random VariantRandom {get;private set;}=new();
     internal Random AssessmentRandom {get;private set;}=new(721);
+    // Checks feed controlled draws to the real chooser; returns the stream it replaces.
+    internal Random UseRandomForCheck(Random random){var before=Random;Random=random;return before;}
     private bool bound;
     internal void Bind(string id)
     {if(bound)return;bound=true;uint seed=2166136261;foreach(char c in id){seed^=c;seed*=16777619;}Random=new(unchecked((int)seed));VariantRandom=new(unchecked((int)(seed^0x5bd1e995u)));AssessmentRandom=new(unchecked((int)(seed^0x3284ce1fu)));}

@@ -44,9 +44,43 @@ public partial class GardenGame
             {
                 var interest=new ChaoInterests();bool started=interest.BeginSelected(ChaoActivity.Play,friend,pet,Array.Empty<FruitTree>(),new[]{flute,rattle},gate ?? (_=>true));bool match=started && interest.Target==expected;interest.Cancel(friend,friendArt);return match;
             }
-            Check(Edit("main","toys","rattle",.3m)!=null && Edit("main","toys","flute",-.3m)!=null && Target(rattle),"real target selector uses edited positive and negative toy Bias");
+            // Weights of the real chooser (one factor: the edited Bias), then its choice over controlled
+            // draws u=(k+.5)/N, which must match those weights exactly.
+            // Scores carry the Bias factor; the draw weights (after the chooser's own cut-off) decide.
+            (float Rattle,float Flute,float RattleScore,float FluteScore) Weights()
+            {
+                var interest=new ChaoInterests();interest.BeginSelected(ChaoActivity.Play,friend,pet,Array.Empty<FruitTree>(),new[]{flute,rattle},_=>true);interest.Cancel(friend,friendArt);
+                var record=pet.GardenDecisionAt(GardenDecisionStage.Item)!;var used=record.UsedWeights!;
+                float Score(string id)=>record.Options.Single(o=>o.Option.TargetId!.StartsWith(id+"/")).FinalScore;
+                return (used.Single(w=>w.Key.StartsWith("rattle/")).Value,used.Single(w=>w.Key.StartsWith("flute/")).Value,Score("rattle"),Score("flute"));
+            }
+            int Share(ToyCar item,int n=100)
+            {
+                int hits=0;var toyRandom=ChaoToyAutonomy.For(pet);
+                for(int k=0;k<n;k++)
+                {
+                    var before=toyRandom.UseRandomForCheck(new ReactionDraw((k+.5)/n));
+                    var interest=new ChaoInterests();if(interest.BeginSelected(ChaoActivity.Play,friend,pet,Array.Empty<FruitTree>(),new[]{flute,rattle},_=>true) && interest.Target==item)hits++;
+                    interest.Cancel(friend,friendArt);toyRandom.UseRandomForCheck(before);
+                }
+                return hits;
+            }
+            int Expected(ToyCar item,(float Rattle,float Flute,float RattleScore,float FluteScore) w,int n=100)
+            {int hits=0;for(int k=0;k<n;k++){double draw=(k+.5)/n*(w.Flute+w.Rattle);bool fluteFirst=draw-w.Flute<0;hits+=(item==flute)==fluteFirst ? 1 : 0;}return hits;}
+            var neutral=Weights();
+            float Ratio(string id,float bias)=>(1+bias)/pet.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,id,pet.History.Seconds);
+            float rattleUp=Ratio("rattle",.3f),fluteDown=Ratio("flute",-.3f),rattleDown=Ratio("rattle",-.3f),fluteUp=Ratio("flute",.3f);
+            Check(Edit("main","toys","rattle",.3m)!=null && Edit("main","toys","flute",-.3m)!=null,"edited positive and negative toy Bias");
+            var toward=Weights();int rattleShare=Share(rattle);
+            Check(Math.Abs(toward.RattleScore/neutral.RattleScore-rattleUp)<1e-3f && Math.Abs(toward.FluteScore/neutral.FluteScore-fluteDown)<1e-3f &&
+                rattleShare==Expected(rattle,toward) && rattleShare>Expected(rattle,neutral),
+                $"real target selector uses edited positive and negative toy Bias (scores x{toward.RattleScore/neutral.RattleScore:0.000}/x{toward.FluteScore/neutral.FluteScore:0.000}, rattle {rattleShare}/100)");
             Check(Target(flute,n=>n!=rattle),"high Bias never bypasses target availability");
-            Check(Edit("main","toys","rattle",-.3m)!=null && Edit("main","toys","flute",.3m)!=null && Target(flute),"target selection reverses after a real IPC edit");
+            Check(Edit("main","toys","rattle",-.3m)!=null && Edit("main","toys","flute",.3m)!=null,"reversed toy Bias through a real IPC edit");
+            var reversed=Weights();int fluteShare=Share(flute);
+            Check(Math.Abs(reversed.FluteScore/neutral.FluteScore-fluteUp)<1e-3f && Math.Abs(reversed.RattleScore/neutral.RattleScore-rattleDown)<1e-3f &&
+                fluteShare==Expected(flute,reversed) && fluteShare>Expected(flute,neutral) && fluteShare>100-rattleShare,
+                $"target selection reverses after a real IPC edit (flute {100-rattleShare}/100 -> {fluteShare}/100)");
             var coordinator=MainActivity.Coordinator;var available=new[]{new ActivityAvailability(ChaoActivity.Play,true,"native available toy",5,ActivityInterruptibility.LongOptional,1)};
             Check(Edit("main","habits","Play",0)!=null,"neutral Play habit");var score=coordinator.Evaluate(pet,available).Single();
             coordinator.Adopt(ChaoActivity.Play,"retained active intention",ActivityInterruptibility.LongOptional);var selection=coordinator.SelectedActivity;
