@@ -10,9 +10,8 @@ namespace Mori;
 
 // --chao-pair-matrix (U.9.1b, measurement): Mori, a garden resident and an expedition companion side by side.
 // One PetState profile (AutonomyTwinProbe.Twin("Twin")), one seed, the same player input (E, throw, Q, F, H)
-// and the same layout on a straight level stretch of ground in each zone (start, player and call distances
-// along one direction). Every role is read through its ChaoInteractionLayer. Writes pair-matrix.json and
-// pair-matrix.txt; it fails only when a scenario cannot run (no assertion on the measured values).
+// and matching input distances on level ground in each zone. Every role is read through
+// its ChaoInteractionLayer. Writes pair-matrix.json with the measured values.
 public partial class GardenGame
 {
     private bool pairMatrixStarted;
@@ -27,7 +26,16 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — GENERATED CHAO PAIR MATRIX";
             string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
             const float dt=1f/60;const ulong seed=1450;
-            async Task Frames(int count){for(int f=0;f<count;f++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);if(f%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
+            int simulatedFrames=0;
+            async Task Frames(int count)
+            {
+                for(int f=0;f<count;f++)
+                {
+                    pet.GardenSeconds+=dt;
+                    _PhysicsProcess(dt);
+                    if(++simulatedFrames%30==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                }
+            }
             async Task<int> Until(Func<bool> done,int limit){int f=0;while(f<limit && !done()){await Frames(1);f++;}return f;}
             float Floor(Vector3 at)
             {
