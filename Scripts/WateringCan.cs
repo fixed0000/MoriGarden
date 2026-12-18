@@ -270,7 +270,7 @@ public partial class WateringCan : Node3D
 
     private bool WalkTo(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 destination,float dt,bool followWaypoints=false)
     {
-        bool waterborne=motion.IsSwimmingAt(actor.Position);
+        bool waterborne=motion.IsSwimmingAt(actor);
         var goal=motion.RouteOffUpperPlatform(actor.Position,destination);
         if (goal==destination && !waterborne && !followWaypoints) goal=DryRoute(actor.Position,destination);
         var offset=goal-actor.Position; offset.Y=0;
@@ -302,7 +302,7 @@ public partial class WateringCan : Node3D
             }
         }
         phase+=dt*9;
-        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),ChaoTraversalProfile.CanSwim(pet),
+        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),ChaoTraversalProfile.CanSwim(pet),
             false,motion.Airborne,motion.GuidedFlight);
         return false;
     }

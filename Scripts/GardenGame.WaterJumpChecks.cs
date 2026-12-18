@@ -41,7 +41,7 @@ public partial class GardenGame
             Check(ChaoTraversalProfile.CanSwim(pet) && !ChaoTraversalProfile.CanSwim(resident.Chao!),"Mori can swim, the resident cannot");
             void Sample(WaterJumpTrack t,CharacterBody3D actor,Node3D art,ChaoMotion motion,int frame)
             {
-                if(art is not ImportedChao model || !motion.IsSwimmingAt(actor.Position))return;
+                if(art is not ImportedChao model || !motion.IsSwimmingAt(actor))return;
                 if(t.LandedFrame<0)t.LandedFrame=frame;
                 if(frame-t.LandedFrame<3)return; // the landing step itself
                 t.WaterFrames++;

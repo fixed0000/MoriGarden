@@ -67,7 +67,7 @@ public partial class GardenGame
     {
         if (heldCompanion is not {} member) return;
         if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { member.Pet.State.Carry.Release(ImportedChao.PlayerCarry,"companion left the area"); heldCompanion=null; return; }
-        member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*.14f);
+        member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*ChaoBody.CarryOffset(member.Body,hatched:true));
         member.Body.Rotation=player.Rotation;
     }
 
@@ -87,6 +87,6 @@ public partial class GardenGame
         expeditionTeam.Hold(member);
         heldCompanion=member;
         pickupStart=member.Body.Position; pickupTime=PickupDuration; pickingItem=false;
-        member.Body.Position=HandPosition()-Vector3.Up*.14f;
+        member.Body.Position=HandPosition()-Vector3.Up*ChaoBody.CarryOffset(member.Body,hatched:true);
     }
 }

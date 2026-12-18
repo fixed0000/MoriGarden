@@ -304,7 +304,7 @@ internal sealed partial class ExpeditionCompanion
         var point=new Vector2(Body.Position.X,Body.Position.Z);
         float depth=nav.Water.Depth(point);
         float surface=nav.Water.LevelAt(point);
-        bool immersed=ChaoTraversalProfile.InDeepWater(depth,Body.Position.Y,surface) && !motion.Airborne;
+        bool immersed=ChaoTraversalProfile.InDeepWater(depth,ChaoBody.FeetY(Body),surface) && !motion.Airborne;
         if(!immersed)blockedWaterPosition=null;
         if(waterTrip is not { Stage:WaterStage.Cross or WaterStage.Retreat } && immersed)
         {
@@ -414,7 +414,7 @@ internal sealed partial class ExpeditionCompanion
         }
         var destination=returning ? trip.ReturnPoint : route.Far;
         var delta=destination-Body.Position;delta.Y=0;
-        bool swim=ChaoTraversalProfile.InDeepWater(depth,Body.Position.Y,surface);
+        bool swim=ChaoTraversalProfile.InDeepWater(depth,ChaoBody.FeetY(Body),surface);
         if(!trip.Launched && trip.Choice is WaterChoice.Fly or WaterChoice.Jump)
         {
             trip.Launched=true;
@@ -432,7 +432,7 @@ internal sealed partial class ExpeditionCompanion
             if(trip.Choice is WaterChoice.Jump or WaterChoice.Fly && !motion.Airborne)trip.Failed=true;
         }
         trip.LastPlayer=player;
-        bool afloat=(returning || trip.Choice!=WaterChoice.Wade) && ChaoTraversalProfile.InWater(depth,Body.Position.Y,surface);
+        bool afloat=(returning || trip.Choice!=WaterChoice.Wade) && ChaoTraversalProfile.InWater(depth,ChaoBody.FeetY(Body),surface);
         bool flying=motion.Flying;
         bool moving=Move(delta,p,false,afloat,dt,surface);
         if(!returning && trip.Choice==WaterChoice.Fly && flying && !motion.Flying)

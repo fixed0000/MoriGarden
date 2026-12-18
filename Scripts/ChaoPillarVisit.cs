@@ -460,7 +460,7 @@ internal sealed class ChaoPillarVisit
                 // to the foot of the open side.
                 var foot=axis+face*(ChaoPerchChoice.PillarRadius+.42f);
                 var flat=foot-actor.Position; flat.Y=0;
-                if (flat.Length()<.3f && !motion.Airborne && !motion.IsSwimmingAt(actor.Position))
+                if (flat.Length()<.3f && !motion.Airborne && !motion.IsSwimmingAt(actor))
                 {
                     wander.ClearRoute(); stage=Stage.Align; elapsed=0; stepFrom=actor.Position;
                     ImportedChao.MovePose(art,gait,false,false,false,false,false,false);
@@ -617,7 +617,7 @@ internal sealed class ChaoPillarVisit
 
     private void Move(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 direction,float dt)
     {
-        bool water=motion.IsSwimmingAt(actor.Position);
+        bool water=motion.IsSwimmingAt(actor);
         bool moving=motion.Step(actor,direction,pet,false,water,dt,true,out _);
         gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
         ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(pet),motion.Sprinting,motion.Airborne,motion.GuidedFlight);

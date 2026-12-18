@@ -235,9 +235,9 @@ public partial class GardenGame
                 FinishSetDownForCheck();friend.Position=setDownTo;await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // U.8.5в: the shared set-down
                 // The plaza gate stands at the pond's edge: set down right there, Mori may land in the shallows and paddles out (3.3).
                 bool wetAtSetDown=GardenArt.IsPondWater(setDown);float outAt=-1;
-                for(int f=0;f<60/dt;f++){pet.GardenSeconds+=dt;MoveFriend(dt);if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!chaoMotion.IsSwimmingAt(friend.Position) && !chaoMotion.Airborne){outAt=f*dt;if(f*dt>2)break;}}
-                reports.Add(new{name="back-in-garden",carried,setDown=setDown.ToString(),at=friend.Position.ToString(),swimming=chaoMotion.IsSwimmingAt(friend.Position),wetAtSetDown,outAt});
-                Check(active && cleared && carried && zone==GardenZone.Garden && !chaoMotion.IsSwimmingAt(friend.Position) && friend.Position.Y<.6f && friend.Position.Y>-.1f,
+                for(int f=0;f<60/dt;f++){pet.GardenSeconds+=dt;MoveFriend(dt);if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!chaoMotion.IsSwimmingAt(friend) && !chaoMotion.Airborne){outAt=f*dt;if(f*dt>2)break;}}
+                reports.Add(new{name="back-in-garden",carried,setDown=setDown.ToString(),at=friend.Position.ToString(),swimming=chaoMotion.IsSwimmingAt(friend),wetAtSetDown,outAt});
+                Check(active && cleared && carried && zone==GardenZone.Garden && !chaoMotion.IsSwimmingAt(friend) && friend.Position.Y<.6f && friend.Position.Y>-.1f,
                     $"leaving the cove cancels its outing; Mori comes back to Mori Garden in arms and ends up on firm ground (set down {(wetAtSetDown ? "in the gate shallows" : "on land")}, dry after {outAt:0.0} s)");
                 bool kept=oldEvents.All(o=>pet.History.Events.Any(e=>e.Kind==o.Kind && e.Source==o.Source && e.Area==o.Area));
                 Check(JsonSerializer.Serialize(pet.Personality)==personality && JsonSerializer.Serialize(pet.LearnedPreferences)==learned && kept &&

@@ -61,11 +61,12 @@ internal sealed class ChaoDistress
         using(var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Air,()=>thrown,"Thrown"))
             if(pose.Granted && ImportedChao.Pose(art,ChaoPoseKind.Air))art.Rotation=new(.45f,0,Mathf.Sin(velocity.Y)*.22f);
         Vector3 travel=velocity*dt;
-        if (hasPond && travel.Y<0 && body.Position.Y+travel.Y<=.025f)
+        float pondEntry=ChaoBody.PondEntryRootY(body);
+        if (hasPond && travel.Y<0 && body.Position.Y+travel.Y<=pondEntry)
         {
-            float fraction=Mathf.Clamp((.025f-body.Position.Y)/travel.Y,0,1);
+            float fraction=Mathf.Clamp((pondEntry-body.Position.Y)/travel.Y,0,1);
             Vector3 entry=travel*fraction;
-            if (GardenArt.IsPondWater(body.Position+entry) &&
+            if (ChaoBody.InPond(body,body.Position+entry) &&
                 body.MoveAndCollide(entry,testOnly:true)==null)
             {
                 body.MoveAndCollide(entry);

@@ -56,7 +56,7 @@ public partial class GardenGame
             {
                 var path=GardenArt.SwimExit-friend.Position; path.Y=0;
                 swimCheck.Step(friend,path,shoreSwimmer,false,wet,1f/60,true,out _);
-                bool nextWet=swimCheck.IsSwimmingAt(friend.Position);
+                bool nextWet=swimCheck.IsSwimmingAt(friend);
                 if (wet!=nextWet) transitions++;
                 wet=nextWet;
             }
@@ -71,9 +71,9 @@ public partial class GardenGame
             friend.Position=entry;
             float deepest=FlatDistance(entry,GardenArt.Pond);
             int struggleFrames=0;
-            while (struggleFrames<7200 && (swimCheck.IsSwimmingAt(friend.Position) || swimCheck.LeavingPond))
+            while (struggleFrames<7200 && (swimCheck.IsSwimmingAt(friend) || swimCheck.LeavingPond))
             {
-                bool wet=swimCheck.IsSwimmingAt(friend.Position);
+                bool wet=swimCheck.IsSwimmingAt(friend);
                 swimCheck.Step(friend,Vector3.Forward,novice,false,wet,1f/60,true,out _);
                 if (wet) deepest=Mathf.Min(deepest,FlatDistance(friend.Position,GardenArt.Pond));
                 struggleFrames++;
@@ -359,10 +359,11 @@ public partial class GardenGame
         if (motionCheck.Flying || friend.Position.Y>=2.5f)
             throw new Exception("Falling Chao floated instead of descending");
         motionCheck.Reset();
-        friend.Position=new(-2,.77f,-8.50f); friend.Rotation=Vector3.Zero;
+        // Start at the same physical height over the ledge with either profile.
+        friend.Position=new(-2,ChaoBody.RootAtFeetY(friend,.80f),-8.50f); friend.Rotation=Vector3.Zero;
         for (int i=0;i<25 && !motionCheck.Airborne;i++)
             motionCheck.Step(friend,Vector3.Back*2,new PetState(),false,false,1f/60,true,out _);
-        if (!motionCheck.Airborne || friend.Position.Y<=.77f)
+        if (!motionCheck.Airborne || ChaoBody.FeetY(friend)<=.80f)
             throw new Exception($"Chao stepped off a high ledge without jumping: {friend.Position}");
         float headingBefore=friend.Rotation.Y;
         for (int i=0;i<10;i++)
@@ -370,15 +371,20 @@ public partial class GardenGame
         if (!motionCheck.Airborne || Mathf.Abs(Mathf.AngleDifference(headingBefore,friend.Rotation.Y))>.05f)
             throw new Exception("Chao turned during a jump");
         bool descended=false, bounced=false;
+        Vector3 bounceAt=default;
         for (int i=0;i<150 && motionCheck.Airborne;i++)
         {
             float beforeLanding=friend.Position.Y;
             motionCheck.Step(friend,Vector3.Right*3,new PetState(),false,false,1f/60,true,out _);
             if (friend.Position.Y<beforeLanding-.005f) descended=true;
-            if (descended && friend.Position.Y>beforeLanding+.005f) bounced=true;
+            if (descended && friend.Position.Y>beforeLanding+.005f)
+            {
+                if(!bounced)bounceAt=friend.Position;
+                bounced=true;
+            }
         }
-        if (bounced || !motionCheck.IsSwimmingAt(friend.Position))
-            throw new Exception("Chao did not start swimming on entering the pond");
+        if (bounced || !motionCheck.IsSwimmingAt(friend))
+            throw new Exception($"Chao did not start swimming on entering the pond: root={friend.Position}, soles={ChaoBody.FeetY(friend)}, bounced={bounced}, bounce at={bounceAt}");
         var dryLedge=new Node3D();
         world.AddChild(dryLedge);
         ZoneArt.Solid(dryLedge,new(10,.4f,0),new(1,.8f,1));
@@ -1634,7 +1640,7 @@ public partial class GardenGame
         for (int i=0;i<6600 && visit.IsVisiting;i++)
         {
             visit.Step(friend,friendArt,athlete,walker,1f/60);
-            swam|=walker.IsSwimmingAt(friend.Position);
+            swam|=walker.IsSwimmingAt(friend);
         }
         if (!swam || visit.IsVisiting || FlatDistance(friend.Position,GardenArt.SwimExit)>.4f)
             throw new Exception($"Island return did not walk into the water and swim to the bank: {friend.Position}");

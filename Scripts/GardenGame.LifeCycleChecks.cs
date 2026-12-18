@@ -34,6 +34,9 @@ public partial class GardenGame
             carrying=true;AdvanceMoriLife(.1f);Check(pet.IsEgg && pet.EggSeconds==.05f,"natural hatching pauses while egg is held");carrying=false;
             AdvanceGardenAges(.05f);AdvanceMoriLife(.05f);
             Check(!pet.IsEgg && resident.Data.Hatched && !other.IsEgg && ReferenceEquals(pet,main) && ReferenceEquals(other,resident.Chao),"Mori and resident timer hatching preserve their exact existing PetState objects");
+            Check(ChaoBody.Collider(friend)?.Shape is SphereShape3D youngMain &&
+                ChaoBody.Collider(resident)?.Shape is SphereShape3D youngResident &&
+                youngMain.Radius==youngResident.Radius,"the two children have the same collision profile");
             Check(pet.GardenEggShells.Count==shells+2 && world.GetChildren().OfType<GardenEggShell>().Count()==shells+2,"both real hatches leave exactly two independent shell pairs");
             Check(!HatchMori() && pet.GardenEggShells.Count==shells+2,"already hatched Mori cannot hatch or leave shells twice");
             Check(pet.AgeSeconds==0 && other.AgeSeconds==0,"egg incubation does not count as Chao age");
@@ -50,6 +53,10 @@ public partial class GardenGame
             int mainPoints=main.Stat("Swim").Points,residentPoints=other.Stat("Power").Points;
             AdvanceGardenAges(9);AdvanceMoriLife(9);
             Check(main.Form=="tide" && other.Form=="stone" && main.CanAct && other.CanAct && friendArt is ImportedChao && resident.Art is ImportedChao,"both cocoons emerge into their existing experience-selected adult models");
+            Check(ChaoBody.Collider(friend)?.Shape is CapsuleShape3D adultMain &&
+                ChaoBody.Collider(resident)?.Shape is CapsuleShape3D adultResident &&
+                adultMain.Height==adultResident.Height && adultMain.Radius==adultResident.Radius,
+                "new adults use the same collision profile in different evolution forms");
             Check(Identity(main)==x && Identity(other)==y && resident.Data.Id==residentId && resident.Data.Color==color && pet.GardenEggShells.Count==shells+2,"evolution preserves identity, color, traits, relationships, memory, habits and prizes without new shells");
             Check(main.Stat("Swim").Points==mainPoints && other.Stat("Power").Points==residentPoints,"sports points are not reset by adult evolution");
             MoveFriend(.05f);resident.Advance(.05f,FruitSlots(),extraToys:world.GetChildren().OfType<ToyCar>());
@@ -69,6 +76,8 @@ public partial class GardenGame
             var previousProgress=main.SecondEvolutionProgress;pet=SaveStore.Load(savePath,out _);mainActivity=null;SwitchZone(GardenZone.Garden,restoring:true);friendArt.QueueFree();friendArt=BuildLifeArt();
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(pet.SecondEvolutionProgress==previousProgress && ((Vector3)field.GetValue(friendArt)!).X>1 && pet.GardenEggs.Select(e=>e.Id).SequenceEqual(originalIds),"loaded adult retains progressive appearance and every saved resident ID");
+            Check(ChaoBody.Collider(friend)?.Shape is CapsuleShape3D loaded &&
+                loaded.Height>ChaoBodyShape.Capsule.Height,"loading reapplies the grown collision profile");
             File.WriteAllText(Path.Combine(directory,"life-cycle-check.json"),JsonSerializer.Serialize(new{passed=true,checks}));GD.Print("LIFE_CYCLE_SCENE_OK");GetTree().Quit();
         }
         catch(Exception e){GD.PushError("LIFE_CYCLE_SCENE_FAILED: "+e);GetTree().Quit(1);}

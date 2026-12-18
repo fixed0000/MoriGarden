@@ -131,7 +131,7 @@ internal sealed class ChaoInterests
                 {
                     if (offset.Length()>reach || motion.Airborne)
                     {
-                        bool wet=motion.IsSwimmingAt(actor.Position);
+                        bool wet=motion.IsSwimmingAt(actor);
                         var destination=target-offset.Normalized()*Mathf.Max(.05f,reach-.23f);
                         destination.Y=actor.Position.Y;
                         var exit=motion.RouteOffUpperPlatform(actor.Position,destination);
@@ -167,7 +167,7 @@ internal sealed class ChaoInterests
                     if (art.Basis.Y.Normalized().Dot(Vector3.Up)<.8f) { rising.Begin(art); return true; }
                     ImportedChao.StandForAction(art);
                 }
-                if (offset.Length()>reach+.20f || motion.IsSwimmingAt(actor.Position))
+                if (offset.Length()>reach+.20f || motion.IsSwimmingAt(actor))
                 {
                     ChaoDecisionEngine.CancelThought(chao,this,"Item moved out of reach");
                     ChaoThought.Clear(art,chao,this);

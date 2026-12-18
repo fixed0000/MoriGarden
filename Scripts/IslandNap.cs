@@ -131,7 +131,7 @@ internal sealed class IslandNap
             if (cooldown>0 || chao.Energy>=ChaoRestPolicy.IslandNapSkip || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
             direction=NapSpot-actor.Position;
             approach=70;
-            useStones=!motion.IsSwimmingAt(actor.Position);
+            useStones=!motion.IsSwimmingAt(actor);
             stone=-1;
         }
         approach-=dt;
@@ -159,7 +159,7 @@ internal sealed class IslandNap
             approach=0; cooldown=55; ReleaseSpot();FinishAction(ChaoActionOutcome.ExecutionFailed,"Island approach blocked or timed out");
             return false;
         }
-        bool water=motion.IsSwimmingAt(actor.Position);
+        bool water=motion.IsSwimmingAt(actor);
         var goal=useStones ? BankRoute(actor.Position) : NapSpot;
         if (useStones && goal==GardenLandscape.IslandBank && new Vector2(actor.Position.X-goal.X,actor.Position.Z-goal.Z).Length()<.29f)
         {
@@ -226,7 +226,7 @@ internal sealed class IslandNap
             Walk(actor,art,chao,motion,GardenLandscape.IslandLanding,dt);
             return true;
         }
-        bool wet=motion.IsSwimmingAt(actor.Position);
+        bool wet=motion.IsSwimmingAt(actor);
         if (returning==ReturnMode.WaterEntry && wet) returning=ReturnMode.Swimming;
         if (returning==ReturnMode.Swimming && !wet && !motion.LeavingPond &&
             Flat(actor.Position-GardenArt.Pond).Length()>GardenArt.PondRadius+.55f)
@@ -241,11 +241,11 @@ internal sealed class IslandNap
     private void Walk(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,Vector3 at,float dt)
     {
         var direction=Flat(at-actor.Position);
-        bool wet=motion.IsSwimmingAt(actor.Position);
+        bool wet=motion.IsSwimmingAt(actor);
         bool moving=motion.Step(actor,direction,chao,false,wet,dt,true,out _,
             leavingIsland:returning==ReturnMode.Swimming);
         phase+=dt*(wet && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor.Position),ChaoTraversalProfile.CanSwim(chao),
+        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),ChaoTraversalProfile.CanSwim(chao),
             false,motion.Airborne,motion.GuidedFlight);
     }
 

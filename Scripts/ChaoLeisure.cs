@@ -224,7 +224,7 @@ internal sealed class ChaoLeisure
         watcher=state;
         // A destination belongs to one area: never continue it in another one.
         bool foreign=owner!=null && (!LeisureDestinationCatalog.HasArea(area) || kind!=null && destinationArea!=area);
-        if ((!canStart || motion.IsSwimmingAt(actor.Position) || motion.Airborne || motion.Recovering || foreign) && Active)
+        if ((!canStart || motion.IsSwimmingAt(actor) || motion.Airborne || motion.Recovering || foreign) && Active)
         { Cancel(art);return false; }
         if(Observation.Active)
         {
@@ -239,7 +239,7 @@ internal sealed class ChaoLeisure
             if (!rising.Active) { state.RestCycle.Finish(this); Complete(actor,art,state); ImportedChao.PauseAfterAction(art); }
             return true;
         }
-        if (!canStart || motion.IsSwimmingAt(actor.Position))
+        if (!canStart || motion.IsSwimmingAt(actor))
         {
             if (Active) Cancel(art);
             return false;
@@ -247,7 +247,7 @@ internal sealed class ChaoLeisure
         if (!Active)
         {
             delay-=dt;
-            if (delay>0 || !LeisureAreas.OnGround(Zone,actor.Position) || motion.IsSwimmingAt(actor.Position)) return false;
+            if (delay>0 || !LeisureAreas.OnGround(Zone,actor.Position) || motion.IsSwimmingAt(actor)) return false;
             if(Observation.MaybeBegin(actor,art,state)){outcome="Observing "+Observation.Kind;Publish();return true;}
             var available=allowed ?? Reachability(actor,Zone);
             scores=ChaoLeisurePreferenceScorer.Candidates(state.History,area,available,recentRoute,recentSky);

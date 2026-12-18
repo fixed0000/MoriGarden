@@ -130,7 +130,7 @@ internal sealed class ChaoAutonomyExecutor
         c.StepPhysiology(dt);
         if (!state.CanAct || c.Distress.HoldPose(visual,state,dt)) return true;
         Perch.Tick(body,motion,dt);
-        inWater=motion.IsSwimmingAt(body.Position);
+        inWater=motion.IsSwimmingAt(body);
         if (Rising.Active)
         {
             if (LeapAfterRising && !Rest.KeepSupport(body, motion, state, visual, dt, sleeping:false))
@@ -276,7 +276,7 @@ internal sealed class ChaoAutonomyExecutor
         var aim=SwimOuting.Target(body.Position,inWater,state,dt);
         var toward=aim-body.Position; toward.Y=0;
         bool swimMoving=motion.Step(body,toward,state,false,inWater,dt,true,out bool swimLanding,allowIslandDrift:false);
-        inWater=motion.IsSwimmingAt(body.Position);
+        inWater=motion.IsSwimmingAt(body);
         Water.Ring(body,inWater,false,0);
         bool swimmer=ChaoTraversalProfile.CanSwim(state);
         if (swimMoving || inWater) Gait+=dt*(inWater && !swimmer ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));
@@ -389,8 +389,8 @@ internal sealed class ChaoAutonomyExecutor
                 if(routeStatus==WanderStatus.Failed)Roam=0;
             }
         }
-        if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(body.Position))usingGroundRoute=false;
-        inWater=c.Place.WaterCounts && motion.IsSwimmingAt(body.Position);
+        if(motion.Airborne || motion.WallClimbing || motion.IsSwimmingAt(body))usingGroundRoute=false;
+        inWater=c.Place.WaterCounts && motion.IsSwimmingAt(body);
         Water.Ring(body,inWater,false,0);
         bool landed=false;
         if (moving || inWater) Gait+=dt*(inWater && !swimming ? 5.2f : Mathf.Clamp(motion.GroundSpeed*9,4,19));

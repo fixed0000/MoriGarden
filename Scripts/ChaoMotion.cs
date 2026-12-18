@@ -521,6 +521,7 @@ internal sealed class ChaoMotion
     }
 
     public bool IsSwimmingAt(Vector3 at) => GardenPond && !airborne && GardenArt.IsPondWater(at);
+    public bool IsSwimmingAt(CharacterBody3D body) => GardenPond && !airborne && ChaoBody.InPond(body,body.Position);
 
     // Read-only runtime telemetry for navigation diagnostics; never saved.
     internal Vector3 LastRequest { get; private set; }
@@ -549,7 +550,7 @@ internal sealed class ChaoMotion
         }
         var start=body.Position;
         Advance(body,direction,pet,running,water,dt,ledges,out hardLanding,directIsland,leavingIsland,allowIslandDrift,expeditionSurface==null);
-        if (water && !airborne && body.Position.Y<0 && GardenArt.IsPondWater(body.Position))
+        if (water && !airborne && body.Position.Y<0 && ChaoBody.InPond(body,body.Position))
             body.MoveAndCollide(Vector3.Up*Mathf.Min(-body.Position.Y,dt*3.2f));
         if(water && expeditionSurface is float surface)
         {
@@ -851,13 +852,18 @@ internal sealed class ChaoMotion
         }
         else vertical=ChaoTraversalProfile.JumpVelocity(vertical,dt);
         var position=body.Position;
-        if (ledges && vertical<=0 && !climbing && GardenArt.IsPondWater(position) &&
-            position.Y+vertical*dt<=.025f)
+        float pondEntry=ChaoBody.PondEntryRootY(body);
+        if (ledges && vertical<=0 && !climbing && position.Y+vertical*dt<=pondEntry &&
+            ChaoBody.InPond(body,new(position.X,pondEntry,position.Z)))
         {
-            body.MoveAndCollide(Vector3.Up*Mathf.Min(0,.025f-position.Y));
-            airborne=flying=false;
-            vertical=lockedHeading=0;
-            return;
+            var entry=Vector3.Up*Mathf.Min(0,pondEntry-position.Y);
+            if(body.MoveAndCollide(entry,testOnly:true)==null)
+            {
+                body.MoveAndCollide(entry);
+                airborne=flying=false;
+                vertical=lockedHeading=0;
+                return;
+            }
         }
         float yBefore=body.Position.Y;
         var impact=body.MoveAndCollide(Vector3.Up*vertical*dt);

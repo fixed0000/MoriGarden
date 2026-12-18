@@ -113,9 +113,9 @@ public partial class GardenGame
                 resident.SetWanderGoal(wanderTarget,60);
                 MoveFriend(dt);
                 resident.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());
-                Check(chaoMotion.IsSwimmingAt(friend.Position) && (friendArt.Position.Y>0)==expected,
+                Check(chaoMotion.IsSwimmingAt(friend) && (friendArt.Position.Y>0)==expected,
                     $"Mori water pose at Swim {points}");
-                Check(resident.Motion.IsSwimmingAt(resident.Position) && (resident.Visual.Position.Y>0)==expected,
+                Check(resident.Motion.IsSwimmingAt(resident) && (resident.Visual.Position.Y>0)==expected,
                     $"resident water pose at Swim {points}");
                 var racer=new RaceEntrant("swim-boundary","Blue",pet,42) { Action=RaceAction.Move };
                 for(int i=0;i<20;i++)ImportedChao.RacingPose(raceArt,racer,RaceSurface.Swim,i*dt,dt);

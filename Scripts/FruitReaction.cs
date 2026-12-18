@@ -101,11 +101,11 @@ internal sealed class FruitReaction
             else if (remaining<=0 || direction.Length()>6) Confuse();
             else
             {
-                bool water=motion.IsSwimmingAt(actor.Position);
+                bool water=motion.IsSwimmingAt(actor);
                 var route=motion.RouteOffUpperPlatform(actor.Position,target)-actor.Position;
                 route.Y=0;
                 bool moving=motion.Step(actor,route,chao,true,water,dt,true,out _);
-                water=motion.IsSwimmingAt(actor.Position);
+                water=motion.IsSwimmingAt(actor);
                 gait+=dt*(water ? 7 : 15);
                 ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.GuidedFlight);
             }

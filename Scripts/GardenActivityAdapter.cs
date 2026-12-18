@@ -261,7 +261,7 @@ internal sealed class GardenActivityAdapter
     }
     private ActivityAvailability[] Probe()
     {
-        bool dry=context.MainGarden ? !motion.IsSwimmingAt(actor.Position) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f;
+        bool dry=context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f;
         int food=dry && context.MainGarden ? ChaoInterests.CountTargets(ChaoActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         int toys=dry && context.MainGarden ? ChaoInterests.CountTargets(ChaoActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(ChaoRest.Bed)>1.2f || actor.Position.Y<.15f);

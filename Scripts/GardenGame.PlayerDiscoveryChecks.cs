@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+using Godot;
+
+namespace Mori;
+
+public partial class GardenGame
+{
+    private void CheckPlayerDiscoveryInvitation(ExpeditionTeam team)
+    {
+        var discoveries=team.Discoveries;
+        discoveries.AutoScan=false;
+        var item=discoveries.Perception.Interests.First(i=>i.HasImplementedInteraction &&
+            i.Definition.Kind==DiscoveryKind.Plant && i.Usable(pet));
+        var center=item.GlobalPosition;
+        var observer=team.Navigation.Nearest(center+Vector3.Back*2);
+        void Prepare()
+        {
+            discoveries.CancelAll("New invitation fixture");
+            for(int i=0;i<team.Members.Count;i++)
+            {
+                var member=team.Members[i];
+                member.Pet.State.Run=i==0 ? 0 : 200;
+                member.Pet.State.Energy=member.Pet.State.Fullness=95;
+                member.Pet.State.Bond=100;
+                member.Pet.State.Curiosity=100;
+                member.Pet.State.Initiative=900;
+                pet.Expedition.Memory(member.Pet.Id).Objects.Clear();
+                member.Body.Position=team.Navigation.Nearest(center+Vector3.Back*(2+i)+Vector3.Right*i);
+                member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,60);
+            }
+        }
+        Prepare();
+        if(!DiscoverySystem.PlayerInvitationsEnabled)
+        {
+            if(discoveries.BeginPlayerInvitation(item,observer)!=null)throw new Exception("Disabled player invitation was accepted");
+            discoveries.AutoScan=true;
+            for(int i=0;i<720;i++)team.Step(1f/60,observer,camera);
+            GD.Print("PLAYER_DISCOVERY_INVITATION_DISABLED_OK");
+            return;
+        }
+
+        int awards=discoveries.StudiesGranted;
+        if(discoveries.BeginPlayerInvitation(item,observer)==null ||
+            team.Members.Count(m=>m.Intent==ExpeditionIntent.Investigate)<2 ||
+            discoveries.Sessions.Count!=0 || discoveries.Reservations.Count!=0)
+            throw new Exception("Eligible team did not approach under the shared invitation");
+        discoveries.TogglePlayerInvitation(observer);
+        if(team.Members.Any(m=>m.Intent==ExpeditionIntent.Investigate) || discoveries.Reservations.Count!=0)
+            throw new Exception("Cancelling the invitation left an approacher or a reservation");
+
+        Prepare();
+        if(discoveries.BeginPlayerInvitation(item,observer)==null)throw new Exception("Unavailable-target fixture could not start");
+        item.Available=false;
+        try{team.Step(1f/60,observer,camera);}
+        finally{item.Available=true;}
+        if(team.Members.Any(m=>m.Intent==ExpeditionIntent.Investigate) || discoveries.Reservations.Count!=0)
+            throw new Exception("An unavailable target left an invitation approach active");
+
+        int attempts=0;
+        while(discoveries.StudiesGranted==awards && attempts++<8)
+        {
+            Prepare();
+            if(discoveries.BeginPlayerInvitation(item,observer)==null)throw new Exception("Restarting invitation failed");
+            bool resolved=false;
+            for(int i=0;i<5400;i++)
+            {
+                team.Step(1f/60,observer,camera);
+                if(!resolved && team.Members.Count(m=>m.Intent==ExpeditionIntent.Investigate)<=1)
+                {
+                    resolved=true;
+                    if(discoveries.Sessions.Count>1)throw new Exception("Two participants started individual research");
+                }
+            }
+            if(!resolved || discoveries.Reservations.Count!=0)
+                throw new Exception("Invitation did not resolve and release its reservations");
+        }
+        if(discoveries.StudiesGranted==awards || discoveries.StudiesGranted-awards>2 ||
+            discoveries.StaleCompletions!=0 || team.Members.Any(m=>
+                (pet.Expedition.Memory(m.Pet.Id).Find(item.Definition.Id)?.Visits ?? 0)>1))
+            throw new Exception("The arrival did not produce a single study result per accepted participant");
+        GD.Print($"PLAYER_DISCOVERY_INVITATION_OK: first arrival resolved, {discoveries.StudiesGranted-awards} study results");
+    }
+}

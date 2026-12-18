@@ -72,7 +72,7 @@ public partial class GardenGame
     // One frame of a Chao in the player's hands (the same for every Chao).
     private void HoldInHands(ChaoInteractionLayer chao,float dt)
     {
-        chao.Hold(CarryPoint(HandPosition()-Vector3.Up*(chao.Hatched ? .14f : .19f)),!chao.Hatched && Held(Key.X),dt);
+        chao.Hold(CarryPoint(HandPosition()-Vector3.Up*ChaoBody.CarryOffset(chao.Body,chao.Hatched)),!chao.Hatched && Held(Key.X),dt);
         chao.Body.Rotation=player.Rotation; chao.PrepareActivityFrame(dt);
     }
 

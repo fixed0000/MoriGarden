@@ -7,6 +7,14 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private void ActivateDiscoveryInvitation()
+    {
+        if(zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
+            !memoriesOpen && relationshipSubject==null && thinkTime<=0 &&
+            expeditionTeam?.Discoveries.TogglePlayerInvitation(player.Position) is {} invitation)
+            Notify(invitation);
+    }
+
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
@@ -48,6 +56,12 @@ public partial class GardenGame
             return;
         }
         if (paused || transition >= 0 || thinkTime>0) return;
+        if(zone==GardenZone.Expedition && code==Key.U)
+        {
+            ActivateDiscoveryInvitation();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if(zone==GardenZone.Expedition && code is Key.Q or Key.T or Key.Y)
         {
             expeditionTeam?.Command(code==Key.Q ? "Call" : code==Key.T ? "Wait" : "Follow",player.Position);

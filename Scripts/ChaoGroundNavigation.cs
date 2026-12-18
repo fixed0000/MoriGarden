@@ -55,8 +55,8 @@ internal static class ChaoGroundNavigation
     // The whole body must fit: the actor's real collision shape is placed at the floor point.
     private static bool Overlaps(CharacterBody3D actor,Vector3 floor,ulong floorId)
     {
-        var shape=actor.GetChildren().OfType<CollisionShape3D>().FirstOrDefault(s=>!s.Disabled && s.Shape!=null);
-        if (shape==null) return false;
+        var shape=ChaoBody.Collider(actor);
+        if(shape?.Disabled==true || shape?.Shape==null)return false;
         var query=new PhysicsShapeQueryParameters3D
         {
             Shape=shape.Shape, CollisionMask=actor.CollisionMask==0 ? 1u : actor.CollisionMask,

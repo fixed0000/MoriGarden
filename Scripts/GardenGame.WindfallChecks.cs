@@ -42,6 +42,12 @@ public partial class GardenGame
             var team=expeditionTeam!;
             if(travel.ExpeditionArea!=WorldCatalog.Meadow || team.Members.Count!=3)throw new Exception("Meadow entry lost the team");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            if(OS.GetCmdlineUserArgs().Contains("--player-discovery-invitation-check"))
+            {
+                CheckPlayerDiscoveryInvitation(team);
+                GetTree().Quit();
+                return;
+            }
             if(OS.GetCmdlineUserArgs().Contains("--expedition-core-input-probe"))
             {
                 await MeasureExpeditionInputs(team);

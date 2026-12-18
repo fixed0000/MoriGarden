@@ -293,7 +293,7 @@ public partial class GardenGame : Node3D
         impactSound=SwimAudio.Attach(player,impact:true);
         friend = new CharacterBody3D { Position = new(1.8f,0,3), CollisionLayer = 0 };
         friend.AddToGroup("GardenChao");
-        friend.AddChild(ChaoBodyShape.Capsule.Collider());
+        friend.AddChild(ChaoBodyShape.For(pet,Vector3.One).Collider());
         AddChild(friend);
         moriAutonomy.WanderTarget=friend.Position+Vector3.Left*2.4f;
         moriAutonomy.Roam=4;
@@ -325,6 +325,11 @@ public partial class GardenGame : Node3D
         UpdateNeedsDebug((float)delta);
         expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
             discoveryIndicatorsEnabled && !paused && transition<0 && !teamUi.Choosing);
+        var invitation=zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
+            !memoriesOpen && relationshipSubject==null && thinkTime<=0
+            ? expeditionTeam?.Discoveries.PlayerInvitationButton : null;
+        discoveryInvitationButton.Visible=invitation!=null;
+        if(invitation!=null)discoveryInvitationButton.Text=invitation;
         if (RunCheckModeFrame(delta)) return;
         float dt = Math.Min((float)delta, .1f);
         if (!AdvanceSmokeFrame()) return;

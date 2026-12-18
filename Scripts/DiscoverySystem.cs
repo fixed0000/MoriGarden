@@ -6,11 +6,12 @@ using Godot;
 namespace Mori;
 
 internal readonly record struct DiscoveryEvent(double Time,string Pet,string Object,string Action);
-internal sealed class DiscoverySystem
+internal sealed partial class DiscoverySystem
 {
     private readonly DiscoveryIndicator indicator;
     internal void UpdateIndicator(float dt,Vector3 player,Camera3D camera,bool enabled)=>
-        indicator.Update(dt,player,camera,enabled && Enabled,owner(),Perception,sessions.Values);
+        indicator.Update(dt,player,camera,enabled && Enabled,owner(),Perception,sessions.Values,
+            PlayerInvitationsEnabled,PlayerInvitationLabel,CanInviteAt);
 
     internal DiscoveryPerception Perception { get; }
     internal DiscoveryReservations Reservations { get; }
@@ -47,6 +48,7 @@ internal sealed class DiscoverySystem
         if(!Enabled)return;
         owner().Expedition.ExplorationSeconds+=dt;
         if(Now>=nextIndex){Perception.Reindex();nextIndex=Now+2;}
+        AdvancePlayerInvitation(player);
         foreach(var session in sessions.Values.ToArray())
         {
             var pet=session.Pet;
@@ -75,7 +77,8 @@ internal sealed class DiscoverySystem
     internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null)
     {
         var memory=Memory(pet);
-        var candidates=Perception.Nearby(pet.Body.Position,Perception.SearchRadius).Where(item=>item.Usable(owner()) &&
+        var candidates=Perception.Nearby(pet.Body.Position,Perception.SearchRadius).Where(item=>item!=playerInvitation?.Item &&
+            item!=playerStudy?.Item && item.Usable(owner()) &&
             ExpeditionCompanion.Flat(pet.Body.Position,item.GlobalPosition)<=DiscoveryDecisions.DetectionRadius(item.Definition,pet.Pet.State) &&
             (waitAnchor==null || ExpeditionCompanion.Flat(waitAnchor.Value,item.GlobalPosition)<4) &&
             Now>=occluded.GetValueOrDefault((pet.Pet.Id,item.Definition.Id)) && memory.CanConsider(item.Definition,Now))
@@ -107,6 +110,7 @@ internal sealed class DiscoverySystem
     }
     internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false,bool ranked=false)
     {
+        if(item==playerInvitation?.Item || item==playerStudy?.Item && !invited)return false;
         bool firstStudyInvitation=invited && Memory(pet).Find(item.Definition.Id)?.Visits==0;
         if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || !item.Usable(owner()) ||
             !requested && !firstStudyInvitation && !Memory(pet).CanConsider(item.Definition,Now) || plan.Choice==DiscoveryChoice.Ignore)return false;
@@ -250,6 +254,8 @@ internal sealed class DiscoverySystem
     internal bool HasSession(ExpeditionCompanion pet)=>sessions.ContainsKey(pet.Pet.Id);
     internal void CancelAll(string reason,bool restore=true)
     {
+        EndPlayerApproach(reason,restore);
+        playerStudy=null;
         foreach(var session in sessions.Values.ToArray())Cancel(session.Pet,reason,restore);
         foreach(var pet in team)deferred[pet.Pet.Id]=Now+12;
     }

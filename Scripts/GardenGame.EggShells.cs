@@ -36,7 +36,11 @@ public partial class GardenGame
     {
         if(pet.IsEgg && (MainLayer.Held || MainLayer.InFlight))return; // U.8.5в: as a resident egg (in the hands or in flight)
         bool wasEgg=pet.IsEgg,wasCocoon=pet.InCocoon;string previousForm=pet.Form;
-        if(!pet.AdvanceLife(dt))return;
+        if(!pet.AdvanceLife(dt))
+        {
+            if(pet.CanAct && pet.Form!="seed")ImportedChao.ApplyDevelopment(friendArt,pet);
+            return;
+        }
         if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainChaoColor,true);
         if(!wasEgg && !wasCocoon && pet.CanAct && pet.Form!="seed" && previousForm==pet.Form)
         {ImportedChao.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}

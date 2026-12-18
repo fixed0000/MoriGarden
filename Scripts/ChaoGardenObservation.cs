@@ -181,7 +181,7 @@ internal sealed class ChaoGardenObservation
     {
         if(target==null)return false;
         elapsed+=dt;verify-=dt;
-        if(!Valid(target.Source) || elapsed>30 || state.Fullness<=20 || state.Energy<=20 || motion.Airborne || motion.IsSwimmingAt(actor.Position))
+        if(!Valid(target.Source) || elapsed>30 || state.Fullness<=20 || state.Energy<=20 || motion.Airborne || motion.IsSwimmingAt(actor))
         {Cancel(art,"Unavailable target or urgent physical state",ChaoActionOutcome.ExecutionFailed);return false;}
         if(verify<=0)
         {

@@ -7,11 +7,18 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private Button discoveryInvitationButton=null!;
     private void BuildUi()
     {
         var layer = new CanvasLayer(); AddChild(layer);
         var ui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; layer.AddChild(ui);
         ui.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);gardenHudRoot=ui;
+        discoveryInvitationButton=new Button
+        {
+            Position=new(505,620),Size=new(270,34),Visible=false,FocusMode=Control.FocusModeEnum.None
+        };
+        discoveryInvitationButton.Pressed+=ActivateDiscoveryInvitation;
+        ui.AddChild(discoveryInvitationButton);
         BuildFpsCounter(layer);
         Panel(ui, new(24, 20, 340, 76), new("f9f3e5"));
         Text(ui, "Mori · Garden Adventure", 23, new(40, 29, 320, 32), GardenArt.Ink);

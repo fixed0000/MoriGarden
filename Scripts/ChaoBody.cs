@@ -3,21 +3,44 @@ using Godot;
 
 namespace Mori;
 
-// U.9.1b: one description of a Chao body. The shape is data: every Chao is built by the same
-// factory from a ChaoBodyShape. Until the body shape is decided for all Chao (see
-// docs/chao-expedition-core-u9-1b.md, §4), the main Chao keeps the capsule and the others the ball.
 internal readonly record struct ChaoBodyShape(float Radius,float Height,float Center)
 {
     internal static readonly ChaoBodyShape Ball=new(.17f,0,.18f);
     internal static readonly ChaoBodyShape Capsule=new(.14f,.41f,.235f);
 
+    internal static ChaoBodyShape For(PetState? state,Vector3 development)
+    {
+        if(state==null || state.Form=="seed" || state.IsEgg)return Ball;
+        float radius=Capsule.Radius*Mathf.Max(development.X,development.Z);
+        float height=Mathf.Max(2*radius,Capsule.Height*development.Y);
+        return new(radius,height,height*.5f+.03f);
+    }
+
     internal CollisionShape3D Collider() =>
-        new() { Position=new(0,Center,0),Shape=Height>0 ? new CapsuleShape3D { Radius=Radius,Height=Height } : new SphereShape3D { Radius=Radius } };
+        new() { Name="ChaoCollider",Position=new(0,Center,0),Shape=Height>0 ? new CapsuleShape3D { Radius=Radius,Height=Height } : new SphereShape3D { Radius=Radius } };
 }
 
 internal static class ChaoBody
 {
-    internal static CollisionShape3D? Collider(Node3D body) => body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
+    internal static void Apply(Node3D art,PetState state,Vector3 development)
+    {
+        if(art.GetParent() is not CharacterBody3D body || Collider(body) is not {} collider)return;
+        var profile=ChaoBodyShape.For(state,development);
+        if(Mathf.IsEqualApprox(collider.Position.Y,profile.Center) &&
+            (collider.Shape is CapsuleShape3D c && Mathf.IsEqualApprox(c.Radius,profile.Radius) && Mathf.IsEqualApprox(c.Height,profile.Height) ||
+             collider.Shape is SphereShape3D s && profile.Height==0 && Mathf.IsEqualApprox(s.Radius,profile.Radius)))return;
+        float oldSole=FeetY(body);
+        collider.Shape=profile.Height>0
+            ? new CapsuleShape3D { Radius=profile.Radius,Height=profile.Height }
+            : new SphereShape3D { Radius=profile.Radius };
+        collider.Position=new(0,profile.Center,0);
+        float newRoot=RootAtFeetY(body,oldSole);
+        if(!Mathf.IsEqualApprox(body.Position.Y,newRoot))
+            body.Position=new(body.Position.X,newRoot,body.Position.Z);
+    }
+
+    internal static CollisionShape3D? Collider(Node3D body) =>
+        body.GetNodeOrNull<CollisionShape3D>("ChaoCollider") ?? body.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
 
     // Half the vertical extent of the collision shape (0 for shapes a Chao body never uses).
     internal static float Half(Shape3D? shape) =>
@@ -31,4 +54,23 @@ internal static class ChaoBody
     // depend on the body shape compares this, not Position.Y.
     internal static float FeetY(Node3D body) =>
         Collider(body) is {} collider ? body.Position.Y-SoleBelowRoot(collider) : body.Position.Y;
+
+    // GardenArt's point query includes the authored shelf and excludes the mountain interior.
+    internal static bool InPond(Node3D body,Vector3 root)
+    {
+        root.Y+=FeetY(body)-body.Position.Y-.03f;
+        return GardenArt.IsPondWater(root);
+    }
+
+    // Retain the original landing height in physical sole coordinates.
+    internal static float RootAtFeetY(Node3D body,float height)=>height+body.Position.Y-FeetY(body);
+    internal static float PondEntryRootY(Node3D body)=>RootAtFeetY(body,.055f);
+
+    internal static float CarryOffset(Node3D body,bool hatched)
+    {
+        if(!hatched)return .19f;
+        if(Collider(body)?.Shape is CapsuleShape3D capsule)
+            return .14f*capsule.Height/ChaoBodyShape.Capsule.Height;
+        return .14f;
+    }
 }

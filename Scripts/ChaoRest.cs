@@ -134,9 +134,9 @@ internal sealed class ChaoRest
     {
         if(sleeping && action is {Phase:ChaoActionPhase.Approaching})SleepStarted();
         if(sleeping && !state.RestCycle.Owns(this))Report(state,ChaoRestPhase.Sleeping);
-        bool water = motion.IsSwimmingAt(actor.Position);
+        bool water = motion.IsSwimmingAt(actor);
         motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
-        water = motion.IsSwimmingAt(actor.Position);
+        water = motion.IsSwimmingAt(actor);
         if (!motion.Airborne && !water) return true;
 
         // Loss of support wakes through the shared contract (WakeDisturbed once), then physical
@@ -153,10 +153,10 @@ internal sealed class ChaoRest
     {
         if (!fallingFromRest) return false;
 
-        bool water = motion.IsSwimmingAt(actor.Position);
+        bool water = motion.IsSwimmingAt(actor);
         motion.Step(actor, Vector3.Zero, state, false, water, dt, false, out _);
         fallingFromRest = motion.Airborne;
-        ShowDisplacedPose(art, motion, state, motion.IsSwimmingAt(actor.Position));
+        ShowDisplacedPose(art, motion, state, motion.IsSwimmingAt(actor));
         return true;
     }
 
@@ -181,7 +181,7 @@ internal sealed class ChaoRest
         Vector3 delta=approach-actor.Position; delta.Y=0;
         if (hop<=0 && delta.Length()>.19f)
         {
-            bool water=walk.IsSwimmingAt(actor.Position);
+            bool water=walk.IsSwimmingAt(actor);
             var target=walk.RouteOffUpperPlatform(actor.Position,approach);
             bool ground=!water && !walk.Airborne && target==approach;
             if(ground)target=detour.Next(actor,approach,arrivalRadius:.19f);

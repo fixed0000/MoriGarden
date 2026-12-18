@@ -156,7 +156,7 @@ public partial class GardenGame
                 {
                     pet.GardenSeconds+=dt;life.Advance(dt);
                     if(!MainActivity.Allows(ChaoActivity.Leisure))MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
-                    MoveFriend(dt);wet|=GardenArt.IsPondWater(friend.Position) || chaoMotion.IsSwimmingAt(friend.Position);
+                    MoveFriend(dt);wet|=GardenArt.IsPondWater(friend.Position) || chaoMotion.IsSwimmingAt(friend);
                     if(moriLeisure.Observation.Watching)
                     {
                         watching+=dt;

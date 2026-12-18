@@ -97,6 +97,7 @@ public partial class ImportedChao : Node3D
         float progress=state.Form=="seed" ? 0 : state.SecondEvolutionProgress;
         model.development=new(1+progress*(state.Form=="stone" ? .12f : .025f),
             1+progress*(state.Form=="comet" ? .10f : .035f),1+progress*.025f);
+        ChaoBody.Apply(model,state,model.development);
     }
 
     public override void _PhysicsProcess(double delta)

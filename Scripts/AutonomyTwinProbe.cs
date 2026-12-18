@@ -158,7 +158,7 @@ internal static class AutonomyTwinProbe
             Gait=()=>Get<float>(g,"chaoGait"),Leisure=()=>((ChaoLeisure)leisure).CurrentDestinationId ?? "",
             Flags=()=>FlagString(Get<bool>(g,"sleeping"),swim.Active,Get<bool>(pillar,"Active"),Get<bool>(leisure,"Active"),
                 Get<bool>(interests,"Busy"),Get<bool>(rest,"Requested"),Get<bool>(nap,"IsVisiting"),motion.Airborne,
-                Get<float>(g,"callTime")>0,Get<bool>(touch,"Active"),Get<bool>(g,"carrying"),motion.IsSwimmingAt(friend.Position),
+                Get<float>(g,"callTime")>0,Get<bool>(touch,"Active"),Get<bool>(g,"carrying"),motion.IsSwimmingAt(friend),
                 Get<bool>(rising,"Active"),Get<bool>(g,"swimmingTrip"))};
     }
     private static Subject ResidentSubject(GardenEgg e,PetState s)
@@ -167,7 +167,7 @@ internal static class AutonomyTwinProbe
         return new Subject{Variant="resident",State=s,Body=e,Position=()=>e.Position,WanderGoal=()=>e.WanderGoal,Gait=()=>Get<float>(e,"gait"),Leisure=()=>e.LeisureExecutor.CurrentDestinationId ?? "",
             Flags=()=>FlagString(e.Asleep,e.SwimOuting.Active,e.Perch.Active,e.LeisureExecutor.Active,Get<bool>(interests,"Busy"),
                 Get<bool>(rest,"Requested"),Get<bool>(nap,"IsVisiting"),e.Motion.Airborne,e.CalledByPlayer,e.BeingPetted,e.IsCarried,
-                e.Motion.IsSwimmingAt(e.Position),Get<bool>(rising,"Active"),e.SwimOuting.Active)};
+                e.Motion.IsSwimmingAt(e),Get<bool>(rising,"Active"),e.SwimOuting.Active)};
     }
     // S sleep, O swim outing, P perch, L leisure, I interests, R rest requested, N island nap, A airborne,
     // C called, T touched, H held, Q in water, U rising, w Mori's swimmingTrip flag (resident: = O).

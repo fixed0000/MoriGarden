@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using Godot;
 
 namespace Mori;
@@ -11,6 +12,10 @@ internal sealed class DiscoveryIndicator
     private float nextScan;
     private DiscoveryInterest? current;
     private bool interested;
+    private bool canInviteCurrent;
+    private DiscoveryInterest? invitationFocus;
+    private float nextInvitationCheck;
+    internal DiscoveryInterest? Current=>canInviteCurrent ? current : null;
 
     internal DiscoveryIndicator(Node3D world)
     {
@@ -24,10 +29,19 @@ internal sealed class DiscoveryIndicator
     }
 
     internal void Update(float dt,Vector3 player,Camera3D camera,bool enabled,PetState state,
-        DiscoveryPerception perception,IEnumerable<DiscoverySession> sessions)
+        DiscoveryPerception perception,IEnumerable<DiscoverySession> sessions,
+        bool invitations,Func<DiscoveryInterest,string?> invitationLabel,Func<DiscoveryInterest,Vector3,bool> canInvite)
     {
-        if(!enabled) { current=null;marker.Hide();nextScan=0;return; }
+        if(!enabled)
+        {
+            current=invitationFocus=null;
+            canInviteCurrent=false;
+            marker.Hide();
+            nextScan=nextInvitationCheck=0;
+            return;
+        }
         nextScan-=dt;
+        nextInvitationCheck-=dt;
         if(nextScan<=0)
         {
             nextScan=.13f;
@@ -46,6 +60,15 @@ internal sealed class DiscoveryIndicator
             interested=false;
             foreach(var session in sessions)
                 if(session.Item==current && !session.Completed) { interested=true;break; }
+            var focus=invitations && current!=null &&
+                (-camera.GlobalBasis.Z).Dot((Anchor(current,camera)-camera.GlobalPosition).Normalized())>.94f
+                ? current : null;
+            if(focus!=invitationFocus || nextInvitationCheck<=0)
+            {
+                invitationFocus=focus;
+                nextInvitationCheck=.65f;
+                canInviteCurrent=focus!=null && canInvite(focus,player);
+            }
         }
         if(current==null || !GodotObject.IsInstanceValid(current) || !current.Usable(state) ||
             current.GlobalPosition.DistanceSquaredTo(player)>Radius*Radius)
@@ -54,6 +77,9 @@ internal sealed class DiscoveryIndicator
             return;
         }
         marker.GlobalPosition=Anchor(current,camera);
+        marker.Text=invitations
+            ? invitationLabel(current) ?? (canInviteCurrent ? "◆" : "◇")
+            : "◇";
         marker.Modulate=interested ? new Color("ebecd4f2") : new Color("d6e6c7dd");
         marker.Show();
     }
