@@ -60,7 +60,7 @@ public partial class GardenGame
                 for(int attempt=0;attempt<64 && first.Partner!=other;attempt++)
                 {
                     first.SetIntent(ExpeditionIntent.Observe,first.Body.Position,0);other.SetIntent(ExpeditionIntent.Observe,other.Body.Position,12);
-                    team.Decide(first,new(0,0,9));
+                    team.DecideForCheck(first,new(0,0,9));
                 }
                 if(first.Partner!=other)throw new Exception("Autonomous social choice never selected an eligible friend");
                 var socialStart=$"start {first.Body.Position} → {first.Goal}; other {other.Body.Position} → {other.Goal}";
@@ -79,7 +79,7 @@ public partial class GardenGame
                 for(int attempt=0;attempt<64 && first.Partner!=other;attempt++)
                 {
                     first.SetIntent(ExpeditionIntent.Observe,first.Body.Position,0);other.SetIntent(ExpeditionIntent.Observe,other.Body.Position,12);
-                    team.Decide(first,new(0,0,9));
+                    team.DecideForCheck(first,new(0,0,9));
                 }
                 if(first.Partner!=other || first.Intent!=ExpeditionIntent.Rest || other.Intent!=ExpeditionIntent.Rest ||
                     ExpeditionCompanion.Flat(first.Goal,other.Goal)<.7f)throw new Exception("Tired friends did not choose separate shared-rest spaces");

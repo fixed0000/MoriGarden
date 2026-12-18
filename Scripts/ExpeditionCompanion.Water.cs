@@ -41,7 +41,7 @@ internal sealed partial class ExpeditionCompanion
         }
         waterTrip=null;
         ResetGroundRoute("water and ground route reset");
-        blockedEdges.Clear();
+        steering.ForgetBlockedEdges();
         blockedWaterPosition=null;
         waterCheck=0;
         waterCall=false;

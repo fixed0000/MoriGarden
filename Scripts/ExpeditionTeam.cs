@@ -286,7 +286,8 @@ internal sealed class ExpeditionTeam
         return (facts,anyFriend);
     }
 
-    internal void Decide(ExpeditionCompanion m,Vector3 player)=>m.ChooseIntent(this,player);
+    // A check starts one intent directly (outside the frame and its admission).
+    internal void DecideForCheck(ExpeditionCompanion m,Vector3 player)=>m.ChooseIntent(this,player);
 
     // Resolve group formation and social places for an already selected intention.
     internal ExpeditionIntentTarget PlanIntentTarget(ExpeditionCompanion m,Vector3 player,ExpeditionIntent intent,

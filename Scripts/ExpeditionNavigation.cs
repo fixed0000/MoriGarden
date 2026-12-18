@@ -12,7 +12,7 @@ internal sealed partial class ExpeditionRouteGraph : AStar3D
     public override bool _FilterNeighbor(long fromId,long neighborId) => Blocked?.Invoke(fromId,neighborId)==true;
 }
 
-internal sealed class ExpeditionNavigation
+internal sealed class ExpeditionNavigation : IChaoRoutePlanner
 {
     private readonly ExpeditionRouteGraph graph=new();
     private readonly Dictionary<Vector2I,long> cells=new();
@@ -23,7 +23,7 @@ internal sealed class ExpeditionNavigation
     private static readonly Vector2I[] NeighborSteps={new(1,0),new(0,1),new(1,1),new(1,-1)};
     private readonly Node3D world;
     internal string Area { get; }
-    internal NavigationContext Ground { get; }
+    public NavigationContext Ground { get; }
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
     internal NaturalWaterBody Water=>water;
     internal ChaoFlightSurface FlightSurface { get; }
@@ -110,7 +110,7 @@ internal sealed class ExpeditionNavigation
         long a=ClosestPoint(from), b=ClosestPoint(to);
         return a<0 || b<0 ? System.Array.Empty<Vector3>() : graph.GetPointPath(a,b);
     }
-    internal Vector3[] Plan(CharacterBody3D actor,Vector3 goal,Func<long,long,bool>? blocked,out string reason)
+    public Vector3[] Plan(CharacterBody3D actor,Vector3 goal,Func<long,long,bool>? blocked,out string reason)
     {
         var from=actor.Position;
         var target=ChaoGroundNavigation.CheckPoint(actor,goal,Ground,goal.Y,.6f);
@@ -180,7 +180,7 @@ internal sealed class ExpeditionNavigation
         return local.OrderBy(id=>graph.GetPointPosition(id).DistanceSquaredTo(at)).Take(8);
     }
 
-    internal (long From,long To)? EdgeAt(Vector3 from,Vector3 to)
+    public (long From,long To)? EdgeAt(Vector3 from,Vector3 to)
     {
         long a=ClosestPoint(from), b=ClosestPoint(to);
         return a>=0 && b>=0 && a!=b && graph.ArePointsConnected(a,b) ? (Math.Min(a,b),Math.Max(a,b)) : null;

@@ -5,6 +5,15 @@ using Godot;
 namespace Mori;
 
 internal enum WanderStatus { Idle, Moving, Arrived, Failed }
+// U.9.2: an area's route graph (the expedition's ExpeditionNavigation). Building the waypoints is the
+// area's service; following them, the progress, the temporary edge exclusion and the recovery belong
+// to the one route executor of the Chao (ChaoWander).
+internal interface IChaoRoutePlanner
+{
+    Vector3[] Plan(CharacterBody3D actor,Vector3 goal,Func<long,long,bool>? blocked,out string reason);
+    (long From,long To)? EdgeAt(Vector3 from,Vector3 to);
+    NavigationContext Ground { get; }
+}
 internal readonly record struct WanderPick(Vector3 Goal,bool Found,string Note);
 
 // Ordinary ground walking shared by Mori and the garden residents, plus the local
@@ -177,6 +186,59 @@ internal sealed class ChaoWander
             if(route.Status!=ChaoRouteStatus.Unreachable)SetPath(original,via);
         }
         return route.Status==ChaoRouteStatus.Unreachable ? at : route.Aim(at,DetourArrival) ?? original;
+    }
+
+    // ---- U.9.2: the route through an area's graph (expedition), same route, steering and progress. ----
+    // Edges that gave no progress are excluded for EdgeBlockSeconds; a failed plan waits before the
+    // next one. The clock is the owner's action clock (it runs in the frame's clock phase).
+    internal const float WaypointRadius=.42f, EdgeBlockSeconds=6, PlanRetryDelay=.65f, ProgressRetryDelay=.25f;
+    private readonly Dictionary<(long,long),float> blockedEdges=new();
+    private float nextPlan;
+    internal int BlockedEdgeCount=>blockedEdges.Count;
+    internal void ForgetBlockedEdges()=>blockedEdges.Clear();
+    internal void PlanNow()=>nextPlan=0;
+    // A moved goal of the same action is planned again after a short pause (no restart, no thought).
+    internal void DelayPlan(float until)=>nextPlan=Math.Max(nextPlan,until);
+    internal Vector3 NextPlanned(CharacterBody3D actor,Vector3 goal,IChaoRoutePlanner planner,float clock,bool reopenAfterBlock,Vector3 player)
+    {
+        if(route.Status==ChaoRouteStatus.Arrived && route.Reopen("displaced from destination"))nextPlan=clock;
+        if(route.Status==ChaoRouteStatus.Unreachable && reopenAfterBlock && !route.IsProblem(goal))
+        {
+            ClearRoute("temporary block expired");
+            route.SetGoal(goal);
+        }
+        if(route.Status==ChaoRouteStatus.Planning && clock>=nextPlan)
+        {
+            foreach(var expired in new List<(long,long)>(blockedEdges.Keys))
+                if(blockedEdges[expired]<=clock)blockedEdges.Remove(expired);
+            bool Excluded(long a,long b) => blockedEdges.TryGetValue((Math.Min(a,b),Math.Max(a,b)),out float until) && until>clock;
+            var points=planner.Plan(actor,goal,blockedEdges.Count>0 ? Excluded : null,out string reason);
+            if(points.Length>0)route.SetPath(points);
+            else
+            {
+                if(reason.StartsWith("unsafe goal",StringComparison.Ordinal) || reason.StartsWith("goal has no",StringComparison.Ordinal))route.Fail(reason);
+                else route.Retry(reason);
+                nextPlan=clock+PlanRetryDelay;
+            }
+        }
+        var aim=route.Aim(actor.Position,WaypointRadius) ?? (route.Status==ChaoRouteStatus.Moving ? goal : actor.Position);
+        // U.9.1: a waypoint the player stands on is passed when the next leg is clear.
+        if(Flat(actor.Position-player)<1.15f && route.TryBypassWaypoint((current,next)=>
+            Mathf.Abs(current.Y-player.Y)<.6f && Flat(current-player)<WaypointRadius &&
+            ChaoGroundNavigation.CheckSegment(actor,actor.Position,next,planner.Ground)==GroundRejection.None))
+            aim=route.Aim(actor.Position,WaypointRadius) ?? goal;
+        return aim;
+    }
+    // Progress of a graph route; no progress excludes the edge under the Chao and plans again.
+    internal void TrackPlanned(CharacterBody3D actor,Vector3 aim,IChaoRoutePlanner planner,float clock,float dt,float pace)
+    {
+        bool intent=route.Status==ChaoRouteStatus.Moving;
+        var progress=TrackProgress(actor,aim,intent,dt,pace,out string? failure);
+        if(!intent || failure==null && progress==NavigationProgressState.Moving)return;
+        if(planner.EdgeAt(actor.Position,aim) is {} edge)blockedEdges[(edge.From,edge.To)]=clock+EdgeBlockSeconds;
+        route.Retry(failure ?? "no route progress");
+        ResetSteering();
+        nextPlan=clock+ProgressRetryDelay;
     }
 
     private void SetPath(Vector3 goal,Vector3? via)

@@ -90,9 +90,8 @@ internal sealed partial class ExpeditionCompanion
     private ChaoWander steering=>Layer.Autonomy.Wander;
     private ChaoRising rising=>Layer.Autonomy.Rising;
     private ChaoRoute<Vector3> route=>steering.GroundRoute;
-    private readonly Dictionary<(long,long),float> blockedEdges=new();
     private bool CompanionThinking => ChaoDecisionEngine.OwnsThought(Pet.State,this);
-    private float nextPlan, clock, elapsed, phase, followOrderUntil;
+    private float clock, elapsed, phase, followOrderUntil;
     private bool lying, sitRest;
     private EmotionOrb? Orb=>Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
     internal string RouteDebug=>$"goal {Goal}, {route.Status}, waypoint {route.Waypoint}, remaining {route.Remaining}, speed {motion.GroundSpeed}, no progress {route.Progress.NoProgressTime}, {route.Failure}";
@@ -176,7 +175,7 @@ internal sealed partial class ExpeditionCompanion
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         followOrderUntil=0;
         if(!keepCall)Layer.Autonomy.ClearCall();
-        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; nextPlan=0;
+        Intent=intent; Goal=goal; Remaining=duration; elapsed=0; steering.PlanNow();
         ChaoDecisionEngine.CancelThought(Pet.State,this,"Intent replaced");
         if(idea)ChaoDecisionEngine.BeginThought(Pet.State,this,thought ?? ChaoDecisionEngine.Deliberate(Pet.State,
             new(intent.ToString(),"Choose expedition intent",.45f,.55f,0,.25f,.12f,2)));
@@ -192,7 +191,7 @@ internal sealed partial class ExpeditionCompanion
         if(Goal.DistanceTo(goal)<=(TargetTolerance<.3f ? .05f : .65f))return;
         Goal=goal;GoalUpdates++;
         if(Action is {} action && Lifecycle.Owns(action)){action.Target=TargetOf(goal);action.NavigationReplans++;}
-        nextPlan=Math.Max(nextPlan,clock+.12f);
+        steering.DelayPlan(clock+.12f);
         route.SetGoal(goal);
         steering.ResetSteering();
     }
@@ -215,7 +214,7 @@ internal sealed partial class ExpeditionCompanion
         ChaoDecisionEngine.CancelThought(Pet.State,this,reason);
         ChaoThought.Clear(Art,Pet.State,this); Orb?.SetMealHappy(false);
         ImportedChao.ClearActionPause(Art); ImportedChao.StandForAction(Art);
-        ResetGroundRoute(reason); blockedEdges.Clear();
+        ResetGroundRoute(reason); steering.ForgetBlockedEdges();
         Intent=ExpeditionIntent.Observe; Remaining=0;
     }
     internal void BeginHeld()
@@ -441,34 +440,11 @@ internal sealed partial class ExpeditionCompanion
         return !motion.Airborne && nav.Water.Depth(point)<=.018f &&
             Body.MoveAndCollide(Vector3.Down*.12f,testOnly:true) is {} floor && floor.GetNormal().Y>.52f;
     }
+    // The walk of an action: the route is the Chao's one ground route (ChaoWander), planned through
+    // the area's graph; only the water edge and the gait are the expedition's.
     private void WalkGround(float dt,ExpeditionNavigation nav,Vector3 player,PetState state,Vector3 delta)
     {
-        if(route.Status==ChaoRouteStatus.Arrived && route.Reopen("displaced from destination"))nextPlan=clock;
-        if(route.Status==ChaoRouteStatus.Unreachable && Intent==ExpeditionIntent.Follow && !route.IsProblem(Goal))
-        {
-            ResetGroundRoute("temporary block expired");
-            route.SetGoal(Goal);
-        }
-        if(route.Status==ChaoRouteStatus.Planning && clock>=nextPlan)
-        {
-            foreach(var expired in new List<(long,long)>(blockedEdges.Keys))
-                if(blockedEdges[expired]<=clock)blockedEdges.Remove(expired);
-            bool Excluded(long a,long b) => blockedEdges.TryGetValue((Math.Min(a,b),Math.Max(a,b)),out float until) && until>clock;
-            var points=nav.Plan(Body,Goal,blockedEdges.Count>0 ? Excluded : null,out string reason);
-            if(points.Length>0)route.SetPath(points);
-            else
-            {
-                if(reason.StartsWith("unsafe goal",StringComparison.Ordinal) || reason.StartsWith("goal has no",StringComparison.Ordinal))route.Fail(reason);
-                else route.Retry(reason);
-                nextPlan=clock+.65f;
-            }
-        }
-        const float waypointRadius=.42f;
-        var aim=route.Aim(Body.Position,waypointRadius) ?? (route.Status==ChaoRouteStatus.Moving ? Goal : Body.Position);
-        if(Flat(Body.Position,player)<1.15f && route.TryBypassWaypoint((current,next)=>
-            Mathf.Abs(current.Y-player.Y)<.6f && Flat(current,player)<waypointRadius &&
-            ChaoGroundNavigation.CheckSegment(Body,Body.Position,next,nav.Ground)==GroundRejection.None))
-            aim=route.Aim(Body.Position,waypointRadius) ?? Goal;
+        var aim=steering.NextPlanned(Body,Goal,nav,clock,reopenAfterBlock:Intent==ExpeditionIntent.Follow,player);
         var toward=aim-Body.Position;toward.Y=0;
         steering.ContextOverride=nav.Ground;
         toward=steering.Steer(Body,toward,dt,player);
@@ -478,15 +454,7 @@ internal sealed partial class ExpeditionCompanion
         bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);
-        bool intent=route.Status==ChaoRouteStatus.Moving;
-        float pace=ChaoPlayerCall.Pace(state.Run,state.RunAbility,running);
-        var progress=steering.TrackProgress(Body,aim,intent,dt,pace,out string? failure);
-        if(!intent || failure==null && progress==NavigationProgressState.Moving)return;
-
-        if(nav.EdgeAt(Body.Position,aim) is {} edge)blockedEdges[edge]=clock+6;
-        route.Retry(failure ?? "no route progress");
-        steering.ResetSteering();
-        nextPlan=clock+.25f;
+        steering.TrackPlanned(Body,aim,nav,clock,dt,ChaoPlayerCall.Pace(state.Run,state.RunAbility,running));
     }
 
     internal void Face(Vector3 target,float dt)
