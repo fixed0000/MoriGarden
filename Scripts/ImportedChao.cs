@@ -45,8 +45,19 @@ public partial class ImportedChao : Node3D
     // (U.5) Eyes for simulation in the actor's frame. Upright poses keep the standing height; a
     // posture that moves the whole body (crawling, swimming, lying, getting up, distress) carries
     // the authored rest eye point with the body root. Head turns, gestures and blinks never move it.
-    internal Vector3 SimulationEyeOffset=>PoseKind is ChaoPoseKind.Crawl or ChaoPoseKind.Water or ChaoPoseKind.Sleep or
+    // On all fours the eyes follow the established crawl posture (body pitch and the raised chin
+    // about the head pivot), not the live stroke rocking or the frame-paced easing onto all fours,
+    // so sight on the ground never depends on presentation timing.
+    internal Vector3 SimulationEyeOffset=>PoseKind==ChaoPoseKind.Crawl ? CrawlEyeOffset() :
+        PoseKind is ChaoPoseKind.Water or ChaoPoseKind.Sleep or
         ChaoPoseKind.Rest or ChaoPoseKind.Rise or ChaoPoseKind.Distress ? Transform*(restEyeLocal*development) : Vector3.Up*SimulationEyeHeight;
+    private Vector3 restHeadLocal=Vector3.Up*.235f;
+    private Vector3 CrawlEyeOffset()
+    {
+        var eye=restEyeLocal*development;var pivot=restHeadLocal*development;
+        var raised=pivot+Basis.FromEuler(new(Mathf.DegToRad(CrawlChin),0,0))*(eye-pivot);
+        return new Transform3D(Basis.FromEuler(new(Mathf.DegToRad(CrawlPitch),0,0)),Vector3.Up*CrawlHeight)*raised;
+    }
     private bool crawls, wasCrawling;
     internal static bool IsCrawling(Node3D art) => art is ImportedChao model && model.wasCrawling;
     // The model crawls instead of walking (young Chao); it cannot stand to hold a large item.
@@ -1091,6 +1102,7 @@ public partial class ImportedChao : Node3D
             model.eyeInPivot=eyeCenter/eyes;
             model.restEyeLocal=model.ToLocal(model.VisualEyes);
             model.restEyeHeight=model.restEyeLocal.Y;
+            model.restHeadLocal=model.ToLocal(head.GlobalPosition);
         }
         var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.508f,-.015f) };
         model.AddChild(orb);
