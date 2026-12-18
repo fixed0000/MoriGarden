@@ -15,9 +15,11 @@ internal interface IChaoLayerOwner
     bool Hatched { get; }
     string Id { get; }
     string Color { get; }
-    GardenGame? Garden { get; }
+    IChaoAutonomyLocation? Location=>null;
     Node3D World { get; }
     GardenActivityAdapter? Adapter=>null;
+    GardenActivityContext? ActivityContext=>null;
+    bool WateringUsesBody=>false;
     GardenActivityAdapter? AdapterIfCreated { get; }
     GardenCourtship? Courtship { get; }
     AudioStreamPlayer3D? SwimSound=>null;
@@ -132,9 +134,9 @@ internal sealed class ChaoInteractionLayer
         var a=Autonomy;
         if(!owner.Environment.Coordinated)return; // U.8.5в: the area's coordinator (suspended by the navigation fixture)
         if(owner.Adapter is not {} adapter)return;
-        if(State is {} state && owner.Garden is {} game)
-            adapter.Begin(dt,state,game.ActivityContext,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
-                game.GardenSocialUses(Body),a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || game.GardenWateringUses(Body)); // U.8.4е: the swim outing too; U.8.5ж: a requested one is already the excursion (the main Chao's rule)
+        if(State is {} state && owner.ActivityContext is {} context)
+            adapter.Begin(dt,state,context,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
+                owner.Location?.SocialOwns(Body)==true,a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || owner.WateringUsesBody);
         if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
             adapter.Coordinator.ProtectTransition("protected physical transition");
     }
@@ -520,9 +522,8 @@ internal sealed class ChaoInteractionLayer
         var state=State!;
         ImportedChao.ApplyDevelopment(Art,state);
         Voice.Step(Art,state,Asleep || Autonomy.IslandNap.IsNapping,dt,Reserved || owner.Courtship?.IsPaired(Body)==true);
-        var garden=owner.Garden;
         var frame=new ChaoAutonomyContext(Body,Art,actorView ??=()=>owner.Adapter,state,owner.Id,
-            garden,owner.World,
+            owner.Location,owner.World,
             items.FruitSlots ?? Enumerable.Empty<FruitTree>(),items.Toys,items.FruitCarrier,items.WateringCan,owner.Courtship,owner.Color,
             Motion,Distress,Impact,owner.SwimSound,physiologyStep ??=StepPhysiology,Reserved,GD.Randf,
             Environment:owner.Environment);

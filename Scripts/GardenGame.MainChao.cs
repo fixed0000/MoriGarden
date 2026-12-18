@@ -21,9 +21,11 @@ public partial class GardenGame
         public bool Hatched=>!game.pet.IsEgg;
         public string Id=>"main";
         public string Color=>MainChaoColor;
-        public GardenGame? Garden=>game;
+        public IChaoAutonomyLocation Location=>game;
         public Node3D World=>game.world;
         public GardenActivityAdapter Adapter=>game.MainActivity;
+        public GardenActivityContext ActivityContext=>game.ActivityContext;
+        public bool WateringUsesBody=>game.GardenWateringUses(Body);
         public GardenActivityAdapter? AdapterIfCreated=>game.mainActivity;
         public GardenCourtship? Courtship=>game.courtship;
         public AudioStreamPlayer3D SwimSound=>game.mainSwimSound;

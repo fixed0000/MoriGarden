@@ -103,13 +103,16 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     bool IChaoLayerOwner.Hatched=>Data.Hatched;
     string IChaoLayerOwner.Id=>Data.Id;
     string IChaoLayerOwner.Color=>Data.Color;
-    GardenGame? IChaoLayerOwner.Garden=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
+    private GardenGame? SceneGarden=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
+    IChaoAutonomyLocation? IChaoLayerOwner.Location=>SceneGarden;
+    GardenActivityContext? IChaoLayerOwner.ActivityContext=>SceneGarden?.ActivityContext;
+    bool IChaoLayerOwner.WateringUsesBody=>SceneGarden?.GardenWateringUses(this)==true;
     Node3D IChaoLayerOwner.World=>GetParent() as Node3D ?? this;
     GardenActivityAdapter IChaoLayerOwner.Adapter=>ActivityAdapter;
     GardenActivityAdapter? IChaoLayerOwner.AdapterIfCreated=>activityAdapter;
     GardenCourtship? IChaoLayerOwner.Courtship=>Courtship;
     AudioStreamPlayer3D IChaoLayerOwner.SwimSound=>swimSound;
-    ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>(IsInsideTree() ? GetTree().CurrentScene as GardenGame : null)?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
+    ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>SceneGarden?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
     void IChaoLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
     void IChaoLayerOwner.Place(Vector3 at){ Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z; }
     void IChaoLayerOwner.Hatch()

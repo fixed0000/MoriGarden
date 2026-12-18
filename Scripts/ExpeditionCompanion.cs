@@ -127,7 +127,6 @@ internal sealed partial class ExpeditionCompanion
         public bool Hatched=>!State.IsEgg;
         public string Id=>member.Pet.Id;
         public string Color=>member.Pet.Color;
-        public GardenGame? Garden=>null;
         public Node3D World=>world;
         public GardenActivityAdapter? AdapterIfCreated=>null;
         public GardenCourtship? Courtship=>null;
