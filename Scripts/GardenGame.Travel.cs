@@ -180,6 +180,15 @@ public partial class GardenGame
         catch (Exception ex) { ReportSaveFailure(ex); }
     }
 
+    // Quit tears the scene down while the engine is still alive: release every unreachable
+    // managed wrapper now. Otherwise the .NET finalizer thread disposes RefCounted resources
+    // after the engine freed them (FATAL !rc_owner / 0xC000001D on exit).
+    public override void _ExitTree()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest) { Save(); GetTree().Quit(); }
