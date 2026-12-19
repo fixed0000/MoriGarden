@@ -76,8 +76,9 @@ internal sealed partial class DiscoverySystem
         string id=pet.Pet.Id;
         if(sessions.TryGetValue(id,out var session))
         {
+            if(!pet.Lifecycle.Owns(session.Action)) { Cancel(pet,"action replaced",false);return; }
             if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);return; }
-            if(session.Phase==DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
+            if(session.Phase is DiscoveryPhase.Notice or DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
             { Cancel(pet,"Critical physiological need");return; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner()) ||
                 session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");return; }
@@ -100,6 +101,7 @@ internal sealed partial class DiscoverySystem
     }
     internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null)
     {
+        if(ChaoDecisionEngine.CriticalNeed(pet.Pet.State))return;
         var memory=Memory(pet);
         var candidates=Perception.Nearby(pet.Body.Position,Perception.SearchRadius).Where(item=>item!=playerInvitation?.Item &&
             item!=playerStudy?.Item && item.Usable(owner()) &&
@@ -139,7 +141,7 @@ internal sealed partial class DiscoverySystem
     {
         if(item==playerInvitation?.Item || item==playerStudy?.Item && !invited)return false;
         bool firstStudyInvitation=invited && Memory(pet).Find(item.Definition.Id)?.Visits==0;
-        if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || !item.Usable(owner()) ||
+        if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) || !item.Usable(owner()) ||
             !requested && !firstStudyInvitation && !Memory(pet).CanConsider(item.Definition,Now) || plan.Choice==DiscoveryChoice.Ignore)return false;
         ResourceReservation? lease=null;
         var point=plan.Choice==DiscoveryChoice.Approach ? Reservations.Reserve(item,pet,nav,team,out lease) : pet.Body.Position;
@@ -149,7 +151,12 @@ internal sealed partial class DiscoverySystem
             Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
             pet.Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryNoticed,item.Definition.Id);
             // The study is the companion's own action; this system is its cancel executor.
-            var session=new DiscoverySession(pet,item,plan,point.Value,novel,requested,(outcome,why)=>Cancel(pet,why,false,outcome));
+            DiscoverySession? session=null;
+            session=new DiscoverySession(pet,item,plan,point.Value,novel,requested,(outcome,why)=>
+            {
+                if(sessions.TryGetValue(pet.Pet.Id,out var current) && ReferenceEquals(current,session))
+                    Cancel(pet,why,false,outcome);
+            });
             var held=lease==null || session.Action==null ? lease : Reservations.Adopt(lease,pet,session.Action);
             if(session.Action==null || lease!=null && held==null)
             {
@@ -166,14 +173,18 @@ internal sealed partial class DiscoverySystem
     }
     internal bool Request(ExpeditionCompanion pet,DiscoveryInterest item)
     {
-        if(pet.Sleeping || pet.Pet.State.Energy<15 || pet.Pet.State.Joy<10 || pet.Pet.State.RelationshipWith()<-50 ||
+        if(pet.Sleeping || pet.Pet.State.Energy<15 || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) ||
+            pet.Pet.State.Joy<10 || pet.Pet.State.RelationshipWith()<-50 ||
             item.Interaction==null || !Perception.Visible(pet,item,false))return false;
         if(sessions.ContainsKey(pet.Pet.Id))Cancel(pet,"player request");
         var plan=Choose(pet,item,requested:true);
         return Start(pet,item,plan,false,requested:true);
     }
     internal void Present(ExpeditionCompanion pet,Vector3 player,float dt)
-    { if(!pet.Transitioning && sessions.TryGetValue(pet.Pet.Id,out var session))DiscoveryPresentation.Pose(session,player,dt); }
+    {
+        if(!pet.Transitioning && sessions.TryGetValue(pet.Pet.Id,out var session) && pet.Lifecycle.Owns(session.Action))
+            DiscoveryPresentation.Pose(session,player,dt);
+    }
     internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
         nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;
     internal bool Complete(DiscoverySession session)
@@ -222,7 +233,8 @@ internal sealed partial class DiscoverySystem
     {
         bool Watching(ExpeditionCompanion p)=>sessions.TryGetValue(p.Pet.Id,out var s) && s.Item==source.Item && s.Plan.Choice==DiscoveryChoice.Observe && s.Phase==DiscoveryPhase.Observe;
         foreach(var peer in team.Where(p=>p!=source.Pet && (!p.Busy && !sessions.ContainsKey(p.Pet.Id) || Watching(p)) && p.ReadyForDiscovery &&
-            !p.FollowingOrder && p.Pet.State.Energy>30 && ExpeditionCompanion.Flat(p.Body.Position,source.Pet.Body.Position)<7)
+            !p.FollowingOrder && p.Pet.State.Energy>30 && !ChaoDecisionEngine.CriticalNeed(p.Pet.State) &&
+            ExpeditionCompanion.Flat(p.Body.Position,source.Pet.Body.Position)<7)
             .OrderByDescending(p=>p.Pet.State.Sociability+p.Pet.State.Curiosity))
         {
             var relation=owner().SocialLink(source.Pet.Pet.Id,peer.Pet.Id);

@@ -60,12 +60,38 @@ public partial class ChaoAutonomyFixture : Node3D
 
             first.SetIntent(ExpeditionIntent.Observe,first.Body.Position,90);
             await Frames(120);
+            first.Pet.State.Energy=5;
+            await Frames(1);
+            Require(ChaoDecisionEngine.CriticalNeed(first.Pet.State),"critical-fatigue input is active");
+            var previousAction=first.Action;
+            Require(!team.Discoveries.Start(first,item,new(DiscoveryChoice.Approach,0,false,false),true) &&
+                ReferenceEquals(previousAction,first.Action) && team.Discoveries.Reservations.Count==0,
+                "critical fatigue refuses a study before acquiring its action and reservation");
             first.Pet.State.Energy=80;
+            await Frames(1);
+            item.Available=false;
+            Require(!team.Discoveries.Start(first,item,new(DiscoveryChoice.Approach,1,false,false),true) &&
+                ReferenceEquals(previousAction,first.Action),"an unavailable object does not change the current action");
+            item.Available=true;
             Require(team.Discoveries.Start(first,item,new(DiscoveryChoice.Approach,1,false,false),true),"available object uses the study session");
             var action=first.Action;
             for(int i=0;i<35 && team.Discoveries.HasSession(first);i++)await Frames(60);
             Require(action?.Outcome==ChaoActionOutcome.Success && team.Discoveries.StudiesGranted==1 && team.Discoveries.Reservations.Count==0,
                 $"one object result with resources released ({action?.Outcome}: {action?.EndReason}, {first.RouteDebug})");
+
+            var observation=new DiscoveryPlan(DiscoveryChoice.Observe,1,false,false);
+            Require(team.Discoveries.Start(first,item,observation,false,requested:true),"observation uses a lifecycle slot even without a spatial reservation");
+            var staleCallback=first.Action!.CancelExecutor!;
+            first.SetIntent(ExpeditionIntent.Investigate,first.Body.Position,20);
+            var replacement=first.Action;
+            await Frames(1);
+            Require(!team.Discoveries.HasSession(first) && ReferenceEquals(replacement,first.Action),"stale observation stops without changing its replacement");
+            first.SetIntent(ExpeditionIntent.Observe,first.Body.Position,20);
+            Require(team.Discoveries.Start(first,item,observation,false,requested:true),"observation can start again");
+            var current=first.Action;
+            staleCallback(ChaoActionOutcome.Cancelled,"old test callback");
+            Require(team.Discoveries.HasSession(first) && ReferenceEquals(current,first.Action) && first.Lifecycle.Owns(current),
+                "a stale callback cannot cancel a new observation");
             team.End("test finished");
             Require(team.Members.All(m=>m.Lifecycle.Current==null),"all actions released on exit");
             GD.Print("CHAO_AUTONOMY_FIXTURE_OK");
