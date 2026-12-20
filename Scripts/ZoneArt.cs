@@ -20,59 +20,10 @@ public static class ZoneArt
         _ => "CHAO STADIUM"
     };
 
-    public static void Portal(Node3D root, Vector3 position, string title, Color color,float scale=1,Material? stone=null)
-    {
-        if(stone==null)
-        {
-            TravelPortal(root,position,title,color,scale);
-            return;
-        }
-        var portal = new Node3D { Position = position,Scale=Vector3.One*scale }; root.AddChild(portal);
-        for (int side = -1; side <= 1; side += 2)
-        {
-            var post=GardenArt.Shape(portal, new BoxMesh(), new(side * 1.65f, .95f, 0), new(.6f,1.9f,.9f), color);
-            if (stone!=null) post.MaterialOverride=stone;
-            Solid(portal, new(side * 1.65f, .95f, 0), new(.6f,1.9f,.9f));
-        }
-        for (int i = 0; i <= 10; i++)
-        {
-            float angle = i * Mathf.Pi / 10;
-            var voussoir = GardenArt.Shape(portal, new BoxMesh(),
-                new(Mathf.Cos(angle)*1.65f,1.9f+Mathf.Sin(angle)*1.65f,0),
-                new(.62f,.64f,.9f), color.Lerp(new Color("615e55"), i%2==0 ? .13f : 0));
-            if (stone!=null) voussoir.MaterialOverride=stone;
-            voussoir.Rotation = new(0,0,angle);
-            voussoir.CreateConvexCollision();
-        }
-        var vault = GardenArt.Cylinder(portal,new(0,1.9f,-.32f),1.45f,.12f,new("202e32"));
-        vault.RotationDegrees = new(90,0,0);
-        GardenArt.Shape(portal, new BoxMesh(), new(0,.95f,-.32f), new(2.9f,1.9f,.12f), new("202e32")).CreateConvexCollision();
-        GardenArt.Sign(portal, title, new(0,4.3f,0), GardenArt.Cream);
-        GardenArt.Shape(portal, new BoxMesh(), new(0,.055f,.25f),new(3.25f,.09f,1.8f),new("9e8e70"));
-    }
-
-    private static void TravelPortal(Node3D root,Vector3 position,string title,Color color,float scale)
-    {
-        var portal=new Node3D { Name="TravelPortal",Position=position,Scale=Vector3.One*scale };
-        root.AddChild(portal);
-        var material=new ShaderMaterial { Shader=new Shader { Code="""
-            shader_type spatial;
-            render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-            uniform vec4 tint : source_color;
-            void fragment() {
-                vec2 p=(UV-.5)*2.0;
-                float radius=length(p);
-                float shimmer=sin(p.y*9.0-TIME*1.5+p.x*2.7)*.06;
-                float halo=exp(-pow((radius-.78)*9.0,2.0));
-                ALBEDO=mix(tint.rgb,vec3(.73,.96,.92),.52+halo*.26);
-                ALPHA=(1.0-smoothstep(.78,1.0,radius))*(.19+halo*.48+shimmer);
-            }
-            """ } };
-        material.SetShaderParameter("tint",color);
-        portal.AddChild(new MeshInstance3D { Mesh=new QuadMesh { Size=new(2.65f,3.15f) },
-            MaterialOverride=material,Position=new(0,1.53f,0),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
-        GardenArt.Sign(portal,title,new(0,3.2f,0),GardenArt.Cream);
-    }
+    public static void Portal(Node3D root,Vector3 position,string title,Color color,float scale=1,
+        Material? stone=null,float yaw=0)
+        => PortalArt.Build(root,position,yaw,title,new(2.8f*scale,3.35f*scale,.46f*scale,
+            .78f*scale,color,new("719b9b"),stone));
 
     public static void Solid(Node3D root, Vector3 pos, Vector3 size,bool stone=false)
     {
@@ -138,27 +89,6 @@ public static class ZoneArt
                 GardenLobbyGate+new Vector3(0,-.24f,.08f),new(4.38f,.48f,1.82f),gardenStone));
             return;
         }
-        GardenArt.Cylinder(root, new(0,-.1f,0),14,.3f,new(zone == GardenZone.Lobby ? "c4cbd5" : "9bbd9a"));
-        GardenArt.Cylinder(root, new(0,.06f,0),4,.05f,new(zone == GardenZone.Lobby ? "e4d5b2" : "d5ceaa"));
-        for (int i=0;i<24;i++)
-        {
-            float a = i * Mathf.Tau / 24;
-            if (zone==GardenZone.Lobby && i is 8 or 9) continue;
-            Vector3 p = new(Mathf.Cos(a)*13,1.5f,Mathf.Sin(a)*13);
-            GardenArt.Shape(root,new BoxMesh(),p,new(1.4f,3,1.4f),new(zone==GardenZone.Lobby?"7d91ad":"b4a591"));
-            Solid(root,p,new(1.4f,3,1.4f));
-        }
-        Portal(root,new(0,0,-10),zone==GardenZone.Stadium ? "PLAZA" : "GARDEN",new("a9c99f"));
-        if (zone == GardenZone.Lobby)
-        {
-            Portal(root,PlazaCoastalGate,"COASTAL COVE",new("b5a78b"));
-            GardenArt.Cylinder(root,PlazaStadiumPad+Vector3.Up*.07f,1.35f,.13f,new("7d9b8f"));
-            GardenArt.Sign(root,"STADIUM PAD",PlazaStadiumPad+Vector3.Up*1.4f,GardenArt.Cream);
-            GardenArt.Shape(root,new BoxMesh(),PlazaShop+new Vector3(0,.47f,0),new(2.45f,.92f,1.16f),new("a28c6e"));
-            GardenArt.Sign(root,"EGG SHOP",PlazaShop+Vector3.Up*1.65f,GardenArt.Cream);
-            GardenArt.Sign(root,"MORI WORLD",new(0,5,-4),GardenArt.Cream);
-            for (int i=0;i<8;i++)
-                GardenArt.Cylinder(root,new(0,.11f,7-i*2),.75f,.07f,new("eee5cb"));
-        }
+        PlazaArt.Build(root);
     }
 }

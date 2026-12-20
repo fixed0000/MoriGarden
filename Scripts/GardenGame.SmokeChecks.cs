@@ -1907,6 +1907,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--player-stars-check")){RunPlayerStarsChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-check")){RunWaterChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--gardens-check")){RunGardenChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--portal-visual-review")){RunPortalVisualReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pond-check")){RunPondChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--blocks-check")){RunBlocksChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--race-audit")){RunRaceAudit();return true;}

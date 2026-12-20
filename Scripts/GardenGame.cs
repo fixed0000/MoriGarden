@@ -185,6 +185,7 @@ public partial class GardenGame : Node3D
         "--player-stars-check",
         "--water-check",
         "--gardens-check",
+        "--portal-visual-review",
         "--pond-check",
         "--blocks-check",
         "--race-audit",

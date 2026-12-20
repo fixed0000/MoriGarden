@@ -38,7 +38,8 @@ internal sealed class WorldTravel
         if(zone==GardenZone.Garden)StadiumArt.PrizeToys(world,save);
         foreach(var route in WorldCatalog.Default.Exits(AreaId(zone),save.Expedition))
             if (WorldCatalog.Default.IsExpedition(route.To) || zone==GardenZone.Expedition)
-                ZoneArt.Portal(world,Point(route.Entrance),WorldCatalog.Default.Areas[route.To].Title,new("849282"));
+                ZoneArt.Portal(world,Point(route.Entrance),WorldCatalog.Default.Areas[route.To].Title,new("849282"),
+                    scale:zone==GardenZone.Lobby ? 1.15f : 1f);
         if(zone==GardenZone.Expedition && ExpeditionArea==WorldCatalog.Greenhouse)
             world.GetNode<GreenhouseMission>("GreenhouseMission").Bind(save);
         if(zone==GardenZone.Expedition)WildlifeHabitats.Build(world,save,ExpeditionArea);
