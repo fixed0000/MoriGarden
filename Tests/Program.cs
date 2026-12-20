@@ -77,6 +77,21 @@ if(Array.IndexOf(args,"--race-stamina-check")>=0)
         Console.WriteLine($"RACE_STAMINA: {row.Who,-6} {row.Course,-15} L{row.Level} finish {(row.Result.Finish<0 ? "DNF" : row.Result.Finish.ToString("0.0")),6}s place {row.Place} empty at {(row.Result.WindedAt<0 ? "-" : row.Result.WindedAt.ToString("0.0")+"s / "+(row.Result.WindedFraction*100).ToString("0")+"%"),-14} exhausted {row.Result.Winded:0.0}s spent {row.Result.Spent:0.0}");
     Console.WriteLine($"RACE_STAMINA_OK {checks}");return;
 }
+if(Array.IndexOf(args,"--stadium-stat-check")>=0)
+{
+    int failures=0;
+    void Report(bool pass,string label)
+    {
+        if(pass)Check(true,label);
+        else{Console.WriteLine("FAIL "+label);failures++;}
+    }
+    RaceStaminaChecks.Run(Report);
+    KarateChecks.Run(Report);
+    StadiumStatChecks.Run(Report);
+    Console.WriteLine($"STADIUM_STAT_CHECK {checks} passed, {failures} failed");
+    Environment.ExitCode=failures==0 ? 0 : 1;
+    return;
+}
 if(Array.IndexOf(args,"--shared-rest-shells-check")>=0){SharedRestShellChecks.Run(Check);Console.WriteLine($"SHARED_REST_SHELL_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--social-reactions-check")>=0){SocialReactionChecks.Run(Check);Console.WriteLine($"SOCIAL_REACTIONS_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--garden-observation-check")>=0){ObservationChecks.Run(Check);Console.WriteLine($"GARDEN_OBSERVATION_PURE_OK {checks}");return;}
@@ -235,5 +250,5 @@ GreenhouseChecks.Run(Check);
 WildlifeChecks.Run(Check);
 MemoryChecks.Run(Check);
 SportsChecks.Run(Check);
-RaceStaminaChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);
+RaceStaminaChecks.Run(Check);StadiumStatChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);
 Console.WriteLine($"{checks} checks passed.");

@@ -75,6 +75,7 @@ public sealed class ChaoRace
     // Stamina spent per second of race time: a steady cost plus a cost of the current speed, more
     // while a cheer boost lasts. The same rule for every entrant; there is no refill term.
     public const float DrainBase=.34f,DrainPerSpeed=.085f,BoostDrain=2.4f,CheerCost=2.5f,CheerBoost=1.65f,BoostSeconds=.65f;
+    private const float RaceStep=1f/60;
     public static float DrainRate(float speed,bool boosted)=>(DrainBase+Math.Max(0,speed)*DrainPerSpeed)*(boosted ? BoostDrain : 1);
     // Spends one step of Stamina from the state the entrant had at the start of the step.
     internal static void Spend(RaceEntrant racer,float dt)
@@ -85,24 +86,28 @@ public sealed class ChaoRace
     }
     public bool CanCheer(string id)
     {
-        var runner=Entrants.FirstOrDefault(e=>e.Id==id);return !Finished && Countdown<=0 && CheerCooldown<=0 && runner!=null && runner.FinishedAt<0 && runner.Fatigue>=CheerCost && !runner.Winded && !runner.Blocked && !runner.Traversal.OwnsMovement && runner.Traversal.Phase is not (RaceObstaclePhase.Prepare or RaceObstaclePhase.Takeoff or RaceObstaclePhase.Mount or RaceObstaclePhase.Land) && Course.TravelSurface(runner.Distance,runner.Pet,runner.Lane) is not (RaceSurface.Puzzle or RaceSurface.Choice);
+        var runner=Entrants.FirstOrDefault(e=>e.Id==id);
+        // Advance spends the first boosted step before applying the boost to movement.
+        return !Finished && Countdown<=0 && CheerCooldown<=0 && runner!=null && runner.FinishedAt<0
+            && runner.Fatigue-CheerCost>RaceStep*DrainRate(runner.Speed,true)
+            && !runner.Blocked && !runner.Traversal.BlocksCheer(runner.Distance)
+            && Course.TravelSurface(runner.Distance,runner.Pet,runner.Lane) is not (RaceSurface.Puzzle or RaceSurface.Choice);
     }
     public bool Cheer(string id)
     {
         if(!CanCheer(id))return false;var runner=Entrants.First(e=>e.Id==id);
-        runner.Fatigue=Math.Max(0,runner.Fatigue-CheerCost);runner.BoostRemaining=runner.Winded ? 0 : BoostSeconds;runner.Reaction="cheer";runner.ReactionTime=.7f;CheerCooldown=.16f;Cheers++;return true;
+        runner.Fatigue-=CheerCost;runner.BoostRemaining=BoostSeconds;runner.Reaction="cheer";runner.ReactionTime=.7f;CheerCooldown=.16f;Cheers++;return true;
     }
     public void Trip(RaceEntrant racer){if(racer.FinishedAt>=0)return;racer.Delay=1.8f;racer.TripAge=0;racer.Reaction="stumble";racer.ReactionTime=1.8f;racer.BoostRemaining=0;racer.Action=RaceAction.Fall;racer.Speed=0;}
     private double pendingTime;
     public void Step(float dt)
     {
         if(Finished || dt<=0 || !float.IsFinite(dt))return;
-        const float step=1f/60;
         pendingTime+=dt;
-        while(pendingTime+1e-8>=step && !Finished)
+        while(pendingTime+1e-8>=RaceStep && !Finished)
         {
-            Advance(step);
-            pendingTime-=step;
+            Advance(RaceStep);
+            pendingTime-=RaceStep;
         }
     }
     private void Advance(float dt)

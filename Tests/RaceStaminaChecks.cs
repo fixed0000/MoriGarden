@@ -58,6 +58,17 @@ internal static class RaceStaminaChecks
         check(!race.Cheer("chosen"),"A second press inside the cooldown is ignored");
         race.Step(.8f);me.Fatigue=ChaoRace.CheerCost-.01f;float low=me.Fatigue;
         check(!race.CanCheer("chosen") && !race.Cheer("chosen") && me.Fatigue==low && me.BoostRemaining<=0,"Cheer is refused without enough Stamina and costs nothing");
+        me.Fatigue=ChaoRace.CheerCost;
+        check(!race.CanCheer("chosen") && !race.Cheer("chosen") && me.Fatigue==ChaoRace.CheerCost,
+            "Race cheer cannot charge its fee when no Stamina would remain for even one boosted step");
+        var atGate=Field("race-crab-pool-1",Athlete(650));
+        var approaching=atGate.Entrants[0];
+        float entry=atGate.Course.Lengths.TakeWhile((_,i)=>atGate.Course.Surfaces[i]!=RaceSurface.Swim).Sum()-.20f;
+        while(approaching.Distance<entry-.0001f && !atGate.Finished)atGate.Step(1f/60);
+        float gateBar=approaching.Fatigue;
+        bool rejected=!atGate.CanCheer(approaching.Id) && !atGate.Cheer(approaching.Id);
+        check(!approaching.Traversal.OwnsMovement && approaching.Distance>=entry-.0001f && rejected && approaching.Fatigue==gateBar,
+            "A race cheer cannot charge Stamina on the frame before a water entrance takes ownership");
         me.Fatigue=0;check(!race.Cheer("chosen") && me.Winded,"An exhausted Chao cannot be boosted");
         var fallen=Field("race-crab-pool-1",Athlete(400));fallen.Step(4);fallen.Trip(fallen.Entrants[0]);float spare=fallen.Entrants[0].Fatigue;
         check(!fallen.Cheer("chosen") && fallen.Entrants[0].BoostRemaining==0 && fallen.Entrants[0].Fatigue==spare,"A fallen Chao is not boosted and is not charged");

@@ -19,6 +19,9 @@ public sealed class RaceTraversal
     public float Age {get;private set;}
     public float Progress=>active is {} gate ? Math.Clamp(Age/gate.Seconds,0,1) : 0;
     public bool OwnsMovement=>active!=null;
+    private bool AtNextGate(float distance)=>next<gates.Count && distance>=gates[next].At-.0001f;
+    internal bool BlocksCheer(float distance)=>OwnsMovement || AtNextGate(distance)
+        || Phase is RaceObstaclePhase.Prepare or RaceObstaclePhase.Takeoff or RaceObstaclePhase.Mount or RaceObstaclePhase.Land;
     public int CompletedActions {get;private set;}
     public float Travelled {get;private set;}
     public Vector3 Position {get;private set;}
@@ -63,7 +66,7 @@ public sealed class RaceTraversal
     public bool Tick(RaceCourse course,RaceEntrant racer,float dt)
     {
         if(!initialized)Initialize(course,racer.Pet,racer.Lane);
-        if(active==null && next<gates.Count && racer.Distance>=gates[next].At-.0001f){active=gates[next++];Age=0;}
+        if(active==null && AtNextGate(racer.Distance)){active=gates[next++];Age=0;}
         if(active is not {} gate)
         {
             var here=course.Sample(racer.Distance);float takeoff=course.TakeoffFraction(here.Section,racer.Lane);

@@ -76,10 +76,14 @@ public sealed class ChaoKarate
     public static float MissCost(PetState pet)=>9*(1-pet.StaminaAbility/990f*.70f);
     public static float Defence(PetState pet)=>1+pet.SwimAbility/990f*1.8f;
     public static float CheerRecovery(PetState pet)=>4+pet.LuckAbility/990f*4;
+    private KarateFighter? Fighter(string id)=>A.Id==id ? A : B.Id==id ? B : null;
+    private bool CanCheer(KarateFighter? fighter)=>fighter!=null && !Finished && Countdown<=0
+        && CheerCooldown<=0 && fighter.Zeal<KarateFighter.MaxZeal;
+    public bool CanCheer(string id)=>CanCheer(Fighter(id));
     public bool Cheer(string id)
     {
-        var fighter=A.Id==id ? A : B.Id==id ? B : null;
-        if(fighter==null || Finished || Countdown>0 || CheerCooldown>0 || fighter.Zeal>=KarateFighter.MaxZeal)return false;
+        var fighter=Fighter(id);
+        if(fighter==null || !CanCheer(fighter))return false;
         fighter.CheerReaction=.65f;fighter.Zeal=Math.Min(KarateFighter.MaxZeal,fighter.Zeal+CheerRecovery(fighter.Pet));CheerCooldown=.12f;return true;
     }
     public static double Weight(KarateAction action,KarateFighter self,KarateFighter other)
@@ -139,11 +143,11 @@ public sealed class ChaoKarate
     private static void Act(KarateFighter f,KarateFighter other,float dt)
     {
         f.StrikeAge+=dt;f.BlockAge+=dt;f.CheerReaction=Math.Max(0,f.CheerReaction-dt);f.ActionTime+=dt;f.Position+=f.Push*dt;f.Push*=MathF.Exp(-5*dt);
-        f.Zeal=Math.Max(0,f.Zeal-ZealDrain(f.Pet)*dt);if(f.Zeal<=0)f.NeedsMeditation=true;
+        SpendZeal(f,ZealDrain(f.Pet)*dt);
         Vector2 toward=other.Position-f.Position;float distance=toward.Length();toward=distance>.001f ? toward/distance : f.Facing;
         if(f.Action is not (KarateAction.Knockdown or KarateAction.Rise or KarateAction.Hit) && (f.Action!=KarateAction.Attack || f.Swing<.25f))f.Facing=Vector2.Normalize(Vector2.Lerp(f.Facing,toward,Math.Clamp(dt*8,0,1)));
         bool recovering=f.Action is KarateAction.Knockdown or KarateAction.Rise or KarateAction.Hit;
-        if(f.NeedsMeditation && !recovering)
+        if(f.NeedsMeditation && (!recovering || f.Action==KarateAction.Rise && f.ActionTime>=f.Duration))
         {
             if(f.Action!=KarateAction.Meditate)Begin(f,KarateAction.Meditate,100);
             f.Zeal=Math.Min(KarateFighter.MaxZeal,f.Zeal+dt*(6+f.Pet.LuckAbility/990f*10));
@@ -183,7 +187,12 @@ public sealed class ChaoKarate
         }
         else if(f.Action==KarateAction.Attack && f.Swing<.25f && distance>.255f)f.Position+=toward*Math.Min(distance-.255f,dt*.22f);
     }
-    private static void Miss(KarateFighter f){f.StrikeMissed=true;f.Misses++;f.Zeal=Math.Max(0,f.Zeal-MissCost(f.Pet));}
+    private static void SpendZeal(KarateFighter f,float cost)
+    {
+        f.Zeal=Math.Max(0,f.Zeal-cost);
+        if(f.Zeal==0)f.NeedsMeditation=true;
+    }
+    private static void Miss(KarateFighter f){f.StrikeMissed=true;f.Misses++;SpendZeal(f,MissCost(f.Pet));}
     private static void Strike(KarateFighter attacker,KarateFighter defender)
     {
         if(attacker.Action!=KarateAction.Attack || attacker.Struck || attacker.Swing<KarateContact.ImpactAt(attacker.AttackKind))return;
@@ -193,10 +202,11 @@ public sealed class ChaoKarate
         if(!KarateContact.Touches(attacker,defender) || defender.Action is KarateAction.Knockdown or KarateAction.Rise){Miss(attacker);return;}
         float move=attacker.AttackKind>=3 ? 1.14f : 1;
         float damage=(4+attacker.Pet.PowerAbility*.022f)*move*(.92f+.08f*attacker.Pet.Energy/100)/Defence(defender.Pet);
-        damage*=.98f+(float)attacker.Random.NextDouble()*.04f;bool guard=defender.GuardUp;if(guard){damage*=.4f;defender.Blocks++;defender.BlockAge=0;defender.BlockForce=damage;}else defender.HitForce=damage;
+        damage*=.98f+(float)attacker.Random.NextDouble()*.04f;
         if(defender.Action==KarateAction.Meditate)damage*=1.12f;
+        bool guard=defender.GuardUp;if(guard){damage*=.4f;defender.Blocks++;defender.BlockAge=0;defender.BlockForce=damage;}else defender.HitForce=damage;
         defender.Health=Math.Max(0,defender.Health-damage);attacker.Hits++;attacker.Impact++;attacker.ImpactPoint=KarateContact.SurfacePoint(attacker.Position,attacker.Facing,attacker.AttackKind,defender.Position);
-        attacker.Zeal=Math.Min(KarateFighter.MaxZeal,attacker.Zeal+4+attacker.Pet.LuckAbility/990f*2);defender.Zeal=Math.Max(0,defender.Zeal-(guard ? 2 : 7));
+        attacker.Zeal=Math.Min(KarateFighter.MaxZeal,attacker.Zeal+4+attacker.Pet.LuckAbility/990f*2);SpendZeal(defender,guard ? 2 : 7);
         defender.Push=delta/distance*(guard ? .35f : (1.15f+attacker.Pet.PowerAbility*.0022f)*move);
         bool fall=!guard && (damage>12 && attacker.AttackKind>=2 || defender.Zeal<=0 && damage>8);
         if(fall){defender.Knockdowns++;Begin(defender,KarateAction.Knockdown,1.3f);}

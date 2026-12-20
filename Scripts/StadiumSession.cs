@@ -25,7 +25,8 @@ internal sealed class StadiumSession
     internal bool Blocking=>InCompetition || Ui.MenuVisible;
     internal bool BetweenBouts {get;private set;}
     internal bool ResultsReady {get;private set;}
-    internal bool CanCheer=>InCompetition && !ResultsReady && !BetweenBouts && (Race==null || Race.CanCheer(Entrant!.Id)) && (Race?.Countdown ?? Fight?.Countdown ?? 1)<=0 && (Race?.CheerCooldown ?? Fight?.CheerCooldown ?? 1)<=0;
+    internal bool CanCheer=>Entrant is {} entrant && !ResultsReady && !BetweenBouts
+        && (Race?.CanCheer(entrant.Id) ?? Fight?.CanCheer(entrant.Id) ?? false);
     private string ticket="";
     private int seed;
     private float elapsed;

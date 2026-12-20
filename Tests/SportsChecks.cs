@@ -45,6 +45,13 @@ internal static class SportsChecks
         string ticket=owner.Stadium.Begin("fern","race-mushroom-forest-3");var result=new SportsOutcome(ticket,"fern","race-mushroom-forest-3",1,31);var prize=SportsRewards.Apply(owner,result)!;
         check(prize.Cup.Length>0 && athlete.Athletics.Cups.Count==1 && owner.Athletics.Cups.Count==0,"The real selected Chao owns its cup");int stars=owner.Stars;check(SportsRewards.Apply(owner,result)==null && stars==owner.Stars,"A result receipt cannot award twice");
         ticket=owner.Stadium.Begin("fern","race-mushroom-forest-3");var repeated=SportsRewards.Apply(owner,new(ticket,"fern","race-mushroom-forest-3",1,33))!;check(repeated.Cup=="" && repeated.Toy=="" && athlete.Athletics.Results[result.EventId].BestSeconds==31,"Unique awards cannot be duplicated by repeat entries");
+        const string unfinished="race-crab-pool-1";
+        ticket=owner.Stadium.Begin("fern",unfinished);
+        athlete.Energy=100;
+        var dnf=SportsRewards.Apply(owner,new(ticket,"fern",unfinished,8,120,Cleared:false));
+        check(dnf?.Stars==0 && athlete.Athletics.Results[unfinished].BestSeconds==0 && athlete.Energy==92 &&
+            athlete.Physiology.LastEvent.StartsWith("Effort race result",StringComparison.Ordinal),
+            "An unfinished race records its existing energy cost as race effort without awarding a finish");
         var legacy=new PetState();legacy.Athletics.Results["race-beginner-3"]=new(){Entries=1,Wins=1};legacy.Athletics.Cups.Add("race-beginner-3");legacy.Validate();check(legacy.Athletics.Cups.Contains("race-beginner-3") && !SportsCatalog.Open(SportsCatalog.Find("race-crab-pool-2")!,legacy),"Previous achievements survive without fabricating wins on new courses");
         var directory=Path.Combine(Path.GetTempPath(),"MoriSports-"+Guid.NewGuid());try{var file=Path.Combine(directory,"pet.json");SaveStore.Save(file,owner);var read=SaveStore.Load(file,out string warning);check(warning=="" && read.GardenEggs.Single().Chao!.Athletics.Cups.Count==1,"Individual sports results survive saving and loading");File.WriteAllText(file,"{\"Name\":\"Legacy\"}");check(SaveStore.Load(file,out _).Athletics.Results.Count==0,"Older saves require no competition data");}finally{if(Directory.Exists(directory) && Path.GetFullPath(directory).StartsWith(Path.GetFullPath(Path.GetTempPath()),StringComparison.OrdinalIgnoreCase))Directory.Delete(directory,true);}
     }

@@ -78,8 +78,12 @@ public static class SportsRewards
         if(win && e.Course=="block-canyon" && e.Level==3 && ledger.Toys.Add("canyon-car"))toy="Canyon Toy Car";
         int stars=outcome.Withdrawn ? outcome.BoutWins*2 : win ? (firstWin ? 8+e.Level*2 : 3+e.Level) : outcome.Cleared ? Math.Max(1,5-outcome.Place) : outcome.BoutWins*2;
         owner.Stars+=stars;
-        if(e.Mode==SportMode.Race && outcome.Cleared)
-        {int wallet=pet.Stars;pet.CompleteRace(Math.Max(0,5-outcome.Place));pet.Stars=wallet;}
+        if(e.Mode==SportMode.Race)
+        {
+            if(outcome.Cleared)
+            {int wallet=pet.Stars;pet.CompleteRace(Math.Max(0,5-outcome.Place));pet.Stars=wallet;}
+            else pet.SpendEnergy(8,"race result");
+        }
         else {pet.SpendEnergy(outcome.Withdrawn ? 2 : 8,"karate result");if(outcome.BoutWins>0)pet.TrainProgress("Power",Math.Min(3,outcome.BoutWins));}
         string area="stadium";
         if(record.Entries==1)pet.History.Record(ChaoMemoryKind.Pleasant,"sports-entry-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Took part in Chao Race." : "Took part in Chao Karate.",.35f,.55f);

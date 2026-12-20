@@ -5,7 +5,7 @@ using Mori;
 
 internal static class KarateChecks
 {
-    private static ChaoKarate Contact(PetState? attacker=null,PetState? defender=null,KarateAction defence=KarateAction.Wait,float distance=.27f,int seed=2)
+    internal static ChaoKarate Contact(PetState? attacker=null,PetState? defender=null,KarateAction defence=KarateAction.Wait,float distance=.27f,int seed=2)
     {
         var a=new KarateFighter("a","Green",attacker ?? new(){Power=700},Vector2.Zero,1);var b=new KarateFighter("b","Blue",defender ?? new(),new(distance,0),seed);
         a.Facing=Vector2.UnitX;a.Action=KarateAction.Attack;a.Duration=1;a.ActionTime=.455f;a.AttackKind=0;b.Action=defence;b.Duration=1000;b.ActionTime=defence is KarateAction.Guard or KarateAction.Dodge ? .2f : 0;b.ObservedAttack=1;return new(a,b);
@@ -27,11 +27,63 @@ internal static class KarateChecks
         check(Math.Abs(Vector2.Distance(stepping.B.Position,from)-ChaoKarate.DodgeShift)<.01f,"A dodge moves the Chao a real sidestep in the direction the rules chose");
         var dodged=Contact(defence:KarateAction.Dodge);dodged.Step(3.02f);check(dodged.B.Dodges==1 && dodged.B.Health==dodged.B.MaxHealth,"A visible dodge avoids the hit");
         var missed=Contact(distance:.8f);float zeal=missed.A.Zeal;missed.Step(3.02f);check(missed.A.Misses==1 && missed.B.Health==missed.B.MaxHealth && missed.A.Zeal<zeal-5,"An out-of-range strike misses, causes no damage and loses Zeal");
+        var emptyMiss=Contact(distance:.8f);
+        var emptyGuard=Contact(defence:KarateAction.Guard);
+        foreach(var (fight, exhausted) in new[]{(emptyMiss,emptyMiss.A),(emptyGuard,emptyGuard.B)})
+        {
+            fight.Step(2.99f);
+            exhausted.Zeal=1;
+            for(int i=0;i<8 && (fight==emptyMiss ? fight.A.Misses==0 : fight.B.Blocks==0);i++)fight.Step(1f/120);
+            bool depleted=exhausted.Zeal==0 && (fight==emptyMiss ? fight.A.Misses==1 : fight.B.Blocks==1);
+            bool cheered=fight.Cheer(exhausted.Id);
+            fight.Step(1f/120);
+            check(depleted && cheered && exhausted.Meditations==1 && exhausted.Action==KarateAction.Meditate,
+                $"Zero Zeal from a {(fight==emptyMiss ? "miss" : "guarded hit")} requires meditation even if a cheer arrives before the next step");
+        }
         check(bare.A.Zeal>=99 && bare.B.Zeal<94,"A landed strike raises attacker's Zeal and lowers the victim's Zeal");
         check(ChaoKarate.MissCost(new(){Stamina=990})<ChaoKarate.MissCost(new(){Stamina=0})*.4f,"Stamina protects Zeal from misses");
         check(new KarateFighter("h","White",new(){Stamina=990},Vector2.Zero,1).MaxHealth>new KarateFighter("l","White",new(){Stamina=0},Vector2.Zero,1).MaxHealth*2,"Stamina determines maximum health");
         check(ChaoKarate.ZealDrain(new(){Intelligence=990})<ChaoKarate.ZealDrain(new(){Intelligence=0})*.4f,"Intelligence slows natural Zeal depletion");
         check(ChaoKarate.CheerRecovery(new(){Luck=990})>ChaoKarate.CheerRecovery(new(){Luck=0})*1.8f,"Luck improves Zeal recovery");
+        var resting=Contact(defence:KarateAction.Meditate);
+        resting.B.NeedsMeditation=true;
+        resting.B.Zeal=8;
+        resting.Step(3.02f);
+        float meditationDamage=resting.B.MaxHealth-resting.B.Health;
+        check(resting.B.Action==KarateAction.Hit && Math.Abs(meditationDamage-(bare.B.MaxHealth-bare.B.Health)*1.12f)<.001f
+            && Math.Abs(resting.B.HitForce-meditationDamage)<.001f,
+            "A hit interrupts meditation and the visual impact uses the actual increased damage");
+        resting.Step(.85f);
+        check(resting.B.Action==KarateAction.Meditate && resting.B.Meditations==1,
+            "An interrupted meditation resumes after hit recovery when Zeal remains insufficient");
+        var lowHealth=Contact(defender:new(){Stamina=0});
+        var highHealth=Contact(defender:new(){Stamina=990});
+        lowHealth.Step(3.02f);
+        highHealth.Step(3.02f);
+        check(Math.Abs((lowHealth.B.MaxHealth-lowHealth.B.Health)-(highHealth.B.MaxHealth-highHealth.B.Health))<.001f &&
+            lowHealth.B.Zeal==highHealth.B.Zeal && highHealth.B.Health>lowHealth.B.Health,
+            "Stamina increases the health budget, independently of damage and Zeal lost to the same strike");
+
+        var exchanges=Contact(attacker:new(){Power=0},distance:.8f);
+        exchanges.Step(3.02f);
+        exchanges.A.Zeal=99;
+        for(int i=0;i<5;i++)
+        {
+            exchanges.A.Position=Vector2.Zero;
+            exchanges.A.Facing=Vector2.UnitX;
+            exchanges.A.Action=KarateAction.Attack;
+            exchanges.A.ActionTime=.455f;
+            exchanges.A.Struck=false;
+            exchanges.B.Position=new(.27f,0);
+            exchanges.B.Push=Vector2.Zero;
+            exchanges.B.Action=KarateAction.Wait;
+            exchanges.B.Duration=1000;
+            exchanges.Step(1f/120);
+        }
+        check(exchanges.A.Hits==5 && exchanges.A.Zeal==KarateFighter.MaxZeal &&
+            exchanges.B.Health>0 && exchanges.B.Health<exchanges.B.MaxHealth &&
+            exchanges.B.Zeal>0 && exchanges.B.Zeal<KarateFighter.MaxZeal,
+            "A series of contacts applies wounds and Zeal exactly once per strike and never overfills the attacker");
         var meditation=Contact();meditation.A.Action=KarateAction.Wait;meditation.A.Duration=1000;meditation.Step(3.1f);meditation.A.Zeal=0;meditation.Step(.1f);
         check(meditation.A.Action==KarateAction.Meditate && meditation.A.Meditations==1,"Empty Zeal interrupts fighting and enters meditation");
         zeal=meditation.A.Zeal;check(meditation.Cheer("a") && meditation.A.Zeal>zeal && !meditation.Cheer("a"),"Karate cheering restores Zeal with only input debouncing");meditation.Step(.15f);check(meditation.Cheer("a"),"Karate cheering supports rapid deliberate presses");meditation.Step(8);
