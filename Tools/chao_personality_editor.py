@@ -108,8 +108,13 @@ class PersonalityEditorMixin:
 
     def build_personality(self):
         self.personality_form_target = self.selected
-        page = ttk.Frame(self.tabs, padding=6)
-        self.tabs.insert(2, page, text="Personality")  # General/Stats indices remain compatible.
+        host = getattr(self, "personality_host", None)
+        if host is not None and host.winfo_exists():
+            page = ttk.Frame(host, padding=6)  # G.2B: the Personality tab of the redesigned editor
+            page.pack(side="top", fill="both", expand=True)
+        else:
+            page = ttk.Frame(self.tabs, padding=6)
+            self.tabs.insert(2, page, text="Personality")  # General/Stats indices remain compatible.
         page.columnconfigure(0, weight=1)
         page.rowconfigure(2, weight=1)
         draft = self.active_personality_draft()

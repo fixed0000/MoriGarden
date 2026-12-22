@@ -105,7 +105,7 @@ class MemoryEditorTests(unittest.TestCase):
         e.list.selection_clear(0,'end');e.list.selection_set(0);e.select_chao(None)
         self.assertEqual(e.memory_panel.browser.filters['area'],'garden');self.assertEqual(e.memory_panel.browser.selected,'event-0')
     def test_23_minimum_size(self):
-        self.window.deiconify();self.window.geometry('710x540');self.editor.tabs.select(3);self.window.update()
+        self.window.deiconify();self.window.geometry('710x540');self.editor.show_tab('Memory');self.window.update()
         for widget in (self.panel.tree,self.panel.details,self.panel.filter_boxes['description']):
             self.assertTrue(widget.winfo_ismapped());self.assertGreater(widget.winfo_height(),12)
             self.assertLessEqual(widget.winfo_rootx()+widget.winfo_width(),self.window.winfo_rootx()+self.window.winfo_width())
@@ -131,7 +131,7 @@ class MemoryEditorTests(unittest.TestCase):
 
     def test_29_long_identity_at_minimum_size(self):
         self.browser.data['chaoId']='f'*32;self.browser.data['name']='White Chao';self.panel.refresh()
-        self.window.deiconify();self.window.geometry('710x540');self.editor.tabs.select(3);self.window.update()
+        self.window.deiconify();self.window.geometry('710x540');self.editor.show_tab('Memory');self.window.update()
         self.assertGreater(self.panel.details.winfo_height(),15);self.assertGreater(self.panel.tree.winfo_height(),15)
         self.assertIn('root GardenSeconds',self.panel.summary.get())
 

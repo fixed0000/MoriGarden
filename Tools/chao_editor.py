@@ -10,9 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chao_personality_editor import PersonalityEditorMixin, LEGACY
 from chao_learned_editor import LearnedEditorMixin
 from chao_memory_view import MemoryEditorMixin
+from chao_editor_catalog import (PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
+                                 PLAYER_HELP, describe)
 
 
 LIVE_MS = 2500        # heartbeat newer than this: Connected
+STAGE_SHORT = {"Second evolution": "Adult II"}
 STALE_MS = 8000       # older than this (or the game process is gone): Disconnected
 
 
@@ -147,6 +150,134 @@ def expedition_lines(expedition):
     return lines
 
 
+class RosterList:
+    """G.2B: the always-visible roster (name, colour, stage, location) with the Listbox interface the
+    editor and its checks use (indices, curselection, selection_set, nearest, bbox)."""
+    COLUMNS = (("name", "Name", 112), ("color", "Color", 50), ("stage", "Stage", 70), ("location", "Location", 78))
+
+    def __init__(self, parent):
+        self.frame = ttk.Frame(parent)
+        self.tree = ttk.Treeview(self.frame, columns=[c for c, _, _ in self.COLUMNS], show="headings",
+                                 selectmode="browse", height=12)
+        for key, title, width in self.COLUMNS:
+            self.tree.heading(key, text=title)
+            self.tree.column(key, width=width, minwidth=40, stretch=key == "name")
+        scroll = ttk.Scrollbar(self.frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
+        self.tree.tag_configure("empty", foreground="#8a8a8a")
+        self.programmatic = None
+
+    def pack(self, **kw):
+        self.frame.pack(**kw)
+
+    def rows(self):
+        return list(self.tree.get_children())
+
+    def delete(self, _first, _last=None):
+        self.tree.delete(*self.rows())
+
+    def insert(self, _where, name, color="", stage="", location="", empty=False):
+        self.tree.insert("", "end", values=(name, color, stage, location), tags=("empty",) if empty else ())
+
+    def update_row(self, index, values, empty=False):
+        item = self.rows()[index]
+        if tuple(self.tree.item(item, "values")) != tuple(str(v) for v in values):
+            self.tree.item(item, values=values, tags=("empty",) if empty else ())
+
+    def curselection(self):
+        rows = self.rows()
+        return tuple(rows.index(item) for item in self.tree.selection() if item in rows)
+
+    def selection_clear(self, _first=0, _last=None):
+        self.programmatic = ()
+        self.tree.selection_set(())
+
+    def selection_set(self, index):
+        rows = self.rows()
+        if 0 <= index < len(rows):
+            self.programmatic = (rows[index],)
+            self.tree.selection_set(rows[index])
+            self.tree.see(rows[index])
+
+    def nearest(self, y):
+        item = self.tree.identify_row(y)
+        rows = self.rows()
+        return rows.index(item) if item in rows else len(rows) - 1
+
+    def bbox(self, index):
+        rows = self.rows()
+        return self.tree.bbox(rows[index]) or None if 0 <= index < len(rows) else None
+
+    def bind(self, event, callback):
+        if event == "<<ListboxSelect>>":
+            def selected(e):
+                # A selection the editor set itself is not a user choice (Listbox never reports those).
+                if tuple(self.tree.selection()) == self.programmatic:
+                    return
+                self.programmatic = tuple(self.tree.selection())
+                callback(e)
+            self.tree.bind("<<TreeviewSelect>>", selected)
+        else:
+            self.tree.bind(event, callback)
+
+
+class ScrollPage(ttk.Frame):
+    """A tab page whose content scrolls vertically and follows the window width."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.body = ttk.Frame(self.canvas, padding=(8, 6))
+        window = self.canvas.create_window((0, 0), window=self.body, anchor="nw")
+        self.body.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(window, width=e.width))
+        for widget in (self.canvas, self.body):
+            widget.bind("<Enter>", lambda _e: self.canvas.bind_all("<MouseWheel>", self.wheel))
+            widget.bind("<Leave>", lambda _e: self.canvas.unbind_all("<MouseWheel>"))
+
+    def wheel(self, event):
+        if self.canvas.winfo_exists():
+            self.canvas.yview_scroll(int(-event.delta / 120), "units")
+
+
+class Section(ttk.Frame):
+    """A collapsible group of fields (header click folds it)."""
+
+    def __init__(self, parent, title, open_=True, note=None):
+        super().__init__(parent)
+        self.title = title
+        self.opened = tk.BooleanVar(value=open_)
+        self.header = ttk.Button(self, style="Section.TButton", command=self.toggle)
+        self.header.pack(fill="x", pady=(6, 2))
+        self.body = ttk.Frame(self, padding=(14, 2, 4, 6))
+        if note:
+            ttk.Label(self.body, text=note, foreground="#6a6a6a", wraplength=520, justify="left").grid(
+                row=0, column=0, columnspan=4, sticky="w", pady=(0, 4))
+        self.body.columnconfigure(1, weight=1)
+        self.refresh()
+        self.pack(fill="x", anchor="n")
+
+    def refresh(self):
+        self.header.configure(text=("▾ " if self.opened.get() else "▸ ") + self.title)
+        if self.opened.get():
+            self.body.pack(fill="x")
+        else:
+            self.body.pack_forget()
+
+    def toggle(self):
+        self.opened.set(not self.opened.get())
+        self.refresh()
+
+    def next_row(self):
+        return self.body.grid_size()[1]
+
+
 class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def __init__(self, window):
         self.window = window
@@ -169,38 +300,78 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.connection_state = "Connecting"
         self.started_ms = time.time() * 1000
         window.title("Mori — Chao Editor · " + profile)
-        window.geometry("960x690")
+        window.geometry("1240x760")
         window.minsize(710, 540)
-        ttk.Label(window, text="Profile: " + profile + " · " + str(self.directory), padding=(12, 6), wraplength=900).pack(fill="x")
-        toolbar = ttk.Frame(window, padding=12)
-        toolbar.pack(fill="x")
-        ttk.Button(toolbar, text="Read from game", command=self.reload).pack(side="left")
-        ttk.Button(toolbar, text="Apply changes", command=self.apply).pack(side="left", padx=8)
-        self.connection_label = ttk.Label(toolbar, textvariable=self.connection, padding=(12, 0))
-        self.connection_label.pack(side="left")
+        style = ttk.Style(window)
+        style.configure("Section.TButton", anchor="w", padding=(6, 3), font=("Segoe UI", 9, "bold"))
+        style.configure("Subject.TLabel", font=("Segoe UI", 11, "bold"))
+        style.configure("Help.TLabel", foreground="#4a4a4a")
+        self.summary_rows = {}
+        self.courtship_rows = {}
+        self.help_name = None
+        self.discarded = None
+        header = ttk.Frame(window, padding=(12, 6, 12, 0))
+        header.pack(fill="x")
         self.subject = tk.StringVar(value="Current Chao")
-        ttk.Label(toolbar, textvariable=self.subject).pack(side="right")
-        content = ttk.Frame(window, padding=(12, 0, 12, 0))
-        content.pack(fill="both", expand=True)
-        column = ttk.Frame(content)
-        column.pack(side="left", fill="y", padx=(0, 12))
-        sidebar = ttk.LabelFrame(column, text="Chao in your garden", padding=6)
+        ttk.Label(header, textvariable=self.subject, style="Subject.TLabel").pack(side="left")
+        self.connection_label = ttk.Label(header, textvariable=self.connection, padding=(12, 0))
+        self.connection_label.pack(side="right")
+        toolbar = ttk.Frame(window, padding=(12, 2, 12, 4))
+        toolbar.pack(fill="x")
+        profile_label = ttk.Label(toolbar, text="Profile: " + profile, foreground="#6a6a6a")
+        profile_label.pack(side="right")
+        self.help_on_profile = str(self.directory)
+        ttk.Button(toolbar, text="Read from game", command=self.reload).pack(side="left")
+        self.apply_button = ttk.Button(toolbar, text="Apply changes", command=self.apply)
+        self.apply_button.pack(side="left", padx=8)
+        ttk.Button(toolbar, text="Discard edits", command=self.discard_edits).pack(side="left")
+        self.status_label = ttk.Label(window, textvariable=self.status, padding=(12, 2), wraplength=900)
+        self.status_label.pack(side="bottom", fill="x")
+        window.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(300, window.winfo_width()-30)) if e.widget is window else None)
+        panes = ttk.PanedWindow(window, orient="horizontal")
+        panes.pack(fill="both", expand=True, padx=8)
+        self.panes = panes
+        # Left: every Chao of the garden, always visible; the player's own data below it.
+        column = ttk.Frame(panes)
+        sidebar = ttk.LabelFrame(column, text="Chao in your garden", padding=4)
         sidebar.pack(fill="both", expand=True)
-        self.build_player(column)
-        self.list = tk.Listbox(sidebar, width=22, exportselection=False)
-        scroll = ttk.Scrollbar(sidebar, orient="vertical", command=self.list.yview)
-        self.list.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.list.pack(side="left", fill="both", expand=True)
+        self.list = RosterList(sidebar)
+        self.list.pack(fill="both", expand=True)
         self.list.bind("<<ListboxSelect>>", self.select_chao)
         self.list.bind("<Button-3>", self.slot_menu)
+        self.build_player(column)
         self.new_menu = tk.Menu(window, tearoff=False)
         self.new_menu.add_command(label="New Chao", command=lambda: self.create_chao("chao"))
         self.new_menu.add_command(label="New Egg", command=lambda: self.create_chao("egg"))
-        self.tabs = ttk.Notebook(content)
+        # Centre: grouped tabs of the selected Chao. The tab titles wrap onto as many rows as the
+        # width needs (a button bar over a notebook whose own headers are hidden).
+        style.layout("Pages.TNotebook.Tab", [])
+        style.configure("Pages.TNotebook", tabmargins=0)
+        style.configure("Tab.Toolbutton", padding=(8, 3))
+        centre = ttk.Frame(panes)
+        self.tab_bar = ttk.Frame(centre)
+        self.tab_bar.pack(fill="x", pady=(0, 4))
+        self.tab_choice = tk.StringVar()
+        self.tab_buttons = []
+        self.readonly_labels = {}
+        self.tabs = ttk.Notebook(centre, style="Pages.TNotebook")
         self.tabs.pack(fill="both", expand=True)
         self.tabs.enable_traversal()
-        ttk.Label(window, textvariable=self.status, padding=12, wraplength=550).pack(fill="x")
+        self.tabs.bind("<<NotebookTabChanged>>", lambda _e: (self.sync_tab_bar(), self.show_tab_help()))
+        self.tab_bar.bind("<Configure>", lambda _e: self.flow_tab_bar())
+        # Right: what the selected field means.
+        help_frame = ttk.LabelFrame(panes, text="Parameter help", padding=6)
+        self.help_text = tk.Text(help_frame, width=30, wrap="word", relief="flat", background="#f7f5ef",
+                                 font=("Segoe UI", 9), padx=6, pady=6, takefocus=False)
+        help_scroll = ttk.Scrollbar(help_frame, orient="vertical", command=self.help_text.yview)
+        self.help_text.configure(yscrollcommand=help_scroll.set, state="disabled")
+        help_scroll.pack(side="right", fill="y")
+        self.help_text.pack(side="left", fill="both", expand=True)
+        panes.add(column, weight=0)
+        panes.add(centre, weight=1)
+        panes.add(help_frame, weight=0)
+        self.set_help("Select a field to see what it means, its range and what changes in the game.")
+        panes.bind("<Configure>", self.place_sashes, add="+")
         self.reload()
         self.window.after(1000, self.refresh_roster)
 
@@ -226,6 +397,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 "Disconnected": "○ Disconnected — start Mori with this garden"}[state]
         self.connection.set(text)
         self.refresh_player_controls()
+        button = getattr(self, "apply_button", None)
+        if button is not None:
+            # Nothing is sent to a game that is not connected (Apply re-checks as well).
+            button.configure(state="normal" if state == "Connected" and self.pending is None else "disabled")
         return state
 
     def require_connection(self):
@@ -248,10 +423,26 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             names += [(row["Id"] or f"empty:{index}", f"Slot {index+1:02d} · {row['Name']}") for index,row in sorted(self.slot_rows.items())]
             present = {key for key,_ in names}
             names += [(key, values["Name"]) for key,values in roster.items() if key not in present]
+        rows_by_id = {chao["id"]: chao for chao in snapshot.get("chao", [])}
+        self.summary_rows = {key: row.get("summary") or {} for key, row in rows_by_id.items()}
+        self.courtship_rows = {key: row.get("courtship") for key, row in rows_by_id.items()}
+
+        def columns(key, name):
+            summary = self.summary_rows.get(key) or {}
+            life = (rows_by_id.get(key) or {}).get("lifeCycle") or {}
+            empty = key.startswith("empty:")
+            stage = summary.get("stage") or life.get("stage", "" if empty else "Egg slot")
+            shown = name[5:] if name.startswith("Slot ") else name  # "01 · White Chao"
+            return (shown, summary.get("color", ""), STAGE_SHORT.get(stage, stage), summary.get("location", "")), empty
         if names != getattr(self, "list_names", []):
             self.list.delete(0, "end")
-            for _, name in names:
-                self.list.insert("end", name)
+            for key, name in names:
+                values, empty = columns(key, name)
+                self.list.insert("end", *values, empty=empty)
+        else:
+            for index, (key, name) in enumerate(names):
+                values, empty = columns(key, name)
+                self.list.update_row(index, values, empty)
         self.list_names = names
         self.list_ids = [key for key,_ in names]
         # Canonical personality is carried by the game; the editor sends only patches.
@@ -314,6 +505,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_companion_walk()
             self.refresh_navigation()
             self.refresh_decisions()
+            self.refresh_summary()
+            self.refresh_reproduction()
+            self.refresh_readonly()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
                 if not self.editor_dirty():
@@ -325,7 +519,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 self.update_connection(None)
             self.update_player(None)
             self.memory_unavailable()
-        self.window.after(1000, self.refresh_roster)
+        finally:
+            # One broken panel must never stop the connection polling.
+            self.window.after(1000, self.refresh_roster)
 
     # Player: the game owns the Stars balance. The editor only shows the last value the
     # running game published and sends one explicit "player" request per click; nothing is
@@ -457,6 +653,11 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 self.list.selection_clear(0, "end")
                 self.list.selection_set(self.list_ids.index(self.selected))
                 return
+            if self.snapshot is not None and self.snapshot.get("target") in self.roster:
+                values, stats, relation = self.unrelated_draft()
+                if values or stats or relation:
+                    # Unsent edits belong to the Chao they were typed for: never carried to another one.
+                    self.discarded = self.snapshot["parameters"].get("Name", self.snapshot["target"])
             self.selected = target
             self.reload(force=True)
 
@@ -486,69 +687,361 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                              dailyRhythm=self.rhythm_rows.get(self.selected, {}),
                              expression=self.expression_rows.get(self.selected),
                              relationships=self.relationship_rows.get(self.selected, []))
-        tab_index = self.tabs.index("current") if self.tabs.select() else 1
+        tab_name = self.current_tab_name() or "General"
         for widget in self.tabs.winfo_children():
             widget.destroy()
         self.variables.clear()
+        self.readonly_labels = {}
         self.stat_variables.clear()
         self.subject.set("Current Chao: " + self.snapshot["parameters"].get("Name", "Mori"))
-        groups = {
-            "Stats": set(),
-            "Favorites": {"FavoriteToy", "FavoriteFruit", "FavoriteInstrument"},
-            "Hidden": {"Initiative", "Agility", "Intelligence", "Luck", "Kindness", "Manners", "CourtshipReadiness", "BloomRemaining", "Sociability", "ActivityPreference", "Clumsy", "Dexterous", "Aggressiveness", "Curiosity"},
-            "Care": {"Fullness", "Joy", "Energy", "Fun", "SocialNeed", "Bond", "Care", "LikesToyCars", "Glutton", "Crybaby"},
-            "Life": {"IsEgg", "InCocoon", "AgeSeconds", "EggSeconds", "ChildSeconds", "AdultSeconds", "EvolutionFoodSeconds", "CocoonSeconds", "Form", "RecentAnimalSkill"},
-        }
-        pages = {}
-        counts = {}
-        for tab in ("General", *groups):
-            pages[tab] = ttk.Frame(self.tabs, padding=12)
-            self.tabs.add(pages[tab], text=tab)
-            counts[tab] = 0
+        self.pages = {}
+        self.sections = {}
+        for tab in TABS:
+            if tab == "Experience":
+                continue  # built by the learned-preference editor below
+            if tab == "Personality":
+                # The innate-trait editor fills the tab; individual values fold below it.
+                self.personality_host = ttk.Frame(self.tabs)
+                self.tabs.add(self.personality_host, text=tab)
+                bottom = ttk.Frame(self.personality_host, padding=(6, 0))
+                bottom.pack(side="bottom", fill="x")
+                self.pages[tab] = type("Host", (), {"body": bottom})()
+                continue
+            if tab == "Diagnostics":
+                # Read-only views owned by the executors, one section each (memory joins below).
+                host = ttk.Frame(self.tabs, padding=(0, 4, 0, 0))
+                self.tabs.add(host, text=tab)
+                self.diagnostic_sections = ttk.Notebook(host)
+                self.diagnostic_sections.pack(fill="both", expand=True)
+                self.diagnostic_sections.enable_traversal()
+                page = ScrollPage(self.diagnostic_sections)
+                self.diagnostic_sections.add(page, text="Runtime values")
+                self.pages[tab] = page
+                continue
+            page = ScrollPage(self.tabs)
+            self.tabs.add(page, text=tab)
+            self.pages[tab] = page
+        # Every published parameter gets exactly one control (and one variable) in its tab.
         for name, value in self.snapshot["parameters"].items():
-            tab = next((tab for tab, fields in groups.items() if name in fields), "General")
-            fields = pages[tab]
-            index = counts[tab]
-            counts[tab] += 1
-            row, pair = divmod(index, 2)
-            column = pair * 2
-            ttk.Label(fields, text=name).grid(row=row, column=column, sticky="w", pady=4)
-            if name in LEGACY:
-                var = tk.StringVar(value=str(value))
-                control = ttk.Label(fields, text=f"{value} (Personality — read-only adapter)", wraplength=180)
-            elif isinstance(value, bool):
-                var = tk.BooleanVar(value=value)
-                control = ttk.Checkbutton(fields, variable=var)
-            else:
-                var = tk.StringVar(value="" if value is None else str(value))
-                if name == "Form":
-                    control = ttk.Combobox(fields, textvariable=var, state="readonly",
-                                           values=("seed", "bloom", "comet", "tide", "swift", "stone"), width=13)
-                elif name in groups["Favorites"]:
-                    choices = {
-                        "FavoriteToy": ("", "Toy Car", "Rattle", "Beach Ball"),
-                        "FavoriteFruit": ("Blue Square Fruit", "Yellow Triangle Fruit", "Red Round Fruit", "Green Diamond Fruit"),
-                        "FavoriteInstrument": ("Flute", "Electric Guitar", "Synthesizer", "Drums", "None"),
-                    }
-                    control = ttk.Combobox(fields, textvariable=var, state="readonly",
-                                           values=choices[name], width=22 if name == "FavoriteFruit" else 14)
-                elif name == "RecentAnimalSkill":
-                    control = ttk.Combobox(fields, textvariable=var, state="readonly",
-                                           values=("", "Swim", "Fly", "Run", "Power"), width=13)
-                else:
-                    control = ttk.Entry(fields, textvariable=var, width=15)
-            control.grid(row=row, column=column + 1, sticky="w", padx=(10, 24), pady=4)
-            self.variables[name] = var
-        self.life_text = tk.StringVar()
-        ttk.Label(pages["Life"], textvariable=self.life_text, wraplength=620).grid(row=(counts["Life"]+1)//2+1, column=0, columnspan=4, sticky="w", pady=10)
-        self.refresh_life_cycle()
-        self.build_statistics(pages["Stats"])
+            row = PARAMETERS.get(name)
+            tab, section = (row["tab"], row["section"]) if row else ("General", "Other published values")
+            if tab == "Personality":
+                section = "Individual preferences and values"  # one folded group under the trait editor
+            self.add_field(self.section(tab, section, open_=tab != "Personality"), name, value, row)
+        self.build_general_extras()
+        self.build_statistics(self.section("Stats", "Statistics").body)
+        self.build_reproduction()
         self.build_personality()
-        self.build_relationships()
+        self.build_relationships(self.section("Relationships", "With other Chao").body)
         self.build_learned_preferences()
-        self.build_memory()
-        self.tabs.select(tab_index)
+        self.build_toys_extras()
+        self.build_not_implemented()
+        self.build_memory(self.diagnostic_sections)
+        self.order_tabs()
+        self.build_tab_bar()
+        self.show_tab(tab_name)
         self.status.set("Edit the values you want to change. Applies to the running game.")
+        if self.discarded:
+            self.status.set(f"Unsaved edits of {self.discarded} were discarded (not sent, not carried over).")
+            self.discarded = None
+
+    # ---- G.2B layout helpers ----
+    def place_sashes(self, _event=None):
+        """Keeps the roster and the help panel narrow and gives the rest to the tabs at every size."""
+        try:
+            width = self.panes.winfo_width()
+            if width < 50:
+                return
+            if getattr(self, "pane_width", None) == width:
+                return
+            self.pane_width = width
+            left = 330 if width >= 1100 else 220 if width >= 900 else 165
+            right = 260 if width >= 1100 else 210 if width >= 900 else 150
+            self.panes.sashpos(0, left)
+            self.panes.sashpos(1, max(left + 200, width - right))
+        except tk.TclError:
+            pass
+
+    def set_help(self, text):
+        self.help_text.configure(state="normal")
+        self.help_text.delete("1.0", "end")
+        self.help_text.insert("1.0", text)
+        self.help_text.configure(state="disabled")
+
+    def show_help(self, name, row=None):
+        self.help_name = name
+        self.set_help(describe(name, row))
+
+    def show_tab_help(self):
+        name = self.current_tab_name()
+        texts = {
+            "General": "General: name, age, life stage, location and happiness of the selected Chao.",
+            "Stats": STAT_HELP, "Evolution": "Evolution: form, recent animal skill and the timers that drive evolution.",
+            "Personality": "Innate personality traits (13). Changes are sent with their own Apply button.",
+            "Experience": "Learned preferences and habits from real experience; biases are edited separately.",
+            "Emotions": "Needs (hunger, fatigue, fun, social need) and the current mood (read-only).",
+            "Relationships": "Bond with the player and affinity toward every other Chao.",
+            "Reproduction": "Courtship lifecycle (G.2A): accumulation → flowers → partner search → courtship → egg, "
+                            "or the end of the readiness period without an egg.",
+            "Diagnostics": "Read-only runtime views owned by the game's executors: action, thought, route, reservations, "
+                           "memory and physiology.",
+        }
+        if name and self.help_name is None:
+            self.set_help(texts.get(name, NOT_IMPLEMENTED.get(name, ("", name))[1]))
+        self.help_name = None
+
+    def current_tab_name(self):
+        try:
+            return self.tabs.tab(self.tabs.select(), "text") if self.tabs.select() else None
+        except tk.TclError:
+            return None
+
+    def show_tab(self, name):
+        """Selects a tab (or a Diagnostics / Experience section) by its title."""
+        for tab in self.tabs.tabs():
+            if self.tabs.tab(tab, "text") == name:
+                self.tabs.select(tab)
+                return True
+        for notebook, owner in ((getattr(self, "diagnostic_sections", None), "Diagnostics"),
+                                (getattr(self, "experience_sections", None), "Experience")):
+            if notebook is None or not notebook.winfo_exists():
+                continue
+            for tab in notebook.tabs():
+                if notebook.tab(tab, "text") == name:
+                    self.show_tab(owner)
+                    notebook.select(tab)
+                    return True
+        return False
+
+    def build_tab_bar(self):
+        for button in self.tab_buttons:
+            button.destroy()
+        self.tab_buttons = []
+        for tab in self.tabs.tabs():
+            title = self.tabs.tab(tab, "text")
+            button = ttk.Radiobutton(self.tab_bar, text=title, value=title, variable=self.tab_choice,
+                                     style="Tab.Toolbutton", command=lambda t=title: self.show_tab(t))
+            self.tab_buttons.append(button)
+        self.tab_bar_width = None
+        self.flow_tab_bar()
+        self.sync_tab_bar()
+
+    def flow_tab_bar(self):
+        width = max(1, self.tab_bar.winfo_width())
+        if getattr(self, "tab_bar_width", None) == width or not self.tab_buttons:
+            return
+        self.tab_bar_width = width
+        # Each row flows on its own (a grid would share column widths between rows and overflow).
+        x = y = height = 0
+        for button in self.tab_buttons:
+            need, tall = button.winfo_reqwidth(), button.winfo_reqheight()
+            if x and x + need > width:
+                x, y, height = 0, y + height + 2, 0
+            button.place(x=x, y=y)
+            x += need + 2
+            height = max(height, tall)
+        self.tab_bar.configure(height=y + height + 2)
+
+    def sync_tab_bar(self):
+        name = self.current_tab_name()
+        if name:
+            self.tab_choice.set(name)
+
+    def order_tabs(self):
+        for index, title in enumerate(TABS):
+            for tab in self.tabs.tabs():
+                if self.tabs.tab(tab, "text") == title:
+                    self.tabs.insert(index, tab)
+        diagnostics = getattr(self, "diagnostic_sections", None)
+        if diagnostics is not None:
+            for tab in diagnostics.tabs():
+                if diagnostics.tab(tab, "text") == "Runtime values":
+                    diagnostics.insert("end", tab)
+
+    def section(self, tab, title, note=None, open_=True):
+        key = (tab, title)
+        if key not in self.sections:
+            self.sections[key] = Section(self.pages[tab].body, title, open_=open_, note=note)
+        return self.sections[key]
+
+    def help_on(self, widget, name, row=None):
+        for event in ("<FocusIn>", "<Enter>"):
+            widget.bind(event, lambda _e, n=name, r=row: self.show_help(n, r), add="+")
+
+    def add_field(self, section, name, value, row):
+        body = section.body
+        r = section.next_row()
+        label = ttk.Label(body, text=(row or {}).get("label", name))
+        label.grid(row=r, column=0, sticky="w", pady=3, padx=(0, 10))
+        self.help_on(label, name, row)
+        readonly = name in LEGACY or (row or {}).get("readonly", False)
+        if isinstance(value, bool):
+            var = tk.BooleanVar(value=value)
+        else:
+            var = tk.StringVar(value="" if value is None else str(value))
+        self.variables[name] = var
+        if readonly:
+            control = ttk.Label(body, text=self.readonly_text(name, value), foreground="#6a6a6a", wraplength=360)
+            self.readonly_labels[name] = control
+        elif isinstance(value, bool):
+            control = ttk.Checkbutton(body, variable=var)
+        elif row and row["kind"] == "choice":
+            choices = tuple(row["choices"]) + (() if (value or "") in row["choices"] else (value or "",))
+            control = ttk.Combobox(body, textvariable=var, state="readonly", values=choices, width=22)
+        elif row and row["kind"] in ("float", "int") and row["range"] and row["range"][1] - row["range"][0] <= 1000:
+            control = self.slider(body, var, row, name)
+        else:
+            control = ttk.Entry(body, textvariable=var, width=18)
+        control.grid(row=r, column=1, sticky="w", pady=3)
+        self.help_on(control, name, row)
+        for child in control.winfo_children():
+            self.help_on(child, name, row)
+
+    @staticmethod
+    def readonly_text(name, value):
+        return f"{value}" + (" (Personality — read-only adapter)" if name in LEGACY else " · read-only")
+
+    def refresh_readonly(self):
+        """Read-only values are never edited, so they follow the game live."""
+        values = self.roster.get(self.selected) or {}
+        for name, label in list(getattr(self, "readonly_labels", {}).items()):
+            if not label.winfo_exists():
+                del self.readonly_labels[name]
+            elif name in values:
+                text = self.readonly_text(name, values[name])
+                if label.cget("text") != text:
+                    label.configure(text=text)
+
+    def slider(self, parent, var, row, name):
+        """A numeric field and a slider that always show the same value."""
+        frame = ttk.Frame(parent)
+        low, high = row["range"]
+        entry = ttk.Entry(frame, textvariable=var, width=9)
+        entry.pack(side="left")
+        number = tk.DoubleVar()
+        syncing = [False]
+
+        def parse(text):
+            try:
+                return float(text)
+            except ValueError:
+                return None
+
+        def from_entry(*_):
+            if syncing[0]:
+                return
+            value = parse(var.get())
+            if value is not None and low <= value <= high:
+                syncing[0] = True
+                number.set(value)
+                syncing[0] = False
+
+        def from_scale(raw):
+            if syncing[0]:
+                return
+            value = float(raw)
+            syncing[0] = True
+            var.set(str(int(round(value))) if row["kind"] == "int" else f"{value:.1f}")
+            syncing[0] = False
+
+        from_entry()
+        var.trace_add("write", from_entry)
+        scale = ttk.Scale(frame, from_=low, to=high, variable=number, command=from_scale, length=170)
+        scale.pack(side="left", padx=(8, 4), fill="x", expand=True)
+        ttk.Label(frame, text=f"{low}–{high}", foreground="#8a8a8a").pack(side="left")
+        return frame
+
+    def text_block(self, section, variable, width=520):
+        label = ttk.Label(section.body, textvariable=variable, wraplength=width, justify="left")
+        label.grid(row=section.next_row(), column=0, columnspan=4, sticky="w", pady=4)
+        section.body.bind("<Configure>", lambda e: label.configure(wraplength=max(260, e.width - 20)), add="+")
+        return label
+
+    def build_general_extras(self):
+        info = self.section("General", "Where and what", open_=True)
+        self.summary_text = tk.StringVar()
+        self.text_block(info, self.summary_text)
+        self.refresh_summary()
+        life = self.section("General", "Life cycle")
+        self.life_text = tk.StringVar()
+        self.text_block(life, self.life_text)
+        self.refresh_life_cycle()
+        mood = self.section("Emotions", "Mood (read-only)")
+        self.expression_text = tk.StringVar()
+        self.text_block(mood, self.expression_text)
+        self.refresh_expression()
+
+    def refresh_summary(self):
+        if not hasattr(self, "summary_text"):
+            return
+        row = self.summary_rows.get(self.selected) or {}
+        life = getattr(self, "life_rows", {}).get(self.selected) or {}
+        self.summary_text.set(f"Stage: {row.get('stage') or life.get('stage', 'Unavailable')}\n"
+                              f"Shell colour: {row.get('color') or 'Unavailable'}\n"
+                              f"Last area: {row.get('location') or 'Unavailable'}\n"
+                              f"ID: {self.selected}")
+
+    def build_reproduction(self):
+        state = self.section("Reproduction", "Lifecycle state (read-only)")
+        self.reproduction_text = tk.StringVar()
+        self.text_block(state, self.reproduction_text)
+        family = self.section("Reproduction", "Offspring and parents (read-only)")
+        self.family_text = tk.StringVar()
+        self.text_block(family, self.family_text)
+        self.refresh_reproduction()
+
+    def refresh_reproduction(self):
+        if not hasattr(self, "reproduction_text"):
+            return
+        data = self.courtship_rows.get(self.selected)
+        garden = ((getattr(self, "navigation_rows", {}) or {}).get(self.selected) or {}).get("courtship") or {}
+        if not data:
+            self.reproduction_text.set("Unavailable: this game version publishes no courtship lifecycle.")
+        else:
+            lines = [f"Phase: {garden.get('phase') or data['phase']}",
+                     f"Readiness: {data['readiness']:.1f} / 100 · blooming: {'yes' if data['blooming'] else 'no'}"]
+            if data["blooming"]:
+                lines.append(f"Period left: {data['secondsLeft']:.0f} s of game time (−{data['decayPerSecond']:.3f}/s, "
+                             f"{data['bloomSeconds']:.0f} s per period)")
+            elif data["phase"] == "Accumulating":
+                lines.append(f"Ready in: {data['secondsToReady']:.0f} s (+{data['accumulationPerSecond']:.4f}/s)")
+            if garden:
+                lines.append(f"Flowers shown: {'yes' if garden.get('flowers') else 'no'} · in courtship: {'yes' if garden.get('paired') else 'no'}")
+                lines.append(f"Garden totals: blooms {garden.get('started', 0)} · resumed {garden.get('resumed', 0)} · "
+                             f"expired {garden.get('expired', 0)} · pairs {garden.get('pairs', 0)} "
+                             f"(cancelled {garden.get('cancelledPairs', 0)}) · eggs {garden.get('eggs', 0)}")
+                if garden.get("lastEvent"):
+                    lines.append(f"Last garden event: {garden['lastEvent']}")
+            self.reproduction_text.set("\n".join(lines))
+        row = self.summary_rows.get(self.selected) or {}
+        names = {key: values.get("Name", key) for key, values in self.roster.items()}
+        parents = [names.get(p, p) for p in row.get("parents") or []]
+        children = [names.get(c, c) for c in row.get("children") or []]
+        self.family_text.set(f"Parents: {', '.join(parents) or 'unknown (bought or first egg)'}\n"
+                             f"Children: {', '.join(children) or 'none'}\n"
+                             "Inheritance rules are not edited here (genetics is planned for G.10).")
+
+    def build_toys_extras(self):
+        pass
+
+    def build_not_implemented(self):
+        for tab, (title, text) in NOT_IMPLEMENTED.items():
+            if tab not in self.pages:
+                continue
+            section = self.section(tab, title + " — Not implemented", note=text, open_=True)
+            ttk.Label(section.body, text="Editing disabled", foreground="#a05a2c").grid(row=section.next_row(), column=0, sticky="w")
+        appearance = self.section("Appearance", "Current look (read-only)")
+        self.appearance_text = tk.StringVar()
+        self.text_block(appearance, self.appearance_text)
+        row = self.summary_rows.get(self.selected) or {}
+        self.appearance_text.set(f"Shell colour: {row.get('color') or 'Unavailable'} · Form: "
+                                 f"{self.snapshot['parameters'].get('Form', 'Unavailable')} (edit in Evolution)")
+
+    def discard_edits(self):
+        if self.pending is not None:
+            return
+        self.reload(force=True)
+        self.status.set("Edits discarded; values re-read from the game.")
 
     def selected_empty_slot(self):
         if not isinstance(self.selected, str) or not self.selected.startswith("empty:"):
@@ -561,10 +1054,12 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         for widget in self.tabs.winfo_children():
             widget.destroy()
         self.variables.clear()
+        self.readonly_labels = {}
         self.stat_variables.clear()
         self.snapshot = dict(session=snapshot["session"], target=self.selected, parameters={}, statistics={}, relationships=[])
         page = ttk.Frame(self.tabs, padding=20)
         self.tabs.add(page, text="Slot")
+        self.build_tab_bar()
         index = self.selected_empty_slot()
         self.subject.set(f"Empty slot {index+1:02d}" if index is not None else "Unhatched egg")
         ttk.Label(page, text="Empty garden slot" if index is not None else "This egg has not hatched yet.").pack(anchor="w")
@@ -658,45 +1153,38 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         rhythm = ttk.Frame(sections, padding=6)
         sections.add(rhythm, text="Daily rhythm")
         self.build_daily_rhythm(rhythm)
-        expression = ttk.Frame(sections, padding=6)
-        sections.add(expression, text="Expression")
-        self.expression_text = tk.StringVar()
-        ttk.Label(expression, textvariable=self.expression_text, wraplength=660, justify="left").pack(anchor="w", pady=8)
-        self.refresh_expression()
-        voice_panel = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(voice_panel, text="Voice and vocal reactions")
-        self.voice_text = tk.StringVar()
-        ttk.Label(voice_panel, textvariable=self.voice_text, wraplength=650, justify="left").pack(anchor="w")
-        self.refresh_voice()
-        gestures = ttk.Frame(sections, padding=6)
-        sections.add(gestures, text="Idle gestures")
-        self.gesture_text = tk.StringVar()
-        ttk.Label(gestures, textvariable=self.gesture_text, wraplength=660, justify="left").pack(anchor="w", pady=8)
-        self.refresh_idle_gestures()
-        self.refresh_voice()
-        casual = ttk.Frame(sections, padding=6)
-        sections.add(casual, text="Casual social encounters")
-        self.casual_text = tk.StringVar()
-        self.casual_label = ttk.Label(casual, textvariable=self.casual_text, wraplength=440, justify="left")
-        self.casual_label.pack(anchor="w", fill="x")
-        casual.bind("<Configure>", lambda e: self.casual_label.configure(wraplength=max(240,e.width-12)))
-        self.refresh_casual_social()
-        walks = ttk.Frame(sections, padding=6)
-        sections.add(walks, text="Companion walk")
-        self.walk_text = tk.StringVar()
-        walk_label = ttk.Label(walks, textvariable=self.walk_text, wraplength=440, justify="left")
-        walk_label.pack(anchor="w", fill="x")
-        walks.bind("<Configure>", lambda e: walk_label.configure(wraplength=max(240,e.width-12)))
-        self.refresh_companion_walk()
-        navigation = ttk.Frame(sections, padding=6)
-        sections.add(navigation, text="Navigation")
+        # G.2B: the read-only executor views live in Diagnostics.
+        diagnostics = self.diagnostic_sections
+        decisions = ttk.Frame(diagnostics, padding=6)
+        diagnostics.insert(0, decisions, text="Action and decisions")
+        navigation = ttk.Frame(diagnostics, padding=6)
+        diagnostics.insert(1, navigation, text="Route")
         self.navigation_text = tk.StringVar()
         self.navigation_label = ttk.Label(navigation, textvariable=self.navigation_text, wraplength=440, justify="left")
         self.navigation_label.pack(anchor="w", fill="x")
         navigation.bind("<Configure>", lambda e: self.navigation_label.configure(wraplength=max(240,e.width-12)))
         self.refresh_navigation()
-        decisions = ttk.Frame(sections, padding=6)
-        sections.add(decisions, text="Decisions")
+        social = ttk.Frame(diagnostics, padding=6)
+        diagnostics.add(social, text="Social executors")
+        self.casual_text = tk.StringVar()
+        self.casual_label = ttk.Label(social, textvariable=self.casual_text, wraplength=440, justify="left")
+        self.casual_label.pack(anchor="w", fill="x")
+        self.walk_text = tk.StringVar()
+        walk_label = ttk.Label(social, textvariable=self.walk_text, wraplength=440, justify="left")
+        walk_label.pack(anchor="w", fill="x", pady=(10, 0))
+        social.bind("<Configure>", lambda e: (self.casual_label.configure(wraplength=max(240,e.width-12)), walk_label.configure(wraplength=max(240,e.width-12))))
+        self.refresh_casual_social()
+        self.refresh_companion_walk()
+        voice_panel = ttk.Frame(diagnostics, padding=6)
+        diagnostics.add(voice_panel, text="Voice")
+        self.voice_text = tk.StringVar()
+        ttk.Label(voice_panel, textvariable=self.voice_text, wraplength=650, justify="left").pack(anchor="w")
+        self.refresh_voice()
+        gestures = ttk.Frame(diagnostics, padding=6)
+        diagnostics.add(gestures, text="Idle gestures")
+        self.gesture_text = tk.StringVar()
+        ttk.Label(gestures, textvariable=self.gesture_text, wraplength=660, justify="left").pack(anchor="w", pady=8)
+        self.refresh_idle_gestures()
         self.decision_text = tk.StringVar()
         self.garden_decision_view = ttk.Combobox(decisions, state="readonly", width=27)
         self.garden_decision_view.pack(anchor="nw", pady=(0, 4))
@@ -711,6 +1199,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
 
         def render_decision(*_args):
             current = self.decision_text.get()
+            if not decision_body.winfo_exists():
+                return  # an empty-slot page replaced the tabs
             if decision_body.get("1.0", "end-1c") == current:
                 return
             position = decision_body.yview()[0]
@@ -845,6 +1335,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         garden = getattr(self, "garden_decision_rows", {}).get(self.selected) or {}
         snapshot = expedition
         view = getattr(self, "garden_decision_view", None)
+        if view is not None and not view.winfo_exists():
+            view = None  # an empty-slot page replaced the tabs
         if view is not None:
             choices = ("Expedition",) if expedition else ("Category", *sorted(garden))
             view.configure(values=choices)
@@ -1101,8 +1593,12 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def build_statistics(self, panel):
         for child in panel.winfo_children():
             child.destroy()
-        for column, text in enumerate(("Ability", "Grade", "Level / 99", "Points", "Progress / 99")):
-            ttk.Label(panel, text=text).grid(row=0, column=column, padx=7, pady=8)
+        for column, text in enumerate(("Ability", "Grade", "Level / 99", "Points", "Progress / 99", "Points (slider)")):
+            ttk.Label(panel, text=text).grid(row=0, column=column, padx=5, pady=8)
+        # Fields keep their size in a narrow window; only the slider column gives way.
+        for column in range(5):
+            panel.columnconfigure(column, weight=0, minsize=0)
+        panel.columnconfigure(5, weight=1, minsize=60)
         for row, (name, values) in enumerate(self.snapshot["statistics"].items(), 1):
             hidden = name in ("Luck", "Intelligence")
             limit = 4000 if hidden else 3266
@@ -1113,20 +1609,52 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 var = tk.StringVar(value="EDCBAS"[value] if key == "Grade" and not hidden else str(value))
                 variables[key] = var
                 if key == "Grade" and not hidden:
-                    control = ttk.Combobox(panel, textvariable=var, values=tuple("EDCBAS"), state="readonly", width=5)
+                    control = ttk.Combobox(panel, textvariable=var, values=tuple("EDCBAS"), state="readonly", width=4)
                 else:
                     maximum = (255 if hidden else 5) if key == "Grade" else limit if key == "Points" else 99
-                    control = ttk.Spinbox(panel, textvariable=var, from_=0, to=maximum, width=9)
-                control.grid(row=row, column=column, padx=7, pady=5)
-            ttk.Label(panel, text=f"max {limit}").grid(row=row, column=5)
+                    control = ttk.Spinbox(panel, textvariable=var, from_=0, to=maximum, width=6)
+                control.grid(row=row, column=column, padx=5, pady=5)
+                if hasattr(self, "help_text"):
+                    for event in ("<FocusIn>", "<Enter>"):
+                        control.bind(event, lambda _e, n=name, k=key: self.set_help(
+                            f"{n} · {k}\n\n{STAT_FIELDS[k]}\n\n{STAT_HELP}"), add="+")
+            # G.2B: the Points slider shows the same value as the Points field (never Level or Grade).
+            self.stat_slider(panel, variables["Points"], limit).grid(row=row, column=5, padx=7, sticky="ew")
             self.stat_variables[name] = variables
         row = len(self.stat_variables) + 1
-        ttk.Label(panel, text="Points determine ability. Level and grade do not directly set strength.").grid(row=row, column=0, columnspan=6, sticky="w", pady=14)
+        ttk.Label(panel, text="Points determine ability. Level and grade do not directly set strength. Max: 3266 (Luck and Intelligence 4000).",
+                  wraplength=560).grid(row=row, column=0, columnspan=6, sticky="w", pady=14)
         preset = ttk.Frame(panel)
         preset.grid(row=row+1, column=0, columnspan=6, sticky="w")
         for grade in ("E", "C", "S"):
             ttk.Button(preset, text=f"Run Lv99 / {grade}", command=lambda g=grade: self.stat_preset(g)).pack(side="left", padx=4)
         ttk.Label(panel, text="Presets change fields only. Click Apply changes to send them.").grid(row=row+2, column=0, columnspan=6, sticky="w", pady=8)
+
+    def stat_slider(self, panel, var, limit):
+        number = tk.DoubleVar()
+        syncing = [False]
+
+        def from_entry(*_):
+            if syncing[0]:
+                return
+            try:
+                value = int(var.get())
+            except ValueError:
+                return
+            if 0 <= value <= limit:
+                syncing[0] = True
+                number.set(value)
+                syncing[0] = False
+
+        def from_scale(raw):
+            if not syncing[0]:
+                syncing[0] = True
+                var.set(str(int(round(float(raw)))))
+                syncing[0] = False
+
+        from_entry()
+        var.trace_add("write", from_entry)
+        return ttk.Scale(panel, from_=0, to=limit, variable=number, command=from_scale, length=150)
 
     def stat_preset(self, grade):
         fields = self.stat_variables.get("Run")
@@ -1154,9 +1682,13 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 changes[name] = values
         return changes
 
-    def build_relationships(self):
-        panel = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(panel, text="Relationships")
+    def build_relationships(self, parent=None):
+        if parent is None:
+            panel = ttk.Frame(self.tabs, padding=12)
+            self.tabs.add(panel, text="Relationships")
+        else:
+            panel = ttk.Frame(parent)
+            panel.grid(row=parent.grid_size()[1], column=0, columnspan=4, sticky="ew")
         rows = self.snapshot["relationships"]
         if not rows:
             self.relationship_peer = None
@@ -1248,8 +1780,9 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             scoped = personality_only or learned_only or drafts_only
             patch = {}
             for key, old in ({} if scoped else self.snapshot["parameters"]).items():
-                if key in LEGACY:
-                    continue
+                row = PARAMETERS.get(key) or {}
+                if key in LEGACY or row.get("readonly"):
+                    continue  # read-only: owned by the game's executors or a personality adapter
                 value = self.variables[key].get()
                 if isinstance(old, bool):
                     value = bool(value)
@@ -1261,6 +1794,11 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                     value = float(value)
                 elif key == "RecentAnimalSkill":
                     value = value or None
+                limits = row.get("range")
+                if limits and row.get("kind") in ("int", "float") and not limits[0] <= value <= limits[1]:
+                    raise ValueError(f"{row.get('label', key)} must be between {limits[0]} and {limits[1]}.")
+                if limits and row.get("kind") == "text" and not limits[0] <= len(str(value).strip()) <= limits[1]:
+                    raise ValueError(f"{row.get('label', key)} must have {limits[0]}–{limits[1]} characters.")
                 if value != old:
                     patch[key] = value
             relationship = {}

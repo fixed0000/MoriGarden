@@ -226,7 +226,7 @@ class PersonalityEditorTests(unittest.TestCase):
     def test_minimum_size_has_visible_apply_and_scrollable_traits(self):
         self.window.deiconify()
         self.window.geometry("710x540")
-        self.editor.tabs.select(2)
+        self.editor.show_tab("Personality")  # G.2B: tabs are found by title
         self.window.update_idletasks()
         self.window.update()
         button = self.editor.personality_apply
@@ -238,7 +238,7 @@ class PersonalityEditorTests(unittest.TestCase):
     def test_keyboard_focus_reveals_last_trait_in_scroll_area(self):
         self.window.deiconify()
         self.window.geometry("710x540")
-        self.editor.tabs.select(2)
+        self.editor.show_tab("Personality")  # G.2B: tabs are found by title
         self.window.update()
         entry = self.editor.personality_controls[-1]
         canvas = entry.master.master

@@ -286,11 +286,13 @@ class MemoryEditorMixin:
             browser.update(row.get('memoryDiagnostics'),snapshot.get('session'),snapshot.get('publication'))
         self.refresh_memory()
 
-    def build_memory(self):
+    def build_memory(self,notebook=None):
         browser=self.memory_browsers.setdefault(self.selected,MemoryBrowser())
-        self.memory_panel=MemoryPanel(self.tabs,browser)
+        host=notebook if notebook is not None else self.tabs
+        self.memory_panel=MemoryPanel(host,browser)
         self.memory_target=self.selected
-        self.tabs.insert(3,self.memory_panel,text='Memory')
+        if notebook is not None:notebook.add(self.memory_panel,text='Memory')  # G.2B: a Diagnostics section
+        else:self.tabs.insert(3,self.memory_panel,text='Memory')
 
     def refresh_memory(self):
         panel=getattr(self,'memory_panel',None)

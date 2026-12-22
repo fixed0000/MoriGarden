@@ -18,6 +18,19 @@ class SlotEditorTests(unittest.TestCase):
         self.editor.selected=f'empty:{index}'
         self.editor.reload(force=True)
 
+    def test_live_refresh_survives_an_empty_slot_page(self):
+        # G.2B live check: the empty-slot page replaced the tabs and the next poll hit a dead diagnostics combobox.
+        errors = []
+        self.editor.window.report_callback_exception = lambda *exc: errors.append(exc[1])
+        self.editor.selected = 'main'; self.editor.reload(force=True)
+        self.empty()
+        self.editor.decision_text.set('a new decision while the slot page is shown')
+        self.editor.refresh_roster()
+        for name in [n for n in dir(self.editor) if n.startswith('refresh_') and n != 'refresh_roster']:
+            getattr(self.editor, name)()
+        self.assertEqual(errors, [])
+        self.assertEqual(self.editor.connection_state, 'Connected')
+
     def test_empty_slot_button_and_exact_request(self):
         self.assertEqual(len(self.editor.list_ids),13)
         self.empty()
