@@ -142,7 +142,7 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
         if(interests.Busy)interests.ForgetFinishedPlayback(art());
     }
     internal bool CanUseTarget(Node3D target)=>Usable(target);
-    internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure)
+    internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure,bool courtship=false)
     {
         pet=state;ChaoToyAutonomy.For(pet).Bind(stableId);context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
@@ -159,6 +159,13 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
         ObserveResult();
         if(Lifecycle.Current is {Outcome:not null})return;
         if(controlled){ReleaseClaim();Coordinator.Suspend("Player interaction or call");started=false;return;}
+        // G.2A: the courtship executor owns the body (flowers, pose, pair): no other action runs or starts.
+        if(courtship)
+        {
+            if(Lifecycle.Current is {Outcome:null})CancelAction("Courtship");
+            if(leisure.Active)leisure.Cancel(art());
+            ObserveResult();ReleaseClaim();Coordinator.Suspend("Courtship");started=false;return;
+        }
         if(Lifecycle.Current is {Outcome:null,CancelExecutor:not null,Category:{} category} owned)
         {Coordinator.AdoptManaged(owned,category);started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");

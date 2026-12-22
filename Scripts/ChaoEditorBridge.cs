@@ -192,6 +192,16 @@ internal sealed class ChaoEditorBridge
         {
         var ownerState=roster["main"];
         var chao=roster.Select(entry=>new { id=entry.Key,
+            // G.2B: the roster row (name, shell colour, life stage, last area) and the G.2A courtship
+            // lifecycle of the PetState (the garden adds its flowers and pair under navigation).
+            summary=new{name=entry.Value.Name,color=entry.Key=="main" ? "White" : ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key)?.Color ?? "",
+                stage=entry.Value.LifeStage,location=entry.Value.History.LastArea.Length>0 ? entry.Value.History.LastArea : "unknown",
+                parents=ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key)?.ParentIds ?? Array.Empty<string>(),
+                children=ownerState.GardenEggs.Where(e=>e.ParentIds?.Contains(entry.Key)==true).Select(e=>e.Id).ToArray()},
+            courtship=new{phase=entry.Value.CourtshipPhase,readiness=entry.Value.CourtshipReadiness,blooming=entry.Value.CourtshipBlooming,
+                secondsLeft=entry.Value.CourtshipBlooming ? entry.Value.CourtshipReadiness/ChaoPhysiology.BloomDecayPerSecond : 0f,
+                secondsToReady=!entry.Value.CourtshipBlooming && entry.Value.CanAct ? Math.Max(0,100-entry.Value.CourtshipReadiness)/ChaoPhysiology.CourtshipPerSecond : 0f,
+                bloomSeconds=ChaoPhysiology.BloomSeconds,decayPerSecond=ChaoPhysiology.BloomDecayPerSecond,accumulationPerSecond=ChaoPhysiology.CourtshipPerSecond},
             lifeCycle=new{stage=entry.Value.LifeStage,ageSeconds=entry.Value.AgeSeconds,ageYears=entry.Value.AgeYears,adultSeconds=entry.Value.AdultSeconds,secondEvolutionProgress=entry.Value.SecondEvolutionProgress},
             parameters=fields.ToDictionary(field=>field.Name,field=>field.GetValue(entry.Value)),
             statistics=entry.Value.Statistics,

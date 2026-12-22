@@ -29,6 +29,9 @@ public sealed class ChaoPhysiology
     // The published PetState.Tick coefficients (U.6 keeps them unchanged).
     public const float FullnessDecay=.035f, JoyDecay=.018f, SleepRecovery=5f, AwakeEnergyDrain=.045f, FunDecay=.07f,
         CalmRestRecovery=.15f, CourtshipPerSecond=1f/72;
+    // G.2A: one bloom lasts BloomSeconds of game time (the existing 300 s period): the readiness falls
+    // from 100 to 0 at BloomDecayPerSecond from the moment the flowers appear.
+    public const float BloomSeconds=300f, BloomDecayPerSecond=100f/BloomSeconds;
 
     private readonly PetState pet;
     private ChaoSimulationContext? owner;
@@ -109,7 +112,12 @@ public sealed class ChaoPhysiology
         float drain=AwakeEnergyDrain/(1+pet.StaminaAbility*.002f);
         pet.Energy=Math.Clamp(pet.Energy+seconds*(sleeping ? SleepRecovery : -drain),0,100);
         if(state==ChaoPhysiologicalState.Resting)pet.Energy=Math.Min(100,pet.Energy+seconds*CalmRestRecovery);
-        if(pet.CanAct)pet.CourtshipReadiness=Math.Min(100,pet.CourtshipReadiness+seconds*CourtshipPerSecond);
+        if(pet.CourtshipBlooming)
+        {
+            pet.CourtshipReadiness=Math.Max(0,pet.CourtshipReadiness-seconds*BloomDecayPerSecond);
+            if(pet.CourtshipReadiness<=0 || !pet.CanAct)pet.EndCourtshipBloom("readiness period ended");
+        }
+        else if(pet.CanAct)pet.CourtshipReadiness=Math.Min(100,pet.CourtshipReadiness+seconds*CourtshipPerSecond);
         if(!sleeping)pet.Fun=Math.Max(0,pet.Fun-seconds*FunDecay);
         pet.AdvanceCurrentState(seconds,sleeping);
         pet.RestCycle.Advance(seconds);pet.Carry.Advance(seconds);

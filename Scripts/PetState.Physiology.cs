@@ -53,7 +53,22 @@ public sealed partial class PetState
     public void BecomeReadyForCourtship(string source)
     {CourtshipReadiness=100;Physical($"Courtship readiness from {source}");}
     public void ResetCourtshipReadiness(string source)
-    {CourtshipReadiness=0;Physical($"Courtship readiness spent: {source}");}
+    {CourtshipReadiness=0;CourtshipBlooming=false;Physical($"Courtship readiness spent: {source}");}
+    // G.2A: the flowers appear: from now on the readiness decays to 0 (also held, alone or elsewhere).
+    public bool BeginCourtshipBloom()
+    {
+        if(CourtshipBlooming)return false;
+        if(CourtshipReadiness<100 || !CanAct)return false;
+        CourtshipBlooming=true;Physical("Courtship bloom began");return true;
+    }
+    // G.2A: the readiness period ended without an egg; accumulation starts again from 0.
+    public void EndCourtshipBloom(string reason)
+    {
+        if(!CourtshipBlooming)return;
+        CourtshipBlooming=false;CourtshipReadiness=0;Physical($"Courtship bloom ended: {reason}");
+    }
+    // G.2A: the lifecycle phase as the Chao Editor and the checks see it (the garden adds Courting/Waiting).
+    [System.Text.Json.Serialization.JsonIgnore] public string CourtshipPhase=>!CanAct ? "Not eligible" : CourtshipBlooming ? "Blooming" : CourtshipReadiness>=100 ? "Ready" : "Accumulating";
 
     // ---- Unpleasant interactions ----
     public void Upset(ChaoUpset kind,string? eventId=null)

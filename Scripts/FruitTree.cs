@@ -48,6 +48,8 @@ public partial class FruitTree : Node3D
     private int tossBounces;
     public bool HasActiveFruit => Slots.Any(slot=>slot.held || slot.thrown);
     public bool HasFruitOnGround => dropped && settled && !held;
+    // Diagnostics: a Chao's paws hold this fruit now (a meal).
+    internal bool HeldInPaws=>held;
 
     public void Hold(Vector3 position)
     {

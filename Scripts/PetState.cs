@@ -61,6 +61,10 @@ public sealed partial class PetState
     public System.Collections.Generic.List<GardenEggShellState> GardenEggShells { get; set; } = new();
     public int BagHeartFruit { get; set; }
     public float CourtshipReadiness { get; set; }
+    // G.2A: true from the moment the flowers appear until the readiness is spent (egg) or decays to 0
+    // (ChaoPhysiology.BloomDecayPerSecond). The same CourtshipReadiness scale is the remaining period.
+    public bool CourtshipBlooming { get; set; }
+    // Legacy (before G.2A): seconds left of a bloom. Read once by Normalize and migrated.
     public float BloomRemaining { get; set; }
     public System.Collections.Generic.List<GardenEggState> GardenEggs { get; set; } = new()
     {
@@ -296,7 +300,14 @@ public sealed partial class PetState
         BagFruit = Math.Clamp(BagFruit,0,12);
         BagHeartFruit=Math.Clamp(BagHeartFruit,0,12);
         CourtshipReadiness=float.IsFinite(CourtshipReadiness) ? Math.Clamp(CourtshipReadiness,0,100) : 0;
-        BloomRemaining=float.IsFinite(BloomRemaining) ? Math.Clamp(BloomRemaining,0,300) : 0;
+        BloomRemaining=float.IsFinite(BloomRemaining) ? Math.Clamp(BloomRemaining,0,ChaoPhysiology.BloomSeconds) : 0;
+        // G.2A migration: an old save in the middle of a bloom keeps its remaining period on the one scale.
+        if(BloomRemaining>0)
+        {
+            if(CourtshipReadiness>=100){CourtshipBlooming=true;CourtshipReadiness=BloomRemaining/ChaoPhysiology.BloomSeconds*100;}
+            BloomRemaining=0;
+        }
+        if(CourtshipBlooming && (CourtshipReadiness<=0 || IsEgg || InCocoon))CourtshipBlooming=false;
         SocialLinks ??= new();
         var known=new System.Collections.Generic.HashSet<(string,string)>();
         SocialLinks.RemoveAll(link=>link==null || string.IsNullOrWhiteSpace(link.First) ||

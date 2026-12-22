@@ -38,6 +38,33 @@ internal static class ChaoPhysiologyChecks
         var legacy=Normal();legacy.Tick(2,true);
         check(Same(legacy,asleep),"PetState.Tick is the same implementation (no second formula)");
 
+        // ---- G.2A: the courtship bloom period on the one CourtshipReadiness scale ----
+        var bloom=new PetState{CourtshipReadiness=100};
+        check(bloom.CourtshipPhase=="Ready" && bloom.BeginCourtshipBloom() && bloom.CourtshipBlooming && !bloom.BeginCourtshipBloom(),"G.2A: a ready Chao begins one bloom (no second start)");
+        bloom.Physiology.Apply(60,ChaoPhysiologicalState.Awake);
+        check(Near(bloom.CourtshipReadiness,80,1e-3f) && bloom.CourtshipBlooming,"G.2A: blooming readiness decays 100→0 over 300 s (−20 in 60 s), no accumulation");
+        bloom.Physiology.Apply(60,ChaoPhysiologicalState.Held);
+        check(Near(bloom.CourtshipReadiness,60,1e-3f),"G.2A: the countdown also runs while held");
+        bloom.Physiology.Apply(60,ChaoPhysiologicalState.Sleeping);
+        check(Near(bloom.CourtshipReadiness,40,1e-3f),"G.2A: and while sleeping");
+        bloom.Physiology.Apply(400,ChaoPhysiologicalState.Awake);
+        check(bloom.CourtshipReadiness==0 && !bloom.CourtshipBlooming && bloom.CourtshipPhase=="Accumulating","G.2A: at 0 the period ends without an egg (back to accumulation)");
+        bloom.Physiology.Apply(72,ChaoPhysiologicalState.Awake);
+        check(Near(bloom.CourtshipReadiness,1,1e-3f),"G.2A: accumulation restarts at +1/72 per s");
+        var split=new PetState{CourtshipReadiness=100};split.BeginCourtshipBloom();
+        for(int i=0;i<300;i++)split.Physiology.Apply(.5f,ChaoPhysiologicalState.Awake);
+        check(Near(split.CourtshipReadiness,50,1e-2f),"G.2A: the decay does not depend on the frame partition");
+        var spent=new PetState{CourtshipReadiness=100};spent.BeginCourtshipBloom();spent.ResetCourtshipReadiness("egg laid");
+        check(!spent.CourtshipBlooming && spent.CourtshipReadiness==0,"G.2A: an egg spends the readiness and ends the bloom");
+        var eggState=new PetState{IsEgg=true,CourtshipReadiness=100};
+        check(!eggState.BeginCourtshipBloom() && eggState.CourtshipPhase=="Not eligible","G.2A: an egg (or cocoon) never blooms");
+        var old=new PetState{CourtshipReadiness=100,BloomRemaining=90};old.Validate();
+        check(old.CourtshipBlooming && Near(old.CourtshipReadiness,30,1e-3f) && old.BloomRemaining==0,"G.2A: a legacy 90 s bloom migrates to blooming at 30");
+        var stale=new PetState{CourtshipReadiness=0,CourtshipBlooming=true};stale.Validate();
+        check(!stale.CourtshipBlooming,"G.2A: a bloom with no readiness left is not restored");
+        var partial=new PetState{CourtshipReadiness=40,BloomRemaining=200};partial.Validate();
+        check(!partial.CourtshipBlooming && Near(partial.CourtshipReadiness,40) && partial.BloomRemaining==0,"G.2A: a legacy timer without full readiness is dropped (no bloom invented)");
+
         // ---- Interval partitions (no dependence on the number of calls) ----
         PetState Partitioned(int parts,ChaoPhysiologicalState state)
         {var x=Normal();for(int i=0;i<parts;i++)x.Physiology.Apply(6f/parts,state);return x;}

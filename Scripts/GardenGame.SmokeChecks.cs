@@ -1842,10 +1842,13 @@ public partial class GardenGame
             SaveStore.Load(savePath,out _).GardenEggs.Count!=eggCount+1)
             throw new Exception("Flowers did not clear or the new egg was not saved");
         pet.CourtshipReadiness=100;
-        pet.BloomRemaining=1;
-        if (!courtship.Sit(friend,friendArt,pet,"White",world,.5f) ||
-            courtship.Sit(friend,friendArt,pet,"White",world,.51f) ||
-            courtship.IsBlooming(friend) || pet.CourtshipReadiness!=0)
+        // G.2A: the window is the readiness itself, decaying from the flowers on (ChaoPhysiology).
+        if (!courtship.Sit(friend,friendArt,pet,"White",world,.5f) || !pet.CourtshipBlooming)
+            throw new Exception("A ready Chao did not bloom");
+        var window=new ChaoSimulationContext("check: bloom window",ChaoRestContext.Garden);
+        window.BeginStep();pet.Physiology.Step(window,ChaoPhysiology.BloomSeconds+.01f);
+        if (courtship.Sit(friend,friendArt,pet,"White",world,.51f) ||
+            courtship.IsBlooming(friend) || pet.CourtshipBlooming || pet.CourtshipReadiness!=0)
             throw new Exception("A Chao that waited alone did not leave courtship when the window expired");
         parent.QueueFree();
     }
@@ -1893,6 +1896,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--garden-observation-check")){RunObservationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-reactions-check")){RunSocialReactionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--courtship-lifecycle-check")){RunCourtshipLifecycleChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--courtyard-check")){RunCourtyardChecks();return true;}

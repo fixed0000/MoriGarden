@@ -136,7 +136,8 @@ internal sealed class ChaoInteractionLayer
         if(owner.Adapter is not {} adapter)return;
         if(State is {} state && owner.ActivityContext is {} context)
             adapter.Begin(dt,state,context,Asleep,Held || state.Carry.Recovering || Reserved || a.Called || a.Touch.Active || InFlight,
-                owner.Location?.SocialOwns(Body)==true,a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || owner.WateringUsesBody);
+                owner.Location?.SocialOwns(Body)==true,a.IslandNap.IsVisiting || a.Perch.Active || a.Perch.RouteRequested || Motion.OnCliffRoute || a.SwimOuting.Active || a.SwimRequested || owner.WateringUsesBody,
+                owner.Courtship is {} courtship && (courtship.IsBlooming(Body) || courtship.IsPaired(Body)));
         if(State!=null && (a.Rising.Active || Distress.Busy || Motion.Recovering || Motion.Airborne || Motion.WallClimbing || ImportedChao.Pausing(Art)))
             adapter.Coordinator.ProtectTransition("protected physical transition");
     }
@@ -313,6 +314,43 @@ internal sealed class ChaoInteractionLayer
         a.FruitReaction.Interrupt(Art);
     }
     internal void FinishOffer() { Reserved=false; Autonomy.RestartWander(); }
+    // G.2A: the body may sit among flowers now: nothing the player, a shared session, sleep or a
+    // physical transition owns it, and no action of its own is in its atomic part (the shared
+    // interruptibility: a meal, a played item, a tree shake finish through their own executor, which
+    // puts the item back into the world). Every other action of its own is ended by YieldBody.
+    internal bool FreeForCourtship
+    {
+        get
+        {
+            var a=Autonomy;
+            return State is {CanAct:true,Carry.Recovering:false} && !Held && !Reserved && !InFlight && !a.Touch.Active &&
+                !a.Called && !(a.Interests.Busy && a.Interests.Interruptibility==ActivityInterruptibility.Atomic) && !a.Rising.Active && !Distress.Busy && !Asleep && !Motion.Airborne && !Motion.Recovering &&
+                !Motion.WallClimbing && !Motion.LeavingPond && !Motion.OnCliffRoute && !Motion.IsSwimmingAt(Body) &&
+                owner.Location?.SocialOwns(Body)!=true && !ImportedChao.Pausing(Art);
+        }
+    }
+    // G.2A: the shared cancel of everything this Chao does on its own (the same executors the
+    // pick-up cancels): a meal or a played item is released into the world by its own executor
+    // (ChaoInterests.Cancel / ToyCar.CancelManagedPlay), reservations end with the action.
+    internal void YieldBody(string reason)
+    {
+        var a=Autonomy;
+        owner.InterruptInteraction(reason);
+        owner.AdapterIfCreated?.CancelAction(reason);
+        Can?.Cancel(Body);
+        a.Interests.Cancel(Body,Art,ChaoActionOutcome.Interrupted,reason);
+        if(owner.ActivityContext is {} context)
+            foreach(var toy in context.Toys.Where(t=>GodotObject.IsInstanceValid(t) && t.PlayedBy(Body)).ToArray())
+                toy.CancelManagedPlay(Body,ChaoActionOutcome.Interrupted,reason);
+        a.Perch.Cancel();Motion.StopCliffRoute();
+        a.SwimRequested=false;a.SwimOuting.End(reason);
+        a.IslandNap.Cancel(Art);a.Rest.Cancel();a.Leisure.Cancel(Art);a.FruitReaction.Interrupt(Art);
+        ImportedChao.ClearActionPause(Art);
+        a.Wander.ClearRoute(reason);
+    }
+    // G.2A: after the yield nothing may still hold the paws or the coordinator's action.
+    internal bool BodyYielded=>!ChaoGrip.Owned(Art) && owner.AdapterIfCreated?.Coordinator.Lifecycle?.Current is not {Outcome:null};
+
     internal bool PlayerCareActive=>Reserved || Autonomy.Touch.Active || Autonomy.Interests.HasMeal;
 
     // Drive only care that the player already started. The area still owns

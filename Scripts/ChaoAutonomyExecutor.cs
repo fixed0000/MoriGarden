@@ -237,9 +237,26 @@ internal sealed class ChaoAutonomyExecutor
         public bool StepCurrentAction(float dt,bool mayChoose)
         {
             // U.8.3 (row 25): courtship stays outside the U.4 cycle (designer decision 10).
-            var body=c.Owner;var motion=c.Motion;
-            if (!(c.Place.HomeGarden && !motion.Airborne && !x.IslandNap.IsVisiting && !x.Perch.Active && c.Courtship?.Sit(body,c.Visual,c.State,c.Color,c.World,dt)==true))
+            // G.2A: the courtship executor takes the body only when it is free; it first ends what the
+            // Chao did on its own through the shared cancel (items released into the world).
+            var body=c.Owner;var motion=c.Motion;var courtship=c.Courtship;
+            if (courtship==null) return false;
+            // (a perch or a route on its way is an action of its own: the yield below ends it)
+            if (!c.Place.HomeGarden || motion.Airborne || x.IslandNap.IsVisiting)
+            {
+                if (courtship.IsBlooming(body)) courtship.Suspend(body);
                 return false;
+            }
+            var layer=c.Interaction;
+            var step=courtship.Step(body,c.Visual,c.State,c.Color,c.World,dt,
+                ()=>layer.FreeForCourtship,()=>layer.YieldBody("Courtship"),()=>layer.BodyYielded);
+            if (step==CourtshipStep.Ended)
+            {
+                // The period ended without an egg: a smooth return to the ordinary pose, then autonomy.
+                ImportedChao.PauseAfterAction(c.Visual);
+                return true;
+            }
+            if (step is CourtshipStep.Inactive) return false;
             x.Rest.Cancel(); x.Leisure.Cancel(c.Visual);
             return true;
         }

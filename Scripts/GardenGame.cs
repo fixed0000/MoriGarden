@@ -168,6 +168,7 @@ public partial class GardenGame : Node3D
         "--presentation-authority-check",
         "--social-reactions-check",
         "--shared-rest-shells-check",
+        "--courtship-lifecycle-check",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",
@@ -227,6 +228,7 @@ public partial class GardenGame : Node3D
 
     public override void _Ready()
     {
+        courtship.States=actor=>actor is GardenEgg egg ? egg.Chao : actor==friend ? pet : null;
         GetWindow().Title = "Mori: Garden Adventure";
         music = new WorldMusicController { Name="WorldMusic" };
         AddChild(music);
