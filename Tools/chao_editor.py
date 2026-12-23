@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chao_personality_editor import PersonalityEditorMixin, LEGACY
 from chao_learned_editor import LearnedEditorMixin
 from chao_memory_view import MemoryEditorMixin
-from chao_editor_catalog import (PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
+from chao_editor_catalog import (LESSONS_HELP, PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
                                  PLAYER_HELP, describe)
 
 
@@ -473,6 +473,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.decision_rows = {chao["id"]: (chao.get("currentState") or {}).get("activity") for chao in snapshot.get("chao", [])}
         self.physiology_rows = {chao["id"]: (chao.get("currentState") or {}).get("physiology") for chao in snapshot.get("chao", [])}
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
+        self.lesson_rows = {chao["id"]: chao.get("lessons") for chao in snapshot.get("chao", [])}
+        self.academy_row = snapshot.get("academy")
         draft = self.active_personality_draft()
         if self.selected not in self.list_ids and not self.editor_dirty():
             self.selected = next(iter(roster), None)
@@ -507,6 +509,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_decisions()
             self.refresh_summary()
             self.refresh_reproduction()
+            self.refresh_lessons()
             self.refresh_readonly()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
@@ -735,6 +738,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.build_relationships(self.section("Relationships", "With other Chao").body)
         self.build_learned_preferences()
         self.build_toys_extras()
+        self.build_lessons()
         self.build_not_implemented()
         self.build_memory(self.diagnostic_sections)
         self.order_tabs()
@@ -1023,6 +1027,76 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
 
     def build_toys_extras(self):
         pass
+
+    # G.3A: learned skills (editable for implemented lessons) and the academy session (read-only).
+    def build_lessons(self):
+        self.skill_variables = {}
+        self.skill_snapshot = {}
+        if "Lessons" not in self.pages:
+            return
+        lessons = (getattr(self, "lesson_rows", {}) or {}).get(self.selected)
+        skills = self.section("Lessons", "Learned skills", note=LESSONS_HELP, open_=True)
+        if not lessons:
+            ttk.Label(skills.body, text="Unavailable: this game version publishes no lessons.",
+                      foreground="#a05a2c").grid(row=skills.next_row(), column=0, sticky="w")
+        else:
+            for skill in lessons.get("skills", []):
+                row = skills.next_row()
+                ttk.Label(skills.body, text=f"{skill['title']} ({skill['category']})").grid(row=row, column=0, sticky="w", padx=(0, 12))
+                if skill.get("implemented"):
+                    var = tk.StringVar(value=str(skill["level"]))
+                    spin = ttk.Spinbox(skills.body, from_=0, to=skill["maxLevel"], textvariable=var, width=6)
+                    spin.grid(row=row, column=1, sticky="w")
+                    self.skill_variables[skill["id"]] = (var, skill)
+                    self.skill_snapshot[skill["id"]] = skill["level"]
+                    note = f"of {skill['maxLevel']}" + (" · one-time lesson" if skill.get("oneTime") else "")
+                else:
+                    ttk.Label(skills.body, text=f"{skill['level']}").grid(row=row, column=1, sticky="w")
+                    note = f"of {skill['maxLevel']} · planned ({skill.get('stage') or 'later'}), not editable"
+                ttk.Label(skills.body, text=note, foreground="#6a6a6a").grid(row=row, column=2, sticky="w", padx=(8, 0))
+        session = self.section("Lessons", "Chao Academy (read-only)", open_=True)
+        self.lesson_text = tk.StringVar()
+        self.text_block(session, self.lesson_text)
+        self.refresh_lessons()
+
+    def refresh_lessons(self):
+        if not hasattr(self, "lesson_text"):
+            return
+        lessons = (getattr(self, "lesson_rows", {}) or {}).get(self.selected) or {}
+        academy = getattr(self, "academy_row", None) or {}
+        lines = []
+        pupil = lessons.get("enrollment")
+        if pupil:
+            minutes, seconds = divmod(int(round(pupil["secondsLeft"])), 60)
+            lines.append(f"Current lesson: {pupil['lessonTitle']} · booked level {pupil['level']} · seat {pupil['seat']}")
+            lines.append(f"Progress: {pupil['progressSeconds']:.0f} / {pupil['lessonSeconds']:.0f} s "
+                         f"({100*pupil['progressSeconds']/max(1, pupil['lessonSeconds']):.0f}%) · time left {minutes:02d}:{seconds:02d}")
+            status = {"Learning": "Learning (cannot be taken home yet)",
+                      "Completed": "Completed, waiting at school to be taken home"}.get(pupil["status"], pupil["status"])
+            lines.append(f"Status: {status} · skill granted: {'yes' if pupil.get('granted') else 'not yet'}")
+            lines.append(f"Garden home: {pupil.get('homeArea') or 'garden'}")
+        elif lessons:
+            lines.append("Not at school.")
+        if academy:
+            minutes, seconds = divmod(int(round(academy.get("nextChangeIn", 0))), 60)
+            lines.append("")
+            lines.append(f"Academy now teaches: {academy.get('currentTitle', '?')} · next change in {minutes:02d}:{seconds:02d}")
+            lines.append(f"Pupils: {academy.get('pupils', 0)} of {academy.get('seats', 4)} · lesson "
+                         f"{academy.get('lessonSeconds', 600)/60:.0f} min · rotation {academy.get('scheduleSeconds', 1800)/60:.0f} min")
+        self.lesson_text.set("\n".join(lines) or "Unavailable: this game version publishes no academy.")
+
+    def skills_patch(self):
+        changes = {}
+        for skill_id, (var, skill) in getattr(self, "skill_variables", {}).items():
+            raw = str(var.get()).strip()
+            if not raw.lstrip("-").isdigit():
+                raise ValueError(f"{skill['title']}: the level must be a whole number.")
+            level = int(raw)
+            if not 0 <= level <= skill["maxLevel"]:
+                raise ValueError(f"{skill['title']}: level must be between 0 and {skill['maxLevel']}.")
+            if level != self.skill_snapshot.get(skill_id):
+                changes[skill_id] = level
+        return changes
 
     def build_not_implemented(self):
         for tab, (title, text) in NOT_IMPLEMENTED.items():
@@ -1816,7 +1890,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             statistics = {} if scoped else self.statistics_patch()
             personality = {} if learned_only else self.personality_patch()
             learned = {} if personality_only else self.learned_patch()
-            if not patch and not relationship and not statistics and not personality and not learned:
+            skills = {} if scoped else self.skills_patch()
+            if not patch and not relationship and not statistics and not personality and not learned and not skills:
                 self.status.set("No changes to apply.")
                 return
             request_id = uuid4().hex
@@ -1832,6 +1907,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                 request["learnedRevision"] = self.active_learned_draft().revision
             if relationship:
                 request["relationship"] = {"other": self.relationship_peer, **relationship}
+            if skills:
+                request["skills"] = skills
             temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
             temporary.replace(command)
             self.pending_other_draft = self.unrelated_draft() if scoped else None

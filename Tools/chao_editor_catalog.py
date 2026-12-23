@@ -16,8 +16,6 @@ TABS = ("General", "Stats", "Evolution", "Personality", "Experience", "Emotions"
 NOT_IMPLEMENTED = {
     "Evolution": ("Alignment (Hero / Dark) and evolution variants",
                   "Not implemented in MoriGarden yet: no alignment value exists. Evolution forms are the Form field."),
-    "Lessons": ("Lessons: singing, drawing, dancing, instruments",
-                "Not implemented yet: Chao learn no lessons. Instruments are played as toys (see Toys)."),
     "Appearance": ("Appearance editing (shell colour, textures, accessories)",
                    "Not implemented yet: the shell colour is chosen when an egg is bought or inherited and is shown read-only."),
     "DNA": ("Genetics and pedigree",
@@ -153,6 +151,11 @@ STAT_FIELDS = {
 }
 STAT_HELP = ("Points are the ability itself. Level counts level-ups; Grade sets how many points a level adds; "
              "Progress is the way to the next level. The four never stand in for each other.")
+
+LESSONS_HELP = ("Lessons are learned at the Chao Academy (Garden Plaza). Implemented skills can be set here "
+                "(0 = not learned … max level); the game validates every level. Planned lessons are shown read-only. "
+                "The pupil's current lesson, progress and time left belong to the academy and are read-only: "
+                "a level set here is never added to again when a lesson finishes.")
 
 PLAYER_HELP = ("Stars belong to the player, not to a Chao: one balance for the whole profile, edited only by the "
                "Set Stars button (0–999 999 999).")
