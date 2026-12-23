@@ -60,10 +60,11 @@ public partial class GardenGame
             return;
         }
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
+        if (AcademyInteract()) return;
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldChao is {Hatched:true,State:not null});
         // U.8.5в: any held Chao (the main one too) is set down or thrown the same way.
-        if (heldChao!=null) { ReleaseHeldChao(throwItem); return; }
+        if (heldChao!=null) { if(!RefuseSetDownHere())ReleaseHeldChao(throwItem); return; }
         if (heldShell!=null)
         {
             var shell=heldShell;

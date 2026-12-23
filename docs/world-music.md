@@ -12,8 +12,9 @@ WorldMusicController owns one non-spatial player on the Music bus. WorldTravel a
 | Star Stadium | Pennants in the Sun (stadium.ogg) | 124 BPM | 2:03.871 | Synth brass, electric piano, bass, muted guitar, trumpet |
 | Chao Race | Ribbon Sprint (race.ogg) | 148 BPM | 1:43.784 | Saw lead, square synth, synth bass, bass-and-lead pad, tubular bells |
 | Chao Karate | The Quiet Count (karate.ogg) | 132 BPM | 1:56.364 | Synth lead and pad, electric guitar, synth bass, synth brass |
+| Chao Academy | First Lesson (chao-academy.ogg) | 100 BPM | 2:33.600 | Flute, celesta, acoustic bass, choir pad, clarinet |
 
-The seven Ogg recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
+The eight Ogg recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
 
 ## Reproduce
 
@@ -71,3 +72,19 @@ Render with `--track race`. The stereo 44.1 kHz Vorbis is 103.784 seconds
 at 148 BPM. Decoded measurements are -17.99 LUFS, peak 0.691, and endpoint
 difference 0.00002. Run the live Stadium playback check with
 `--music-pause-check --race-theme` on an isolated test profile.
+
+## G.3A academy theme
+
+Chao Academy ("First Lesson") is a calm classroom stroll in C major at 100 BPM:
+a flute lead (the first lesson taught there), celesta arpeggios, a walking
+upright bass, a choir pad in the middle sections and a clarinet answer, in the
+renderer's eight-section form. It is a new "lesson" style in
+Tools/render_location_music.py; no other score changed.
+
+Render with `--track chao-academy`. The decoded stereo 44.1 kHz Vorbis is
+153.600 seconds, peaks at 0.464, measures -17.97 LUFS and has a seam delta of
+0.00217. The bank matched the SHA-256 above; FluidSynth 2.6.3. Godot imported
+the loop (the headless import needs Blender import disabled because of
+Assets/player-rig.blend; it was run on a temporary copy of the project) and
+the --music-pause-check travel and pause checks passed with the new area.
+Full listening remains pending.

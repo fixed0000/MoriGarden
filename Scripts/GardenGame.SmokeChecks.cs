@@ -1897,6 +1897,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--social-reactions-check")){RunSocialReactionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-rest-shells-check")){RunSharedRestShellChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--courtship-lifecycle-check")){RunCourtshipLifecycleChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--academy-check")){RunAcademyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--courtyard-check")){RunCourtyardChecks();return true;}

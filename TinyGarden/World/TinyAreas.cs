@@ -53,9 +53,9 @@ public static partial class TinyAreas
         var list=new Vector2[count];for(int i=0;i<count;i++){float a=start+i*MathF.Tau/count;list[i]=c+new Vector2(MathF.Cos(a)*r.X,MathF.Sin(a)*r.Y);}return list;
     }
 
-    // All six maps, by WorldCatalog area ID. Trees and bushes are kept out of a clearing around every
+    // All seven maps, by WorldCatalog area ID. Trees and bushes are kept out of a clearing around every
     // entrance and arrival, so the way in and out is always visible.
-    public static IReadOnlyList<TinyAreaDefinition> All=>new[]{Garden(),Plaza(),Stadium(),CoastalCove(),WindfallMeadow(),ForgottenGreenhouse()}.Select(Clearings).ToArray();
+    public static IReadOnlyList<TinyAreaDefinition> All=>new[]{Garden(),Plaza(),Stadium(),CoastalCove(),WindfallMeadow(),ForgottenGreenhouse(),Academy()}.Select(Clearings).ToArray();
     private static TinyAreaDefinition Clearings(TinyAreaDefinition area)
     {
         bool plant(TinyProp p)=>p.Art.StartsWith("shared/plants/tree") || p.Art.StartsWith("shared/plants/bush");

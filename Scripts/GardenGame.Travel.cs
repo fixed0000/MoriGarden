@@ -18,6 +18,7 @@ public partial class GardenGame
         // expedition: leaving it means setting it down first.
         if (CarryBlocksRoute(route.To))
         { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving the expedition."); return; }
+        if (RefuseResidentRoute(route.To)) { travel.Arrived(); return; }
         if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldChao || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Chao and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
@@ -44,6 +45,7 @@ public partial class GardenGame
     {
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
+        RememberCarriedResident(next); LeaveAcademyViews();
         if (!restoring) CaptureGardenState();
         var reactionState=new Dictionary<PetState,ChaoInteractionLayer.SceneState>();
         foreach(var layer in ZoneInteractionLayers())
@@ -119,7 +121,7 @@ public partial class GardenGame
         player.ResetPhysicsInterpolation();
         cameraRig.Yaw = player.Rotation.Y+Mathf.Pi; cameraRig.Follow(player.Position, 0, true);
         if (MainLayer.Held) { petZone = zone; MainLayer.Asleep = false; }
-        friend.Visible = petZone == zone;
+        friend.Visible = petZone == zone && !MoriAtSchool;
         if (friend.Visible) friend.Position = MainLayer.Held ? player.Position + Vector3.Right : KeepInGarden(GardenArt.RelocateFromRear(petZonePosition));
         if(friend.Visible && zone==GardenZone.CoastalCove && !MainLayer.Held)friend.Position=CoastalCove.LandPoint(petZonePosition);
         if (MainLayer.Held) pickupTime = PickupDuration;
@@ -128,6 +130,7 @@ public partial class GardenGame
             if(layer.State is {} state && reactionState.TryGetValue(state,out var reaction))
                 layer.RestoreSceneState(reaction);
         RestoreCarriedCompanion();
+        RestoreCarriedResident();
         if(carriedShellId!=null)
         {
             heldShell=ShellBodies.Single(s=>s.Pair.Data.Id==carriedShellId && s.Top==carriedShellTop);

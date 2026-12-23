@@ -28,7 +28,7 @@ public partial class GardenGame
         if(zone!=GardenZone.Expedition)return;
         pet.Expedition.LastTeamIds=ExpeditionRoster.Resolve(pet,pet.Expedition.LastTeamIds);
         // Stage-one saves did not have a party. Choose one existing eligible pet safely.
-        if(pet.Expedition.LastTeamIds.Count==0 && ExpeditionRoster.Available(pet).FirstOrDefault() is {} first)
+        if(pet.Expedition.LastTeamIds.Count==0 && ExpeditionRoster.Free(pet).FirstOrDefault() is {} first)
             pet.Expedition.LastTeamIds.Add(first.Id);
         friend.Visible=false;
         expeditionTeam=new(world,pet,player.Position);

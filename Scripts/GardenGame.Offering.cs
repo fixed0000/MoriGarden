@@ -280,7 +280,7 @@ public partial class GardenGame
         -chao.GlobalBasis.Z.Normalized()*2.8f+Vector3.Up*2.4f;
 
     private ToyCar? NearbyToy() => GardenToys
-        .Where(toy=>toy.CanPickUp && toy.Position.DistanceTo(player.Position)<1.55f)
+        .Where(toy=>toy.PlayerCanTake && toy.Position.DistanceTo(player.Position)<1.55f)
         .OrderBy(toy=>toy.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
 
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&

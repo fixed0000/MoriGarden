@@ -2,7 +2,8 @@ using Godot;
 
 namespace Mori;
 
-public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition }
+// Saved as numbers (GardenSaveLocation): new zones are only appended.
+public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academy }
 
 public static class ZoneArt
 {
@@ -12,11 +13,13 @@ public static class ZoneArt
     public static Vector3 MachineStep => ChaoMachine+Vector3.Back*1.42f;
     public static readonly Vector3 PlazaCoastalGate=new(8,0,6);
     public static readonly Vector3 PlazaShop = new(-5,0,-2);
+    public static readonly Vector3 PlazaAcademyGate = new(-9,0,-4);
     public static string Title(GardenZone zone) => zone switch
     {
         GardenZone.Garden => "MORI GARDEN",
         GardenZone.Lobby => "GARDEN PLAZA",
         GardenZone.CoastalCove => "COASTAL COVE",
+        GardenZone.Academy => "CHAO ACADEMY",
         _ => "CHAO STADIUM"
     };
 
@@ -35,6 +38,7 @@ public static class ZoneArt
     public static void Build(Node3D root, GardenZone zone,System.Collections.Generic.IReadOnlyList<GardenTreeState>? trees=null)
     {
         if(zone==GardenZone.Stadium){StadiumArt.Build(root);return;}
+        if(zone==GardenZone.Academy){AcademyArt.Build(root);return;}
         if (zone==GardenZone.CoastalCove) { GardenLandscape.BuildCoastal(root); return; }
         if (zone != GardenZone.Garden) Solid(root,new(0,-.25f,0),new(76,.5f,76));
         if (zone == GardenZone.Garden)

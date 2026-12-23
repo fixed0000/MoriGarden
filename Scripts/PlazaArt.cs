@@ -67,6 +67,9 @@ internal static class PlazaArt
         PortalArt.Build(root,ZoneArt.PlazaCoastalGate,0,"Coastal Cove",limestone with{Tint=new("74aeb6")});
         PortalArt.Build(root,ZoneArt.PlazaStadiumPad,0,"Star Stadium",
             limestone with{Masonry=oak,Tint=new("bda674"),CrownRatio=.78f});
+        // G.3A: the Chao Academy, a warm timber arch on the west side.
+        PortalArt.Build(root,ZoneArt.PlazaAcademyGate,0,"Chao Academy",
+            limestone with{Masonry=new("8a6a4c"),Tint=new("d8b77c"),CrownRatio=.86f});
         Piece(ZoneArt.PlazaShop+new Vector3(0,.47f,0),new(2.45f,.92f,1.16f),oak,true);
         Piece(ZoneArt.PlazaShop+new Vector3(0,.98f,0),new(2.55f,.13f,1.27f),trim);
         root.AddChild(new Label3D{Text="Egg Shop",Position=ZoneArt.PlazaShop+Vector3.Up*1.67f,

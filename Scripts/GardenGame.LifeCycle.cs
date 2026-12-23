@@ -10,7 +10,7 @@ public partial class GardenGame
         pet.GardenSeconds+=dt;
         if(friend.Visible && !pet.IsEgg)pet.AgeSeconds+=dt;
         foreach(var egg in pet.GardenEggs)
-            if(zone==GardenZone.Garden && egg.Hatched && egg.Chao is {IsEgg:false} chao)chao.AgeSeconds+=dt;
+            if(zone==GardenZone.Garden && egg.Hatched && egg.Chao is {IsEgg:false} chao && !ChaoAcademy.AtSchool(pet,egg.Id))chao.AgeSeconds+=dt;
         foreach(var resident in GardenResidents)resident.AdvanceGrowth(dt);
     }
     // Release the existing owners before replacing a life-stage model; preserve the PetState itself.

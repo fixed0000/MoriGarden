@@ -60,7 +60,8 @@ public partial class GardenGame
                 world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
         if (zone!=GardenZone.Garden) return;
         foreach (var egg in pet.GardenEggs)
-            AddResidentNode(egg,GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
+            if (!ChaoAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
+                AddResidentNode(egg,GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
     }
 
     // FIX.U7B: the one way a resident's node enters the world, for every source (garden entry, the
@@ -198,7 +199,12 @@ public partial class GardenGame
     private void UpdateEggs(float dt)
     {
         recentCardTime=Math.Max(0,recentCardTime-dt);
-        if (zone!=GardenZone.Garden) return;
+        if (zone!=GardenZone.Garden)
+        {
+            // G.3A: outside the garden a resident only rides in the player's arms (plaza, academy).
+            foreach (var egg in GardenResidents) StepChao(egg.Layer,dt);
+            return;
+        }
         PlaceNewResidents();
         GardenPhysiology.BeginStep();
         try

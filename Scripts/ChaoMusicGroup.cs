@@ -43,7 +43,7 @@ internal sealed class ChaoMusicGroup
     }
     private sealed record JoinOption(ChaoIntroductions.Candidate Musician,ToyCar Lead,ToyCar Prop);
     private static bool FreeInstrument(ToyCar prop,ChaoIntroductions.Candidate candidate)=>
-        ChaoToyAutonomy.For(candidate.Pet).CanChooseMusic(candidate.Pet) && GodotObject.IsInstanceValid(prop) && prop.IsInstrument && prop.CanPickUp && prop.PlayActor==null &&
+        ChaoToyAutonomy.For(candidate.Pet).CanChooseMusic(candidate.Pet) && GodotObject.IsInstanceValid(prop) && prop.IsInstrument && prop.CanPickUp && prop.UsableBy(candidate.Pet) && prop.PlayActor==null &&
         prop.ReservationFree() && prop.Position.DistanceTo(candidate.Actor.Position)<8 &&
         !GardenArt.IsPondWater(prop.Position) && Clear(candidate.Actor,prop.Position);
     private static List<JoinOption> Options(PetState root,ChaoIntroductions.Candidate candidate,IReadOnlyList<ChaoIntroductions.Candidate> all,ToyCar[] props)

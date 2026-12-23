@@ -85,7 +85,7 @@ internal sealed class ChaoEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "create" or "player")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "create" or "player")))
                         throw new ArgumentException("Unknown editor request section.");
                     if(request.ContainsKey("player"))
                     {
@@ -146,6 +146,16 @@ internal sealed class ChaoEditorBridge
                             }
                         ChaoPersonalityEditor.Apply(next,current,personality,revision,patch);
                         ChaoLearnedEditor.Apply(next,current,Section("learnedAdjustments"),request["learnedRevision"]?.GetValue<string>());
+                        // G.3A: learned lesson levels (implemented lessons only, shared validation). The
+                        // academy session itself is read-only here; a lesson finishing later never adds
+                        // to a level set here (ChaoAcademy.Complete grants max(current, booked)).
+                        foreach(var (lesson,value) in Section("skills"))
+                        {
+                            if(value is not JsonValue number || number.GetValueKind()!=JsonValueKind.Number || !number.TryGetValue(out int level))
+                                throw new ArgumentException("Skill level must be a whole number.");
+                            ChaoAcademy.ValidateEditor(lesson,level);
+                            if(level==0)next.Skills.Remove(lesson);else next.Skills[lesson]=level;
+                        }
                         // Prepare shared relationships independently, including resident-target requests.
                         List<ChaoRelationship>? preparedLinks=null;
                         ChaoRelationship? preparedLink=null;
@@ -210,6 +220,13 @@ internal sealed class ChaoEditorBridge
             personalityRevision=ChaoPersonalityEditor.Revision(entry.Value),
             learnedRevision=ChaoLearnedEditor.Revision(entry.Value),
             learnedEditor=ChaoLearnedEditor.Capture(entry.Value),
+            lessons=new{
+                skills=ChaoLessonCatalog.All.Select(l=>new{id=l.Id,title=l.Title,category=l.Category.ToString(),maxLevel=l.MaxLevel,
+                    implemented=l.Implemented,stage=l.Stage,oneTime=l.OneTime,level=ChaoAcademy.Level(entry.Value,l.Id)}).ToArray(),
+                enrollment=ChaoAcademy.Enrollment(ownerState,entry.Key) is {} pupil ? new{lessonId=pupil.LessonId,
+                    lessonTitle=ChaoLessonCatalog.Find(pupil.LessonId)?.Title ?? pupil.LessonId,level=pupil.Level,seat=pupil.Seat+1,
+                    progressSeconds=pupil.ProgressSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
+                    secondsLeft=ChaoAcademy.Remaining(pupil),status=pupil.Status.ToString(),granted=pupil.Granted,homeArea=pupil.HomeArea} : null},
             memoryDiagnostics=ChaoMemoryDiagnostics.Capture(entry.Value,entry.Key,roster),
             casualSocial=casual?.GetValueOrDefault(entry.Key),
             companionWalk=walks?.GetValueOrDefault(entry.Key),
@@ -232,7 +249,11 @@ internal sealed class ChaoEditorBridge
         string path=Path.Combine(directory,"chao-editor-state.json");
         var slots=GardenChaoSlots.Capture(ownerState);
         var player=new { stars=ownerState.Stars,maxStars=PetState.MaxStars };
-        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,chao });
+        var scheduled=ChaoAcademy.Scheduled(ownerState);
+        var academy=new { activeSeconds=ownerState.Academy.ActiveSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
+            scheduleSeconds=AcademyConfig.Default.ScheduleSeconds,seats=AcademyConfig.Default.Seats,pupils=ownerState.Academy.Students.Count,
+            currentLesson=scheduled.Id,currentTitle=scheduled.Title,nextChangeIn=ChaoAcademy.NextChangeIn(ownerState) };
+        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,chao });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.

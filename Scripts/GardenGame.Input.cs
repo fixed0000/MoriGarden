@@ -21,6 +21,7 @@ public partial class GardenGame
         Key code = key.PhysicalKeycode;
         if(code==Key.M){music.ToggleMute();GetViewport().SetInputAsHandled();return;}
         if(StadiumBlocking){stadium!.Key(code);return;}
+        if(AcademyKey(code))return;
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}
         if(teamUi.Choosing)

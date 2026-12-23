@@ -54,7 +54,7 @@ internal partial class StadiumUi : CanvasLayer
     internal void HideAll(){menu.Hide();result.Hide();broadcast.Hide();}
     internal void Open()
     {
-        HideAll();menu.Show();var roster=ExpeditionRoster.Available(owner());petIds=roster.Select(p=>p.Id).ToArray();pets.Clear();foreach(var p in roster)pets.AddItem(p.State.Name+" · "+p.Color);
+        HideAll();menu.Show();var roster=ExpeditionRoster.Free(owner());petIds=roster.Select(p=>p.Id).ToArray();pets.Clear();foreach(var p in roster)pets.AddItem(p.State.Name+" · "+p.Color);
         int selected=Array.IndexOf(petIds,owner().Stadium.LastPet);if(petIds.Length>0)pets.Select(Math.Max(0,selected));Refresh();pets.GrabFocus();
     }
     internal void Select(string petId,SportMode mode)
@@ -63,14 +63,14 @@ internal partial class StadiumUi : CanvasLayer
     {
         string previous=events.Selected>=0 && events.Selected<eventIds.Length ? eventIds[events.Selected] : "";events.Clear();
         var competitions=SportsCatalog.Events.Where(e=>(int)e.Mode==modes.Selected).ToArray();eventIds=competitions.Select(e=>e.Id).ToArray();
-        var pet=pets.Selected>=0 && pets.Selected<petIds.Length ? ExpeditionRoster.Available(owner()).FirstOrDefault(p=>p.Id==petIds[pets.Selected]) : null;
+        var pet=pets.Selected>=0 && pets.Selected<petIds.Length ? ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petIds[pets.Selected]) : null;
         foreach(var e in competitions){events.AddItem(e.Title+(pet!=null && !SportsCatalog.Open(e,pet.State) ? " · Locked" : ""));events.SetItemDisabled(events.ItemCount-1,pet==null || !SportsCatalog.Open(e,pet.State));}
         int chosen=Array.IndexOf(eventIds,previous);if(chosen<0 || pet==null || !SportsCatalog.Open(competitions[chosen],pet.State))chosen=Array.FindIndex(competitions,e=>pet!=null && SportsCatalog.Open(e,pet.State));
         if(chosen>=0)events.Select(chosen);BuildPreview(pet);RefreshDetails();
     }
     private void RefreshDetails()
     {
-        var pet=pets.Selected>=0 && pets.Selected<petIds.Length ? ExpeditionRoster.Available(owner()).FirstOrDefault(p=>p.Id==petIds[pets.Selected]) : null;
+        var pet=pets.Selected>=0 && pets.Selected<petIds.Length ? ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petIds[pets.Selected]) : null;
         if(pet==null){details.Text="No eligible, hatched Chao.";enter.Disabled=true;return;}
         var s=pet.State;details.Text=$"{s.Name}\n{pet.Color} · {s.LifeStage}\nEnergy {s.Energy:0}/100\n\nRun {s.Stat("Run").Level} ({s.Stat("Run").Points} pts)\nSwim {s.Stat("Swim").Level} ({s.Stat("Swim").Points} pts)\nFly {s.Stat("Fly").Level} ({s.Stat("Fly").Points} pts)\nPower {s.Stat("Power").Level} ({s.Stat("Power").Points} pts)\nStamina {s.Stat("Stamina").Level} ({s.Stat("Stamina").Points} pts)\n\nMedals {s.Athletics.Medals.Count}\nCups {s.Athletics.Cups.Count}\n{s.Athletics.KarateRank}";
         var e=events.Selected>=0 && events.Selected<eventIds.Length ? SportsCatalog.Find(eventIds[events.Selected]) : null;

@@ -270,6 +270,9 @@ public partial class ToyCar : CharacterBody3D
         }
     }
     public virtual bool CanPickUp => !held && !inFlight;
+    // G.3A: a personal item (a learned instrument) is used only by its own Chao and never by the player's hands.
+    internal virtual bool UsableBy(PetState chao) => true;
+    internal virtual bool PlayerCanTake => CanPickUp;
     // How close a Chao walks before it starts playing (ChaoInterests).
     internal virtual float ApproachReach => IsInstrument ? .28f : .51f;
     internal bool PlayedBy(CharacterBody3D actor) => player==actor;
@@ -668,7 +671,7 @@ public partial class ToyCar : CharacterBody3D
         return BeginPlay(actor,chao) && PlayPose(actor,art);
     }
 
-    public virtual bool Available(CharacterBody3D actor,PetState chao) =>
+    public virtual bool Available(CharacterBody3D actor,PetState chao) => UsableBy(chao) &&
         (!IsBeachBall || new Vector2(Position.X-ChaoRest.Bed.X,Position.Z-ChaoRest.Bed.Z).Length()>1.95f) && !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || chao.EnjoysToyCars) && chao.Fun<(IsFavorite(chao) || IsBeachBall ? 92 : 72) && (!IsInstrument || ChaoToyAutonomy.For(chao).CanChooseMusic(chao)) &&
         cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(chao) || IsBeachBall ? 12 : 7);
 }

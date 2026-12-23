@@ -10,11 +10,11 @@ internal sealed class WorldTravel
     private bool armed=true;
     public string AreaId(GardenZone zone) => zone switch {
         GardenZone.Garden=>"garden",GardenZone.Lobby=>"plaza",GardenZone.Stadium=>"stadium",
-        GardenZone.CoastalCove=>"coastal-cove",_=>ExpeditionArea };
+        GardenZone.CoastalCove=>"coastal-cove",GardenZone.Academy=>WorldCatalog.Academy,_=>ExpeditionArea };
     public static Vector3 Point(WorldPoint p) => new(p.X,p.Y,p.Z);
     public static GardenZone Zone(string id) => id switch {
         "garden"=>GardenZone.Garden,"plaza"=>GardenZone.Lobby,"stadium"=>GardenZone.Stadium,
-        "coastal-cove"=>GardenZone.CoastalCove,_=>GardenZone.Expedition };
+        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Academy=>GardenZone.Academy,_=>GardenZone.Expedition };
     public WorldRoute? Detect(GardenZone zone,Vector3 at,ExpeditionProgress progress)
     {
         WorldRoute? found=null;

@@ -16,13 +16,14 @@ public static partial class TinyAreas
         var walk=new TinyEllipse(c,V(650,470));
         var props=new List<TinyProp>();
         // Pillars on the rim, with openings at the four exits (as the 3D ring leaves gaps).
-        var gates=new[]{V(900,285),V(1335,430),V(1335,985),V(465,985)};
+        var gates=new[]{V(900,285),V(1335,430),V(1335,985),V(465,985),V(320,490)};
         foreach(var at in Ring(c,V(612,438),28,MathF.PI/28))
             if(gates.All(g=>Vector2.Distance(g,at)>150))props.Add(new TinyProp("areas/plaza/pillar",at,1,new TinyCircle(at-V(0,4),22)));
         props.AddRange(Arch("shared/props/arch_stone",900,250,62));
         props.AddRange(Arch("shared/props/arch_wood",1350,1010,58));
         props.AddRange(Arch("shared/props/arch_wood",450,1010,58));
         props.Add(Flat("areas/plaza/stadium_pad",1335,430));
+        props.Add(Flat("shared/props/stepping_stone",395,490)); // G.3A: the way west to the Chao Academy
         props.Add(new TinyProp("areas/plaza/monument",V(900,640),1,new TinyEllipse(V(900,632),V(70,32)),Label:"MORI WORLD"));
         props.Add(new TinyProp("areas/plaza/shop_stall",V(470,640),1,new TinyRect(V(380,590),V(560,652)),Label:"EGG SHOP"));
         for(int i=0;i<8;i++)props.Add(Flat("shared/props/stepping_stone",900+(i%2==0 ? -14 : 14),330+i*38));
@@ -47,12 +48,14 @@ public static partial class TinyAreas
                 new TinyGate("plaza-garden",V(900,290),46,V(0,-1)),
                 new TinyGate("plaza-stadium",V(1335,430),50,V(1,-1)),
                 new TinyGate("plaza-coast",V(1340,975),46,V(1,1)),
-                new TinyGate("plaza-meadow",V(460,975),46,V(-1,1))},
+                new TinyGate("plaza-meadow",V(460,975),46,V(-1,1)),
+                new TinyGate("plaza-academy",V(345,490),46,V(-1,0))},
             Arrivals=new[]{
                 new TinyArrival("garden-plaza",V(900,420),V(0,1)),
                 new TinyArrival("stadium-plaza",V(1230,540),V(-1,1)),
                 new TinyArrival("coast-plaza",V(1230,880),V(-1,-1)),
-                new TinyArrival("meadow-plaza",V(570,880),V(1,-1))},
+                new TinyArrival("meadow-plaza",V(570,880),V(1,-1)),
+                new TinyArrival("academy-plaza",V(500,470),V(1,0))},
             RestSpots=new[]{V(720,860),V(1080,860)},
             ChaoSlots=new[]{V(780,760),V(1020,760),V(900,880),V(700,700),V(1100,700),V(820,960),V(980,960),V(620,760),V(1180,760),V(900,470)},
             CameraZoom=1,EdgeColour="4d8648"

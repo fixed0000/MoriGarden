@@ -177,7 +177,7 @@ public partial class GardenGame
             GardenContact.SeparatePlayer(player,fruit.FruitPosition,.15f,.27f);
         }
         foreach (var toy in GardenToys)
-            if (toy!=heldToy && toy.CanPickUp && (toy.PlayActor==null || toy.IsGroundToy)) Push(toy,toy.IsBeachBall ? .115f : .15f,.23f);
+            if (toy!=heldToy && toy.PlayerCanTake && (toy.PlayActor==null || toy.IsGroundToy)) Push(toy,toy.IsBeachBall ? .115f : .15f,.23f);
         foreach (var animal in GardenAnimals)
             if (animal!=heldAnimal && animal.Available) PushAnimal(animal);
         void PushAnimal(TrainingAnimal animal)

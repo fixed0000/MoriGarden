@@ -44,7 +44,7 @@ internal sealed class StadiumSession
     internal void Open(){if(InCompetition)return;Ui.Open();}
     internal void Start(string petId,string eventId)
     {
-        var entrant=ExpeditionRoster.Available(owner()).FirstOrDefault(p=>p.Id==petId);var competition=SportsCatalog.Find(eventId);
+        var entrant=ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petId);var competition=SportsCatalog.Find(eventId);
         if(entrant==null || competition==null || !SportsCatalog.Open(competition,entrant.State) || entrant.State.Energy<15){message("Choose an eligible Chao and an unlocked competition.");return;}
         ClearView();Entrant=entrant;Event=competition;
         // The competition owns the entrant's physiological updates while it lasts (no garden update).

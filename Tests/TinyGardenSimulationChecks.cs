@@ -153,12 +153,12 @@ internal static class TinyGardenSimulationChecks
             using(var session=Open(root,"travel"))
             {
                 var sim=Sim(session);var visited=new List<string>{sim.CurrentAreaId};bool all=true;string failed="";
-                foreach(var route in new[]{"garden-plaza","plaza-coast","coast-plaza","plaza-stadium","stadium-plaza","plaza-meadow","meadow-greenhouse","greenhouse-meadow","meadow-plaza","plaza-garden"})
+                foreach(var route in new[]{"garden-plaza","plaza-coast","coast-plaza","plaza-stadium","stadium-plaza","plaza-academy","academy-plaza","plaza-meadow","meadow-greenhouse","greenhouse-meadow","meadow-plaza","plaza-garden"})
                 {
                     var r=WorldCatalog.Default.Routes.Single(x=>x.Id==route);Walk(sim,route);visited.Add(sim.CurrentAreaId);
                     var arrival=sim.World.Area(r.To).Arrival(r.Id)!;bool ok=sim.CurrentAreaId==r.To && Vector2.Distance(sim.Player.Position,arrival.Spawn)<1;all&=ok;if(!ok)failed+=" "+route;
                 }
-                check(all && visited.Distinct().Count()==6 && sim.Travels==10,"Tiny world: walking through the gates uses all ten WorldCatalog routes there and back and arrives at each arrival point"+failed);
+                check(all && visited.Distinct().Count()==7 && sim.Travels==12,"Tiny world: walking through the gates uses all twelve WorldCatalog routes there and back and arrives at each arrival point"+failed);
                 Run(sim,1);check(sim.CurrentAreaId=="garden" && sim.Travelling==null,"Tiny world: standing at an arrival does not trigger the way back by itself");
             }
             {

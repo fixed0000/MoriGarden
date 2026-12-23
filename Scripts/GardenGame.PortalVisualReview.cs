@@ -23,6 +23,10 @@ public partial class GardenGame
                 (GardenZone.Lobby,"departures",new(0,3,-6.4f),new(0,1.9f,6)),
                 (GardenZone.Lobby,"entrance",new(0,2.1f,-6.6f),new(5,1.8f,-4)),
                 (GardenZone.Lobby,"garden-arch",new(2,2.4f,-5),new(0,1.95f,-10)),
+                (GardenZone.Lobby,"academy-gate",new(-4.6f,2.3f,-.6f),new(-9,1.6f,-4)),
+                (GardenZone.Academy,"academy-hall",new(.6f,2.3f,-8.6f),new(0,1.2f,-1)),
+                (GardenZone.Academy,"academy-classroom",new(0,2.2f,.3f),new(0,.8f,7)),
+                (GardenZone.Academy,"academy-side-rooms",new(0,2.1f,-2.4f),new(-4,1.4f,-5.6f)),
                 (GardenZone.CoastalCove,"coastal",new(2.8f,2.4f,-12.5f),new(0,1.8f,-18)),
                 (GardenZone.Stadium,"stadium",new(-2.4f,2.6f,-4.5f),new(0,1.85f,-10)),
                 (GardenZone.Expedition,"meadow",new(2.5f,2.6f,20.5f),new(0,1.85f,27))

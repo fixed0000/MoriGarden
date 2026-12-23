@@ -39,7 +39,7 @@ internal sealed class ExpeditionTeam
         var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
         foreach(var id in selected)
         {
-            var entry=ExpeditionRoster.Available(owner).First(p=>p.Id==id);
+            var entry=ExpeditionRoster.Free(owner).First(p=>p.Id==id);
             var spawn=Spawn(player,Members.Count,Members.Select(m=>m.Body.Position));
             Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId,nav){ActionArea="expedition/"+nav.Area});
         }

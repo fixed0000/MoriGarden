@@ -39,7 +39,7 @@ internal partial class ExpeditionTeamUi : CanvasLayer
     internal void Show(PetState owner,Action<List<string>> chosen,Action dismissed)
     {
         Close();accept=chosen;cancel=dismissed;selected.Clear();selected.AddRange(ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds));
-        var available=ExpeditionRoster.Available(owner);if(selected.Count==0 && available.Count==1)selected.Add(available[0].Id);
+        var available=ExpeditionRoster.Free(owner);if(selected.Count==0 && available.Count==1)selected.Add(available[0].Id);
         picker=new Control();AddChild(picker);picker.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var shade=new ColorRect { Color=new(0,0,0,.45f) };picker.AddChild(shade);shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var center=new CenterContainer();picker.AddChild(center);center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);

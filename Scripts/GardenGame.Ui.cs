@@ -35,6 +35,7 @@ public partial class GardenGame
         BuildRelationships(ui);
         BuildMemoriesUi(ui);
         BuildSportsCard(ui);
+        BuildAcademyDesk(ui);
         raceLabel = Text(ui, "", 22, new(400, 110, 700, 38), GardenArt.Ink);
         hintPanel = Panel(ui, new(170,665,940,50),new Color(.98f,.96f,.89f,.96f));
         machinePanel=new Control { Visible=false };
@@ -314,7 +315,7 @@ public partial class GardenGame
         travel.ExpeditionArea=travel.RestoreArea(location.AreaId,pet.Expedition);
         petZone=(GardenZone)location.MoriZone;
         petZonePosition=petZone==GardenZone.Garden ? GardenArt.RelocateFromRear(new(location.MoriX,location.MoriY,location.MoriZ)) : new(location.MoriX,location.MoriY,location.MoriZ);
-        bool noExpeditionTeam=(GardenZone)location.Zone==GardenZone.Expedition && ExpeditionRoster.Available(pet).Count==0;
+        bool noExpeditionTeam=(GardenZone)location.Zone==GardenZone.Expedition && ExpeditionRoster.Free(pet).Count==0;
         SwitchZone(noExpeditionTeam ? GardenZone.Lobby : (GardenZone)location.Zone,restoring:true);
         CancelSharedFor(friend, "Visual model replaced");
         friendArt.QueueFree();
@@ -398,7 +399,9 @@ public partial class GardenGame
         if(SiteMission is {} mission)return mission.Hint(player,expeditionTeam);
         string action = "";
         var pickup=NearestPickup();
+        if (AcademyHint() is { Length:>0 } academyHint) return academyHint;
         if (heldCompanion!=null) return $"E: Set {heldCompanion.Pet.State.Name} down";
+        if (heldEgg is { Data.Hatched:true } && zone!=GardenZone.Garden) return $"Carrying {heldEgg.Chao?.Name}: take them home or to the Chao Academy";
         if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Chao?.Name}";
         if (heldEgg!=null || heldChao is {Hatched:false}) return $"Hold X: Rock egg ({heldChao!.ShakeTime:0.0}s)     E: Set down or throw";
         if(heldShell!=null)return "Face a free Chao to offer the eggshell   |   E: Set down or throw";

@@ -169,6 +169,7 @@ public partial class GardenGame : Node3D
         "--social-reactions-check",
         "--shared-rest-shells-check",
         "--courtship-lifecycle-check",
+        "--academy-check",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",
@@ -317,6 +318,7 @@ public partial class GardenGame : Node3D
         Notify(pet.IsEgg ? "Pick up the egg with E. Hold X to rock it, then set it down." : "Welcome back to the garden.", 7);
         StartGardenPerformance();
         if (loadWarning.Length > 0) Notify(loadWarning, 12);
+        RestoreAcademyPresence();
         UpdateUi();
     }
 
@@ -342,6 +344,9 @@ public partial class GardenGame : Node3D
         teamUi.Update(expeditionTeam,!paused && transition<0);
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
+        // G.3A: the academy's clock runs in active game time in every area (not while paused,
+        // choosing a team or changing areas).
+        AdvanceAcademyFrame(dt);
         if (zone is GardenZone.Garden or GardenZone.CoastalCove)
         {
             AdvanceGardenAges(dt);
@@ -389,7 +394,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen) MovePlayer((float)delta);
+        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !AcademyUiBlocking) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);

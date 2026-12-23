@@ -1,0 +1,168 @@
+using Godot;
+
+namespace Mori;
+
+// G.3A Chao Academy: a compact timber school reached from Garden Plaza. South to north: the entrance
+// with the plaza arch, a small hall (benches, notice board, two closed doors for rooms of later stages:
+// the doctor's office of G.3B on the west, a spare room on the east), the class desk where pupils are
+// left and taken, and the classroom: four Chao-sized seats facing the teacher and the board, with an
+// observation bench at the back. Warm wood, plants and daylight through the windows and the open roof
+// beams; furniture is built for Chao height (a Chao is about half a metre tall).
+internal static class AcademyArt
+{
+    internal static readonly Vector3 ExitGate=new(0,0,-9.3f);
+    internal static readonly Vector3 ClassDesk=new(-3.3f,0,.25f);
+    internal static readonly Vector3 TeacherSpot=new(0,0,6.15f);
+    internal static readonly Vector3 ObservationSpot=new(0,0,.15f);
+    internal static readonly Vector3 ObserveEye=new(0,2.35f,-.05f), ObserveTarget=new(0,.45f,5.0f);
+    internal static readonly Vector3[] Seats={new(-2.25f,0,3.25f),new(-.75f,0,3.25f),new(.75f,0,3.25f),new(2.25f,0,3.25f)};
+    internal const float SeatHeight=.07f;
+    internal static readonly Color Oak=new("8a6a4c"), Honey=new("c99a62"), Cream=new("f4e6c6"), Plank=new("b88a5a"), Moss=new("6f8f58");
+
+    internal static void Build(Node3D root)
+    {
+        Color wall=new("e9d6b2"), trim=new("6d5139"), board=new("2f4a3f"), cushion=new("d98c6a");
+        MeshInstance3D Box(Vector3 at,Vector3 size,Color color,bool solid=false)
+        {
+            var mesh=GardenArt.Shape(root,new BoxMesh(),at,size,color);
+            if(solid)ZoneArt.Solid(root,at,size);
+            return mesh;
+        }
+        // Fixed signs face -Z by default (yaw π), the way a visitor coming in from the entrance reads them.
+        void Label(string text,Vector3 at,int size=46,Color? color=null,float yaw=Mathf.Pi,string? name=null,bool billboard=false)
+        {
+            var label=new Label3D{Text=text,Position=at,FontSize=size,PixelSize=.006f,OutlineSize=8,Modulate=color ?? GardenArt.Cream,
+                OutlineModulate=new("3b2c1f"),Rotation=new(0,billboard ? 0 : yaw,0),
+                Billboard=billboard ? BaseMaterial3D.BillboardModeEnum.Enabled : BaseMaterial3D.BillboardModeEnum.Disabled};
+            if(name!=null)label.Name=name;
+            root.AddChild(label);
+        }
+
+        // ---- Floor: a ground slab and warm planks ----
+        ZoneArt.Solid(root,new(0,-.25f,0),new(40,.5f,40));
+        GardenArt.Shape(root,new PlaneMesh{Size=new(40,40)},new(0,-.01f,0),Vector3.One,new("7f9a6a"));
+        for(int i=0;i<14;i++)
+            Box(new(-6.5f+i,.006f,-.5f),new(.98f,.012f,19.6f),Plank.Darkened(.04f*(i%3)));
+        Box(new(0,.014f,4.3f),new(7.2f,.01f,4.6f),new("c9b07e"));             // classroom rug
+        Box(new(0,.014f,-8.2f),new(2.6f,.01f,1.6f),new("9c5a3c"));             // doormat
+
+        // ---- Outer walls: timber frame, cream panels, windows in the classroom ----
+        const float height=3.1f;
+        foreach(int side in new[]{-1,1})
+        {
+            // Hall part of the side walls (solid), classroom part with two windows each.
+            Box(new(side*7.1f,height/2,-5.8f),new(.25f,height,9.0f),wall,true);
+            foreach(var (z0,z1) in new[]{(-1.3f,.4f),(2.6f,3.6f),(5.8f,9.3f)})
+                Box(new(side*7.1f,height/2,(z0+z1)/2),new(.25f,height,z1-z0),wall,true);
+            foreach(var (z0,z1) in new[]{(.4f,2.6f),(3.6f,5.8f)})
+            {
+                float mid=(z0+z1)/2,len=z1-z0;
+                Box(new(side*7.1f,.45f,mid),new(.25f,.9f,len),wall,true);                // sill wall
+                Box(new(side*7.1f,2.8f,mid),new(.25f,.6f,len),wall,true);                // lintel
+                ZoneArt.Solid(root,new(side*7.1f,1.7f,mid),new(.25f,1.6f,len));          // glass blocks walking
+                var glass=GardenArt.Shape(root,new BoxMesh(),new(side*7.1f,1.7f,mid),new(.04f,1.6f,len),new Color(.78f,.9f,.92f));
+                glass.MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color(.82f,.93f,.95f,.22f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.05f};
+                glass.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                Box(new(side*7.02f,1.7f,mid),new(.08f,1.6f,.06f),trim);                   // mullion
+                Box(new(side*6.95f,.92f,mid),new(.2f,.05f,len),Honey);                    // window board
+                Box(new(side*6.85f,1.02f,mid-len/4),new(.18f,.18f,.18f),new("b5674b"));   // flower pot
+                GardenArt.Shape(root,new SphereMesh{Radius=.13f,Height=.22f},new(side*6.85f,1.19f,mid-len/4),Vector3.One,Moss);
+            }
+        }
+        Box(new(0,height/2,9.35f),new(14.4f,height,.25f),wall,true);                        // north wall
+        foreach(int side in new[]{-1,1})Box(new(side*4.3f,height/2,-10.35f),new(5.6f,height,.25f),wall,true); // south wall around the entrance
+        Box(new(0,2.75f,-10.35f),new(3.0f,.7f,.25f),wall,true);
+        // Timber posts, a top beam all round and roof beams: daylight falls between them.
+        foreach(int side in new[]{-1,1})
+            foreach(float z in new[]{-10.2f,-6f,-1.25f,2.6f,5.8f,9.2f})Box(new(side*7.0f,height/2,z),new(.3f,height,.3f),trim);
+        foreach(int side in new[]{-1,1}){Box(new(side*7.05f,height+.1f,-.5f),new(.4f,.2f,20),trim);}
+        Box(new(0,height+.1f,9.3f),new(14.4f,.2f,.4f),trim);Box(new(0,height+.1f,-10.3f),new(14.4f,.2f,.4f),trim);
+        for(float z=-8.5f;z<=8.6f;z+=2.15f)Box(new(0,height+.18f,z),new(14.2f,.16f,.22f),Oak);
+        foreach(float x in new[]{-3.5f,3.5f})Box(new(x,height+.3f,-.5f),new(.2f,.14f,19.6f),Oak);
+
+        // ---- Entrance: the arch back to Garden Plaza, plants, the school name ----
+        ZoneArt.Portal(root,ExitGate,"GARDEN PLAZA",new("a48a68"),1.05f);
+        foreach(int side in new[]{-1,1})Plant(root,new(side*2.3f,0,-8.9f),1.1f);
+        Label("CHAO ACADEMY",new(0,2.72f,-1.4f),64,new("ffe7b0"),Mathf.Pi,"AcademySign");
+
+        // ---- Hall: benches, notice board, two rooms for later stages ----
+        foreach(int side in new[]{-1,1})
+        {
+            // Partitions of the side rooms (west: the doctor's office of G.3B; east: a spare room).
+            Box(new(side*4.05f,height/2,-8.0f),new(.2f,height,4.6f),wall,true);
+            Box(new(side*4.05f,height/2,-2.825f),new(.2f,height,3.15f),wall,true);
+            Box(new(side*4.05f,2.75f,-5.05f),new(.2f,.7f,1.3f),wall,true);
+            Box(new(side*4.05f,1.2f,-5.05f),new(.12f,2.4f,1.3f),new("8e6a49"),true);   // closed door
+            GardenArt.Cylinder(root,new(side*3.97f,1.15f,-4.6f),.04f,.05f,new("e2c27a")).RotationDegrees=new(0,0,90);
+            Box(new(side*5.55f,.015f,-5.5f),new(2.8f,.01f,8.6f),new("a98a64"));      // empty room floors (unused for now)
+            // Benches along the hall.
+            Box(new(side*3.3f,.24f,-7.4f),new(.55f,.08f,1.8f),Honey,true);
+            foreach(float dz in new[]{-.75f,.75f})Box(new(side*3.3f,.11f,-7.4f+dz),new(.45f,.22f,.08f),trim);
+        }
+        Label("Doctor's Office",new(-3.9f,2.25f,-5.05f),34,new("fff3d6"),Mathf.Pi/2,"DoctorSign");
+        Label("Closed",new(-3.9f,1.95f,-5.05f),26,new("f2cfa8"),Mathf.Pi/2);
+        Box(new(3.92f,1.55f,-2.9f),new(.06f,.9f,1.3f),new("c8a774"));                    // notice board
+        Label("Lesson board",new(3.87f,1.88f,-2.9f),24,new("3b2c1f"),-Mathf.Pi/2);
+        Label("",new(3.87f,1.55f,-2.9f),20,new("3b2c1f"),-Mathf.Pi/2,"HallSchedule");
+        Plant(root,new(-3.4f,0,-1.8f),.9f);Plant(root,new(3.4f,0,-1.8f),.9f);
+
+        // ---- Partition between the hall and the classroom, with a wide doorway ----
+        foreach(int side in new[]{-1,1})Box(new(side*4.25f,height/2,-1.25f),new(5.5f,height,.2f),wall,true);
+        Box(new(0,2.75f,-1.25f),new(3.0f,.7f,.2f),wall,true);
+        foreach(int side in new[]{-1,1})Box(new(side*1.5f,1.2f,-1.25f),new(.18f,2.4f,.3f),trim);
+
+        // ---- Class desk (leave / take pupils, current lesson) ----
+        Box(ClassDesk+new Vector3(0,.42f,0),new(1.5f,.84f,.7f),Oak,true);
+        Box(ClassDesk+new Vector3(0,.87f,0),new(1.6f,.06f,.8f),Honey);
+        Box(ClassDesk+new Vector3(-.45f,.98f,-.05f),new(.32f,.16f,.24f),new("e7d3a6"));  // register book
+        GardenArt.Cylinder(root,ClassDesk+new Vector3(.45f,.95f,0),.06f,.1f,new("d9a441"));  // bell
+        Label("CLASS DESK",ClassDesk+new Vector3(0,1.55f,0),40,new("ffe7b0"),billboard:true);
+
+        // ---- Classroom: board, teacher's lectern, four seats, shelves, observation bench ----
+        Box(new(0,1.55f,9.17f),new(4.6f,1.5f,.08f),board);
+        Box(new(0,.78f,9.12f),new(4.8f,.06f,.18f),Honey);
+        Label("",new(0,1.75f,9.1f),40,new("f5f0dc"),Mathf.Pi,"LessonBoard");
+        Label("",new(0,1.25f,9.1f),28,new("cfe3d2"),Mathf.Pi,"LessonClock");
+        Box(TeacherSpot+new Vector3(.95f,.32f,.15f),new(.5f,.64f,.38f),Oak,true);        // lectern
+        Box(TeacherSpot+new Vector3(.95f,.66f,.12f),new(.58f,.05f,.46f),Honey);
+        for(int i=0;i<Seats.Length;i++)
+        {
+            var seat=Seats[i];
+            GardenArt.Cylinder(root,seat+Vector3.Up*.035f,.23f,.07f,cushion.Darkened(.06f*(i%2)));
+            Box(seat+new Vector3(0,.17f,.42f),new(.56f,.04f,.3f),Honey,true);           // little desk
+            foreach(int side in new[]{-1,1})Box(seat+new Vector3(side*.23f,.08f,.42f),new(.05f,.16f,.26f),trim);
+        }
+        foreach(int side in new[]{-1,1})
+        {
+            Box(new(side*5.9f,.6f,8.6f),new(1.6f,1.2f,.45f),Oak,true);                  // shelves
+            for(int row=0;row<3;row++)Box(new(side*5.9f,.25f+row*.38f,8.42f),new(1.5f,.03f,.08f),Honey);
+            for(int book=0;book<6;book++)
+                Box(new(side*5.9f-.55f+book*.21f,.42f+(book%2)*.38f,8.55f),new(.12f,.26f,.22f),new Color[]{new("b75d48"),new("5d8a6a"),new("d1a64d"),new("5f6f9e")}[book%4]);
+            Plant(root,new(side*6.2f,0,6.9f),1.0f);
+        }
+        // The flute of the first lesson on its stand by the board.
+        Box(new(-1.7f,.5f,8.75f),new(.08f,1.0f,.08f),trim);
+        var flute=GardenArt.Cylinder(root,new(-1.7f,1.02f,8.72f),.03f,.42f,new("d8c9a3"));flute.RotationDegrees=new(0,0,90);
+        // Observation bench at the back: watching never disturbs the lesson.
+        Box(ObservationSpot+new Vector3(0,.26f,-.55f),new(2.4f,.08f,.5f),Honey,true);
+        foreach(int side in new[]{-1,1})Box(ObservationSpot+new Vector3(side*1.0f,.12f,-.55f),new(.1f,.24f,.42f),trim);
+        Label("Observe class",ObservationSpot+new Vector3(0,.9f,-.6f),24,new("ffe7b0"),billboard:true);
+
+        // ---- Warm light ----
+        foreach(var at in new[]{new Vector3(-3.5f,2.6f,4.5f),new Vector3(3.5f,2.6f,4.5f),new Vector3(0,2.6f,-4.5f),new Vector3(0,2.6f,7.5f)})
+            root.AddChild(new OmniLight3D{Position=at,LightColor=new("ffd9a0"),LightEnergy=.55f,OmniRange=7});
+    }
+
+    internal static void Plant(Node3D root,Vector3 at,float scale)
+    {
+        GardenArt.Cylinder(root,at+Vector3.Up*.2f*scale,.22f*scale,.4f*scale,new("a5674a")).CreateConvexCollision();
+        for(int leaf=0;leaf<7;leaf++)
+        {
+            float angle=leaf*Mathf.Tau/7;
+            var foliage=GardenArt.Shape(root,new SphereMesh{RadialSegments=10,Rings=5},
+                at+new Vector3(Mathf.Cos(angle)*.14f*scale,(.55f+leaf%3*.1f)*scale,Mathf.Sin(angle)*.14f*scale),
+                new Vector3(.2f,.5f,.15f)*scale,Moss.Lightened(.05f*(leaf%3)));
+            foliage.Rotation=new(.4f,angle,.3f);
+        }
+    }
+}

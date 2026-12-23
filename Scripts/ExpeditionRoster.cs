@@ -18,8 +18,12 @@ public static class ExpeditionRoster
                 result.Add(new(egg.Id,egg.Color,egg.Chao));
         return result;
     }
+    // G.3A: the Chao free to leave the garden for an expedition or a competition: a pupil of the Chao
+    // Academy (learning, or waiting to be taken home) stays at school until the player collects it.
+    public static IReadOnlyList<ExpeditionPet> Free(PetState owner)=>
+        Available(owner).Where(p=>!ChaoAcademy.AtSchool(owner,p.Id)).ToList();
     public static List<string> Resolve(PetState owner,IEnumerable<string>? ids) =>
-        (ids ?? Array.Empty<string>()).Where(id=>Available(owner).Any(p=>p.Id==id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
+        (ids ?? Array.Empty<string>()).Where(id=>Free(owner).Any(p=>p.Id==id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
 }
 
 public enum ExpeditionIntent { Observe, Explore, Rest, Sleep, Social, Follow, Investigate }

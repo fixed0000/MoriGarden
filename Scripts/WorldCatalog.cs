@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Mori;
 
-public enum WorldAreaKind { Garden, Plaza, Stadium, ExpeditionRegion, ExpeditionSite }
+public enum WorldAreaKind { Garden, Plaza, Stadium, ExpeditionRegion, ExpeditionSite, Academy }
 public readonly record struct WorldPoint(float X,float Y,float Z);
 public sealed record WorldArea(string Id,string Title,WorldAreaKind Kind,string? Region=null,bool InitiallyOpen=false);
 public sealed record WorldRoute(string Id,string From,string To,WorldPoint Entrance,WorldPoint Arrival,float ArrivalYaw=0,float Radius=1.3f);
@@ -14,6 +14,7 @@ public sealed class WorldCatalog
 {
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
+    public const string Academy="chao-academy";
     public IReadOnlyDictionary<string,WorldArea> Areas { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
     public WorldCatalog(IEnumerable<WorldArea> areas,IEnumerable<WorldRoute> routes)
@@ -33,6 +34,7 @@ public sealed class WorldCatalog
         new WorldArea("plaza","GARDEN PLAZA",WorldAreaKind.Plaza,InitiallyOpen:true),
         new WorldArea("stadium","STAR STADIUM",WorldAreaKind.Stadium,InitiallyOpen:true),
         new WorldArea("coastal-cove","COASTAL COVE",WorldAreaKind.Garden,InitiallyOpen:true),
+        new WorldArea(Academy,"CHAO ACADEMY",WorldAreaKind.Academy,InitiallyOpen:true),
         new WorldArea(Meadow,"WINDFALL MEADOW",WorldAreaKind.ExpeditionRegion,InitiallyOpen:true),
         new WorldArea(Greenhouse,"FORGOTTEN GREENHOUSE",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true)
     },new[]{
@@ -42,6 +44,8 @@ public sealed class WorldCatalog
         new WorldRoute("coast-plaza","coastal-cove","plaza",new(0,0,-18),new(8,0,9)),
         new WorldRoute("plaza-stadium","plaza","stadium",new(6,0,-4),new(0,0,-7),Radius:1.35f),
         new WorldRoute("stadium-plaza","stadium","plaza",new(0,0,-10),new(6,0,-1)),
+        new WorldRoute("plaza-academy","plaza",Academy,new(-9,0,-4),new(0,0,-6.2f),Radius:1.35f),
+        new WorldRoute("academy-plaza",Academy,"plaza",new(0,0,-9.3f),new(-9,0,-1)),
         new WorldRoute("plaza-meadow","plaza",Meadow,new(-8,0,6),new(0,0,23),MathF.PI),
         new WorldRoute("meadow-plaza",Meadow,"plaza",new(0,0,27),new(-8,0,9)),
         new WorldRoute("meadow-greenhouse",Meadow,Greenhouse,new(3,0,-21),new(0,0,17),MathF.PI),

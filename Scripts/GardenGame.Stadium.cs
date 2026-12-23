@@ -10,7 +10,7 @@ public partial class GardenGame
     private void ConfigureStadium()
     {
         if(zone!=GardenZone.Stadium)return;
-        stadium=new(this,world,()=>pet,Save,text=>Notify(text,7),visible=>{friend.Visible=visible && petZone==zone;}){ViewBuilt=ApplyRenderDistance};
+        stadium=new(this,world,()=>pet,Save,text=>Notify(text,7),visible=>{friend.Visible=visible && petZone==zone && !MoriAtSchool;}){ViewBuilt=ApplyRenderDistance};
     }
     private void StartRace(){if(zone==GardenZone.Stadium){EmptyHandsOfChao();stadium?.Open();}}
     private bool CanCheer()=>stadium?.CanCheer==true;

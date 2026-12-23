@@ -1,4 +1,4 @@
-"""Render the seven original location scores. See docs/world-music.md."""
+"""Render the eight original location scores. See docs/world-music.md."""
 import argparse
 from pathlib import Path
 import random
@@ -35,7 +35,13 @@ KARATE = ("karate", 132, 4, (86, 27, 39, 90, 62), "half",
     ["Cm Af Fm Gd Cm Bd Df Gd", "Fm Df Cm Gd Bf Fm Af Gd",
      "Cm Bf Af Fm Cm Fs Df Gd", "Af Gd Cm Bd Df Fm Fs Gd"],
     [[12,15,13,10,7], [10,12,17,15], [15,22,18,15,12], [18,15,13,7,6]])
-SCORES = (PLAZA, COAST, MEADOW, GREENHOUSE, STADIUM, RACE, KARATE)
+# G.3A: Chao Academy, a calm classroom stroll in C major: a flute lead (the first lesson), celesta
+# arpeggios, a walking upright bass, a choir pad in the middle sections and a clarinet answer.
+ACADEMY = ("chao-academy", 100, 4, (73, 8, 32, 52, 71), "lesson",
+    ["Cj Am Dm Gd Cj Em Fj Gd", "Fj Gd Em Am Dm Gd Cj Cj",
+     "Am Em Fj Cj Dm Gs Em Gd", "Fj Em Dm Gd Cj Am Gs Gd"],
+    [[12,14,16,19,16], [16,14,12,9], [7,9,12,14,12], [19,16,14,12,7]])
+SCORES = (PLAZA, COAST, MEADOW, GREENHOUSE, STADIUM, RACE, KARATE, ACADEMY)
 ROOTS = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
 VOICES = dict(j=(4,7,11,14), m=(3,7,10,14), s=(5,7,10,14), d=(4,7,10,13), f=(3,6,10,13))
 RHYTHMS = {
@@ -45,6 +51,7 @@ RHYTHMS = {
     "waltz": ((0,.75,1.5,2.25,2.65), (0,1,2), (0,2)),
     "funk": ((0,.75,1.25,2.5,3.25), (.5,1.75,2.5,3.5), (0,.75,1.5,2,3.25)),
     "half": ((0,.5,1.5,2.75,3.5), (0,1.5,2.75), (0,.75,1.5,2,3)),
+    "lesson": ((0,1,1.5,2,3), (0,.5,1,1.5,2,2.5,3,3.5), (0,2,3)),
 }
 FORM = (0, 1, 0, 2, 1, 2, 0, 3)
 TICKS = 480
@@ -95,7 +102,7 @@ def arrange(score):
             for index, offset in enumerate(backing):
                 nxt = backing[index+1] if index+1 < len(backing) else beats
                 chord_root = 48 + root
-                selected = (voicing[index % 4],) if style in ("pastoral","waltz") else voicing[:3]
+                selected = (voicing[index % 4],) if style in ("pastoral","waltz","lesson") else voicing[:3]
                 for interval in selected:
                     note(1, chord_root+interval, origin+offset, (nxt-offset)*.8, 47 if len(selected)>1 else 59)
             if style in ("pastoral","waltz","half") or section in (1,3):
