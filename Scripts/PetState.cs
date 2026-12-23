@@ -54,6 +54,10 @@ public sealed partial class PetState
     public ChaoAthletics Athletics { get; set; }=new();
     public StadiumProgress Stadium { get; set; }=new();
     public WildlifeProgress Wildlife { get; set; }=new();
+    // G.3A: what this Chao learned at the Chao Academy (lesson id -> level, see ChaoLessonCatalog).
+    public System.Collections.Generic.Dictionary<string,int> Skills { get; set; }=new();
+    // G.3A: the school itself (lessons in progress, its active clock); used on the profile owner only.
+    public AcademyState Academy { get; set; }=new();
     public int BagFruit { get; set; }
     public System.Collections.Generic.Dictionary<string,int> SpecialFruitBag { get; set; } = new();
     public System.Collections.Generic.Dictionary<string,int> SeedBag { get; set; } = new();
@@ -329,7 +333,9 @@ public sealed partial class PetState
             throw new ArgumentException("Unsupported garden egg data");
         GardenChaoSlots.Capture(this);
         foreach (var egg in GardenEggs)
-            if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();}
+            if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();ChaoAcademy.ValidateSkills(resident);}
+        ChaoAcademy.ValidateSkills(this);
+        Academy ??=new();Academy.Validate(this);
         EnsureStatisticsTree();
         Sociability=Math.Clamp(Sociability,0,100);
         Manners = Math.Clamp(Manners,0,100);

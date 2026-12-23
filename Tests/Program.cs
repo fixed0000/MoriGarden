@@ -119,6 +119,7 @@ ChaoVocalChecks.Run(Check);
 NeedsMoodChecks.Run(Check);
 ChaoPhysiologyChecks.Run(Check);
 ChaoPhysiologyFixChecks.Run(Check);
+ChaoAcademyChecks.Run(Check);
 ChaoSocialMemoryChecks.Run(Check);
 ChaoPlayerActionsChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
