@@ -10,7 +10,7 @@ ChaoStatistics.ValidateEditor). A parameter the game does not publish is never i
 # Tab order of the editor (G.2B). "Experience" (learned preferences) and the read-only
 # "Diagnostics" keep the existing working views.
 TABS = ("General", "Stats", "Evolution", "Personality", "Experience", "Emotions", "Relationships",
-        "Reproduction", "Lessons", "Toys", "Appearance", "DNA", "Diagnostics")
+        "Reproduction", "Lessons", "Health", "Toys", "Appearance", "DNA", "Diagnostics")
 
 # Sections that exist in the design but have no game data yet: shown disabled, never editable.
 NOT_IMPLEMENTED = {
@@ -156,6 +156,11 @@ LESSONS_HELP = ("Lessons are learned at the Chao Academy (Garden Plaza). Impleme
                 "(0 = not learned … max level); the game validates every level. Planned lessons are shown read-only. "
                 "The pupil's current lesson, progress and time left belong to the academy and are read-only: "
                 "a level set here is never added to again when a lesson finishes.")
+
+HEALTH_HELP = ("Illness is one shared record per Chao (G.3B): at most one illness at a time, which ends by itself "
+               "after its duration or at once when the doctor at the Chao Academy treats it. It never changes needs, "
+               "abilities or the life span. Here you can give an illness, make the Chao healthy or change the illness's "
+               "total duration; the game validates every change and applies it only after you confirm.")
 
 PLAYER_HELP = ("Stars belong to the player, not to a Chao: one balance for the whole profile, edited only by the "
                "Set Stars button (0–999 999 999).")

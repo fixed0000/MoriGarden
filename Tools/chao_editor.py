@@ -3,14 +3,14 @@ import os
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import messagebox, ttk
 from uuid import uuid4
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from chao_personality_editor import PersonalityEditorMixin, LEGACY
 from chao_learned_editor import LearnedEditorMixin
 from chao_memory_view import MemoryEditorMixin
-from chao_editor_catalog import (LESSONS_HELP, PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
+from chao_editor_catalog import (HEALTH_HELP, LESSONS_HELP, PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
                                  PLAYER_HELP, describe)
 
 
@@ -475,6 +475,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.navigation_rows = {chao["id"]: chao.get("navigation") for chao in snapshot.get("chao", [])}
         self.lesson_rows = {chao["id"]: chao.get("lessons") for chao in snapshot.get("chao", [])}
         self.academy_row = snapshot.get("academy")
+        self.health_rows = {chao["id"]: chao.get("health") for chao in snapshot.get("chao", [])}
+        self.health_catalog = snapshot.get("healthCatalog")
         draft = self.active_personality_draft()
         if self.selected not in self.list_ids and not self.editor_dirty():
             self.selected = next(iter(roster), None)
@@ -510,6 +512,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_summary()
             self.refresh_reproduction()
             self.refresh_lessons()
+            self.refresh_health()
             self.refresh_readonly()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
@@ -739,6 +742,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.build_learned_preferences()
         self.build_toys_extras()
         self.build_lessons()
+        self.build_health()
         self.build_not_implemented()
         self.build_memory(self.diagnostic_sections)
         self.order_tabs()
@@ -787,6 +791,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             "Relationships": "Bond with the player and affinity toward every other Chao.",
             "Reproduction": "Courtship lifecycle (G.2A): accumulation → flowers → partner search → courtship → egg, "
                             "or the end of the readiness period without an egg.",
+            "Lessons": LESSONS_HELP, "Health": HEALTH_HELP,
             "Diagnostics": "Read-only runtime views owned by the game's executors: action, thought, route, reservations, "
                            "memory and physiology.",
         }
@@ -1084,6 +1089,136 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append(f"Pupils: {academy.get('pupils', 0)} of {academy.get('seats', 4)} · lesson "
                          f"{academy.get('lessonSeconds', 600)/60:.0f} min · rotation {academy.get('scheduleSeconds', 1800)/60:.0f} min")
         self.lesson_text.set("\n".join(lines) or "Unavailable: this game version publishes no academy.")
+
+    # G.3B: health — the live record (read-only) and one confirmed change (illness / healthy, duration).
+    def build_health(self):
+        self.health_choice = None
+        if "Health" not in self.pages:
+            return
+        current = self.section("Health", "Current health (live)", note=HEALTH_HELP, open_=True)
+        self.health_text = tk.StringVar()
+        self.text_block(current, self.health_text)
+        change = self.section("Health", "Change health", open_=True)
+        catalog = getattr(self, "health_catalog", None) or {}
+        row = (getattr(self, "health_rows", {}) or {}).get(self.selected)
+        if not catalog or row is None:
+            ttk.Label(change.body, text="Unavailable: this game version publishes no health.",
+                      foreground="#a05a2c").grid(row=change.next_row(), column=0, sticky="w")
+            self.refresh_health()
+            return
+        self.health_ids = ["none"] + [i["id"] for i in catalog.get("illnesses", [])]
+        titles = ["Healthy"] + [i["title"] for i in catalog.get("illnesses", [])]
+        self.health_titles = dict(zip(self.health_ids, titles))
+        line = change.next_row()
+        ttk.Label(change.body, text="Illness").grid(row=line, column=0, sticky="w", padx=(0, 12))
+        self.health_choice = tk.StringVar(value=self.health_titles.get(row.get("illness", "none"), "Healthy"))
+        ttk.Combobox(change.body, textvariable=self.health_choice, values=titles, state="readonly", width=18).grid(row=line, column=1, sticky="w")
+        line = change.next_row()
+        low, high = catalog["editorMinDuration"] / 60, catalog["editorMaxDuration"] / 60
+        ttk.Label(change.body, text="Total duration (min)").grid(row=line, column=0, sticky="w", padx=(0, 12))
+        minutes = row["durationSeconds"] / 60 if row.get("ill") else (catalog["minDuration"] + catalog["maxDuration"]) / 120
+        self.health_minutes = tk.StringVar(value=f"{minutes:.0f}")
+        ttk.Spinbox(change.body, from_=low, to=high, textvariable=self.health_minutes, width=8).grid(row=line, column=1, sticky="w")
+        ttk.Label(change.body, text=f"{low:.0f}–{high:.0f} min, counted from the start of the illness",
+                  foreground="#6a6a6a").grid(row=line, column=2, sticky="w", padx=(8, 0))
+        self.health_snapshot = (row.get("illness", "none"), round(row.get("durationSeconds", 0)))
+        line = change.next_row()
+        self.health_button = ttk.Button(change.body, text="Apply health change…", command=self.apply_health)
+        self.health_button.grid(row=line, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.refresh_health()
+
+    def refresh_health(self):
+        if not hasattr(self, "health_text"):
+            return
+        row = (getattr(self, "health_rows", {}) or {}).get(self.selected)
+        if not row:
+            self.health_text.set("Unavailable: this game version publishes no health.")
+            return
+        def span(seconds):
+            seconds = max(0, int(round(seconds)))
+            return f"{seconds // 60:d} min {seconds % 60:02d} s"
+        lines = [f"Diagnosis: {row['title']}"]
+        if row.get("ill"):
+            lines.append(f"Ill for {span(row['illForSeconds'])} of {span(row['durationSeconds'])} · "
+                         f"recovers by itself in {span(row['remainingSeconds'])} without treatment")
+            lines.append(f"Symptom: {row.get('symptom', '')}")
+            lines.append("Symptom now: " + (f"showing ({self.health_titles_for(row['symptomShowing'])})" if row.get("symptomActive")
+                                            else f"not showing · next in about {span(row['nextSymptomIn'])}"))
+            lines.append(f"Symptoms shown so far: {row.get('symptomsShown', 0)}")
+        else:
+            lines.append("No symptoms.")
+            lines.append(f"Next onset check in {span(row['nextCheckIn'])} (check {row.get('checks', 0) + 1})")
+        if row.get("protectedFor", 0) > 0:
+            lines.append(f"After treatment/recovery: protected from a new illness for {span(row['protectedFor'])}")
+        if row.get("lastIllness"):
+            outcome = {"Treated": "treated by the doctor", "Recovered": "got well on its own",
+                       "EditorCleared": "cleared in the editor"}.get(row.get("lastOutcome"), row.get("lastOutcome"))
+            lines.append(f"Last illness: {self.health_titles_for(row['lastIllness'])} — {outcome}")
+        lines.append(f"Doctor's examinations: {row.get('examinations', 0)} · health clock {span(row.get('activeSeconds', 0))}")
+        self.health_text.set("\n".join(lines))
+
+    def health_titles_for(self, illness):
+        return (getattr(self, "health_titles", None) or {}).get(illness, illness)
+
+    # Asked before a health change is sent (tests replace it).
+    def confirm(self, title, text):
+        return messagebox.askyesno(title, text, parent=self.window)
+
+    def health_change(self):
+        """The one health change of the form, or None when nothing changed (raises on invalid input)."""
+        if getattr(self, "health_choice", None) is None:
+            return None
+        title = self.health_choice.get()
+        illness = next((key for key, value in self.health_titles.items() if value == title), None)
+        if illness is None:
+            raise ValueError("Choose an illness or Healthy.")
+        if illness == "none":
+            return {"illness": "none"} if self.health_snapshot[0] != "none" else None
+        try:
+            minutes = float(str(self.health_minutes.get()).strip())
+        except ValueError:
+            raise ValueError("Illness duration must be a number of minutes.")
+        catalog = self.health_catalog
+        seconds = round(minutes * 60)
+        if not catalog["editorMinDuration"] <= seconds <= catalog["editorMaxDuration"]:
+            raise ValueError(f"Illness duration must be {catalog['editorMinDuration']/60:.0f}–{catalog['editorMaxDuration']/60:.0f} minutes.")
+        if (illness, seconds) == self.health_snapshot:
+            return None
+        return {"illness": illness, "durationSeconds": seconds}
+
+    def apply_health(self):
+        if self.selected not in self.roster or self.snapshot is None or self.pending is not None:
+            return
+        if not self.require_connection():
+            return
+        try:
+            change = self.health_change()
+            if change is None:
+                self.status.set("No health change to apply.")
+                return
+            current = self.read()
+            if current["session"] != self.snapshot["session"]:
+                self.status.set("The game restarted. Read the new values first.")
+                return
+            name = self.snapshot["parameters"].get("Name", "this Chao")
+            what = "make " + name + " healthy" if change["illness"] == "none" else \
+                f"give {name} {self.health_titles_for(change['illness'])} for {change['durationSeconds'] / 60:.0f} min in total"
+            if not self.confirm("Apply health change", f"Do you want to {what}? The running game applies it at once."):
+                self.status.set("Health change cancelled.")
+                return
+            request_id = uuid4().hex
+            command = self.directory / "chao-editor-request.json"
+            temporary = command.with_suffix(".tmp")
+            request = {"session": current["session"], "id": request_id, "target": self.snapshot["target"], "health": change}
+            temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
+            temporary.replace(command)
+            self.pending_other_draft = None
+            self.pending_sections = set()
+            self.pending = request_id
+            self.status.set("Waiting for the game…")
+            self.window.after(400, lambda: self.check(16))
+        except (OSError, ValueError) as error:
+            self.status.set(f"Could not send changes: {error}")
 
     def skills_patch(self):
         changes = {}
