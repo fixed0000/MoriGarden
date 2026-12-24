@@ -260,6 +260,9 @@ internal sealed partial class ExpeditionCompanion
         public bool InWater=>member.IsImmersed(Navigation);
         public bool PoseSupported=>member.Body.TestMove(member.Body.GlobalTransform,Vector3.Down*.12f);
         public object? ThoughtOwner=>member;
+        // G.3B: a symptom shows while the companion only looks around, explores or follows (no rest,
+        // sleep, social action, study, water trip or call); the intent has no lifecycle phase to host it.
+        public bool SymptomAllowed=>!member.Busy && member.Intent is ExpeditionIntent.Observe or ExpeditionIntent.Explore or ExpeditionIntent.Follow;
         public IChaoDecisionSource? Decisions=>Team!=null ? this : null;
         public void ValidateRestSupport()=>member.ValidateRestSupport(Navigation);
         public void AdvanceActivityTime(float dt)

@@ -75,6 +75,10 @@ internal interface IChaoFrameEnvironment
     // Phase 12–13: the action's executor, movement, result and presentation.
     bool Execute(float dt,bool inWater,bool called,ref bool usingGroundRoute);
     Vector3 PlayerPosition { get; }
+    // G.3B (phase 8b): an illness symptom may show now (no action but free roaming owns the body), and
+    // the roaming action it then belongs to. Environments without such a notion never show symptoms.
+    bool SymptomAllowed=>false;
+    ChaoAction? SymptomHost=>null;
 }
 
 internal enum ChaoStartAttempt { NoCandidate, Started, Retry }

@@ -23,6 +23,8 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     public float ShakeTime => layer.ShakeTime;
     private Node3D visual = null!;
     private Label3D? nameLabel;
+    // G.3B: the name sign is hidden while the exam camera looks at the Chao in the arms.
+    internal void ShowNameSign(bool visible){if(nameLabel?.GetParent() is ProximitySign sign){sign.Suppressed=!visible;if(!visible)sign.Visible=false;}}
     // U.8.1: the autonomy loop and its executors live in ChaoAutonomyExecutor; the names below are the
     // owner's views of them (player interaction and checks still use them as before).
     private ChaoAutonomyExecutor autonomy=>layer.Autonomy;

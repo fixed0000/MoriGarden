@@ -36,6 +36,7 @@ public partial class GardenGame
         BuildMemoriesUi(ui);
         BuildSportsCard(ui);
         BuildAcademyDesk(ui);
+        BuildHealthCenterUi(ui);
         raceLabel = Text(ui, "", 22, new(400, 110, 700, 38), GardenArt.Ink);
         hintPanel = Panel(ui, new(170,665,940,50),new Color(.98f,.96f,.89f,.96f));
         machinePanel=new Control { Visible=false };

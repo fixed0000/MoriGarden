@@ -27,7 +27,7 @@ public partial class GardenGame
     private GardenZone moriHome=GardenZone.Garden;
     private string? carriedResidentId;
 
-    private bool AcademyUiBlocking=>academyPanel.Visible || academyObserving;
+    private bool AcademyUiBlocking=>academyPanel.Visible || academyObserving || HealthUiBlocking;
     private bool MoriAtSchool=>ChaoAcademy.AtSchool(pet,"main");
     private bool NearClassDesk=>zone==GardenZone.Academy && FlatDistance(player.Position,AcademyArt.ClassDesk)<1.9f;
     private bool NearObservation=>zone==GardenZone.Academy && FlatDistance(player.Position,AcademyArt.ObservationSpot)<1.3f;
@@ -238,7 +238,8 @@ public partial class GardenGame
             academySceneKey="";
         }
         if(grants.Count>0)Save();
-        if(zone==GardenZone.Academy)UpdateAcademyScene(dt);
+        AnnounceHealthEvents();
+        if(zone==GardenZone.Academy){UpdateAcademyScene(dt);StepDoctorVisit(dt);StepChartPreview();}
         if(zone==GardenZone.Garden)SyncLearnedFlutes(dt);
         if(academyPanel.Visible)RefreshAcademyDeskTimed(dt);
     }
@@ -267,6 +268,7 @@ public partial class GardenGame
             var art=ImportedChao.Build(teacher,"bloom");art.Name="TeacherArt";
             var flute=GardenArt.Cylinder(teacher,new(0,.25f,.2f),.02f,.28f,new("d5bd81"));flute.RotationDegrees=new(0,0,90);
             ClassLabel(teacher,"Teacher Lumi",new(0,.7f,0),GardenArt.Cream);
+            BuildDoctor(root);
             academySceneKey="";
         }
         if(key!=academySceneKey)
@@ -352,6 +354,9 @@ public partial class GardenGame
     private bool AcademyKey(Key code)
     {
         if(academyObserving){if(code is Key.Escape or Key.E)StopObservation();return true;}
+        if(doctorVisit!=null){if(code==Key.Escape)CancelDoctorVisit("The examination was stopped.");return true;}
+        if(chartPanel.Visible){if(code==Key.Escape)CloseMedicalChart();return true;}
+        if(doctorPanel.Visible){if(code==Key.Escape)CloseDoctorPanel();return true;}
         if(academyPanel.Visible){if(code==Key.Escape)CloseAcademyDesk();return true;}
         return false;
     }
@@ -361,6 +366,7 @@ public partial class GardenGame
         if(zone!=GardenZone.Academy)return "";
         if(NearClassDesk)return heldChao?.State is {} held ? $"E: Class desk (leave {held.Name})" : "E: Class desk";
         if(NearObservation && !HandsHoldChao)return "E: Observe class";
+        if(NearDoctor)return heldChao?.State is {} patient ? $"E: Doctor (see the doctor or the medical chart of {patient.Name})" : $"E: Talk to {DoctorName}";
         return "";
     }
 
@@ -369,6 +375,7 @@ public partial class GardenGame
         if(zone!=GardenZone.Academy || pickingItem || releasePose>0)return false;
         if(NearClassDesk){OpenAcademyDesk();return true;}
         if(NearObservation && !HandsHoldChao){StartObservation();return true;}
+        if(NearDoctor){OpenDoctorPanel();return true;}
         return false;
     }
 
@@ -377,6 +384,9 @@ public partial class GardenGame
     {
         StopObservation();
         if(academyPanel.Visible)academyPanel.Hide();
+        if(doctorVisit!=null)CancelDoctorVisit("The examination was stopped.");
+        if(chartPanel.Visible)CloseMedicalChart();
+        doctorPanel.Hide();
         academySceneKey="";
     }
 

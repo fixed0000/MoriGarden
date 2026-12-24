@@ -17,6 +17,11 @@ internal static class AcademyArt
     internal static readonly Vector3 ObserveEye=new(0,2.35f,-.05f), ObserveTarget=new(0,.45f,5.0f);
     internal static readonly Vector3[] Seats={new(-2.25f,0,3.25f),new(-.75f,0,3.25f),new(.75f,0,3.25f),new(2.25f,0,3.25f)};
     internal const float SeatHeight=.07f;
+    // G.3B Health Center in the west room (door at z −5.05): the doctor stands before the desk at the
+    // north end; the player presents the Chao from the exam mat; the doctor steps to ExamVisit.
+    internal static readonly Vector3 DoctorDesk=new(-5.55f,0,-1.85f), DoctorSpot=new(-5.55f,0,-2.6f),
+        ExamSpot=new(-5.55f,0,-4.35f), ExamVisit=new(-5.55f,0,-3.25f);
+    internal static readonly Vector3 ExamEye=new(-4.3f,1.85f,-1.55f), ExamTarget=new(-5.55f,.5f,-3.8f);
     internal static readonly Color Oak=new("8a6a4c"), Honey=new("c99a62"), Cream=new("f4e6c6"), Plank=new("b88a5a"), Moss=new("6f8f58");
 
     internal static void Build(Node3D root)
@@ -92,15 +97,25 @@ internal static class AcademyArt
             Box(new(side*4.05f,height/2,-8.0f),new(.2f,height,4.6f),wall,true);
             Box(new(side*4.05f,height/2,-2.825f),new(.2f,height,3.15f),wall,true);
             Box(new(side*4.05f,2.75f,-5.05f),new(.2f,.7f,1.3f),wall,true);
-            Box(new(side*4.05f,1.2f,-5.05f),new(.12f,2.4f,1.3f),new("8e6a49"),true);   // closed door
-            GardenArt.Cylinder(root,new(side*3.97f,1.15f,-4.6f),.04f,.05f,new("e2c27a")).RotationDegrees=new(0,0,90);
-            Box(new(side*5.55f,.015f,-5.5f),new(2.8f,.01f,8.6f),new("a98a64"));      // empty room floors (unused for now)
+            if(side>0)
+            {
+                Box(new(side*4.05f,1.2f,-5.05f),new(.12f,2.4f,1.3f),new("8e6a49"),true);   // closed door (spare room)
+                GardenArt.Cylinder(root,new(side*3.97f,1.15f,-4.6f),.04f,.05f,new("e2c27a")).RotationDegrees=new(0,0,90);
+            }
+            else
+            {
+                // G.3B: the doctor's door stands open, swung back against the room's inner wall.
+                Box(new(-4.7f,1.2f,-5.68f),new(1.3f,2.4f,.12f),new("8e6a49"));
+                GardenArt.Cylinder(root,new(-5.25f,1.15f,-5.6f),.04f,.05f,new("e2c27a")).RotationDegrees=new(90,0,0);
+            }
+            Box(new(side*5.55f,.015f,-5.5f),new(2.8f,.01f,8.6f),new(side<0 ? "c7b48f" : "a98a64"));      // room floors (west: Health Center)
             // Benches along the hall.
             Box(new(side*3.3f,.24f,-7.4f),new(.55f,.08f,1.8f),Honey,true);
             foreach(float dz in new[]{-.75f,.75f})Box(new(side*3.3f,.11f,-7.4f+dz),new(.45f,.22f,.08f),trim);
         }
         Label("Doctor's Office",new(-3.9f,2.25f,-5.05f),34,new("fff3d6"),Mathf.Pi/2,"DoctorSign");
-        Label("Closed",new(-3.9f,1.95f,-5.05f),26,new("f2cfa8"),Mathf.Pi/2);
+        Label("Open · Health Center",new(-3.9f,1.95f,-5.05f),26,new("d7f0c8"),Mathf.Pi/2);
+        BuildHealthCenter(root,Box,Label);
         Box(new(3.92f,1.55f,-2.9f),new(.06f,.9f,1.3f),new("c8a774"));                    // notice board
         Label("Lesson board",new(3.87f,1.88f,-2.9f),24,new("3b2c1f"),-Mathf.Pi/2);
         Label("",new(3.87f,1.55f,-2.9f),20,new("3b2c1f"),-Mathf.Pi/2,"HallSchedule");
@@ -151,6 +166,41 @@ internal static class AcademyArt
         // ---- Warm light ----
         foreach(var at in new[]{new Vector3(-3.5f,2.6f,4.5f),new Vector3(3.5f,2.6f,4.5f),new Vector3(0,2.6f,-4.5f),new Vector3(0,2.6f,7.5f)})
             root.AddChild(new OmniLight3D{Position=at,LightColor=new("ffd9a0"),LightEnergy=.55f,OmniRange=7});
+    }
+
+    // G.3B: the inside of the doctor's office (the room and its walls are the G.3A layout).
+    private static void BuildHealthCenter(Node3D root,System.Func<Vector3,Vector3,Color,bool,MeshInstance3D> box,
+        System.Action<string,Vector3,int,Color?,float,string?,bool> label)
+    {
+        Color white=new("f6f2ea"), mint=new("9fd3c0"), red=new("d9534f"), wood=Oak;
+        // Doctor's desk at the north end, Chao height, with a chart folder, a jar and a lamp.
+        box(DoctorDesk+new Vector3(0,.3f,0),new(1.6f,.6f,.62f),wood,true);
+        box(DoctorDesk+new Vector3(0,.62f,0),new(1.7f,.05f,.7f),Honey,false);
+        box(DoctorDesk+new Vector3(-.45f,.68f,-.05f),new(.36f,.05f,.26f),mint,false);                 // medical chart folder
+        GardenArt.Cylinder(root,DoctorDesk+new Vector3(.25f,.74f,.05f),.07f,.18f,new("e9c46a"));      // honey syrup jar
+        GardenArt.Cylinder(root,DoctorDesk+new Vector3(.6f,.86f,.08f),.02f,.42f,wood);                // lamp stem
+        GardenArt.Shape(root,new SphereMesh{Radius=.09f,Height=.12f},DoctorDesk+new Vector3(.6f,1.1f,.08f),Vector3.One,new("ffe1a8"));
+        // Exam mat: where the player presents the Chao to the doctor.
+        GardenArt.Cylinder(root,ExamSpot+Vector3.Up*.02f,.62f,.02f,mint);
+        box(ExamSpot+new Vector3(0,.035f,0),new(.42f,.01f,.12f),white,false);
+        box(ExamSpot+new Vector3(0,.035f,0),new(.12f,.01f,.42f),white,false);
+        label("Exam spot",ExamSpot+new Vector3(0,.55f,-.7f),22,new Color("ffe7b0"),0,"ExamSpotLabel",true);
+        // Medicine cabinet on the west wall, a rest cot and a height board in the south part.
+        box(new(-6.72f,.75f,-6.2f),new(.42f,1.5f,1.1f),white,true);
+        box(new(-6.5f,1.05f,-6.2f),new(.04f,.36f,.36f),red,false);
+        box(new(-6.5f,1.05f,-6.2f),new(.04f,.12f,.36f),white,false);
+        box(new(-6.5f,1.05f,-6.2f),new(.045f,.36f,.12f),red,false);
+        for(int shelf=0;shelf<3;shelf++)
+            for(int jar=0;jar<3;jar++)
+                GardenArt.Cylinder(root,new(-6.5f,.28f+shelf*.32f,-6.55f+jar*.35f),.05f,.13f,new Color[]{new("f4a261"),new("8ecae6"),new("b5e48c")}[(shelf+jar)%3]);
+        box(new(-6.25f,.22f,-8.6f),new(.9f,.44f,1.9f),wood,true);                                    // cot
+        box(new(-6.25f,.47f,-8.6f),new(.85f,.08f,1.85f),white,false);
+        box(new(-6.25f,.55f,-9.3f),new(.6f,.1f,.32f),new("e8dccb"),false);                             // pillow
+        box(new(-6.85f,1.1f,-3.6f),new(.06f,1.6f,.3f),Honey,false);                                     // height board
+        for(int mark=0;mark<6;mark++)box(new(-6.81f,.45f+mark*.25f,-3.6f),new(.02f,.015f,.18f),wood,false);
+        AcademyArt.Plant(root,new(-6.55f,0,-4.9f),.8f);
+        label("HEALTH CENTER",new(-5.55f,2.4f,-1.45f),42,new Color("d7f0c8"),Mathf.Pi,"HealthCenterSign",false);
+        root.AddChild(new OmniLight3D{Position=new(-5.5f,2.5f,-4.6f),LightColor=new("fff1d6"),LightEnergy=.6f,OmniRange=5.5f});
     }
 
     internal static void Plant(Node3D root,Vector3 at,float scale)

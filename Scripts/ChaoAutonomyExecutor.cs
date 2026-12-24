@@ -31,6 +31,8 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly FruitReaction FruitReaction=new();
     internal readonly ChaoRising Rising=new();
     internal readonly ChaoTouch Touch=new();
+    // G.3B: the symptom gesture of an illness (presentation only; the timing is in ChaoHealth).
+    internal readonly ChaoSymptomPlayer Symptom=new();
 
     // U.8.3г: one construction order for every Chao (the resident's): the perch draws, then the leisure.
     internal ChaoAutonomyExecutor(bool gardenPlaces=true)
@@ -94,7 +96,7 @@ internal sealed class ChaoAutonomyExecutor
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
-    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();}
+    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
     internal void ClearCallAndNap(){NapRemaining=0;ClearCall();}
     // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
@@ -112,6 +114,7 @@ internal sealed class ChaoAutonomyExecutor
     internal bool Step(in ChaoAutonomyContext c,float dt,ref bool usingGroundRoute)
     {
         var env=c.FrameEnvironment ?? (gardenFrame??=new(this)).Bind(c);
+        Symptom.BeginFrame(c.Visual);
         // 1. Support: a rest that lost its surface ends before rest recovery is credited.
         env.ValidateRestSupport();
         bool supported=!IsAsleep(c.State) || Rest.KeepSupport(c.Owner,c.Motion,c.State,c.Visual,dt,sleeping:true);
@@ -145,8 +148,10 @@ internal sealed class ChaoAutonomyExecutor
         // 8. Care the player already started (a given meal).
         if(env.StepPlayerCare(dt,out bool careChanged))return careChanged;
         if(ImportedChao.StepActionPause(c.Visual,dt))return false;
-        // 9. The current action of the environment (courtship seat, a study session, a moving target).
         bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called;
+        // 8b. A symptom of an illness: a short gesture in place while the body is free (G.3B).
+        if(Symptom.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"}))return false;
+        // 9. The current action of the environment (courtship seat, a study session, a moving target).
         if(env.StepCurrentAction(dt,mayChoose))return false;
         // 10. Admission, choice and start of a new action.
         ChooseAndStart(c,env.Decisions,mayChoose);
@@ -265,6 +270,22 @@ internal sealed class ChaoAutonomyExecutor
         public void FaceThought(float dt){}
         public void ThoughtInterrupted(){}
         public Vector3 PlayerPosition=>c.Location?.PlayerPosition ?? default;
+        // G.3B: only a walk (free roaming, a leisure route on its way) or a free moment between actions
+        // makes room for a symptom: the walk pauses, as it does for a social greeting. A meal, play, a
+        // social action, rest or sleep, sky or sea watching, a perch, an island visit, a swim or watering
+        // finish first.
+        public bool SymptomAllowed
+        {
+            get
+            {
+                if(x.Leisure.Active && !x.Leisure.CanPauseForSocial)return false;
+                if(x.Rest.Requested || x.IslandNap.IsVisiting || x.Perch.Active || x.Interests.Busy ||
+                   x.SwimOuting.Active || c.Courtship?.IsPaired(c.Owner)==true)return false;
+                if(c.WateringCan?.IsUsing(c.Owner)==true)return false;
+                return Coordinator?.Individual.Lifecycle.Current is null or {Type:"Wander" or "Leisure route",Outcome:null};
+            }
+        }
+        public ChaoAction? SymptomHost=>Coordinator?.Individual.Lifecycle.Current is {Type:"Wander" or "Leisure route",Outcome:null} walk ? walk : null;
         public bool Execute(float dt,bool inWater,bool called,ref bool usingGroundRoute)
         {
             if (x.StepChoice(c,dt,inWater,Coordinator,out bool coordinatedLeisure,out bool perchTime,out Vector3? cliff)) return false;
