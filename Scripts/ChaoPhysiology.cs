@@ -18,7 +18,10 @@ public sealed class ChaoSimulationContext
     public string Name { get; }
     public ChaoRestContext Rest { get; }
     public long Step { get; private set; }
-    public ChaoSimulationContext(string name,ChaoRestContext rest){Name=name;Rest=rest;}
+    // G.3B: whether a new illness may start in this context (false in a race or a karate bout: the
+    // health clock still runs there, its due checks pass without a roll).
+    public bool IllnessOnset { get; }
+    public ChaoSimulationContext(string name,ChaoRestContext rest,bool illnessOnset=true){Name=name;Rest=rest;IllnessOnset=illnessOnset;}
     // Called once per simulation step of this context, before its Chao are updated.
     public long BeginStep()=>++Step;
     public override string ToString()=>Name;
@@ -54,6 +57,10 @@ public sealed class ChaoPhysiology
     public (float Energy,float Fullness,float Fun,float Joy,float SocialNeed) LastNet { get; private set; }
     public string LastEvent { get; private set; }="";
     public double LastEventAt { get; private set; }=-1;
+    // G.3B: the last onset or recovery of an illness (the game reads and clears it to notify).
+    public ChaoHealthEvent? HealthEvent { get; set; }
+    // G.3B: the onset generator (null: the default hashed source; checks pass a controlled one).
+    internal IChaoHealthRandom? HealthRandom { get; set; }
     private readonly Queue<string> eventOrder=new();
     private readonly HashSet<string> events=new(StringComparer.Ordinal);
 
@@ -61,7 +68,7 @@ public sealed class ChaoPhysiology
     {
         var copy=new ChaoPhysiology(next){owner=owner,ownerActive=ownerActive,lastContext=lastContext,lastStep=lastStep,State=State,Seconds=Seconds,Steps=Steps,
             DuplicateRefusals=DuplicateRefusals,ForeignRefusals=ForeignRefusals,ContextChanges=ContextChanges,EnergyDrainSource=EnergyDrainSource,
-            EnergyRecoverySource=EnergyRecoverySource,LastSeconds=LastSeconds,LastNet=LastNet,LastEvent=LastEvent,LastEventAt=LastEventAt};
+            EnergyRecoverySource=EnergyRecoverySource,LastSeconds=LastSeconds,LastNet=LastNet,LastEvent=LastEvent,LastEventAt=LastEventAt,HealthRandom=HealthRandom};
         foreach(var id in eventOrder){copy.eventOrder.Enqueue(id);copy.events.Add(id);}
         return copy;
     }
@@ -93,6 +100,8 @@ public sealed class ChaoPhysiology
         if(ReferenceEquals(lastContext,context) && lastStep==context.Step){DuplicateRefusals++;return false;}
         lastContext=context;lastStep=context.Step;
         Apply(seconds,Resolve());
+        // G.3B: the health clock advances with the accepted step only (never twice per step).
+        if(ChaoHealth.Advance(pet,seconds,context.IllnessOnset,random:HealthRandom) is {} health)HealthEvent=health;
         return true;
     }
 

@@ -21,7 +21,7 @@ internal sealed class StadiumSession
     internal int BoutWins {get;private set;}
     internal int Bout {get;private set;}
     internal bool InCompetition=>Race!=null || Fight!=null;
-    internal readonly ChaoSimulationContext Physiology=new("stadium",ChaoRestContext.None);
+    internal readonly ChaoSimulationContext Physiology=new("stadium",ChaoRestContext.None,illnessOnset:false);
     internal bool Blocking=>InCompetition || Ui.MenuVisible;
     internal bool BetweenBouts {get;private set;}
     internal bool ResultsReady {get;private set;}

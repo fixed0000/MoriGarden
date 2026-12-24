@@ -85,7 +85,7 @@ internal sealed class ChaoEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "create" or "player")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "create" or "player")))
                         throw new ArgumentException("Unknown editor request section.");
                     if(request.ContainsKey("player"))
                     {
@@ -155,6 +155,23 @@ internal sealed class ChaoEditorBridge
                                 throw new ArgumentException("Skill level must be a whole number.");
                             ChaoAcademy.ValidateEditor(lesson,level);
                             if(level==0)next.Skills.Remove(lesson);else next.Skills[lesson]=level;
+                        }
+                        // G.3B: health (one illness or healthy, its total duration within the editor range).
+                        // ChaoHealth.ApplyEditor is the only writer: never two illnesses, a cure ends the
+                        // symptom (the gesture stops on the next frame when the illness is gone).
+                        var health=Section("health");
+                        if(health.Count>0)
+                        {
+                            if(health.Any(p=>p.Key is not ("illness" or "durationSeconds")))throw new ArgumentException("Unknown health field.");
+                            if(health["illness"] is not JsonValue illnessValue || illnessValue.GetValueKind()!=JsonValueKind.String)throw new ArgumentException("Choose an illness or Healthy.");
+                            float? duration=null;
+                            if(health.ContainsKey("durationSeconds"))
+                            {
+                                if(health["durationSeconds"] is not JsonValue d || d.GetValueKind()!=JsonValueKind.Number || !d.TryGetValue(out double seconds) || !double.IsFinite(seconds))
+                                    throw new ArgumentException("Illness duration must be a number of seconds.");
+                                duration=(float)seconds;
+                            }
+                            ChaoHealth.ApplyEditor(next,illnessValue.GetValue<string>(),duration);
                         }
                         // Prepare shared relationships independently, including resident-target requests.
                         List<ChaoRelationship>? preparedLinks=null;
@@ -227,6 +244,7 @@ internal sealed class ChaoEditorBridge
                     lessonTitle=ChaoLessonCatalog.Find(pupil.LessonId)?.Title ?? pupil.LessonId,level=pupil.Level,seat=pupil.Seat+1,
                     progressSeconds=pupil.ProgressSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
                     secondsLeft=ChaoAcademy.Remaining(pupil),status=pupil.Status.ToString(),granted=pupil.Granted,homeArea=pupil.HomeArea} : null},
+            health=HealthSnapshot(entry.Value),
             memoryDiagnostics=ChaoMemoryDiagnostics.Capture(entry.Value,entry.Key,roster),
             casualSocial=casual?.GetValueOrDefault(entry.Key),
             companionWalk=walks?.GetValueOrDefault(entry.Key),
@@ -249,11 +267,15 @@ internal sealed class ChaoEditorBridge
         string path=Path.Combine(directory,"chao-editor-state.json");
         var slots=GardenChaoSlots.Capture(ownerState);
         var player=new { stars=ownerState.Stars,maxStars=PetState.MaxStars };
+        var healthConfig=ChaoHealthConfig.Default;
+        var healthCatalog=new { illnesses=ChaoIllnessCatalog.All.Select(i=>new{id=i.Id,title=i.Title,symptom=i.Symptom,treatment=i.Treatment}).ToArray(),
+            minDuration=healthConfig.MinDuration,maxDuration=healthConfig.MaxDuration,editorMinDuration=healthConfig.EditorMinDuration,editorMaxDuration=healthConfig.EditorMaxDuration,
+            baseChancePer30Minutes=healthConfig.BaseChancePer30Minutes,checkSeconds=healthConfig.CheckSeconds,chancePerCheck=healthConfig.ChancePerCheck(),protectionSeconds=healthConfig.ProtectionSeconds };
         var scheduled=ChaoAcademy.Scheduled(ownerState);
         var academy=new { activeSeconds=ownerState.Academy.ActiveSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
             scheduleSeconds=AcademyConfig.Default.ScheduleSeconds,seats=AcademyConfig.Default.Seats,pupils=ownerState.Academy.Students.Count,
             currentLesson=scheduled.Id,currentTitle=scheduled.Title,nextChangeIn=ChaoAcademy.NextChangeIn(ownerState) };
-        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,chao });
+        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,healthCatalog,chao });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.
@@ -261,5 +283,17 @@ internal sealed class ChaoEditorBridge
         catch(IOException) { }
         catch(UnauthorizedAccessException) { }
         }
+    }
+
+    // G.3B: the health record of one Chao for the editor (read from PetState.Health only).
+    private static object HealthSnapshot(PetState pet)
+    {
+        var h=ChaoHealth.Ensure(pet);var kind=h.Definition;
+        return new{illness=h.Illness ?? "none",title=kind?.Title ?? "Healthy",symptom=kind?.Symptom ?? "",ill=h.Ill,
+            illForSeconds=h.IllFor,durationSeconds=h.IllnessDuration,remainingSeconds=h.RemainingIllness,
+            symptomActive=h.ShowingSymptom!=null,symptomShowing=h.ShowingSymptom,nextSymptomIn=h.Ill ? Math.Max(0,h.NextSymptomAt-h.ActiveSeconds) : 0,
+            symptomsShown=h.Symptoms,activeSeconds=h.ActiveSeconds,nextCheckIn=Math.Max(0,h.NextCheckAt-h.ActiveSeconds),checks=h.Checks,
+            protectedFor=h.Protected ? h.ProtectedUntil-h.ActiveSeconds : 0,lastIllness=h.LastIllness,lastOutcome=h.LastOutcome.ToString(),
+            lastEndedAgo=h.LastEndedAt>=0 ? h.ActiveSeconds-h.LastEndedAt : -1,examinations=h.Examinations,status=ChaoHealth.Status(pet)};
     }
 }
