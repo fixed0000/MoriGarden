@@ -36,15 +36,18 @@ internal sealed class ChaoLeisure
     internal ChaoLeisure(System.Random? random=null,float? initialDelay=null)
     {delay=initialDelay ?? (4+GD.Randf()*5);destinationRandom=random ?? new System.Random();injectedRandom=random!=null;}
     internal ChaoGardenObservation Observation {get;}=new();
+    // G.4: singing, the other short branch of leisure (only for a Chao that learned it).
+    internal ChaoSinging Singing {get;}=new();
     // An unbound executor (no area yet) behaves as in Mori Garden, as before.
     private string Zone=>area.Length==0 ? LeisureDestinationCatalog.Area : area;
     internal string AreaId=>Zone;
-    internal string? CurrentDestinationId=>Observation.Active ? Zone+"/observe/"+Observation.Kind : currentId;
+    internal string? CurrentDestinationId=>Singing.Active ? Zone+"/sing" : Observation.Active ? Zone+"/observe/"+Observation.Kind : currentId;
     internal void BindContext(PetState state,string areaId,string stableId,Node3D? world=null,double activeSeconds=double.NaN)
     {
         // Another area: forget its candidates; preferences themselves live in memory per area.
         if(area!=areaId){scores=System.Array.Empty<LeisurePlaceScore>();allowed=null;}
         owner=state;area=areaId;Observation.Bind(world,areaId,stableId,double.IsFinite(activeSeconds) ? activeSeconds : state.History.Seconds);
+        Singing.Bind(stableId,state.History.Seconds);
         steer.GardenLandmarks=!LeisureAreas.Coastal(areaId);steer.ContextOverride=LeisureAreas.Context(areaId);
         if(actorIdentity==null){actorIdentity=stableId;if(!injectedRandom){int seed=1951;foreach(char c in stableId)seed=unchecked(seed*31+c);destinationRandom=new System.Random(seed);}}
         Publish();
@@ -57,7 +60,7 @@ internal sealed class ChaoLeisure
     internal int ReplanTotal => steer.ReplanTotal;
     internal Vector3? CurrentWaypoint=>Observation.Goal ?? (Active ? goal : null);
     internal Vector3? CurrentDetour=>steer.RemainingWaypoints>1 ? steer.CurrentWaypoint : null;
-    internal int RemainingWaypoints=>Observation.Active ? 1 : kind==LeisureDestinationType.Route ? points.Length-waypoint : kind!=null ? 1 : 0;
+    internal int RemainingWaypoints=>Observation.Active || Singing.Active ? 1 : kind==LeisureDestinationType.Route ? points.Length-waypoint : kind!=null ? 1 : 0;
     internal float StallTime=>steer.StallTime;
     internal int Replans=>steer.Replans;
     private LeisureDestinationType? kind;
@@ -68,11 +71,11 @@ internal sealed class ChaoLeisure
     private string[]? allowed;
     private readonly ChaoWander steer=new();
     private readonly ChaoRising rising=new();
-    public bool Active => kind!=null || rising.Active || Observation.Active;
-    internal bool CanPauseForSocial => !sky && !view && !rising.Active && !Observation.Active;
+    public bool Active => kind!=null || rising.Active || Observation.Active || Singing.Active;
+    internal bool CanPauseForSocial => !sky && !view && !rising.Active && !Observation.Active && !Singing.Active;
     internal bool WatchingSky => sky && pause>0;
     internal bool WatchingSea => view && pause>0;
-    internal ActivityInterruptibility Interruptibility=>Observation.Active ? Observation.Watching ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional : rising.Active || sky && pause>0 ? ActivityInterruptibility.Atomic : pause>0 ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional;
+    internal ActivityInterruptibility Interruptibility=>Singing.Active ? Singing.Interruptibility : Observation.Active ? Observation.Watching ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional : rising.Active || sky && pause>0 ? ActivityInterruptibility.Atomic : pause>0 ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional;
     internal string LastFailureReason { get; private set; }="";
     // Read-only runtime counters for navigation diagnostics; never saved.
     internal int Completions { get; private set; }
@@ -85,7 +88,7 @@ internal sealed class ChaoLeisure
     {
         allowed=Reachability(actor,Zone);
         if(owner!=null){scores=ChaoLeisurePreferenceScorer.Candidates(owner.History,area,allowed,recentRoute,recentSky);Publish();}
-        return allowed.Length+(owner!=null && ChaoObservationPolicy.Probability(owner)>0 ? Observation.Targets(actor).Count : 0);
+        return allowed.Length+(owner!=null && ChaoObservationPolicy.Probability(owner)>0 ? Observation.Targets(actor).Count : 0)+(owner!=null ? Singing.Targets(owner) : 0);
     }
     private static bool Supported(CharacterBody3D actor,Vector3 at)
     {
@@ -131,7 +134,7 @@ internal sealed class ChaoLeisure
     private System.Func<Node3D>? currentArt;
     private ChaoAction? routeAction;
     internal void BindLifecycle(ChaoIndividualAction binding,System.Func<Node3D> art)
-    {individual=binding;lifecycle=binding.Lifecycle;currentArt=art;Observation.BindLifecycle(binding);}
+    {individual=binding;lifecycle=binding.Lifecycle;currentArt=art;Observation.BindLifecycle(binding);Singing.BindLifecycle(binding);}
     private bool FinishRoute(Node3D art,ChaoActionOutcome result,string reason)
     {
         if(routeAction is not {} action){Cleanup(art);return true;}
@@ -170,7 +173,7 @@ internal sealed class ChaoLeisure
     {
         if (Active) { ImportedChao.MovePose(art,0,false,false,false,false,false,false); ImportedChao.CloseEyes(art,false); }
         watcher?.RestCycle.Release(this);
-        Observation.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
+        Observation.Cancel(art);Singing.Cancel("Leisure changed");rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
         steer.ClearRoute("leisure action changed");
         habitSession="";routeAction=null;
     }
@@ -230,6 +233,13 @@ internal sealed class ChaoLeisure
         bool foreign=owner!=null && (!LeisureDestinationCatalog.HasArea(area) || kind!=null && destinationArea!=area);
         if ((!canStart || motion.IsSwimmingAt(actor) || motion.Airborne || motion.Recovering || foreign) && Active)
         { Cancel(art);return false; }
+        if(Singing.Active)
+        {
+            int sung=Singing.Completed;
+            Singing.Step(actor,art,state,motion,dt);
+            if(!Singing.Active){outcome=Singing.Completed>sung ? "Singing succeeded" : "Singing cancelled: "+Singing.LastReason;if(Singing.Completed>sung)Completions++;delay=7;Publish();}
+            return true;
+        }
         if(Observation.Active)
         {
             int before=Observation.Completed;
@@ -253,6 +263,7 @@ internal sealed class ChaoLeisure
             delay-=dt;
             if (delay>0 || !LeisureAreas.OnGround(Zone,actor.Position) || motion.IsSwimmingAt(actor)) return false;
             if(Observation.MaybeBegin(actor,art,state)){outcome="Observing "+Observation.Kind;Publish();return true;}
+            if(Singing.MaybeBegin(actor,art,state,motion,Zone)){outcome="Singing";Publish();return true;}
             var available=allowed ?? Reachability(actor,Zone);
             scores=ChaoLeisurePreferenceScorer.Candidates(state.History,area,available,recentRoute,recentSky);
             var choice=ChaoLeisurePreferenceScorer.Choose(scores,destinationRandom,out var decision);

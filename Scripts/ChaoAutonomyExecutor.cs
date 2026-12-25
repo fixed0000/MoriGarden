@@ -33,6 +33,8 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoTouch Touch=new();
     // G.3B: the symptom gesture of an illness (presentation only; the timing is in ChaoHealth).
     internal readonly ChaoSymptomPlayer Symptom=new();
+    // G.4: how this Chao takes a song it hears (a glance, a moment of listening, or nothing).
+    internal readonly ChaoSongListener SongListener=new();
 
     // U.8.3г: one construction order for every Chao (the resident's): the perch draws, then the leisure.
     internal ChaoAutonomyExecutor(bool gardenPlaces=true)
@@ -96,7 +98,7 @@ internal sealed class ChaoAutonomyExecutor
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
-    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");}
+    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");SongListener.Cancel(null);}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
     internal void ClearCallAndNap(){NapRemaining=0;ClearCall();}
     // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
@@ -115,6 +117,8 @@ internal sealed class ChaoAutonomyExecutor
     {
         var env=c.FrameEnvironment ?? (gardenFrame??=new(this)).Bind(c);
         Symptom.BeginFrame(c.Visual);
+        SongListener.BeginFrame(c.Visual);
+        Leisure.Singing.BeginFrame(dt);
         // 1. Support: a rest that lost its surface ends before rest recovery is credited.
         env.ValidateRestSupport();
         bool supported=!IsAsleep(c.State) || Rest.KeepSupport(c.Owner,c.Motion,c.State,c.Visual,dt,sleeping:true);
@@ -151,6 +155,8 @@ internal sealed class ChaoAutonomyExecutor
         bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called;
         // 8b. A symptom of an illness: a short gesture in place while the body is free (G.3B).
         if(Symptom.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"}))return false;
+        // 8c. A song nearby: maybe a short pause to listen (G.4); never cancels an action.
+        if(SongListener.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && !Symptom.Active && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 9. The current action of the environment (courtship seat, a study session, a moving target).
         if(env.StepCurrentAction(dt,mayChoose))return false;
         // 10. Admission, choice and start of a new action.

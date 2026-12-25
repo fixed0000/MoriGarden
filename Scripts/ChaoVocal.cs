@@ -39,6 +39,8 @@ public partial class ImportedChao
     internal void StepVocal(PetState state,bool sleeping,float dt,bool actionBlocked=false)
     {
         if(vocal==null || !state.CanAct)return;
+        // G.4: a song owns the voice: no call of the same Chao sounds over it.
+        if(songOwner!=null)actionBlocked=true;
         if(vocalWasSleeping!=sleeping){voiceFade?.Kill();voiceFade=null;voiceAudio?.Stop();vocalWasSleeping=sleeping;}
         bool allowed=VocalAllowed(sleeping,out string why);
         if(actionBlocked && !sleeping){allowed=false;why="Active social/music interaction";}
@@ -49,6 +51,7 @@ public partial class ImportedChao
     internal bool PlayAnimationVoice(string cue,float start)
     {
         if(vocal==null)return false;
+        if(songOwner!=null)return true; // G.4: the song keeps the voice; the cue is not voiced
         bool sleeping=personality?.Mood.Sleeping==true || PoseKind==ChaoPoseKind.Sleep;
         var kind=cue switch {"angry"=>ChaoVocalKind.Frustrated,"sniff"=>ChaoVocalKind.Sad,"breath"=>ChaoVocalKind.SleepBreath,"snore"=>ChaoVocalKind.Snore,_=>ChaoVocalKind.Neutral};
         if(sleeping && kind is not (ChaoVocalKind.SleepBreath or ChaoVocalKind.Snore))return true;
@@ -59,7 +62,8 @@ public partial class ImportedChao
     private void PlayVocal(ChaoVoiceDecision d,float start=0,bool sniff=false)
     {
         if(voiceAudio==null){voiceAudio=new(){Name="ChaoVoice",MaxDistance=15,VolumeDb=-11};AddChild(voiceAudio);}
-        voiceFade?.Kill();voiceFade=null;
+        if(songOwner!=null)return; // G.4: never over the Chao's own song
+        voiceFade?.Kill();voiceFade=null;songFade?.Kill();songFade=null;
         void Start()
         {
             voiceAudio.Stream=ChaoSounds.VocalStream(d.Kind,sniff);voiceAudio.PitchScale=d.Pitch;
