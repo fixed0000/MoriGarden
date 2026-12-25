@@ -45,7 +45,7 @@ public partial class GardenGame
     {
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
-        RememberCarriedResident(next); LeaveAcademyViews();
+        LeaveAcademyViews(); RememberCarriedResident(next); // G.4: a patient or pupil with staff comes back to the arms first
         if (!restoring) CaptureGardenState();
         var reactionState=new Dictionary<PetState,ChaoInteractionLayer.SceneState>();
         foreach(var layer in ZoneInteractionLayers())

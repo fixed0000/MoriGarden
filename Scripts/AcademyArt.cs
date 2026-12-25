@@ -17,11 +17,16 @@ internal static class AcademyArt
     internal static readonly Vector3 ObserveEye=new(0,2.35f,-.05f), ObserveTarget=new(0,.45f,5.0f);
     internal static readonly Vector3[] Seats={new(-2.25f,0,3.25f),new(-.75f,0,3.25f),new(.75f,0,3.25f),new(2.25f,0,3.25f)};
     internal const float SeatHeight=.07f;
-    // G.3B Health Center in the west room (door at z −5.05): the doctor stands before the desk at the
-    // north end; the player presents the Chao from the exam mat; the doctor steps to ExamVisit.
-    internal static readonly Vector3 DoctorDesk=new(-5.55f,0,-1.85f), DoctorSpot=new(-5.55f,0,-2.6f),
-        ExamSpot=new(-5.55f,0,-4.35f), ExamVisit=new(-5.55f,0,-3.25f);
-    internal static readonly Vector3 ExamEye=new(-4.3f,1.85f,-1.55f), ExamTarget=new(-5.55f,.5f,-3.8f);
+    // G.3B Health Center in the west room (door at z −5.05). G.4: the doctor works from a raised step
+    // behind an exam table (head at the height of the player's hands, no scaled-up model); the player
+    // stands on the mat in front of the table and hands the Chao over onto it.
+    internal static readonly Vector3 DoctorDesk=new(-5.55f,0,-1.85f), DoctorSpot=new(-5.55f,DoctorStep,-2.6f),
+        ExamSpot=new(-5.55f,0,-4.15f), ExamTable=new(-5.55f,0,-3.3f), ExamPatient=new(-5.55f,ExamTableTop,-3.18f);
+    internal const float DoctorStep=.66f, ExamTableTop=.56f;
+    internal static readonly Vector3 ExamEye=new(-4.35f,1.42f,-3.95f), ExamTarget=new(-5.6f,.86f,-2.95f);
+    // G.4: the class desk's assistant stands on a step behind the desk; a handed pupil waits on the desk top.
+    internal static readonly Vector3 DeskStaff=new(-3.3f,DeskStep,1.0f), DeskDrop=ClassDesk+new Vector3(.25f,.90f,.05f), DeskExit=new(-2.25f,0,1.05f);
+    internal const float DeskStep=.40f;
     internal static readonly Color Oak=new("8a6a4c"), Honey=new("c99a62"), Cream=new("f4e6c6"), Plank=new("b88a5a"), Moss=new("6f8f58");
 
     internal static void Build(Node3D root)
@@ -132,6 +137,9 @@ internal static class AcademyArt
         Box(ClassDesk+new Vector3(-.45f,.98f,-.05f),new(.32f,.16f,.24f),new("e7d3a6"));  // register book
         GardenArt.Cylinder(root,ClassDesk+new Vector3(.45f,.95f,0),.06f,.1f,new("d9a441"));  // bell
         Label("CLASS DESK",ClassDesk+new Vector3(0,1.55f,0),40,new("ffe7b0"),billboard:true);
+        // G.4: the assistant's step behind the desk (Chao height: its head at the player's hands).
+        Box(new(DeskStaff.X,DeskStep/2,DeskStaff.Z),new(.8f,DeskStep,.55f),Oak,true);
+        Box(new(DeskStaff.X,DeskStep+.015f,DeskStaff.Z),new(.84f,.03f,.59f),Honey);
 
         // ---- Classroom: board, teacher's lectern, four seats, shelves, observation bench ----
         Box(new(0,1.55f,9.17f),new(4.6f,1.5f,.08f),board);
@@ -180,11 +188,19 @@ internal static class AcademyArt
         GardenArt.Cylinder(root,DoctorDesk+new Vector3(.25f,.74f,.05f),.07f,.18f,new("e9c46a"));      // honey syrup jar
         GardenArt.Cylinder(root,DoctorDesk+new Vector3(.6f,.86f,.08f),.02f,.42f,wood);                // lamp stem
         GardenArt.Shape(root,new SphereMesh{Radius=.09f,Height=.12f},DoctorDesk+new Vector3(.6f,1.1f,.08f),Vector3.One,new("ffe1a8"));
-        // Exam mat: where the player presents the Chao to the doctor.
-        GardenArt.Cylinder(root,ExamSpot+Vector3.Up*.02f,.62f,.02f,mint);
+        // Exam mat: where the player stands to hand the Chao over onto the table.
+        GardenArt.Cylinder(root,ExamSpot+Vector3.Up*.02f,.55f,.02f,mint);
         box(ExamSpot+new Vector3(0,.035f,0),new(.42f,.01f,.12f),white,false);
         box(ExamSpot+new Vector3(0,.035f,0),new(.12f,.01f,.42f),white,false);
         label("Exam spot",ExamSpot+new Vector3(0,.55f,-.7f),22,new Color("ffe7b0"),0,"ExamSpotLabel",true);
+        // G.4: the exam table (the patient sits or stands on it, within the doctor's reach) and the
+        // doctor's raised step behind it.
+        box(ExamTable+new Vector3(0,(ExamTableTop-.04f)/2,0),new(.95f,ExamTableTop-.04f,.62f),wood,true);
+        box(ExamTable+new Vector3(0,ExamTableTop-.02f,0),new(1.0f,.04f,.68f),white,false);
+        box(ExamTable+new Vector3(0,ExamTableTop+.005f,.04f),new(.7f,.012f,.42f),mint,false);              // exam pad
+        box(new(DoctorSpot.X,DoctorStep/2,DoctorSpot.Z),new(.92f,DoctorStep,.56f),wood,true);
+        box(new(DoctorSpot.X,DoctorStep+.012f,DoctorSpot.Z),new(.96f,.024f,.6f),Honey,false);
+        box(new(DoctorSpot.X+.62f,DoctorStep/4,DoctorSpot.Z+.1f),new(.32f,DoctorStep/2,.36f),wood,true);                // a little stair
         // Medicine cabinet on the west wall, a rest cot and a height board in the south part.
         box(new(-6.72f,.75f,-6.2f),new(.42f,1.5f,1.1f),white,true);
         box(new(-6.5f,1.05f,-6.2f),new(.04f,.36f,.36f),red,false);

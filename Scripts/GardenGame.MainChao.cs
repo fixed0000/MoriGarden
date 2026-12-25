@@ -120,6 +120,7 @@ public partial class GardenGame
     private void StepChao(ChaoInteractionLayer chao,float dt)
     {
         if (chao.InMachine) chao.StepFrozen(dt);
+        else if (chao.Handoff is {} handoff) handoff.Step(dt); // G.4: with a member of staff
         else if (GardenSocialUses(chao.Body)) chao.SocialFrame(dt);
         else if (chao==heldChao) HoldInHands(chao,dt);
         else ApplyLayerStep(chao,chao.Advance(dt,new(FruitSlots(),GardenToys,FruitCarrier,CanInGarden)));

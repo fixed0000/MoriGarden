@@ -5,16 +5,18 @@ using System.Linq;
 namespace Mori;
 
 // G.3B: the Health Center in the Chao Academy's west room. The illness rules and the saved record are
-// ChaoHealth / PetState.Health; the chart's data is ChaoMedicalChart. This part only presents them:
-// the doctor (an academy character, never a Chao of the garden), the doctor's panel (See the Doctor,
-// Medical Chart), the examination scene and the chart window. The examined Chao stays in the player's
-// arms the whole time: its carry contract, its single physiology step per frame (the held branch) and
-// its home are untouched, and no second body is ever built for it.
+// ChaoHealth / PetState.Health; the chart's data is ChaoMedicalChart. This part only presents them.
+// G.4: the doctor can be talked to with or without a Chao (talk, the office, the illness guide); a
+// carried Chao is handed to the doctor through the shared ChaoHandoff onto the exam table (the
+// player's hands are free), examined and treated there by the doctor (the very Chao on the table, by
+// its id and live PetState), and taken back afterwards. Leaving the office or the school with a Chao
+// still on the table gives it back to the player first. The doctor works from a raised step behind the
+// table; the magnifier is held in its paw and the head mirror sits on its head.
 public partial class GardenGame
 {
     private Panel doctorPanel=null!;
     private Label doctorMessage=null!;
-    private Button doctorSee=null!, doctorChart=null!;
+    private Button doctorSee=null!, doctorChart=null!, doctorHand=null!, doctorBack=null!, doctorTalk=null!, doctorAbout=null!, doctorGuide=null!;
     private Panel chartPanel=null!;
     private TabContainer chartTabs=null!;
     private Label chartHeader=null!;
@@ -27,9 +29,12 @@ public partial class GardenGame
     private PetState? chartState;
     private Camera3D? examCamera;
     private DoctorVisit? doctorVisit;
+    // G.4: the Chao the doctor has on the exam table (null: nobody).
+    private ChaoHandoff? doctorPatient;
+    private int doctorTalkLine;
     internal const string DoctorName="Dr. Sana";
 
-    // One visit: the Chao by its stable id and its own PetState (never an index or a copy).
+    // One examination of the Chao on the table: its stable id and its own PetState (never a copy).
     private sealed class DoctorVisit
     {
         internal required string ChaoId;
@@ -40,24 +45,33 @@ public partial class GardenGame
         internal bool Treated;
         internal string Result="";
     }
-    // Scene timing of the visit (seconds).
-    private const float ExamApproach=1.1f, ExamDiagnose=3.3f, ExamTreatStart=4.3f, ExamCure=5.6f, ExamTreatEnd=6.4f, ExamWalkBack=1.1f;
+    // Scene timing of the examination (seconds): raise the magnifier, look, diagnose, treat, rest.
+    private const float ExamApproach=.9f, ExamDiagnose=3.1f, ExamTreatStart=3.9f, ExamCure=5.1f, ExamTreatEnd=5.8f, ExamWalkBack=.8f;
 
     private bool HealthUiBlocking=>doctorPanel.Visible || chartPanel.Visible || doctorVisit!=null;
-    private bool NearDoctor=>zone==GardenZone.Academy && (FlatDistance(player.Position,AcademyArt.ExamSpot)<1.0f || FlatDistance(player.Position,AcademyArt.DoctorSpot)<1.35f);
+    private bool NearDoctor=>zone==GardenZone.Academy && (FlatDistance(player.Position,AcademyArt.ExamSpot)<1.0f || FlatDistance(player.Position,AcademyArt.ExamTable)<1.25f);
     internal bool Examining=>doctorVisit!=null;
+    private static bool InDoctorsOffice(Vector3 at)=>at.X<-4.05f && at.Z>-9.9f && at.Z<-1.3f;
+    private ChaoInteractionLayer? PatientLayer=>doctorPatient?.Layer;
 
     private void BuildHealthCenterUi(Control ui)
     {
-        doctorPanel=Panel(ui,new(330,150,620,380),new Color(.95f,.97f,.94f,.97f));doctorPanel.Hide();
+        doctorPanel=Panel(ui,new(300,140,680,420),new Color(.95f,.97f,.94f,.97f));doctorPanel.Hide();
         doctorPanel.MouseFilter=Control.MouseFilterEnum.Stop;
-        Text(doctorPanel,"CHAO ACADEMY · HEALTH CENTER",22,new(22,14,560,34),GardenArt.Ink);
-        doctorMessage=Text(doctorPanel,"",17,new(24,62,572,220),GardenArt.Ink);doctorMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        Button Add(string text,int x,int width,Action pressed)
-        {var b=new Button{Text=text,Position=new(x,300),Size=new(width,44)};doctorPanel.AddChild(b);b.Pressed+=pressed;return b;}
-        doctorSee=Add("See the Doctor",24,200,()=>StartDoctorVisit());
-        doctorChart=Add("Medical Chart",236,200,()=>OpenMedicalChart());
-        Add("Exit",448,148,CloseDoctorPanel);
+        Text(doctorPanel,"CHAO ACADEMY · HEALTH CENTER",22,new(22,14,620,34),GardenArt.Ink);
+        doctorMessage=Text(doctorPanel,"",17,new(24,58,632,210),GardenArt.Ink);doctorMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        Button Add(string text,int x,int y,int width,Action pressed)
+        {var b=new Button{Text=text,Position=new(x,y),Size=new(width,42)};doctorPanel.AddChild(b);b.Pressed+=pressed;return b;}
+        // Always: talk to the doctor, ask about the office, read the illness guide, leave.
+        doctorTalk=Add("Talk",24,276,150,TalkToDoctor);
+        doctorAbout=Add("About the Office",184,276,180,AboutTheOffice);
+        doctorGuide=Add("Illness Guide",374,276,150,IllnessGuide);
+        Add("Exit",534,276,122,CloseDoctorPanel);
+        // With a patient: hand over, examine and treat, chart, take back.
+        doctorHand=Add("Hand Chao Over",24,326,150,()=>HandToDoctor());
+        doctorSee=Add("Examine",184,326,150,()=>StartDoctorVisit());
+        doctorChart=Add("Medical Chart",344,326,150,()=>OpenMedicalChart());
+        doctorBack=Add("Take Chao Back",504,326,152,()=>TakeBackFromDoctor());
 
         chartPanel=Panel(ui,new(150,40,980,640),new Color(.98f,.96f,.9f,.98f));chartPanel.Hide();
         chartPanel.MouseFilter=Control.MouseFilterEnum.Stop;
@@ -85,73 +99,180 @@ public partial class GardenGame
     // ---- The doctor's panel ---------------------------------------------------------------------
     private void OpenDoctorPanel()
     {
-        doctorMessage.Text=heldChao?.State is {} held
-            ? $"{DoctorName}: Hello! Is {held.Name} feeling unwell? I can examine {held.Name} or show the medical chart."
-            : $"{DoctorName}: Hello! Bring a Chao in your arms and I will examine it.";
-        doctorSee.Disabled=doctorChart.Disabled=heldChao?.State==null;
+        doctorMessage.Text=doctorPatient is {State:{} onTable}
+            ? $"{DoctorName}: {onTable.Name} is on the exam table. Shall I examine {onTable.Name}?"
+            : heldChao?.State is {} held
+            ? $"{DoctorName}: Hello! Is {held.Name} feeling unwell? Hand {held.Name} over to me and I will take a look."
+            : $"{DoctorName}: Hello and welcome to the Health Center! How can I help?";
+        RefreshDoctorButtons();
         doctorPanel.Show();
-        Face(AcademyArt.DoctorSpot);
+        Face(AcademyArt.ExamTable);
     }
+    private void RefreshDoctorButtons()
+    {
+        bool onTable=doctorPatient is {Phase:not HandoffPhase.Ended};
+        bool ready=doctorPatient is {Phase:HandoffPhase.WithStaff};
+        doctorHand.Disabled=onTable || heldChao?.State==null;
+        doctorSee.Disabled=!ready || doctorVisit!=null;
+        doctorChart.Disabled=!onTable && heldChao?.State==null;
+        doctorBack.Disabled=!onTable || doctorVisit!=null || HandsBusyForPatient;
+    }
+    private bool HandsBusyForPatient=>HandsHoldChao || heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null;
     private void CloseDoctorPanel(){doctorPanel.Hide();UpdateUi();}
 
-    // Why this carried Chao cannot be examined now (null: it can).
-    private string? DoctorProblem()
+    private static readonly string[] DoctorLines=
     {
+        "A Chao that eats well, plays and sleeps enough rarely gets ill.",
+        "If a Chao coughs, sneezes or holds its tummy, bring it to me. Treatment is always free.",
+        "Most little illnesses pass on their own, but medicine makes them go away at once.",
+        "After a treatment a Chao is protected for a while.",
+        "I work up on this step so I can see my patients eye to eye!"
+    };
+    private void TalkToDoctor(){doctorMessage.Text=$"{DoctorName}: {DoctorLines[doctorTalkLine++%DoctorLines.Length]}";RefreshDoctorButtons();}
+    private void AboutTheOffice()
+    {
+        doctorMessage.Text=$"{DoctorName}: This is the Health Center of the Chao Academy. Hand your Chao over to me: I examine it on the table, "+
+            "treat an illness with one free visit and keep its medical chart. When we are done, you take your Chao back.";
+        RefreshDoctorButtons();
+    }
+    private void IllnessGuide()
+    {
+        doctorMessage.Text="Illness guide: "+string.Join(" ",ChaoIllnessCatalog.All.Select(k=>$"{k.Title}: {k.Symptom.TrimEnd('.')}."));
+        RefreshDoctorButtons();
+    }
+
+    // ---- Handing the patient over and back (the shared ChaoHandoff) ------------------------------
+    private string? HandToDoctorProblem()
+    {
+        if(doctorPatient!=null)return $"{DoctorName}: I already have {doctorPatient.State.Name} on the table.";
         if(heldChao is not {State:{} state} || HeldChaoId is not {} id)return "Carry a Chao to the doctor first.";
         if(ChaoAcademy.AtSchool(pet,id))return $"{state.Name} is in class and cannot leave before the lesson ends.";
-        if(!state.CanAct)return $"{state.Name} cannot be examined right now.";
+        return ChaoHandoff.Problem(heldChao,id);
+    }
+    internal bool HandToDoctor()
+    {
+        if(HandToDoctorProblem() is {} problem){doctorMessage.Text=problem;RefreshDoctorButtons();return false;}
+        var layer=heldChao!;string id=HeldChaoId!;
+        heldChao=null;
+        doctorPatient=ChaoHandoff.Begin(layer,id,"health-center",DoctorName,AcademyArt.ExamPatient,0);
+        doctorMessage.Text=$"{DoctorName}: Thank you. Let me put {layer.State!.Name} on the table.";
+        RefreshDoctorButtons();
+        UpdateUi();
+        return true;
+    }
+    // Back into the player's arms through the ordinary pick-up.
+    internal bool TakeBackFromDoctor(string? note=null)
+    {
+        if(doctorPatient is not {} handoff)return false;
+        if(doctorVisit!=null)CancelDoctorVisit("The examination was stopped.");
+        if(HandsBusyForPatient){doctorMessage.Text="Your hands are full.";return false;}
+        doctorPatient=null;
+        var layer=handoff.Layer;
+        handoff.End("taken back by the player");
+        if(GodotObject.IsInstanceValid(layer.Body))
+        {
+            heldChao=layer;layer.PickUp();BeginPickup(layer.Body.Position);
+        }
+        doctorMessage.Text=note ?? $"You took {handoff.State.Name} back.";
+        RefreshDoctorButtons();
+        UpdateUi();
+        return true;
+    }
+    // Leaving the office (or the school) with a patient still on the table: the patient comes back first.
+    private void KeepPatientWithPlayer()
+    {
+        if(doctorPatient==null || zone!=GardenZone.Academy || InDoctorsOffice(player.Position))return;
+        string name=doctorPatient.State.Name;
+        if(TakeBackFromDoctor($"You took {name} back as you left the office."))Notify($"You took {name} back from {DoctorName}.",4);
+    }
+
+    // Why the patient on the table cannot be examined now (null: it can).
+    private string? DoctorProblem()
+    {
+        if(doctorPatient is not {} handoff)return "Hand a Chao over to the doctor first.";
+        if(handoff.Phase!=HandoffPhase.WithStaff)return $"{handoff.State.Name} is still being put on the table.";
+        if(!handoff.State.CanAct)return $"{handoff.State.Name} cannot be examined right now.";
         if(doctorVisit!=null)return "The doctor is already examining a Chao.";
         return null;
     }
 
     private bool StartDoctorVisit()
     {
+        // Convenience: a Chao still in the arms is handed over first; the exam starts once it is on the table.
+        if(doctorPatient==null && heldChao?.State!=null && !HandToDoctor())return false;
+        if(doctorPatient is {Phase:HandoffPhase.ToStaff}){examQueued=true;doctorPanel.Hide();BeginExamView();return true;}
         if(DoctorProblem() is {} problem){doctorMessage.Text=problem;return false;}
-        var layer=heldChao!;var state=layer.State!;
-        doctorVisit=new(){ChaoId=HeldChaoId!,State=state,Layer=layer};
+        var handoff=doctorPatient!;
+        doctorVisit=new(){ChaoId=handoff.ChaoId,State=handoff.State,Layer=handoff.Layer};
+        examQueued=false;
         doctorPanel.Hide();
-        // The player presents the Chao from the exam mat, facing the doctor.
-        player.Position=new(AcademyArt.ExamSpot.X,player.Position.Y,AcademyArt.ExamSpot.Z);player.ResetPhysicsInterpolation();
-        Face(AcademyArt.ExamVisit);
-        examCamera=new Camera3D{Name="ExamCamera",Fov=60};world.AddChild(examCamera);
-        examCamera.LookAtFromPosition(AcademyArt.ExamEye,AcademyArt.ExamTarget,Vector3.Up);examCamera.MakeCurrent();
-        ShowExamSigns(false); // the close exam view shows the Chao, not its name sign or the floor label
-        Notify($"{DoctorName} examines {state.Name}. Escape: stop the examination.",4);
+        BeginExamView();
+        Notify($"{DoctorName} examines {handoff.State.Name}. Escape: stop the examination.",4);
         return true;
     }
+    private bool examQueued;
+    private void BeginExamView()
+    {
+        if(examCamera!=null)return;
+        player.Position=new(AcademyArt.ExamSpot.X,player.Position.Y,AcademyArt.ExamSpot.Z);player.ResetPhysicsInterpolation();
+        Face(AcademyArt.ExamTable);
+        examCamera=new Camera3D{Name="ExamCamera",Fov=58};world.AddChild(examCamera);
+        examCamera.LookAtFromPosition(AcademyArt.ExamEye,AcademyArt.ExamTarget,Vector3.Up);examCamera.MakeCurrent();
+        ShowExamSigns(false); // the close exam view shows the Chao, not its name sign or the floor label
+    }
 
-    // The examination, one active frame at a time (only in the academy, paused with the game).
+    // The office, one active frame at a time (only in the academy, paused with the game): the patient
+    // leaves with the player, a queued exam starts once the Chao is on the table, the doctor's props.
     private void StepDoctorVisit(float dt)
     {
-        if(doctorVisit is not {} visit)return;
-        // The Chao must still be the one in the arms (it is: hands and movement are locked).
-        if(!ReferenceEquals(heldChao,visit.Layer) || !ReferenceEquals(visit.Layer.State,visit.State)){CancelDoctorVisit("The Chao left the examination.");return;}
-        visit.Time+=dt;float t=visit.Time;
+        KeepPatientWithPlayer();
+        if(doctorPatient is {Phase:HandoffPhase.Ended})doctorPatient=null;
+        if(examQueued && doctorPatient is {Phase:HandoffPhase.WithStaff})StartDoctorVisit();
         var doctor=world.GetNodeOrNull<Node3D>("AcademyClass/Doctor");
         var art=doctor?.GetNodeOrNull<Node3D>("DoctorArt");
+        if(doctorPanel.Visible)RefreshDoctorButtons();
+        if(doctorVisit is not {} visit)
+        {
+            if(art!=null)
+            {
+                ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+                art.Rotation=Vector3.Zero;
+                HoldMagnifier(doctor!,art,null,0);
+                if(doctorPatient is {} waiting)ImportedChao.Attend(art,this,waiting.Layer.Body.Position+Vector3.Up*.3f,3,.3f);
+                else if(FlatDistance(player.Position,AcademyArt.ExamTable)<3)ImportedChao.Attend(art,this,player.Position+Vector3.Up*1.0f,2,.3f);
+            }
+            return;
+        }
+        // The examined Chao must still be the one on the table.
+        if(!ReferenceEquals(doctorPatient?.Layer,visit.Layer) || !ReferenceEquals(visit.Layer.State,visit.State) || doctorPatient is not {HeldByStaff:true})
+        {CancelDoctorVisit("The Chao left the examination.");return;}
+        visit.Time+=dt;float t=visit.Time;
         var chaoArt=visit.Layer.Art;
-        Vector3 chao=visit.Layer.Body.Position+Vector3.Up*.25f;
+        Vector3 chao=visit.Layer.Body.Position+Vector3.Up*.28f;
         bool ill=visit.Diagnosis is {Healthy:false};
-        float end=ill ? ExamTreatEnd : ExamDiagnose+1.3f;
+        float end=ill ? ExamTreatEnd : ExamDiagnose+1.2f;
         if(doctor!=null && art!=null)
         {
-            // Walk to the patient, examine with the stethoscope, treat, walk back.
-            float k=t<ExamApproach ? t/ExamApproach : t<end ? 1 : 1-Mathf.Clamp((t-end)/ExamWalkBack,0,1);
-            doctor.Position=AcademyArt.DoctorSpot.Lerp(AcademyArt.ExamVisit,Mathf.SmoothStep(0,1,k));
-            bool walking=t<ExamApproach || t>end;
-            if(walking)ImportedChao.MovePose(art,t*6,true,false,false,false,false,false);
-            else if(t<ExamDiagnose)ImportedChao.IdeaPose(art,.7f+.3f*Mathf.Sin(t*5));
-            else ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            // Lean over the table, look through the magnifier, treat with the spoon, straighten up.
+            float reach=t<ExamApproach ? t/ExamApproach : t<end ? 1 : 1-Mathf.Clamp((t-end)/ExamWalkBack,0,1);
+            reach=Mathf.SmoothStep(0,1,reach);
+            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            art.Rotation=new(.16f*reach,0,0);
+            bool looking=t>=ExamApproach*.5f && t<ExamDiagnose;
+            HoldMagnifier(doctor,art,chao,looking ? reach : 0,t);
             ImportedChao.Attend(art,this,chao,3,.3f);
-            if(doctor.GetNodeOrNull<Node3D>("Stethoscope") is {} scope)scope.Visible=t>=ExamApproach && t<ExamDiagnose;
+            if(t>=ExamApproach && t<ExamDiagnose)ImportedChao.Express(art,this,ChaoExpression.Focused,.3f,.7f);
             if(doctor.GetNodeOrNull<Node3D>("Spoon") is {} spoon)
             {
                 spoon.Visible=ill && t>=ExamTreatStart && t<ExamTreatEnd;
-                float reach=Mathf.Clamp((t-ExamTreatStart)/(ExamCure-ExamTreatStart),0,1);
-                spoon.GlobalPosition=(doctor.GlobalPosition+new Vector3(0,.32f,-.2f)).Lerp(chao+Vector3.Up*.05f,Mathf.SmoothStep(0,1,reach));
+                float give=Mathf.Clamp((t-ExamTreatStart)/(ExamCure-ExamTreatStart),0,1);
+                var paw=art.FindChild("PaddleL",true,false) as Node3D;
+                var from=paw!=null ? PawGrip(paw) : doctor.GlobalPosition+new Vector3(0,.32f,-.2f);
+                spoon.GlobalPosition=from.Lerp(chao+Vector3.Up*.02f,Mathf.SmoothStep(0,1,give));
+                if(paw!=null && spoon.Visible)paw.Rotation=new(-1.2f*Mathf.SmoothStep(0,1,give),.2f,-.3f);
             }
         }
-        // The patient: curious while listened to; its illness's face while it is diagnosed; happy once treated.
+        // The patient: curious while looked at; its illness's face while it is diagnosed; happy once treated.
         if(t>=ExamApproach && t<ExamDiagnose)ImportedChao.Express(chaoArt,this,ChaoExpression.Curious,.3f,.6f);
         if(visit.Diagnosis==null && t>=ExamDiagnose)
         {
@@ -170,26 +291,62 @@ public partial class GardenGame
         if(t>=end+ExamWalkBack)FinishDoctorVisit();
     }
 
+    // The magnifier rides in the doctor's right paw. At rest the lens points forward and down beside
+    // the body; while examining, the paw comes up over the table and the lens faces the patient.
+    private static Vector3 PawGrip(Node3D paw)
+    {
+        var mesh=paw.GetChildren().OfType<MeshInstance3D>().FirstOrDefault();
+        var center=mesh!=null ? mesh.Transform*mesh.GetAabb().GetCenter() : Vector3.Down*.08f;
+        return paw.ToGlobal(center*1.35f);
+    }
+    private static void Aim(Node3D node,Vector3 handle,Vector3 lens)
+    {
+        var y=handle.Normalized();var z=(lens-y*lens.Dot(y));
+        if(z.LengthSquared()<1e-4f)z=y.Cross(Vector3.Right);
+        z=z.Normalized();var x=y.Cross(z).Normalized();
+        node.GlobalBasis=new Basis(x,y,z);
+    }
+    private void HoldMagnifier(Node3D doctor,Node3D art,Vector3? patient,float reach,float time=0)
+    {
+        if(doctor.GetNodeOrNull<Node3D>("Magnifier") is not {} glass || art.FindChild("PaddleR",true,false) is not Node3D paw)return;
+        var forward=doctor.GlobalBasis.Z;var right=-doctor.GlobalBasis.X;
+        if(patient is {} target && reach>0)
+        {
+            // Raise the paw toward the patient; small circles while looking.
+            paw.Rotation=paw.Rotation.Lerp(new(-1.25f,-.15f,.30f),reach);
+            var grip=PawGrip(paw);
+            var toward=(target+new Vector3(Mathf.Sin(time*3.2f)*.03f,Mathf.Cos(time*2.6f)*.025f,0)-grip).Normalized();
+            glass.GlobalPosition=grip;
+            Aim(glass,(Vector3.Up*.75f+toward*.25f).Lerp(Vector3.Up*.6f+forward*.4f,1-reach),toward);
+        }
+        else
+        {
+            var grip=PawGrip(paw);
+            glass.GlobalPosition=grip;
+            Aim(glass,forward*.75f+right*.25f-Vector3.Up*.25f,Vector3.Up*.7f+forward*.3f);
+        }
+    }
+
     private void FinishDoctorVisit()
     {
         if(doctorVisit is not {} visit)return;
         string text=visit.Diagnosis is {Healthy:true} healthy ? $"{DoctorName}: {healthy.Text}" : visit.Treated ? $"{DoctorName}: {visit.Result}" : "The examination ended.";
         EndDoctorVisit();
         Save();
-        doctorMessage.Text=text;
-        doctorSee.Disabled=doctorChart.Disabled=heldChao?.State==null;
+        doctorMessage.Text=text+$" You can take {visit.State.Name} back now.";
+        RefreshDoctorButtons();
         doctorPanel.Show();
     }
 
-    // Stopped early (Escape, a lost Chao): nothing is applied that was not finished; the Chao stays in the arms.
+    // Stopped early (Escape, a lost Chao): nothing is applied that was not finished; the Chao stays on the table.
     private void CancelDoctorVisit(string reason)
     {
-        if(doctorVisit is not {} visit)return;
+        if(doctorVisit is not {} visit){if(examQueued){examQueued=false;EndExamView();}return;}
         bool treated=visit.Treated;
         EndDoctorVisit();
         if(treated)Save();
         doctorMessage.Text=reason+(treated ? "" : $" {visit.State.Name} was not treated.");
-        doctorSee.Disabled=doctorChart.Disabled=heldChao?.State==null;
+        RefreshDoctorButtons();
         doctorPanel.Show();
     }
 
@@ -198,45 +355,78 @@ public partial class GardenGame
         if(world.FindChild("ExamSpotLabel",true,false) is Node3D label)label.Visible=visible;
         foreach(var egg in GardenResidents.Where(IsInstanceValid))egg.ShowNameSign(visible);
         if(mainName.GetParent() is ProximitySign sign){sign.Suppressed=!visible;if(!visible)sign.Visible=false;}
+        if(world.GetNodeOrNull<Node3D>("AcademyClass/Doctor") is {} doctor)
+            foreach(var tag in doctor.GetChildren().OfType<Label3D>())tag.Visible=visible;
     }
 
     private void EndDoctorVisit()
     {
-        var visit=doctorVisit;doctorVisit=null;
+        var visit=doctorVisit;doctorVisit=null;examQueued=false;
         if(visit!=null)ImportedChao.ClearExpression(visit.Layer.Art,this);
         if(world.GetNodeOrNull<Node3D>("AcademyClass/Doctor") is {} doctor)
         {
-            doctor.Position=AcademyArt.DoctorSpot;
-            foreach(string prop in new[]{"Stethoscope","Spoon"})if(doctor.GetNodeOrNull<Node3D>(prop) is {} node)node.Visible=false;
+            if(doctor.GetNodeOrNull<Node3D>("Spoon") is {} spoon)spoon.Visible=false;
+            if(doctor.GetNodeOrNull<Node3D>("DoctorArt") is {} art){art.Rotation=Vector3.Zero;ImportedChao.ClearExpression(art,this);HoldMagnifier(doctor,art,null,0);}
         }
+        EndExamView();
+    }
+    private void EndExamView()
+    {
         if(examCamera!=null && IsInstanceValid(examCamera))examCamera.QueueFree();
         examCamera=null;camera.MakeCurrent();
         ShowExamSigns(true);
         UpdateUi();
     }
 
-    // The doctor in the office: an academy character built once with the class (never in a roster).
+    // The doctor in the office: an academy character built once with the class (never in a roster),
+    // standing on its step behind the exam table. Its head mirror is fitted to its own head and the
+    // magnifier rides in its right paw (both follow the head and paw through every movement).
     private void BuildDoctor(Node3D root)
     {
         var doctor=new Node3D{Name="Doctor",Position=AcademyArt.DoctorSpot,Rotation=new(0,Mathf.Pi,0)};root.AddChild(doctor);
         var art=ImportedChao.Build(doctor,"tide");art.Name="DoctorArt";
-        // A white cap with a red cross, a stethoscope and a spoon of medicine (shown in the scene).
-        var cap=GardenArt.Cylinder(doctor,new(0,.56f,0),.1f,.06f,new("f6f2ea"));cap.Name="Cap";
-        GardenArt.Shape(doctor,new BoxMesh(),new(0,.565f,-.1f),new(.07f,.02f,.012f),new("d9534f"));
-        GardenArt.Shape(doctor,new BoxMesh(),new(0,.565f,-.1f),new(.02f,.07f,.012f),new("d9534f"));
-        var scope=new Node3D{Name="Stethoscope",Position=new(0,.3f,-.22f),Visible=false};doctor.AddChild(scope);
-        GardenArt.Shape(scope,new TorusMesh{InnerRadius=.05f,OuterRadius=.065f},Vector3.Zero,Vector3.One,new("5f6f9e")).RotationDegrees=new(90,0,0);
-        GardenArt.Shape(scope,new SphereMesh{Radius=.03f,Height=.04f},new(0,-.07f,-.02f),Vector3.One,new("c9ced6"));
+        FitHeadMirror(art);
+        var glass=new Node3D{Name="Magnifier"};doctor.AddChild(glass);
+        GardenArt.Cylinder(glass,new(0,.045f,0),.011f,.09f,new("6b4b32"));                               // handle (grip at the origin)
+        var ring=GardenArt.Shape(glass,new TorusMesh{InnerRadius=.040f,OuterRadius=.050f,Rings=24,RingSegments=10},new(0,.135f,0),Vector3.One,new("c9a227"));
+        ring.RotationDegrees=new(90,0,0);
+        var lens=GardenArt.Shape(glass,new CylinderMesh{TopRadius=.041f,BottomRadius=.041f,Height=.004f,RadialSegments=24},new(0,.135f,0),Vector3.One,new("cfe8f3"));
+        lens.RotationDegrees=new(90,0,0);
+        lens.MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color(.85f,.95f,1f,.35f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.05f};
         var spoon=new Node3D{Name="Spoon",Visible=false};doctor.AddChild(spoon);
         GardenArt.Shape(spoon,new BoxMesh(),new(0,0,.07f),new(.02f,.01f,.14f),new("c9ced6"));
         GardenArt.Shape(spoon,new SphereMesh{Radius=.03f,Height=.025f},Vector3.Zero,Vector3.One,new("e9c46a"));
         ClassLabel(doctor,DoctorName,new(0,.82f,0),new Color("d7f0c8"));
     }
 
+    // A white head band with a round mirror, sized from the doctor's own head (child of its head pivot).
+    private static void FitHeadMirror(Node3D art)
+    {
+        if(art.FindChild("HeadPivot",true,false) is not Node3D head)return;
+        var box=new Aabb();bool any=false;
+        foreach(var mesh in head.FindChildren("Head_*","MeshInstance3D",true,false).OfType<MeshInstance3D>())
+        {
+            var local=head.GlobalTransform.AffineInverse()*mesh.GlobalTransform;
+            var b=local*mesh.GetAabb();box=any ? box.Merge(b) : b;any=true;
+        }
+        if(!any)box=new Aabb(new(-.12f,-.05f,-.12f),new(.24f,.24f,.24f));
+        var center=box.GetCenter();float radius=Mathf.Max(box.Size.X,box.Size.Z)/2;
+        float h=center.Y+box.Size.Y*.18f;
+        // The band hugs the head where it is a little narrower than its widest part.
+        float r=Mathf.Sqrt(Mathf.Max(.0001f,radius*radius-Mathf.Pow(h-center.Y,2)))*1.02f;
+        var mirror=new Node3D{Name="HeadMirror",Position=new(center.X,h,center.Z)};head.AddChild(mirror);
+        GardenArt.Shape(mirror,new TorusMesh{InnerRadius=r,OuterRadius=r+.014f,Rings=32,RingSegments=8},Vector3.Zero,new(1,1.6f,1),new("f6f2ea"));
+        var disc=GardenArt.Shape(mirror,new CylinderMesh{TopRadius=.034f,BottomRadius=.034f,Height=.008f,RadialSegments=24},new(0,.012f,r+.01f),Vector3.One,new("dfe6ea"));
+        disc.RotationDegrees=new(80,0,0);
+        GardenArt.Shape(mirror,new CylinderMesh{TopRadius=.012f,BottomRadius=.012f,Height=.01f,RadialSegments=12},new(0,.014f,r+.016f),Vector3.One,new("3b4a56")).RotationDegrees=new(80,0,0);
+    }
+
     // ---- The medical chart ----------------------------------------------------------------------
     private void OpenMedicalChart()
     {
-        if(heldChao?.State is not {} state || HeldChaoId is not {} id){doctorMessage.Text="Carry a Chao to see its medical chart.";return;}
+        // The Chao on the exam table, else the Chao in the arms (G.4).
+        PetState? state=doctorPatient?.State ?? heldChao?.State;string? id=doctorPatient?.ChaoId ?? HeldChaoId;
+        if(state==null || id==null){doctorMessage.Text="Hand a Chao to the doctor (or carry one) to see its medical chart.";return;}
         string color=id=="main" ? "Default" : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "Default";
         var chart=ChaoMedicalChart.Build(id,color,state);
         doctorPanel.Hide();

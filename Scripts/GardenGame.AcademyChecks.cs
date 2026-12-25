@@ -54,6 +54,17 @@ public partial class GardenGame
             void AtDesk(){player.Position=AcademyArt.ClassDesk+new Vector3(.9f,0,-.6f);}
             float Clock()=>(float)pet.Academy.ActiveSeconds;
             void Advance(float seconds){for(float t=0;t<seconds;t+=.5f)AdvanceAcademyFrame(Math.Min(.5f,seconds-t));}
+            // G.4: the desk asks first (Confirm Enrolment), then Nori takes the Chao (ChaoHandoff) and the
+            // booking is made once it sits on the desk; never in the player's arms afterwards.
+            bool Enrol()
+            {
+                LeaveChaoAtSchool();
+                if(pendingEnrolment==null)return false;
+                LeaveChaoAtSchool();
+                if(deskHandoff==null)return false;
+                for(int i=0;i<40 && deskHandoff!=null;i++){StepMainChao(.05f);UpdateEggs(.05f);AdvanceAcademyFrame(.05f);}
+                return deskHandoff==null;
+            }
 
             // 1. Carry a resident from the garden through Garden Plaza into the academy.
             var home=new Vector3(a.X,a.Y,a.Z);
@@ -73,9 +84,15 @@ public partial class GardenGame
 
             // 2. Enrol at the desk (Leave Chao): the Chao leaves the hands and the world, no copy is made.
             int eggs=pet.GardenEggs.Count;
-            OpenAcademyDesk();Check(academyPanel.Visible && !academyLeave.Disabled,"the class desk opens with Leave Chao available for the carried Chao");
+            OpenAcademyDesk();Check(academyPanel.Visible && !academyLeave.Disabled,"the class desk opens with Hand Chao Over available for the carried Chao");
             View(player.Position+new Vector3(1.8f,1.6f,-2.2f),AcademyArt.ClassDesk+Vector3.Up*.6f);await Shot("academy-02-class-desk");
             LeaveChaoAtSchool();
+            Check(pendingEnrolment!=null && academyLeave.Text=="Confirm Enrolment" && heldEgg?.Data.Id==a.Id && !ChaoAcademy.AtSchool(pet,a.Id),
+                "the first press only asks: the lesson and level are shown, the Chao stays in the arms until confirmed");
+            LeaveChaoAtSchool();
+            Check(deskHandoff is {Phase:HandoffPhase.ToStaff} && heldChao==null && heldEgg==null && a.Chao!.Carry.HeldBy(deskHandoff),
+                "Confirm Enrolment hands the Chao to the desk staff (the player's hands are free)");
+            for(int i=0;i<40 && deskHandoff!=null;i++){UpdateEggs(.05f);AdvanceAcademyFrame(.05f);}
             var enrolA=ChaoAcademy.Enrollment(pet,a.Id);
             Check(enrolA is {Status:AcademyStudentStatus.Learning,Level:1,LessonId:ChaoLessonCatalog.Flute,HomeArea:"garden"} && heldChao==null && GardenResidents.Length==0 && pet.GardenEggs.Count==eggs,
                 "Leave Chao enrols the carried resident in the flute lesson (level 1, garden home) and removes its body; no copy");
@@ -87,9 +104,9 @@ public partial class GardenGame
 
             // 3. Three more pupils: Mori and two residents; the fifth Chao is refused.
             friend.Visible=true;petZone=GardenZone.Academy;friend.Position=player.Position+Vector3.Right*.5f;heldChao=MainLayer;MainLayer.PickUp();
-            LeaveChaoAtSchool();
+            Check(Enrol(),"Mori is handed over at the desk");
             Check(MoriAtSchool && !friend.Visible && petZone==GardenZone.Academy,"Mori enrols too and leaves the area's body hidden");
-            foreach(var r in new[]{b,c}){CarryHere(r);LeaveChaoAtSchool();}
+            foreach(var r in new[]{b,c}){CarryHere(r);Check(Enrol(),$"{r.Chao!.Name} is handed over at the desk");}
             Check(pet.Academy.Students.Count==4 && pet.Academy.Students.Select(s=>s.Seat).Distinct().Count()==4,"four pupils sit on four different seats");
             CarryHere(fifth);LeaveChaoAtSchool();
             Check(pet.Academy.Students.Count==4 && !ChaoAcademy.AtSchool(pet,fifth.Id) && academyMessage.Text.StartsWith("The class is full") && heldEgg?.Data.Id==fifth.Id,
@@ -161,7 +178,10 @@ public partial class GardenGame
             heldEgg!.Layer.LeaveHands("check");heldChao=null;Node(a).Position=spot;Node(a).Layer.SetDownHere();
             Check(!Node(a).IsCarried && pet.GardenEggs.Count==eggs,"the Chao is home in its garden, nothing duplicated");
             // Re-enrolling a mastered one-time lesson is refused.
-            Check(ChaoAcademy.EnrollProblem(pet,a.Id)?.Contains("already learned")==true,"a mastered one-time lesson cannot be booked again");
+            var fluteOnly=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Flute});
+            Check(ChaoAcademy.EnrollProblem(pet,a.Id,fluteOnly)?.Contains("already learned")==true,"a mastered one-time lesson cannot be booked again");
+            var singingNow=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Singing});
+            Check(ChaoAcademy.EnrollProblem(pet,a.Id,singingNow)==null,"G.4: the other lesson (singing) is still open to a Chao that learned the flute");
 
             // 11. Mori is collected the same way.
             SwitchZone(GardenZone.Lobby);SwitchZone(GardenZone.Academy);AtDesk();OpenAcademyDesk();

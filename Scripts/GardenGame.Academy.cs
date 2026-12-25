@@ -18,7 +18,7 @@ public partial class GardenGame
     private RichTextLabel academyInfo=null!;
     private OptionButton academyPupils=null!;
     private Label academyMessage=null!;
-    private Button academyLeave=null!, academyTake=null!;
+    private Button academyLeave=null!, academyTake=null!, academyCheck=null!, academyCancel=null!;
     private readonly List<string> academyPupilIds=new();
     private bool academyObserving;
     private Camera3D? academyCamera;
@@ -34,22 +34,29 @@ public partial class GardenGame
 
     private void BuildAcademyDesk(Control ui)
     {
-        academyPanel=Panel(ui,new(300,110,680,500),new Color(.97f,.94f,.86f,.96f));academyPanel.Hide();
+        academyPanel=Panel(ui,new(300,100,680,520),new Color(.97f,.94f,.86f,.96f));academyPanel.Hide();
         academyPanel.MouseFilter=Control.MouseFilterEnum.Stop;
         Text(academyPanel,"CHAO ACADEMY · CLASS DESK",23,new(22,14,520,34),GardenArt.Ink);
-        academyInfo=new RichTextLabel{Position=new(24,56),Size=new(632,214),ScrollActive=true,BbcodeEnabled=false};
+        academyInfo=new RichTextLabel{Position=new(24,56),Size=new(632,180),ScrollActive=true,BbcodeEnabled=false};
         academyInfo.AddThemeColorOverride("default_color",GardenArt.Ink);academyInfo.AddThemeFontSizeOverride("normal_font_size",16);
         academyPanel.AddChild(academyInfo);
-        Text(academyPanel,"Pupils",16,new(24,276,120,26),GardenArt.Ink);
-        academyPupils=new OptionButton{Position=new(24,302),Size=new(632,36)};academyPanel.AddChild(academyPupils);
-        academyMessage=Text(academyPanel,"",16,new(24,346,632,52),new Color("8a4b2a"));academyMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        Button Add(string text,int x,Action pressed)
-        {var b=new Button{Text=text,Position=new(x,410),Size=new(122,40)};academyPanel.AddChild(b);b.Pressed+=pressed;return b;}
-        Add("Current Lesson",24,()=>{academyMessage.Text=CurrentLessonText();});
-        academyLeave=Add("Leave Chao",152,LeaveChaoAtSchool);
-        academyTake=Add("Take Chao",280,TakeChaoFromSchool);
-        Add("Observe Class",408,StartObservation);
-        Add("Exit",536,CloseAcademyDesk);
+        Text(academyPanel,"Pupils",16,new(24,240,120,26),GardenArt.Ink);
+        academyPupils=new OptionButton{Position=new(24,264),Size=new(632,34)};academyPanel.AddChild(academyPupils);
+        academyMessage=Text(academyPanel,"",16,new(24,304,632,70),new Color("8a4b2a"));academyMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        Button Add(string text,int x,int y,int width,Action pressed)
+        {var b=new Button{Text=text,Position=new(x,y),Size=new(width,40)};academyPanel.AddChild(b);b.Pressed+=pressed;return b;}
+        // G.4: everything that needs no Chao in the arms (talk, schedule, seats, pupils, observe).
+        Add("Talk",24,380,118,TalkToDesk);
+        Add("Schedule",148,380,118,()=>{academyMessage.Text=ScheduleText();});
+        Add("Seats",272,380,118,()=>{academyMessage.Text=SeatsText();});
+        Add("Pupils",396,380,118,()=>{academyMessage.Text=PupilsText();});
+        Add("Observe Class",520,380,136,StartObservation);
+        // With a Chao in the arms: ask about the current lesson, hand the Chao over, confirm.
+        academyCheck=Add("Check Lesson",24,430,140,CheckLessonForHeld);
+        academyLeave=Add("Hand Chao Over",170,430,160,LeaveChaoAtSchool);
+        academyCancel=Add("Cancel",336,430,96,CancelEnrolment);
+        academyTake=Add("Take Chao",438,430,110,TakeChaoFromSchool);
+        Add("Exit",554,430,102,CloseAcademyDesk);
     }
 
     private string CurrentLessonText()
@@ -63,8 +70,11 @@ public partial class GardenGame
 
     private void OpenAcademyDesk()
     {
+        pendingEnrolment=null;
         RefreshAcademyDesk();
-        academyMessage.Text=heldChao?.State is {} held ? $"You are carrying {held.Name}. Leave Chao enrols them in the current lesson." : "Bring a Chao in your arms to enrol it.";
+        academyMessage.Text=heldChao?.State is {} held
+            ? $"{DeskStaffName}: Hello! Would {held.Name} like to join the {ChaoAcademy.Scheduled(pet).Title} lesson? Check Lesson tells you, Hand Chao Over enrols."
+            : $"{DeskStaffName}: Hello! I keep the class register. Ask me about the schedule, the seats or our pupils.";
         academyPanel.Show();
         Face(AcademyArt.ClassDesk);
     }
@@ -100,22 +110,54 @@ public partial class GardenGame
         }
         int index=academyPupilIds.IndexOf(selected);
         if(academyPupilIds.Count>0)academyPupils.Select(Math.Max(0,index));
-        academyLeave.Disabled=heldChao?.State==null;
+        academyLeave.Disabled=heldChao?.State==null || deskHandoff!=null;
+        academyLeave.Text=pendingEnrolment!=null ? "Confirm Enrolment" : "Hand Chao Over";
+        academyCheck.Disabled=heldChao?.State==null;
+        academyCancel.Visible=pendingEnrolment!=null;
         academyTake.Disabled=academyPupilIds.Count==0 || HandsHoldChao || heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null;
     }
 
     private string? HeldChaoId=>heldChao==null ? null : heldChao==MainLayer ? "main" : heldEgg?.Data.Id;
 
+    // G.4: the first press asks (what lesson, which level, a confirmation); the second hands the Chao
+    // over to the desk through the shared ChaoHandoff; the booking is made once the Chao is on the desk.
     private void LeaveChaoAtSchool()
     {
         if(heldChao is not {State:{} state} chao || HeldChaoId is not {} id){academyMessage.Text="Carry a Chao to the desk first.";return;}
-        if(ChaoAcademy.EnrollProblem(pet,id) is {} problem){academyMessage.Text=problem;return;}
+        if(ChaoAcademy.EnrollProblem(pet,id) is {} problem){academyMessage.Text=problem;pendingEnrolment=null;RefreshAcademyDesk();return;}
+        var lesson=ChaoAcademy.Scheduled(pet);
+        if(pendingEnrolment is not {} pending || pending.Id!=id || pending.Lesson!=lesson.Id)
+        {
+            pendingEnrolment=(id,lesson.Id);
+            academyMessage.Text=$"{DeskStaffName}: {state.Name} will learn {lesson.Title} (level {ChaoAcademy.Level(state,lesson.Id)+1}) for {AcademyConfig.Default.LessonSeconds/60:0} minutes. "+
+                "Pupils stay until the lesson ends. Confirm Enrolment to hand them over.";
+            RefreshAcademyDesk();return;
+        }
+        pendingEnrolment=null;
+        if(ChaoHandoff.Problem(chao,id) is {} handProblem){academyMessage.Text=handProblem;RefreshAcademyDesk();return;}
+        heldChao=null;
+        deskHandoff=ChaoHandoff.Begin(chao,id,"class-desk",DeskStaffName,AcademyArt.DeskDrop,Mathf.Pi);
+        deskLesson=lesson.Id;
+        academyMessage.Text=$"{DeskStaffName}: Thank you! {state.Name} is coming to class.";
+        RefreshAcademyDesk();
+    }
+
+    // The handed Chao arrived on the desk: the booking, the school context, its walk to the seat.
+    private void FinishDeskHandoff()
+    {
+        if(deskHandoff is not {Phase:HandoffPhase.WithStaff} handoff)return;
+        var chao=handoff.Layer;var state=handoff.State;string id=handoff.ChaoId;
+        if(ChaoAcademy.EnrollProblem(pet,id) is {} problem || ChaoAcademy.Scheduled(pet).Id!=deskLesson)
+        {
+            ReturnFromDesk(ChaoAcademy.EnrollProblem(pet,id) ?? "The lesson changed just now. Please check the new lesson.");
+            return;
+        }
+        deskHandoff=null;
+        handoff.End("enrolled");
         string home=id=="main" ? travel.AreaId(moriHome) : travel.AreaId(GardenZone.Garden);
         var enrollment=ChaoAcademy.Enroll(pet,id,home);
-        // The Chao leaves the player's hands through its own carry contract and every garden action
-        // it held ends through its layer and adapter (reservations and items are released there).
-        heldChao=null;
-        chao.LeaveHands("academy");
+        // Every garden action it held ends through its layer and adapter (reservations and items are
+        // released there); the desk let go of the carry above.
         AdapterFor(chao.Body).CancelAction("Enrolled at the Chao Academy");
         CancelSharedFor(chao.Body,"Enrolled at the Chao Academy");
         state.RestCycle.Interrupt(ChaoWakeCause.Replaced);
@@ -131,11 +173,32 @@ public partial class GardenGame
         }
         state.Physiology.Enter(AcademyPhysiology,()=>ChaoAcademy.AtSchool(pet,id));
         academySceneKey="";
+        pupilArrivals[id]=0;
         Save();
         var lesson=ChaoLessonCatalog.Find(enrollment.LessonId)!;
-        academyMessage.Text=$"{state.Name} sits at seat {enrollment.Seat+1} for {lesson.Title} (level {enrollment.Level}). Come back in {AcademyConfig.Default.LessonSeconds/60:0} minutes.";
+        academyMessage.Text=$"{state.Name} goes to seat {enrollment.Seat+1} for {lesson.Title} (level {enrollment.Level}). Come back in {AcademyConfig.Default.LessonSeconds/60:0} minutes.";
         Notify($"{state.Name} joined the {lesson.Title} lesson.");
         RefreshAcademyDesk();
+    }
+
+    // Back to the player's arms from the desk (a refusal, leaving the school, a cancelled handover).
+    private void ReturnFromDesk(string message)
+    {
+        if(deskHandoff is not {} handoff)return;
+        deskHandoff=null;
+        var layer=handoff.Layer;
+        handoff.End("returned to the player");
+        if(GodotObject.IsInstanceValid(layer.Body) && !HandsBusyForPatient){heldChao=layer;layer.PickUp();BeginPickup(layer.Body.Position);}
+        academyMessage.Text=message;
+        RefreshAcademyDesk();
+    }
+    private void CancelEnrolment(){pendingEnrolment=null;academyMessage.Text=$"{DeskStaffName}: All right, maybe another time.";RefreshAcademyDesk();}
+    private void CheckLessonForHeld()
+    {
+        if(heldChao?.State is not {} state || HeldChaoId is not {} id){academyMessage.Text="Carry a Chao to the desk to check the lesson for it.";return;}
+        var lesson=ChaoAcademy.Scheduled(pet);
+        academyMessage.Text=ChaoAcademy.EnrollProblem(pet,id) is {} problem ? $"{DeskStaffName}: {problem}" :
+            $"{DeskStaffName}: Yes! {state.Name} can join {lesson.Title} now and will learn level {ChaoAcademy.Level(state,lesson.Id)+1} of {lesson.MaxLevel}.";
     }
 
     private void TakeChaoFromSchool()
@@ -239,7 +302,7 @@ public partial class GardenGame
         }
         if(grants.Count>0)Save();
         AnnounceHealthEvents();
-        if(zone==GardenZone.Academy){UpdateAcademyScene(dt);StepDoctorVisit(dt);StepChartPreview();}
+        if(zone==GardenZone.Academy){FinishDeskHandoff();UpdateAcademyScene(dt);StepDoctorVisit(dt);StepChartPreview();}
         if(zone==GardenZone.Garden)SyncLearnedFlutes(dt);
         if(academyPanel.Visible)RefreshAcademyDeskTimed(dt);
     }
@@ -266,9 +329,10 @@ public partial class GardenGame
             root=new Node3D{Name="AcademyClass"};world.AddChild(root);
             var teacher=new Node3D{Name="Teacher",Position=AcademyArt.TeacherSpot,Rotation=new(0,Mathf.Pi,0)};root.AddChild(teacher);
             var art=ImportedChao.Build(teacher,"bloom");art.Name="TeacherArt";
-            var flute=GardenArt.Cylinder(teacher,new(0,.25f,.2f),.02f,.28f,new("d5bd81"));flute.RotationDegrees=new(0,0,90);
+            var flute=GardenArt.Cylinder(teacher,new(0,.25f,.2f),.02f,.28f,new("d5bd81"));flute.RotationDegrees=new(0,0,90);flute.Name="TeacherFlute";
             ClassLabel(teacher,"Teacher Lumi",new(0,.7f,0),GardenArt.Cream);
             BuildDoctor(root);
+            BuildDeskStaff(root);
             academySceneKey="";
         }
         if(key!=academySceneKey)
@@ -279,7 +343,7 @@ public partial class GardenGame
             foreach(var s in pet.Academy.Students)
             {
                 if(ChaoAcademy.Resolve(pet,s.ChaoId) is not {} chao)continue;
-                var seat=new Node3D{Name="Pupil_"+s.ChaoId,Position=AcademyArt.Seats[Math.Clamp(s.Seat,0,AcademyArt.Seats.Length-1)]+Vector3.Up*AcademyArt.SeatHeight};
+                var seat=new Node3D{Name="Pupil_"+s.ChaoId,Position=SeatPoint(s)};
                 pupils.AddChild(seat);
                 string color=s.ChaoId=="main" ? "Default" : pet.GardenEggs.FirstOrDefault(e=>e.Id==s.ChaoId)?.Color ?? "Default";
                 var art=s.ChaoId=="main" ? GardenArt.Creature(seat,false,chao.Form) : GardenEgg.BuildChaoArt(seat,chao,color);
@@ -293,10 +357,16 @@ public partial class GardenGame
         // with an idea; finished pupils wait cheerfully. Gaze uses the shared attention system.
         var teacherArt=root.GetNodeOrNull<Node3D>("Teacher/TeacherArt");
         var pupilsRoot=root.GetNodeOrNull<Node3D>("Pupils");
+        StepDeskStaff(root,dt);
+        if(pupilsRoot!=null)StepArrivals(pupilsRoot,dt);
+        bool singingClass=pupilsRoot!=null && teacherArt!=null && StepSingingClass(root,teacherArt,pupilsRoot,dt);
+        if(root.GetNodeOrNull<Node3D>("Teacher/TeacherFlute") is {} teacherFlute)
+            teacherFlute.Visible=!singingClass;
         if(pupilsRoot!=null)
             foreach(var s in pet.Academy.Students)
             {
                 if(pupilsRoot.GetNodeOrNull<Node3D>($"Pupil_{s.ChaoId}/Art") is not {} art)continue;
+                if(pupilArrivals.ContainsKey(s.ChaoId) || singingClass && s.LessonId==ChaoLessonCatalog.Singing && s.Status==AcademyStudentStatus.Learning)continue;
                 float phase=(time+s.Seat*2.3f)%9f;
                 if(s.Status==AcademyStudentStatus.Learning)
                 {
@@ -310,7 +380,7 @@ public partial class GardenGame
                     ImportedChao.IdeaPose(art,.6f+.4f*Mathf.Sin(time*2.4f+s.Seat));
                 }
             }
-        if(teacherArt!=null && pet.Academy.Students.Count>0)
+        if(teacherArt!=null && pet.Academy.Students.Count>0 && !singingClass)
             ImportedChao.Attend(teacherArt,this,AcademyArt.Seats[(int)(time/3)%AcademyArt.Seats.Length]+Vector3.Up*.4f,2,.4f);
         academyBoardClock-=dt;
         if(academyBoardClock>0)return;
@@ -353,6 +423,7 @@ public partial class GardenGame
     // Keys while the class desk or the observation view is open.
     private bool AcademyKey(Key code)
     {
+        if(doctorVisit==null && examQueued){if(code==Key.Escape)CancelDoctorVisit("The examination was stopped.");return true;}
         if(academyObserving){if(code is Key.Escape or Key.E)StopObservation();return true;}
         if(doctorVisit!=null){if(code==Key.Escape)CancelDoctorVisit("The examination was stopped.");return true;}
         if(chartPanel.Visible){if(code==Key.Escape)CloseMedicalChart();return true;}
@@ -364,9 +435,9 @@ public partial class GardenGame
     private string AcademyHint()
     {
         if(zone!=GardenZone.Academy)return "";
-        if(NearClassDesk)return heldChao?.State is {} held ? $"E: Class desk (leave {held.Name})" : "E: Class desk";
+        if(NearClassDesk)return heldChao?.State is {} held ? $"E: Class desk ({DeskStaffName}: enrol {held.Name})" : $"E: Talk to {DeskStaffName} at the class desk";
         if(NearObservation && !HandsHoldChao)return "E: Observe class";
-        if(NearDoctor)return heldChao?.State is {} patient ? $"E: Doctor (see the doctor or the medical chart of {patient.Name})" : $"E: Talk to {DoctorName}";
+        if(NearDoctor)return doctorPatient is {State:{} onTable} ? $"E: {DoctorName} ({onTable.Name} is on the exam table)" : heldChao?.State is {} patient ? $"E: {DoctorName} (hand {patient.Name} over for an exam)" : $"E: Talk to {DoctorName}";
         return "";
     }
 
@@ -382,6 +453,11 @@ public partial class GardenGame
     // Leaving the academy closes its views (the clock keeps running everywhere).
     private void LeaveAcademyViews()
     {
+        // G.4: a Chao still with the doctor or on the desk comes back to the player's arms first.
+        if(doctorPatient!=null)TakeBackFromDoctor();
+        if(deskHandoff!=null)ReturnFromDesk("");
+        StopSingingClass();
+        pupilArrivals.Clear();
         StopObservation();
         if(academyPanel.Visible)academyPanel.Hide();
         if(doctorVisit!=null)CancelDoctorVisit("The examination was stopped.");

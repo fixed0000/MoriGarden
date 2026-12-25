@@ -107,7 +107,7 @@ public partial class GardenGame
 
     // U.8.5в: the Chao the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
     // or in the machine, within reach (an egg a little farther). The same rule for every Chao.
-    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>!chao.InMachine)
+    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>!chao.InMachine && chao.Handoff==null)
         .Where(chao=>(chao.State?.CanAct==true || !chao.Hatched) && !chao.InFlight && !courtship.IsPaired(chao.Body) &&
             player.Position.DistanceTo(chao.Body.Position)<(chao.Hatched ? 2.2f : 2.6f))
         .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();

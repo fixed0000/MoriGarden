@@ -194,18 +194,46 @@ public partial class GardenGame
             Check(ExpeditionRoster.Available(pet).Count==rosterCount && pet.GardenEggs.Count==records && GardenResidents.Length==1,
                 "the doctor is no Chao of the garden: not in the Chao list, the expedition or competition rosters, never a resident");
             player.Position=AcademyArt.ExamSpot+new Vector3(.2f,0,-.3f);
-            Check(NearDoctor && AcademyHint().Contains("Doctor") && AcademyHint().Contains(A().Name),"by the exam mat the prompt offers the doctor for the carried Chao");
+            Check(NearDoctor && AcademyHint().Contains(DoctorName) && AcademyHint().Contains(A().Name),"by the exam table the prompt offers the doctor for the carried Chao");
+            // G.4: the doctor stands on a raised step behind the table (not scaled up); the head mirror
+            // sits on the doctor's head and the magnifier in its right paw.
+            var doctorArt=doctor.GetNode<Node3D>("DoctorArt");var doctorHead=doctorArt.FindChild("HeadPivot",true,false) as Node3D;
+            var mirror=doctorArt.FindChild("HeadMirror",true,false) as Node3D;var glassNode=doctor.GetNodeOrNull<Node3D>("Magnifier");
+            Check(Mathf.IsEqualApprox(doctor.Position.Y,AcademyArt.DoctorStep) && doctor.Scale.IsEqualApprox(Vector3.One) &&
+                  world.GetNodeOrNull<Node3D>("AcademyClass/Teacher/TeacherArt") is {} teacherArt && doctorArt.Scale.IsEqualApprox(teacherArt.Scale),
+                "the doctor stands on its raised step behind the table at its normal size");
+            Check(mirror!=null && doctorHead!=null && mirror.GetParent()==doctorHead,"the head mirror is attached to the doctor's head (it follows every head movement)");
+            float headY=doctorHead!.GlobalPosition.Y;
+            float handY=HandPosition().Y;
+            log.Add($"doctor head at {headY:0.00} m, player's hands at {handY:0.00} m, exam table top {AcademyArt.ExamTableTop:0.00} m");
+            // A patient of the same size on the table has its head DoctorStep-ExamTableTop lower: the doctor looks slightly down at it.
+            Check(AcademyArt.DoctorStep-AcademyArt.ExamTableTop is >.04f and <.2f && Math.Abs(headY-handY)<.12f,
+                $"the doctor's head ({headY:0.00} m) is at the player's interaction level (hands {handY:0.00} m), a little above a patient on the table");
             Check(RefuseSetDownHere(),"the Chao cannot be put on the floor in the office (it stays in the arms)");
             View(new Vector3(-5.9f,2.35f,-8.3f),new Vector3(-5.5f,.45f,-2.9f));await Shot("health-01-office");
             OpenDoctorPanel();
-            Check(doctorPanel.Visible && !doctorSee.Disabled && !doctorChart.Disabled && doctorMessage.Text.Contains(A().Name),"the doctor's panel offers See the Doctor and Medical Chart for the carried Chao");
+            Check(doctorPanel.Visible && !doctorHand.Disabled && doctorSee.Disabled && !doctorChart.Disabled && !doctorTalk.Disabled && doctorMessage.Text.Contains(A().Name),
+                "the doctor's panel offers Hand Chao Over and Medical Chart for the carried Chao (Examine waits for the table)");
 
-            // Interrupted examination: nothing applied, the Chao stays in the arms.
-            Check(StartDoctorVisit() && Examining && examCamera!=null && examCamera.Current,"See the Doctor starts the examination with the exam camera");
+            // G.4: the Chao is handed to the doctor and placed on the raised exam table.
+            var carriedLayer=heldEgg!.Layer;var carriedState=A();
+            Check(HandToDoctor() && heldChao==null && heldEgg==null && doctorPatient is {Phase:HandoffPhase.ToStaff,ChaoId:var pid} && pid==a.Id && carriedState.Carry.HeldBy(doctorPatient),
+                "Hand Chao Over gives the Chao to the doctor: the player's hands are free, the doctor holds it (one carry contract)");
+            AcademyFrames(1.2f);
+            var onTable=doctorPatient!.Layer.Body.Position;
+            Check(doctorPatient is {Phase:HandoffPhase.WithStaff,HeldByStaff:true} && ReferenceEquals(doctorPatient.Layer,carriedLayer) && onTable.DistanceTo(AcademyArt.ExamPatient)<.05f &&
+                  GardenResidents.Length==1 && pet.GardenEggs.Count==records,
+                $"the same Chao sits on the raised exam table (y {onTable.Y:0.00}), one body, one record");
+            Check(NearDoctor && AcademyHint().Contains("exam table") && RefuseSetDownHere()==false,"the prompt names the Chao on the table; the player's hands are empty");
+            doctorPanel.Hide();Notify("",0);
+            View(AcademyArt.ExamTable+new Vector3(1.9f,1.35f,-1.6f),AcademyArt.ExamTable+new Vector3(0,.75f,.25f));await Shot("health-01b-on-the-table");
+
+            // Interrupted examination: nothing applied, the Chao stays on the table.
+            Check(StartDoctorVisit() && Examining && examCamera!=null && examCamera.Current,"Examine starts the examination with the exam camera");
             AcademyFrames(1.6f);
             AcademyKey(Key.Escape);
-            Check(!Examining && A().Health!.Ill && heldEgg?.Data.Id==a.Id && camera.Current && doctor.Position.IsEqualApprox(AcademyArt.DoctorSpot) && doctorMessage.Text.Contains("not treated"),
-                "Escape stops the examination: no treatment, the Chao still in the arms, the doctor back, the camera restored");
+            Check(!Examining && A().Health!.Ill && doctorPatient is {HeldByStaff:true} && camera.Current && doctor.Position.IsEqualApprox(AcademyArt.DoctorSpot) && doctorMessage.Text.Contains("not treated"),
+                "Escape stops the examination: no treatment, the Chao still on the table, the doctor in place, the camera restored");
 
             // Diagnosis and treatment of every illness; a second examination after each.
             int resBefore=Reservations.ActiveFor(a.Id);
@@ -214,20 +242,33 @@ public partial class GardenGame
                 var state=A();float energy=state.Energy,fullness=state.Fullness;string statsJson=JsonSerializer.Serialize(state.Statistics);long exams=state.Health!.Examinations;
                 long frames=0;long physBefore=state.Physiology.Steps,dupBefore=state.Physiology.DuplicateRefusals;
                 Check(StartDoctorVisit(),"the examination starts");
-                bool examShot=false,treatShot=false;
+                bool examShot=false,treatShot=false;float lensAim=-1,lensLow=9,gripGap=0;
                 for(float t=0;Examining && t<20;t+=.05f)
                 {
                     UpdateEggs(.05f);StepMainChao(.05f);AdvanceAcademyFrame(.05f);frames++;
+                    if(doctorVisit is {Time:>1.4f and <2.8f} && glassNode!=null && doctorArt.FindChild("PaddleR",true,false) is Node3D rightPaw)
+                    {
+                        // The magnifier is in the paw, its lens faces the patient, never below the table top.
+                        var toPatient=(doctorPatient!.Layer.Body.Position+Vector3.Up*.28f-glassNode.GlobalPosition).Normalized();
+                        lensAim=Math.Max(lensAim,glassNode.GlobalBasis.Z.Normalized().Dot(toPatient));
+                        lensLow=Math.Min(lensLow,glassNode.GlobalPosition.Y);
+                        gripGap=Math.Max(gripGap,glassNode.GlobalPosition.DistanceTo(PawGrip(rightPaw)));
+                    }
                     if(shotExam!=null && !examShot && doctorVisit?.Time>2.2f){examShot=true;await Shot(shotExam);}
                     if(shotTreat!=null && !treatShot && doctorVisit?.Time>ExamCure-.35f){treatShot=true;await Shot(shotTreat);}
                 }
                 var after=A();
-                bool sameChao=heldEgg?.Data.Id==a.Id && ReferenceEquals(after,state) && GardenResidents.Length==1 && pet.GardenEggs.Count==records;
+                bool sameChao=doctorPatient is {HeldByStaff:true} p && p.ChaoId==a.Id && ReferenceEquals(p.State,state) && ReferenceEquals(after,state) && GardenResidents.Length==1 && pet.GardenEggs.Count==records;
+                if(shotExam!=null)
+                {
+                    log.Add($"magnifier: lens aim {lensAim:0.00}, lowest {lensLow:0.00} m, grip gap {gripGap:0.000} m");
+                    Check(lensAim>.85f && lensLow>AcademyArt.ExamTableTop+.05f && gripGap<.01f,"during the exam the magnifier stays in the doctor's paw, points at the patient and never dips into the table");
+                }
                 bool physOk=state.Physiology.Steps-physBefore==frames && state.Physiology.DuplicateRefusals==dupBefore;
                 string title=kind==null ? "a healthy Chao" : ChaoIllnessCatalog.Find(kind)!.Title;
                 Check(!Examining && sameChao && physOk && state.Health.Examinations==exams+1 && JsonSerializer.Serialize(state.Statistics)==statsJson &&
                       state.Energy<=energy+.001f && state.Fullness<=fullness+.001f && Reservations.ActiveFor(a.Id)==resBefore,
-                    $"examining {title}: one Chao in the arms throughout, one physiology step per frame, stats unchanged, no need restored, no reservation");
+                    $"examining {title}: the same Chao on the table throughout, one physiology step per frame, stats unchanged, no need restored, no reservation");
                 if(kind==null)Check(!state.Health.Ill && doctorMessage.Text.Contains("perfectly healthy"),"the doctor tells a healthy Chao it is healthy");
                 else Check(!state.Health.Ill && state.Health.LastIllness==kind && state.Health.LastOutcome==ChaoHealthOutcome.Treated && doctorMessage.Text.Contains(ChaoIllnessCatalog.Find(kind)!.Title.ToLowerInvariant()),
                     $"{title}: diagnosed and treated in one visit");
@@ -243,6 +284,13 @@ public partial class GardenGame
                 await Examine(null,null,null);
             }
             Check(JsonSerializer.Serialize(A().Statistics)==statsBeforeVisits && new Vector3(a.X,a.Y,a.Z)==home,"after all visits the Chao's abilities and garden home are unchanged");
+            Check(TakeBackFromDoctor() && heldEgg?.Data.Id==a.Id && ReferenceEquals(heldEgg.Layer,carriedLayer) && doctorPatient==null && carriedState.Carry.HeldBy(ImportedChao.PlayerCarry),
+                "Take Chao Back returns the very same Chao to the player's arms");
+            // Leaving the office with the Chao still on the table gives it back first (never left behind).
+            Check(HandToDoctor(),"handed over again");AcademyFrames(1.2f);
+            var officeSpot=player.Position;player.Position=AcademyArt.ClassDesk+new Vector3(.9f,0,-.6f);AcademyFrames(.1f);
+            Check(doctorPatient==null && heldEgg?.Data.Id==a.Id && GardenResidents.Length==1,"walking out of the office takes the patient back into the arms");
+            player.Position=officeSpot;
 
             // ---- 8. The medical chart: game, chart and editor agree ----
             OpenDoctorPanel();OpenMedicalChart();
@@ -325,13 +373,17 @@ public partial class GardenGame
             Check(reload.GardenEggs.Single(e=>e.Id==b.Id).Chao!.Athletics.Results[race].Entries==2,"save and reload keep the competition results");
 
             // ---- 12. A pupil cannot leave the class through the doctor ----
-            player.Position=AcademyArt.ClassDesk+new Vector3(.9f,0,-.6f);OpenAcademyDesk();LeaveChaoAtSchool();CloseAcademyDesk();
-            Check(ChaoAcademy.Learning(pet,b.Id) && heldChao==null,"the carried Chao is enrolled at the class desk");
+            player.Position=AcademyArt.ClassDesk+new Vector3(.9f,0,-.6f);OpenAcademyDesk();LeaveChaoAtSchool();LeaveChaoAtSchool();AcademyFrames(1.2f);CloseAcademyDesk();
+            Check(ChaoAcademy.Learning(pet,b.Id) && heldChao==null && deskHandoff==null,"the carried Chao is handed over and enrolled at the class desk");
             player.Position=AcademyArt.ExamSpot;OpenDoctorPanel();
-            Check(doctorSee.Disabled && !StartDoctorVisit() && doctorMessage.Text.Contains("Carry a Chao") && ChaoAcademy.Learning(pet,b.Id),"with empty hands the doctor examines nobody: a pupil is never fetched from class");
+            Check(doctorPanel.Visible && !doctorTalk.Disabled && !doctorAbout.Disabled && !doctorGuide.Disabled && doctorHand.Disabled,"with empty hands the doctor can still be talked to");
+            TalkToDoctor();bool talked=doctorMessage.Text.StartsWith(DoctorName);AboutTheOffice();bool about=doctorMessage.Text.Contains("Health Center");
+            IllnessGuide();bool guide=ChaoIllnessCatalog.All.All(k=>doctorMessage.Text.Contains(k.Title));
+            Check(talked && about && guide,"Talk, About the Office and the Illness Guide work without a Chao");
+            Check(doctorSee.Disabled && !StartDoctorVisit() && doctorMessage.Text.Contains("Hand a Chao over") && ChaoAcademy.Learning(pet,b.Id),"with empty hands the doctor examines nobody: a pupil is never fetched from class");
             doctorPanel.Hide();
             var forcedPupil=CarriedResidentNode(b.Id)!;heldEgg=forcedPupil;
-            Check(DoctorProblem()?.Contains("in class")==true && ChaoAcademy.Learning(pet,b.Id),"even a pupil forced into the arms is refused by the doctor (no way around G.3A)");
+            Check(HandToDoctorProblem()?.Contains("in class")==true && ChaoAcademy.Learning(pet,b.Id),"even a pupil forced into the arms is refused by the doctor (no way around G.3A)");
             heldEgg=null;world.RemoveChild(forcedPupil);forcedPupil.QueueFree();
             OpenAcademyDesk();academyPupils.Select(academyPupilIds.IndexOf(b.Id));TakeChaoFromSchool();
             Check(ChaoAcademy.Learning(pet,b.Id) && academyMessage.Text.Contains("still learning"),"the class desk still refuses an early pickup");

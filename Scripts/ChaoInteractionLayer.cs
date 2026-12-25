@@ -93,6 +93,8 @@ internal sealed class ChaoInteractionLayer
     internal bool Tossed { get=>tossed; set=>tossed=value; }
     internal float PetCooldown;
     internal bool Reserved;
+    // G.4: a member of staff (the doctor, the class desk) has this Chao (ChaoHandoff); the player's hands are free.
+    internal ChaoHandoff? Handoff;
     private bool eggHeld;
     private float heldTime;
     // U.6 FIX: a hatched Chao's "held" is a view of the shared carry contract (carrier: the player).
@@ -109,9 +111,9 @@ internal sealed class ChaoInteractionLayer
     internal float Upset { get=>Impact.ShowSeconds; set=>Impact.SetShown(value); }
     internal void ShowUpset(float duration=5)=>Impact.Show(duration);
 
-    internal bool CanReceive=>!owner.CareBlocked && !Autonomy.Rising.Active && !Autonomy.Touch.Active && !Motion.IsSwimmingAt(Body) &&
+    internal bool CanReceive=>Handoff==null && !owner.CareBlocked && !Autonomy.Rising.Active && !Autonomy.Touch.Active && !Motion.IsSwimmingAt(Body) &&
         owner.Courtship?.IsBlooming(Body)!=true && !Asleep && !Autonomy.IslandNap.IsNapping && !InFlight && !Distress.Busy && !Reserved;
-    internal bool CanPet=>!owner.CareBlocked && !Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body) && !Asleep && !Autonomy.IslandNap.IsNapping &&
+    internal bool CanPet=>Handoff==null && !owner.CareBlocked && !Autonomy.Rising.Active && !Motion.IsSwimmingAt(Body) && !Asleep && !Autonomy.IslandNap.IsNapping &&
         !InFlight && !Held && !Reserved && !Distress.Busy && State?.CanAct==true && (PetCooldown<=0 || Autonomy.Interests.HasMeal);
     // A shared session takes this Chao: what it was doing on its own stops (every Chao).
     internal void PauseForSocial()
