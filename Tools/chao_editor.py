@@ -1055,6 +1055,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                     self.skill_variables[skill["id"]] = (var, skill)
                     self.skill_snapshot[skill["id"]] = skill["level"]
                     note = f"of {skill['maxLevel']}" + (" · one-time lesson" if skill.get("oneTime") else "")
+                    if skill.get("creative"):
+                        note += f" · creative skill, 0 = cannot {skill['creative']['action']}"
                 else:
                     ttk.Label(skills.body, text=f"{skill['level']}").grid(row=row, column=1, sticky="w")
                     note = f"of {skill['maxLevel']} · planned ({skill.get('stage') or 'later'}), not editable"
@@ -1082,6 +1084,19 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append(f"Garden home: {pupil.get('homeArea') or 'garden'}")
         elif lessons:
             lines.append("Not at school.")
+        for skill in lessons.get("skills", []) if lessons else []:
+            creative = skill.get("creative")
+            if not creative:
+                continue
+            lines.append("")
+            lines.append(f"{skill['title']}: level {skill['level']} of {creative['maxLevel']} · "
+                         + ("performing now" if creative.get("performing") else "not performing"))
+            if skill["level"] > 0:
+                lines.append(f"  accuracy {creative['accuracy']:.0%} · rhythm {creative['rhythm']:.0%} · phrase length "
+                             f"{creative['length']:.0%} · confidence {creative['confidence']:.0%} · expressiveness {creative['expressiveness']:.0%}")
+            if pupil and pupil.get("lessonId") == skill["id"]:
+                lines.append(f"  {skill['title']} lesson in progress: booked level {pupil['level']}, "
+                             f"{100*pupil['progressSeconds']/max(1, pupil['lessonSeconds']):.0f}% done")
         if academy:
             minutes, seconds = divmod(int(round(academy.get("nextChangeIn", 0))), 60)
             lines.append("")

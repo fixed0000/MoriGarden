@@ -6,12 +6,19 @@ from Tests import test_chao_editor_personality as fixtures
 from chao_editor_catalog import NOT_IMPLEMENTED
 
 
-def skills(flute=0):
+def creative(level, performing=False):
+    return dict(action="sing", maxLevel=5, performing=performing, accuracy=.2 * level, rhythm=.2 * level, length=.2 * level,
+                complexity=.2 * level, confidence=.2 * level, expressiveness=.2 * level, cooldownSeconds=150)
+
+
+def skills(flute=0, singing=0, performing=False):
     return [
         dict(id="instrument-flute", title="Flute", category="Instrument", maxLevel=1, implemented=True, stage="G.3A",
-             oneTime=True, level=flute),
-        dict(id="singing", title="Singing", category="Singing", maxLevel=5, implemented=False, stage="G.4",
-             oneTime=False, level=0),
+             oneTime=True, level=flute, creative=None),
+        dict(id="singing", title="Singing", category="Singing", maxLevel=5, implemented=True, stage="G.4",
+             oneTime=False, level=singing, creative=creative(singing, performing)),
+        dict(id="drawing", title="Drawing", category="Drawing", maxLevel=5, implemented=False, stage="later",
+             oneTime=False, level=0, creative=None),
     ]
 
 
@@ -38,7 +45,8 @@ class EditorLessonTests(unittest.TestCase):
     def test_lessons_is_a_working_tab(self):
         self.assertNotIn("Lessons", NOT_IMPLEMENTED)
         self.assertIn("instrument-flute", self.editor.skill_variables)
-        self.assertNotIn("singing", self.editor.skill_variables)  # planned lessons stay read-only
+        self.assertIn("singing", self.editor.skill_variables)  # G.4: singing is editable
+        self.assertNotIn("drawing", self.editor.skill_variables)  # planned lessons stay read-only
 
     def test_session_is_shown_read_only(self):
         text = self.editor.lesson_text.get()
@@ -80,6 +88,32 @@ class EditorLessonTests(unittest.TestCase):
         self.assertIn("Completed, waiting at school", e.lesson_text.get())
         self.assertIn("skill granted: yes", e.lesson_text.get())
         self.assertEqual(e.skill_variables["instrument-flute"][0].get(), "1")  # the draft is kept
+
+    def test_singing_level_is_editable_up_to_five(self):
+        e = self.editor
+        e.skill_variables["singing"][0].set("4")
+        e.apply()
+        self.assertEqual(self.request()["skills"], {"singing": 4})
+
+    def test_singing_above_five_is_refused_locally(self):
+        e = self.editor
+        e.skill_variables["singing"][0].set("6")
+        e.apply()
+        self.assertFalse((self.directory / "chao-editor-request.json").exists())
+        self.assertIn("between 0 and 5", e.status.get())
+
+    def test_singing_details_and_lesson_progress_are_shown(self):
+        e = self.editor
+        self.rows[0]["lessons"]["skills"] = skills(singing=3, performing=True)
+        self.rows[0]["lessons"]["enrollment"].update(lessonId="singing", lessonTitle="Singing", level=4, progressSeconds=300.0,
+                                                     secondsLeft=300.0)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.refresh_lessons()
+        text = e.lesson_text.get()
+        self.assertIn("Singing: level 3 of 5 · performing now", text)
+        self.assertIn("Singing lesson in progress: booked level 4, 50% done", text)
+        self.assertIn("Current lesson: Singing", text)
 
 
 if __name__ == "__main__":

@@ -171,6 +171,7 @@ public partial class GardenGame : Node3D
         "--courtship-lifecycle-check",
         "--academy-check",
         "--health-center-check",
+        "--singing-check",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",

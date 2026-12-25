@@ -239,7 +239,8 @@ internal sealed class ChaoEditorBridge
             learnedEditor=ChaoLearnedEditor.Capture(entry.Value),
             lessons=new{
                 skills=ChaoLessonCatalog.All.Select(l=>new{id=l.Id,title=l.Title,category=l.Category.ToString(),maxLevel=l.MaxLevel,
-                    implemented=l.Implemented,stage=l.Stage,oneTime=l.OneTime,level=ChaoAcademy.Level(entry.Value,l.Id)}).ToArray(),
+                    implemented=l.Implemented,stage=l.Stage,oneTime=l.OneTime,level=ChaoAcademy.Level(entry.Value,l.Id),
+                    creative=CreativeSnapshot(entry.Value,entry.Key,l.Id)}).ToArray(),
                 enrollment=ChaoAcademy.Enrollment(ownerState,entry.Key) is {} pupil ? new{lessonId=pupil.LessonId,
                     lessonTitle=ChaoLessonCatalog.Find(pupil.LessonId)?.Title ?? pupil.LessonId,level=pupil.Level,seat=pupil.Seat+1,
                     progressSeconds=pupil.ProgressSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
@@ -283,6 +284,17 @@ internal sealed class ChaoEditorBridge
         catch(IOException) { }
         catch(UnauthorizedAccessException) { }
         }
+    }
+
+    // G.4: shared creative-skill details (singing now; drawing/dance later reuse the same shape).
+    private static object? CreativeSnapshot(PetState pet,string id,string lessonId)
+    {
+        if(ChaoCreativeSkills.Find(lessonId) is not {} skill)return null;
+        int level=ChaoCreativeSkills.Level(pet,skill);var m=ChaoCreativeSkills.Mastery(level);
+        bool performing=ChaoCreativeSkills.Performing(id,skill);
+        return new{action=skill.Action,maxLevel=ChaoCreativeSkills.MaxLevel,performing,
+            accuracy=m.Accuracy,rhythm=m.RhythmStability,length=m.Length,complexity=m.Complexity,confidence=m.Confidence,expressiveness=m.Expressiveness,
+            cooldownSeconds=skill.CooldownSeconds};
     }
 
     // G.3B: the health record of one Chao for the editor (read from PetState.Health only).
