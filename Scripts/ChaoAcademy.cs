@@ -30,9 +30,10 @@ public sealed record LessonDefinition(string Id,string Title,LessonCategory Cate
 public static class ChaoLessonCatalog
 {
     public const string Flute="instrument-flute";
+    public const string Singing="singing";
     public static readonly IReadOnlyList<LessonDefinition> All=new LessonDefinition[]
     {
-        new("singing","Singing",LessonCategory.Singing,5,"sing",false,"G.4"),
+        new(Singing,"Singing",LessonCategory.Singing,5,"sing",true,"G.4"),
         new("drawing","Drawing",LessonCategory.Drawing,5,"draw",false,"G.5"),
         new("dance-step","Step Dance",LessonCategory.Dancing,1,"dance:step",false,"G.6"),
         new("dance-spin","Spin Dance",LessonCategory.Dancing,1,"dance:spin",false,"G.6"),
@@ -47,11 +48,11 @@ public static class ChaoLessonCatalog
 }
 
 // Shared configuration of the school (MoriGarden start values). Schedule lists the lessons in their
-// cyclic order; only implemented lessons are accepted, so the default schedule is the flute alone
-// until other subjects get their real behaviour.
+// cyclic order; only implemented lessons are accepted. G.4: the flute (first, as in G.3A) and singing
+// take turns every period.
 public sealed record AcademyConfig(float LessonSeconds,float ScheduleSeconds,int Seats,IReadOnlyList<string> Schedule)
 {
-    public static readonly AcademyConfig Default=new(600,1800,4,ChaoLessonCatalog.Implemented.Select(l=>l.Id).ToArray());
+    public static readonly AcademyConfig Default=new(600,1800,4,new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing});
     public AcademyConfig Checked()
     {
         if(!float.IsFinite(LessonSeconds) || LessonSeconds<=0 || !float.IsFinite(ScheduleSeconds) || ScheduleSeconds<=0 || Seats is <1 or >8 ||

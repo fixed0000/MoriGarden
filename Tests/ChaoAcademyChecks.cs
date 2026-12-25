@@ -29,16 +29,17 @@ internal static class ChaoAcademyChecks
               categories[LessonCategory.Instrument].Count>=2 && categories[LessonCategory.Instrument].All(l=>l.OneTime) &&
               categories[LessonCategory.Exercise].Count>=1,
             "catalog: Singing and Drawing up to 5 levels, separate one-time dances and instruments, exercise");
-        check(ChaoLessonCatalog.Implemented.Select(l=>l.Id).SequenceEqual(new[]{ChaoLessonCatalog.Flute}) && config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute}),
-            "only the flute has a complete behaviour, so the schedule offers only real lessons");
+        check(ChaoLessonCatalog.Implemented.Select(l=>l.Id).OrderBy(id=>id).SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing}.OrderBy(id=>id)) &&
+              config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing}),
+            "flute and singing (G.4) have a complete behaviour, so the schedule offers only real lessons");
         check(ChaoLessonCatalog.All.All(l=>l.Completion==LessonCompletion.GrantBookedLevel && l.Autonomy.Length>0),"one completion rule and an autonomy link for every lesson");
-        bool refused;try{new AcademyConfig(600,1800,4,new[]{"singing"}).Checked();refused=false;}catch(ArgumentException){refused=true;}
+        bool refused;try{new AcademyConfig(600,1800,4,new[]{"drawing"}).Checked();refused=false;}catch(ArgumentException){refused=true;}
         check(refused,"a schedule with a not implemented lesson is refused");
 
         // ---- Schedule on active time ----
         // A two-subject cycle (unchecked: the second subject is planned, not implemented) shows the rotation.
-        var two=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Flute,"singing"});
-        check(ChaoAcademy.ScheduledAt(1799,two).Id==ChaoLessonCatalog.Flute && ChaoAcademy.ScheduledAt(1800,two).Id=="singing" && ChaoAcademy.ScheduledAt(3600,two).Id==ChaoLessonCatalog.Flute,
+        var two=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Flute,"drawing"});
+        check(ChaoAcademy.ScheduledAt(1799,two).Id==ChaoLessonCatalog.Flute && ChaoAcademy.ScheduledAt(1800,two).Id=="drawing" && ChaoAcademy.ScheduledAt(3600,two).Id==ChaoLessonCatalog.Flute,
             "the schedule rotates every 1800 active seconds and starts over");
         check(ChaoAcademy.ScheduledAt(0).Id==ChaoLessonCatalog.Flute && ChaoAcademy.ScheduledAt(1799.9).Id==ChaoLessonCatalog.Flute,"the current lesson is chosen by active school time");
         var s=Owner();s.Academy.ActiveSeconds=1700;
@@ -85,7 +86,7 @@ internal static class ChaoAcademyChecks
         var change=Owner(2);change.Academy.ActiveSeconds=1500;
         var early=ChaoAcademy.Enroll(change,"r0","garden",two);
         ChaoAcademy.Advance(change,400,two);
-        check(ChaoAcademy.Scheduled(change,two).Id=="singing" && early.LessonId==ChaoLessonCatalog.Flute && early.Status==AcademyStudentStatus.Learning,
+        check(ChaoAcademy.Scheduled(change,two).Id=="drawing" && early.LessonId==ChaoLessonCatalog.Flute && early.Status==AcademyStudentStatus.Learning,
             "the schedule turns to the next subject during the lesson; the booked lesson stays");
         check(ChaoAcademy.EnrollProblem(change,"r1",two)!.Contains("not available"),"a planned subject on the schedule takes no pupils");
         ChaoAcademy.Advance(change,200,two);
@@ -99,7 +100,7 @@ internal static class ChaoAcademyChecks
             "a level set by the editor during the lesson is not added to again");
         lesson.Granted=false;lesson.Status=AcademyStudentStatus.Learning;
         check(ChaoAcademy.Advance(edited,600).Count==0 && lesson.Granted,"a reset enrollment cannot pay twice: the receipt is kept");
-        check(Throws(()=>ChaoAcademy.ValidateEditor("singing",1)) && Throws(()=>ChaoAcademy.ValidateEditor(ChaoLessonCatalog.Flute,2)) &&
+        check(Throws(()=>ChaoAcademy.ValidateEditor("drawing",1)) && Throws(()=>ChaoAcademy.ValidateEditor(ChaoLessonCatalog.Flute,2)) &&
               Throws(()=>ChaoAcademy.ValidateEditor("unknown",1)) && !Throws(()=>ChaoAcademy.ValidateEditor(ChaoLessonCatalog.Flute,0)),
             "editor validation: implemented skills only, within 0..MaxLevel");
 
@@ -172,7 +173,7 @@ internal static class ChaoAcademyChecks
             }
             var applied=Send("r0",new JsonObject{["skills"]=new JsonObject{[ChaoLessonCatalog.Flute]=1}});
             check(applied!=null && ChaoAcademy.Level(applied,ChaoLessonCatalog.Flute)==1 && State()["status"]!.GetValue<string>()=="Applied","editor: a pupil's flute level is set during its lesson");
-            check(Send("r1",new JsonObject{["skills"]=new JsonObject{["singing"]=2}})==null && State()["status"]!.GetValue<string>().Contains("not implemented"),"editor: a planned lesson's level is refused");
+            check(Send("r1",new JsonObject{["skills"]=new JsonObject{["drawing"]=2}})==null && State()["status"]!.GetValue<string>().Contains("not implemented"),"editor: a planned lesson's level is refused");
             check(Send("r1",new JsonObject{["skills"]=new JsonObject{[ChaoLessonCatalog.Flute]=2}})==null && State()["status"]!.GetValue<string>().Contains("between 0 and 1"),"editor: a level above the maximum is refused");
             check(Send("r1",new JsonObject{["skills"]=new JsonObject{[ChaoLessonCatalog.Flute]=.5}})==null && State()["status"]!.GetValue<string>().Contains("whole number"),"editor: a fractional level is refused");
             check(Send("main",new JsonObject{["academy"]=new JsonObject{["ActiveSeconds"]=0}})==null && State()["status"]!.GetValue<string>().Contains("Unknown editor request section"),"editor: the academy session cannot be edited");

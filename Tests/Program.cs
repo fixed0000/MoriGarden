@@ -11,6 +11,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--singing-check")>=0){ChaoSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--decision-integration-check")>=0)
 {
     ChaoDecisionIntegrationChecks.Run(Check);
@@ -121,6 +122,7 @@ ChaoPhysiologyChecks.Run(Check);
 ChaoPhysiologyFixChecks.Run(Check);
 ChaoAcademyChecks.Run(Check);
 ChaoHealthChecks.Run(Check);
+ChaoSingingChecks.Run(Check);
 ChaoSocialMemoryChecks.Run(Check);
 ChaoPlayerActionsChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
