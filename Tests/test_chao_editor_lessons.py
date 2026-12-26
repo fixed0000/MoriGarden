@@ -1,6 +1,8 @@
 """G.3A: the Chao Editor's Lessons tab against generated temporary IPC snapshots (never personal saves):
 learned skills are editable for implemented lessons only, the academy session is read-only."""
+import struct
 import unittest
+import zlib
 
 from Tests import test_chao_editor_personality as fixtures
 from chao_editor_catalog import NOT_IMPLEMENTED
@@ -11,13 +13,36 @@ def creative(level, performing=False):
                 complexity=.2 * level, confidence=.2 * level, expressiveness=.2 * level, cooldownSeconds=150)
 
 
-def skills(flute=0, singing=0, performing=False):
+def png(path, width=8, height=6):
+    """A tiny valid PNG like the game's preview cache writes."""
+    raw = b"".join(b"\x00" + b"\xff\xee\xdd\xff" * width for _ in range(height))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return str(path)
+
+
+def drawing_creative(level, album=(), active=None):
+    data = creative(level, active is not None)
+    data["action"] = "draw"
+    data["drawing"] = dict(description=["Has not learned to draw yet.", "Scribbles: circles, lines and blobs of colour.",
+                                        "Recognisable things with funny proportions.", "Confident simple pictures.",
+                                        "Pictures with details and careful colours.",
+                                        "Whole little scenes, still a child's drawing."][level],
+                           count=len(album), capacity=120, active=active, album=list(album))
+    return data
+
+
+def skills(flute=0, singing=0, performing=False, drawing=0, album=(), active=None):
     return [
         dict(id="instrument-flute", title="Flute", category="Instrument", maxLevel=1, implemented=True, stage="G.3A",
              oneTime=True, level=flute, creative=None),
         dict(id="singing", title="Singing", category="Singing", maxLevel=5, implemented=True, stage="G.4",
              oneTime=False, level=singing, creative=creative(singing, performing)),
-        dict(id="drawing", title="Drawing", category="Drawing", maxLevel=5, implemented=False, stage="later",
+        dict(id="drawing", title="Drawing", category="Drawing", maxLevel=5, implemented=True, stage="G.5",
+             oneTime=False, level=drawing, creative=drawing_creative(drawing, album, active)),
+        dict(id="dance-step", title="Dance", category="Dance", maxLevel=5, implemented=False, stage="later",
              oneTime=False, level=0, creative=None),
     ]
 
@@ -46,7 +71,8 @@ class EditorLessonTests(unittest.TestCase):
         self.assertNotIn("Lessons", NOT_IMPLEMENTED)
         self.assertIn("instrument-flute", self.editor.skill_variables)
         self.assertIn("singing", self.editor.skill_variables)  # G.4: singing is editable
-        self.assertNotIn("drawing", self.editor.skill_variables)  # planned lessons stay read-only
+        self.assertIn("drawing", self.editor.skill_variables)  # G.5: drawing is editable
+        self.assertNotIn("dance-step", self.editor.skill_variables)  # planned lessons stay read-only
 
     def test_session_is_shown_read_only(self):
         text = self.editor.lesson_text.get()
@@ -114,6 +140,72 @@ class EditorLessonTests(unittest.TestCase):
         self.assertIn("Singing: level 3 of 5 · performing now", text)
         self.assertIn("Singing lesson in progress: booked level 4, 50% done", text)
         self.assertIn("Current lesson: Singing", text)
+
+    def test_drawing_level_is_editable_up_to_five(self):
+        e = self.editor
+        e.skill_variables["drawing"][0].set("5")
+        e.apply()
+        self.assertEqual(self.request()["skills"], {"drawing": 5})
+
+    def test_drawing_above_five_is_refused_locally(self):
+        e = self.editor
+        e.skill_variables["drawing"][0].set("6")
+        e.apply()
+        self.assertFalse((self.directory / "chao-editor-request.json").exists())
+        self.assertIn("between 0 and 5", e.status.get())
+
+    def test_drawing_details_active_drawing_and_lesson_are_shown(self):
+        e = self.editor
+        active = dict(title="A Flower", theme="flower", phase="Draw", progress=.4, level=3)
+        self.rows[0]["lessons"]["skills"] = skills(drawing=3, active=active)
+        self.rows[0]["lessons"]["enrollment"].update(lessonId="drawing", lessonTitle="Drawing", level=4, progressSeconds=150.0,
+                                                     secondsLeft=450.0)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.refresh_lessons()
+        text = e.lesson_text.get()
+        self.assertIn("Drawing: level 3 of 5 · performing now", text)
+        self.assertIn("Mastery: Confident simple pictures.", text)
+        self.assertIn("Drawing now: A Flower (level 3) · Draw · 40% drawn", text)
+        self.assertIn("Finished drawings: 0", text)
+        self.assertIn("Drawing lesson in progress: booked level 4, 25% done", text)
+
+    def test_album_lists_drawings_and_shows_the_picture(self):
+        e = self.editor
+        album = [dict(id="d-2", title="Me and Pip", theme="friends", themeTitle="Friends", level=5, author="Mori",
+                      createdAt=3725.0, seed=7, version=1, memory="Played tag with Pip.", preview=png(self.directory / "d-2.png")),
+                 dict(id="d-1", title="A Tree", theme="tree", themeTitle="Trees", level=2, author="Mori",
+                      createdAt=60.0, seed=3, version=1, memory="", preview=str(self.directory / "missing.png"))]
+        self.rows[0]["lessons"]["skills"] = skills(drawing=5, album=album)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.refresh_lessons()
+        self.window.update_idletasks()
+        self.assertEqual(e.album_list.size(), 2)
+        self.assertEqual(e.album_list.get(0), "Me and Pip · level 5")
+        self.assertIn("Finished drawings kept: 2 of 120", e.album_summary.get())
+        details = e.album_details.get()
+        self.assertIn("Me and Pip by Mori", details)
+        self.assertIn("Theme: Friends · drawing level 5", details)
+        self.assertIn("garden time 01:02:05", details)
+        self.assertIn("Remembering: Played tag with Pip.", details)
+        self.assertIsNotNone(e.album_image)
+        e.album_list.selection_clear(0, "end")
+        e.album_list.selection_set(1)
+        e.show_album_drawing()
+        self.assertIsNone(e.album_image)  # a missing preview never breaks the view
+        self.assertIn("A Tree by Mori", e.album_details.get())
+        # Viewing is read-only: nothing is sent to the game.
+        self.assertFalse((self.directory / "chao-editor-request.json").exists())
+
+    def test_empty_album_says_so(self):
+        e = self.editor
+        self.rows[0]["lessons"]["skills"] = skills(drawing=1)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.refresh_lessons()
+        self.assertIn("nothing drawn yet", e.album_summary.get())
+        self.assertEqual(e.album_list.size(), 0)
 
 
 if __name__ == "__main__":

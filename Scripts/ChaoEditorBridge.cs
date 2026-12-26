@@ -240,7 +240,7 @@ internal sealed class ChaoEditorBridge
             lessons=new{
                 skills=ChaoLessonCatalog.All.Select(l=>new{id=l.Id,title=l.Title,category=l.Category.ToString(),maxLevel=l.MaxLevel,
                     implemented=l.Implemented,stage=l.Stage,oneTime=l.OneTime,level=ChaoAcademy.Level(entry.Value,l.Id),
-                    creative=CreativeSnapshot(entry.Value,entry.Key,l.Id)}).ToArray(),
+                    creative=CreativeSnapshot(entry.Value,entry.Key,l.Id,directory)}).ToArray(),
                 enrollment=ChaoAcademy.Enrollment(ownerState,entry.Key) is {} pupil ? new{lessonId=pupil.LessonId,
                     lessonTitle=ChaoLessonCatalog.Find(pupil.LessonId)?.Title ?? pupil.LessonId,level=pupil.Level,seat=pupil.Seat+1,
                     progressSeconds=pupil.ProgressSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
@@ -287,14 +287,49 @@ internal sealed class ChaoEditorBridge
     }
 
     // G.4: shared creative-skill details (singing now; drawing/dance later reuse the same shape).
-    private static object? CreativeSnapshot(PetState pet,string id,string lessonId)
+    private static object? CreativeSnapshot(PetState pet,string id,string lessonId,string directory)
     {
         if(ChaoCreativeSkills.Find(lessonId) is not {} skill)return null;
         int level=ChaoCreativeSkills.Level(pet,skill);var m=ChaoCreativeSkills.Mastery(level);
         bool performing=ChaoCreativeSkills.Performing(id,skill);
         return new{action=skill.Action,maxLevel=ChaoCreativeSkills.MaxLevel,performing,
             accuracy=m.Accuracy,rhythm=m.RhythmStability,length=m.Length,complexity=m.Complexity,confidence=m.Confidence,expressiveness=m.Expressiveness,
-            cooldownSeconds=skill.CooldownSeconds};
+            cooldownSeconds=skill.CooldownSeconds,
+            drawing=skill==ChaoCreativeSkills.Drawing ? DrawingSnapshot(pet,id,level,directory) : null};
+    }
+
+    // G.5: the drawing side of the Lessons tab: what the level means, what is being drawn now and the
+    // album. Each kept drawing is rendered once to a small PNG in the profile's cache (named by id and
+    // algorithm version, so a stored drawing always shows the same picture); the editor only reads them.
+    private static readonly HashSet<string> writtenPreviews=new(StringComparer.OrdinalIgnoreCase);
+    private static object DrawingSnapshot(PetState pet,string id,int level,string directory)
+    {
+        var active=ChaoAlbum.InProgress?.Invoke(id);
+        string folder=Path.Combine(directory,"drawing-previews");
+        var album=pet.Drawings.OrderByDescending(r=>r.CreatedAt).ThenByDescending(r=>r.Id,StringComparer.Ordinal).Select(r=>
+        {
+            string file=Path.Combine(folder,$"{Safe(r.Id)}-v{r.Version}.png");
+            if(!writtenPreviews.Contains(file))
+            {
+                try
+                {
+                    if(!File.Exists(file))
+                    {
+                        Directory.CreateDirectory(folder);
+                        var png=DrawingCanvas.Render(ChaoDrawingComposer.Compose(r),192,144).Png();
+                        File.WriteAllBytes(file+".tmp",png);File.Move(file+".tmp",file,true);
+                    }
+                    writtenPreviews.Add(file);
+                }
+                catch(Exception ex) when (ex is IOException or UnauthorizedAccessException) { file=""; }
+            }
+            return new{id=r.Id,title=r.Title,theme=r.Theme,themeTitle=ChaoDrawingThemes.ThemeLabel(r.Theme),level=r.Level,author=r.AuthorName,
+                createdAt=r.CreatedAt,seed=r.Seed,version=r.Version,memory=r.MemoryText ?? "",preview=file};
+        }).ToArray();
+        return new{description=ChaoDrawingThemes.LevelText(level),count=pet.Drawings.Count,capacity=ChaoAlbum.Capacity,
+            active=active==null ? null : new{title=active.Title,theme=active.Theme,phase=active.Phase,progress=active.Progress,level=active.Level},
+            album};
+        static string Safe(string text)=>string.Concat(text.Select(c=>char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
     }
 
     // G.3B: the health record of one Chao for the editor (read from PetState.Health only).

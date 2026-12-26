@@ -1064,7 +1064,90 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         session = self.section("Lessons", "Chao Academy (read-only)", open_=True)
         self.lesson_text = tk.StringVar()
         self.text_block(session, self.lesson_text)
+        self.build_drawing_album()
         self.refresh_lessons()
+
+    # G.5: the selected Chao's drawing album (read-only): a list of kept drawings and the picture the game
+    # rendered for each one (PNG in the profile's preview cache).
+    def build_drawing_album(self):
+        self.album_ids = []
+        self.album_rows = []
+        self.album_image = None
+        album = self.section("Lessons", "Drawing album (read-only)", open_=True)
+        self.album_summary = tk.StringVar()
+        self.text_block(album, self.album_summary)
+        row = album.next_row()
+        self.album_list = tk.Listbox(album.body, height=8, width=34, exportselection=False)
+        self.album_list.grid(row=row, column=0, columnspan=2, sticky="nw", pady=4)
+        self.album_list.bind("<<ListboxSelect>>", lambda _e: self.show_album_drawing())
+        self.album_picture = ttk.Label(album.body, text="")
+        self.album_picture.grid(row=row, column=2, columnspan=2, sticky="nw", padx=(10, 0), pady=4)
+        self.album_details = tk.StringVar()
+        self.text_block(album, self.album_details)
+
+    def drawing_rows(self):
+        lessons = (getattr(self, "lesson_rows", {}) or {}).get(self.selected) or {}
+        for skill in lessons.get("skills", []):
+            drawing = (skill.get("creative") or {}).get("drawing")
+            if drawing is not None:
+                return drawing
+        return None
+
+    def refresh_drawing_album(self):
+        if not hasattr(self, "album_list") or not self.album_list.winfo_exists():
+            return
+        drawing = self.drawing_rows()
+        if drawing is None:
+            self.album_summary.set("Unavailable: this game version publishes no drawings.")
+            rows = []
+        else:
+            rows = drawing.get("album") or []
+            self.album_summary.set(f"Finished drawings kept: {drawing.get('count', len(rows))} of {drawing.get('capacity', 120)}"
+                                   + ("" if rows else " · nothing drawn yet"))
+        ids = [r["id"] for r in rows]
+        self.album_rows = rows
+        if ids != self.album_ids:
+            selected = self.selected_album_id()
+            self.album_ids = ids
+            self.album_list.delete(0, "end")
+            for r in rows:
+                self.album_list.insert("end", f"{r['title']} · level {r['level']}")
+            if ids:
+                index = ids.index(selected) if selected in ids else 0
+                self.album_list.selection_set(index)
+            self.show_album_drawing()
+
+    def selected_album_id(self):
+        chosen = self.album_list.curselection() if hasattr(self, "album_list") else ()
+        return self.album_ids[chosen[0]] if chosen and chosen[0] < len(self.album_ids) else None
+
+    def show_album_drawing(self):
+        drawing_id = self.selected_album_id()
+        row = next((r for r in self.album_rows if r["id"] == drawing_id), None)
+        if row is None:
+            self.album_image = None
+            self.album_picture.configure(image="", text="")
+            self.album_details.set("")
+            return
+        self.album_image = None
+        preview = row.get("preview") or ""
+        if preview and os.path.isfile(preview):
+            try:
+                self.album_image = tk.PhotoImage(file=preview)
+            except tk.TclError:
+                self.album_image = None
+        if self.album_image is not None:
+            self.album_picture.configure(image=self.album_image, text="")
+        else:
+            self.album_picture.configure(image="", text="Picture not ready yet.")
+        hours, rest = divmod(int(max(0, row.get("createdAt", 0))), 3600)
+        minutes, seconds = divmod(rest, 60)
+        lines = [f"{row['title']} by {row.get('author') or '?'}",
+                 f"Theme: {row.get('themeTitle') or row.get('theme')} · drawing level {row['level']}",
+                 f"Drawn at garden time {hours:02d}:{minutes:02d}:{seconds:02d}"]
+        if row.get("memory"):
+            lines.append(f"Remembering: {row['memory']}")
+        self.album_details.set("\n".join(lines))
 
     def refresh_lessons(self):
         if not hasattr(self, "lesson_text"):
@@ -1091,7 +1174,18 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append("")
             lines.append(f"{skill['title']}: level {skill['level']} of {creative['maxLevel']} · "
                          + ("performing now" if creative.get("performing") else "not performing"))
-            if skill["level"] > 0:
+            drawing = creative.get("drawing")
+            if drawing is not None:
+                lines.append(f"  Mastery: {drawing.get('description', '')}")
+                if skill["level"] > 0:
+                    lines.append(f"  line accuracy {creative['accuracy']:.0%} · detail {creative['complexity']:.0%} · "
+                                 f"confidence {creative['confidence']:.0%} · colour and expression {creative['expressiveness']:.0%}")
+                active = drawing.get("active")
+                if active:
+                    lines.append(f"  Drawing now: {active['title']} (level {active['level']}) · {active['phase']} · "
+                                 f"{100*active.get('progress', 0):.0f}% drawn")
+                lines.append(f"  Finished drawings: {drawing.get('count', 0)}")
+            elif skill["level"] > 0:
                 lines.append(f"  accuracy {creative['accuracy']:.0%} · rhythm {creative['rhythm']:.0%} · phrase length "
                              f"{creative['length']:.0%} · confidence {creative['confidence']:.0%} · expressiveness {creative['expressiveness']:.0%}")
             if pupil and pupil.get("lessonId") == skill["id"]:
@@ -1104,6 +1198,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             lines.append(f"Pupils: {academy.get('pupils', 0)} of {academy.get('seats', 4)} · lesson "
                          f"{academy.get('lessonSeconds', 600)/60:.0f} min · rotation {academy.get('scheduleSeconds', 1800)/60:.0f} min")
         self.lesson_text.set("\n".join(lines) or "Unavailable: this game version publishes no academy.")
+        self.refresh_drawing_album()
 
     # G.3B: health — the live record (read-only) and one confirmed change (illness / healthy, duration).
     def build_health(self):
