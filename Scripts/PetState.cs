@@ -60,6 +60,8 @@ public sealed partial class PetState
     public AcademyState Academy { get; set; }=new();
     // G.3B: the one saved health record of this Chao (illness, its timing, the last treatment).
     public ChaoHealthState? Health { get; set; }
+    // G.5: this Chao's album of finished drawings (compact records; the pictures are rebuilt from them).
+    public System.Collections.Generic.List<ChaoDrawingRecord> Drawings { get; set; }=new();
     public int BagFruit { get; set; }
     public System.Collections.Generic.Dictionary<string,int> SpecialFruitBag { get; set; } = new();
     public System.Collections.Generic.Dictionary<string,int> SeedBag { get; set; } = new();
@@ -335,8 +337,9 @@ public sealed partial class PetState
             throw new ArgumentException("Unsupported garden egg data");
         GardenChaoSlots.Capture(this);
         foreach (var egg in GardenEggs)
-            if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();ChaoAcademy.ValidateSkills(resident);ChaoHealth.Validate(resident,"resident|"+egg.Id);}
+            if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();ChaoAcademy.ValidateSkills(resident);ChaoAlbum.Validate(resident);ChaoHealth.Validate(resident,"resident|"+egg.Id);}
         ChaoAcademy.ValidateSkills(this);
+        ChaoAlbum.Validate(this);
         ChaoHealth.Validate(this,"main|"+ChaoHealth.Identity(this));
         Academy ??=new();Academy.Validate(this);
         EnsureStatisticsTree();

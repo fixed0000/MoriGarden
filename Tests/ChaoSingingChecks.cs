@@ -25,16 +25,16 @@ internal static class ChaoSingingChecks
         // ---- Catalog and schedule ----
         check(singing is {Implemented:true,MaxLevel:5,Category:LessonCategory.Singing,Stage:"G.4",Autonomy:"sing"} &&
               ChaoCreativeSkills.Find(ChaoLessonCatalog.Singing)==ChaoCreativeSkills.Singing,"singing: implemented lesson 0–5 in the shared catalog and the creative skill list");
-        check(config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing}) && config.LessonSeconds==600 && config.ScheduleSeconds==1800 && config.Seats==4,
-            "schedule: Flute and Singing take turns; 600 s lessons, 1800 s period, 4 seats unchanged");
+        check(config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing}) && config.LessonSeconds==600 && config.ScheduleSeconds==1800 && config.Seats==4,
+            "schedule: Flute, Singing and Drawing take turns; 600 s lessons, 1800 s period, 4 seats unchanged");
         check(ChaoAcademy.ScheduledAt(0).Id==ChaoLessonCatalog.Flute && ChaoAcademy.ScheduledAt(1800).Id==ChaoLessonCatalog.Singing &&
-              ChaoAcademy.ScheduledAt(3599.9).Id==ChaoLessonCatalog.Singing && ChaoAcademy.ScheduledAt(3600).Id==ChaoLessonCatalog.Flute,"schedule: Singing every second period");
-        check(ChaoLessonCatalog.All.Where(l=>l.Id is not (ChaoLessonCatalog.Flute or ChaoLessonCatalog.Singing)).All(l=>!l.Implemented),
-            "drawing and dances stay planned (not implemented in G.4)");
+              ChaoAcademy.ScheduledAt(3599.9).Id==ChaoLessonCatalog.Singing && ChaoAcademy.ScheduledAt(3600).Id==ChaoLessonCatalog.Drawing && ChaoAcademy.ScheduledAt(5400).Id==ChaoLessonCatalog.Flute,"schedule: Singing every second period of three");
+        check(ChaoLessonCatalog.All.Where(l=>l.Id is not (ChaoLessonCatalog.Flute or ChaoLessonCatalog.Singing or ChaoLessonCatalog.Drawing)).All(l=>!l.Implemented),
+            "dances stay planned (not implemented before G.6)");
 
         // ---- Learning 0 → 5 ----
         var owner=Owner(1);var pupil=owner.GardenEggs[0].Chao!;
-        void ToSinging(){owner.Academy.ActiveSeconds=Math.Floor(owner.Academy.ActiveSeconds/1800)*1800+(Math.Floor(owner.Academy.ActiveSeconds/1800)%2==0 ? 1800 : 3600);}
+        void ToSinging(){double p=Math.Floor(owner.Academy.ActiveSeconds/1800)+1;while(p%3!=1)p++;owner.Academy.ActiveSeconds=p*1800;}
         var grants=new List<AcademyGrant>();
         for(int lesson=1;lesson<=5;lesson++)
         {
@@ -49,7 +49,7 @@ internal static class ChaoSingingChecks
         ToSinging();
         check(ChaoAcademy.EnrollProblem(owner,"r0") is {} top && top.Contains("top level (5)") && ChaoAcademy.Level(pupil,ChaoLessonCatalog.Singing)==5,
             "singing at level 5: enrolment refused with a notice, the level never exceeds 5");
-        owner.Academy.ActiveSeconds=Math.Floor(owner.Academy.ActiveSeconds/3600)*3600+3600;
+        owner.Academy.ActiveSeconds=Math.Floor(owner.Academy.ActiveSeconds/5400)*5400+5400;
         check(ChaoAcademy.Scheduled(owner).Id==ChaoLessonCatalog.Flute && ChaoAcademy.EnrollProblem(owner,"r0")==null,"a singing master may still take the flute lesson");
         pupil.Skills[ChaoLessonCatalog.Singing]=9;ChaoAcademy.ValidateSkills(pupil);
         check(ChaoAcademy.Level(pupil,ChaoLessonCatalog.Singing)==5,"validation clamps singing to 5");
@@ -60,7 +60,7 @@ internal static class ChaoSingingChecks
         var sa=ChaoAcademy.Enroll(school,"r0","garden");var sb=ChaoAcademy.Enroll(school,"r1","garden");
         check(sa.Level==3 && sb.Level==1,"booked levels: level 2 books 3, a beginner books 1");
         school.Academy.ActiveSeconds+=1700;ChaoAcademy.Advance(school,200); // the schedule turns to the flute during the lesson
-        check(ChaoAcademy.Scheduled(school).Id==ChaoLessonCatalog.Flute && sa.LessonId==ChaoLessonCatalog.Singing && sa.Status==AcademyStudentStatus.Learning,
+        check(ChaoAcademy.Scheduled(school).Id!=ChaoLessonCatalog.Singing && sa.LessonId==ChaoLessonCatalog.Singing && sa.Status==AcademyStudentStatus.Learning,
             "a schedule change keeps the started singing lesson");
         a.Skills[ChaoLessonCatalog.Singing]=0;a.Skills.Remove(ChaoLessonCatalog.Singing); // editor sets 0 during the lesson
         b.Skills[ChaoLessonCatalog.Singing]=4;                                             // editor raises a beginner during the lesson
