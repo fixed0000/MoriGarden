@@ -360,13 +360,15 @@ public partial class GardenGame
         StepDeskStaff(root,dt);
         if(pupilsRoot!=null)StepArrivals(pupilsRoot,dt);
         bool singingClass=pupilsRoot!=null && teacherArt!=null && StepSingingClass(root,teacherArt,pupilsRoot,dt);
+        bool drawingClass=pupilsRoot!=null && teacherArt!=null && !singingClass && StepDrawingClass(root,teacherArt,pupilsRoot,dt);
         if(root.GetNodeOrNull<Node3D>("Teacher/TeacherFlute") is {} teacherFlute)
-            teacherFlute.Visible=!singingClass;
+            teacherFlute.Visible=!singingClass && !drawingClass;
         if(pupilsRoot!=null)
             foreach(var s in pet.Academy.Students)
             {
                 if(pupilsRoot.GetNodeOrNull<Node3D>($"Pupil_{s.ChaoId}/Art") is not {} art)continue;
-                if(pupilArrivals.ContainsKey(s.ChaoId) || singingClass && s.LessonId==ChaoLessonCatalog.Singing && s.Status==AcademyStudentStatus.Learning)continue;
+                if(pupilArrivals.ContainsKey(s.ChaoId) || singingClass && s.LessonId==ChaoLessonCatalog.Singing && s.Status==AcademyStudentStatus.Learning ||
+                   drawingClass && s.LessonId==ChaoLessonCatalog.Drawing && s.Status==AcademyStudentStatus.Learning)continue;
                 float phase=(time+s.Seat*2.3f)%9f;
                 if(s.Status==AcademyStudentStatus.Learning)
                 {
@@ -457,6 +459,7 @@ public partial class GardenGame
         if(doctorPatient!=null)TakeBackFromDoctor();
         if(deskHandoff!=null)ReturnFromDesk("");
         StopSingingClass();
+        StopDrawingClass();
         pupilArrivals.Clear();
         StopObservation();
         if(academyPanel.Visible)academyPanel.Hide();

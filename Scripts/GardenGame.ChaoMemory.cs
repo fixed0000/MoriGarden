@@ -15,7 +15,7 @@ public partial class GardenGame
     private readonly Dictionary<Node3D,float> quietRest=new();
     private void BuildMemoriesUi(Control ui)
     {
-        var open=new Button { Text="Memories",Position=new(43,492),Size=new(215,32) };details.AddChild(open);open.Pressed+=OpenMemories;
+        var open=new Button { Text="Memories",Position=new(43,492),Size=new(105,32) };details.AddChild(open);open.Pressed+=OpenMemories;
         memoriesPanel=Panel(ui,new(330,135,620,465),new Color(.97f,.95f,.89f,.94f));memoriesPanel.MouseFilter=Control.MouseFilterEnum.Stop;memoriesPanel.Hide();
         Text(memoriesPanel,"CHAO MEMORIES",23,new(22,16,470,35),GardenArt.Ink);
         var close=new Button {Text="Close",Position=new(500,18),Size=new(96,32)};memoriesPanel.AddChild(close);close.Pressed+=()=>{memoriesOpen=false;memoriesPanel.Hide();};
@@ -25,6 +25,7 @@ public partial class GardenGame
     }
     private void OpenMemories()
     {
+        if(albumOpen)CloseAlbum();
         memoryRoster.Clear();memoryRoster.AddRange(ExpeditionRoster.Available(pet));memoryPetPicker.Clear();
         foreach(var member in memoryRoster)memoryPetPicker.AddItem(member.State.Name);
         int selected=heldEgg?.Chao is {} held ? memoryRoster.FindIndex(m=>ReferenceEquals(m.State,held)) : 0;

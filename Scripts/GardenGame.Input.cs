@@ -10,7 +10,7 @@ public partial class GardenGame
     private void ActivateDiscoveryInvitation()
     {
         if(zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
-            !memoriesOpen && relationshipSubject==null && thinkTime<=0 &&
+            !memoriesOpen && !albumOpen && relationshipSubject==null && thinkTime<=0 &&
             expeditionTeam?.Discoveries.TogglePlayerInvitation(player.Position) is {} invitation)
             Notify(invitation);
     }
@@ -24,6 +24,7 @@ public partial class GardenGame
         if(AcademyKey(code))return;
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}
+        if(albumOpen){if(code==Key.Escape)CloseAlbum();return;}
         if(teamUi.Choosing)
         {
             if(code==Key.Escape)teamUi.Cancel();

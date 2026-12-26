@@ -34,6 +34,7 @@ public partial class GardenGame
         details.AddChild(relationshipsButton);
         BuildRelationships(ui);
         BuildMemoriesUi(ui);
+        BuildAlbumUi(ui);
         BuildSportsCard(ui);
         BuildAcademyDesk(ui);
         BuildHealthCenterUi(ui);

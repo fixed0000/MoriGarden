@@ -172,6 +172,7 @@ public partial class GardenGame : Node3D
         "--academy-check",
         "--health-center-check",
         "--singing-check",
+        "--drawing-check",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",
@@ -232,6 +233,7 @@ public partial class GardenGame : Node3D
     public override void _Ready()
     {
         courtship.States=actor=>actor is GardenEgg egg ? egg.Chao : actor==friend ? pet : null;
+        BindDrawingWorld();
         GetWindow().Title = "Mori: Garden Adventure";
         music = new WorldMusicController { Name="WorldMusic" };
         AddChild(music);
@@ -333,7 +335,7 @@ public partial class GardenGame : Node3D
         expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
             discoveryIndicatorsEnabled && !paused && transition<0 && !teamUi.Choosing);
         var invitation=zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
-            !memoriesOpen && relationshipSubject==null && thinkTime<=0
+            !memoriesOpen && !albumOpen && relationshipSubject==null && thinkTime<=0
             ? expeditionTeam?.Discoveries.PlayerInvitationButton : null;
         discoveryInvitationButton.Visible=invitation!=null;
         if(invitation!=null)discoveryInvitationButton.Text=invitation;
@@ -396,7 +398,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !AcademyUiBlocking) MovePlayer((float)delta);
+        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !AcademyUiBlocking) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);

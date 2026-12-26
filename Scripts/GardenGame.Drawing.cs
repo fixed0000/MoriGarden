@@ -1,0 +1,51 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Mori;
+
+// G.5: what the garden tells the drawing Chao (the Chao each one knows, through the owner's single
+// relationship record; each Chao's own colour; the garden's clock) and the notice when an album is full.
+public partial class GardenGame
+{
+    private bool drawingWorldBound;
+    private void BindDrawingWorld()
+    {
+        if(drawingWorldBound)return;
+        drawingWorldBound=true;
+        ChaoDrawing.PeersOf=DrawingPeers;
+        ChaoDrawing.TintOf=id=>DrawingTint(id);
+        ChaoDrawing.GardenClock=()=>pet.GardenSeconds;
+        ChaoDrawing.Finished=(chao,record,kept)=>
+        {
+            if(!kept && ChaoAlbum.Full(chao))Notify($"{chao.Name}'s album is full ({ChaoAlbum.Capacity} drawings). The new drawing was not kept.",6);
+        };
+        ChaoAlbum.InProgress=id=>ChaoDrawingStage.OfId(id) is {} d ? new(d.Title,d.Theme,d.Phase,d.Progress,d.Level) : null;
+        ChaoDrawingWatcher.Affection=(watcher,drawer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,drawer))?.ScoreFrom(watcher) ?? 0;
+    }
+    private IReadOnlyList<DrawingPeer> DrawingPeers(string id)
+    {
+        var list=new List<DrawingPeer>();
+        foreach(var member in ExpeditionRoster.Available(pet))
+        {
+            if(member.Id==id)continue;
+            var link=pet.SocialLinks.FirstOrDefault(l=>l.Matches(id,member.Id));
+            if(link is not {Met:true})continue;
+            list.Add(new(member.Id,member.State.Name,DrawingTint(member.Id),link.ScoreFrom(id),link.Partner));
+        }
+        return list;
+    }
+    // A Chao's own colour for a drawing of it: its body material if it has a plain colour, otherwise the
+    // colour of the egg it hatched from.
+    private string DrawingTint(string id)
+    {
+        Node3D? art=id=="main" ? friendArt : GardenResidents.FirstOrDefault(e=>e.Data.Id==id)?.Art;
+        if(art!=null && GodotObject.IsInstanceValid(art))
+            foreach(var mesh in art.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>().Where(m=>m.Name.ToString().Contains("Body") || m.Name.ToString().StartsWith("Head_")))
+                if(mesh.GetActiveMaterial(0) is BaseMaterial3D {AlbedoTexture:null} material && material.AlbedoColor.V<.97f && material.AlbedoColor.S>.12f)
+                    return material.AlbedoColor.ToHtml(false);
+        string color=id=="main" ? MainChaoColor : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
+        return GardenEgg.Pigment(color).ToHtml(false);
+    }
+}

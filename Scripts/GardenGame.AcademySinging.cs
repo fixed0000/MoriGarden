@@ -24,9 +24,9 @@ public partial class GardenGame
     private static readonly string[] DeskLines=
     {
         "Lessons are free. Every finished lesson teaches one level.",
-        "Flute and Singing take turns: the lesson changes every thirty minutes.",
+        "Flute, Singing and Drawing take turns: the lesson changes every thirty minutes.",
         "A pupil stays in class until the lesson is over, then you can take it home.",
-        "Singing has five levels. A Chao can come back until it sings at level five.",
+        "Singing and Drawing have five levels. A Chao can come back until it reaches level five.",
         "You can watch the class from the bench at the back."
     };
     private void TalkToDesk(){academyMessage.Text=$"{DeskStaffName}: {DeskLines[deskTalkLine++%DeskLines.Length]}";}

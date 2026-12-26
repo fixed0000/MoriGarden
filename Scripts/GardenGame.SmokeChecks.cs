@@ -1511,6 +1511,7 @@ public partial class GardenGame
             throw new Exception("Relationship details did not show the saved introduction");
         CloseRelationships();
         memoriesOpen=false;if(memoriesPanel!=null)memoriesPanel.Hide();
+        if(albumOpen)CloseAlbum();
 
         string folder=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"social-editor");
         var bridge=new ChaoEditorBridge(folder);
@@ -1900,6 +1901,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--academy-check")){RunAcademyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--health-center-check")){RunHealthCenterChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--singing-check")){RunSingingChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--drawing-check")){RunDrawingChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--courtyard-check")){RunCourtyardChecks();return true;}
