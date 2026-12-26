@@ -173,6 +173,7 @@ public partial class GardenGame : Node3D
         "--health-center-check",
         "--singing-check",
         "--drawing-check",
+        "--face-audit",
         "--editor-fixes-check",
         "--companion-walk-check",
         "--casual-social-check",
@@ -418,6 +419,7 @@ public partial class GardenGame : Node3D
         UpdateHeldCompanion();
         expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
+        ChaoGroundDrawings.Advance((float)delta);
         AdvanceWildlife((float)delta);
         if (zone==GardenZone.Garden)
         {

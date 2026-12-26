@@ -57,6 +57,8 @@ public sealed class ChaoMood
     // The temporary reaction that currently decides the mood, or null when the slow meters (or sleep) decide it.
     // Read-only: lets the face tell a reaction to something that just happened from a background mood.
     public ChaoEmotionReaction? DecidingReaction => Decide().Reaction;
+    // Two separate offences still felt at the same time: irritation has become anger (read-only, for the face).
+    public bool Angry { get { int n=0;foreach(var r in reactions)if(r.Emotion==ChaoEmotion.Frustrated)n++;return n>=2; } }
     private (ChaoEmotion Emotion,float Intensity,ChaoEmotionReaction? Reaction) Decide()
     {
         if(!float.IsFinite(pet.Joy) || !float.IsFinite(pet.Energy) || !float.IsFinite(pet.Fullness) || !float.IsFinite(pet.SocialNeed))

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using System.Linq;
 
@@ -12,7 +13,7 @@ public partial class ImportedChao
 {
     // Grip: where the paw holds the crayon (its upper end); Rest: where the left paw lies; Look: what
     // the eyes follow; Lean: forward lean (radians); Weight: 0 at rest … 1 fully drawing.
-    internal readonly record struct DrawFrame(Vector3 Grip,Vector3 Rest,Vector3 Look,float Lean,float Weight,int Level,float Time,bool Drawing);
+    internal readonly record struct DrawFrame(Vector3 Grip,Vector3 Rest,Vector3 Look,float Lean,float Weight,int Level,float Time,bool Drawing,float Follow=DrawFollow);
 
     // The arms are held through the shared paw grip (ChaoGrip): while drawing no idle, gesture or
     // blending layer moves them, so the paw stays on the crayon. The seated body leans over the paper
@@ -43,7 +44,7 @@ public partial class ImportedChao
         {
             var shift=Toward(arm.Shoulder,arm.Reach,f.Grip);
             var local=body.GlobalBasis.Inverse()*shift;
-            var flat=new Vector2(local.X,local.Z).LimitLength(DrawFollow*s);
+            var flat=new Vector2(local.X,local.Z).LimitLength(f.Follow*s);
             art.Position+=new Vector3(flat.X,Mathf.Clamp(local.Y,-.03f*s,.012f*s),flat.Y)*w;
         }
         if(art.FindChild("PaddleR",true,false) is Node3D right)ReachPaw(art,right,f.Grip,w,ArmGive);
@@ -102,9 +103,11 @@ public partial class ImportedChao
         art.FindChild(rightPaw ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? paw.ToGlobal(PaddleTipLocal(paw)) : null;
 }
 
-// The paper and the crayon of one drawing: a thin sheet lying on the ground (its picture grows on a
+// The picture and the crayon of one drawing. In class it is a sheet of paper on the desk. In the garden
+// (ground mode, G.5A) there is no paper: the same picture grows on the ground itself, on a transparent
+// layer that follows the relief under it and shows nothing where nothing is drawn. (Its picture grows on a
 // texture as the crayon moves) and the crayon between the paper and the paw. Built for one drawing and
-// freed with it; nothing stays in the world after the drawing ends or is interrupted.
+// freed with it; a garden drawing stays on the ground for its time (ChaoGroundDrawings).
 internal sealed partial class DrawingSheet : Node3D
 {
     internal float SheetWidth { get; private set; }
@@ -120,16 +123,28 @@ internal sealed partial class DrawingSheet : Node3D
     internal Vector3 CrayonTop { get; private set; }
 
     public DrawingSheet(){Composition=null!;Canvas=new DrawingCanvas(8,6);}
-    internal DrawingSheet(DrawingComposition composition,float width,int pixels=192)
+    // On the ground: no paper at all.
+    internal bool OnGround { get; }
+    // A finished or abandoned garden drawing nobody works on any more (ChaoGroundDrawings owns it).
+    internal bool Lying { get; private set; }
+    internal DrawingSheet(DrawingComposition composition,float width,int pixels=192,bool ground=false)
     {
-        Name="DrawingSheet";Composition=composition;SheetWidth=width;
-        Canvas=new DrawingCanvas(pixels,pixels*3/4);Canvas.Begin(composition);
+        Name="DrawingSheet";Composition=composition;SheetWidth=width;OnGround=ground;
+        Canvas=new DrawingCanvas(pixels,pixels*3/4,transparent:ground);Canvas.Begin(composition);
         CrayonLength=Mathf.Clamp(width*.3f,.035f,.075f);
     }
     public override void _Ready()
     {
         image=Image.CreateFromData(Canvas.Width,Canvas.Height,false,Image.Format.Rgba8,Canvas.Pixels);
         texture=ImageTexture.CreateFromImage(image);
+        if(!OnGround)BuildPaper();
+        crayonMaterial=new StandardMaterial3D{AlbedoColor=Colors.White,Roughness=.7f};
+        crayon=new MeshInstance3D{Name="Crayon",Mesh=new CylinderMesh{TopRadius=1,BottomRadius=1,Height=1,RadialSegments=8,Rings=1},MaterialOverride=crayonMaterial,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,Visible=false};
+        AddChild(crayon);
+    }
+    private void BuildPaper()
+    {
         // A quad whose UVs are the paper's own coordinates: (0,0) at the far left corner as the drawer
         // sees it, so the picture is upright for the Chao drawing it.
         var st=new SurfaceTool();st.Begin(Mesh.PrimitiveType.Triangles);
@@ -139,14 +154,96 @@ internal sealed partial class DrawingSheet : Node3D
         paper=new MeshInstance3D{Name="Paper",Mesh=st.Commit(),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride=new StandardMaterial3D{AlbedoTexture=texture,Roughness=.95f,CullMode=BaseMaterial3D.CullModeEnum.Disabled,TextureFilter=BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps}};
         AddChild(paper);
-        crayonMaterial=new StandardMaterial3D{AlbedoColor=Colors.White,Roughness=.7f};
-        crayon=new MeshInstance3D{Name="Crayon",Mesh=new CylinderMesh{TopRadius=1,BottomRadius=1,Height=1,RadialSegments=8,Rings=1},MaterialOverride=crayonMaterial,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,Visible=false};
-        AddChild(crayon);
     }
+
+    // ---- On the ground ------------------------------------------------------------------------
+    // The drawn layer lies exactly on the surface (its vertices are the surface's own points) and is pulled a
+    // little toward the eye along the line of sight. That moves nothing on the screen but always wins the depth
+    // test against the ground below it, at any distance and angle: no flicker, and no gap to float over.
+    private static readonly Shader GroundInk=new() { Code="""
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled;
+        uniform sampler2D ink : source_color, filter_linear_mipmap, repeat_disable;
+        uniform float strength=1.0;
+        void vertex() {
+            VERTEX=(MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz*0.996;
+            NORMAL=normalize((MODELVIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
+        }
+        void fragment() {
+            vec4 c=texture(ink,UV);
+            // Chalky: a little lighter than on paper, so it reads on grass, earth and sand alike.
+            ALBEDO=mix(c.rgb,vec3(1.0),0.13);
+            ALPHA=c.a*strength;
+            ROUGHNESS=1.0;
+        }
+        """ };
+    internal const int GroundColumns=16, GroundRows=12;
+    // How far the ground under a drawing may rise or fall from its middle and still be followed.
+    internal const float GroundRelief=.09f;
+    private readonly float[,] relief=new float[GroundColumns+1,GroundRows+1];
+    private ShaderMaterial? groundInk;
+    // Diagnostics: ground points found under the drawing, and the height range it follows.
+    internal int GroundHits { get; private set; }
+    internal (float Low,float High) GroundRange { get; private set; }
+    // Reads the relief under the drawing (once, where it is placed) and builds the drawn layer on it.
+    internal void LayOnGround()
+    {
+        var space=GetWorld3D().DirectSpaceState;GroundHits=0;float low=0,high=0;
+        for(int x=0;x<=GroundColumns;x++)for(int y=0;y<=GroundRows;y++)
+        {
+            relief[x,y]=float.NaN;
+            var flat=Flat(new DrawPoint(x/(float)GroundColumns,y/(float)GroundRows));
+            var at=ToGlobal(flat);var skip=new Godot.Collections.Array<Rid>();
+            for(int tries=0;tries<4;tries++)
+            {
+                var query=PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.30f,at-Vector3.Up*.30f,1);query.Exclude=skip;
+                var hit=space.IntersectRay(query);
+                if(hit.Count==0)break;
+                // A Chao or a toy standing there is not the ground.
+                if((GodotObject)hit["collider"] is CharacterBody3D or RigidBody3D){skip.Add((Rid)hit["rid"]);continue;}
+                float h=ToLocal((Vector3)hit["position"]).Y;
+                if(Mathf.Abs(h)<=GroundRelief){relief[x,y]=h;GroundHits++;low=Mathf.Min(low,h);high=Mathf.Max(high,h);}
+                break;
+            }
+        }
+        for(int x=0;x<=GroundColumns;x++)for(int y=0;y<=GroundRows;y++)if(float.IsNaN(relief[x,y]))relief[x,y]=0;
+        GroundRange=(low,high);
+        var st=new SurfaceTool();st.Begin(Mesh.PrimitiveType.Triangles);
+        void V(int x,int y)
+        {
+            var p=new DrawPoint(x/(float)GroundColumns,y/(float)GroundRows);
+            float dx=(Relief(x+1,y)-Relief(x-1,y))/(2*SheetWidth/GroundColumns),dz=(Relief(x,y+1)-Relief(x,y-1))/(2*SheetDepth/GroundRows);
+            st.SetNormal(new Vector3(dx,1,dz).Normalized());st.SetUV(new Vector2(p.X,p.Y));st.AddVertex(Flat(p)+Vector3.Up*relief[x,y]);
+        }
+        for(int x=0;x<GroundColumns;x++)for(int y=0;y<GroundRows;y++){V(x,y);V(x+1,y);V(x+1,y+1);V(x,y);V(x+1,y+1);V(x,y+1);}
+        groundInk=new ShaderMaterial{Shader=GroundInk,RenderPriority=-1};groundInk.SetShaderParameter("ink",texture);
+        if(paper==null)
+        {
+            paper=new MeshInstance3D{Name="GroundInk",CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+            AddChild(paper);
+        }
+        paper.Mesh=st.Commit();paper.MaterialOverride=groundInk;
+    }
+    private float Relief(int x,int y)=>relief[Math.Clamp(x,0,GroundColumns),Math.Clamp(y,0,GroundRows)];
+    private float ReliefAt(DrawPoint p)
+    {
+        float x=Mathf.Clamp(p.X,0,1)*GroundColumns,y=Mathf.Clamp(p.Y,0,1)*GroundRows;int i=Math.Min((int)x,GroundColumns-1),j=Math.Min((int)y,GroundRows-1);
+        return Mathf.Lerp(Mathf.Lerp(relief[i,j],relief[i+1,j],x-i),Mathf.Lerp(relief[i,j+1],relief[i+1,j+1],x-i),y-j);
+    }
+    // Nobody works on it any more: the crayon goes, the picture stays (with smaller copies for a view from afar).
+    internal void PutDown()
+    {
+        Lying=true;HideCrayon();
+        if(image==null)return;
+        image.SetData(Canvas.Width,Canvas.Height,false,Image.Format.Rgba8,Canvas.Pixels);image.GenerateMipmaps();
+        texture=ImageTexture.CreateFromImage(image);groundInk?.SetShaderParameter("ink",texture);
+    }
+    internal float Strength { get; private set; }=1;
+    internal void Fade(float strength){Strength=strength;groundInk?.SetShaderParameter("strength",strength);}
     // Paper coordinates (0..1 across, 0..1 from the far edge to the near edge) in the sheet's space:
     // the drawer sits at the sheet's -Z side facing +Z; across goes from its left to its right (-X).
-    internal Vector3 Local(DrawPoint p)=>new(-(p.X-.5f)*SheetWidth,.004f,(.5f-p.Y)*SheetDepth);
+    internal Vector3 Local(DrawPoint p)=>OnGround ? Flat(p)+Vector3.Up*ReliefAt(p) : Flat(p)+Vector3.Up*.004f;
+    private Vector3 Flat(DrawPoint p)=>new(-(p.X-.5f)*SheetWidth,0,(.5f-p.Y)*SheetDepth);
     internal Vector3 World(DrawPoint p)=>ToGlobal(Local(p));
     // The picture as drawn by time t (only what is new is painted; the texture is updated when it changed).
     internal void Advance(float t)
@@ -174,5 +271,5 @@ internal sealed partial class DrawingSheet : Node3D
     internal void HideCrayon(){if(crayon!=null)crayon.Visible=false;}
     internal bool CrayonShown=>crayon?.Visible==true;
     // The sheet appears (k 0 → 1) and goes away into the album (k 1 → 0).
-    internal void Appear(float k){if(paper!=null)paper.Scale=Vector3.One*Mathf.Lerp(.35f,1,Mathf.Clamp(k,0,1));Visible=k>.01f;}
+    internal void Appear(float k){if(OnGround)return;if(paper!=null)paper.Scale=Vector3.One*Mathf.Lerp(.35f,1,Mathf.Clamp(k,0,1));Visible=k>.01f;}
 }

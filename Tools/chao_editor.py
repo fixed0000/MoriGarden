@@ -975,7 +975,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.life_text = tk.StringVar()
         self.text_block(life, self.life_text)
         self.refresh_life_cycle()
-        mood = self.section("Emotions", "Mood (read-only)")
+        mood = self.section("Emotions", "Mood (read-only)", open_=True)
         self.expression_text = tk.StringVar()
         self.text_block(mood, self.expression_text)
         self.refresh_expression()
@@ -1145,6 +1145,8 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         lines = [f"{row['title']} by {row.get('author') or '?'}",
                  f"Theme: {row.get('themeTitle') or row.get('theme')} · drawing level {row['level']}",
                  f"Drawn at garden time {hours:02d}:{minutes:02d}:{seconds:02d}"]
+        if row.get("story"):
+            lines.insert(1, row["story"])
         if row.get("memory"):
             lines.append(f"Remembering: {row['memory']}")
         self.album_details.set("\n".join(lines))
@@ -1800,6 +1802,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.expression_text.set("Expression — read-only\nNo active visual model for this Chao.")
             return
         self.expression_text.set("Expression — read-only · current live model\n\n" +
+            self.face_summary(data) +
             f"Mood: {data['DominantEmotion']} · intensity: {data['EmotionIntensity']:.3f}\n" +
             f"Valence: {data['Valence']:.3f} · Arousal: {data['Arousal']:.3f}\n\n" +
             f"Expression: {data['CurrentExpression']}\nPose: {data['CurrentPose']}\nSource: {data['Source']}\n" +
@@ -1808,6 +1811,21 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             f"Blink: {data['BlinkAmount']:.3f}\nProtected animation: {data['ProtectedAnimation']}\n" +
             f"Mood suppression: {data['SuppressionReason'] or 'None'}\n\n" +
             "Visual state belongs to the active model; it is not saved or editable.")
+
+    @staticmethod
+    def face_summary(data):
+        """G.5A: which face is shown, why, what controls it, for how long, and what the Chao is doing.
+
+        Read from the game's own expression layer; an older game version simply does not publish it."""
+        if "Reason" not in data:
+            return ""
+        left = data.get("RemainingSeconds")
+        return (f"Emotional state: {data.get('DominantEmotion') or 'Calm'}\n"
+                f"Final face: {data['CurrentExpression']} · eyes: {data.get('EyePicture') or 'Open'}\n"
+                f"Why: {data['Reason'] or 'No particular reason'}\n"
+                f"Controlled by: {data.get('Controller') or 'Ordinary face'}\n"
+                f"Time left: {'—' if left is None else f'{left:.1f} s'}\n"
+                f"Active action: {data.get('ActiveAction') or 'None'}\n\n")
 
     def refresh_life_cycle(self):
         if not hasattr(self, "life_text"):

@@ -52,7 +52,7 @@ internal static class AutonomyTwinProbe
     }
     private static bool live;
 
-    private static object? Get(object o,string name)
+    internal static object? Get(object o,string name)
     {
         for(var t=o.GetType();t!=null;t=t.BaseType)
         {
@@ -61,8 +61,8 @@ internal static class AutonomyTwinProbe
         }
         throw new MissingMemberException(o.GetType().Name,name);
     }
-    private static T Get<T>(object o,string name)=>(T)Get(o,name)!;
-    private static void Set(object o,string name,object? value)
+    internal static T Get<T>(object o,string name)=>(T)Get(o,name)!;
+    internal static void Set(object o,string name,object? value)
     {
         for(var t=o.GetType();t!=null;t=t.BaseType)
         {
@@ -71,7 +71,7 @@ internal static class AutonomyTwinProbe
         }
         throw new MissingMemberException(o.GetType().Name,name);
     }
-    private static object? Call(object o,string name,params object?[] args)
+    internal static object? Call(object o,string name,params object?[] args)
     {
         for(var t=o.GetType();t!=null;t=t.BaseType)
             foreach(var m in t.GetMethods(Flags).Where(m=>m.Name==name && m.GetParameters().Length==args.Length))
@@ -81,7 +81,7 @@ internal static class AutonomyTwinProbe
 
 
     // Simulated-time driver for what the engine would otherwise advance on wall-clock time.
-    private sealed class Harness
+    internal sealed class Harness
     {
         private readonly GardenGame game;
         private readonly List<Node> presentation=new();

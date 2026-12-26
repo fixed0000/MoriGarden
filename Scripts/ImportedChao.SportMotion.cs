@@ -3,9 +3,6 @@ using Godot;
 
 namespace Mori;
 
-// Eyes for poses driven by sport clips (the ordinary expression layer is paused there).
-public enum SportFace { Neutral,Focused,Closed,Happy,Sad,Tired,Hurt,Surprised }
-
 public partial class ImportedChao
 {
     private bool sportMotionDriven;
@@ -25,6 +22,8 @@ public partial class ImportedChao
         art.sportMotionDriven=false;
         foreach(var (node,home) in art.sportJoints.Values)node.Transform=home;
         if(art.sportBaseScale!=Vector3.Zero)art.Scale=art.sportBaseScale;
+        // The clip's last face (closed after a knockdown, a squint) ends with it.
+        art.eyesClosed=art.eyesSquint=art.eyesHappy=art.eyesHalf=false;art.halfReason="";art.halfAngry=false;
     }
     internal static SportPose ApplySportMotion(ImportedChao art,SportMotion clip,float seconds,bool mirror=false)=>ApplySportPose(art,clip.At(seconds),mirror);
     // Paddles hang from their shoulder joint node (ImportedChao.Build), so they turn about their origin.
@@ -50,17 +49,10 @@ public partial class ImportedChao
         if(art.sportJoints.TryGetValue("HeadPivot",out var head))head.Node.Transform=new(Basis.FromEuler(new Vector3(pose.Head.X,pose.Head.Y*sign,pose.Head.Z*sign)*Mathf.Pi/180)*head.Home.Basis,head.Home.Origin);
         // The source's created eye design/animal parts are not a universal face. Keep the supplied
         // model's eyes and only open, close, narrow or curve them as the pose asks.
-        art.eyesClosed=art.eyesHappy=art.eyesHalf=art.eyesSquint=false;art.sleepWeight=art.happyWeight=art.squintWeight=art.lidWeight=art.BlinkAmount=0;art.sadWeight=art.surpriseWeight=art.annoyWeight=0;art.Expression=ChaoExpression.Neutral;
-        switch(face)
-        {
-            case SportFace.Focused:art.lidWeight=.22f;break;
-            case SportFace.Closed:art.eyesClosed=true;break;
-            case SportFace.Happy:art.happyWeight=1;art.Expression=ChaoExpression.Delighted;break;
-            case SportFace.Sad:art.sadWeight=1;art.lidWeight=.40f;art.Expression=ChaoExpression.Sad;break;
-            case SportFace.Tired:art.lidWeight=.50f;break;
-            case SportFace.Hurt:art.eyesSquint=true;break;
-            case SportFace.Surprised:art.surpriseWeight=1;art.Expression=ChaoExpression.Surprised;break;
-        }
+        // The face is one more decision of the common expression layer, drawn by the same weights.
+        art.eyesClosed=face==SportFace.Closed;art.eyesSquint=face==SportFace.Hurt;art.eyesHappy=art.eyesHalf=false;art.BlinkAmount=0;
+        art.expressionDecision=ChaoExpressionLayer.Sport(face);art.Expression=art.expressionDecision.Expression;
+        art.EaseFace(art.expressionDecision,0,0,snap:true);
         art.RefreshEyes();
         ClampSportLimbs(art);
         // Grounded poses rest on the floor; airborne ones (jumps, being knocked back) are only

@@ -198,12 +198,14 @@ public partial class ImportedChao : Node3D
         uniform float eye_mid_x=0.0;
         uniform float eye_height=0.1;
         uniform float openness=1.0;
+        uniform float lower=0.0;
         uniform float opacity=1.0;
         varying float eye_x;
         varying float eye_y;
         void vertex() { eye_y=VERTEX.y; eye_x=VERTEX.x; }
         void fragment() {
             if (eye_y>midpoint+(openness-.5)*eye_height+slant*(eye_x-eye_mid_x)) discard;
+            if (eye_y<midpoint+(lower-.5)*eye_height) discard;
             ALBEDO=(texture(eye_texture,UV)*eye_color).rgb;
             ALPHA=opacity;
             ROUGHNESS=.82;
@@ -226,9 +228,14 @@ public partial class ImportedChao : Node3D
         model.RefreshEyes();
     }
 
-    public static void HalfEyes(Node3D art,bool half)
+    // The displeased-eyes flag of a physical action or the mood orb: always with its concrete reason.
+    private string halfReason="";
+    private bool halfAngry;
+    public static void HalfEyes(Node3D art,bool half,string reason="Upset",bool angry=false)
     {
-        if (art is not ImportedChao model || model.eyesHalf==half) return;
+        if (art is not ImportedChao model) return;
+        model.halfReason=half ? reason : "";model.halfAngry=half && angry;
+        if (model.eyesHalf==half) return;
         model.eyesHalf=half;
         model.RefreshEyes();
     }
@@ -252,6 +259,7 @@ public partial class ImportedChao : Node3D
             }
         }
         ApplyEyeSurfaces();
+        if(ChaoFaceCensus.Enabled)ChaoFaceCensus.Count(this);
     }
 
     private void AddLid(MeshInstance3D eye,float midpoint)
@@ -961,7 +969,7 @@ public partial class ImportedChao : Node3D
         if (scold)
         {
             bool crossed=time>1;
-            HalfEyes(art,!crossed);
+            HalfEyes(art,!crossed,"Scolds the other Chao after a ball conflict",angry:true);
             if (art is ImportedChao model)
             {
                 model.eyesSquint=crossed;
@@ -993,7 +1001,7 @@ public partial class ImportedChao : Node3D
             if (art.FindChild("PaddleR",true,false) is Node3D hand)
                 hand.Rotation=new(-1.85f,.25f,.20f+.25f*Mathf.Sin(time*4));
         }
-        else HalfEyes(art,true);
+        else HalfEyes(art,true,"Offended in the ball game");
     }
 
     public static void ClearBallReaction(Node3D art)

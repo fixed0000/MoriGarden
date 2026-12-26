@@ -1,4 +1,4 @@
-"""G.5: the Chao Editor's Lessons tab (Drawing and the drawing album) against the real running game on an
+"""G.5 / G.5A: the Chao Editor's Lessons tab (Drawing and the drawing album) against the real running game on an
 isolated COPIED profile.
 Usage: python Tests/editor_g5_live_check.py <repo> <source-pet.json> <profile-dir-in-artifacts> [<screenshot-dir>]
 The source should be a copy that already has kept drawings (e.g. the profile a --drawing-check run saved).
@@ -78,11 +78,11 @@ def select(ident):
     pump(.5)
 
 
-def shot(name):
+def shot(name, tab="Lessons"):
     if shots is None:
         return
     from PIL import ImageGrab
-    editor.show_tab("Lessons")
+    editor.show_tab(tab)
     root.deiconify(); root.lift(); root.attributes("-topmost", True); pump(.8)
     x, y = root.winfo_rootx(), root.winfo_rooty()
     ImageGrab.grab(bbox=(x, y, x + root.winfo_width(), y + root.winfo_height()), all_screens=True).save(shots / f"{name}.png")
@@ -127,6 +127,19 @@ if kept > 1:
     log(editor.album_image is not None and album[1]["title"] in editor.album_details.get(), "another drawing can be viewed")
     editor.album_list.selection_clear(0, "end"); editor.album_list.selection_set(0); editor.show_album_drawing()
 shot("editor-lessons-drawing")
+
+# G.5A: the face of every Chao is explained by the running game: state, face, reason, controller, time, action.
+published = state().get("expressions") or {c["id"]: c.get("expression") for c in state()["chao"]}
+faces = {k: v for k, v in published.items() if v}
+log(faces and all(v.get("Reason") and v.get("Controller") and "RemainingSeconds" in v and v.get("ActiveAction") for v in faces.values()),
+    f"the game explains the face of every shown Chao ({len(faces)})")
+seen = next(iter(faces), None)
+select(seen)
+text = editor.expression_text.get()
+log(all(w in text for w in ("Emotional state:", "Final face:", "Why:", "Controlled by:", "Time left:", "Active action:")),
+    "the editor shows emotional state, final face, reason, controller, time left and the active action")
+print(text)
+shot("editor-face-diagnostics", "Emotions")
 
 # Above the maximum: refused before anything is sent.
 before = state()["lastRequest"]

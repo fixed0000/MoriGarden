@@ -123,12 +123,15 @@ public sealed class ChaoDrawingRecord
     public string SubjectName { get; set; }="";
     // The subject's own colour at the time (a friend's body colour), so the drawing never changes later.
     public string Tint { get; set; }="";
+    // The author's own colour at the time (version 2 draws the author into its story).
+    public string AuthorTint { get; set; }="";
     public int Level { get; set; }=1;
     // The garden's clock (GardenSeconds of the owner's save) and the author's own lived time.
     public double CreatedAt { get; set; }
     public double AuthorSeconds { get; set; }
     public int Seed { get; set; }
-    public int Version { get; set; }=ChaoDrawingComposer.Version;
+    // (A record that does not say is an old one.)
+    public int Version { get; set; }=1;
     // The memory it came from (key and its words at the time), when there was one.
     public string? Memory { get; set; }
     public string? MemoryText { get; set; }
@@ -206,9 +209,10 @@ internal sealed class DrawRandom
     internal T Pick<T>(IReadOnlyList<T> items)=>items[Int(items.Count)];
 }
 
-public static class ChaoDrawingComposer
+public static partial class ChaoDrawingComposer
 {
-    public const int Version=1;
+    // The algorithm new drawings are made with. Published versions never change: 1 = G.5, 2 = G.5A stories.
+    public const int Version=2;
     public const float Aspect=4f/3f;
 
     // The crayon box (a child's set). Semantic names are asked for; the level's colour budget decides
@@ -223,10 +227,10 @@ public static class ChaoDrawingComposer
 
     public static DrawingComposition Compose(ChaoDrawingRecord record,float? seconds=null)
     {
-        // Version 1 is the only published algorithm; any record (older or newer) is drawn by its own
-        // branch: an unknown future version falls back to version 1 rather than failing.
+        // A record is always drawn by its own version's branch: an old album never changes. (An unknown
+        // future version is drawn by the newest one known here rather than failing.)
         var b=new Builder(record);
-        b.Compose();
+        if(record.Version>=2)b.ComposeStory();else b.Compose();
         return b.Finish(seconds);
     }
 
@@ -242,7 +246,7 @@ public static class ChaoDrawingComposer
     // How long a level draws (seconds of active time), before an optional caller's fit.
     public static (float Min,float Max) Duration(int level)=>Math.Clamp(level,1,5) switch{1=>(8f,12f),2=>(11f,16f),3=>(15f,21f),4=>(19f,27f),_=>(24f,34f)};
 
-    private sealed class Builder
+    private sealed partial class Builder
     {
         private readonly ChaoDrawingRecord r;
         private readonly DrawingHand hand;
@@ -254,6 +258,7 @@ public static class ChaoDrawingComposer
         internal Builder(ChaoDrawingRecord record)
         {
             r=record;level=Math.Clamp(record.Level,1,5);hand=DrawingHand.For(level);
+            if(record.Version>=2)hand=hand with{ColorBudget=StoryBudget[level]};
             rnd=new DrawRandom(record.Seed,record.Theme+"|"+record.Subject);
         }
 
@@ -897,7 +902,7 @@ public static class ChaoDrawingComposer
                 t+=s.Seconds+hand.Pause*r2.Range(.45f,1.3f)+(s.Fill ? .1f : 0);
             }
             float natural=t;
-            var (min,max)=Duration(level);
+            var (min,max)=Duration(level,r.Version);
             float target=seconds ?? Math.Clamp(natural,min,max);
             float k=target/MathF.Max(.01f,natural);
             foreach(var s in strokes){s.Start*=k;s.Seconds*=k;}
@@ -919,16 +924,20 @@ public sealed class DrawingCanvas
     private float[] done=Array.Empty<float>();
     private DrawingComposition? composition;
     public static readonly DrawColor Paper=DrawColor.Hex("fbf7ec");
-    public DrawingCanvas(int width=192,int height=144)
+    // Transparent: a drawing with nothing under it (on the ground). The same strokes and the same wax; what is
+    // not drawn has no colour of its own (its hidden colour is taken from the nearest crayon, so soft edges
+    // never show a pale or dark rim).
+    public bool Transparent { get; }
+    public DrawingCanvas(int width=192,int height=144,bool transparent=false)
     {
-        Width=width;Height=height;Pixels=new byte[width*height*4];stamp=new int[width*height];Clear();
+        Transparent=transparent;Width=width;Height=height;Pixels=new byte[width*height*4];stamp=new int[width*height];Clear();
     }
     public void Clear()
     {
         for(int y=0;y<Height;y++)for(int x=0;x<Width;x++)
         {
             int i=(y*Width+x)*4;float grain=.985f+.015f*Noise(x,y,7);
-            Pixels[i]=(byte)(Paper.R*grain);Pixels[i+1]=(byte)(Paper.G*grain);Pixels[i+2]=(byte)(Paper.B*grain);Pixels[i+3]=255;
+            Pixels[i]=(byte)(Paper.R*grain);Pixels[i+1]=(byte)(Paper.G*grain);Pixels[i+2]=(byte)(Paper.B*grain);Pixels[i+3]=(byte)(Transparent ? 0 : 255);
         }
         Array.Clear(stamp);done=composition==null ? Array.Empty<float>() : new float[composition.Strokes.Count];
     }
@@ -967,6 +976,7 @@ public sealed class DrawingCanvas
         float cx=p.X*Width,cy=p.Y*Height;
         int x0=(int)MathF.Floor(cx-radius),x1=(int)MathF.Ceiling(cx+radius),y0=(int)MathF.Floor(cy-radius),y1=(int)MathF.Ceiling(cy+radius);
         float r2=radius*radius;
+        if(Transparent)Bleed(cx,cy,radius+2.5f,color);
         for(int y=Math.Max(0,y0);y<=Math.Min(Height-1,y1);y++)
             for(int x=Math.Max(0,x0);x<=Math.Min(Width-1,x1);x++)
             {
@@ -979,9 +989,29 @@ public sealed class DrawingCanvas
                 float grain=Noise(x,y,index%5);
                 float alpha=fill ? .62f+.30f*grain : .80f+.20f*grain;
                 int i=j*4;
+                if(Transparent)
+                {
+                    // Without paper the crayon covers a little better: only its own wax carries the colour.
+                    alpha=fill ? .80f+.20f*grain : .92f+.08f*grain;
+                    float under=Pixels[i+3]/255f,all=alpha+under*(1-alpha),share=alpha/all;
+                    Pixels[i]=(byte)(Pixels[i]+(color.R-Pixels[i])*share);
+                    Pixels[i+1]=(byte)(Pixels[i+1]+(color.G-Pixels[i+1])*share);
+                    Pixels[i+2]=(byte)(Pixels[i+2]+(color.B-Pixels[i+2])*share);
+                    Pixels[i+3]=(byte)MathF.Round(all*255);
+                    continue;
+                }
                 Pixels[i]=(byte)(Pixels[i]+(color.R-Pixels[i])*alpha);
                 Pixels[i+1]=(byte)(Pixels[i+1]+(color.G-Pixels[i+1])*alpha);
                 Pixels[i+2]=(byte)(Pixels[i+2]+(color.B-Pixels[i+2])*alpha);
+            }
+    }
+    private void Bleed(float cx,float cy,float radius,DrawColor color)
+    {
+        for(int y=Math.Max(0,(int)(cy-radius));y<=Math.Min(Height-1,(int)(cy+radius));y++)
+            for(int x=Math.Max(0,(int)(cx-radius));x<=Math.Min(Width-1,(int)(cx+radius));x++)
+            {
+                int i=(y*Width+x)*4;
+                if(Pixels[i+3]==0){Pixels[i]=color.R;Pixels[i+1]=color.G;Pixels[i+2]=color.B;}
             }
     }
     private static float Noise(int x,int y,int salt)

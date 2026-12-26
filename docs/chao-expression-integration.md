@@ -121,3 +121,7 @@ Launched ordinary MoriGarden on `artifacts/expression-1.6A-08f7c424/expression-1
 The new pane fits the existing window and updates actual expression/pose/source/weights rather than inventing a pose from saved data. Normal game rendered without errors. Both game and editor remain open, with the editor on Expression for Mori.
 
 Compared the copied saved roster with the frozen canonical audit: all four IDs/names, Statistics, thirteen Personality values, ActivityHabits, LearnedPreferences, fixed favorites and directed SocialLinks retained. All 122 original save/slot files still match pre-test hashes; all 270 backup copies verify. Ordinary play may naturally advance meters/history inside the preview copy only. No original save was overwritten, no replacement Mori was generated, and no migration was needed. Result awaits user approval; no later stage was begun.
+
+## G.5A update
+
+The selection rules, the rhythm of background moods and the eye shapes changed in G.5A. See [chao-drawing-emotions-g5a.md](chao-drawing-emotions-g5a.md).

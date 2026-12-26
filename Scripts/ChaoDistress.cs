@@ -8,6 +8,9 @@ internal sealed class ChaoDistress
     private float lying, reacting, wakeUpset, sulking, waterUpset;
 
     public bool Upset => bounced || lying>0 || reacting>0 || wakeUpset>0 || sulking>0 || waterUpset>0;
+    // Why, for the face diagnostics: every upset here has a concrete cause and an end.
+    internal string Why=>bounced || lying>0 || reacting>0 ? "Thrown and fell" : sulking>0 ? "Sulking after being woken" : waterUpset>0 ? "Thrown into the water" : wakeUpset>0 ? "Woken by being picked up" : "";
+    internal float Remaining=>bounced ? 0 : Mathf.Max(Mathf.Max(lying+(lying>0 ? 2.4f : 0),reacting),Mathf.Max(wakeUpset,Mathf.Max(sulking,waterUpset)));
     public bool Busy => lying>0 || reacting>0 || sulking>0;
 
     internal ChaoDistress BetweenScenes()
@@ -83,7 +86,7 @@ internal sealed class ChaoDistress
         {
             bounced=true;
             state?.ObserveEvent(ChaoStateEvent.Frightened,"throw-impact");
-            (art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(true);
+            (art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(true,"Thrown and fell");
             velocity=velocity.Bounce(normal)*.31f;
             velocity.Y=Mathf.Clamp(velocity.Y,2.15f,3.5f);
             return false;

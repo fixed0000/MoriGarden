@@ -180,7 +180,7 @@ internal sealed class ChaoInteractionLayer
             else State!.Carry.Lifted(ImportedChao.PlayerCarry);
             StepPhysiology(dt);
             Distress.Tick(dt);
-            (Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(Distress.Upset);
+            (Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetDistressed(Distress.Upset,Distress.Why);
             a.Rest.Cancel(); a.Leisure.Cancel(Art);
             a.IslandNap.Cancel(Art);
             ImportedChao.CloseEyes(Art,false);
@@ -496,7 +496,7 @@ internal sealed class ChaoInteractionLayer
         if (Art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
         {
             orb.SetUpset(Upset>0);
-            orb.SetDistressed(Distress.Upset);
+            orb.SetDistressed(Distress.Upset,Distress.Why);
         }
     }
 

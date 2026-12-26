@@ -70,7 +70,7 @@ public partial class GardenGame
                     musicGroup.Advance(dt,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
                 if(zone==GardenZone.Garden && (ballGame.Active || GardenToys.Any(t=>t.IsBeachBall && t.PlayActor!=null)))
                     ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
-                UpdateEggs(dt);StepMainChao(dt);AdvanceAcademyFrame(dt);
+                UpdateEggs(dt);StepMainChao(dt);AdvanceAcademyFrame(dt);ChaoGroundDrawings.Advance(dt);
             }
             void Frames(float seconds,float dt=.05f){for(float t=0;t<seconds-1e-4f;t+=dt)GardenFrame(dt);}
             void AcademyFrames(float seconds,float dt=.05f){for(float t=0;t<seconds-1e-4f;t+=dt){UpdateEggs(dt);StepMainChao(dt);AdvanceAcademyFrame(dt);}}
@@ -204,6 +204,76 @@ public partial class GardenGame
                 if(phases[^1]!=draw.Phase)phases.Add(draw.Phase);
                 return (phases,ink,paws);
             }
+            // G.5A: the finished drawing lies on the ground itself: transparent, on the relief, for its time only.
+            async System.Threading.Tasks.Task GroundChecks(PetState author,ChaoDrawing draw,ChaoDrawingRecord record)
+            {
+                var left=ChaoGroundDrawings.All.SingleOrDefault(d=>d.Id==record.Id);
+                Check(left is {Finished:true,Fading:false} && left.Sheet.OnGround && left.Sheet.Lying && !left.Sheet.CrayonShown,"the finished drawing stays on the ground after the Chao has got up, without the crayon");
+                var s=left!.Sheet;var pixels=s.Canvas.Pixels;int empty=0,drawn=0;
+                for(int i=3;i<pixels.Length;i+=4)if(pixels[i]==0)empty++;else drawn++;
+                Check(s.FindChildren("Paper","",true,false).Count==0 && s.Canvas.Transparent && empty>0 && drawn>pixels.Length/4*.08f,$"there is no paper: what is not drawn is fully transparent ({100f*empty/(pixels.Length/4):0} % of the area)");
+                var corners=new[]{0,s.Canvas.Width-1,(s.Canvas.Height-1)*s.Canvas.Width,s.Canvas.Height*s.Canvas.Width-1}.Count(i=>pixels[i*4+3]==0);
+                Check(corners>=3,$"no rectangle shows: {corners} of 4 corners are empty");
+                Check(Relief(s) is var worst && worst<=.004f && s.GroundHits>=(DrawingSheet.GroundColumns+1)*(DrawingSheet.GroundRows+1)*.98f,
+                    $"the lines lie on the ground everywhere (largest gap to the surface {worst*1000:0.0} mm, {s.GroundHits} points, relief {(s.GroundRange.High-s.GroundRange.Low)*1000:0} mm)");
+                int kept=author.Drawings.Count;string album=JsonSerializer.Serialize(author.Drawings);
+                await ViewDrawing(s,"g5a-ground-finished");
+                float before=left.Left;ChaoGroundDrawings.Advance(10);
+                Check(Math.Abs(before-left.Left-10)<.01f && s.Strength==1,"it lies at full strength for its configured time ("+ChaoGroundDrawings.Config.LifetimeSeconds+" s)");
+                ChaoGroundDrawings.Advance(left.Left+.01f);ChaoGroundDrawings.Advance(ChaoGroundDrawings.Config.FadeSeconds*.6f);
+                Check(left.Fading && s.Strength is >.05f and <.95f,$"then it fades smoothly (strength {s.Strength:0.00})");await ViewDrawing(s,"g5a-ground-fading");
+                ChaoGroundDrawings.Advance(ChaoGroundDrawings.Config.FadeSeconds);
+                Check(ChaoGroundDrawings.All.All(d=>d.Id!=record.Id) && (!GodotObject.IsInstanceValid(s) || s.IsQueuedForDeletion()),"and is gone from the garden");
+                Check(author.Drawings.Count==kept && JsonSerializer.Serialize(author.Drawings)==album,"the album keeps the drawing unchanged after it has faded from the ground");
+                // Uneven ground: bumps and a slope (the resting place above is flat). The lines follow every bump.
+                {
+                    var at=new Vector3(3.5f,0,4.5f);at=ChaoGroundNavigation.CheckPoint(friend,at,NavigationContext.Garden,0,.5f).Floor+Vector3.Up*.08f;
+                    float Height(float x,float z)=>.018f*Mathf.Sin(x*11)*Mathf.Cos(z*9)+.10f*x;
+                    var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);
+                    for(int x=-30;x<30;x++)for(int z=-30;z<30;z++)
+                        foreach(var (i,j) in new[]{(0,0),(1,0),(1,1),(0,0),(1,1),(0,1)}){float px=(x+i)*.02f,pz=(z+j)*.02f;tool.AddVertex(new(px,Height(px,pz),pz));}
+                    tool.GenerateNormals();var mesh=tool.Commit();
+                    var hill=new StaticBody3D{Name="CheckRelief",CollisionLayer=1};hill.AddChild(new MeshInstance3D{Mesh=mesh,MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color("8a6f4d"),Roughness=1}});
+                    hill.AddChild(new CollisionShape3D{Shape=mesh.CreateTrimeshShape()});world.AddChild(hill);hill.GlobalPosition=at;
+                    await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                    var bumpy=new DrawingSheet(ChaoDrawingComposer.Compose(new ChaoDrawingRecord{Id="relief",Theme="garden",Level=5,Seed=5,Version=ChaoDrawingComposer.Version,AuthorTint="e6ce61",Tint="668ce2"}),.5f,384,ground:true);
+                    world.AddChild(bumpy);bumpy.GlobalPosition=at;bumpy.LayOnGround();
+                    float gap=Relief(bumpy),range=(bumpy.GroundRange.High-bumpy.GroundRange.Low)*1000;
+                    Check(range>=40 && gap<=.003f,$"on uneven ground (relief {range:0} mm) the lines and the crayon stay on the surface: largest gap {gap*1000:0.0} mm");
+                    bumpy.Complete();bumpy.PutDown();var from=at+new Vector3(-.25f,.42f,-.42f);View(from,at);await Shot("g5a-ground-relief");
+                    foreach(var node in new Node3D[]{bumpy,hill}){node.GetParent().RemoveChild(node);node.QueueFree();}
+                }
+                // Never an endless pile.
+                var piled=new List<DrawingSheet>();
+                for(int i=0;i<ChaoGroundDrawings.Config.Maximum+3;i++)
+                {
+                    var one=new DrawingSheet(ChaoDrawingComposer.Compose(record),.2f,64,ground:true);world.AddChild(one);one.GlobalPosition=new(-4+i*.4f,0,3);one.LayOnGround();one.Complete();
+                    piled.Add(one);ChaoGroundDrawings.Leave(one,new ChaoDrawingRecord{Id="pile-"+i,AuthorId="pile",Theme=record.Theme,Seed=i},true);
+                }
+                ChaoGroundDrawings.Advance(.1f);ChaoGroundDrawings.Advance(ChaoGroundDrawings.Config.FadeSeconds+.1f);
+                Check(ChaoGroundDrawings.All.Count==ChaoGroundDrawings.Config.Maximum && ChaoGroundDrawings.All.All(d=>d.Id is not ("pile-0" or "pile-1" or "pile-2")),$"at most {ChaoGroundDrawings.Config.Maximum} drawings lie in the garden: the oldest fade first");
+                ChaoGroundDrawings.Advance(ChaoGroundDrawings.Config.LifetimeSeconds+.1f);ChaoGroundDrawings.Advance(ChaoGroundDrawings.Config.FadeSeconds+.1f);
+                Check(ChaoGroundDrawings.All.Count==0,"after their time the garden is clean again");
+            }
+            // The largest distance between the drawn layer and the real ground, between its own grid points too.
+            float Relief(DrawingSheet s)
+            {
+                float worst=0;var space=GetWorld3D().DirectSpaceState;
+                for(int i=0;i<=20;i++)for(int j=0;j<=15;j++)
+                {
+                    var p=s.World(new DrawPoint(i/20f,j/15f));
+                    var hit=space.IntersectRay(PhysicsRayQueryParameters3D.Create(p+Vector3.Up*.3f,p-Vector3.Up*.3f,1));
+                    if(hit.Count>0 && (GodotObject)hit["collider"] is not (CharacterBody3D or RigidBody3D))worst=Math.Max(worst,Math.Abs(((Vector3)hit["position"]).Y-p.Y));
+                }
+                return worst;
+            }
+            async System.Threading.Tasks.Task ViewDrawing(DrawingSheet s,string name)
+            {
+                // Seen as the drawer saw it, with the Chao out of the picture for the shot.
+                var hide=GardenChao().Select(l=>l.Body).Where(n=>n.Visible).ToArray();foreach(var n in hide)n.Visible=false;
+                var at=s.GlobalPosition;View(at-s.GlobalBasis.Z.Normalized()*.25f+Vector3.Up*.5f,at);await Shot(name);
+                foreach(var n in hide)n.Visible=true;
+            }
             void Nothing(string what,ChaoDrawing draw,CharacterBody3D body,PetState state,int album,int level)
             {
                 Check(!draw.Active && Sheets()==0 && ChaoDrawingStage.Active.All(d=>d.Body!=body) && SpotReservations()==0 && draw.Reservation==null,
@@ -319,6 +389,7 @@ public partial class GardenGame
             float scaleA=Mathf.Max(.4f,Node(a).Layer.Art.GlobalBasis.Scale.Y);
             CheckPaws($"{A.Name} ({A.LifeStage})",pawsA.Select(p=>(p.Item1,p.Item2,p.Item3,p.Item4,p.Item5,p.Item6)).ToList(),scaleA);
             Check(Sheets()==0 && SpotReservations()==0 && ChaoDrawingStage.Active.Count==0,"after the drawing: no sheet, no reservation, nobody on the stage");
+            await GroundChecks(A,drawA,startRecord);
             int decidedM=eyeM.Watched+eyeM.Glanced+eyeM.Ignored-seenM,decidedB=eyeB.Watched+eyeB.Glanced+eyeB.Ignored-seenB;
             Check(decidedM<=2 && decidedB<=2,$"Chao nearby take a drawing in at most once while busy and once when free (Mori {decidedM}: {eyeM.LastChoice}, {b.Chao!.Name} {decidedB}: {eyeB.LastChoice})");
             Check(maxWatchers<=ChaoDrawingStage.MaximumWatchers && minWatchDistance>=.6f,$"watchers stay beside the drawer, never on the paper (closest {minWatchDistance:0.00} m)");
@@ -531,6 +602,9 @@ public partial class GardenGame
             Check(Drawing(drawA,()=>Node(a),()=>Node(a).Layer.Art,()=>A),"a drawing starts (higher priority)");
             AdapterFor(nodeA).CancelAction("A higher-priority action");GardenFrame(.05f);
             Nothing("a higher-priority action",drawA,nodeA,A,albumA,3);
+            Check(ChaoGroundDrawings.All.Any(d=>!d.Finished && d.Fading),"what was drawn of an interrupted picture fades from the ground");
+            Frames(ChaoGroundDrawings.Config.UnfinishedSeconds+.3f);
+            Check(ChaoGroundDrawings.All.All(d=>d.Finished),"a moment later nothing of it is left");
             // A lost surface: the ground under the paper is no longer drawable.
             Fresh();Reset(new(-2,0,4));Frames(1);
             Check(Drawing(drawA,()=>Node(a),()=>Node(a).Layer.Art,()=>A),"a drawing starts (surface)");
@@ -637,23 +711,24 @@ public partial class GardenGame
                     int i=0;var list=records.ToList();
                     foreach(var r in list)
                     {
-                        var s=new DrawingSheet(ChaoDrawingComposer.Compose(r),.62f,256);world.AddChild(s);
-                        // The camera looks along +Z: the paper faces +Z (upright for it) and +X is its left.
-                        var floor=ChaoGroundNavigation.CheckPoint(friend,centre+new Vector3(((list.Count-1)/2f-i)*.7f,0,0),NavigationContext.Garden,0,.35f).Floor;
-                        s.GlobalTransform=new Transform3D(Basis.LookingAt(Vector3.Forward,Vector3.Up),floor+Vector3.Up*.01f);s.Complete();s.Appear(1);made5.Add(s);i++;
+                        var s=new DrawingSheet(ChaoDrawingComposer.Compose(r),.68f,384,ground:true);world.AddChild(s);
+                        // On the ground itself, as in the garden: the camera looks along +Z, +X is its left.
+                        var floor=ChaoGroundNavigation.CheckPoint(friend,centre+new Vector3(((list.Count-1)/2f-i)*.78f,0,0),NavigationContext.Garden,0,.35f).Floor;
+                        s.GlobalTransform=new Transform3D(Basis.LookingAt(Vector3.Forward,Vector3.Up),floor);s.LayOnGround();s.Complete();s.PutDown();made5.Add(s);i++;
                     }
                 }
+                async System.Threading.Tasks.Task Each(string name){for(int i=0;i<made5.Count;i++){var at=made5[i].GlobalPosition;View(at+new Vector3(0,.50f,-.16f),at);await Shot($"{name}-{i+1}");}}
                 void Clear(){foreach(var s in made5){s.GetParent()?.RemoveChild(s);s.QueueFree();}made5.Clear();}
                 var hideChao=GardenChao().Select(l=>l.Body).Where(n=>n.Visible).ToArray();foreach(var n in hideChao)n.Visible=false;
-                Lay(Enumerable.Range(1,5).Select(l=>new ChaoDrawingRecord{Id="shot-flower-"+l,AuthorName=A.Name,Theme="flower",Level=l,Seed=4242}));
+                Lay(Enumerable.Range(1,5).Select(l=>new ChaoDrawingRecord{Id="shot-flower-"+l,AuthorName=A.Name,Theme="flower",Level=l,Seed=4242,Version=ChaoDrawingComposer.Version,AuthorTint="e6ce61"}));
                 View(centre+new Vector3(0,2.05f,-.75f),centre+new Vector3(0,0,.05f));await Shot("drawing-04-levels-flower");
                 Clear();
-                Lay(Enumerable.Range(1,5).Select(l=>new ChaoDrawingRecord{Id="shot-chao-"+l,AuthorName=A.Name,Theme="chao",Level=l,Seed=777,Tint="7fb2e6"}));
-                await Shot("drawing-05-levels-chao");
+                Lay(Enumerable.Range(1,5).Select(l=>new ChaoDrawingRecord{Id="shot-chao-"+l,AuthorName=A.Name,Theme="chao",Level=l,Seed=777,Tint="7fb2e6",Version=ChaoDrawingComposer.Version,AuthorTint="e6ce61"}));
+                await Shot("drawing-05-levels-chao");await Each("g5a-level");
                 Clear();
                 Lay(new[]{("tree","",""),("pond","",""),("friends","b","Pip"),("imagination","rainbow",""),("player","","")}.Select((x,i)=>
-                    new ChaoDrawingRecord{Id="shot-theme-"+i,AuthorName=A.Name,Theme=x.Item1,Subject=x.Item2,SubjectName=x.Item3,Level=5,Seed=31+i*17,Tint="e6ce61"}));
-                await Shot("drawing-06-themes-level5");
+                    new ChaoDrawingRecord{Id="shot-theme-"+i,AuthorName=A.Name,Theme=x.Item1,Subject=x.Item2,SubjectName=x.Item3,Level=5,Seed=31+i*17,Tint="dd605b",Version=ChaoDrawingComposer.Version,AuthorTint="e6ce61"}));
+                await Shot("drawing-06-themes-level5");await Each("g5a-story");
                 Clear();
                 foreach(var n in hideChao)n.Visible=true;
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

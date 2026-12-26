@@ -102,7 +102,7 @@ public static class ChaoDrawingIdeas
         Id=id ?? Guid.NewGuid().ToString("N"),AuthorId=c.AuthorId,AuthorName=c.Author.Name,Theme=idea.Choice.Theme,Subject=idea.Choice.Subject,
         SubjectName=idea.Choice.SubjectName,Tint=idea.Choice.Theme is ChaoDrawingThemes.Walk or ChaoDrawingThemes.Outing ? c.AuthorTint : idea.Choice.Tint,
         Level=Math.Clamp(level,1,ChaoCreativeSkills.MaxLevel),CreatedAt=gardenSeconds,AuthorSeconds=c.Author.History.Seconds,Seed=seed,
-        Version=ChaoDrawingComposer.Version,Memory=idea.Choice.Memory,MemoryText=idea.Choice.MemoryText
+        Version=ChaoDrawingComposer.Version,AuthorTint=c.AuthorTint,Memory=idea.Choice.Memory,MemoryText=idea.Choice.MemoryText
     };
 
     public static string ToyTitle(string id)=>id switch{"toy-car"=>"Toy Car","rattle"=>"Rattle","beach-ball"=>"Beach Ball","flute"=>"Flute","drums"=>"Drums",
@@ -138,7 +138,7 @@ public static class ChaoAlbum
             d.Level=Math.Clamp(d.Level,1,ChaoCreativeSkills.MaxLevel);
             d.Theme=ChaoDrawingThemes.Known(d.Theme) ? d.Theme : ChaoDrawingThemes.Flower;
             d.Version=d.Version<=0 ? 1 : d.Version;
-            d.Subject??="";d.SubjectName??="";d.Tint??="";d.AuthorId??="";d.AuthorName??="";
+            d.Subject??="";d.SubjectName??="";d.Tint??="";d.AuthorTint??="";d.AuthorId??="";d.AuthorName??="";
             if(!double.IsFinite(d.CreatedAt))d.CreatedAt=0;
             if(!double.IsFinite(d.AuthorSeconds))d.AuthorSeconds=0;
         }

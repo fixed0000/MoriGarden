@@ -1938,6 +1938,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--place-preferences-check")){RunPlaceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--learned-check")){RunLearnedCheckMode();return true;}
         // U.8.0 measurement probe (separate class, reads GardenGame through reflection; no new members here).
+        if(OS.GetCmdlineUserArgs().Contains("--face-audit"))return ChaoFaceAudit.Run(this);
         if(OS.GetCmdlineUserArgs().Contains("--autonomy-twin-probe"))return AutonomyTwinProbe.Run(this);
         if(OS.GetCmdlineUserArgs().Contains("--personality-decisions-check")){RunPersonalityDecisionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--activity-check")){RunActivityCheckMode();return true;}

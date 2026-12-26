@@ -14,7 +14,8 @@ public partial class ImportedChao
     internal float PresentationClock=>presentationClock;
     private Random microRandom=new(Guid.NewGuid().GetHashCode());
     private float presentationClock,blinkAt,blinkAge=-1,nextIdleLook,idleYaw,idlePitch;
-    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight;
+    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight,angryWeight,focusWeight,tiredWeight;
+    private ChaoBackgroundMoodRhythm backgroundMood=new();
     private ChaoExpression requestedExpression;
     private ChaoAction? expressionAction;
     private float expressionUntil,expressionIntensity=1,visualIntensity;
@@ -32,6 +33,18 @@ public partial class ImportedChao
                 (shapes.Sleep.IsVisibleInTree() ? 1 : 0)+(shapes.Squint.IsVisibleInTree() ? 1 : 0));
         return worst;
     }
+    // Diagnostics: the lid as drawn right now: the smallest eye opening (1 = fully open) and the slant toward
+    // the nose (> 0: the inner corners are lowered, a frown; < 0: the outer ones, a sad look).
+    internal (float Opening,float InnerSlant) DrawnLid()
+    {
+        float opening=1,slant=0;
+        foreach(var (mesh,lid) in lids)
+        {
+            float o=(float)lid.Half.GetShaderParameter("openness").AsDouble();if(o>=opening)continue;
+            opening=o;slant=EyeSide(mesh)*(float)lid.Half.GetShaderParameter("slant").AsDouble();
+        }
+        return (opening,slant);
+    }
     internal float BlinkDeadline=>blinkAt;
     internal PetState? PresentationState=>personality;
     internal ChaoExpressionDiagnostic ExpressionDiagnostics
@@ -41,7 +54,67 @@ public partial class ImportedChao
             var mood=personality?.Mood.Snapshot;var d=expressionDecision;
             return new(mood?.DominantEmotion,mood?.EmotionIntensity ?? 0,mood?.Valence ?? 0,mood?.Arousal ?? 0,
                 Expression.ToString(),PoseKind.ToString(),d?.Source.ToString() ?? "Neutral",d?.PersonalityMultiplier ?? 1,
-                d?.VisualIntensity ?? 0,visualIntensity,BlinkAmount,d?.ProtectedAnimation ?? !ChaoExpressionLayer.IsFree(PoseKind),d?.SuppressionReason ?? "Not yet presented",IdleGestureDiagnostics,VocalDiagnostics);
+                d?.VisualIntensity ?? 0,visualIntensity,BlinkAmount,d?.ProtectedAnimation ?? !ChaoExpressionLayer.IsFree(PoseKind),d?.SuppressionReason ?? "Not yet presented",IdleGestureDiagnostics,VocalDiagnostics,
+                FaceReason,FaceController,FaceRemaining,eyeShape.ToString());
+        }
+    }
+    // Why this face, who decides it and how long it still lasts: read from the same decision the eyes are drawn
+    // from, never computed a second way.
+    private string FaceReason
+    {
+        get
+        {
+            var d=expressionDecision;if(d==null)return "Not yet presented";
+            if(sportMotionDriven)return d.SuppressionReason;
+            if(eyesClosed)return PoseKind==ChaoPoseKind.Distress ? "Crying or bowing" : PoseKind is ChaoPoseKind.Sleep or ChaoPoseKind.Rest ? "Asleep" : "The action closes the eyes";
+            if(eyesSquint)return PoseKind==ChaoPoseKind.Distress ? (halfReason.Length>0 ? halfReason : "Scolds the other Chao after a ball conflict") : "Struggles in the water";
+            if(eyesHalf)return halfReason;
+            if(eyesHappy)return "A pleasant moment (heart or joyful sign)";
+            var reaction=personality?.Mood.DecidingReaction;
+            return d.Source switch
+            {
+                ChaoExpressionSource.Mood=>reaction!=null ? (Expression==ChaoExpression.Angry ? "Several offences at once: " : "Reaction to ")+reaction.Source : MeterReason(personality),
+                ChaoExpressionSource.Forced or ChaoExpressionSource.Action when ExpressionCurrent && requestedExpression==Expression=>"Shown by "+ExpressionOwnerName+(expressionAction!=null ? " / "+expressionAction.Type : ""),
+                ChaoExpressionSource.Action when PoseKind==ChaoPoseKind.Thought=>"Thinking",
+                ChaoExpressionSource.Action when PoseKind==ChaoPoseKind.Sleep=>"Asleep",
+                ChaoExpressionSource.Action=>"Ordinary face during "+PoseKind,
+                _ when PoseKind==ChaoPoseKind.Held && HeldReason.Length>0=>HeldReason,
+                _=>d.SuppressionReason.StartsWith("Background mood resting") ? $"Ordinary face; {MeterReason(personality)} shows again in {backgroundMood.NextIn(BackgroundFace,presentationClock):0} s" : "Ordinary face: no strong emotion"
+            };
+        }
+    }
+    private ChaoExpression BackgroundFace=>personality==null ? ChaoExpression.Neutral : ChaoExpressiveness.FromMood(personality.Mood.Snapshot);
+    private static string MeterReason(PetState? s)=>s==null ? "No bound mood" : s.Mood.Snapshot.DominantEmotion switch
+    {
+        ChaoEmotion.Sad=>$"Joy is low ({s.Joy:0})",ChaoEmotion.Lonely=>$"Lonely (social need {s.SocialNeed:0})",
+        ChaoEmotion.Sleepy=>$"Tired (energy {s.Energy:0})",ChaoEmotion.Frustrated=>$"Hungry (fullness {s.Fullness:0})",
+        ChaoEmotion.Happy=>$"Joyful (joy {s.Joy:0})",_=>"Neutral mood"
+    };
+    private string FaceController
+    {
+        get
+        {
+            if(sportMotionDriven)return "Sport animation";
+            if(eyesClosed || eyesSquint)return "Pose "+PoseKind;
+            if(eyesHalf || eyesHappy)return PoseKind==ChaoPoseKind.Distress ? "Pose Distress" : "Mood orb";
+            return expressionDecision?.Source switch
+            {
+                ChaoExpressionSource.Mood=>personality?.Mood.DecidingReaction!=null ? "Mood reaction" : "Mood meters",
+                ChaoExpressionSource.Forced or ChaoExpressionSource.Action when ExpressionCurrent && requestedExpression==Expression=>ExpressionOwnerName ?? "Action",
+                ChaoExpressionSource.Action=>"Pose "+PoseKind,
+                _=>PoseKind==ChaoPoseKind.Held && Expression!=ChaoExpression.Neutral ? "Held comfort" : "Base expression"
+            };
+        }
+    }
+    private float? FaceRemaining
+    {
+        get
+        {
+            if(sportMotionDriven || eyesClosed || eyesSquint || eyesHalf || eyesHappy || expressionDecision==null)return null;
+            if(expressionDecision.Source==ChaoExpressionSource.Mood)
+                return personality!.Mood.DecidingReaction is {} r ? (float)Math.Max(0,r.ExpiresAt-personality.Mood.Now) :
+                    float.IsInfinity(ChaoBackgroundMoodRhythm.Timing(Expression,personality.Personality,personality.Energy).Show) ? null : (float)backgroundMood.Remaining(Expression,presentationClock);
+            return ExpressionCurrent && requestedExpression==Expression && expressionDecision.Source!=ChaoExpressionSource.Neutral ? expressionUntil-presentationClock : null;
         }
     }
     private Vector3? attention;
@@ -94,6 +167,7 @@ public partial class ImportedChao
         next.individualPhase=previous.individualPhase;
         next.individualPace=previous.individualPace;
         next.idleGestures=previous.idleGestures;
+        next.backgroundMood=previous.backgroundMood;
         if(!preserveInteraction)return;
         next.flightClock=previous.flightClock;
         next.flightWeight=previous.flightWeight;
@@ -139,6 +213,7 @@ public partial class ImportedChao
         }
         if(model.idleGestures==null && !string.IsNullOrWhiteSpace(id))model.idleGestures=new(id);
         if(!string.IsNullOrWhiteSpace(id))model.BindVocal(id);
+        if(!ReferenceEquals(model.personality,state))model.backgroundMood.Clear();
         model.personality=state;model.heldExternally=held;
         if(!held)ReleasePose(model,PlayerCarry);
     }
@@ -357,26 +432,19 @@ public partial class ImportedChao
         attention=attentionRequests.Resolve(presentationClock);
         if(PoseKind!=ChaoPoseKind.Held){heldFace=ChaoExpression.Neutral;heldIntensity=0;HeldReason="";heldInputs=null;}
         presentationPoseWritten=poseSerial!=lastPresentationPose;
+        var reaction=personality?.Mood.DecidingReaction;
+        // Only a face the player can see spends its episode: asleep or busy, the meters wait.
+        bool background=personality==null || reaction!=null || !(ChaoExpressionLayer.IsFree(PoseKind) || PoseKind==ChaoPoseKind.Held) ||
+            backgroundMood.Shown(BackgroundFace,presentationClock,personality.Personality,personality.Energy,individualPhase/Mathf.Tau);
         expressionDecision=ChaoExpressionLayer.Evaluate(PoseKind,eyesClosed,eyesSquint,eyesHalf,eyesHappy,heldExternally,
             personality?.Mood.Snapshot,personality?.Personality,ExpressionCurrent ? requestedExpression : null,expressionIntensity,expressionPose,
-            moodFromReaction:personality?.Mood.DecidingReaction!=null,heldComfort:heldFace,heldComfortIntensity:heldIntensity);
+            moodFromReaction:reaction!=null,heldComfort:heldFace,heldComfortIntensity:heldIntensity,
+            angry:eyesHalf ? halfAngry : personality?.Mood.Angry==true,backgroundShown:background,
+            reactionStrength:personality==null ? 1 : ChaoExpressiveness.ReactionStrength(reaction,personality.Mood.Now));
         Expression=expressionDecision.Expression;
         if(Expression!=previousExpression){emotionSince=presentationClock;previousExpression=Expression;}
         float speed=personality==null ? 7 : ChaoExpressiveness.Response(personality);
-        visualIntensity=Ease(visualIntensity,expressionDecision.VisualIntensity,speed,dt);
-        happyWeight=Ease(happyWeight,Expression is ChaoExpression.Happy or ChaoExpression.Delighted ? expressionDecision.VisualIntensity : 0,speed,dt);
-        sadWeight=Ease(sadWeight,Expression==ChaoExpression.Sad ? expressionDecision.VisualIntensity : 0,speed,dt);
-        curiousWeight=Ease(curiousWeight,Expression==ChaoExpression.Curious ? expressionDecision.VisualIntensity : 0,speed,dt);
-        fearWeight=Ease(fearWeight,Expression==ChaoExpression.Afraid ? expressionDecision.VisualIntensity : 0,speed,dt);
-        surpriseWeight=Ease(surpriseWeight,Expression==ChaoExpression.Surprised ? expressionDecision.VisualIntensity : 0,speed,dt);
-        delightWeight=Ease(delightWeight,Expression==ChaoExpression.Delighted ? expressionDecision.VisualIntensity : 0,speed,dt);
-        annoyWeight=Ease(annoyWeight,Expression==ChaoExpression.Annoyed ? expressionDecision.VisualIntensity : 0,speed,dt);
-        sleepWeight=eyesClosed ? 1 : Ease(sleepWeight,0,10,dt);
-        squintWeight=Ease(squintWeight,eyesSquint ? 1 : 0,10,dt);
-        // Sleepy: heavy level lids. Annoyed: lower lids with the inner slant (see ApplyEyeSurfaces), so the two
-        // no longer look alike and a drowsy Chao does not read as a cross one.
-        float lidsTarget=Expression==ChaoExpression.Sleepy ? .5f : Expression==ChaoExpression.Annoyed ? .38f : Expression==ChaoExpression.Sad ? .25f : Expression==ChaoExpression.Focused ? .22f : 0;
-        lidWeight=Ease(lidWeight,lidsTarget*expressionDecision.VisualIntensity,7,dt);
+        EaseFace(expressionDecision,speed,dt);
         bool suppress=eyesClosed || eyesSquint;
         if(suppress)blinkAge=-1;
         else if(blinkSuppressed)blinkAt=presentationClock+ChaoExpressiveness.BlinkDelay(microRandom,personality);
@@ -413,6 +481,33 @@ public partial class ImportedChao
                 if(FindChild(name,true,false) is Node3D paw)paw.Rotation+=new Vector3(-joy*.16f-surpriseWeight*.2f*Mathf.Exp(-age*3),0,side*(joy*.14f+(-.07f*fearWeight)));
         }
         lastPresentationPose=poseSerial;
+    }
+    // The one place where a decision becomes the weights the eyes and the body are drawn from: the garden, the
+    // school, expeditions and races ease into it; sport clips (their own clock, no eased layer) take it at once.
+    private void EaseFace(ChaoExpressionDecision face,float speed,float dt,bool snap=false)
+    {
+        float intensity=face.VisualIntensity;
+        float To(float value,float target,float rate)=>snap ? target : Ease(value,target,rate,dt);
+        float When(bool shown)=>shown ? intensity : 0;
+        var e=face.Expression;
+        visualIntensity=To(visualIntensity,intensity,speed);
+        happyWeight=To(happyWeight,When(e is ChaoExpression.Happy or ChaoExpression.Delighted),speed);
+        sadWeight=To(sadWeight,When(e==ChaoExpression.Sad),speed);
+        curiousWeight=To(curiousWeight,When(e==ChaoExpression.Curious),speed);
+        fearWeight=To(fearWeight,When(e==ChaoExpression.Afraid),speed);
+        surpriseWeight=To(surpriseWeight,When(e==ChaoExpression.Surprised),speed);
+        delightWeight=To(delightWeight,When(e==ChaoExpression.Delighted),speed);
+        annoyWeight=To(annoyWeight,When(e==ChaoExpression.Annoyed),speed);
+        angryWeight=To(angryWeight,When(e==ChaoExpression.Angry),speed);
+        focusWeight=To(focusWeight,When(e==ChaoExpression.Focused),speed);
+        tiredWeight=To(tiredWeight,When(e==ChaoExpression.Sleepy && !eyesClosed),speed);
+        sleepWeight=eyesClosed ? 1 : snap ? 0 : Ease(sleepWeight,0,10,dt);
+        squintWeight=To(squintWeight,eyesSquint ? 1 : 0,10);
+        // G.5A: a level lowered lid reads as displeasure whatever it was meant to be, so only the faces that need
+        // a lid have one, and each has its own cut (ApplyEyeSurfaces): Annoyed and Angry fall towards the nose,
+        // Sad and tired fall outwards, and concentration or interest keep the whole open eye.
+        float lidsTarget=e switch{ChaoExpression.Sleepy=>.46f,ChaoExpression.Annoyed=>.30f,ChaoExpression.Angry=>.36f,ChaoExpression.Sad=>.14f,_=>0};
+        lidWeight=To(lidWeight,lidsTarget*intensity,7);
     }
     private void UpdateHead(float dt,Node3D actor)
     {
@@ -496,25 +591,33 @@ public partial class ImportedChao
         bool happyFace=Expression is ChaoExpression.Happy or ChaoExpression.Delighted;
         float sad=protectedPose && Expression!=ChaoExpression.Sad ? 0 : sadWeight;
         float annoyed=protectedPose && Expression!=ChaoExpression.Annoyed ? 0 : annoyWeight;
+        float angry=protectedPose && Expression!=ChaoExpression.Angry ? 0 : angryWeight;
         float curious=protectedPose && Expression!=ChaoExpression.Curious ? 0 : curiousWeight;
+        float focus=protectedPose && Expression!=ChaoExpression.Focused ? 0 : focusWeight;
+        float tired=protectedPose && Expression!=ChaoExpression.Sleepy ? 0 : tiredWeight;
         bool smile=eyesHappy || happyFace && happyWeight>=(eyeShape==EyeShape.Smile ? SmileExit : SmileEnter);
         eyeShape=closed>=.5f ? EyeShape.Closed : eyesSquint || squintWeight>=.5f ? EyeShape.Squint : smile ? EyeShape.Smile : EyeShape.Open;
-        float covered=Mathf.Max(BlinkAmount,lidWeight);
+        // Tired lids are not still: they sink and open again slowly, as if fighting sleep.
+        float heavy=tired*.09f*Mathf.Sin(presentationClock*1.3f+individualPhase);
+        float covered=Mathf.Max(BlinkAmount,Mathf.Max(0,lidWeight+heavy));
         foreach(var (mesh,lid) in lids)
         {
             float side=EyeSide(mesh);
-            float opening=1-Mathf.Max(covered,side<0 ? .12f*curious : 0);
-            mesh.MaterialOverride=opening<.999f ? lid.Half : lid.Original;
+            float opening=1-covered;
+            // Concentration narrows the eye from below; the upper lid (the one that frowns) stays up.
+            float lower=.17f*focus;
+            mesh.MaterialOverride=opening<.999f || lower>.001f ? lid.Half : lid.Original;lid.Half.SetShaderParameter("lower",lower);
             lid.Half.SetShaderParameter("openness",opening);lid.Half.SetShaderParameter("opacity",1f);
-            // Sadness lowers the outer corners; annoyance (like a scolding) lowers the inner ones. The two must
-            // never share a direction, or a sad Chao reads as a cross one.
-            if(PoseKind!=ChaoPoseKind.Distress)lid.Half.SetShaderParameter("slant",side*(.16f*annoyed-.18f*sad));
+            // Sadness and tiredness lower the outer corners; annoyance and anger (like a scolding) lower the inner
+            // ones. The two must never share a direction, or a sad Chao reads as a cross one.
+            if(PoseKind!=ChaoPoseKind.Distress)lid.Half.SetShaderParameter("slant",side*(.32f*annoyed+.52f*angry-.50f*sad-.36f*tired));
         }
         foreach(var (eye,shapes) in eyeShapes)
         {
             eye.Visible=eyeShape==EyeShape.Open;
             if(!eyeScales.TryGetValue(eye,out var rest))eyeScales[eye]=rest=eye.Scale;
-            eye.Scale=rest*new Vector3(1,1+(.07f*Mathf.Max(fearWeight,surpriseWeight)),1);
+            // Fear and surprise stretch the whole eye, interest opens it a little: the picture stays a complete open eye.
+            eye.Scale=rest*new Vector3(1,1+.07f*Mathf.Max(fearWeight,surpriseWeight)+.04f*curious,1);
             shapes.Happy.Visible=eyeShape==EyeShape.Smile;shapes.Sleep.Visible=eyeShape==EyeShape.Closed;shapes.Squint.Visible=eyeShape==EyeShape.Squint;
         }
     }

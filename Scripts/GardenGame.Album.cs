@@ -132,6 +132,7 @@ public partial class GardenGame
         var lines=new List<string>{record.Title,$"By {record.AuthorName}",
             $"Theme: {ChaoDrawingThemes.ThemeLabel(record.Theme)}",$"Drawing level {record.Level}",
             $"Drawn at garden time {(int)time.TotalHours:00}:{time:mm\\:ss}"};
+        if(ChaoDrawingComposer.Story(record) is {Length:>0} story)lines.Insert(1,story);
         if(!string.IsNullOrEmpty(record.MemoryText))lines.Add("Remembering: "+record.MemoryText);
         albumInfo.Text=string.Join("\n",lines);
     }

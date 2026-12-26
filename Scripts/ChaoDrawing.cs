@@ -34,21 +34,24 @@ internal static class ChaoDrawingStage
     internal static void End(CharacterBody3D body){drawers.RemoveAll(d=>d.Body==body || !Live(d));Publish();}
     internal static Drawer? Of(CharacterBody3D body)=>Active.FirstOrDefault(d=>d.Body==body);
     internal static Drawer? OfId(string id)=>Active.FirstOrDefault(d=>d.Id==id);
-    // Every sheet left in a world (diagnostics and checks: nothing may stay after a drawing ends).
+    // Every sheet somebody is working on (diagnostics and checks: none may stay after a drawing ends).
+    // Drawings that lie on the ground for their time belong to ChaoGroundDrawings.
     // (A second sheet in the same parent gets an engine name such as "@Node3D@n": match the type, not the name.)
-    internal static int SheetsIn(Node root)=>root.FindChildren("*","",true,false).Count(n=>n is DrawingSheet && !n.IsQueuedForDeletion());
+    internal static int SheetsIn(Node root)=>root.FindChildren("*","",true,false).Count(n=>n is DrawingSheet {Lying:false} && !n.IsQueuedForDeletion());
 }
 
 // G.5: a Chao draws on its own: a branch of ChaoLeisure next to singing and observation, one lifecycle
 // action "Drawing" of the Leisure category. The coordinator chose Leisure; in a free leisure moment the
 // shared creative policy decides whether this Chao feels like drawing (ChaoCreativePolicy). It then
 // picks a flat, dry spot with room for a sheet (reserved through the shared reservations), walks there
-// with the shared navigation, sits down, lays out the paper and takes a crayon, draws one whole picture
+// with the shared navigation, sits down, smooths the ground and takes a crayon, draws one whole picture
+// straight on the ground
 // (ChaoDrawingComposer: the idea from its own preferences and memories, the quality from its level),
 // looks at it, reacts and keeps it in its album. No new thought per line, colour or detail. A pick-up,
 // sleep, a critical need, a zone change, a higher-priority action, an examination, a level set to 0 or a
-// lost surface ends it at once: the pose, the crayon, the sheet and the reservation are released and an
-// unfinished drawing never reaches the album. A Chao without the skill never draws a random number here.
+// lost surface ends it at once: the pose, the crayon and the reservation are released, an unfinished
+// drawing fades from the ground and never reaches the album. A finished one stays on the ground for a while
+// (ChaoGroundDrawings) as well as in the album. A Chao without the skill never draws a random number here.
 internal sealed class ChaoDrawing
 {
     // The garden supplies what only it knows: the Chao an author knows (with the owner's relationships),
@@ -132,18 +135,26 @@ internal sealed class ChaoDrawing
     private static float BodyScale(Node3D visual)=>Mathf.Max(.4f,visual.GlobalBasis.Scale.Y);
     // Sized for a Chao's short arms and set a little toward the drawing paw (PaddleR, on the body's
     // +X side: Vector3.Up.Cross(facing)); the seated body leans over the rest (ImportedChao.DrawPose).
+    internal static (float Width,float Forward,float Side) GroundLayout(Node3D visual)
+    {
+        float s=BodyScale(visual);
+        return (.30f*s,.250f*s,.03f*s);
+    }
+    // The sheet of paper on a school desk (unchanged since G.5).
     internal static (float Width,float Forward,float Side) Layout(Node3D visual)
     {
         float s=BodyScale(visual);
         return (.16f*s,.19f*s,.03f*s);
     }
+    // On the ground the picture is larger than a sheet was: the seated body shifts further after the crayon.
+    internal const float GroundFollow=.155f;
     private static Vector3 PawSide(Vector3 forward)=>Vector3.Up.Cross(forward).Normalized();
     private bool Suitable(CharacterBody3D actor,Vector3 at,Vector3 forward,Node3D visual,out Vector3 floor)
     {
         floor=at;
         var context=LeisureAreas.Context(area);
         if(!LeisureAreas.OnGround(area,at))return false;
-        var (width,ahead,sideways)=Layout(visual);
+        var (width,ahead,sideways)=GroundLayout(visual);
         var right=forward.Cross(Vector3.Up).Normalized();
         var centre=at+forward*ahead+PawSide(forward)*sideways;
         var probes=new[]{at,centre,centre+forward*width*.4f+right*width*.55f,centre+forward*width*.4f-right*width*.55f,centre-forward*width*.4f};
@@ -160,6 +171,7 @@ internal sealed class ChaoDrawing
             if(node is CharacterBody3D other && other!=actor && other.Visible && other.IsInsideTree() && other.GetWorld3D()==actor.GetWorld3D() && Flat(other.Position-(at+forward*ahead*.5f))<.75f)return false;
         foreach(var d in ChaoDrawingStage.Active)
             if(d.Body!=actor && Flat(d.Sheet.GlobalPosition-at)<1.6f)return false;
+        if(!ChaoGroundDrawings.Free(actor.GetWorld3D(),centre))return false; // never over a drawing that still lies there
         return true;
     }
     private static ResourceRequest SpotRequest(ChaoReservations registry,string areaId,Vector3 at,Node actor)=>new(
@@ -292,12 +304,12 @@ internal sealed class ChaoDrawing
                 float yaw=Mathf.Atan2(facing.X,facing.Z);
                 actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,yaw,1-Mathf.Exp(-7*dt)),0);
                 float k=Mathf.Clamp(phaseTime/.6f,0,1);
-                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual),Rest(visual),actor.Position+facing*.4f,lean*k,k,record!.Level,phaseTime,false));
+                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual),Rest(visual),actor.Position+facing*.4f,lean*k,k,record!.Level,phaseTime,false,GroundFollow));
                 if(phaseTime>=.6f && Mathf.Abs(Mathf.AngleDifference(actor.Rotation.Y,yaw))<.08f)
                 {
                     actor.Rotation=new(0,yaw,0);
                     Phase="Prepare";phaseTime=0;
-                    individual?.Progress(action,ChaoActionPhase.Executing,"Laying out the paper",ActivityInterruptibility.LongOptional);
+                    individual?.Progress(action,ChaoActionPhase.Executing,"Smoothing the ground",ActivityInterruptibility.LongOptional);
                 }
                 else if(phaseTime>2.5f){Cancel("Could not settle",ChaoActionOutcome.ExecutionFailed);return false;}
                 return true;
@@ -307,21 +319,20 @@ internal sealed class ChaoDrawing
                 motion.Step(actor,Vector3.Zero,chao,false,false,dt,false,out _);
                 if(sheet==null)
                 {
-                    var (width,ahead,sideways)=Layout(visual);
+                    var (width,ahead,sideways)=GroundLayout(visual);
                     var composition=ChaoDrawingComposer.Compose(record!);
-                    sheet=new DrawingSheet(composition,width);
+                    sheet=new DrawingSheet(composition,width,256,ground:true);
                     var root=actor.GetParent<Node3D>();
                     root.AddChild(sheet);
                     var centre=actor.Position+facing*ahead+PawSide(facing)*sideways;centre.Y=spot.Y;
                     sheet.GlobalTransform=new Transform3D(Basis.LookingAt(-facing,Vector3.Up),centre);
-                    sheet.Appear(0);
+                    sheet.LayOnGround();
                     drawer=ChaoDrawingStage.Begin(new(actor,visual,id,ChaoDrawingStage.Next(),record!.Level,sheet){Title=record.Title,Theme=record.Theme,Area=area,Phase="Prepare"});
                 }
                 float k=Mathf.Clamp(phaseTime/1f,0,1);
-                sheet.Appear(Mathf.SmoothStep(0,1,k));
-                // Both paws smooth the paper, then the right paw takes the crayon.
+                // The paws smooth the ground, then the right paw takes the crayon.
                 var middle=sheet.World(new(.5f,.65f))+Vector3.Up*.02f;
-                bool posed=ImportedChao.DrawPose(visual,poseOwner,new(middle.Lerp(Grip(new(.5f,.5f),.6f),k),Rest(visual),middle,lean,1,record!.Level,phaseTime,false));
+                bool posed=ImportedChao.DrawPose(visual,poseOwner,new(middle.Lerp(Grip(new(.5f,.5f),.6f),k),Rest(visual),middle,lean,1,record!.Level,phaseTime,false,GroundFollow));
                 // The crayon is only shown in a paw that really holds it (never stretched to a paw elsewhere).
                 if(!posed)sheet.HideCrayon();
                 else if(k>.6f)sheet.PlaceCrayon(Tip(new(.5f,.5f),1),ImportedChao.PawTip(visual) ?? Grip(new(.5f,.5f),1),sheet.Composition.Strokes.FirstOrDefault()?.Color ?? DrawingCanvas.Paper,true);
@@ -342,7 +353,7 @@ internal sealed class ChaoDrawing
                 var pen=c.PenAt(drawTime);
                 var color=pen.Stroke>=0 && pen.Stroke<c.Strokes.Count ? c.Strokes[pen.Stroke].Color : DrawingCanvas.Paper;
                 var tip=Tip(pen.At,pen.Lift);var grip=Grip(pen.At,pen.Lift);
-                bool posed=ImportedChao.DrawPose(visual,poseOwner,new(grip,Rest(visual),tip,lean+.05f*Mathf.Sin(drawTime*.7f),1,record!.Level,drawTime,pen.Down));
+                bool posed=ImportedChao.DrawPose(visual,poseOwner,new(grip,Rest(visual),tip,lean+.05f*Mathf.Sin(drawTime*.7f),1,record!.Level,drawTime,pen.Down,GroundFollow));
                 sheet.PlaceCrayon(tip,ImportedChao.PawTip(visual) ?? grip,color,posed);
                 Face(visual);
                 if(drawTime>=c.Seconds)
@@ -360,7 +371,7 @@ internal sealed class ChaoDrawing
                 motion.Step(actor,Vector3.Zero,chao,false,false,dt,false,out _);
                 sheet!.HideCrayon();
                 var look=sheet.World(new(.5f+.3f*Mathf.Sin(phaseTime*1.6f),.45f));
-                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),look,lean*.45f,1,record!.Level,phaseTime,false));
+                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),look,lean*.45f,1,record!.Level,phaseTime,false,GroundFollow));
                 if(phaseTime>=1.6f){Phase="React";phaseTime=0;}
                 return true;
             }
@@ -368,7 +379,7 @@ internal sealed class ChaoDrawing
             {
                 motion.Step(actor,Vector3.Zero,chao,false,false,dt,false,out _);
                 var reaction=Reaction(chao,record!,id);
-                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),sheet!.World(new(.5f,.5f)),lean*.3f,1-Mathf.Clamp(phaseTime/1.4f,0,1)*.5f,record.Level,phaseTime,false));
+                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),sheet!.World(new(.5f,.5f)),lean*.3f,1-Mathf.Clamp(phaseTime/1.4f,0,1)*.5f,record.Level,phaseTime,false,GroundFollow));
                 ImportedChao.Express(visual,poseOwner,reaction.Face,.3f,reaction.Intensity);
                 if(reaction.Proud)ImportedChao.IdeaPose(visual,Mathf.Sin(Mathf.Clamp(phaseTime/1.2f,0,1)*Mathf.Pi)*.8f);
                 if(phaseTime>=1.4f){Phase="Finish";phaseTime=0;}
@@ -376,11 +387,10 @@ internal sealed class ChaoDrawing
             }
             default:
             {
-                // The drawing goes into the album; the Chao gets up.
+                // The drawing goes into the album and stays on the ground; the Chao gets up.
                 motion.Step(actor,Vector3.Zero,chao,false,false,dt,false,out _);
                 float k=Mathf.Clamp(phaseTime/.6f,0,1);
-                sheet?.Appear(1-k);
-                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),actor.Position+facing,lean*(1-k)*.3f,1-k,record!.Level,phaseTime,false));
+                ImportedChao.DrawPose(visual,poseOwner,new(Rest(visual,true),Rest(visual),actor.Position+facing,lean*(1-k)*.3f,1-k,record!.Level,phaseTime,false,GroundFollow));
                 if(phaseTime<.6f)return true;
                 var done=record;
                 bool kept=ChaoAlbum.Add(chao,done);
@@ -409,14 +419,15 @@ internal sealed class ChaoDrawing
     // The free paw (PaddleL, on the side away from the drawing paw) rests on the near corner of the
     // sheet on its own side (paper x .88 lies on that side), or on the ground before there is a sheet.
     internal static readonly DrawPoint RestCorner=new(.86f,.86f);
+    internal static readonly DrawPoint GroundRest=new(.76f,.97f);
     private Vector3 Rest(Node3D visual,bool lap=false)
     {
         if(sheet==null || lap)
         {
-            var at=body!.Position+facing*Layout(visual).Forward*.55f-PawSide(facing)*.05f*BodyScale(visual);
+            var at=body!.Position+facing*GroundLayout(visual).Forward*.42f-PawSide(facing)*.05f*BodyScale(visual);
             return at+Vector3.Up*.03f*BodyScale(visual);
         }
-        return sheet.World(RestCorner)+Vector3.Up*.012f;
+        return sheet.World(GroundRest)+Vector3.Up*.012f;
     }
     // Concentration while drawing (a beginner's tongue-out focus, a master's calm smile).
     private void Face(Node3D visual)
@@ -451,12 +462,17 @@ internal sealed class ChaoDrawing
     }
     private void End(ChaoActionOutcome result,string reason)
     {
-        var visual=art;var actor=body;var paper=sheet;
+        var visual=art;var actor=body;var picture=sheet;var drawn=record;
         Phase="Inactive";phaseTime=drawTime=0;record=null;sheet=null;drawer=null;
         route.ClearRoute("drawing ended");
         if(visual!=null && GodotObject.IsInstanceValid(visual))ImportedChao.EndDrawPose(visual,poseOwner);
         if(actor!=null)ChaoDrawingStage.End(actor);
-        if(paper!=null && GodotObject.IsInstanceValid(paper)){paper.GetParent()?.RemoveChild(paper);paper.QueueFree();}
+        if(picture!=null && GodotObject.IsInstanceValid(picture))
+        {
+            // Finished: it stays for its time. Broken off: what there is fades. Its ground is gone: it goes too.
+            if(drawn!=null && picture.IsInsideTree() && result!=ChaoActionOutcome.ExecutionFailed)ChaoGroundDrawings.Leave(picture,drawn,result==ChaoActionOutcome.Success);
+            else {picture.GetParent()?.RemoveChild(picture);picture.QueueFree();}
+        }
         body=null;art=null;
         var ended=action;action=null;Reservation=null;
         individual?.End(ended,result,reason);
@@ -485,6 +501,12 @@ internal sealed class ChaoDrawingWatcher
     private ChaoAction? host;
     private string hostPhase="";
     private ChaoDrawingStage.Drawer? glancing;
+    // Finished drawings on the ground this Chao has already looked at (each once; the last few are remembered).
+    private readonly List<string> seenDrawings=new();
+    private ChaoGroundDrawings.Lying? looking;
+    private float lookLeft;
+    internal int LookedAtFinished { get; private set; }
+    internal const float FinishedRadius=2.4f;
     private bool steppedThisFrame,steppedLastFrame;
     private readonly object glanceOwner=new();
     internal int Watched { get; private set; }
@@ -547,9 +569,25 @@ internal sealed class ChaoDrawingWatcher
             if(glanceLeft<=0 || !GodotObject.IsInstanceValid(glancing.Body))glancing=null;
             else ImportedChao.Attend(c.Visual,glanceOwner,glancing.Sheet.GlobalPosition,25,.3f);
         }
+        if(looking!=null)
+        {
+            lookLeft-=dt;
+            if(lookLeft<=0 || !GodotObject.IsInstanceValid(looking.Sheet))looking=null;
+            else
+            {
+                ImportedChao.Attend(c.Visual,glanceOwner,looking.Sheet.GlobalPosition,24,.3f);
+                if(bodyFree)ImportedChao.Express(c.Visual,glanceOwner,ChaoExpression.Curious,.3f,.6f);
+            }
+        }
         scan-=dt;
         if(scan>0)return false;
         scan=.6f;
+        // Passing a finished drawing on the ground: a look at it, once (only the eyes; nothing it does is stopped).
+        if(looking==null && glancing==null && !c.State.RestCycle.IsSleeping() && ChaoGroundDrawings.Before(self,FinishedRadius,seenDrawings) is {} lying)
+        {
+            seenDrawings.Add(lying.Id);if(seenDrawings.Count>12)seenDrawings.RemoveAt(0);
+            looking=lying;lookLeft=1.8f+1.8f*ChaoCreativeSkills.Individual(c.Id+"/"+lying.Id,"look/length");LookedAtFinished++;
+        }
         if(c.State.RestCycle.IsSleeping() || ChaoDrawingStage.Of(self)!=null)return false;
         var drawer=ChaoDrawingStage.Active.Where(d=>d.Body!=self && d.Body.GetWorld3D()==self.GetWorld3D() && d.Body.Position.DistanceTo(self.Position)<=SightRadius)
             .OrderBy(d=>d.Body.Position.DistanceSquaredTo(self.Position)).FirstOrDefault();

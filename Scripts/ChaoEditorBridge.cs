@@ -324,7 +324,7 @@ internal sealed class ChaoEditorBridge
                 catch(Exception ex) when (ex is IOException or UnauthorizedAccessException) { file=""; }
             }
             return new{id=r.Id,title=r.Title,theme=r.Theme,themeTitle=ChaoDrawingThemes.ThemeLabel(r.Theme),level=r.Level,author=r.AuthorName,
-                createdAt=r.CreatedAt,seed=r.Seed,version=r.Version,memory=r.MemoryText ?? "",preview=file};
+                createdAt=r.CreatedAt,seed=r.Seed,version=r.Version,memory=r.MemoryText ?? "",story=ChaoDrawingComposer.Story(r),preview=file};
         }).ToArray();
         return new{description=ChaoDrawingThemes.LevelText(level),count=pet.Drawings.Count,capacity=ChaoAlbum.Capacity,
             active=active==null ? null : new{title=active.Title,theme=active.Theme,phase=active.Phase,progress=active.Progress,level=active.Level},

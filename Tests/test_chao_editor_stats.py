@@ -75,6 +75,31 @@ class EditorStatTests(unittest.TestCase):
         editor.refresh_expression()
         self.assertIn("No active visual model", editor.expression_text.get())
 
+    def test_expression_view_explains_the_face(self):
+        # G.5A: state, final face, reason, controller, remaining time and the active action.
+        editor = module.ChaoEditor.__new__(module.ChaoEditor)
+        editor.selected = "main"
+        editor.expression_text = Value("")
+        row = dict(DominantEmotion="Frustrated", EmotionIntensity=0.7, Valence=-0.6, Arousal=0.5,
+            CurrentExpression="Annoyed", CurrentPose="Stand", Source="Mood", AppliedPersonalityMultiplier=1.0,
+            FinalVisualIntensity=0.7, SmoothedVisualIntensity=0.7, BlinkAmount=0, ProtectedAnimation=False, SuppressionReason="",
+            Reason="Reaction to food-refused", Controller="Mood reaction", RemainingSeconds=4.25, EyePicture="Open",
+            ActiveAction="Rest · Executing")
+        editor.expression_rows = {"main": row}
+        original = json.dumps(row)
+        editor.refresh_expression()
+        text = editor.expression_text.get()
+        for line in ("Emotional state: Frustrated", "Final face: Annoyed", "Why: Reaction to food-refused",
+                     "Controlled by: Mood reaction", "Time left: 4.2 s", "Active action: Rest · Executing"):
+            self.assertIn(line, text)
+        self.assertEqual(json.dumps(row), original)
+        row.update(DominantEmotion=None, CurrentExpression="Neutral", Reason="Ordinary face: no strong emotion",
+                   Controller="Base expression", RemainingSeconds=None, ActiveAction="None")
+        editor.refresh_expression()
+        text = editor.expression_text.get()
+        for line in ("Emotional state: Calm", "Final face: Neutral", "Time left: —", "Active action: None"):
+            self.assertIn(line, text)
+
     def test_voice_diagnostics_are_live_read_only_and_unavailable(self):
         editor = module.ChaoEditor.__new__(module.ChaoEditor)
         editor.selected = "main"

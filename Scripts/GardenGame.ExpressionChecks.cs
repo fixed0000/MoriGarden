@@ -70,13 +70,38 @@ public partial class GardenGame
             }
             Check(blinkFrames.All(f=>f.Count>=2) && blinkFrames.Select(f=>string.Join(',',f)).Distinct().Count()==3,"three stable-ID models retain independent blink clocks");
             var pictures=new Dictionary<string,ChaoExpressionDiagnostic>();
-            foreach(var (emotion,name) in new[]{(ChaoEmotion.Neutral,"Neutral"),(ChaoEmotion.Happy,"Happy"),(ChaoEmotion.Sad,"Sad"),(ChaoEmotion.Curious,"Curious"),(ChaoEmotion.Sleepy,"Sleepy"),(ChaoEmotion.Frustrated,"Annoyed")})
+            foreach(var (emotion,name) in new[]{(ChaoEmotion.Neutral,"Neutral"),(ChaoEmotion.Happy,"Happy"),(ChaoEmotion.Sad,"Sad"),(ChaoEmotion.Curious,"Curious"),(ChaoEmotion.Sleepy,"Sleepy"),(ChaoEmotion.Frustrated,"Annoyed"),(ChaoEmotion.Afraid,"Afraid")})
             {
                 var state=State(name);state.Joy=50;if(emotion!=ChaoEmotion.Neutral)state.Mood.React(emotion,.7f,120,"photo",60);
                 ImportedChao.BindPresentation(models[0],state,false,"main");for(int f=0;f<120;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
                 Check(models[0].Expression==ChaoExpressiveness.FromMood(state.Mood.Snapshot),"actual face mapping "+name);
                 Check(models[0].VisibleEyeLayers()==1,"one eye picture only: "+name+" shows "+models[0].EyeShapeName);
+                Lid(name);
                 pictures[name]=models[0].ExpressionDiagnostics;await Shot(name);
+            }
+            // G.5A: only a displeased face lowers the lids towards the nose; sad and tired ones fall outwards;
+            // an ordinary, curious or concentrated Chao keeps the whole open eye.
+            void Lid(string name)
+            {
+                for(int f=0;f<30 && models[0].BlinkAmount>0;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
+                var (opening,slant)=models[0].DrawnLid();string seen=$"(opening {opening:0.00}, slant to the nose {slant:0.00})";
+                if(name is "Neutral" or "Curious" or "Focused" or "Thinking" or "Afraid")Check(opening>.99f,name+" keeps fully open eyes "+seen);
+                if(name is "Annoyed" or "Angry")Check(opening<.85f && slant>.1f,name+" is a frown "+seen);
+                if(name is "Sad" or "Sleepy")Check(slant<-.1f,name+" falls outwards and is not a frown "+seen);
+            }
+            {
+                var state=State("Angry");state.Joy=50;state.Mood.React(ChaoEmotion.Frustrated,.7f,120,"first",60);state.Mood.React(ChaoEmotion.Frustrated,.7f,120,"second",60);
+                ImportedChao.BindPresentation(models[0],state,false,"main");Visual(120);
+                Check(models[0].Expression==ChaoExpression.Angry && models[0].ExpressionDiagnostics.Reason.Contains("offences"),"two offences at once: an angry face with its reason ("+models[0].ExpressionDiagnostics.Reason+")");Lid("Angry");
+                pictures["Angry"]=models[0].ExpressionDiagnostics;await Shot("Angry");
+                state=State("Focused");state.Joy=50;ImportedChao.BindPresentation(models[0],state,false,"main");
+                for(int f=0;f<120;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Express(models[0],this,ChaoExpression.Focused,.3f);models[0]._PhysicsProcess(1f/60);}
+                Check(models[0].Expression==ChaoExpression.Focused && models[0].ExpressionDiagnostics.RemainingSeconds>0,"concentration shows its owner and the time left");Lid("Focused");await Shot("Focused");
+                for(int f=0;f<120;f++){ImportedChao.ThinkPose(models[0],f/60f);models[0]._PhysicsProcess(1f/60);}
+                Check(models[0].PoseKind==ChaoPoseKind.Thought && models[0].Expression==ChaoExpression.Focused,"thinking is concentration");var (open,_)=models[0].DrawnLid();
+                Check(open>.99f || models[0].BlinkAmount>0,"thinking keeps open eyes");await Shot("Thinking");
+                ImportedChao.EndThink(models[0]);Visual(90);
+                Check(models[0].Expression==ChaoExpression.Neutral,"after thinking the ordinary face returns");
             }
             // A background mood from the meters alone (Joy near zero, lonely): the ordinary face with a light tint.
             {
@@ -86,6 +111,9 @@ public partial class GardenGame
                 Check(d.SuppressionReason=="Background mood (meters)" && d.FinalVisualIntensity<=ChaoExpressiveness.BackgroundCap(ChaoExpression.Sad)+.001f && models[0].LidWeight<.1f,
                     $"background loneliness keeps the ordinary face (intensity {d.FinalVisualIntensity:0.00}, lids {models[0].LidWeight:0.00})");
                 pictures["Background-Lonely"]=d;await Shot("Background-Lonely");
+                int shown=0,total=3600;for(int f=0;f<total;f++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);if(models[0].Expression!=ChaoExpression.Neutral)shown++;}
+                Check(shown>0 && shown<total*.3f,$"a lonely, joyless Chao shows it now and then, not all the time ({100f*shown/total:0} % of a minute)");
+                Check(state.Joy==1 && state.SocialNeed==100,"the face rhythm never touches the needs");
             }
             // Reactions one after another: each shows exactly one eye picture on every frame, and when it expires
             // the face returns to the current base expression (Joy 50 = Neutral).

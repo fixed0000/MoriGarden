@@ -101,6 +101,7 @@ public partial class EmotionOrb : Node3D
         next.reactionTime=reactionTime;
         next.upset=upset;
         next.distressed=distressed;
+        next.distressWhy=distressWhy;
         next.mealUpset=mealUpset;
         next.mealHappy=mealHappy;
         next.thinking=thinking;
@@ -121,7 +122,8 @@ public partial class EmotionOrb : Node3D
         if (GetParent() is Node3D chao)
         {
             ImportedChao.SmileEyes(chao,((ideaJoy || mealHappy) && !distressed && reactionTime<=0) || next=="♥");
-            ImportedChao.HalfEyes(chao,next=="spring" && (!ideaJoy || distressed || reactionTime>0));
+            ImportedChao.HalfEyes(chao,next=="spring" && (!ideaJoy || distressed || reactionTime>0),
+                distressed ? distressWhy : reactionTime>0 ? "Unpleasant surprise" : mealUpset ? "Full: refuses the food" : "Hard landing or a disliked fruit");
         }
         if (next==displayed) return;
         displayed=next;
@@ -137,9 +139,12 @@ public partial class EmotionOrb : Node3D
             ((ShaderMaterial)mark!.MaterialOverride).SetShaderParameter("question",next=="?");
         if (playSound && next.Length>0) ChaoSounds.Play(this,"mood");
     }
-    public void SetDistressed(bool value)
+    private string distressWhy="Distress";
+    public void SetDistressed(bool value,string why="Distress")
     {
-        if (distressed==value) return;
+        bool newWhy=value && why.Length>0 && why!=distressWhy;
+        if(newWhy)distressWhy=why;
+        if (distressed==value) { if(newWhy)Refresh(); return; }
         distressed=value;
         Refresh();
     }

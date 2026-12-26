@@ -261,8 +261,97 @@ internal static class ChaoDrawingChecks
         var png=full.Png();
         check(png.Length>200 && png[0]==137 && png[1]==(byte)'P',"a drawing can be written as a PNG (editor previews)");
 
+        StoryChecks(check);
         if(Environment.GetEnvironmentVariable("MORI_DRAW_DEMO") is {Length:>0} demo)Demo(demo);
     }
+
+    // ---- Version 1 (G.5) must stay reproducible for ever: one fingerprint of 130 pictures, taken from the
+    // code before version 2 existed (commit 59c7906). ----
+    private const string GoldenV1="3ACBF7CE4C126ADB023229ABFAD40520";
+    private static string Golden()
+    {
+        using var h=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        foreach(var theme in ChaoDrawingThemes.All)for(int level=1;level<=5;level++)foreach(int seed in new[]{3,1450})
+        {
+            var c=ChaoDrawingComposer.Compose(new ChaoDrawingRecord{Id="golden",Theme=theme,Subject=theme switch{"fruit"=>FruitKinds.Blue,"toy"=>"toy-car","animal"=>"songbird","imagination"=>"moon","outing"=>"coastal-cove",_=>""},Tint="668ce2",Level=level,Seed=seed,Version=1});
+            h.AppendData(DrawingCanvas.Render(c,96,72).Pixels);h.AppendData(BitConverter.GetBytes(c.Seconds));h.AppendData(BitConverter.GetBytes(c.Strokes.Count));
+        }
+        return Convert.ToHexString(h.GetHashAndReset())[..32];
+    }
+    // How much of the page is used: the share of 8x6 cells with something in them, and the largest empty square of cells.
+    private static (float Used,int Hole) Page(DrawingComposition c)
+    {
+        var canvas=new DrawingCanvas(96,72,transparent:true);canvas.Begin(c);canvas.AdvanceTo(c.Seconds+1);
+        var cell=new bool[8,6];
+        for(int y=0;y<72;y++)for(int x=0;x<96;x++)if(canvas.Pixels[(y*96+x)*4+3]>0)cell[x/12,y/12]=true;
+        int used=cell.Cast<bool>().Count(v=>v),hole=0;
+        for(int n=1;n<=6;n++)for(int x=0;x+n<=8;x++)for(int y=0;y+n<=6;y++)
+        {
+            bool empty=true;for(int i=0;i<n && empty;i++)for(int j=0;j<n && empty;j++)empty=!cell[x+i,y+j];
+            if(empty)hole=n;
+        }
+        return (used/48f,hole);
+    }
+    private static void StoryChecks(Action<bool,string> check)
+    {
+        check(Golden()==GoldenV1,"version 1: all 130 reference pictures are exactly what G.5 drew (old albums never change)");
+        check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==2,"a record that names no version is an old one; new garden drawings are version 2");
+        var untouched=new PetState();untouched.Drawings.Add(new ChaoDrawingRecord{Id="old",Theme="tree",Level=4,Seed=8,Version=1,AuthorId="a"});ChaoAlbum.Validate(untouched);
+        check(untouched.Drawings[0].Version==1 && Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(untouched.Drawings[0])),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("tree",4,8))))>.05f,
+            "loading an album does not move old drawings to the new algorithm");
+        int[] seeds={11,47,133};
+        var all=Enumerable.Range(1,5).ToDictionary(l=>l,l=>Stories.SelectMany(t=>seeds.Select(s=>(t.Theme,t.Subject,C:ChaoDrawingComposer.Compose(Story(t.Theme,l,s,t.Subject,"dd605b",t.Memory))))).ToArray());
+        int Figures(DrawingComposition c)=>c.Parts.Count(p=>p.Name.EndsWith(" figure") || p.Name=="gardener head" || p.Name=="animal body");
+        int Kinds(DrawingComposition c)=>c.Parts.Select(p=>p.Name).Where(n=>!n.StartsWith("scribble")).Distinct().Count(); // things, not kinds of scribble
+        var page=all.ToDictionary(k=>k.Key,k=>k.Value.Select(x=>Page(x.C)).ToArray());
+        Console.WriteLine("DRAWING_STORIES "+string.Join("; ",all.Select(k=>$"L{k.Key}: {k.Value.Average(x=>x.C.Strokes.Count):0} strokes, {k.Value.Average(x=>Kinds(x.C)):0.0} kinds of parts, {k.Value.Average(x=>Figures(x.C)):0.0} characters, {k.Value.Average(x=>x.C.Colors):0.0} colours, page used {page[k.Key].Average(p=>p.Used)*100:0} % (least {page[k.Key].Min(p=>p.Used)*100:0} %)")));
+        bool more=true,richer=true;
+        for(int l=2;l<=5;l++)richer&=all[l].Average(x=>Kinds(x.C))>all[l-1].Average(x=>Kinds(x.C))*1.15f;
+        for(int l=3;l<=5;l++)more&=all[l].Average(x=>x.C.Strokes.Count)>all[l-1].Average(x=>x.C.Strokes.Count)*1.2f;
+        check(more && richer,"stories: every level has more in it than the one before (kinds of things, not only strokes)");
+        check(all[1].All(x=>x.C.Parts.All(p=>p.Name.StartsWith("scribble")) && x.C.Parts.Count(p=>p.Name.StartsWith("scribble"))>=7 && x.C.Colors<=2),"level 1: only scribbles, lines and blobs, two crayons");
+        check(all[2].All(x=>Figures(x.C)<=1 && x.C.Parts.Single(p=>p.Name=="main thing") is var main && main.W*main.H>.12f && x.C.Parts.All(p=>p.Name is "main thing" or "toy" or "ground" or "ground line" || p.W*p.H<=main.W*main.H*1.6f) && Kinds(x.C)<=16),"level 2: one big main thing and a few simple marks");
+        check(all[3].All(x=>x.C.Parts.Any(p=>p.Name=="me figure")),"level 3: the Chao itself is in the picture, with what it is about");
+        check(all[4].All(x=>x.C.Parts.Any(p=>p.Name=="me figure") && Kinds(x.C)>=14) && all[4].Average(x=>Figures(x.C))>all[3].Average(x=>Figures(x.C))+.3f,"level 4: a detailed scene with surroundings and company");
+        check(all[5].All(x=>Figures(x.C)>=2 && Kinds(x.C)>=22),"level 5: a whole story: at least two characters in a place with many things");
+        check(page[1].Min(p=>p.Used)>=.45f && page[2].Min(p=>p.Used)>=.40f && page[3].Min(p=>p.Used)>=.55f && page[4].Min(p=>p.Used)>=.65f && page[5].Min(p=>p.Used)>=.75f,"the page is used at every level (not a small thing on an empty sheet)");
+        check(page.All(k=>k.Value.All(p=>p.Hole<=3)),"no large empty area in any picture (at most 3 of 8 x 3 of 6 cells)");
+        check(all.Values.All(v=>v.All(x=>x.C.Parts.All(p=>p.Name is not "sky"))) && all.Values.SelectMany(v=>v).All(x=>{var c=new DrawingCanvas(96,72,transparent:true);c.Begin(x.C);c.AdvanceTo(x.C.Seconds+1);int n=0;for(int i=3;i<c.Pixels.Length;i+=4)if(c.Pixels[i]>0)n++;return n<96*72*.80f;}),
+            "the page is filled by the story, never by a flat background colour");
+        check(all[5].All(x=>x.C.Strokes.All(s=>s.Width>=.006f)) && all[5].Max(x=>x.C.Colors)<=12,"level 5 is still a child's crayon picture (thick lines, a box of 12)");
+        var toys=Enumerable.Range(1,5).Select(l=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("toy",l,7,"beach-ball")))).ToArray();
+        bool distinct=true;for(int i=0;i<5;i++)for(int j=i+1;j<5;j++)distinct&=Diff(toys[i],toys[j])>.05f;
+        check(distinct,"stories: every pair of levels of one story is clearly different");
+        var pictures=Stories.Select(t=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story(t.Theme,5,7,t.Subject,"dd605b",t.Memory)))).ToArray();
+        bool own=true;for(int i=0;i<pictures.Length;i++)for(int j=i+1;j<pictures.Length;j++)if(!(Stories[i].Theme is "chao" or "toy" or "friends" && Stories[j].Theme is "friends"))own&=Diff(pictures[i],pictures[j])>.02f;
+        check(own,"stories: different stories are different pictures");
+        check(Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("garden",5,3))),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("garden",5,4))))>.02f,"stories: the same story is never drawn the same way twice");
+        // The examples of the task, by what is in the picture.
+        bool Has(string theme,string subject,string memory,params string[] parts){var c=ChaoDrawingComposer.Compose(Story(theme,5,9,subject,"dd605b",memory));return parts.All(p=>c.Parts.Any(x=>x.Name==p));}
+        check(Has("toy","beach-ball","","me figure","ball") && Has("chao","","","me figure","friend figure","path") && Has("tree","","","me figure","trunk","me small fruit".Replace("me ","")) && Has("pond","","","me figure","water","fish") &&
+            Has("player","player","","me figure","gardener head") && Has("flower","","","me figure","petal","butterfly") && Has("garden","","","me figure","friend figure","another figure","ball") && Has("outing","coastal-cove","","me figure","sea","boat","sand castle"),
+            "stories: ball game, walk of two, fruit under a tree, swimming with fish, time with the gardener, looking at flowers, a game of several, a remembered trip");
+        check(Has("friends","","SharedRest|shared-rest|garden|r2","me closed eye","friend closed eye") && Has("friends","","Pleasant|ball-game|garden|r2","ball") && Has("friends","","Pleasant|music|garden|r2","note"),"stories: what the two did together (rest, play, music) comes from the memory");
+        // The author and its friend keep their own colours.
+        var mine=Story("chao",5,9,"","dd605b");mine.AuthorTint="668ce2";var other=Story("chao",5,9,"","dd605b");other.AuthorTint="e6ce4a";
+        check(Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(mine)),DrawingCanvas.Render(ChaoDrawingComposer.Compose(other)))>.01f,"stories: the author draws itself in its own colour");
+        check(Enumerable.Range(1,5).All(l=>{var d=ChaoDrawingComposer.Duration(l,2);return all[l].All(x=>x.C.Seconds>=d.Min-.01f && x.C.Seconds<=d.Max+.01f);}),"stories: the drawing time stays within the level's limits");
+        check(Stories.All(t=>Enumerable.Range(1,5).All(l=>ChaoDrawingComposer.Story(Story(t.Theme,l,1,t.Subject,"",t.Memory)).Length>5)) && ChaoDrawingComposer.Story(new ChaoDrawingRecord{Theme="tree",Level=5})=="","stories: every new drawing can say what it shows");
+        // Transparent canvas (the ground): the same strokes, nothing where nothing is drawn, gradual like paper.
+        var comp=ChaoDrawingComposer.Compose(Story("toy",4,3,"beach-ball"));
+        var paper=DrawingCanvas.Render(comp);var ground=new DrawingCanvas(transparent:true);ground.Begin(comp);
+        bool blank=true;for(int i=3;i<ground.Pixels.Length;i+=4)blank&=ground.Pixels[i]==0;
+        for(float t=0;t<=comp.Seconds+.5f;t+=1/30f)ground.AdvanceTo(t);
+        var once=new DrawingCanvas(transparent:true);once.Begin(comp);once.AdvanceTo(comp.Seconds+1);
+        int clear=0,mixed=0;for(int i=0;i<ground.Pixels.Length;i+=4){if(ground.Pixels[i+3]==0){clear++;if(Math.Abs(paper.Pixels[i]-DrawingCanvas.Paper.R)>14)mixed++;}}
+        check(blank && clear>ground.Pixels.Length/4*.25f && mixed==0 && ground.Pixels.SequenceEqual(once.Pixels),"on the ground: a transparent picture with exactly the strokes of the paper one, growing gradually");
+    }
+    private static ChaoDrawingRecord Story(string theme,int level,int seed,string subject="",string tint="",string memory="")=>
+        new(){Id=$"s-{theme}-{level}-{seed}",AuthorId="r0",AuthorName="Pupil",Theme=theme,Subject=subject,SubjectName=subject,Tint=tint,AuthorTint="74c4ea",Level=level,Seed=seed,Version=2,Memory=memory};
+    private static readonly (string Theme,string Subject,string Memory)[] Stories={("flower","",""),("tree","",""),("fruit",FruitKinds.Heart,""),("pond","",""),("garden","",""),("toy","beach-ball",""),("toy","toy-car",""),("toy","drums",""),
+        ("toy","building-blocks",""),("chao","",""),("player","player",""),("animal","rabbit",""),("animal","songbird",""),("imagination","rainbow",""),("imagination","moon",""),("imagination","star",""),("imagination","cloud",""),("imagination","sun",""),
+        ("friends","",""),("friends","","SharedRest|shared-rest|garden|r2"),("friends","","Pleasant|ball-game|garden|r2"),("friends","","Pleasant|music|garden|r2"),("friends","","Pleasant|food-red|garden|r2"),
+        ("walk","player",""),("outing","coastal-cove",""),("outing","mushroom-forest",""),("outing","block-canyon",""),("outing","stump-valley","")};
 
     // Comparison sheets for the report: one theme at levels 1–5, and different themes at level 5.
     private static void Demo(string dir)
@@ -273,6 +362,10 @@ internal static class ChaoDrawingChecks
         var themes=new (string,string)[]{("flower",""),("tree",""),("fruit",FruitKinds.Blue),("pond",""),("garden",""),("toy","toy-car"),("chao",""),("player",""),
             ("animal","songbird"),("imagination","rainbow"),("friends",""),("walk",""),("outing","coastal-cove"),("toy","beach-ball"),("animal","rabbit"),("imagination","moon")};
         File.WriteAllBytes(Path.Combine(dir,"themes-level-5.png"),DrawingCanvas.Sheet(themes.Select((t,i)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Rec(t.Item1,5,30+i,t.Item2,"dd605b")),288,216)).ToArray(),4));
+        for(int l=1;l<=5;l++)
+            File.WriteAllBytes(Path.Combine(dir,$"stories-level-{l}.png"),DrawingCanvas.Sheet(Stories.Select((t,i)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story(t.Theme,l,40+i,t.Subject,"dd605b",t.Memory)),288,216)).ToArray(),7));
+        foreach(var (theme,subject) in new[]{("toy","beach-ball"),("pond",""),("chao",""),("tree","")})
+            File.WriteAllBytes(Path.Combine(dir,$"stories-levels-{theme}.png"),DrawingCanvas.Sheet(Enumerable.Range(1,5).Select(l=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story(theme,l,21,subject,"dd605b")),384,288)).ToArray(),5));
         File.WriteAllBytes(Path.Combine(dir,"same-theme-level-4.png"),DrawingCanvas.Sheet(Enumerable.Range(0,4).Select(i=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Rec("garden",4,100+i)),288,216)).ToArray(),4));
     }
 }

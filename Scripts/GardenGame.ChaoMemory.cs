@@ -55,12 +55,16 @@ public partial class GardenGame
         get
         {
             var result=new Dictionary<string,ChaoExpressionDiagnostic>(StringComparer.Ordinal);
-            void Add(string id,Node3D art){if(art is ImportedChao model)result[id]=model.ExpressionDiagnostics;}
-            if(expeditionTeam!=null){foreach(var member in expeditionTeam.Members)Add(member.Pet.Id,member.Art);}
+            // The face and what the Chao is doing are shown together: one line answers "why does it look like that".
+            void Add(string id,Node3D art,ChaoAction? action)
+            {
+                if(art is ImportedChao model)result[id]=model.ExpressionDiagnostics with{ActiveAction=action==null ? "None" : string.IsNullOrEmpty(action.ExecutionPhase) ? action.Type.ToString()! : $"{action.Type} · {action.ExecutionPhase}"};
+            }
+            if(expeditionTeam!=null){foreach(var member in expeditionTeam.Members)Add(member.Pet.Id,member.Art,member.Lifecycle.Current);}
             else
             {
-                if(friend.Visible)Add("main",friendArt);
-                foreach(var egg in GardenResidents)if(egg.Chao!=null)Add(egg.Data.Id,egg.Art);
+                if(friend.Visible)Add("main",friendArt,IndividualActionFor(friend)?.Lifecycle.Current);
+                foreach(var egg in GardenResidents)if(egg.Chao!=null)Add(egg.Data.Id,egg.Art,IndividualActionFor(egg)?.Lifecycle.Current);
             }
             return result;
         }
