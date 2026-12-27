@@ -228,6 +228,8 @@ public partial class ImportedChao : Node3D
         model.RefreshEyes();
     }
 
+    internal static void SquintEyes(Node3D art){if(art is ImportedChao model){model.eyesSquint=true;model.RefreshEyes();}}
+
     // The displeased-eyes flag of a physical action or the mood orb: always with its concrete reason.
     private string halfReason="";
     private bool halfAngry;
@@ -276,10 +278,11 @@ public partial class ImportedChao : Node3D
         lids.Add(eye,(eye.MaterialOverride,lid));
     }
 
-    private static Node3D EyeLine(Node3D parent,Vector3 center,bool happy,int squint=0)
+    private Node3D EyeLine(Node3D parent,Vector3 center,bool happy,int squint=0)
     {
         var line=new Node3D { Position=center };
         parent.AddChild(line);
+        if(!FirstModel){line.AddChild(InkLine(parent,center,happy,squint));return line;}
         var ink=new Color("655649");
         if (happy && squint==0)
         {
@@ -1042,8 +1045,8 @@ public partial class ImportedChao : Node3D
         parent.AddChild(model);
         var document=new GltfDocument();
         var state=new GltfState();
-        if (document.AppendFromFile(ProjectSettings.GlobalizePath("res://Assets/baby-chao.glb"),state)!=Error.Ok)
-            throw new System.InvalidOperationException("Could not load the supplied baby Chao model");
+        if (document.AppendFromFile(ProjectSettings.GlobalizePath(ModelFile),state)!=Error.Ok)
+            throw new System.InvalidOperationException("Could not load the Chao model "+ModelFile);
         var scene=document.GenerateScene(state);
         model.AddChild(scene);
         model.softBody=(Node3D)scene;
@@ -1071,7 +1074,7 @@ public partial class ImportedChao : Node3D
         foreach (var child in scene.GetChildren())
         {
             string name=child.Name;
-            if (child!=head && (name.StartsWith("Head_") || name.Contains("Eye") || name.Contains("Mouth")))
+            if (child!=head && (name.StartsWith("Head_") || IsFacePart(name) || name.Contains("Mouth")))
                 child.Reparent(head,true);
             if(IsMuzzle(name) && child is MeshInstance3D muzzle)muzzle.Visible=false;
         }
@@ -1083,6 +1086,7 @@ public partial class ImportedChao : Node3D
                 eyeCenter+=head.ToLocal(eye.ToGlobal(eye.GetAabb().GetCenter()));
                 eyes++;
             }
+        DressDefault(scene);SetIris(model,DefaultIris);
         if (eyes>0)
         {
             model.eyePivot=head;
@@ -1091,10 +1095,12 @@ public partial class ImportedChao : Node3D
             model.restEyeHeight=model.restEyeLocal.Y;
             model.restHeadLocal=model.ToLocal(head.GlobalPosition);
         }
-        var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.508f,-.015f) };
+        var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.235f+EmotionOrb.OverHead,-.015f) };
         model.AddChild(orb);
         var orbColor=EmotionOrb.OrbColor;
-        GardenArt.Ball(orb,Vector3.Zero,new(.062f,.062f,.062f),orbColor).MaterialOverride=GardenArt.Material(orbColor,true);
+        var light=GardenArt.Ball(orb,Vector3.Zero,new(.062f,.062f,.062f),orbColor);
+        light.MaterialOverride=GardenArt.Material(orbColor,true);
+        if(!FirstModel){light.Mesh=DropMesh();light.Scale=Vector3.One;}
         return model;
     }
 }

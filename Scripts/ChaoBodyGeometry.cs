@@ -16,6 +16,49 @@ internal sealed class ChaoBodyGeometry
     internal static readonly string[] SolidParts={"Body_1","Body_2","Head_1","Head_2","Head_3","FootLMesh","FootRMesh"};
     private readonly List<(string Name,(Vector3 A,Vector3 B,Vector3 C)[] Triangles,Aabb Box)> parts=new();
     internal const float Threshold=.55f;
+    private readonly List<Columns?> columns=new();
+
+    // Every part of Pelmeshek is one closed shell of a few hundred to two thousand triangles, so a ray through it is
+    // reliable and, with the triangles sorted into upright columns, about a hundred times quicker than the solid angles
+    // (ChaoArmReview compares the two before its checks).
+    private sealed class Columns
+    {
+        private const int N=24;
+        private readonly (Vector3 A,Vector3 B,Vector3 C)[] triangles;
+        private readonly List<int>?[] cells=new List<int>?[N*N];
+        private readonly Vector3 origin;private readonly float stepX,stepZ;
+        internal Columns((Vector3 A,Vector3 B,Vector3 C)[] triangles,Aabb box)
+        {
+            this.triangles=triangles;origin=box.Position-Vector3.One*.0005f;
+            stepX=N/(box.Size.X+.001f);stepZ=N/(box.Size.Z+.001f);
+            for(int i=0;i<triangles.Length;i++)
+            {
+                var (a,b,c)=triangles[i];
+                int x0=Cell((Mathf.Min(a.X,Mathf.Min(b.X,c.X))-origin.X)*stepX),x1=Cell((Mathf.Max(a.X,Mathf.Max(b.X,c.X))-origin.X)*stepX);
+                int z0=Cell((Mathf.Min(a.Z,Mathf.Min(b.Z,c.Z))-origin.Z)*stepZ),z1=Cell((Mathf.Max(a.Z,Mathf.Max(b.Z,c.Z))-origin.Z)*stepZ);
+                for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)(cells[x*N+z]??=new()).Add(i);
+            }
+        }
+        private static int Cell(float at)=>Math.Clamp((int)at,0,N-1);
+        internal bool Inside(Vector3 p)
+        {
+            float fx=(p.X-origin.X)*stepX,fz=(p.Z-origin.Z)*stepZ;
+            if(fx<0 || fz<0 || fx>=N || fz>=N || cells[Cell(fx)*N+Cell(fz)] is not {} near)return false;
+            // Straight up; a hair to the side in double precision, so the ray never runs along an edge.
+            double x=p.X+1.3e-8,z=p.Z+1.7e-8;int crossings=0;
+            foreach(int i in near)
+            {
+                var (a,b,c)=triangles[i];
+                double d1=(b.X-(double)a.X)*(z-a.Z)-(b.Z-(double)a.Z)*(x-a.X),d2=(c.X-(double)b.X)*(z-b.Z)-(c.Z-(double)b.Z)*(x-b.X),d3=(a.X-(double)c.X)*(z-c.Z)-(a.Z-(double)c.Z)*(x-c.X);
+                if(!(d1>0 && d2>0 && d3>0 || d1<0 && d2<0 && d3<0))continue;
+                double total=d1+d2+d3;if((d2*a.Y+d3*b.Y+d1*c.Y)/total>p.Y)crossings++;
+            }
+            return (crossings&1)==1;
+        }
+    }
+    // For the check: how many of the points the two methods judge differently (a point within a hair of the skin may).
+    internal int Disagreements(IEnumerable<Vector3> points)=>points.Sum(p=>Enumerable.Range(0,parts.Count).Count(i=>parts[i].Box.HasPoint(p) &&
+        columns[i]!=null && Winding(i,p)>Threshold!=SolidAngle(i,p)>Threshold));
 
     internal static ChaoBodyGeometry Capture(ImportedChao art)
     {
@@ -28,6 +71,7 @@ internal sealed class ChaoBodyGeometry
             var box=new Aabb(triangles[0].Item1,Vector3.Zero);
             foreach(var (a,b,c) in triangles){box=box.Expand(a);box=box.Expand(b);box=box.Expand(c);}
             geometry.parts.Add((name,triangles,box.Grow(.002f)));
+            geometry.columns.Add(ImportedChao.FirstModel ? null : new Columns(triangles,box));
         }
         return geometry;
     }
@@ -61,7 +105,8 @@ internal sealed class ChaoBodyGeometry
     }
 
     // Winding number of one part around p (≈1 inside a closed part, ≈0 outside).
-    internal float Winding(int part,Vector3 p)
+    internal float Winding(int part,Vector3 p)=>columns[part] is {} shell ? shell.Inside(p) ? 1 : 0 : SolidAngle(part,p);
+    internal float SolidAngle(int part,Vector3 p)
     {
         double sum=0;
         foreach(var (a0,b0,c0) in parts[part].Triangles)

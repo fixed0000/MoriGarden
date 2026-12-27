@@ -110,7 +110,7 @@ public partial class GardenGame
                 Check(born.Count==3 && born.Values.All(n=>n is >850 and <1150),"each of the three mouths falls to about a third: "+string.Join(", ",born.OrderBy(b=>b.Key).Select(b=>b.Key+" "+b.Value)));
                 var marks=Enumerable.Range(0,60).Select(i=>ImportedChao.MouthOf("main",new PetState{BirthMark="mark-"+i})).Distinct().Count();
                 Check(marks==3 && ImportedChao.MouthOf("main",new PetState{BirthMark="mark-5"})==ImportedChao.MouthOf("main",SaveStore.Snapshot(new PetState{BirthMark="mark-5"})),"the first Chao gets its own mouth too, and keeps it through a save");
-                Check(models.All(m=>new[]{"Center_Mouth","Left_Mouth","Right_Mouth"}.All(n=>m.FindChild(n,true,false) is MeshInstance3D{Visible:false})),"nothing sticks out under the eyes");
+                Check(models.All(m=>new[]{"Center_Mouth","Left_Mouth","Right_Mouth"}.All(n=>m.FindChild(n,true,false) is null or MeshInstance3D{Visible:false})),"nothing sticks out under the eyes");
                 foreach(var kind in Enum.GetValues<ChaoMouth>())
                 {
                     string id=Enumerable.Range(0,99).Select(i=>"look-"+i).First(i=>ImportedChao.MouthOf(i,null)==kind);

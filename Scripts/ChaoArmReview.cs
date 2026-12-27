@@ -465,6 +465,12 @@ public partial class ChaoArmReview : Node3D
             Directory.CreateDirectory(directory);
             Line("Chao arm, body and prop check · test PetState only, no save opened");
             Line($"Limits: shoulder joint within {ImportedChao.ArmGive:P0} of the arm; feet within ±{ImportedChao.FootSide*100:0} cm sideways, ±{ImportedChao.FootReach*100:0} cm along, -{ImportedChao.FootDrop*100:0.0}/+{ImportedChao.FootLift*100:0.0} cm up; scale fixed.");
+            if(!ImportedChao.FirstModel)
+            {
+                Build(Forms[3]);Idle(10);var solid=ChaoBodyGeometry.Capture(art);var random=new Random(5);
+                int differ=solid.Disagreements(Enumerable.Range(0,4000).Select(_=>new Vector3((float)random.NextDouble()*.44f-.22f,(float)random.NextDouble()*.5f,(float)random.NextDouble()*.4f-.2f)));
+                Line($"The quick inside test and the solid angles differ at {differ} of 4000 points");Expect(differ<=2,"the quick inside test is wrong");
+            }
             string[] Filter(string name)=>(OS.GetEnvironment(name) ?? "").Split(',',StringSplitOptions.RemoveEmptyEntries);
             var formFilter=Filter("MORI_ARM_FORMS");var actFilter=Filter("MORI_ARM_ACTS");
             var pictured=new[]{"Default","Black","Yellow"};

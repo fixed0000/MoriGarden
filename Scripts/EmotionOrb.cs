@@ -5,6 +5,8 @@ namespace Mori;
 public partial class EmotionOrb : Node3D
 {
     public static readonly Color OrbColor=new("f3cd59");
+    // Height over the head pivot (Pelmeshek's head ends lower than the pointed one of the first model).
+    internal static readonly float OverHead=ImportedChao.FirstModel ? .273f : .262f;
     private Vector3 rest;
     private Vector3 velocity;
     private Vector3 previousTarget;
@@ -16,7 +18,7 @@ public partial class EmotionOrb : Node3D
         {
             var parent=(Node3D)GetParent();
             return parent.FindChild("HeadPivot",true,false) is Node3D head
-                ? head.GlobalPosition+Vector3.Up*(.273f*parent.GlobalBasis.Scale.Y)-((Node3D)parent.GetParent()).GlobalBasis.Z*.015f
+                ? head.GlobalPosition+Vector3.Up*(OverHead*parent.GlobalBasis.Scale.Y)-((Node3D)parent.GetParent()).GlobalBasis.Z*.015f
                 : parent.ToGlobal(rest);
         }
     }

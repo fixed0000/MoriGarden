@@ -45,6 +45,7 @@ public partial class GardenGame
             foreach(var mesh in art.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>().Where(m=>m.Name.ToString().Contains("Body") || m.Name.ToString().StartsWith("Head_")))
                 if(mesh.GetActiveMaterial(0) is BaseMaterial3D {AlbedoTexture:null} material && material.AlbedoColor.V<.97f && material.AlbedoColor.S>.12f)
                     return material.AlbedoColor.ToHtml(false);
+        if(id=="main" && !ImportedChao.FirstModel)return ImportedChao.DefaultSkin.ToHtml(false);
         string color=id=="main" ? MainChaoColor : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
         return GardenEgg.Pigment(color).ToHtml(false);
     }

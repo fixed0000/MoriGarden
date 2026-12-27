@@ -138,17 +138,18 @@ public partial class GardenGame
             // ---- 5. Symptoms with meals, toys, movement and sleep ----
             var sick=A();ChaoHealth.Infect(sick,ChaoIllnessCatalog.StomachAche,7200);sick.Health!.NextSymptomAt=sick.Health.ActiveSeconds;
             sick.Fullness=18;sick.Fun=12;sick.Energy=70;
-            int shown0=SymptomOf(nodeA.Layer).Shown,violations=0;float fullnessMin=sick.Fullness,fullnessMax=0;bool played=false;
+            int shown0=SymptomOf(nodeA.Layer).Shown,violations=0;float fullnessMin=sick.Fullness,fullnessMax=0;bool played=false;string firstViolation="none";
             for(float t=0;t<360;t+=.05f)
             {
                 GardenFrame(.05f);
                 var sp=SymptomOf(nodeA.Layer);var ex=nodeA.Layer.Autonomy;
                 if(sp.Active && (ex.Interests.Busy || ex.IsAsleep(sick) || nodeA.Layer.Motion.Airborne || nodeA.Layer.Motion.IsSwimmingAt(nodeA) || nodeA.Layer.Held ||
-                    LiveGardenToys().Any(toy=>toy.PlayActor==nodeA) || AdapterFor(nodeA).Coordinator.Lifecycle?.Current is {Type: not ("Wander" or "Leisure route"),Outcome:null}))violations++;
+                    LiveGardenToys().Any(toy=>toy.PlayActor==nodeA) || AdapterFor(nodeA).Coordinator.Lifecycle?.Current is {Type: not ("Wander" or "Leisure route"),Outcome:null}) && violations++==0)
+                    firstViolation=$"t={t:0.00} busy={ex.Interests.Busy} asleep={ex.IsAsleep(sick)} air={nodeA.Layer.Motion.Airborne} swim={nodeA.Layer.Motion.IsSwimmingAt(nodeA)} held={nodeA.Layer.Held} toy={LiveGardenToys().Any(toy=>toy.PlayActor==nodeA)} action={AdapterFor(nodeA).Coordinator.Lifecycle?.Current?.Type}";
                 fullnessMax=Math.Max(fullnessMax,sick.Fullness);played|=LiveGardenToys().Any(toy=>toy.PlayActor==nodeA);
             }
             int shownLive=SymptomOf(nodeA.Layer).Shown-shown0;
-            Check(violations==0 && shownLive>=3,$"over 6 minutes a sick Chao shows its symptom {shownLive} times, never during a meal, play, sleep, flight, swim or another action");
+            Check(violations==0 && shownLive>=3,$"over 6 minutes a sick Chao shows its symptom {shownLive} times, never during a meal, play, sleep, flight, swim or another action"+(violations>0 ? $" (violations {violations}, first: {firstViolation})" : ""));
             Check(fullnessMax>fullnessMin+5,"the sick Chao still eats when hungry (Fullness rose)");
             GD.Print($"HEALTH_CHECK_INFO played={played} fullness {fullnessMin:0}->{fullnessMax:0}");
             nodeA.Layer.YieldBody("health check: bedtime");SymptomOf(nodeA.Layer).Cancel(nodeA.Layer.Art,"bedtime");

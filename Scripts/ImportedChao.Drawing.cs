@@ -51,7 +51,7 @@ public partial class ImportedChao
         if(art.FindChild("PaddleL",true,false) is Node3D left)
         {
             var rest=f.Rest;
-            if(ArmReach(art,false) is {} other)rest+=Toward(other.Shoulder,other.Reach,rest,flatOnly:true)*-1;
+            if(ArmReach(art,false) is {} other)rest=RestInReach(other.Shoulder,other.Reach,rest,(art.GetParent() as Node3D ?? art).GlobalBasis.Z);
             ReachPaw(art,left,rest,w,ArmGive);
         }
         Attend(art,owner,f.Look,45,.2f);
@@ -79,6 +79,17 @@ public partial class ImportedChao
         }
         float wanted=Mathf.Clamp(length,near,Mathf.Max(near,far));
         return d/length*(length-wanted);
+    }
+    // Where the free paw rests: its place on the paper, pulled in when it is too far. When the leaning
+    // body has come too close to it, the place moves on forward over the paper (never back off its edge).
+    internal static Vector3 RestInReach(Vector3 shoulder,float reach,Vector3 rest,Vector3 forward)
+    {
+        var shift=Toward(shoulder,reach,rest,flatOnly:true);
+        var d=rest-shoulder;d.Y=0;forward.Y=0;
+        if(shift.Dot(d)>=0 || forward.LengthSquared()<1e-8f)return rest-shift;
+        forward=forward.Normalized();
+        float wanted=(d-shift).Length(),along=d.Dot(forward);
+        return rest+forward*(-along+Mathf.Sqrt(Mathf.Max(0,along*along+wanted*wanted-d.LengthSquared())));
     }
     internal static void EndDrawPose(Node3D art,object owner)
     {

@@ -195,9 +195,11 @@ public partial class ToyCar : CharacterBody3D
     private static readonly Vector3 GuitarNeck=new Vector3(-Mathf.Cos(Mathf.DegToRad(20))*Mathf.Cos(Mathf.DegToRad(10)),Mathf.Sin(Mathf.DegToRad(20)),Mathf.Sin(Mathf.DegToRad(10))*Mathf.Cos(Mathf.DegToRad(20))).Normalized();
     private static readonly Vector3 GuitarFace=(Vector3.Back-Vector3.Back.Dot(GuitarNeck)*GuitarNeck).Normalized().Rotated(GuitarNeck,Mathf.DegToRad(25));
     internal static readonly Basis GuitarHold=new(GuitarFace.Cross(GuitarNeck),GuitarFace,GuitarNeck);
-    internal static readonly Vector3 GuitarHoldOffset=new(.08f,.11f,.08f);
+    internal static readonly Vector3 GuitarHoldOffset=ImportedChao.FirstModel ? new(.08f,.11f,.08f) : new(.11f,.08f,.06f);
     // The guitar model is drawn at this size (it used to be taller than a child Chao).
     internal const float GuitarSize=.72f;
+    // Under the mouth, clear of the chin (the round head of Pelmeshek comes lower and further forward).
+    internal static readonly Vector3 FluteHoldOffset=ImportedChao.FirstModel ? new(0,.148f,.145f) : new(0,.108f,.137f);
     internal static readonly Vector3 SynthHoldOffset=new(0,.065f,.21f);
     // Rattle held by its handle in the right paw (same search): handle end in front of the right
     // side at belly height, ball forward and 20° up, shaken ±0.25 rad about the grip, always away from the head.
@@ -490,7 +492,7 @@ public partial class ToyCar : CharacterBody3D
         if (IsRattle) { RattleGrip(actor,art,0); return; }
         // Carried close to the body (a Chao's arm reaches only about 11–13 cm from the shoulder),
         // placed for this Chao's body size, in the Chao's own frame.
-        Hold(Held(actor,art,IsSynthesizer ? SynthHoldOffset : new(0,IsDrums ? .05f : .15f,IsDrums ? .22f : .15f)));
+        Hold(Held(actor,art,IsSynthesizer ? SynthHoldOffset : IsFlute ? FluteHoldOffset : new(0,IsDrums ? .05f : .15f,IsDrums ? .22f : .15f)));
         Basis=actor.Basis*(IsSynthesizer ? new Basis(Vector3.Up,Mathf.Pi) : Basis.Identity);
         // Carried in the paws: the item's own grip, held from the handoff until it is played or put down.
         if(!(IsSynthesizer || IsFlute || IsDrums) || !EnsurePlayGrip(art))return;
@@ -640,7 +642,7 @@ public partial class ToyCar : CharacterBody3D
         }
         if (IsFlute)
         {
-            PlaceHeld(Held(actor,art,new(0,.148f+.004f*wobble,.145f)),actor.Basis*new Basis(Vector3.Back,.06f*wobble));
+            PlaceHeld(Held(actor,art,FluteHoldOffset+new Vector3(0,.004f*wobble,0)),actor.Basis*new Basis(Vector3.Back,.06f*wobble));
             ImportedChao.MovePose(art,0,false,false,false,false,false,false);
             PlayHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)));
             int phrase=(int)(playing/1.24f);

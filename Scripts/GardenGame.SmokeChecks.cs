@@ -269,16 +269,17 @@ public partial class GardenGame
         {
             var sample=new GardenEgg { Data=new GardenEggState { Color=color,Hatched=true } };
             world.AddChild(sample);
-            foreach (string part in new[]{"Body_2","FootLMesh","PaddleRMesh","Center_Mouth"})
+            foreach (string part in new[]{"Body_1","Head_1","FootLMesh","PaddleRMesh"})
                 if (sample.FindChild(part,true,false) is not MeshInstance3D mesh ||
                     mesh.MaterialOverride is not StandardMaterial3D paint || paint.AlbedoColor!=GardenEgg.Pigment(color))
                     throw new Exception($"{color} Chao did not color {part}");
             if (sample.FindChild("Left_Eye",true,false) is not MeshInstance3D eye ||
-                eye.MaterialOverride!=null || (color=="Black" && eye.GetChildCount()==0))
+                eye.MaterialOverride!=null || (color=="Black" && !ImportedChao.EyesStandOut(sample.Art,GardenEgg.Pigment(color))))
                 throw new Exception($"{color} Chao did not preserve its eye material and contrast");
             foreach (string wingName in new[]{"WingsL","WingsR"})
-                if (sample.FindChild(wingName,true,false) is not MeshInstance3D wings || wings.MaterialOverride!=null)
-                    throw new Exception($"{color} Chao wings lost their original material");
+                if (sample.FindChild(wingName,true,false) is not MeshInstance3D wings ||
+                    (ImportedChao.FirstModel ? wings.MaterialOverride!=null : (wings.MaterialOverride as StandardMaterial3D)?.AlbedoColor!=GardenEgg.Pigment(color)))
+                    throw new Exception($"{color} Chao wings are not in their colour");
             if (color=="Black" && sample.FindChild("FootL",true,false) is Node3D foot)
             {
                 var rest=foot.Position;
@@ -1197,7 +1198,9 @@ public partial class GardenGame
         if (Mathf.Abs(friendArt.GlobalBasis.Y.Normalized().Dot(Vector3.Up))>.55f)
             throw new Exception("Sky watcher did not recline supported by its paws");
         var eye=(MeshInstance3D)friendArt.FindChild("Left_Eye",true,false);
-        if (!eye.Visible) throw new Exception("Sky watcher fell asleep instead of looking at the sky");
+        // A blink in progress hides the eye for a moment too: let it finish, then the eyes must be open.
+        for(int i=0;i<12 && friendArt is ImportedChao { BlinkAmount:>0 };i++){leisure.Step(friend,friendArt,visitor,walk,1f/60,true);friendArt._PhysicsProcess(1f/60);}
+        if (!eye.Visible) throw new Exception($"Sky watcher fell asleep instead of looking at the sky (blink {(friendArt as ImportedChao)?.BlinkAmount:0.00}, pose {(friendArt as ImportedChao)?.PoseKind})");
         leisure.Cancel(friendArt);
         friend.Position=ChaoRest.Bed+new Vector3(-2.1f,0,0);
         var detour=new ChaoWander(); var goal=ChaoRest.Bed+new Vector3(2.4f,0,0);
@@ -1482,7 +1485,7 @@ public partial class GardenGame
         IReadOnlyList<ChaoIntroductions.Candidate> Eligible() =>
             new ChaoIntroductions.Candidate[]{new("main",friend,friendArt,pet),new(eggState.Id,other,other.Art,otherState)};
         int saves=0;
-        bool thought=false, idea=false, smiled=false, touched=false;
+        bool thought=false, idea=false, smiled=false, touched=false;float nearest=9;
         var mainOrb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
         var eye=(MeshInstance3D)other.Art.FindChild("Left_Eye",true,false);
         var firstPaw=(Node3D)friendArt.FindChild("PaddleR",true,false);
@@ -1494,13 +1497,14 @@ public partial class GardenGame
             thought|=mainOrb.CurrentGlyph=="?";
             idea|=mainOrb.CurrentGlyph=="!";
             smiled|=saves==1 && other.Art is ImportedChao { Expression:ChaoExpression.Happy };
+            if(test.Active && saves==0)nearest=Mathf.Min(nearest,firstPaw.ToGlobal(ImportedChao.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedChao.PaddleTipLocal(secondPaw))));
             touched|=test.Active && saves==0 &&
-                firstPaw.ToGlobal(Vector3.Down*ImportedChao.PaddleTipDepth).DistanceTo(secondPaw.ToGlobal(Vector3.Down*ImportedChao.PaddleTipDepth))<.045f;
+                firstPaw.ToGlobal(ImportedChao.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedChao.PaddleTipLocal(secondPaw)))<.045f;
         }
         var link=pet.SocialLink(eggState.Id,"main");
         if (!thought || !idea || !smiled || !touched || saves!=1 || test.Active || link is not { Met:true,Introduced:true } ||
             link.Status!="Acquaintance" || FlatDistance(friend.Position,other.Position)>.375f)
-            throw new Exception("Chao did not complete a single reciprocal introduction");
+            throw new Exception($"Chao did not complete a single reciprocal introduction (thought {thought}, idea {idea}, smiled {smiled}, touched {touched}, saves {saves}, active {test.Active}, link {link?.Status}, apart {FlatDistance(friend.Position,other.Position):0.000}, nearest paws {nearest:0.000})");
         OpenRelationships();
         int index=relationshipIds.IndexOf(eggState.Id);
         if (index<0) throw new Exception("The other Chao was missing from Relationships");

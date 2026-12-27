@@ -126,8 +126,8 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
 
     public static Color Pigment(string name) => new(name switch
     {
-        "Red"=>"dd605b", "Orange"=>"e99b52", "Yellow"=>"e6ce61", "Green"=>"79b475",
-        "Cyan"=>"78cbd4", "Blue"=>"668ce2", "Purple"=>"a481c7", "Pink"=>"eaa6ba",
+        "Red"=>"d8475a", "Orange"=>"f0803f", "Yellow"=>"f2b32c", "Green"=>"2f9e77",
+        "Cyan"=>"78cbd4", "Blue"=>"3d62c9", "Purple"=>"7d55b8", "Pink"=>"eaa6ba",
         "Brown"=>"a37b61", "Gray"=>"a9afb0", "Black"=>"090a0c", _=>"eee5d1"
     });
 
@@ -291,24 +291,26 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         {var eggArt=new Node3D();parent.AddChild(eggArt);DrawShell(eggArt,Pigment(color),new(.31f,.43f,.31f),.215f);return eggArt;}
         var art=state.CanAct ? ImportedChao.Build(parent,state.Form) : GardenArt.LifeShell(parent,state.IsEgg);
         if(color=="Default"){ImportedChao.ApplyDevelopment(art,state);return art;}
-        ImportedChao.ApplyDevelopment(art,state);
+        ImportedChao.ApplyDevelopment(art,state);ImportedChao.SetIris(art,ImportedChao.IrisFor(color));
         var bodyPaint=GardenArt.Material(Pigment(color));
         if (color=="Black")
         {
             bodyPaint.EmissionEnabled=true;
             bodyPaint.Emission=new Color("343743");
-            bodyPaint.EmissionEnergyMultiplier=.19f;
+            bodyPaint.EmissionEnergyMultiplier=ImportedChao.FirstModel ? .19f : .6f; // enough to see the round shapes
         }
         foreach (var mesh in art.FindChildren("*","MeshInstance3D",true,false))
         {
             if (mesh is not MeshInstance3D part || part.GetParent() is EmotionOrb) continue;
             string name=part.Name;
-            if (name.Contains("Eye"))
+            if (ImportedChao.IsFacePart(name))
             {
-                if (color=="Black") AddEyeRim(part);
+                // The eyes of the first model are dark to the edge; those of Pelmeshek have white around them.
+                if (color=="Black" && ImportedChao.FirstModel) AddEyeRim(part);
                 continue;
             }
-            if (!ImportedChao.IsWingMesh(name)) part.MaterialOverride=bodyPaint;
+            // "Entirely one colour": the wings too. The first model keeps its own wing picture.
+            if (!ImportedChao.IsWingMesh(name) || !ImportedChao.FirstModel) part.MaterialOverride=bodyPaint;
         }
         return art;
     }

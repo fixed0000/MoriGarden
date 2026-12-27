@@ -53,36 +53,32 @@ public partial class ChaoArmReview
         var points=LocalPoints(new ToyCar{IsElectricGuitar=true});
         GD.Print($"SEARCH guitar points {points.Count}");
         // The current (pre-search) hold for reference.
-        var results=new List<(float Score,string Text)>();
-        foreach(float g in new[]{1f,.85f,.72f})
-        foreach(float a in new[]{10f,20f,30f,40f,50f})
-        foreach(float b in new[]{0f,10f,20f,30f})
-        foreach(float c in new[]{-25f,0f,25f})
-        foreach(float ox in new[]{.05f,.08f,.11f,.14f,.17f})
-        foreach(float oy in new[]{.05f,.08f,.11f,.14f})
-        foreach(float oz in new[]{.08f,.10f,.12f,.14f,.16f})
+        // (The points already have the size the guitar is drawn at.) Pure geometry: tried on all cores.
+        var holds=from a in new[]{0f,10f,20f,30f,40f} from b in new[]{0f,10f,20f,30f} from c in new[]{-25f,0f,25f}
+            from ox in new[]{.05f,.08f,.11f,.14f,.17f} from oy in new[]{.05f,.08f,.11f,.14f} from oz in new[]{.06f,.07f,.08f,.10f,.12f}
+            select (a,b,c,ox,oy,oz);
+        var results=holds.AsParallel().Select(h=>
         {
+            var (a,b,c,ox,oy,oz)=h;
             float ar=Mathf.DegToRad(a),br=Mathf.DegToRad(b);
             var zl=new Vector3(-Mathf.Cos(br)*Mathf.Cos(ar),Mathf.Sin(br),Mathf.Sin(ar)*Mathf.Cos(br)).Normalized();
             var yl=(Vector3.Back-Vector3.Back.Dot(zl)*zl).Normalized().Rotated(zl,Mathf.DegToRad(c));
-            if(yl.Z<.55f)continue; // strings must face away from the Chao, toward the player in front
-            var basis=new Basis(yl.Cross(zl),yl,zl).Scaled(Vector3.One*g);
-            float worst=0;int inside=0;string detail="";
+            if(yl.Z<.55f)return (Score:float.NaN,Text:""); // strings must face away from the Chao, toward the player in front
+            var basis=new Basis(yl.Cross(zl),yl,zl);
+            float worst=0;string detail="";
             foreach(var body in bodies)
             {
                 var t=new Transform3D(basis,new Vector3(ox,oy,oz)*body.Size);
                 // 2.5 cm clearance: the head turns to look at the strings while playing.
                 var centre=new Vector3(0,.17f,0)*body.Size;
-                foreach(var p in points){var q=t*p;if(body.Solid.Inside(q) || body.Solid.Inside(q+(centre-q).Normalized()*.025f)){inside++;break;}}
-                if(inside>0)break;
+                foreach(var p in points){var q=t*p;if(body.Solid.Inside(q) || body.Solid.Inside(q+(centre-q).Normalized()*.025f))return (float.NaN,"");}
                 float strum=new[]{-.02f,.03f,.08f}.Min(z=>Gap(body.ShoulderR,body.Reach,t*new Vector3(0,.075f,z)));
                 float neck=new[]{.12f,.17f,.22f,.27f}.Min(z=>Gap(body.ShoulderL,body.Reach,t*new Vector3(0,.055f,z)));
                 worst=Mathf.Max(worst,strum+neck);detail+=$" [{strum:0.000}/{neck:0.000}]";
             }
-            if(inside>0)continue;
-            results.Add((worst+.04f*(1-g),$"g {g} a {a} b {b} c {c} O ({ox},{oy},{oz}) gaps{detail}"));
-        }
-        foreach(var r in results.OrderBy(r=>r.Score).Take(15))GD.Print($"SEARCH guitar {r.Score:0.000} {r.Text}");
+            return (worst,$"a {a} b {b} c {c} O ({ox},{oy},{oz}) gaps{detail}");
+        }).Where(r=>!float.IsNaN(r.Item1)).ToList();
+        foreach(var r in results.OrderBy(r=>r.Item1).Take(15))GD.Print($"SEARCH guitar {r.Item1:0.000} {r.Item2}");
         GD.Print($"SEARCH guitar candidates without penetration: {results.Count}");
     }
 
@@ -146,35 +142,29 @@ public partial class ChaoArmReview
     private void SearchRattle(Body[] bodies)
     {
         var points=LocalPoints(new ToyCar{IsRattle=true});
-        var results=new List<(float Score,string Text)>();
-        foreach(float gz in new[]{-.13f,-.09f})
-        foreach(float e in new[]{20f,35f,50f,65f})
-        foreach(float yaw in new[]{0f,20f,40f})
-        foreach(float shake in new[]{.15f,.25f})
-        foreach(float hx in new[]{.03f,.06f,.09f,.12f})
-        foreach(float hy in new[]{.06f,.09f,.12f,.15f})
-        foreach(float hz in new[]{.05f,.08f,.11f,.14f})
+        var holds=from gz in new[]{-.13f,-.09f} from e in new[]{20f,35f,50f,65f} from yaw in new[]{0f,20f,40f} from shake in new[]{.15f,.25f}
+            from hx in new[]{.03f,.06f,.09f,.12f} from hy in new[]{.06f,.09f,.12f,.15f} from hz in new[]{.05f,.08f,.11f,.14f}
+            select (gz,e,yaw,shake,hx,hy,hz);
+        var results=holds.AsParallel().Select(h=>
         {
-            var grip=new Vector3(0,.038f,gz);
-            float worst=0;bool hit=false;string detail="";
+            var (gz,e,yaw,shake,hx,hy,hz)=h;var grip=new Vector3(0,.038f,gz);
+            float worst=0;string detail="";
             foreach(var body in bodies)
             {
                 var at=new Vector3(hx,hy,hz)*body.Size;float g=0;
-                for(int k=0;k<=8 && !hit;k++)
+                for(int k=0;k<=8;k++)
                 {
                     float angle=Mathf.DegToRad(e)+shake*Mathf.Sin(k/8f*Mathf.Tau);
                     var basis=new Basis(Vector3.Up,Mathf.DegToRad(yaw))*new Basis(Vector3.Right,-angle);
                     var t=new Transform3D(basis,at-basis*grip);
-                    foreach(var p in points)if(body.Solid.Inside(t*p)){hit=true;break;}
+                    foreach(var p in points)if(body.Solid.Inside(t*p))return (Score:float.NaN,Text:"");
                     g=Mathf.Max(g,Gap(body.ShoulderR,body.Reach,t*grip));
                 }
-                if(hit)break;
                 worst=Mathf.Max(worst,g);detail+=$" [{g:0.000}]";
             }
-            if(hit)continue;
-            results.Add((worst-.02f*shake,$"gz {gz} tilt {e} yaw {yaw} shake {shake} grip ({hx},{hy},{hz}) gaps{detail}"));
-        }
-        foreach(var r in results.OrderBy(r=>r.Score).Take(15))GD.Print($"SEARCH rattle {r.Score:0.000} {r.Text}");
+            return (worst-.02f*shake,$"gz {gz} tilt {e} yaw {yaw} shake {shake} grip ({hx},{hy},{hz}) gaps{detail}");
+        }).Where(r=>!float.IsNaN(r.Item1)).ToList();
+        foreach(var r in results.OrderBy(r=>r.Item1).Take(15))GD.Print($"SEARCH rattle {r.Item1:0.000} {r.Item2}");
         GD.Print($"SEARCH rattle candidates without penetration: {results.Count}");
     }
     // Keyboard played standing upright: distance, height and tilt toward the Chao; the paws on the

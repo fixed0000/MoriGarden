@@ -140,7 +140,7 @@ public partial class GardenGame
                             GardenFrame(.05f);nodeA.Rotation=new(0,Mathf.Atan2(d.X,d.Z),0);
                             GD.Print($"SINGING_CHECK_INFO garden shot: art rotation {nodeA.Layer.Art.Rotation}, mouth {ImportedChao.MouthOpening(nodeA.Layer.Art):0.00}");
                             View(eye,nodeA.Position+Vector3.Up*.3f);await Shot("singing-01-garden");
-                            if(nodeA.Layer.Art.FindChild("Center_Mouth",true,false) is MeshInstance3D mouthMesh)
+                            if(nodeA.Layer.Art.FindChild("SingingMouth",true,false) is MeshInstance3D mouthMesh)
                             {
                                 var box=mouthMesh.GlobalTransform*mouthMesh.GetAabb();
                                 GD.Print($"SINGING_CHECK_INFO mouth: size {box.Size}, centre {box.GetCenter()}, visible {mouthMesh.IsVisibleInTree()}, body {nodeA.Position}");

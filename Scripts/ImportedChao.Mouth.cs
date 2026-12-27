@@ -59,7 +59,7 @@ public partial class ImportedChao
         }
         ribbon.GenerateNormals();
         var mouth=new MeshInstance3D{Name="BornMouth",Mesh=ribbon.Commit(),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color("8a1f2c"),CullMode=BaseMaterial3D.CullModeEnum.Disabled,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded}};
+            MaterialOverride=FirstModel ? new StandardMaterial3D{AlbedoColor=new Color("8a1f2c"),CullMode=BaseMaterial3D.CullModeEnum.Disabled,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded} : ink};
         head.AddChild(mouth);return mouth;
     }
     // The front of the head (its Head_* meshes) as a height over the face plane: z at (x, y), or negative
