@@ -103,6 +103,27 @@ public partial class GardenGame
                 ImportedChao.EndThink(models[0]);Visual(90);
                 Check(models[0].Expression==ChaoExpression.Neutral,"after thinking the ordinary face returns");
             }
+            // The mouth a Chao is born with (none, "v" or "^"): by chance, the same for life and in every emotion;
+            // the model's raised muzzle never shows in any of them.
+            {
+                var born=Enumerable.Range(0,3000).Select(i=>ImportedChao.MouthOf("mouth-"+i*7919,null)).GroupBy(m=>m).ToDictionary(g=>g.Key,g=>g.Count());
+                Check(born.Count==3 && born.Values.All(n=>n is >850 and <1150),"each of the three mouths falls to about a third: "+string.Join(", ",born.OrderBy(b=>b.Key).Select(b=>b.Key+" "+b.Value)));
+                var marks=Enumerable.Range(0,60).Select(i=>ImportedChao.MouthOf("main",new PetState{BirthMark="mark-"+i})).Distinct().Count();
+                Check(marks==3 && ImportedChao.MouthOf("main",new PetState{BirthMark="mark-5"})==ImportedChao.MouthOf("main",SaveStore.Snapshot(new PetState{BirthMark="mark-5"})),"the first Chao gets its own mouth too, and keeps it through a save");
+                Check(models.All(m=>new[]{"Center_Mouth","Left_Mouth","Right_Mouth"}.All(n=>m.FindChild(n,true,false) is MeshInstance3D{Visible:false})),"nothing sticks out under the eyes");
+                foreach(var kind in Enum.GetValues<ChaoMouth>())
+                {
+                    string id=Enumerable.Range(0,99).Select(i=>"look-"+i).First(i=>ImportedChao.MouthOf(i,null)==kind);
+                    foreach(var (emotion,name) in new[]{(ChaoEmotion.Neutral,"Neutral"),(ChaoEmotion.Happy,"Happy"),(ChaoEmotion.Sad,"Sad"),(ChaoEmotion.Frustrated,"Annoyed")})
+                    {
+                        var state=State(name);state.Joy=50;if(emotion!=ChaoEmotion.Neutral)state.Mood.React(emotion,.7f,120,"photo",60);
+                        ImportedChao.BindPresentation(models[0],state,false,id);Visual(120);
+                        Check(models[0].Mouth==kind && models[0].MouthShown==(kind!=ChaoMouth.None),$"mouth {kind} stays through {name}");
+                        await Shot($"Mouth-{kind}-{name}");
+                    }
+                }
+                ImportedChao.SetMouth(models[0],this,.8f);Check(!models[0].MouthShown,"singing covers the mouth");ImportedChao.ReleaseMouth(models[0],this);Check(models[0].MouthShown,"and it is back afterwards");
+            }
             // A background mood from the meters alone (Joy near zero, lonely): the ordinary face with a light tint.
             {
                 var state=State("Background");state.Joy=1;state.SocialNeed=100;

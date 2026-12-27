@@ -67,8 +67,7 @@ public partial class ImportedChao
         SetMouth(art,owner,f.Mouth*w);
     }
 
-    // The singer's mouth: a small dark opening on the face (the model's own mouth is a closed shape of
-    // the body colour), placed under the eyes on the head (it follows every head movement) and opened
+    // The singer's mouth: a small dark opening on the face (it covers the mouth the Chao was born with), placed under the eyes on the head (it follows every head movement) and opened
     // by the voice's loudness. One owner at a time; hidden when closed or released.
     internal static void SetMouth(Node3D art,object owner,float open)
     {
@@ -83,6 +82,7 @@ public partial class ImportedChao
         open=Mathf.Clamp(open,0,1);
         model.mouthOpen=open;
         model.mouthMesh.Visible=open>.04f;
+        if(model.bornMouth!=null)model.bornMouth.Visible=!model.mouthMesh.Visible;
         var rest=(Vector3)model.mouthMesh.GetMeta("rest");
         model.mouthMesh.Scale=new Vector3(rest.X*(.75f+.25f*open),rest.Y*(.18f+.82f*open),rest.Z);
     }
@@ -113,6 +113,7 @@ public partial class ImportedChao
     {
         if(art is not ImportedChao model || !ReferenceEquals(model.mouthOwner,owner))return;
         if(model.mouthMesh!=null && GodotObject.IsInstanceValid(model.mouthMesh))model.mouthMesh.Visible=false;
+        if(model.bornMouth!=null)model.bornMouth.Visible=true;
         model.mouthOpen=0;model.mouthOwner=null;
     }
     internal static float MouthOpening(Node3D art)=>art is ImportedChao {mouthMesh:{Visible:true}} model ? model.mouthOpen : 0;

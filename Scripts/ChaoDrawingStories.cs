@@ -20,12 +20,13 @@ public static partial class ChaoDrawingComposer
 {
     private enum Doing { Stand,Sit,Swim,Sleep }
     // Longer pictures take longer to draw (version 1 keeps its own times).
-    public static (float Min,float Max) Duration(int level,int version)=>version<2 ? Duration(level) :
+    public static (float Min,float Max) Duration(int level,int version)=>version!=2 ? Duration(level) :
         Math.Clamp(level,1,5) switch{1=>(8f,12f),2=>(12f,17f),3=>(17f,25f),4=>(25f,35f),_=>(34f,46f)};
     // The story of a picture in words (the album and the editor); version 1 pictures have none.
     public static string Story(ChaoDrawingRecord r)
     {
         if(r.Version<2)return "";
+        if(r.Version>=3)return PortraitStory(r);
         string friend=string.IsNullOrEmpty(r.SubjectName) ? "a friend" : r.SubjectName,me=string.IsNullOrEmpty(r.AuthorName) ? "The Chao" : r.AuthorName;
         if(r.Level<=1)return "Happy scribbles all over.";
         if(r.Level==2)return "One big thing, drawn with love.";
@@ -570,7 +571,7 @@ public static partial class ChaoDrawingComposer
         private void Ball(DrawPoint c,float rr)
         {
             var edge=Crayon("blue");
-            Ellipse(c,rr/Aspect,rr,edge,"ball",level>=4 ? Crayon("yellow") : null);
+            Ellipse(c,rr/Aspect,rr,edge,"ball",Coloured ? Crayon("yellow") : null);
             Line(c+P(0,-rr),c+P(0,rr),Crayon("red"),"ball stripe",.35f,1.4f);Line(c+P(0,-rr),c+P(0,rr),Crayon("red"),"ball stripe",-.35f,1.4f);
             if(level>=4)Line(c+P(-rr/Aspect,0),c+P(rr/Aspect,0),edge,"ball stripe",.12f);
             Part("toy",c,rr*2/Aspect,rr*2);
@@ -633,7 +634,7 @@ public static partial class ChaoDrawingComposer
         private void Mushroom(DrawPoint foot,float h)
         {
             var red=Crayon("red");float w=h*.42f/Aspect;
-            Polygon(new[]{foot+P(-w*.32f,0),foot+P(w*.32f,0),foot+P(w*.25f,-h*.55f),foot+P(-w*.25f,-h*.55f)},Crayon(level>=3 ? "black" : "brown"),"mushroom stem",level>=4 ? Crayon("skin") : null);
+            Polygon(new[]{foot+P(-w*.32f,0),foot+P(w*.32f,0),foot+P(w*.25f,-h*.55f),foot+P(-w*.25f,-h*.55f)},Crayon(level>=3 ? "black" : "brown"),"mushroom stem",Coloured ? Crayon("skin") : null);
             var cap=new List<DrawPoint>();for(int i=0;i<=14;i++){float a=MathF.PI+MathF.PI*i/14;cap.Add(foot+P(MathF.Cos(a)*w,-h*.52f+MathF.Sin(a)*h*.46f));}
             Polygon(cap,red,"mushroom",red);
             if(h>.2f)foreach(var (x,y,q) in new[]{(-.5f,-.66f,.05f),(.05f,-.82f,.06f),(.5f,-.64f,.045f)})Ellipse(foot+P(w*x,h*y),h*q/Aspect,h*q,Crayon("yellow"),"mushroom dot",Crayon("yellow"));
@@ -670,7 +671,7 @@ public static partial class ChaoDrawingComposer
         private void Boat(DrawPoint c,float s)
         {
             var red=Crayon("red");Polygon(new[]{c+P(-s/Aspect,-s*.25f),c+P(s/Aspect,-s*.25f),c+P(s*.6f/Aspect,s*.18f),c+P(-s*.6f/Aspect,s*.18f)},red,"boat",red);
-            Line(c+P(0,-s*.25f),c+P(0,-s*1.5f),Crayon("brown"),"boat mast");Polygon(new[]{c+P(.008f,-s*1.45f),c+P(.008f,-s*.4f),c+P(s*.8f/Aspect,-s*.45f)},Crayon("orange"),"boat sail",level>=4 ? Crayon("yellow") : null);
+            Line(c+P(0,-s*.25f),c+P(0,-s*1.5f),Crayon("brown"),"boat mast");Polygon(new[]{c+P(.008f,-s*1.45f),c+P(.008f,-s*.4f),c+P(s*.8f/Aspect,-s*.45f)},Crayon("orange"),"boat sail",Coloured ? Crayon("yellow") : null);
         }
         private void Castle(DrawPoint c,float s)
         {
@@ -683,7 +684,7 @@ public static partial class ChaoDrawingComposer
         private void Stump(DrawPoint foot,float s)
         {
             var brown=Crayon("brown");Polygon(new[]{foot+P(-s*.95f/Aspect,0),foot+P(s*.95f/Aspect,0),foot+P(s*.75f/Aspect,-s),foot+P(-s*.75f/Aspect,-s)},brown,"stump",brown);
-            Ellipse(foot+P(0,-s),s*.76f/Aspect,s*.22f,brown,"stump top",level>=4 ? Crayon("yellow") : null);Ellipse(foot+P(0,-s),s*.35f/Aspect,s*.1f,brown,"stump ring");
+            Ellipse(foot+P(0,-s),s*.76f/Aspect,s*.22f,brown,"stump top",Coloured ? Crayon("yellow") : null);Ellipse(foot+P(0,-s),s*.35f/Aspect,s*.1f,brown,"stump ring");
         }
         private void Cliff(DrawPoint foot,float w,float h)
         {

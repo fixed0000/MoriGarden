@@ -85,6 +85,10 @@ public sealed partial class PetState
     public int AgeYears => (int)Math.Min(int.MaxValue,AgeSeconds/SecondsPerChaoYear);
     public bool LikesToyCars { get; set; } = true;
     public string FavoriteToy { get; set; } = "";
+    // The first Chao only: a random mark for looks given at birth (its id is "main" in every save; the others
+    // have ids of their own). Given once, when a save without one is opened.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? BirthMark { get; set; }
     public string FavoriteFruit { get; set; } = FruitKinds.NewFavorite();
     public string FavoriteInstrument { get; set; } = "Flute";
 

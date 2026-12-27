@@ -114,6 +114,16 @@ internal sealed partial class DrawingSheet : Node3D
     internal float SheetDepth => SheetWidth*.75f;
     internal DrawingCanvas Canvas { get; }
     internal DrawingComposition Composition { get; }
+    // A new drawing (version 3) on the ground comes out as in the original games: the whole picture is there
+    // faintly almost from the start and grows stronger step by step, every few seconds. The crayon draws only
+    // some of its lines meanwhile; those are strong at once.
+    internal bool Stepwise { get; }
+    internal float Reveal { get; private set; }=1;
+    // How much of the picture can be seen (0..1 of the page), however it comes out.
+    internal float Shown=>Stepwise ? Canvas.Inked*Reveal : Canvas.Inked;
+    private readonly DrawingCanvas? lines;
+    private Image? linesImage;
+    private ImageTexture? linesTexture;
     private Image image=null!;
     private ImageTexture texture=null!;
     private MeshInstance3D paper=null!, crayon=null!;
@@ -131,12 +141,19 @@ internal sealed partial class DrawingSheet : Node3D
     {
         Name="DrawingSheet";Composition=composition;SheetWidth=width;OnGround=ground;
         Canvas=new DrawingCanvas(pixels,pixels*3/4,transparent:ground);Canvas.Begin(composition);
+        if(ground && composition.Hand is {} hand)
+        {
+            Stepwise=true;Reveal=0;Canvas.Complete();
+            lines=new DrawingCanvas(pixels,pixels*3/4,transparent:true);
+            lines.Begin(new DrawingComposition(composition.Record,hand.Strokes.Where(s=>!s.Fill).ToList(),new(),composition.Seconds));
+        }
         CrayonLength=Mathf.Clamp(width*.3f,.035f,.075f);
     }
     public override void _Ready()
     {
         image=Image.CreateFromData(Canvas.Width,Canvas.Height,false,Image.Format.Rgba8,Canvas.Pixels);
         texture=ImageTexture.CreateFromImage(image);
+        if(lines!=null){linesImage=Image.CreateFromData(lines.Width,lines.Height,false,Image.Format.Rgba8,lines.Pixels);linesTexture=ImageTexture.CreateFromImage(linesImage);}
         if(!OnGround)BuildPaper();
         crayonMaterial=new StandardMaterial3D{AlbedoColor=Colors.White,Roughness=.7f};
         crayon=new MeshInstance3D{Name="Crayon",Mesh=new CylinderMesh{TopRadius=1,BottomRadius=1,Height=1,RadialSegments=8,Rings=1},MaterialOverride=crayonMaterial,
@@ -164,15 +181,22 @@ internal sealed partial class DrawingSheet : Node3D
         shader_type spatial;
         render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_disabled;
         uniform sampler2D ink : source_color, filter_linear_mipmap, repeat_disable;
+        uniform sampler2D lines : source_color, filter_linear, repeat_disable, hint_default_transparent;
         uniform float strength=1.0;
+        uniform float reveal=1.0;
         void vertex() {
             VERTEX=(MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz*0.996;
             NORMAL=normalize((MODELVIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
         }
         void fragment() {
-            vec4 c=texture(ink,UV);
-            // Chalky: a little lighter than on paper, so it reads on grass, earth and sand alike.
-            ALBEDO=mix(c.rgb,vec3(1.0),0.13);
+            vec4 c=texture(ink,UV);c.a*=reveal;
+            // The lines the crayon has drawn so far, until the picture itself is as strong as they are.
+            vec4 l=texture(lines,UV);l.a*=1.0-smoothstep(0.7,1.0,reveal);
+            float all=l.a+c.a*(1.0-l.a);
+            c=vec4(mix(c.rgb,l.rgb,all>0.0 ? l.a/all : 0.0),all);
+            // Chalky: a little lighter than on paper, so it reads on grass, earth and sand alike
+            // (the dark outline stays dark, as in the original).
+            ALBEDO=mix(c.rgb,vec3(1.0),0.13*smoothstep(0.03,0.30,max(c.r,max(c.g,c.b))));
             ALPHA=c.a*strength;
             ROUGHNESS=1.0;
         }
@@ -216,7 +240,8 @@ internal sealed partial class DrawingSheet : Node3D
             st.SetNormal(new Vector3(dx,1,dz).Normalized());st.SetUV(new Vector2(p.X,p.Y));st.AddVertex(Flat(p)+Vector3.Up*relief[x,y]);
         }
         for(int x=0;x<GroundColumns;x++)for(int y=0;y<GroundRows;y++){V(x,y);V(x+1,y);V(x+1,y+1);V(x,y);V(x+1,y+1);V(x,y+1);}
-        groundInk=new ShaderMaterial{Shader=GroundInk,RenderPriority=-1};groundInk.SetShaderParameter("ink",texture);
+        groundInk=new ShaderMaterial{Shader=GroundInk,RenderPriority=-1};groundInk.SetShaderParameter("ink",texture);groundInk.SetShaderParameter("reveal",Reveal);
+        if(linesTexture!=null)groundInk.SetShaderParameter("lines",linesTexture);
         if(paper==null)
         {
             paper=new MeshInstance3D{Name="GroundInk",CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
@@ -248,6 +273,13 @@ internal sealed partial class DrawingSheet : Node3D
     // The picture as drawn by time t (only what is new is painted; the texture is updated when it changed).
     internal void Advance(float t)
     {
+        if(Stepwise)
+        {
+            Reveal=ChaoDrawingComposer.RevealAt(t,Composition.Seconds);groundInk?.SetShaderParameter("reveal",Reveal);
+            lines!.AdvanceTo(t);
+            if(lines.Changed && linesTexture!=null){linesImage!.SetData(lines.Width,lines.Height,false,Image.Format.Rgba8,lines.Pixels);linesTexture.Update(linesImage);}
+            return;
+        }
         Canvas.AdvanceTo(t);
         if(Canvas.Changed && texture!=null){image.SetData(Canvas.Width,Canvas.Height,false,Image.Format.Rgba8,Canvas.Pixels);texture.Update(image);}
     }

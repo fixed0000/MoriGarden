@@ -251,6 +251,7 @@ public partial class GardenGame : Node3D
         {
             ResolveRecoveryDirectory();
             pet = testMode ? new PetState() : SaveStore.Load(savePath, out loadWarning);
+            if(!testMode)pet.BirthMark??=Guid.NewGuid().ToString("N");
             saveLoaded=true;
             if(!string.IsNullOrWhiteSpace(OS.GetEnvironment("MORI_SAVE_DIRECTORY")))
                 GetWindow().Title="MoriGarden — Recovery copy · "+pet.Name+" · "+System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(savePath));

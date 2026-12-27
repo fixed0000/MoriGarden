@@ -52,7 +52,9 @@ public sealed record DrawStroke(DrawPoint[] Points,DrawColor Color,float Width,b
 {
     public float Start { get; internal set; }
     public float Seconds { get; internal set; }
-    public float Length { get; }=Measure(Points);
+    // (Measured for these very points: a copy with other points measures itself again.)
+    public float Length{get{if(!ReferenceEquals(measured,Points)){length=Measure(Points);measured=Points;}return length;}}
+    private float length;private DrawPoint[]? measured;
     internal static float Measure(DrawPoint[] p){float l=0;for(int i=1;i<p.Length;i++)l+=(p[i]-p[i-1]).Length;return l;}
     public DrawPoint At(float k)
     {
@@ -80,6 +82,10 @@ public sealed class DrawingComposition
     public IReadOnlyList<DrawStroke> Strokes { get; }
     public IReadOnlyList<DrawPart> Parts { get; }
     public float Seconds { get; }
+    // Version 3: what the hand is seen to draw (a part of the lines, then colouring); the whole picture comes out
+    // in steps meanwhile (ChaoDrawingComposer.RevealAt). Older pictures are drawn line by line: no separate hand.
+    public DrawingComposition? Hand { get; internal init; }
+    public DrawingComposition Acted=>Hand ?? this;
     public int Colors=>Strokes.Select(s=>s.Color).Distinct().Count();
     internal DrawingComposition(ChaoDrawingRecord record,List<DrawStroke> strokes,List<DrawPart> parts,float seconds)
     {Record=record;Strokes=strokes.AsReadOnly();Parts=parts.AsReadOnly();Seconds=seconds;}
@@ -211,8 +217,9 @@ internal sealed class DrawRandom
 
 public static partial class ChaoDrawingComposer
 {
-    // The algorithm new drawings are made with. Published versions never change: 1 = G.5, 2 = G.5A stories.
-    public const int Version=2;
+    // The algorithm new drawings are made with. Published versions never change: 1 = G.5, 2 = G.5A stories,
+    // 3 = one subject without a place, like the original games.
+    public const int Version=3;
     public const float Aspect=4f/3f;
 
     // The crayon box (a child's set). Semantic names are asked for; the level's colour budget decides
@@ -230,7 +237,7 @@ public static partial class ChaoDrawingComposer
         // A record is always drawn by its own version's branch: an old album never changes. (An unknown
         // future version is drawn by the newest one known here rather than failing.)
         var b=new Builder(record);
-        if(record.Version>=2)b.ComposeStory();else b.Compose();
+        if(record.Version>=3)b.ComposePortrait();else if(record.Version==2)b.ComposeStory();else b.Compose();
         return b.Finish(seconds);
     }
 
@@ -315,7 +322,7 @@ public static partial class ChaoDrawingComposer
             var pts=shaky ? Hand(ideal) : Densify(ideal,.012f).ToArray();
             strokes.Add(new(pts.Select(Clamp).ToArray(),color,hand.Width*width,false,part));
         }
-        private static DrawPoint Clamp(DrawPoint p)=>new(Math.Clamp(p.X,.01f,.99f),Math.Clamp(p.Y,.01f,.99f));
+        private DrawPoint Clamp(DrawPoint p)=>loose ? p : new(Math.Clamp(p.X,.01f,.99f),Math.Clamp(p.Y,.01f,.99f));
         private float Vary(float v)=>v*(1+hand.Proportion*rnd.Signed());
         private DrawPoint Misplace(DrawPoint p,float size)=>p+new DrawPoint(rnd.Signed(),rnd.Signed())*(hand.Proportion*.22f*size);
         private void Part(string name,DrawPoint c,float w,float h)=>parts.Add(new(name,c.X-w/2,c.Y-h/2,w,h));
@@ -379,6 +386,7 @@ public static partial class ChaoDrawingComposer
         // leave gaps and go over the edge, high levels colour neatly inside.
         private void Fill(IReadOnlyList<DrawPoint> polygon,DrawColor color,string part)
         {
+            if(r.Version>=3){FillEveryPart(polygon,color,part);return;}
             float overflow=hand.Overflow;
             var c=new DrawPoint(polygon.Average(p=>p.X),polygon.Average(p=>p.Y));
             var poly=polygon.Select(p=>c+(p-c)*(1+overflow*6)+new DrawPoint(rnd.Signed(),rnd.Signed())*overflow*.3f).ToArray();
@@ -423,7 +431,7 @@ public static partial class ChaoDrawingComposer
             if(level>=3)
             {
                 float y=head.Y+stem*.6f;
-                Ellipse(new(head.X+s*.09f/Aspect,y),Vary(s*.09f)/Aspect,Vary(s*.045f),green,"leaf",level>=4 ? green : null,-.5f);
+                Ellipse(new(head.X+s*.09f/Aspect,y),Vary(s*.09f)/Aspect,Vary(s*.045f),green,"leaf",Coloured ? green : null,-.5f);
                 if(level>=4)Ellipse(new(head.X-s*.09f/Aspect,y+s*.07f),Vary(s*.08f)/Aspect,Vary(s*.04f),green,"leaf",green,.5f);
             }
             int petals=level==2 ? 4+rnd.Int(2) : 5+rnd.Int(3);
@@ -433,7 +441,7 @@ public static partial class ChaoDrawingComposer
                 float a=MathF.Tau*i/petals+rnd.Signed()*hand.Proportion*.6f;
                 float dist=s*.13f*(1+hand.Proportion*rnd.Signed()*.5f);
                 var at=head+new DrawPoint(MathF.Cos(a)*dist/Aspect,MathF.Sin(a)*dist);
-                Ellipse(at,pr*.9f/Aspect,pr*.55f,colour,"petal",level>=4 ? colour : null,a);
+                Ellipse(at,pr*.9f/Aspect,pr*.55f,colour,"petal",Coloured ? colour : null,a);
             }
             var centre=Crayon(level>=3 ? "yellow" : petal=="yellow" ? "orange" : "yellow");
             Ellipse(head,s*.07f/Aspect,s*.07f,centre,"flower centre",level>=3 ? centre : null);
@@ -445,7 +453,7 @@ public static partial class ChaoDrawingComposer
             var baseAt=c+new DrawPoint(0,s*.45f);
             if(level==1){Line(baseAt,baseAt+new DrawPoint(0,-h),brown,"trunk",0,1.6f);Ellipse(baseAt+new DrawPoint(0,-h-s*.1f),Vary(s*.2f)/Aspect,Vary(s*.18f),green,"crown",green);return;}
             var top=baseAt+new DrawPoint(0,-h);
-            Polygon(new[]{baseAt+new DrawPoint(-w/2,0),baseAt+new DrawPoint(w/2,0),top+new DrawPoint(w*.35f,0),top+new DrawPoint(-w*.35f,0)},brown,"trunk",level>=4 ? brown : null);
+            Polygon(new[]{baseAt+new DrawPoint(-w/2,0),baseAt+new DrawPoint(w/2,0),top+new DrawPoint(w*.35f,0),top+new DrawPoint(-w*.35f,0)},brown,"trunk",Coloured ? brown : null);
             var crown=Misplace(top+new DrawPoint(0,-s*.16f),s);
             if(level==2){Ellipse(crown,Vary(s*.24f)/Aspect,Vary(s*.2f),green,"crown");return;}
             int lobes=level>=4 ? 6 : 4;
@@ -455,7 +463,7 @@ public static partial class ChaoDrawingComposer
                 float a=MathF.Tau*i/(lobes*6);float bump=1+.16f*MathF.Abs(MathF.Sin(a*lobes/2));
                 cloud.Add(crown+new DrawPoint(MathF.Cos(a)*s*.25f*bump/Aspect,MathF.Sin(a)*s*.2f*bump));
             }
-            if(level>=4)Fill(cloud,green,"crown");
+            if(Coloured)Fill(cloud,green,"crown");
             Stroke(cloud,green,"crown");Part("crown",crown,s*.5f/Aspect,s*.4f);
             if(fruit && level>=4)
                 for(int i=0;i<(level==5 ? 5 : 3);i++)
@@ -518,7 +526,7 @@ public static partial class ChaoDrawingComposer
                     var body=Crayon("red");float w=Vary(s*.3f)/Aspect,h=Vary(s*.1f);
                     if(level==1){Polygon(new[]{c+new DrawPoint(-w,-h),c+new DrawPoint(w,-h),c+new DrawPoint(w,h),c+new DrawPoint(-w,h)},body,"car");Ellipse(c+new DrawPoint(-w*.6f,h*1.3f),s*.05f/Aspect,s*.05f,Crayon("black"),"wheel");return;}
                     Polygon(new[]{c+new DrawPoint(-w,0),c+new DrawPoint(w,0),c+new DrawPoint(w,h*1.4f),c+new DrawPoint(-w,h*1.4f)},body,"car body",level>=3 ? body : null);
-                    Polygon(new[]{c+new DrawPoint(-w*.5f,0),c+new DrawPoint(-w*.3f,-h*1.3f),c+new DrawPoint(w*.4f,-h*1.3f),c+new DrawPoint(w*.6f,0)},body,"car roof",level>=4 ? Crayon("light-blue") : null);
+                    Polygon(new[]{c+new DrawPoint(-w*.5f,0),c+new DrawPoint(-w*.3f,-h*1.3f),c+new DrawPoint(w*.4f,-h*1.3f),c+new DrawPoint(w*.6f,0)},body,"car roof",Coloured ? Crayon("light-blue") : null);
                     foreach(float x in new[]{-.6f,.6f})Ellipse(c+new DrawPoint(w*x,h*1.5f),s*.06f/Aspect,s*.06f,Crayon("black"),"wheel",level>=3 ? Crayon("black") : null);
                     break;
                 }
@@ -906,7 +914,7 @@ public static partial class ChaoDrawingComposer
             float target=seconds ?? Math.Clamp(natural,min,max);
             float k=target/MathF.Max(.01f,natural);
             foreach(var s in strokes){s.Start*=k;s.Seconds*=k;}
-            return new(r,strokes,parts,target);
+            return new(r,strokes,parts,target){Hand=r.Version>=3 ? new(r,Act(target),new(),target) : null};
         }
     }
 }

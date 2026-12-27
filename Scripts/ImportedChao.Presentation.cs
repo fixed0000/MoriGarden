@@ -212,7 +212,7 @@ public partial class ImportedChao
             model.individualPhase=(float)model.microRandom.NextDouble()*Mathf.Tau;model.individualPace=.96f+(float)model.microRandom.NextDouble()*.08f;model.blinkAt=ChaoExpressiveness.BlinkDelay(model.microRandom,state);
         }
         if(model.idleGestures==null && !string.IsNullOrWhiteSpace(id))model.idleGestures=new(id);
-        if(!string.IsNullOrWhiteSpace(id))model.BindVocal(id);
+        if(!string.IsNullOrWhiteSpace(id)){model.BindVocal(id);SetBornMouth(model,MouthOf(id,state));}
         if(!ReferenceEquals(model.personality,state))model.backgroundMood.Clear();
         model.personality=state;model.heldExternally=held;
         if(!held)ReleasePose(model,PlayerCarry);

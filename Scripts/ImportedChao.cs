@@ -283,32 +283,10 @@ public partial class ImportedChao : Node3D
         var ink=new Color("655649");
         if (happy && squint==0)
         {
-            var triangles=new System.Collections.Generic.List<(Vector3 A,Vector3 B,Vector3 C)>();
-            foreach(var node in parent.FindChildren("Head_*","MeshInstance3D",true,false))
-            {
-                var mesh=(MeshInstance3D)node;
-                var relative=parent.GlobalTransform.AffineInverse()*mesh.GlobalTransform;
-                for(int surface=0;surface<mesh.Mesh.GetSurfaceCount();surface++)
-                {
-                    var arrays=mesh.Mesh.SurfaceGetArrays(surface);
-                    var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                    var indices=arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                    for(int i=0;i+2<indices.Length;i+=3)
-                        triangles.Add((relative*vertices[indices[i]],relative*vertices[indices[i+1]],relative*vertices[indices[i+2]]));
-                }
-            }
+            var surface=FaceSurface(parent);
             Vector3 Surface(Vector2 point)
             {
-                float front=float.NegativeInfinity;
-                foreach(var (v0,v1,v2) in triangles)
-                {
-                    float d=(v1.Y-v2.Y)*(v0.X-v2.X)+(v2.X-v1.X)*(v0.Y-v2.Y);
-                    if (Mathf.Abs(d)<.00000001f) continue;
-                    float u=((v1.Y-v2.Y)*(point.X-v2.X)+(v2.X-v1.X)*(point.Y-v2.Y))/d;
-                    float v=((v2.Y-v0.Y)*(point.X-v2.X)+(v0.X-v2.X)*(point.Y-v2.Y))/d;
-                    float w=1-u-v;
-                    if (Mathf.Min(u,Mathf.Min(v,w))>=-.0001f) front=Mathf.Max(front,u*v0.Z+v*v1.Z+w*v2.Z);
-                }
+                float front=surface(point);
                 return new(point.X-center.X,point.Y-center.Y,(float.IsNegativeInfinity(front) ? center.Z-.005f : front+.0008f)-center.Z);
             }
             var ribbon=new SurfaceTool(); ribbon.Begin(Mesh.PrimitiveType.Triangles);
@@ -1095,6 +1073,7 @@ public partial class ImportedChao : Node3D
             string name=child.Name;
             if (child!=head && (name.StartsWith("Head_") || name.Contains("Eye") || name.Contains("Mouth")))
                 child.Reparent(head,true);
+            if(IsMuzzle(name) && child is MeshInstance3D muzzle)muzzle.Visible=false;
         }
         Vector3 eyeCenter=Vector3.Zero;
         int eyes=0;

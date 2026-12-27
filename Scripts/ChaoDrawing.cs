@@ -335,7 +335,7 @@ internal sealed class ChaoDrawing
                 bool posed=ImportedChao.DrawPose(visual,poseOwner,new(middle.Lerp(Grip(new(.5f,.5f),.6f),k),Rest(visual),middle,lean,1,record!.Level,phaseTime,false,GroundFollow));
                 // The crayon is only shown in a paw that really holds it (never stretched to a paw elsewhere).
                 if(!posed)sheet.HideCrayon();
-                else if(k>.6f)sheet.PlaceCrayon(Tip(new(.5f,.5f),1),ImportedChao.PawTip(visual) ?? Grip(new(.5f,.5f),1),sheet.Composition.Strokes.FirstOrDefault()?.Color ?? DrawingCanvas.Paper,true);
+                else if(k>.6f)sheet.PlaceCrayon(Tip(new(.5f,.5f),1),ImportedChao.PawTip(visual) ?? Grip(new(.5f,.5f),1),sheet.Composition.Acted.Strokes.FirstOrDefault()?.Color ?? DrawingCanvas.Paper,true);
                 if(phaseTime>=1.1f)
                 {
                     Phase="Draw";phaseTime=0;drawTime=0;
@@ -350,8 +350,8 @@ internal sealed class ChaoDrawing
                 var c=sheet!.Composition;
                 sheet.Advance(drawTime);
                 if(drawer!=null){drawer.Phase="Draw";drawer.Progress=Math.Clamp(drawTime/Math.Max(.01f,c.Seconds),0,1);}
-                var pen=c.PenAt(drawTime);
-                var color=pen.Stroke>=0 && pen.Stroke<c.Strokes.Count ? c.Strokes[pen.Stroke].Color : DrawingCanvas.Paper;
+                var hand=c.Acted;var pen=hand.PenAt(drawTime);
+                var color=pen.Stroke>=0 && pen.Stroke<hand.Strokes.Count ? hand.Strokes[pen.Stroke].Color : DrawingCanvas.Paper;
                 var tip=Tip(pen.At,pen.Lift);var grip=Grip(pen.At,pen.Lift);
                 bool posed=ImportedChao.DrawPose(visual,poseOwner,new(grip,Rest(visual),tip,lean+.05f*Mathf.Sin(drawTime*.7f),1,record!.Level,drawTime,pen.Down,GroundFollow));
                 sheet.PlaceCrayon(tip,ImportedChao.PawTip(visual) ?? grip,color,posed);

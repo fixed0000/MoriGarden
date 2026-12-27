@@ -297,6 +297,7 @@ public partial class GardenGame
             slotMessage.Text="This save slot could not be loaded.";
             return;
         }
+        loaded.BirthMark??=Guid.NewGuid().ToString("N");
         if (racing) FinishRace(0,cancelled:true);
         if (machineOpen || machineOpening) CloseMachine();
         EmptyHandsOfChao();

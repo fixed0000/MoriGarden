@@ -263,17 +263,20 @@ internal static class ChaoDrawingChecks
 
         StoryChecks(check);
         if(Environment.GetEnvironmentVariable("MORI_DRAW_DEMO") is {Length:>0} demo)Demo(demo);
+        PortraitChecks(check);
     }
 
     // ---- Version 1 (G.5) must stay reproducible for ever: one fingerprint of 130 pictures, taken from the
     // code before version 2 existed (commit 59c7906). ----
     private const string GoldenV1="3ACBF7CE4C126ADB023229ABFAD40520";
-    private static string Golden()
+    // The same for version 2, taken from commit aad15e8 before version 3 existed.
+    private const string GoldenV2="6A9200C6B233FDBB823DDD98162D64CE";
+    private static string Golden(int version=1)
     {
         using var h=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         foreach(var theme in ChaoDrawingThemes.All)for(int level=1;level<=5;level++)foreach(int seed in new[]{3,1450})
         {
-            var c=ChaoDrawingComposer.Compose(new ChaoDrawingRecord{Id="golden",Theme=theme,Subject=theme switch{"fruit"=>FruitKinds.Blue,"toy"=>"toy-car","animal"=>"songbird","imagination"=>"moon","outing"=>"coastal-cove",_=>""},Tint="668ce2",Level=level,Seed=seed,Version=1});
+            var c=ChaoDrawingComposer.Compose(new ChaoDrawingRecord{Id="golden",Theme=theme,Subject=theme switch{"fruit"=>FruitKinds.Blue,"toy"=>"toy-car","animal"=>"songbird","imagination"=>"moon","outing"=>"coastal-cove",_=>""},Tint="668ce2",AuthorTint=version>1 ? "74c4ea" : "",Level=level,Seed=seed,Version=version});
             h.AppendData(DrawingCanvas.Render(c,96,72).Pixels);h.AppendData(BitConverter.GetBytes(c.Seconds));h.AppendData(BitConverter.GetBytes(c.Strokes.Count));
         }
         return Convert.ToHexString(h.GetHashAndReset())[..32];
@@ -294,8 +297,9 @@ internal static class ChaoDrawingChecks
     }
     private static void StoryChecks(Action<bool,string> check)
     {
+        check(Golden(2)==GoldenV2,"version 2: all 130 reference pictures are exactly what G.5A drew");
         check(Golden()==GoldenV1,"version 1: all 130 reference pictures are exactly what G.5 drew (old albums never change)");
-        check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==2,"a record that names no version is an old one; new garden drawings are version 2");
+        check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==3,"a record that names no version is an old one; new garden drawings are version 3");
         var untouched=new PetState();untouched.Drawings.Add(new ChaoDrawingRecord{Id="old",Theme="tree",Level=4,Seed=8,Version=1,AuthorId="a"});ChaoAlbum.Validate(untouched);
         check(untouched.Drawings[0].Version==1 && Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(untouched.Drawings[0])),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("tree",4,8))))>.05f,
             "loading an album does not move old drawings to the new algorithm");
@@ -353,6 +357,39 @@ internal static class ChaoDrawingChecks
         ("friends","",""),("friends","","SharedRest|shared-rest|garden|r2"),("friends","","Pleasant|ball-game|garden|r2"),("friends","","Pleasant|music|garden|r2"),("friends","","Pleasant|food-red|garden|r2"),
         ("walk","player",""),("outing","coastal-cove",""),("outing","mushroom-forest",""),("outing","block-canyon",""),("outing","stump-valley","")};
 
+    // ---- Version 3: one subject without a place, as in SA2 and SADX; it comes out in steps. ----
+    private static ChaoDrawingRecord Portrait(string theme,int level,int seed,string subject="",string tint="",string memory=""){var x=Story(theme,level,seed,subject,tint,memory);x.Version=3;return x;}
+    private static void PortraitChecks(Action<bool,string> check)
+    {
+        int[] seeds={11,47,133};
+        var all=Enumerable.Range(1,5).ToDictionary(l=>l,l=>Stories.SelectMany(t=>seeds.Select(s=>(Name:t.Theme+"/"+t.Subject+"/"+t.Memory+"/"+s,t.Theme,C:ChaoDrawingComposer.Compose(Portrait(t.Theme,l,s,t.Subject,"dd605b",t.Memory))))).ToArray());
+        var every=all.Values.SelectMany(v=>v).ToArray();
+        check(every.All(x=>x.C.Parts.All(p=>!ChaoDrawingComposer.SceneParts.Contains(p.Name)) && x.C.Strokes.All(s=>!ChaoDrawingComposer.SceneParts.Contains(s.Part.Replace(" colour","")))),"version 3: no ground line, hill, path, sky or grass in any picture");
+        // Whatever it is called: no level line runs across the picture.
+        check(every.All(x=>x.C.Strokes.All(s=>s.Fill || s.Part.StartsWith("scribble") || s.Points.Max(p=>p.X)-s.Points.Min(p=>p.X)<.75f || s.Points.Max(p=>p.Y)-s.Points.Min(p=>p.Y)>.09f)),"version 3: no long level line across the page");
+        var boxes=every.Select(x=>{var p=x.C.Strokes.SelectMany(s=>s.Points).ToArray();return (W:p.Max(q=>q.X)-p.Min(q=>q.X),H:p.Max(q=>q.Y)-p.Min(q=>q.Y),X:(p.Max(q=>q.X)+p.Min(q=>q.X))/2,Y:(p.Max(q=>q.Y)+p.Min(q=>q.Y))/2);}).ToArray();
+        check(boxes.All(b=>Math.Max(b.W,b.H)>=.72f && Math.Abs(b.X-.5f)<.06f && Math.Abs(b.Y-.5f)<.06f),$"version 3: the subject fills the page and sits in its middle (smallest {boxes.Min(b=>Math.Max(b.W,b.H)):0.00})");
+        Console.WriteLine("DRAWING_PORTRAITS "+string.Join("; ",all.Select(k=>$"L{k.Key}: {k.Value.Average(x=>x.C.Strokes.Count):0} strokes, {k.Value.Average(x=>x.C.Colors):0.0} colours, {k.Value.Average(x=>x.C.Seconds):0.0} s")));
+        check(Enumerable.Range(2,4).All(l=>all[l].Average(x=>x.C.Strokes.Count)>all[l-1].Average(x=>x.C.Strokes.Count)*1.15f),"version 3: every level has more in it than the one before");
+        var levels=Enumerable.Range(1,5).Select(l=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait("chao",l,7,"","dd605b")))).ToArray();
+        bool distinct=true;for(int i=0;i<5;i++)for(int j=i+1;j<5;j++)distinct&=Diff(levels[i],levels[j])>.04f;
+        Console.WriteLine("DRAWING_PORTRAIT_LEVEL_DIFF "+string.Join(" ",Enumerable.Range(0,4).Select(i=>Diff(levels[i],levels[i+1]).ToString("0.000"))));
+        check(distinct,"version 3: the five levels of one subject are clearly different");
+        check(Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait("chao",5,3))),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait("chao",5,3))))==0 && Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait("chao",5,3))),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait("chao",5,4))))>.02f,"version 3: the same record is always the same picture, another seed is another one");
+        // The hand acts a part of the lines at a calm pace; it is busy to the end and never leaves the page.
+        check(every.All(x=>x.C.Hand is {} h && h.Strokes.Count>0 && h.Strokes.Any(s=>!s.Fill) && h.Strokes.Zip(h.Strokes.Skip(1)).All(p=>p.Second.Start>=p.First.Start+p.First.Seconds) && h.Strokes[^1].Start+h.Strokes[^1].Seconds<=x.C.Seconds+.01f && h.Strokes[^1].Start+h.Strokes[^1].Seconds>=x.C.Seconds*.8f),"version 3: the hand draws some of the lines, then colours until the picture is done");
+        check(every.All(x=>x.C.Hand!.Strokes.All(s=>s.Seconds>0 && s.Length/s.Seconds<.75f)),$"version 3: the hand is never hurried (fastest {every.Max(x=>x.C.Hand!.Strokes.Max(s=>s.Length/s.Seconds)):0.00} pages/s)");
+        check(every.All(x=>{var d=ChaoDrawingComposer.Duration(x.C.Record.Level,3);return x.C.Seconds>=d.Min-.01f && x.C.Seconds<=d.Max+.01f;}),"version 3: the drawing time stays within the level's limits");
+        // The picture comes out in steps: faint, then stronger every few seconds, never weaker, whole at the end.
+        foreach(float seconds in new[]{8f,15f,24f,34f})
+        {
+            int steps=ChaoDrawingComposer.RevealSteps(seconds);float every2=seconds/steps,last=0;bool rising=true;var held=new HashSet<float>();
+            for(float t=0;t<=seconds+.01f;t+=.05f){float v=ChaoDrawingComposer.RevealAt(t,seconds);rising&=v>=last-1e-5f;if(v==last)held.Add(v);last=v;}
+            check(rising && steps>=3 && every2 is >=2 and <=4 && held.Count>=steps-1 && ChaoDrawingComposer.RevealAt(every2*1.8f,seconds)==ChaoDrawingComposer.RevealFirst && ChaoDrawingComposer.RevealAt(seconds+1,seconds)==1,$"version 3: over {seconds:0} s the picture grows brighter in {steps} steps, one every {every2:0.0} s");
+        }
+        check(Stories.All(t=>Enumerable.Range(1,5).All(l=>ChaoDrawingComposer.Story(Portrait(t.Theme,l,1,t.Subject,"",t.Memory)).Length>5)),"version 3: every drawing can say what it shows");
+    }
+
     // Comparison sheets for the report: one theme at levels 1–5, and different themes at level 5.
     private static void Demo(string dir)
     {
@@ -362,6 +399,9 @@ internal static class ChaoDrawingChecks
         var themes=new (string,string)[]{("flower",""),("tree",""),("fruit",FruitKinds.Blue),("pond",""),("garden",""),("toy","toy-car"),("chao",""),("player",""),
             ("animal","songbird"),("imagination","rainbow"),("friends",""),("walk",""),("outing","coastal-cove"),("toy","beach-ball"),("animal","rabbit"),("imagination","moon")};
         File.WriteAllBytes(Path.Combine(dir,"themes-level-5.png"),DrawingCanvas.Sheet(themes.Select((t,i)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Rec(t.Item1,5,30+i,t.Item2,"dd605b")),288,216)).ToArray(),4));
+        for(int l=1;l<=5;l++)
+            File.WriteAllBytes(Path.Combine(dir,$"portraits-level-{l}.png"),DrawingCanvas.Sheet(Stories.Select((t,i)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait(t.Theme,l,40+i,t.Subject,"dd605b",t.Memory)),256,192)).ToArray(),7));
+        File.WriteAllBytes(Path.Combine(dir,"portraits-levels.png"),DrawingCanvas.Sheet(new[]{("chao",""),("flower",""),("pond",""),("toy","toy-car")}.SelectMany(t=>Enumerable.Range(1,5).Select(l=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Portrait(t.Item1,l,21,t.Item2,"dd605b")),256,192))).ToArray(),5));
         for(int l=1;l<=5;l++)
             File.WriteAllBytes(Path.Combine(dir,$"stories-level-{l}.png"),DrawingCanvas.Sheet(Stories.Select((t,i)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story(t.Theme,l,40+i,t.Subject,"dd605b",t.Memory)),288,216)).ToArray(),7));
         foreach(var (theme,subject) in new[]{("toy","beach-ball"),("pond",""),("chao",""),("tree","")})

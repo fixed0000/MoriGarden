@@ -197,8 +197,8 @@ public partial class GardenGame
                     if(draw.Phase=="Draw" && draw.Sheet is {} sheet)
                     {
                         if(ink.Count%60==30)deepestHead=Math.Max(deepestHead,HeadInPaper(art(),sheet));
-                        ink.Add(sheet.Canvas.Inked);
-                        if(sheet.Composition.PenAt(draw.DrawTime).Down)paws.Add(Sample(art(),sheet));
+                        ink.Add(sheet.Shown);
+                        if(sheet.Composition.Acted.PenAt(draw.DrawTime).Down)paws.Add(Sample(art(),sheet));
                     }
                 }
                 if(phases[^1]!=draw.Phase)phases.Add(draw.Phase);
@@ -335,19 +335,26 @@ public partial class GardenGame
                 $"the drawing is planned once: theme {startRecord.Theme}, level 3, its seed and algorithm version");
             Check(SpotReservations()==1,"its drawing place is reserved through the shared reservations");
             phases.Clear();phases.Add(drawA.Phase);ink.Clear();pawsA.Clear();performing=editorSees=false;maxWatchers=0;minWatchDistance=99;
+            int reveals=0;
             for(float t=0;drawA.Active && t<90;)
             {
                 t+=await Tick(drawA.Phase is "Draw" or "Prepare",GardenFrame);
                 if(phases[^1]!=drawA.Phase)phases.Add(drawA.Phase);
                 if(drawA.Phase=="Draw" && drawA.Sheet is {} sheet)
                 {
-                    ink.Add(sheet.Canvas.Inked);performing|=ChaoCreativeSkills.Performing(a.Id,ChaoCreativeSkills.Drawing);
-                    if(sheet.Composition.PenAt(drawA.DrawTime).Down)pawsA.Add(Sample(Node(a).Layer.Art,sheet));
+                    ink.Add(sheet.Shown);performing|=ChaoCreativeSkills.Performing(a.Id,ChaoCreativeSkills.Drawing);
+                    if(sheet.Composition.Acted.PenAt(drawA.DrawTime).Down)pawsA.Add(Sample(Node(a).Layer.Art,sheet));
                     var d=ChaoDrawingStage.OfId(a.Id);editorSees|=d!=null && d.Progress>0 && d.Title==startRecord.Title;
                     foreach(var eye in new[]{eyeM,eyeB})
                         if(eye.Place is {} at){var who=eye==eyeM ? (Node3D)friend : nodeB;minWatchDistance=Math.Min(minWatchDistance,new Vector2(who.GlobalPosition.X-sheet.GlobalPosition.X,who.GlobalPosition.Z-sheet.GlobalPosition.Z).Length());}
                     maxWatchers=Math.Max(maxWatchers,ChaoDrawingStage.OfId(a.Id)?.Watchers ?? 0);
                     float k=drawA.DrawTime/sheet.Composition.Seconds;
+                    if(reveals<4 && k>new[]{.10f,.38f,.66f,.96f}[reveals])
+                    {
+                        // The same view from above four times: how the picture comes out.
+                        var away=(sheet.GlobalPosition-nodeA.Position) with{Y=0};away=away.Normalized();
+                        View(sheet.GlobalPosition+Vector3.Up*.75f+away*.45f,sheet.GlobalPosition-away*.05f);await Shot("drawing-11-reveal-"+ ++reveals);
+                    }
                     if(!gardenShot && k>.45f)
                     {
                         gardenShot=true;Notify("",0);
