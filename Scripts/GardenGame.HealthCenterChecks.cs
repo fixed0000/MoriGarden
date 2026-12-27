@@ -205,6 +205,9 @@ public partial class GardenGame
                 "the doctor stands on its raised step behind the table at its normal size");
             Check(mirror!=null && doctorHead!=null && mirror.GetParent()==doctorHead,"the head mirror is attached to the doctor's head (it follows every head movement)");
             float headY=doctorHead!.GlobalPosition.Y;
+            // The hands as they really are with the Chao in them (this check steps no player frames: without this
+            // the model would still stand in the pose it was built in).
+            UpdatePickupPose(1f/60);
             float handY=HandPosition().Y;
             log.Add($"doctor head at {headY:0.00} m, player's hands at {handY:0.00} m, exam table top {AcademyArt.ExamTableTop:0.00} m");
             // A patient of the same size on the table has its head DoctorStep-ExamTableTop lower: the doctor looks slightly down at it.

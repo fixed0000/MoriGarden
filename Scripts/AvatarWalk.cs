@@ -10,6 +10,13 @@ internal sealed class AvatarWalk
     private float phase, amplitude, jumpArms, runBlend, stepSpeed, waterBlend;
     private readonly int leftHand, rightHand;
     internal float AirPose=>jumpArms;
+    // The steps and poses were made for legs of .818 m (hip to ankle). LegScale is this hero's share of that; its
+    // steps are a little shorter still, because its big shoes and nearly straight legs leave less to stretch. The
+    // cadence stays the same: a foot is on the ground for a shorter part of the cycle, so it never slides.
+    internal const float ReferenceLeg=.818f;
+    internal float LegScale { get; private set; }=1;
+    private float StepScale=>LegScale<1 ? LegScale*.87f : 1;
+    private float Contact=>.58f*StepScale;
     internal Skeleton3D Skeleton=>skeleton;
     // Landing boundaries come from the same phase as StepLeg, not a second timer.
     internal int FootContacts { get; private set; }
@@ -37,6 +44,8 @@ internal sealed class AvatarWalk
                 int index=skeleton.FindBone(name);
                 if (index>=0) joints[name]=index;
             }
+        if(joints.TryGetValue("UpperLeg_L",out int hip) && joints.TryGetValue("Foot_L",out int ankle))
+            LegScale=Mathf.Clamp(skeleton.GetBoneGlobalRest(hip).Origin.DistanceTo(skeleton.GetBoneGlobalRest(ankle).Origin)/ReferenceLeg,.4f,1);
     }
 
     public static AvatarWalk? FromScene(Node root)
@@ -73,14 +82,14 @@ internal sealed class AvatarWalk
             if (grounded)
             {
                 float cycle=Mathf.PosMod(phase/Mathf.Tau+(side>0 ? .5f : 0),1);
-                float strideLength=cycleStride;
-                float swingTime=Mathf.Clamp((cycle-.58f)/.42f,0,1);
+                float strideLength=cycleStride*StepScale,contact=Contact;
+                float swingTime=Mathf.Clamp((cycle-contact)/(1-contact),0,1);
                 float lift=Mathf.Sin(swingTime*Mathf.Pi);
-                float travel=cycle<.58f ? 1-2*cycle/.58f : Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,swingTime));
-                float roll=cycle<.58f ? .16f*Mathf.Pow(cycle/.58f,3) :
+                float travel=cycle<contact ? 1-2*cycle/contact : Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,swingTime));
+                float roll=cycle<contact ? .16f*Mathf.Pow(cycle/contact,3) :
                     .16f*(1-swingTime)+Mathf.Sin(swingTime*Mathf.Tau)*Mathf.Lerp(.18f,.33f,runBlend);
                 StepLeg(suffix,side<0 ? "toe.L" : "toe.R",
-                    new Vector3(0,lift*Mathf.Lerp(Mathf.Lerp(.10f,.39f,runBlend),.43f,waterBlend)*amplitude,travel*strideLength),
+                    new Vector3(0,lift*Mathf.Lerp(Mathf.Lerp(.10f,.39f,runBlend),.43f,waterBlend)*LegScale*amplitude,travel*strideLength),
                     roll*amplitude);
                 continue;
             }
@@ -147,20 +156,18 @@ internal sealed class AvatarWalk
         AimRotation(toe,new Quaternion(Vector3.Right,roll*.35f));
     }
 
-    public void Crouch(float amount)
+    // The body has sunk this far: the knees bend so that the feet stay where they stand.
+    public void Crouch(float drop)
     {
-        foreach (string side in new[]{"_L","_R"})
-        {
-            AimRotation("UpperLeg"+side,new Quaternion(Vector3.Right,-.83f*amount));
-            AimRotation("LowerLeg"+side,new Quaternion(Vector3.Right,.65f*amount));
-            AimRotation("Foot"+side,Quaternion.Identity);
-        }
+        foreach (string side in new[]{"_L","_R"})StepLeg(side,"toe."+side[1..],Vector3.Up*drop,0);
     }
 
-    public void ReachWithHands(Vector3 contact,Vector3 across,float blend,float spacing)
+    // only: 0 both hands, 1 the right one, -1 the left one.
+    public void ReachWithHands(Vector3 contact,Vector3 across,float blend,float spacing,int only=0)
     {
         for (int side=-1;side<=1;side+=2)
         {
+            if(only!=0 && side!=only)continue;
             string suffix=side<0 ? "_L" : "_R";
             string upper="UpperArm"+suffix, lower="LowerArm"+suffix;
             int hand=side<0 ? leftHand : rightHand;

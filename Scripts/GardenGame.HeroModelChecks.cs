@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Mori;
+
+// --hero-model-check (G.5B): the hero's model in the real game. Its bones and shadow; feet that stay on the ground and do
+// not slide while it walks and runs; hands that reach a pet on the ground, carry it, hand it a fruit and shake a tree;
+// petting, jumping and wading. A generated profile in MORI_TEST_DIRECTORY; screenshots when there is a window.
+public partial class GardenGame
+{
+    private bool heroCheckStarted;private int heroCheckFrames;
+    private void RunHeroModelChecks(){if(heroCheckStarted || ++heroCheckFrames<3)return;heroCheckStarted=true;CheckHeroModel();}
+    private async void CheckHeroModel()
+    {
+        try
+        {
+            SetPhysicsProcess(false);GetWindow().Title="MoriGarden - GENERATED HERO MODEL TEST";
+            string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
+            var failures=new List<string>();int passed=0;const float dt=1f/60;
+            void Check(bool ok,string text){GD.Print($"HERO_MODEL: {(ok ? "PASS" : "FAIL")} {text}");if(ok)passed++;else failures.Add(text);}
+            pet=PlayerActionState("Mori",57);pet.GardenEggs.Clear();petZone=GardenZone.Garden;carrying=false;mainActivity=null;sleeping=false;following=false;
+            SwitchZone(GardenZone.Garden,restoring:true);friend.Visible=true;friendArt.QueueFree();friendArt=BuildLifeArt();
+            for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            async Task Shot(string name,float side=1,float distance=2.6f)
+            {
+                if(DisplayServer.GetName()=="headless")return;
+                HideNameTags();
+                foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=false;
+                gardenSky.Advance(60,true);GardenHorizon.Lighting(world,GardenDayCycle.Evaluate(60),camera.Far);
+                var front=Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y);var across=Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y);
+                cameraRig.Follow(player.Position,0,true);
+                camera.GlobalPosition=player.Position+(front*.75f+across*side).Normalized()*distance+Vector3.Up*1.15f;camera.LookAt(player.Position+Vector3.Up*.72f);
+                for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,name+".png"));
+            }
+            // ---- The model.
+            Check(importedAvatar!=null && avatarWalk!=null,"the hero's model and its leg rig are loaded: "+HeroModels.Of(PetState.CurrentHero));
+            var walk=avatarWalk!;var bones=walk.Skeleton;
+            foreach(string bone in new[]{"spine.001","UpperLeg_L","LowerLeg_L","Foot_L","toe.L","UpperLeg_R","LowerLeg_R","Foot_R","toe.R","UpperArm_L","LowerArm_L","hand.L","UpperArm_R","LowerArm_R","hand.R"})
+                if(bones.FindBone(bone)<0)Check(false,"the skeleton has "+bone);
+            var meshes=importedAvatar!.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>().ToArray();
+            Check(meshes.Count(m=>m.CastShadow==GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)==1 && meshes.Any(m=>m.CastShadow==GeometryInstance3D.ShadowCastingSetting.Off),"one simple figure casts the shadow, the drawn ones do not");
+            float Rest(string b)=>bones.GetBoneGlobalRest(bones.FindBone(b)).Origin.Y;
+            Vector3 At(string b)=>bones.ToGlobal(bones.GetBoneGlobalPose(bones.FindBone(b)).Origin);
+            float arm=bones.GetBoneGlobalRest(bones.FindBone("UpperArm_L")).Origin.DistanceTo(bones.GetBoneGlobalRest(bones.FindBone("hand.L")).Origin);
+            GD.Print($"HERO_MODEL_INFO arm {arm:0.000} leg scale {walk.LegScale:0.000} shoulder {Rest("UpperArm_L"):0.00} hip {Rest("UpperLeg_L"):0.00}");
+            void Stand(Vector3 at,float turn){player.Position=at;player.Rotation=new(0,turn,0);verticalSpeed=0;playerArt.Position=Vector3.Zero;for(int i=0;i<30;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);}}
+            var open=new Vector3(0,0,5);
+            friend.Position=new(6,0,9);
+            Stand(open,0);float ground=player.Position.Y;
+            foreach(string side in new[]{"L","R"})Check(Mathf.Abs(At("Foot_"+side).Y-ground-Rest("Foot_"+side))<.03f,$"standing, the {side} foot is on the ground ({At("Foot_"+side).Y-ground-Rest("Foot_"+side):0.000})");
+            await Shot("stand",.35f);
+            // ---- Walking and running: feet on the ground, without sliding, bending knees.
+            async Task Gait(string name,bool run,bool carry)
+            {
+                Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=run});Input.FlushBufferedEvents();
+                Stand(open+Vector3.Left*4,Mathf.Pi/2);float lowest=9,highest=0,slide=0,speed=0;int still=0,steps=0;var last=new Dictionary<string,Vector3>();
+                for(int i=0;i<110;i++)
+                {
+                    var before=player.Position;MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);if(carry)MoveFriend(dt);if(i<35)continue;
+                    speed=FlatDistance(before,player.Position)/dt;float low=9;string? foot=null;steps+=System.Numerics.BitOperations.PopCount((uint)walk.FootContacts);
+                    foreach(string s in new[]{"L","R"})
+                    {
+                        float up=At("Foot_"+s).Y-player.Position.Y-Rest("Foot_"+s);highest=Math.Max(highest,up);
+                        if(up<low){low=up;foot=s;}
+                        if(up<.012f && last.TryGetValue(s,out var was) && was.Y<.012f){slide+=FlatDistance(At("Foot_"+s),was)/dt;still++;}
+                        last[s]=At("Foot_"+s) with{Y=up};
+                    }
+                    lowest=Math.Min(lowest,low);
+                    if(i==58 || i==66)await Shot(name+(i==58 ? "-1" : "-2"),1.6f);
+                }
+                Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=false});Input.FlushBufferedEvents();
+                float mean=still>0 ? slide/still : 9;
+                Check(lowest>-.05f && highest>.04f && highest<.50f,$"{name} at {speed:0.0} m/s: feet between {lowest:0.000} and {highest:0.000} m above the ground");
+                Check(still>6 && mean<speed*.22f,$"{name}: a foot on the ground slides {mean:0.00} m/s of {speed:0.0} ({still} frames, {steps} steps)");
+            }
+            await Gait("walk",false,false);await Gait("run",true,false);
+            // ---- Picking up, carrying and setting down the pet.
+            Stand(open,0);friend.Position=open+Vector3.Back*.95f;friend.Rotation=new(0,Mathf.Pi,0);friend.ResetPhysicsInterpolation();
+            float Hands(Vector3 at)=>Math.Min(At("hand.L").DistanceTo(at),At("hand.R").DistanceTo(at));
+            Interact();Check(carrying,"the pet is picked up");
+            float nearest=9,feet=0;
+            for(int i=0;i<60;i++)
+            {
+                UpdatePlayerForCheck(dt);MoveFriend(dt);nearest=Math.Min(nearest,Hands(pickupStart+Vector3.Up*.26f));
+                foreach(string s in new[]{"L","R"})feet=Math.Min(feet,At("Foot_"+s).Y-player.Position.Y-Rest("Foot_"+s));
+                if(i==15)await Shot("pick-up");
+            }
+            // The bones are wrists: a palm is .16 m long, the pet about .20 m from its middle to its side.
+            Check(nearest<.38f,$"the hands reach the pet on the ground (wrist {nearest:0.00} m from its middle)");
+            Check(feet>-.05f,$"the feet do not sink while it bends down ({feet:0.000})");
+            await Shot("carry",.5f);
+            var held=friend.Position;float gap=Math.Max(At("hand.L").DistanceTo(held+Vector3.Up*.15f),At("hand.R").DistanceTo(held+Vector3.Up*.15f));
+            Check(gap<.42f && held.Y-player.Position.Y>.25f,$"the pet is held in both hands (farther hand {gap:0.00} m, {held.Y-player.Position.Y:0.00} m up)");
+            await Gait("carry-walk",false,true);
+            throwForCheck=false;Interact();
+            for(int i=0;i<60;i++){UpdatePlayerForCheck(dt);MoveFriend(dt);if(i==13)await Shot("set-down");}
+            throwForCheck=null;Check(!carrying && friend.Position.Y-player.Position.Y<.15f,"the pet is set down on the ground");
+            // ---- A fruit from hand to paws.
+            for(int i=0;i<90;i++)MoveFriend(dt);AdapterFor(friend).CancelAction("Hero check");Stand(open,0);pet.Fullness=50;friend.Position=open+Vector3.Back*1.05f;friend.Rotation=new(0,Mathf.Pi,0);
+            var fruit=new FruitTree{IsFeeder=true,Position=open+Vector3.Right};world.AddChild(fruit);heldFruit=fruit;pickingItem=false;pickupTime=1;
+            bool given=false;nearest=9;
+            for(int i=0;i<240 && !(given && offerTime<=0);i++)
+            {
+                UpdatePlayerForCheck(dt);UpdateOffering(dt);friendArt._PhysicsProcess(dt);
+                if(offerTime>0 && !preparingGift && offerLean>.9f){nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.16f+Vector3.Forward*.19f));if(!given && offerTime<.08f){given=true;await Shot("offer");}}
+            }
+            GD.Print($"HERO_MODEL_INFO receive {MainLayer.CanReceive} fruit {MainLayer.CanAcceptFruit} using {UsingItem(friend)} act {pet.CanAct} racing {racing} arms {HandsHoldChao} release {releasePose} offer {offerTime:0.00} preparing {preparingGift} lean {offerLean:0.00} candidate {offeredChao!=null}");Check(given && nearest<.40f,$"the fruit is handed into the paws (wrist {nearest:0.00} m from them)");
+            offerTime=thinkTime=eatTime=0;heldFruit=null;FinishOffer();if(GodotObject.IsInstanceValid(fruit))fruit.QueueFree();
+            // ---- Petting.
+            Stand(open,0);friend.Position=open+Vector3.Back*.85f;friend.Rotation=new(0,Mathf.Pi,0);
+            PetFriend();nearest=9;
+            for(int i=0;i<40;i++){UpdatePlayerForCheck(dt);friendArt._PhysicsProcess(dt);nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.45f));if(i==22)await Shot("petting");}
+            Check(nearest<.40f,$"the petting hand comes to the head (nearest {nearest:0.00} m)");
+            for(int i=0;i<90;i++)UpdatePlayerForCheck(dt);
+            EndPetSession();
+            // ---- Shaking a tree.
+            if(GardenTrees.FirstOrDefault(t=>t.CanShake) is {} tree)
+            {
+                friend.Position=new(6,0,9);var side=(open-tree.Position) with{Y=0};Stand(tree.Position+side.Normalized()*1.5f,0);Face(tree.Position);
+                shakingTree=tree;treeReachTime=TreeActionDuration;nearest=9;
+                for(int i=0;i<(int)(TreeActionDuration/dt);i++)
+                {
+                    UpdatePlayerForCheck(dt);var trunk=tree.Position with{Y=0};
+                    if(treeReachTime>0)nearest=Math.Min(nearest,Math.Max(FlatDistance(At("hand.L"),trunk),FlatDistance(At("hand.R"),trunk)));
+                    if(i==(int)(.62f/dt))await Shot("tree",1.4f,3.1f);
+                }
+                Check(nearest<.58f+.18f,$"both hands take hold of the trunk (farther hand {nearest:0.00} m from its middle)");
+            }
+            else Check(false,"a tree to shake");
+            // ---- A jump.
+            Stand(open,0);verticalSpeed=6.2f;float top=0;
+            for(int i=0;i<60;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);top=Math.Max(top,player.Position.Y-ground);if(i==16)await Shot("jump");}
+            Check(top>.6f && Mathf.Abs(player.Position.Y-ground)<.03f,$"it jumps {top:0.00} m and lands");
+            File.WriteAllLines(Path.Combine(directory,"hero-model.txt"),failures.Prepend($"passed {passed}, failed {failures.Count}"));
+            if(failures.Count>0)throw new Exception(string.Join("; ",failures));
+            GD.Print("HERO_MODEL_OK "+passed);GetTree().Quit();
+        }
+        catch(Exception ex){GD.PushError("HERO_MODEL_FAILED: "+ex);GetTree().Quit(1);}
+    }
+    // For pictures: the names over the pets, with the plate behind the text.
+    private void HideNameTags()
+    {
+        foreach(var body in GetTree().Root.FindChildren("*","CharacterBody3D",true,false).OfType<CharacterBody3D>())
+            foreach(var tag in body.FindChildren("*","Label3D",true,false).OfType<Label3D>())
+                foreach(var part in tag.GetParent().GetChildren().OfType<VisualInstance3D>())part.Layers=0;
+    }
+    private void UpdatePlayerForCheck(float dt){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);}
+}

@@ -263,7 +263,106 @@ internal static class ChaoDrawingChecks
 
         StoryChecks(check);
         if(Environment.GetEnvironmentVariable("MORI_DRAW_DEMO") is {Length:>0} demo)Demo(demo);
-        PortraitChecks(check);
+        PortraitChecks(check,3);PortraitChecks(check,4);
+        if(Environment.GetEnvironmentVariable("MORI_DRAW_DEMO") is {Length:>0} models)ModelDemo(models);
+        ModelChecks(check);
+    }
+
+    // ---- Version 4 (G.5B): the pages of version 3 with the pets and the hero as they look now. ----
+    private static readonly PetLook Rosy=new(){Mouth=1,Child=true,Size=.91f};
+    private static PetLook Egg(string body,string iris,int mouth=0,bool child=true)=>new(){Body=body,Paws=body,Iris=iris,Mouth=mouth,Child=child,Size=child ? .91f : 1.06f};
+    private static ChaoDrawingRecord Now(string theme,int level,int seed,string subject="",string memory="",PetLook? friend=null,PetLook? me=null,string person=PersonLooks.Boy)=>
+        new(){Id=$"m-{theme}-{level}-{seed}",AuthorId="r0",AuthorName="Pupil",Theme=theme,Subject=subject,SubjectName=subject,Tint="4d7df0",AuthorTint="e8adba",Level=level,Seed=seed,Version=4,Memory=memory,
+            AuthorLook=me ?? Rosy,SubjectLook=friend ?? Egg("4d7df0","e0902a",2),Person=person,PersonEdition=PersonLooks.Edition(person)};
+    private static void ModelChecks(Action<bool,string> check)
+    {
+        static HashSet<string> Colours(DrawingComposition c)=>c.Strokes.Select(s=>$"{s.Color.R:x2}{s.Color.G:x2}{s.Color.B:x2}").ToHashSet();
+        static DrawingCanvas R(ChaoDrawingRecord r)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(r));
+        static ChaoDrawingRecord Copy(ChaoDrawingRecord r)=>System.Text.Json.JsonSerializer.Deserialize<ChaoDrawingRecord>(System.Text.Json.JsonSerializer.Serialize(r))!;
+        static string Crayon(string hex){var c=ChaoDrawingComposer.CrayonFor(hex);return $"{c.R:x2}{c.G:x2}{c.B:x2}";}
+        check(Crayon("4d7df0")=="4d7df0" && Crayon("f4f1ea")=="f4f1ea" && Crayon("e8adba")!="e8adba","strong colours and white are drawn as they are, a pale pink a little stronger");
+        // The subject has its own colours, eyes and mouth.
+        var blue=Egg("4d7df0","e0902a",2,false);
+        foreach(var look in new[]{Rosy,blue,Egg("2aa577","c9502f",1),Egg("7de0ea","b8385f")})
+        {
+            var c=ChaoDrawingComposer.Compose(Now("chao",5,21,"","",look));var used=Colours(c);
+            check(used.Contains(Crayon(look.Body)) && used.Contains(Crayon(look.Paws)) && used.Contains(look.Iris),$"version 4: a pet {look.Body} is drawn in its own body, paw and eye colours");
+            check(c.Strokes.Any(s=>s.Part=="friend mouth")==(look.Mouth>0),"version 4: only a pet born with a mouth has one in the drawing");
+        }
+        float Mouth(int kind){var m=ChaoDrawingComposer.Compose(Now("friends",4,21,"","",Egg("4d7df0","e0902a",kind))).Strokes.First(s=>s.Part=="friend mouth").Points;return m[m.Length/2].Y-(m[0].Y+m[^1].Y)/2;}
+        check(Mouth(1)>0 && Mouth(2)<0,"version 4: the two born mouths, \"v\" and \"^\", keep their shape");
+        foreach(string part in new[]{"friend","friend body","friend paw","friend foot","friend light","friend eye","friend eye white","friend eye light","friend cheek"})
+            check(ChaoDrawingComposer.Compose(Now("chao",5,21,"","",blue)).Strokes.Any(s=>s.Part==part),"version 4: the drawn pet has its "+part);
+        // Young and grown: other proportions; a real difference in size between two friends.
+        float Share(PetLook look){var c=ChaoDrawingComposer.Compose(Now("chao",5,21,"","",look));var h=c.Parts.First(p=>p.Name=="friend");var all=c.Parts.First(p=>p.Name=="friend figure");return h.H/all.H;}
+        check(Share(Egg("4d7df0","e0902a"))>Share(blue)*1.05f,"version 4: a young pet has a bigger head for its body than a grown one");
+        float Height(PetLook friend){var c=ChaoDrawingComposer.Compose(Now("friends",5,21,"","",friend));return c.Parts.First(p=>p.Name=="friend figure").H/c.Parts.First(p=>p.Name=="me figure").H;}
+        check(Height(blue)>Height(Egg("4d7df0","e0902a"))*1.08f,"version 4: a grown friend is taller than a young one beside the same artist");
+        // The look of the moment: stored in the record, read back the same, never touched by a later look.
+        var kept=Now("friends",5,33,"","",blue);var before=R(kept);var loaded=Copy(kept);
+        check(Diff(before,R(loaded))==0 && loaded.SubjectLook!.Iris==blue.Iris && loaded.Person==PersonLooks.Boy && loaded.PersonEdition==1,"version 4: a drawing saved and loaded is the same picture, with the looks of its moment");
+        check(Diff(before,R(Now("friends",5,33,"","",Rosy)))>.02f,"version 4: another subject gives another picture");
+        var old=Story("chao",5,3,"","dd605b");string json=System.Text.Json.JsonSerializer.Serialize(old);
+        check(!json.Contains("Look") && !json.Contains("Person") && Diff(R(old),R(Copy(old)))==0,"older drawings are written without the new fields and stay the same");
+        var bare=Now("chao",5,3);bare.SubjectLook=bare.AuthorLook=null;bare.Person=null;check(ChaoDrawingComposer.Compose(bare).Strokes.Count>20,"version 4: a record without looks is still drawn");
+        var broken=Now("friends",5,3,"","",new(){Size=float.NaN,Wide=900,Tall=-4,Mouth=77});check(ChaoDrawingComposer.Compose(broken).Strokes.All(s=>s.Points.All(p=>float.IsFinite(p.X) && float.IsFinite(p.Y))),"version 4: a damaged look cannot break a drawing");
+        // The hero: hair, visor, jacket, scarf, gloves, shoes in the colours of the look, from level 2 on.
+        var hero=PersonLooks.Of(PersonLooks.Boy,0);
+        foreach(int level in new[]{2,3,4,5})
+        {
+            var used=Colours(ChaoDrawingComposer.Compose(Now("player",level,30)));
+            check(new[]{hero.Hair,hero.Jacket,hero.Shorts,hero.Shoes,hero.Scarf!,hero.Visor!,hero.Gloves!,hero.Skin}.All(h=>used.Contains(Crayon(h))),$"version 4, level {level}: the gardener has the hero's hair, visor, scarf, jacket, gloves, shorts and shoes");
+        }
+        // Different compositions; each theme's page is well used, at least as well as in version 3.
+        var stories=Enumerable.Range(0,30).Select(i=>ChaoDrawingComposer.GardenerStory(Now("player",5,i))).Distinct().ToArray();
+        check(stories.Length>=3,"version 4: at least three compositions with the gardener ("+string.Join(", ",stories)+")");
+        check(ChaoDrawingComposer.GardenerStory(Now("player",5,30,"","Pleasant|food-red|garden|"))=="gift","version 4: the memory of a meal becomes the picture of a gift");
+        for(int i=30;i<33;i++){var c=ChaoDrawingComposer.Compose(Now("player",5,i));check(c.Parts.Any(p=>p.Name=="gardener figure") && c.Parts.Any(p=>p.Name=="me figure")==(ChaoDrawingComposer.GardenerStory(c.Record)!="wave"),"version 4: the gardener, and the artist beside them when the picture is about both");}
+        for(int level=2;level<=5;level++)
+        {
+            float Used(int v,string? theme=null)=>Stories.Where(t=>theme==null || t.Theme==theme).SelectMany((t,k)=>new[]{40,41,42}.Select(d=>{var x=Now(t.Theme,level,d+k,t.Subject,t.Memory);x.Version=v;return Page(ChaoDrawingComposer.Compose(x)).Used;})).Average();
+            foreach(string? theme in new[]{null,"player","walk","chao","friends"}){float a=Used(3,theme),b=Used(4,theme);check(b>=a-.05f,$"version 4, level {level}: no more empty space than before in {theme ?? "all themes"} ({a:0.00} -> {b:0.00})");}
+        }
+        // The heroine to come: one more entry in the catalogue, the same compositions, no other code.
+        const string test="test-person";
+        try
+        {
+            PersonLooks.Add(test,hero with{Hair="a83a5e",Jacket="3c9a78",Visor=null,Scarf=null,HairFall=.9f});
+            for(int i=30;i<33;i++)
+            {
+                var a=ChaoDrawingComposer.Compose(Now("player",5,i));var b=ChaoDrawingComposer.Compose(Now("player",5,i,person:test));var used=Colours(b);
+                check(ChaoDrawingComposer.GardenerStory(a.Record)==ChaoDrawingComposer.GardenerStory(b.Record) && used.Contains(Crayon("a83a5e")) && used.Contains(Crayon("3c9a78")) && !used.Contains(Crayon(hero.Hair)) && !b.Strokes.Any(s=>s.Part.Contains("visor") || s.Part.Contains("scarf")),"another person from the catalogue is drawn on the same page with their own look");
+            }
+            var chao=new PetState();chao.CharacterRelationships.Clear();chao.CharacterRelationships[PersonLooks.Boy]=20;chao.CharacterRelationships[test]=60;
+            check(ChaoDrawingIdeas.PersonFor(chao,null)==test,"without a memory the closest known person is drawn");
+            chao.History.Record(ChaoMemoryKind.Pleasant,"player-care","garden","The gardener was kind.",.8f,.8f,new[]{PersonLooks.Boy,"r2"});
+            check(ChaoDrawingIdeas.PersonFor(chao,chao.History.Events[^1].Key)==PersonLooks.Boy,"a drawing about a memory shows the person of that memory");
+            var edition=ChaoDrawingComposer.Compose(Now("player",5,30));PersonLooks.Add(test,hero with{Hair="222266"});
+            check(PersonLooks.Of(test,1).Hair=="a83a5e" && PersonLooks.Of(test,0).Hair=="222266" && edition.Record.PersonEdition==1,"a new edition of a look leaves the drawings of the old one as they are");
+        }
+        finally{PersonLooks.Remove(test);}
+        check(!PersonLooks.Known(test) && PersonLooks.Of("somebody-later",3).Hair==hero.Hair && PersonLooks.Ids.Count==1,"an unknown person is drawn as the hero; the catalogue holds only the hero for now");
+        var alone=new PetState();alone.CharacterRelationships.Clear();check(ChaoDrawingIdeas.PersonFor(alone,"gone|memory|garden|")==PetState.CurrentHero,"a pet that knows nobody draws the current hero");
+        // The looks are taken when the drawing is made.
+        var looks=new Dictionary<string,PetLook>{["r0"]=Rosy,["r2"]=blue};
+        var context=new DrawingIdeaContext(alone,"r0","garden",Array.Empty<DrawingPeer>(),"e8adba",id=>looks.GetValueOrDefault(id));
+        var made=ChaoDrawingIdeas.Record(context,new DrawingIdea(new DrawingIdeaOption(ChaoDrawingThemes.Friends,"r2","Blue","4d7df0",1,""),Array.Empty<DrawingIdeaOption>()),5,10,7);
+        looks["r2"]=Rosy;check(made.Version==4 && made.SubjectLook==blue && made.AuthorLook==Rosy && made.Person==null,"the look of the subject is the one it had when the drawing was made");
+        // Words: the old species name is nowhere in what the player reads about a drawing.
+        var words=Stories.SelectMany(t=>Enumerable.Range(1,5).SelectMany(l=>{var x=Now(t.Theme,l,l,t.Subject,t.Memory);x.SubjectName="";return new[]{ChaoDrawingThemes.Title(x),ChaoDrawingComposer.Story(x),ChaoDrawingThemes.ThemeLabel(t.Theme)};})).Distinct().ToArray();
+        check(words.All(w=>!w.Contains("Chao")),"titles, themes and stories use the names of today: "+string.Join(" / ",words.Take(6)));
+    }
+    private static void ModelDemo(string dir)
+    {
+        DrawingCanvas R(ChaoDrawingRecord r,int w=288,int h=216)=>DrawingCanvas.Render(ChaoDrawingComposer.Compose(r),w,h);
+        void Sheet(string name,IEnumerable<DrawingCanvas> all,int columns)=>File.WriteAllBytes(Path.Combine(dir,name+".png"),DrawingCanvas.Sheet(all.ToArray(),columns));
+        Sheet("g5b-pet-levels",new[]{Rosy,Egg("4d7df0","e0902a",2,false)}.SelectMany(k=>Enumerable.Range(1,5).Select(l=>R(Now("chao",l,k==Rosy ? 21 : 34,"","",k)))),5);
+        Sheet("g5b-pets",new[]{Rosy,Egg("f4f1ea","3d62c9"),Egg("d8404c","2f7f6f",1),Egg("f0b92c","7a3f9a",0,false),Egg("2aa577","c9502f",1),Egg("7de0ea","b8385f",2),Egg("8a5bd0","3fae8a",1,false),Egg("1d1e26","d9a12c",2)}.Select((k,i)=>R(Now("chao",5,60+i,"","",k))),4);
+        Sheet("g5b-hero-levels",Enumerable.Range(1,5).Select(l=>R(Now("player",l,l>2 ? 30 : 3+l))),5);
+        Sheet("g5b-hero-scenes",new[]{R(Now("player",5,30),384,288),R(Now("player",5,31),384,288),R(Now("player",5,32),384,288),R(Now("walk",5,33),384,288),R(Now("player",4,31),384,288),R(Now("walk",3,33),384,288)},3);
+        Sheet("g5b-themes",Stories.Select((t,i)=>R(Now(t.Theme,5,40+i,t.Subject,t.Memory),256,192)),7);
+        Sheet("g5b-themes-3",Stories.Select((t,i)=>R(Now(t.Theme,3,40+i,t.Subject,t.Memory),256,192)),7);
+        Sheet("g5b-themes-2",Stories.Select((t,i)=>R(Now(t.Theme,2,40+i,t.Subject,t.Memory),256,192)),7);
     }
 
     // ---- Version 1 (G.5) must stay reproducible for ever: one fingerprint of 130 pictures, taken from the
@@ -271,6 +370,8 @@ internal static class ChaoDrawingChecks
     private const string GoldenV1="3ACBF7CE4C126ADB023229ABFAD40520";
     // The same for version 2, taken from commit aad15e8 before version 3 existed.
     private const string GoldenV2="6A9200C6B233FDBB823DDD98162D64CE";
+    // Version 3, taken from commit 26d8adf before version 4 existed.
+    private const string GoldenV3="D96D60EEB7B1FC156D76806CA7079A94";
     private static string Golden(int version=1)
     {
         using var h=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
@@ -297,9 +398,10 @@ internal static class ChaoDrawingChecks
     }
     private static void StoryChecks(Action<bool,string> check)
     {
+        check(Golden(3)==GoldenV3,"version 3: all 130 reference pictures are exactly what the game drew before the new models");
         check(Golden(2)==GoldenV2,"version 2: all 130 reference pictures are exactly what G.5A drew");
         check(Golden()==GoldenV1,"version 1: all 130 reference pictures are exactly what G.5 drew (old albums never change)");
-        check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==3,"a record that names no version is an old one; new garden drawings are version 3");
+        check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==4,"a record that names no version is an old one; new garden drawings are version 4");
         var untouched=new PetState();untouched.Drawings.Add(new ChaoDrawingRecord{Id="old",Theme="tree",Level=4,Seed=8,Version=1,AuthorId="a"});ChaoAlbum.Validate(untouched);
         check(untouched.Drawings[0].Version==1 && Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(untouched.Drawings[0])),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("tree",4,8))))>.05f,
             "loading an album does not move old drawings to the new algorithm");
@@ -359,8 +461,11 @@ internal static class ChaoDrawingChecks
 
     // ---- Version 3: one subject without a place, as in SA2 and SADX; it comes out in steps. ----
     private static ChaoDrawingRecord Portrait(string theme,int level,int seed,string subject="",string tint="",string memory=""){var x=Story(theme,level,seed,subject,tint,memory);x.Version=3;return x;}
-    private static void PortraitChecks(Action<bool,string> check)
+    // Version 4 keeps every one of these rules.
+    private static void PortraitChecks(Action<bool,string> report,int version)
     {
+        void check(bool ok,string text)=>report(ok,text.Replace("version 3","version "+version));
+        ChaoDrawingRecord Portrait(string theme,int level,int seed,string subject="",string tint="",string memory=""){var x=Story(theme,level,seed,subject,tint,memory);x.Version=version;return x;}
         int[] seeds={11,47,133};
         var all=Enumerable.Range(1,5).ToDictionary(l=>l,l=>Stories.SelectMany(t=>seeds.Select(s=>(Name:t.Theme+"/"+t.Subject+"/"+t.Memory+"/"+s,t.Theme,C:ChaoDrawingComposer.Compose(Portrait(t.Theme,l,s,t.Subject,"dd605b",t.Memory))))).ToArray());
         var every=all.Values.SelectMany(v=>v).ToArray();

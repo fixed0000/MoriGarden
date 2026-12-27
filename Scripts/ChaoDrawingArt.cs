@@ -141,6 +141,16 @@ public sealed class ChaoDrawingRecord
     // The memory it came from (key and its words at the time), when there was one.
     public string? Memory { get; set; }
     public string? MemoryText { get; set; }
+    // Version 4: how the author and its subject looked when it was drawn, and which person is in the picture
+    // (PersonLooks: the id from the memory or the relationship, and the edition of that look). Older records have none.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PetLook? AuthorLook { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PetLook? SubjectLook { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Person { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int PersonEdition { get; set; }
     // A drawing of a pupil's attempt in class is never kept; garden drawings are.
     [System.Text.Json.Serialization.JsonIgnore]
     public string Title=>ChaoDrawingThemes.Title(this);
@@ -159,7 +169,7 @@ public static class ChaoDrawingThemes
         Flower=>"A Flower",Tree=>"A Tree",Pond=>"The Pond",Garden=>"The Garden",Imagination=>Dream(r.Subject),
         Fruit=>string.IsNullOrEmpty(r.SubjectName) ? "A Fruit" : r.SubjectName,
         Toy=>string.IsNullOrEmpty(r.SubjectName) ? "A Toy" : r.SubjectName,
-        Chao=>string.IsNullOrEmpty(r.SubjectName) ? "A Chao" : r.SubjectName,
+        Chao=>string.IsNullOrEmpty(r.SubjectName) ? "A Friend" : r.SubjectName,
         Player=>"My Gardener",
         Animal=>string.IsNullOrEmpty(r.SubjectName) ? "An Animal" : "A "+r.SubjectName,
         Friends=>string.IsNullOrEmpty(r.SubjectName) ? "Friends" : "Me and "+r.SubjectName,
@@ -171,7 +181,7 @@ public static class ChaoDrawingThemes
     public static readonly string[] Dreams={"rainbow","sun","star","moon","cloud"};
     public static string ThemeLabel(string theme)=>theme switch
     {
-        Flower=>"Flowers",Tree=>"Trees",Fruit=>"Fruit",Pond=>"Pond",Garden=>"Garden",Toy=>"Toys",Chao=>"Other Chao",Player=>"The player",
+        Flower=>"Flowers",Tree=>"Trees",Fruit=>"Fruit",Pond=>"Pond",Garden=>"Garden",Toy=>"Toys",Chao=>"A friend",Player=>"The gardener",
         Animal=>"Animals",Imagination=>"Imagination",Friends=>"Friends",Walk=>"A walk",Outing=>"A trip",_=>"Drawing"
     };
     public static string LevelText(int level)=>Math.Clamp(level,0,5) switch
@@ -218,8 +228,9 @@ internal sealed class DrawRandom
 public static partial class ChaoDrawingComposer
 {
     // The algorithm new drawings are made with. Published versions never change: 1 = G.5, 2 = G.5A stories,
-    // 3 = one subject without a place, like the original games.
-    public const int Version=3;
+    // 3 = one subject without a place, like the original games, 4 = G.5B, the same pages with the pets and the hero as
+    // they look now.
+    public const int Version=4;
     public const float Aspect=4f/3f;
 
     // The crayon box (a child's set). Semantic names are asked for; the level's colour budget decides
@@ -589,6 +600,8 @@ public static partial class ChaoDrawingComposer
         // eyes, later small wings and feet, a smile, cheeks.
         private void ChaoFigure(DrawPoint c,float s,DrawColor colour,string part,bool wave=false)
         {
+            // A page of the drawing lesson (never kept) names the look: today's pet on the lesson's simple page.
+            if(r.SubjectLook!=null && level>=2){Pet(c+new DrawPoint(0,s*.27f),s*.62f,FriendLook,part,wave:wave);return;}
             float rx=Vary(s*.2f)/Aspect,ry=Vary(s*.22f);
             var body=Misplace(c,s);
             var outline=level>=3 ? Crayon("black") : colour;
@@ -635,6 +648,7 @@ public static partial class ChaoDrawingComposer
         }
         private void PersonFigure(DrawPoint c,float s,string part,bool wave=false)
         {
+            if(Models){Person4(c+new DrawPoint(0,s*.36f),s*.80f,Gardener,part,wave:wave);return;}
             var skin=Crayon("skin");var hair=Crayon("teal");var shirt=Crayon(level>=3 ? "orange" : "red");var line=Crayon(level>=3 ? "black" : "brown");
             float head=Vary(s*.1f);var headAt=Misplace(c+new DrawPoint(0,-s*.32f),s);
             if(level<=2)

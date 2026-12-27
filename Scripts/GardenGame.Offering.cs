@@ -8,6 +8,7 @@ namespace Mori;
 public partial class GardenGame
 {
     private readonly object offeringThought=new();
+    private const float OfferReach=.70f;
     private void UpdateOffering(float dt)
     {
         if ((offerTime>0 || thinkTime>0 || eatTime>0) &&
@@ -96,6 +97,10 @@ public partial class GardenGame
             }
             offerTime=Math.Max(0,offerTime-dt);
             float progress=1-offerTime/HandoffDuration;
+            // A short step nearer: the hands must come to the paws.
+            var toReceiver=subject.Position-player.Position;toReceiver.Y=0;
+            float nearer=Mathf.Clamp(toReceiver.Length()-OfferReach,0,Mathf.Min(dt,.05f)*1.6f);
+            if(nearer>0)player.MoveAndCollide(toReceiver.Normalized()*nearer);
             if (heldFruit!=null)
             {
                 Vector3 toPlayer=player.Position-subject.Position;
@@ -104,8 +109,8 @@ public partial class GardenGame
             }
             offerLean=Mathf.SmoothStep(0,1,Mathf.Clamp(progress/.83f,0,1));
             avatarWalk?.UpperBody(.48f*offerLean,0);
-            playerArt.Position=new(0,-.47f*offerLean,0);
-            avatarWalk?.Crouch(offerLean);
+            playerArt.Position=new(0,-BodyDrop(.47f)*offerLean,0);
+            avatarWalk?.Crouch(-playerArt.Position.Y);
             var receiverFront=Vector3.Back.Rotated(Vector3.Up,subject.Rotation.Y);
             var pawGrip=subject.Position+Vector3.Up*.16f+receiverFront*.19f;
             ImportedChao.ReceivePose(art,Mathf.SmoothStep(0,1,Mathf.Clamp((progress-.50f)/.46f,0,1)));

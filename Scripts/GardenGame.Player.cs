@@ -26,9 +26,12 @@ public partial class GardenGame
         return direction*6.2f+Vector3.Up*4.6f;
     }
 
+    // How far the hero sinks to reach the ground: these poses were made for longer legs.
+    private float petLean;
+    private float BodyDrop(float full)=>full*(avatarWalk?.LegScale ?? 1);
     private void LoadAvatar()
     {
-        const string path = "res://Assets/player-city.glb";
+        string path = HeroModels.Of(PetState.CurrentHero);
         var document = new GltfDocument();
         var state = new GltfState();
         if (document.AppendFromFile(ProjectSettings.GlobalizePath(path),state) != Error.Ok)
@@ -43,8 +46,9 @@ public partial class GardenGame
         playerArt.AddChild(importedAvatar);
         importedAvatar.AddChild(scene);
         avatarWalk = AvatarWalk.FromScene(scene);
-        // The avatar's bind-pose soles are 8.6 cm above its authored origin.
-        importedAvatar.Position=Vector3.Down*.086f;
+        // One simple closed figure casts the shadow; the drawn meshes only receive it.
+        foreach(var mesh in scene.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>())
+            mesh.CastShadow=mesh.Name.ToString().Contains("Shadow") ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     private void MovePlayer(float dt,Vector3? checkDirection=null)
@@ -114,7 +118,7 @@ public partial class GardenGame
             lowStep=below!=null && below.GetNormal().Y>.58f;
         }
         avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldChao,verticalSpeed,inWater);
-        playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-.47f*offerLean,1-Mathf.Exp(-12*dt)),0);
+        playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-BodyDrop(.47f)*offerLean,1-Mathf.Exp(-12*dt)),0);
         bool wetNow=WaterArt.PlayerWet(zone,player.Position);
         bool wading=wetNow && grounded && speedNow>.2f;
         if(wading && avatarWalk!=null)
@@ -243,6 +247,8 @@ public partial class GardenGame
         return true;
     }
 
+    // How near the hero comes to a pet it bends down to (its arms are short).
+    private const float CloseReach=.56f;
     private void UpdatePickupPose(float dt)
     {
         bool picking=HandsHoldChao || pickingItem;
@@ -252,7 +258,7 @@ public partial class GardenGame
         {
             Vector3 approach=pickupStart-player.Position;
             approach.Y=0;
-            float distance=Mathf.Clamp(approach.Length()-.89f,0,Mathf.Min(dt,.05f)*4.6f);
+            float distance=Mathf.Clamp(approach.Length()-CloseReach,0,Mathf.Min(dt,.05f)*4.6f);
             if (distance>0) player.MoveAndCollide(approach.Normalized()*distance);
         }
         float crouch = picking ? Mathf.Sin(t*Mathf.Pi) : 0;
@@ -282,7 +288,7 @@ public partial class GardenGame
             if (elapsed<.28f)
             {
                 var offset=shakingTree.Position-player.Position; offset.Y=0;
-                player.MoveAndCollide(offset.Normalized()*Mathf.Clamp(offset.Length()-1.24f,0,2.6f*dt));
+                player.MoveAndCollide(offset.Normalized()*Mathf.Clamp(offset.Length()-1.05f,0,2.6f*dt));
             }
             if (previous<.48f && elapsed>=.48f) shakingTree.Shake();
             treeGrip=Mathf.SmoothStep(0,1,Mathf.Clamp((elapsed-.28f)/.20f,0,1))*
@@ -292,18 +298,29 @@ public partial class GardenGame
         }
         float reach = pettingTime>0 ? .85f+.15f*Mathf.Sin(time*4) : 0;
         float stroke = Mathf.Sin(time*9);
+        petLean=Mathf.MoveToward(petLean,pettingTime>0 && pettedChao!=null ? 1 : 0,dt*5);
+        if(pettingTime>0 && pettedChao is {} near)
+        {
+            var toPet=near.Body.Position-player.Position;toPet.Y=0;
+            float step=Mathf.Clamp(toPet.Length()-CloseReach,0,Mathf.Min(dt,.05f)*2.4f);
+            if(step>0)player.MoveAndCollide(toPet.Normalized()*step);
+        }
         if (offerTime<=0) offerLean=Mathf.MoveToward(offerLean,0,dt*2.8f);
         playerArt.Rotation = new(throwingPose && releasePose>0 ? .30f*bend : 0,0,0);
-        avatarWalk?.UpperBody(.52f*reach+.30f*treeGrip+.42f*crouch+.48f*offerLean,treeGrip*treeSway*.10f);
-        if (offerLean>0 || crouch>0) avatarWalk?.Crouch(Mathf.Max(offerLean,crouch));
-        if (picking || releasePose>0) playerArt.Position=new(0,-.34f*Mathf.Max(offerLean,crouch),0);
+        avatarWalk?.UpperBody(.52f*reach+.30f*treeGrip+(HandsHoldChao ? .62f : .42f)*crouch+.48f*offerLean,treeGrip*treeSway*.10f);
+        if (picking || releasePose>0) playerArt.Position=new(0,-BodyDrop(HandsHoldChao ? .46f : .34f)*Mathf.Max(offerLean,crouch),0);
+        else if(petLean>0 && offerLean<=0)playerArt.Position=new(0,-BodyDrop(.46f)*petLean,0);
+        if (offerLean>0 || crouch>0 || petLean>0) avatarWalk?.Crouch(-playerArt.Position.Y);
         bool shaking=Held(Key.X) && heldChao is { Hatched:false };
         float shake=shaking ? Mathf.Sin(time*38)*.73f : 0;
         avatarWalk?.Arms(handsFull && offerTime<=0 && eatTime<=0 && thinkTime<=0,
             Math.Max(reach,offerTime>0 ? .92f : machineLoad>.36f ? 1 : 0),stroke,shake);
         var acrossHands=Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y);
+        // The palm strokes the top of the head, from side to side.
+        if(petLean>0 && pettedChao is {} stroked)
+            avatarWalk?.ReachWithHands(stroked.Body.Position+Vector3.Up*.43f*stroked.Art.Scale.Y+acrossHands*(.03f+.04f*stroke),acrossHands,petLean,0,1);
         if (picking && t<.72f && crouch>0)
-            avatarWalk?.ReachWithHands(pickupStart+Vector3.Up*.09f,acrossHands,crouch,.08f);
+            avatarWalk?.ReachWithHands(pickupStart+Vector3.Up*(HandsHoldChao ? .26f : .09f),acrossHands,crouch,HandsHoldChao ? .16f : .08f);
         if (!throwingPose && releasePose>0 && crouch>0)
         {
             float progress=1-releasePose/SetDownDuration;

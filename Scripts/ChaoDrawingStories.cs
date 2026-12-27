@@ -27,14 +27,14 @@ public static partial class ChaoDrawingComposer
     {
         if(r.Version<2)return "";
         if(r.Version>=3)return PortraitStory(r);
-        string friend=string.IsNullOrEmpty(r.SubjectName) ? "a friend" : r.SubjectName,me=string.IsNullOrEmpty(r.AuthorName) ? "The Chao" : r.AuthorName;
+        string friend=string.IsNullOrEmpty(r.SubjectName) ? "a friend" : r.SubjectName,me=string.IsNullOrEmpty(r.AuthorName) ? "The artist" : r.AuthorName;
         if(r.Level<=1)return "Happy scribbles all over.";
         if(r.Level==2)return "One big thing, drawn with love.";
         return r.Theme switch
         {
             ChaoDrawingThemes.Flower=>$"{me} looks at the flowers.",ChaoDrawingThemes.Tree=>$"{me} sits under a tree and eats a fruit.",
             ChaoDrawingThemes.Fruit=>$"{me} and a very big favourite fruit.",ChaoDrawingThemes.Pond=>$"{me} swims in the pond with the fish.",
-            ChaoDrawingThemes.Garden=>"Chao play together in the garden.",ChaoDrawingThemes.Toy=>$"{me} plays with the {(string.IsNullOrEmpty(r.SubjectName) ? "toy" : r.SubjectName.ToLowerInvariant())}.",
+            ChaoDrawingThemes.Garden=>"friends play together in the garden.",ChaoDrawingThemes.Toy=>$"{me} plays with the {(string.IsNullOrEmpty(r.SubjectName) ? "toy" : r.SubjectName.ToLowerInvariant())}.",
             ChaoDrawingThemes.Chao=>$"{me} and {friend} go for a walk.",ChaoDrawingThemes.Player=>$"The gardener spends time with {me}.",
             ChaoDrawingThemes.Animal=>$"{me} meets a {friend.ToLowerInvariant()}.",ChaoDrawingThemes.Imagination=>$"{me} dreams.",
             ChaoDrawingThemes.Friends=>Shared(r) switch{"rest"=>$"{me} and {friend} rest together.","play"=>$"{me} and {friend} play ball.","music"=>$"{me} and {friend} make music.","food"=>$"{me} and {friend} share a fruit.",_=>$"{me} and {friend} are friends."},
@@ -489,6 +489,9 @@ public static partial class ChaoDrawingComposer
         // the ball over its head; from level 4 wings and real eyes, at level 5 cheeks. feet: where it stands.
         private void Buddy(DrawPoint feet,float h,DrawColor colour,string part,Doing doing=Doing.Stand,float look=0,DrawPoint? right=null,DrawPoint? left=null,bool wave=false,bool joy=false,string holds="")
         {
+            // Two together: as different in size as they really are.
+            if(Models && part=="friend" && r.Theme==ChaoDrawingThemes.Friends && level>=3)h*=Math.Clamp(FriendLook.Size/MyLook.Size,.82f,1.18f);
+            if(Models){Pet(feet,h,part=="me" ? MyLook : FriendLook,part,doing,look,right,left,wave,joy,holds);return;}
             float u=h*(1+hand.Proportion*.22f*rnd.Signed());var ink=level>=3 ? Crayon("black") : colour;
             float drop=doing switch{Doing.Sit=>.07f*u,Doing.Sleep=>.10f*u,Doing.Swim=>.30f*u,_=>0};
             var body=feet+P(0,-.22f*u+drop*.6f);var head=feet+P((doing==Doing.Sleep ? .05f*u : 0)+look*.012f,-.53f*u+drop);

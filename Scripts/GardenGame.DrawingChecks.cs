@@ -283,8 +283,8 @@ public partial class GardenGame
             }
 
             // The check runs whole, or one independent part per process (each on its own save copy), so
-            // the parts can run side by side: --drawing-garden, -watchers, -bodies, -interrupt, -free, -lesson.
-            var partNames=new[]{"garden","watchers","bodies","interrupt","free","lesson"};
+            // the parts can run side by side: --drawing-garden, -watchers, -bodies, -interrupt, -free, -lesson, -models.
+            var partNames=new[]{"garden","watchers","bodies","interrupt","free","lesson","models"};
             var asked=partNames.Where(n=>OS.GetCmdlineUserArgs().Contains("--drawing-"+n)).ToArray();
             bool Part(string name)=>asked.Length==0 || asked.Contains(name);
             report["parts"]=asked.Length==0 ? partNames : asked;
@@ -750,6 +750,74 @@ public partial class GardenGame
             CloseAlbum();
             Check(!AlbumOpen && AlbumCachedThumbnails==0,"closing the album frees its pictures");
 
+            }
+            if(Part("models"))
+            {
+            // ---- G.5B: the drawings show the pets and the hero as they look now ----
+            foreach(var egg in residents.Take(6))
+            {
+                var look=DrawingLook(egg.Id)!;var art=Node(egg).Layer.Art;
+                Check(look.Body==GardenEgg.Pigment(egg.Color).ToHtml(false) && look.Paws==look.Body && look.Iris==ImportedChao.IrisFor(egg.Color).ToHtml(false),$"a pet from a {egg.Color} egg is one colour all over with its own eyes ({look.Body}, eyes {look.Iris})");
+                Check(look.Mouth==(int)ImportedChao.MouthOf(egg.Id,egg.Chao!) && look.Child==(egg.Chao!.Form=="seed") && Mathf.Abs(look.Size-art.Scale.Y)<.001f,$"its born mouth, age and size are read from the model (mouth {look.Mouth}, {(look.Child ? "young" : "grown")}, size {look.Size:0.00})");
+            }
+            var mine=DrawingLook("main")!;
+            Check(mine.Body==ImportedChao.DefaultSkin.ToHtml(false) && mine.Paws==ImportedChao.DefaultPaws.ToHtml(false) && mine.Iris==ImportedChao.DefaultIris.ToHtml(false),"the default pet is pink with cream paws and dark eyes");
+            var ideas=new DrawingIdeaContext(A,a.Id,"garden",DrawingPeers(a.Id),DrawingTint(a.Id),DrawingLook);
+            ChaoDrawingRecord Of(string theme,string subject,int level,int seed,string tint="")=>ChaoDrawingIdeas.Record(ideas,new(new(theme,subject,"",tint,1,""),Array.Empty<DrawingIdeaOption>()),level,pet.GardenSeconds,seed,"models-"+theme+level+"-"+seed+subject);
+            var other=Of(ChaoDrawingThemes.Friends,b.Id,5,41);
+            Check(other.Version==4 && other.SubjectLook!.Body==DrawingLook(b.Id)!.Body && other.AuthorLook!.Body==DrawingLook(a.Id)!.Body && Of(ChaoDrawingThemes.Player,"player",5,30).Person==PetState.CurrentHero,"a new drawing keeps the looks of its author and its subject and the hero it shows");
+            // A drawing with the gardener made by a pet, from the first line to the album, then saved and loaded.
+            SetLevel(A,5);nodeA.Position=new(-2,0,4);nodeA.ResetPhysicsInterpolation();Frames(1);
+            bool shown=false;var ui=FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>().ToArray();foreach(var layer in ui)layer.Visible=false;
+            for(int tries=0;tries<4 && !A.Drawings.Any(d=>d.Theme==ChaoDrawingThemes.Player && d.Version==4);tries++)
+            {
+                Check(Begin(drawA,()=>Node(a),()=>Node(a).Layer.Art,A,ChaoDrawingThemes.Player),"a pet starts a drawing of the gardener");
+                for(float t=0;drawA.Active && t<90;t+=.05f)
+                {
+                    GardenFrame(.05f);
+                    if(!shown && drawA.Phase=="Draw" && drawA.Sheet is {} page && drawA.DrawTime/page.Composition.Seconds>.80f)
+                    {
+                        shown=true;var away=(page.GlobalPosition-Node(a).Position) with{Y=0};away=away.Normalized();var side=Vector3.Up.Cross(away);
+                        player.Position=Node(a).Position+away*.55f+side*1.35f;Face(page.GlobalPosition);MovePlayer(.016f,Vector3.Zero);UpdatePickupPose(.016f);
+                        HideNameTags();
+                        View(page.GlobalPosition+Vector3.Up*.50f+side*.42f+away*.42f,page.GlobalPosition+Vector3.Up*.06f);await Shot("g5b-draws-hero");
+                        View(page.GlobalPosition+Vector3.Up*.95f+away*1.5f-side*.9f,page.GlobalPosition+Vector3.Up*.38f+side*.3f);await Shot("g5b-draws-hero-wide");
+                    }
+                }
+                Frames(3);
+            }
+            foreach(var layer in ui)layer.Visible=true;
+            var heroDrawing=A.Drawings.LastOrDefault(d=>d.Theme==ChaoDrawingThemes.Player && d.Version==4);
+            Check(heroDrawing is {Person:"player",PersonEdition:1},"the finished drawing of the gardener is in the album with the person it shows");
+            string beforeSave=ChaoDrawingComposer.Compose(heroDrawing!).Strokes.Aggregate("",(h,s)=>h+s.Color.R+s.Points.Length+s.Points[0]);
+            string file=Path.Combine(directory,"models-save.json");SaveStore.Save(file,pet);var back=SaveStore.Load(file,out _);
+            var loadedDrawing=back.GardenEggs.Single(e=>e.Id==a.Id).Chao!.Drawings.Single(d=>d.Id==heroDrawing!.Id);
+            Check(beforeSave==ChaoDrawingComposer.Compose(loadedDrawing).Strokes.Aggregate("",(h,s)=>h+s.Color.R+s.Points.Length+s.Points[0]) && loadedDrawing.Person=="player" && loadedDrawing.AuthorLook!.Iris==heroDrawing!.AuthorLook!.Iris,"after saving and loading it is the same drawing");
+            // Pictures lying on the ground, and the album.
+            if(DisplayServer.GetName()!="headless")
+            {
+                foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=false;
+                var spot=new Vector3(0,0,5);var sheets=new List<DrawingSheet>();var hidden=GardenChao().Select(l=>l.Body).Where(n=>n.Visible).ToArray();foreach(var n in hidden)n.Visible=false;player.Position=new(12,0,12);
+                async System.Threading.Tasks.Task Row(string name,params ChaoDrawingRecord[] records)
+                {
+                    for(int i=0;i<records.Length;i++)
+                    {
+                        var s=new DrawingSheet(ChaoDrawingComposer.Compose(records[i]),.78f,384,ground:true);world.AddChild(s);
+                        var floor=ChaoGroundNavigation.CheckPoint(friend,spot+new Vector3(((records.Length-1)/2f-i)*.86f,0,0),NavigationContext.Garden,0,.35f).Floor;
+                        s.GlobalTransform=new Transform3D(Basis.LookingAt(Vector3.Forward,Vector3.Up),floor);s.LayOnGround();s.Complete();s.PutDown();sheets.Add(s);
+                    }
+                    float up=records.Length>3 ? 1.95f : 1.30f;View(spot+new Vector3(0,up,-.42f*up),spot);await Shot(name);
+                    foreach(var s in sheets){s.GetParent()?.RemoveChild(s);s.QueueFree();}sheets.Clear();
+                }
+                await Row("g5b-ground-hero",Of("player","player",5,30),Of("player","player",5,31),Of("player","player",5,32));
+                await Row("g5b-ground-levels",Enumerable.Range(1,5).Select(l=>Of("chao","main",l,21,DrawingTint("main"))).ToArray());
+                await Row("g5b-ground-friends",Of("friends",b.Id,5,41,DrawingTint(b.Id)),Of("walk","player",5,42),Of("chao","main",5,60,DrawingTint("main")));
+                foreach(var n in hidden)n.Visible=true;
+                foreach(var (theme,subject,seed) in new[]{("player","player",31),("player","player",32),("walk","player",42),("chao",b.Id,21),("friends",b.Id,41),("flower","",7)}){var kept=Of(theme,subject,5,seed,DrawingTint(b.Id));kept.CreatedAt=pet.GardenSeconds+seed;A.Drawings.Add(kept);}
+                foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=true;
+                OpenAlbum(a.Id);SelectAlbumDrawing("models-player5-31player");await Shot("g5b-album");
+                Check(AlbumOpen && AlbumSelectedId=="models-player5-31player","the album shows the new drawings");CloseAlbum();
+            }
             }
             if(Part("lesson"))
             {

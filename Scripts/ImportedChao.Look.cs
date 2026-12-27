@@ -29,6 +29,7 @@ public partial class ImportedChao
     internal static void SetIris(Node3D art,Color iris)
     {
         if(art is not ImportedChao model || FirstModel)return;
+        model.irisColor=iris;
         model.ink.AlbedoColor=iris==IrisFor("Black") ? new Color("efe3cd") : new Color("2c2733"); // light lines on black skin
         foreach(var eye in model.FindChildren("*_Eye","MeshInstance3D",true,false).OfType<MeshInstance3D>())
         {
@@ -55,6 +56,13 @@ public partial class ImportedChao
         }
         return true;
     }
+    // What a drawing of this Chao needs to know (PetLook), read from the model as it is shown.
+    internal static void ReadLook(Node3D? art,PetLook look)
+    {
+        if(art is not ImportedChao model)return;
+        look.Iris=model.irisColor.ToHtml(false);look.Size=model.Scale.Y;look.Wide=model.development.X;look.Tall=model.development.Y;
+    }
+    private Color irisColor=DefaultIris;
     // ChaoLookReview: no blinking in still pictures.
     internal void HoldBlink()=>blinkAt=float.MaxValue;
     // The two tones of the default skin: UV.x of the model says how much of the second colour a point has.

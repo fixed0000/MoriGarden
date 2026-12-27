@@ -16,8 +16,8 @@ public partial class GardenGame
     {
         if(SiteMission?.PlayerAction.Target is not {} element)return;
         float blend=SiteMission.PlayerAction.Blend;
-        avatarWalk?.Crouch(blend*.7f);avatarWalk?.UpperBody(.25f*blend,0);
+        avatarWalk?.Crouch(BodyDrop(.28f)*blend);avatarWalk?.UpperBody(.25f*blend,0);
         avatarWalk?.ReachWithHands(element.Contact,element.GlobalBasis.X,blend,.15f);
-        playerArt.Position=new(0,-.28f*blend,0);
+        playerArt.Position=new(0,-BodyDrop(.28f)*blend,0);
     }
 }

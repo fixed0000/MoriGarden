@@ -14,12 +14,19 @@ namespace Mori;
 // still draws them only as well as the Drawing level allows). No memory is created for drawing.
 
 public sealed record DrawingPeer(string Id,string Name,string Tint,int Affection,bool Partner);
-public sealed record DrawingIdeaContext(PetState Author,string AuthorId,string Area,IReadOnlyList<DrawingPeer> Peers,string AuthorTint="");
+public sealed record DrawingIdeaContext(PetState Author,string AuthorId,string Area,IReadOnlyList<DrawingPeer> Peers,string AuthorTint="",Func<string,PetLook?>? Look=null);
 public sealed record DrawingIdeaOption(string Theme,string Subject,string SubjectName,string Tint,float Weight,string Why,string? Memory=null,string? MemoryText=null);
 public sealed record DrawingIdea(DrawingIdeaOption Choice,IReadOnlyList<DrawingIdeaOption> Options);
 
 public static class ChaoDrawingIdeas
 {
+    // Which hero or heroine a drawing is about: whoever the memory names, otherwise the one this pet is closest to.
+    // Only people the game can draw count; before the heroine arrives that is always the hero.
+    public static string PersonFor(PetState a,string? memory)
+    {
+        if(memory!=null && a.History.Events.FirstOrDefault(e=>e.Key==memory)?.Participants.FirstOrDefault(PersonLooks.Known) is {} named)return named;
+        return a.CharacterRelationships.Where(p=>PersonLooks.Known(p.Key)).OrderByDescending(p=>p.Value).ThenBy(p=>p.Key,StringComparer.Ordinal).Select(p=>p.Key).FirstOrDefault() ?? PetState.CurrentHero;
+    }
     public static IReadOnlyList<DrawingIdeaOption> Options(DrawingIdeaContext c,int level)
     {
         var a=c.Author;var now=a.History.Seconds;
@@ -97,13 +104,21 @@ public static class ChaoDrawingIdeas
         return new(options[^1],options);
     }
 
-    public static ChaoDrawingRecord Record(DrawingIdeaContext c,DrawingIdea idea,int level,double gardenSeconds,int seed,string? id=null)=>new()
+    public static ChaoDrawingRecord Record(DrawingIdeaContext c,DrawingIdea idea,int level,double gardenSeconds,int seed,string? id=null)
+    {
+        string theme=idea.Choice.Theme;
+        // Looks are taken now, once: later changes of the author, the friend or the hero never reach this drawing.
+        string? person=theme is ChaoDrawingThemes.Player or ChaoDrawingThemes.Walk ? PersonFor(c.Author,idea.Choice.Memory) : null;
+        return new()
     {
         Id=id ?? Guid.NewGuid().ToString("N"),AuthorId=c.AuthorId,AuthorName=c.Author.Name,Theme=idea.Choice.Theme,Subject=idea.Choice.Subject,
         SubjectName=idea.Choice.SubjectName,Tint=idea.Choice.Theme is ChaoDrawingThemes.Walk or ChaoDrawingThemes.Outing ? c.AuthorTint : idea.Choice.Tint,
         Level=Math.Clamp(level,1,ChaoCreativeSkills.MaxLevel),CreatedAt=gardenSeconds,AuthorSeconds=c.Author.History.Seconds,Seed=seed,
-        Version=ChaoDrawingComposer.Version,AuthorTint=c.AuthorTint,Memory=idea.Choice.Memory,MemoryText=idea.Choice.MemoryText
+        Version=ChaoDrawingComposer.Version,AuthorTint=c.AuthorTint,Memory=idea.Choice.Memory,MemoryText=idea.Choice.MemoryText,
+        AuthorLook=c.Look?.Invoke(c.AuthorId),SubjectLook=theme is ChaoDrawingThemes.Chao or ChaoDrawingThemes.Friends ? c.Look?.Invoke(idea.Choice.Subject) : null,
+        Person=person,PersonEdition=person==null ? 0 : PersonLooks.Edition(person)
     };
+    }
 
     public static string ToyTitle(string id)=>id switch{"toy-car"=>"Toy Car","rattle"=>"Rattle","beach-ball"=>"Beach Ball","flute"=>"Flute","drums"=>"Drums",
         "electric-guitar"=>"Guitar","synthesizer"=>"Synthesizer","building-blocks"=>"Building Blocks",_=>"Toy"};

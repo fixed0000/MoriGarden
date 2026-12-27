@@ -58,6 +58,7 @@ internal sealed class ChaoDrawing
     // the author's own colour and the garden's clock. Unset (tests), drawings still work without them.
     internal static Func<string,IReadOnlyList<DrawingPeer>>? PeersOf;
     internal static Func<string,string>? TintOf;
+    internal static Func<string,PetLook?>? LookOf;
     internal static Func<double>? GardenClock;
     internal static Action<PetState,ChaoDrawingRecord,bool>? Finished;
 
@@ -233,7 +234,7 @@ internal sealed class ChaoDrawing
         var found=FindSpot(actor,visual);
         if(found==null){LastAdmission="No suitable place";readyAt=Math.Max(readyAt,now+20);return false;}
         // The idea: from its own preferences and memories (one weighted draw, never certain).
-        var context=new DrawingIdeaContext(chao,id,area,PeersOf?.Invoke(id) ?? Array.Empty<DrawingPeer>(),TintOf?.Invoke(id) ?? "");
+        var context=new DrawingIdeaContext(chao,id,area,PeersOf?.Invoke(id) ?? Array.Empty<DrawingPeer>(),TintOf?.Invoke(id) ?? "",LookOf);
         var idea=ChaoDrawingIdeas.Choose(context,level,random.NextDouble());
         if(theme!=null)idea=new(idea.Options.FirstOrDefault(o=>o.Theme==theme) ?? new DrawingIdeaOption(theme,"","","",1,"Asked"),idea.Options);
         var option=new ChaoOption("Drawing",idea.Choice.Theme,ChaoFeasibility.Routine,"Knows how to draw (level "+level+")",0,

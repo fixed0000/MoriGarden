@@ -93,6 +93,7 @@ public partial class GardenGame
                 {
                     ClearClassSheets(c);
                     var demo=new ChaoDrawingRecord{Id="class-demo-"+c.Round,AuthorId="teacher-lumi",AuthorName="Lumi",Theme=subject.Theme,Subject=subject.Subject,Level=5,Seed=9000+c.Round,Tint="e6ce61"};
+                    if(subject.Theme==ChaoDrawingThemes.Chao){demo.SubjectLook=PetLook.Plain(demo.Tint);ImportedChao.ReadLook(teacherArt,demo.SubjectLook);}
                     var (width,ahead,side)=ChaoDrawing.Layout(teacherArt);
                     c.TeacherSheet=ClassSheet(root,demo,ClassDemoSeconds,AcademyArt.TeacherSpot+new Vector3(-side,RugTop+.004f,-ahead),teacherFacing,width);
                     c.Phase="Demo";c.Time=0;c.Demos++;
@@ -109,7 +110,7 @@ public partial class GardenGame
                         var chao=ChaoAcademy.Resolve(pet,s.ChaoId);if(chao==null || Art(s.ChaoId) is not {} pupilArt)continue;
                         int level=ChaoCreativeSkills.ClassAttemptLevel(ChaoAcademy.Level(chao,ChaoLessonCatalog.Drawing),s.Level,s.ProgressSeconds/AcademyConfig.Default.LessonSeconds);
                         var attempt=new ChaoDrawingRecord{Id=$"class-{s.ChaoId}-{c.Round}",AuthorId=s.ChaoId,AuthorName=chao.Name,Theme=subject.Theme,Subject=subject.Subject,
-                            Level=level,Seed=unchecked(c.Round*7349+s.Seat*31+(int)(pet.Academy.ActiveSeconds/600)),Tint=DrawingTint(s.ChaoId)};
+                            Level=level,Seed=unchecked(c.Round*7349+s.Seat*31+(int)(pet.Academy.ActiveSeconds/600)),Tint=DrawingTint(s.ChaoId),SubjectLook=subject.Theme==ChaoDrawingThemes.Chao ? DrawingLook(s.ChaoId) : null};
                         var place=PupilPlace(s,pupilArt);
                         c.Sheets[s.ChaoId]=ClassSheet(root,attempt,ClassTrySeconds*(.8f+.05f*level),place.Centre,Vector3.Back,place.Width);
                         c.Levels[s.ChaoId]=level;c.Attempts++;

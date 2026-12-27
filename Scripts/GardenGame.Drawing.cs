@@ -16,6 +16,7 @@ public partial class GardenGame
         drawingWorldBound=true;
         ChaoDrawing.PeersOf=DrawingPeers;
         ChaoDrawing.TintOf=id=>DrawingTint(id);
+        ChaoDrawing.LookOf=DrawingLook;
         ChaoDrawing.GardenClock=()=>pet.GardenSeconds;
         ChaoDrawing.Finished=(chao,record,kept)=>
         {
@@ -35,6 +36,19 @@ public partial class GardenGame
             list.Add(new(member.Id,member.State.Name,DrawingTint(member.Id),link.ScoreFrom(id),link.Partner));
         }
         return list;
+    }
+    // How one of the garden's pets looks right now, read from its model: colours, eyes, mouth, age and growth.
+    internal PetLook? DrawingLook(string id)
+    {
+        var state=id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Chao;
+        if(state==null)return null;
+        var art=id=="main" ? friendArt : GardenResidents.FirstOrDefault(e=>e.Data.Id==id)?.Art;
+        var look=PetLook.Plain(DrawingTint(id));look.Child=state.Form=="seed";look.Size=look.Child ? .91f : 1.06f;
+        if(id!="main")look.Iris=ImportedChao.IrisFor(pet.GardenEggs.First(e=>e.Id==id).Color).ToHtml(false);
+        if(id=="main" && MainChaoColor=="White" && !ImportedChao.FirstModel){look.Body=ImportedChao.DefaultSkin.ToHtml(false);look.Paws=ImportedChao.DefaultPaws.ToHtml(false);}
+        ImportedChao.ReadLook(art is {} shown && GodotObject.IsInstanceValid(shown) ? shown : null,look);
+        look.Mouth=(int)ImportedChao.MouthOf(id,state);
+        return look;
     }
     // A Chao's own colour for a drawing of it: its body material if it has a plain colour, otherwise the
     // colour of the egg it hatched from.

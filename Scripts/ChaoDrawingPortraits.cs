@@ -13,6 +13,7 @@ namespace Mori;
 //   3  the thing with a dark outline and its main details;
 //   4  a confident, coloured one with all its details and a scratchy outline;
 //   5  a lively one: thick rough outline, a pose, a companion or a small extra that belongs to it.
+// Version 4 keeps these pages and draws the pets and the hero of G.5B on them (ChaoDrawingModels).
 // Versions 1 and 2 are untouched: older records are always drawn by their own branch.
 public static partial class ChaoDrawingComposer
 {
@@ -39,7 +40,7 @@ public static partial class ChaoDrawingComposer
         {
             ChaoDrawingThemes.Flower=>"Flowers, as big as they feel.",ChaoDrawingThemes.Tree=>"The fruit tree.",ChaoDrawingThemes.Fruit=>"A favourite fruit, very big.",
             ChaoDrawingThemes.Pond=>"A fish from the pond.",ChaoDrawingThemes.Garden=>"Itself with a ball.",ChaoDrawingThemes.Toy=>"The best toy.",
-            ChaoDrawingThemes.Chao=>$"A portrait of {friend}.",ChaoDrawingThemes.Player=>"A portrait of the gardener.",ChaoDrawingThemes.Animal=>$"A portrait of a {friend.ToLowerInvariant()}.",
+            ChaoDrawingThemes.Chao=>$"A portrait of {friend}.",ChaoDrawingThemes.Player=>r.Version<4 ? "A portrait of the gardener." : GardenerStory(r) switch{"hug"=>"In the gardener's arms.","gift"=>"A fruit from the gardener.",_=>"A portrait of the gardener."},ChaoDrawingThemes.Animal=>$"A portrait of a {friend.ToLowerInvariant()}.",
             ChaoDrawingThemes.Imagination=>"Something it dreamed of.",ChaoDrawingThemes.Friends=>$"Together with {friend}.",ChaoDrawingThemes.Walk=>"Together with the gardener.",
             ChaoDrawingThemes.Outing=>"A thing remembered from the trip.",_=>"A drawing."
         };
@@ -75,7 +76,14 @@ public static partial class ChaoDrawingComposer
                 ChaoDrawingThemes.Fruit=>(FruitLook(r.Subject).Crayon,"green"),ChaoDrawingThemes.Toy=>("red","yellow"),ChaoDrawingThemes.Player=>("teal","orange"),ChaoDrawingThemes.Animal=>("brown","orange"),
                 ChaoDrawingThemes.Imagination=>("purple","yellow"),ChaoDrawingThemes.Outing=>("blue","orange"),_=>("light-blue","yellow")
             };
-            var one=Crayon(a);var two=Crayon(b);var c=P(.5f,.5f);float s=rnd.Range(.24f,.30f);
+            var one=Crayon(a);var two=Crayon(b);
+            // Whoever is meant is already there in its colours.
+            if(Models)(one,two)=theme switch
+            {
+                ChaoDrawingThemes.Chao or ChaoDrawingThemes.Friends=>(Own(FriendLook.Body),Own(FriendLook.Iris)),ChaoDrawingThemes.Garden=>(Own(MyLook.Body),Crayons["red"]),
+                ChaoDrawingThemes.Player or ChaoDrawingThemes.Walk=>(Own(Gardener.Hair),Own(Gardener.Trim ?? Gardener.Jacket)),_=>(one,two)
+            };
+            var c=P(.5f,.5f);float s=rnd.Range(.24f,.30f);
             Loops(c,s*rnd.Range(.85f,1.1f),s*rnd.Range(.9f,1.15f),one,"scribble loops");
             Zigzag(c+P(rnd.Signed()*.03f,rnd.Signed()*.03f),s*.6f,s*.55f,one,"scribble colour",7);
             switch(rnd.Int(3))
@@ -132,10 +140,17 @@ public static partial class ChaoDrawingComposer
                     break;
                 case ChaoDrawingThemes.Chao:
                     Portrait(FriendColour(),"friend");
+                    if(Models && rich)
+                    {
+                        Flower(P(.02f,.64f),.84f,"pink");
+                        if(lively){Heart(P(.97f,.10f),.13f,"red");Star(P(.03f,.08f),.12f);Notes(P(.97f,.36f),2);Flower(P(.98f,.70f),.78f,"yellow");}
+                        break;
+                    }
                     if(rich)Flower(P(.16f,.70f),.46f,"pink");
                     if(lively){Heart(P(.84f,.20f),.07f,"red");Star(P(.17f,.20f),.05f);Notes(P(.86f,.62f),2);}
                     break;
                 case ChaoDrawingThemes.Player:
+                    if(Models){GardenerAndMe();break;}
                     Tilted(rnd.Signed()*.07f,()=>PersonFigure(P(.5f,.54f),1.18f,"gardener",true));
                     if(lively)Flower(P(.24f,.66f),.42f,"red");
                     break;
@@ -155,6 +170,7 @@ public static partial class ChaoDrawingComposer
                     break;
                 case ChaoDrawingThemes.Friends:Pair();break;
                 case ChaoDrawingThemes.Walk:
+                    if(Models && level>=3){GardenerAndMe();break;}
                     if(level==2){PersonFigure(P(.5f,.54f),1.1f,"gardener",true);break;}
                     // Hand in hand with the gardener.
                     PersonFigure(P(.36f,.52f),1.12f,"gardener");
@@ -248,8 +264,10 @@ public static partial class ChaoDrawingComposer
             for(int i=1;i<strokes.Count;i++)
             {
                 var s=strokes[i];
+                if(Models && s.Part.StartsWith("gardener"))continue; // has its own finer line
                 if(s.Fill || !strokes[i-1].Fill || strokes[i-1].Part!=s.Part+" colour")continue;
                 // A flower's petals and leaves and a heart go together: all of them inked, a little finer, or none.
+                if(Models && s.Part=="little star")continue; // too small for the thick line
                 if(s.Part is "petal" or "leaf" or "flower centre" or "heart"){if(level>=4)strokes[i]=s with{Color=black,Width=s.Width*.62f};}
                 else if(s.Length>(level==3 ? .75f : .34f))strokes[i]=s with{Color=black};
             }
