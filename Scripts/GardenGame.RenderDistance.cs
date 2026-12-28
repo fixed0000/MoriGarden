@@ -9,6 +9,7 @@ internal static class SceneRenderDistance
 {
     internal static void Apply(Node root,Camera3D camera,RenderDistance distance)
     {
+        MeadowGrass.Thickness(distance);
         camera.Far=distance switch { RenderDistance.Low=>420,RenderDistance.Medium=>640,RenderDistance.High=>930,_=>1250 };
         foreach(var child in root.FindChildren("*","MultiMeshInstance3D",true,false))
         {
