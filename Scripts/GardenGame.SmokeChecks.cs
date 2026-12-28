@@ -469,7 +469,7 @@ public partial class GardenGame
         pet.Energy=100;
         for(int i=0;i<60;i++) MoveFriend(1f/60);
         if (!sleeping || napRemaining<ChaoRest.MinimumSleep-1.1f ||
-            Mathf.Abs(friendArt.GlobalBasis.Y.Normalized().Dot(Vector3.Up))>.02f)
+            SleepTiltError(friendArt)>.02f)
             throw new Exception("Mori did not settle into a full nap on the bed");
         _UnhandledKeyInput(new InputEventKey { PhysicalKeycode = Key.Q, Pressed = true });
         if (!sleeping || following) throw new Exception("Low bond should not wake Mori");
@@ -1538,16 +1538,22 @@ public partial class GardenGame
             throw new Exception("A pair repeated its introduction or failed to save the editor change");
     }
 
+    // A sleeping Chao rests on its back and heels: the body leans up by .19 rad on the back and lies level on a side.
+    private static float SleepRoll(Node3D art)=>Mathf.Asin(Mathf.Clamp(art.GlobalBasis.X.Normalized().Y,-1,1));
+    private static float SleepRecline(Node3D art)=>.19f*(1-Mathf.Min(1,Mathf.Abs(SleepRoll(art))/Mathf.DegToRad(88)));
+    private static float SleepTiltError(Node3D art)=>
+        Mathf.Abs(art.GlobalBasis.Y.Normalized().Y-Mathf.Sin(SleepRecline(art))*Mathf.Cos(SleepRoll(art)));
+
     private void CheckSleepAndWandering()
     {
         friend.Rotation=new(0,1.1f,0);
         ImportedChao.SleepPose(friendArt,0);
-        Vector3 length=friendArt.GlobalBasis.Y.Normalized();
+        Vector3 length=friendArt.GlobalBasis.Y.Normalized();length.Y=0;length=length.Normalized();
         foreach (float at in new[]{6.6f,12f,18.8f,23f,31.5f})
         {
             ImportedChao.SleepPose(friendArt,at,15);
             var axis=friendArt.GlobalBasis.Y.Normalized();
-            if (axis.Dot(length)<.999f || Mathf.Abs(axis.Y)>.01f)
+            if (axis.Dot(length)<Mathf.Cos(SleepRecline(friendArt))-.001f || SleepTiltError(friendArt)>.01f)
                 throw new Exception("A sleeping Chao changed direction or sat up while rolling");
         }
         var paw=(Node3D)friendArt.FindChild("PaddleR",true,false);
@@ -1626,7 +1632,7 @@ public partial class GardenGame
         }
         if (!hopped || !visit.IsNapping) throw new Exception($"The island route did not hop over the stones: {friend.Position}");
         var napSpot=friend.Position;
-        if (Mathf.Abs(friendArt.GlobalBasis.Y.Normalized().Y)>.02f)
+        if (SleepTiltError(friendArt)>.02f)
             throw new Exception("Island nap used a standing pose");
         visit.Cancel(friendArt);
         visit.BeginReturn(true);
