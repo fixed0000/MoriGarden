@@ -143,7 +143,7 @@ internal sealed partial class DiscoverySystem
         if(Fires.FirstOrDefault(f=>f.Lit && f.Left>20 && ExpeditionCompanion.Flat(f.GlobalPosition,player)<12 && ExpeditionCompanion.Flat(f.GlobalPosition,pet.Body.Position)<16) is not {} fire || fire.Tired(id) ||
             pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || state.Energy<15 || Pressed(state,fire.Interest))return false;
         var t=ChaoPersonalityActivityWeights.Normalize(state.Personality);
-        if(pet.Random.NextDouble()>Math.Clamp(.42+.16*t.Chatty-.22*t.Solitude-.12*t.Energetic+(60-state.Energy)*.006,.08,.9))return false;
+        if(pet.Random.NextDouble()>Math.Clamp(.42+.16*t.Chatty-.22*t.Solitude-.12*t.Energetic+(60-state.Energy)*.006+.22*MeadowNight.Dark,.08,.9))return false;
         var thought=ChaoDecisionEngine.Deliberate(state,new("Campfire","Company",.1f,.8f,0,.05f,.02f,1));
         var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,false)
             { Decision=new("Expedition / Campfire",new(new("Campfire",fire.Interest.Definition.Id,ChaoFeasibility.Routine,"A fire is burning",Campfire.Stay(state)),state.Energy<45 ? "Tired: rests by the fire" : "Sits down with the others by the fire"),Array.Empty<ChaoOptionScore>(),thought,Status:"Committed") };
@@ -160,7 +160,7 @@ internal sealed partial class DiscoverySystem
             (leader==null || ExpeditionCompanion.Flat(leader.Value,item.GlobalPosition)<12) && // on the way: nothing the player has left behind
             (waitAnchor==null || ExpeditionCompanion.Flat(waitAnchor.Value,item.GlobalPosition)<4) &&
             Now>=occluded.GetValueOrDefault((pet.Pet.Id,item.Definition.Id)) && memory.CanConsider(item.Definition,Now))
-            .Select(item=>(Item:item,Score:DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,memory,Now)/(1+.035f*pet.Body.Position.DistanceTo(item.GlobalPosition))))
+            .Select(item=>(Item:item,Score:DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,memory,Now)*(item.Shines ? 1+.8f*MeadowNight.Dark : 1)/(1+.035f*pet.Body.Position.DistanceTo(item.GlobalPosition))))
             .Where(p=>p.Score>.06f).OrderByDescending(p=>p.Score).ThenBy(p=>p.Item.Definition.Id,StringComparer.Ordinal).ToArray();
         if(candidates.Length==0)return;
         var target=candidates[0].Item;
@@ -268,7 +268,7 @@ internal sealed partial class DiscoverySystem
         if(item.Interaction?.Opinion(session.Pet,session.Pet.Random) is {} opinion)return opinion;
         if(item.Interaction!=null && item.Definition.Kind!=DiscoveryKind.Animal)return null;
         var known=Memory(session.Pet).Find(item.Definition.Id);
-        return ChaoFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random);
+        return ChaoFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random,wonder:item.Shines && MeadowNight.IsNight);
     }
     // What the last finds meant to the team, for the panel: newest last.
     internal readonly record struct FindNote(double Time,string Text,ChaoFindFeeling Feeling);
@@ -294,7 +294,7 @@ internal sealed partial class DiscoverySystem
         if(session.Find==null)session.Conclude(ChaoFindReactions.Mechanism(acted,pet.Random));
         var find=session.Find!;
         string learned=completed && first ? ChaoFindReactions.Learned(find.Feeling,item.Kind) : "";
-        string says=session.Item.Interaction?.Says(pet.Pet.State,find) ?? ChaoFindReactions.Says(find.Feeling,item.Kind);
+        string says=session.Item.Interaction?.Says(pet.Pet.State,find) ?? (session.Item.Shines && MeadowNight.IsNight && find.Feeling is (ChaoFindFeeling.Loves or ChaoFindFeeling.Amazed) ? "It glows in the dark!" : null) ?? ChaoFindReactions.Says(find.Feeling,item.Kind);
         // A find is also play: a dull walk cheers up with everything that pleases.
         if(completed)pet.Pet.State.EnjoyPlay(ChaoFindReactions.Fun(find.Feeling),"find",studyEvent);
         session.Result=says+(learned.Length>0 ? "\n"+learned : "");

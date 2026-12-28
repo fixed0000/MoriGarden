@@ -13,6 +13,7 @@ internal static class MeadowFindArt
         shader_type spatial;
         render_mode cull_disabled;
         uniform float wind=0.0;
+        uniform float night=0.0;
         varying float glow;
         void vertex() {
             vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
@@ -26,12 +27,14 @@ internal static class MeadowFindArt
             ALBEDO=tint;
             ROUGHNESS=mix(.88,.35,glow);
             SPECULAR=.25;
-            EMISSION=tint*glow*.6;
+            EMISSION=tint*glow*(.6+.9*night);
             BACKLIGHT=tint*.18*step(.001,wind);
         }
         """;
     private static ShaderMaterial Matte=>GodotObject.IsInstanceValid(matte) ? matte! : matte=new(){Shader=new(){Code=Code}};
-    private static ShaderMaterial Swaying(){if(GodotObject.IsInstanceValid(sway))return sway!;sway=new(){Shader=Matte.Shader};sway.SetShaderParameter("wind",1.0f);return sway;}
+    private static ShaderMaterial Swaying(){if(GodotObject.IsInstanceValid(sway))return sway!;sway=new(){Shader=Matte.Shader};sway.SetShaderParameter("wind",1.0f);sway.SetShaderParameter("night",MeadowNight.Dark);return sway;}
+    // What glows a little by day shines at night.
+    internal static void Night(float dark){foreach(var skin in new[]{matte,sway})if(GodotObject.IsInstanceValid(skin))skin!.SetShaderParameter("night",dark);}
     private static Dictionary<string,Mesh> Meshes()
     {
         if(meshes!=null)return meshes;

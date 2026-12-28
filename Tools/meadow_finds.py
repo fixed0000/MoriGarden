@@ -393,7 +393,7 @@ def mushroom_ring(still, sway):
         for k in range(9):
             b, q = k * 2.4 + i, (k + .3) / 9
             rr, zz = .066 * q ** .6, .062 - .044 * q ** 1.4
-            sway.blob(m @ Vector((math.cos(b) * rr, math.sin(b) * rr, zz)), (.0085 * s, .0085 * s, .005 * s), flat("fff8ea"), 0, 8, sway=w)
+            sway.blob(m @ Vector((math.cos(b) * rr, math.sin(b) * rr, zz)), (.0085 * s, .0085 * s, .005 * s), flat("fff8ea", .45), 0, 8, sway=w)
     for i in range(30):
         a, r = i * 2.4, .33 * math.sqrt((i + .5) / 30)
         p = Vector((math.cos(a) * r, math.sin(a) * r, 0))

@@ -109,7 +109,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         if(on)
         {
             float t=Time.GetTicksMsec()*.001f;flame.Scale=Vector3.One*size;flame.SetInstanceShaderParameter("power",size);
-            glow.LightEnergy=size*(1.5f+.25f*Mathf.Sin(t*9.1f)+.18f*Mathf.Sin(t*14.7f+1));
+            glow.OmniRange=5.5f+3*MeadowNight.Dark;glow.LightEnergy=size*(1+.8f*MeadowNight.Dark)*(1.5f+.25f*Mathf.Sin(t*9.1f)+.18f*Mathf.Sin(t*14.7f+1));
             if(!crackle!.Playing)crackle.Play();crackle.VolumeDb=Mathf.Lerp(-34,-14,size);
         }
         else{if(crackle!.Playing)crackle.Stop();if(Left<-14)SetProcess(false);}

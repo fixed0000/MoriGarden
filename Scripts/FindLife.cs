@@ -39,7 +39,7 @@ internal partial class FindLife : Node3D
             left.SetInstanceColor(i,color);right?.SetInstanceColor(i,color);
         }
     }
-    private static Texture2D Dot()=>new GradientTexture2D { Width=32,Height=32,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(.5f,0),
+    internal static Texture2D Dot()=>new GradientTexture2D { Width=32,Height=32,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(.5f,0),
         Gradient=new(){Offsets=new[]{0f,.22f,1f},Colors=new[]{Colors.White,new Color(1,1,1,.75f),new Color(1,1,1,0)}} };
     private static Mesh Wing(float side)
     {
@@ -53,6 +53,9 @@ internal partial class FindLife : Node3D
     {
         var camera=GetViewport().GetCamera3D();
         if(left==null || camera==null || camera.GlobalPosition.DistanceSquaredTo(GlobalPosition)>Range*Range)return;
+        // Bees and butterflies sleep at night; fireflies wait for the dark.
+        float awake=Show switch{Kind.Bees or Kind.Butterflies=>1-Mathf.SmoothStep(.25f,.7f,MeadowNight.Dark),Kind.Fireflies=>Mathf.Lerp(.35f,1.5f,MeadowNight.Dark),_=>1+.5f*MeadowNight.Dark};
+        Visible=awake>.02f;if(!Visible)return;
         time+=(float)delta;
         for(int i=0;i<Count;i++)
         {
@@ -67,7 +70,7 @@ internal partial class FindLife : Node3D
             var at=At(time);
             if(Show is Kind.Bees or Kind.Butterflies)
             {
-                var way=At(time+.05f)-at;way.Y*=.3f;var basis=way.LengthSquared()<1e-8f ? Basis.Identity : Basis.LookingAt(way.Normalized(),Vector3.Up);
+                var way=At(time+.05f)-at;way.Y*=.3f;var basis=(way.LengthSquared()<1e-8f ? Basis.Identity : Basis.LookingAt(way.Normalized(),Vector3.Up)).Scaled(Vector3.One*awake);
                 if(Show==Kind.Bees){left.SetInstanceTransform(i,new(basis*new Basis(Vector3.Right,Mathf.Pi/2),at));continue;}
                 float flap=.15f+1.05f*Mathf.Abs(Mathf.Sin(time*(9+i)+o));
                 left.SetInstanceTransform(i,new(basis*new Basis(Vector3.Back,flap),at));right!.SetInstanceTransform(i,new(basis*new Basis(Vector3.Back,-flap),at));
@@ -75,7 +78,7 @@ internal partial class FindLife : Node3D
             else
             {
                 float shine=Show==Kind.Fireflies ? Mathf.Pow(.5f+.5f*Mathf.Sin(time*1.6f+o*3),2) : Mathf.Pow(Mathf.Max(0,Mathf.Sin(time*1.1f+o*3)),10);
-                left.SetInstanceTransform(i,new(Basis.Identity.Scaled(Vector3.One*Mathf.Max(.01f,shine)),at));
+                left.SetInstanceTransform(i,new(Basis.Identity.Scaled(Vector3.One*Mathf.Max(.01f,shine*awake)),at));
             }
         }
     }

@@ -67,10 +67,13 @@ public static class ChaoFindReactions
         return liking>.10f ? ChaoFindFeeling.Likes : liking>-.16f ? ChaoFindFeeling.Unsure : ChaoFindFeeling.Dislikes;
     }
 
-    public static ChaoFindPlan Plan(string id,PetState p,DiscoveryDefinition item,DiscoveryRecord? known,Random random)
+    public static ChaoFindPlan Plan(string id,PetState p,DiscoveryDefinition item,DiscoveryRecord? known,Random random,bool wonder=false)
     {
         float liking=Liking(id,p,item,known is {Visits:>0,Liking:{} before} ? before : null);
+        // Something that shines in the dark charms most of them.
+        if(wonder)liking=Math.Min(1,liking+.22f);
         var feeling=Feel(p,item,liking,known?.Visits ?? 0,random);
+        if(wonder)feeling=feeling switch{ChaoFindFeeling.Likes when random.NextDouble()<.6=>ChaoFindFeeling.Amazed,ChaoFindFeeling.Bored=>ChaoFindFeeling.Likes,_=>feeling};
         return new(feeling,liking,Examine(p,item.Kind,known?.Visits ?? 0,random),Verdict(p,item.Kind,feeling,random));
     }
     // Machines have an outcome instead of a taste.

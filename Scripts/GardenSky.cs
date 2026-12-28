@@ -111,7 +111,7 @@ internal partial class GardenSky : Node3D
         float angle=day.Angle,altitude=day.Altitude;
         var sunDirection=new Vector3(Mathf.Cos(angle),altitude*.76f,-.25f).Normalized();
         var moonDirection=new Vector3(-sunDirection.X,-sunDirection.Y,.15f).Normalized();
-        float light=day.DaylightIntensity;
+        float light=day.DaylightIntensity;MeadowNight.Set(day.NightIntensity);
         float dusk=day.Twilight;
         sky.SetShaderParameter("day",light);
         sky.SetShaderParameter("dusk",dusk);
@@ -122,10 +122,11 @@ internal partial class GardenSky : Node3D
         moon.LookAt(-moonDirection);
         sun.LightEnergy=.46f*light*Mathf.SmoothStep(-.025f,.065f,altitude);
         sun.LightSpecular=.18f;
-        moon.LightEnergy=.19f*(1-light);
+        moon.LightEnergy=(natureAtmosphere ? .30f : .19f)*(1-light);
+        if(natureAtmosphere)environment.FogLightColor=new Color("22304e").Lerp(new Color("899d99"),light);
         sun.LightColor=new Color("fff3dd").Lerp(new Color("ffad7a"),dusk*.55f);
         environment.AmbientLightColor=new Color("9dabdd").Lerp(new Color("eaf3ff"),light);
-        environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? .035f : 0);
+        environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0);
         float flight=Mathf.PosMod((float)seconds+51,83);
         for (int i=0;i<gulls.Length;i++)
         {

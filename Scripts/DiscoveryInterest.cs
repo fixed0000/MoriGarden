@@ -15,6 +15,7 @@ internal partial class DiscoveryInterest : Node3D
     internal float? Near { get; init; }
     internal Color? Spark { get; init; }
     internal float? LabelHeight { get; init; }
+    internal bool Shines { get; init; } // by itself, after sunset
     internal float Reach=>Near ?? (Interaction!=null ? .62f : Definition.Kind switch
         {DiscoveryKind.Plant=>.48f,DiscoveryKind.Hidden=>.58f,DiscoveryKind.Sound=>.62f,DiscoveryKind.Stone=>.70f,DiscoveryKind.Shelter=>.74f,_=>.85f});
     internal bool Usable(PetState owner)=>GodotObject.IsInstanceValid(this) && IsInsideTree() && Available &&

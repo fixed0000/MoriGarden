@@ -170,7 +170,7 @@ internal sealed class ExpeditionTeam
     private Vector3 Formation(ExpeditionCompanion m,Vector3 player)
     {
         int i=Members.IndexOf(m);float angle=i*Mathf.Tau/3+.5f;
-        float radius=1.2f+(m.Pet.State.Curiosity+100)*.004f+(100-Mathf.Clamp(m.Pet.State.Bond,0,100))*.009f;
+        float radius=1.2f+(m.Pet.State.Curiosity+100)*.004f+(100-Mathf.Clamp(m.Pet.State.Bond,0,100))*.009f;radius*=MeadowNight.Closer(m.Pet.State);
         var desired=player+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*radius;
         if(formation.TryGetValue(m.Pet.Id,out var prior) && desired.DistanceSquaredTo(prior.Desired)<.12f)return prior.Goal;
         var goal=nav.Nearest(desired);

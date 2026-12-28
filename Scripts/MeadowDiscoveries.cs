@@ -70,7 +70,7 @@ internal static class MeadowDiscoveries
         foreach(var find in All)
         {
             var p=Spot(find);var at=new Vector3(p.X,WindfallMeadow.Height(p.X,p.Y),p.Y);
-            var item=new DiscoveryInterest { Name="NaturalInterest",Position=at,Near=find.Near,Spark=new(find.Spark),
+            var item=new DiscoveryInterest { Name="NaturalInterest",Position=at,Near=find.Near,Spark=new(find.Spark),Shines=MeadowNight.Shines(find.Model),
                 Definition=new(find.Id,find.Kind,new(at.X,at.Y,at.Z),find.Id.StartsWith("meadow/",StringComparison.Ordinal) ? 12 : 10,find.Appeal,find.Reactions,LookHeight:find.Look) };
             world.AddChild(item);
             var pose=Basis.FromEuler(new(0,find.Yaw,0));
@@ -100,6 +100,7 @@ internal static class MeadowDiscoveries
                 }
                 item.AddChild(body);
             }
+            if(MeadowNight.Lamp(find.Model) is {} lamp)item.AddChild(lamp);
             if(find.Life!=FindLife.Kind.None)item.AddChild(new FindLife { Name="FindLife",Show=find.Life,Height=find.Look,Position=offset });
         }
     }
