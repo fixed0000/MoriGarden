@@ -21,6 +21,19 @@ internal static class JournalChecks
         check(ExpeditionJournal.Thinks(new("a","A",ChaoFindFeeling.Likes,0,3,0)).Contains("3 visits"),"Repeated visits are counted");
         var known=new HashSet<string>();var ids=new[]{"meadow/a","meadow/b"};
         check(ExpeditionJournal.Fresh(progress,ids,known).SequenceEqual(new[]{"meadow/a"}) && ExpeditionJournal.Fresh(progress,ids,known).Count==0,"A new page is announced once");
+        // One Pet as an explorer, and what a walk was about.
+        var many=new[]{"meadow/a","meadow/b","meadow/c","meadow/d"};var place=new DiscoveryDefinition("meadow/b",DiscoveryKind.Water,new(0,0,0),10,1,DiscoveryReaction.Inspect);
+        progress.ExplorationSeconds=100;var walk=ExpeditionJournal.Begin(progress,many);
+        check(walk.Known.SetEquals(new[]{"meadow/a"}) && ExpeditionJournal.Story(progress,walk,many,new[]{("one","Fern")}) is {Visits:0,Fresh.Count:0,Moments.Count:0},"A walk where nothing was studied has no story");
+        progress.Memory("one").Complete(place,state,130,Felt(ChaoFindFeeling.Bored,.1f));progress.Memory("one").Complete(place with{Id="meadow/c",Kind=DiscoveryKind.Sound},state,140,Felt(ChaoFindFeeling.Scared,-.8f));
+        progress.Memory("one").Complete(place with{Id="berry/x"},state,150,Felt(ChaoFindFeeling.Loves,1));progress.ExplorationSeconds=400;
+        var story=ExpeditionJournal.Story(progress,walk,many,new[]{("one","Fern"),("two","Pip")});
+        check(story.Fresh.SequenceEqual(new[]{"meadow/b","meadow/c"}) && story.Visits==2 && Math.Abs(story.Seconds-300)<.01,"The story counts the new pages and the time, not the berries");
+        check(story.Moments.Count==1 && story.Moments[0].Name=="Fern" && story.Moments[0].Taste is {Id:"meadow/c",Feeling:ChaoFindFeeling.Scared},"The strongest moment of a Pet is told, and nothing about a Pet that saw nothing");
+        var self=ExpeditionJournal.Profile(progress,"one",many);
+        check(self.Found==3 && self.Rank=="Explorer" && self.Loves.Single().Id=="meadow/a" && self.Avoids.Single().Id=="meadow/c" && self.Interests.Count>0 && self.Interests[0].Level<=1,"A Pet's page tells what it loves and what it keeps away from");
+        int pets=progress.Discoveries.Count;check(ExpeditionJournal.Profile(progress,"nobody",many).Found==0 && progress.Discoveries.Count==pets,"Looking at a Pet that stayed at home creates no memory");
+        check(new[]{0,1,5,12,23}.Select(n=>ExpeditionJournal.Rank(n,23)).Distinct().Count()==5,"Every stretch of the way has its own name");
         foreach(int i in Enumerable.Range(0,DiscoveryMemory.Capacity))foreach(string who in new[]{"one","two"})progress.Memory(who).Notice("other/"+i,100+i);
         check(progress.Memory("one").Find("meadow/a")==null && ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Studied,"A page stays filled after the visit itself is forgotten");
     }

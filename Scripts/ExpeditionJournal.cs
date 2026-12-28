@@ -5,6 +5,12 @@ using System.Linq;
 namespace Mori;
 
 public enum JournalPage { Unknown, Noticed, Studied }
+public sealed record JournalTaste(string Id,ChaoFindFeeling Feeling,float Liking);
+// One Pet as an explorer: how much it has found, what it loves and what it keeps away from.
+public sealed record JournalProfile(int Found,string Rank,IReadOnlyList<JournalTaste> Loves,IReadOnlyList<JournalTaste> Avoids,IReadOnlyList<(DiscoveryKind Kind,float Level)> Interests);
+// A walk is only a moment to look back to: when it began and which pages were filled by then.
+public sealed record JournalWalk(double Began,IReadOnlySet<string> Known);
+public sealed record JournalStory(double Seconds,IReadOnlyList<string> Fresh,IReadOnlyList<(string PetId,string Name,JournalTaste Taste)> Moments,int Visits);
 public sealed record JournalOpinion(string PetId,string Name,ChaoFindFeeling? Feeling,float Liking,int Visits,double At);
 
 // What the expedition journal knows about a find. It is read from the memories of the Pets and stores nothing itself.
@@ -26,6 +32,33 @@ public static class ExpeditionJournal
         pets.Where(p=>progress.Discoveries.ContainsKey(p.Id)).Select(p=>(Pet:p,Record:progress.Discoveries[p.Id].Find(id))).Where(p=>p.Record is {Visits:>0})
             .Select(p=>new JournalOpinion(p.Pet.Id,p.Pet.Name,p.Record!.Feeling,p.Record.Liking ?? 0,p.Record.Visits,p.Record.StudiedAt))
             .OrderByDescending(o=>o.Liking).ThenBy(o=>o.Name,StringComparer.Ordinal).ToArray();
+    public static string Rank(int found,int all)=>found<=0 ? "Has not studied anything yet" : found*5<all ? "Newcomer" : found*2<all ? "Rambler" : found<all ? "Explorer" : "Pathfinder";
+    public static JournalProfile Profile(ExpeditionProgress progress,string pet,IReadOnlyCollection<string> ids)
+    {
+        if(!progress.Discoveries.TryGetValue(pet,out var memory))return new(0,Rank(0,ids.Count),Array.Empty<JournalTaste>(),Array.Empty<JournalTaste>(),Array.Empty<(DiscoveryKind,float)>());
+        int found=ids.Count(id=>memory.Rewarded.Contains(id) || memory.Find(id) is {Visits:>0});
+        var tastes=memory.Objects.Where(r=>r.Visits>0 && r.Feeling!=null && ids.Contains(r.Id)).Select(r=>new JournalTaste(r.Id,r.Feeling!.Value,r.Liking ?? 0)).ToArray();
+        float most=Math.Max(.15f,memory.Affinity.Values.DefaultIfEmpty(0).Max());
+        return new(found,Rank(found,ids.Count),
+            tastes.Where(t=>t.Feeling is ChaoFindFeeling.Loves or ChaoFindFeeling.Likes or ChaoFindFeeling.Amazed or ChaoFindFeeling.Proud && t.Liking>0).OrderByDescending(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
+            tastes.Where(t=>t.Feeling is ChaoFindFeeling.Dislikes or ChaoFindFeeling.Scared).OrderBy(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
+            memory.Affinity.Where(a=>a.Value>.001f).OrderByDescending(a=>a.Value).ThenBy(a=>a.Key).Take(4).Select(a=>(a.Key,Math.Clamp(a.Value/most,0,1))).ToArray());
+    }
+    public static JournalWalk Begin(ExpeditionProgress progress,IEnumerable<string> ids)=>
+        new(progress.ExplorationSeconds,ids.Where(id=>Page(progress,id)==JournalPage.Studied).ToHashSet(StringComparer.Ordinal));
+    // What a walk was about: the new pages and, for each Pet, the one find that moved it most.
+    public static JournalStory Story(ExpeditionProgress progress,JournalWalk walk,IReadOnlyCollection<string> ids,IEnumerable<(string Id,string Name)> pets)
+    {
+        var moments=new List<(string,string,JournalTaste)>();int visits=0;
+        foreach(var (id,name) in pets)
+        {
+            if(!progress.Discoveries.TryGetValue(id,out var memory))continue;
+            var seen=memory.Objects.Where(r=>r.Visits>0 && r.StudiedAt>=walk.Began && ids.Contains(r.Id)).ToArray();visits+=seen.Length;
+            if(seen.Where(r=>r.Feeling!=null).OrderByDescending(r=>r.Feeling switch{ChaoFindFeeling.Bored or ChaoFindFeeling.Unsure=>0,ChaoFindFeeling.Loves or ChaoFindFeeling.Scared=>.5f,_=>.25f}+Math.Abs(r.Liking ?? 0)).ThenBy(r=>r.StudiedAt).FirstOrDefault() is {} top)
+                moments.Add((id,name,new(top.Id,top.Feeling!.Value,top.Liking ?? 0)));
+        }
+        return new(Math.Max(0,progress.ExplorationSeconds-walk.Began),ids.Where(id=>!walk.Known.Contains(id) && Page(progress,id)==JournalPage.Studied).ToArray(),moments,visits);
+    }
     public static string Thinks(JournalOpinion opinion)
     {
         string what=opinion.Feeling switch

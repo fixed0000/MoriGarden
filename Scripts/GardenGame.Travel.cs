@@ -126,7 +126,7 @@ public partial class GardenGame
         if (friend.Visible) friend.Position = MainLayer.Held ? player.Position + Vector3.Right : KeepInGarden(GardenArt.RelocateFromRear(petZonePosition));
         if(friend.Visible && zone==GardenZone.CoastalCove && !MainLayer.Held)friend.Position=CoastalCove.LandPoint(petZonePosition);
         if (MainLayer.Held) pickupTime = PickupDuration;
-        RestoreExpeditionTeam();
+        RestoreExpeditionTeam();WatchWalk(previous,restoring);
         foreach(var layer in ZoneInteractionLayers())
             if(layer.State is {} state && reactionState.TryGetValue(state,out var reaction))
                 layer.RestoreSceneState(reaction);

@@ -20,6 +20,8 @@ internal static class MeadowDiscoveries
         Look=DiscoveryReaction.Watch|DiscoveryReaction.Share,Search=DiscoveryReaction.Inspect|DiscoveryReaction.Watch|DiscoveryReaction.Share;
     private static (Shape3D,Vector3)[] Post(float radius,float height)=>new (Shape3D,Vector3)[]{(new CylinderShape3D{Radius=radius,Height=height},new(0,height/2,0))};
 
+    internal static IReadOnlyList<string> Ids=>ids??=All.Select(f=>f.Id).ToArray();
+    private static string[]? ids;
     internal static readonly IReadOnlyList<MeadowFind> All=new MeadowFind[]
     {
         new("windfall/bellflowers","Bellflowers","Meadow gate","They nod when the wind comes from the river.",DiscoveryKind.Plant,new(-3,17),1.4f,Touch,.38f,"c3a5ea",Life:FindLife.Kind.Butterflies),

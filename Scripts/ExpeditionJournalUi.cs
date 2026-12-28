@@ -6,15 +6,15 @@ using Godot;
 namespace Mori;
 
 // The expedition journal: a notebook with a page of finds and a map. It only reads what the Pets remember.
-internal partial class ExpeditionJournalUi : CanvasLayer
+internal sealed partial class ExpeditionJournalUi : CanvasLayer
 {
     private static readonly Color Ink=new("4a4034"),Faint=new("8c7d68"),Paper=new("f6eed9"),Line=new("dccfae"),Red=new("c8553d");
     private const int Columns=6;
     private static readonly Dictionary<string,ImageTexture> pictures=new(StringComparer.Ordinal);
-    private Control root=null!,findsPage=null!,mapPage=null!;
+    private Control root=null!,findsPage=null!,petsPage=null!,mapPage=null!;
     private Label progressText=null!,title=null!,place=null!,note=null!,mapTitle=null!;
     private VBoxContainer opinions=null!;
-    private Button findsTab=null!,mapTab=null!;
+    private Button findsTab=null!,petsTab=null!,mapTab=null!;
     private MeadowMap map=null!;
     private SubViewport stage=null!;
     private TextureRect view=null!;
@@ -43,11 +43,12 @@ internal partial class ExpeditionJournalUi : CanvasLayer
         // The fold between two pages.
         for(int i=0;i<9;i++){float strength=(9-i)*.012f;foreach(int side in new[]{-1,1})Add(book,new ColorRect { Color=new(.35f,.25f,.12f,strength),MouseFilter=Control.MouseFilterEnum.Ignore },new(side<0 ? 533-i*4 : 537+i*4,12,4,632));}
         Say(book,"EXPEDITION JOURNAL",25,new(48,28,400,34),Ink);progressText=Say(book,"",15,new(48,62,440,22),Faint);
-        findsTab=Tab(book,"Finds",810,()=>Turn(false));mapTab=Tab(book,"Map",890,()=>Turn(true));
+        findsTab=Tab(book,"Finds",730,()=>Turn(false));petsTab=Tab(book,"Pets",810,TurnToPets);mapTab=Tab(book,"Map",890,()=>Turn(true));
         var close=Tab(book,"Close",970,Close);close.Name="Close";
         findsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore };Add(book,findsPage,new(0,0,1080,660));
         mapPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,mapPage,new(0,0,1080,660));
-        BuildFinds();BuildMap();MeadowMap.Prepare();
+        petsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,petsPage,new(0,0,1080,660));
+        BuildFinds();BuildPets();BuildMap();MeadowMap.Prepare();
     }
     private static T Add<T>(Control parent,T child,Rect2 at) where T:Control { child.Position=at.Position;child.Size=at.Size;parent.AddChild(child);return child; }
     private static StyleBoxFlat Style(Color color,int corner,Color? border=null,int width=0)
@@ -124,7 +125,7 @@ internal partial class ExpeditionJournalUi : CanvasLayer
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             if(!IsInsideTree())return;
             var image=port.GetTexture().GetImage();model.QueueFree();port.RemoveChild(model);
-            pictures[find.Id]=ImageTexture.CreateFromImage(image);cells[find.Id].Picture.Texture=pictures[find.Id];
+            pictures[find.Id]=ImageTexture.CreateFromImage(image);cells[find.Id].Picture.Texture=pictures[find.Id];PictureReady?.Invoke();
         }
         port.QueueFree();taking=false;
     }
@@ -136,10 +137,10 @@ internal partial class ExpeditionJournalUi : CanvasLayer
     }
     private double Latest(string id)=>owner!.Expedition.Discoveries.Values.Max(m=>m.Find(id)?.StudiedAt ?? -1);
     private JournalPage Page(MeadowFind find)=>ExpeditionJournal.Page(owner!.Expedition,find.Id);
-    internal void Close(){root.Hide();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
+    internal void Close(){root.Hide();ClearPortrait();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
     internal void Turn(bool toMap)
     {
-        findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        petsPage.Visible=false;ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         Dress(findsTab,toMap ? new("ece0c2") : new Color("ffffff"),new("fbf6e8"),Red);Dress(mapTab,toMap ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         map.Selected=Selected;
     }
@@ -171,7 +172,7 @@ internal partial class ExpeditionJournalUi : CanvasLayer
         foreach(var row in opinions.GetChildren()){opinions.RemoveChild(row);row.QueueFree();}
         if(!known)return;
         // Anyone hatched counts here, also a Pet that sleeps or stays at school.
-        var names=new[]{("main",owner.Name)}.Concat(owner.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>(e.Id,e.Chao!.Name)));
+        var names=Household(owner).Select(p=>(p.Id,p.State.Name));
         var said=ExpeditionJournal.Opinions(owner.Expedition,id,names);
         foreach(var opinion in said)
         {
@@ -184,7 +185,9 @@ internal partial class ExpeditionJournalUi : CanvasLayer
     }
     public override void _Process(double delta)
     {
+        ShowStory((float)delta);
         if(!Open)return;
+        portrait?.Move((float)delta);
         if(shown!=null)shown.Rotation=new(0,shown.Rotation.Y+(float)delta*.45f,0);
         if(mapPage.Visible && walkers!=null)(map.Walkers,map.Crossings)=walkers();
     }

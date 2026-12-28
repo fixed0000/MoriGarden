@@ -32,11 +32,21 @@ public partial class GardenGame
             .Append(new("",MeadowMap.Where(player.Position),player.Rotation.Y,true)).ToArray();
         return (party,expeditionTeam.Navigation.Crossings);
     }
+    // A walk lasts from the gate to the way home, whatever areas lie between; a loaded game starts a new one.
+    private JournalWalk? walk;
+    private void WatchWalk(GardenZone before,bool restoring)
+    {
+        if(zone==GardenZone.Expedition){if(before!=GardenZone.Expedition || restoring || walk==null)walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);journal.HideStory();return;}
+        if(walk is not {} past)return;walk=null;if(restoring)return;
+        var team=ExpeditionJournalUi.Household(pet).Where(p=>pet.Expedition.LastTeamIds.Contains(p.Id)).Select(p=>(p.Id,p.State.Name));
+        var story=ExpeditionJournal.Story(pet.Expedition,past,MeadowDiscoveries.Ids,team);
+        if(story.Visits>0)journal.TellStory(story,MeadowDiscoveries.Ids.Count(id=>ExpeditionJournal.Page(pet.Expedition,id)==JournalPage.Studied));
+    }
     // Says once when a Pet has filled a new page.
     private void WatchJournal(float dt)
     {
         if((journalCheckIn-=dt)>0)return;journalCheckIn=.5f;
-        var ids=MeadowDiscoveries.All.Select(f=>f.Id);
+        var ids=MeadowDiscoveries.Ids;
         if(!ReferenceEquals(journalOwner,pet)){journalOwner=pet;journalKnown.Clear();ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);return;}
         var fresh=ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);if(fresh.Count==0)return;
         int all=MeadowDiscoveries.All.Count;string name=MeadowDiscoveries.Find(fresh[^1])!.Title;
@@ -73,7 +83,15 @@ public partial class GardenGame
             journal.Select("meadow/lost-kite");Check(journal.TitleText=="Not found yet","A find seen from afar stays a shadow");
             journal.Turn(true);await Frames(3);Check(journal.MapOpen && journal.MapMarks.Count(m=>m.Known)==1,"The map marks only what was studied");
             for(int i=0;i<600 && !MeadowMap.Painted;i++)await Frames(1);Check(MeadowMap.Painted,"The map is painted");
+            journal.TurnToPets();await Frames(3);
+            Check(journal.PetsOpen && !journal.MapOpen && journal.PetText.StartsWith(pet.Name,StringComparison.Ordinal) && journal.PetText.Contains("1 of 23") && journal.TasteTexts.Contains("Old well"),"The Pets page shows what the first Pet loves: "+journal.PetText);
+            journal.SelectPet("book-b");Check(journal.PetText.Contains("Pip") && journal.PetText.Contains("Has not studied") && journal.DiaryTexts.Length==1,"A Pet without a visit has an empty page");
             Press(Key.N);Check(!JournalOpen,"N closes it");
+            Seen("book-b","meadow/lost-kite",ChaoFindFeeling.Loves,.8f,pet.Expedition.ExplorationSeconds+20);pet.Expedition.ExplorationSeconds+=200;
+            SwitchZone(GardenZone.Lobby);await Frames(3);
+            Check(journal.StoryText.Contains("BACK FROM WINDFALL MEADOW") && journal.StoryText.Contains("2 new finds ") && journal.StoryText.Contains(pet.Name+" fell in love with the old well") && journal.StoryText.Contains("Pip fell in love with the lost kite"),"The way home sums up the walk: "+journal.StoryText.Replace("\n"," / "));
+            SwitchZone(GardenZone.Expedition);await Frames(3);Check(journal.StoryText=="","A new walk puts the card away");
+            SwitchZone(GardenZone.Lobby);await Frames(3);Check(journal.StoryText=="","A walk without a visit has no card");SwitchZone(GardenZone.Expedition);await Frames(3);
             var json=System.Text.Json.JsonSerializer.Serialize(pet);Check(!json.Contains("journal",StringComparison.OrdinalIgnoreCase),"The journal adds nothing to the save");
             if(drawn && OS.GetCmdlineUserArgs().Contains("--journal-review"))
             {
@@ -88,7 +106,14 @@ public partial class GardenGame
                 await Shot("journal-finds");journal.Select("windfall/hollow-timber");await Frames(5);await Shot("journal-unknown");journal.Select("meadow/lost-kite");
                 var spots=new[]{new Vector2(-30,8),new Vector2(-33,11),new Vector2(-28,12),new Vector2(-32,5)};player.Position=new(spots[0].X,3,spots[0].Y);player.Rotation=new(0,-2.2f,0);
                 for(int i=0;i<3;i++)expeditionTeam!.Members[i].Body.Position=new(spots[i+1].X,3,spots[i+1].Y);
-                journal.Turn(true);await Frames(20);await Shot("journal-map");journal.Close();teamUi.Update(expeditionTeam,true);await Frames(5);await Shot("journal-hud");GD.Print("JOURNAL_PICTURES "+journal.PicturesReady);
+                journal.Turn(true);await Frames(20);await Shot("journal-map");journal.Close();teamUi.Update(expeditionTeam,true);await Frames(5);await Shot("journal-hud");
+                foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)))foreach(string id in new[]{"meadow/lost-kite","meadow/old-well","meadow/giant-snail-shell"})
+                    p.History.Record(ChaoMemoryKind.IndependentStudy,id,WorldCatalog.Meadow,ChaoFindReactions.Remembers(ChaoFindFeeling.Loves,MeadowDiscoveries.Find(id)!.Title.ToLowerInvariant()),.7f,.6f);
+                OpenJournal();journal.TurnToPets();await Frames(40);await Shot("journal-pets");journal.SelectPet("book-a");await Frames(40);await Shot("journal-pets-2");journal.Close();
+                foreach(var memory in pet.Expedition.Discoveries.Values)foreach(var r in memory.Objects.Where(r=>r.Visits>0).Take(3))r.StudiedAt=pet.Expedition.ExplorationSeconds+5;
+                foreach(var memory in pet.Expedition.Discoveries.Values){memory.Rewarded.Remove("meadow/lost-kite");if(memory.Find("meadow/lost-kite") is {} r)r.Visits=0;}
+                walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);foreach(string id in new[]{"meadow/lost-kite"})Seen("book-a",id,ChaoFindFeeling.Amazed,.7f,pet.Expedition.ExplorationSeconds+60);pet.Expedition.ExplorationSeconds+=700;
+                SwitchZone(GardenZone.Lobby);await Frames(90);await Shot("journal-story");GD.Print("JOURNAL_PICTURES "+journal.PicturesReady);
             }
             GD.Print($"JOURNAL_CHECK_OK: {checks} checks");GetTree().Quit();
         }
