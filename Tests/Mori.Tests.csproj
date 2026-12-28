@@ -79,6 +79,7 @@
     <Compile Include="../Scripts/KarateContact.cs" Link="KarateContact.cs" />
     <Compile Include="../Scripts/ChaoKarate.cs" Link="ChaoKarate.cs" />
     <Compile Include="../Scripts/ChaoTagPolicy.cs" Link="ChaoTagPolicy.cs" />
+    <Compile Include="../Scripts/ChaoConflictPolicy.cs" Link="ChaoConflictPolicy.cs" />
     <Compile Include="../Scripts/ChaoCompanionWalkPolicy.cs" Link="ChaoCompanionWalkPolicy.cs" />
     <Compile Include="../Scripts/GardenEggShellState.cs" Link="GardenEggShellState.cs" />
     <Compile Include="../Scripts/GardenChaoSlots.cs" Link="GardenChaoSlots.cs" />

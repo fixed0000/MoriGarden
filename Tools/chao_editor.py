@@ -507,6 +507,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_voice()
             self.refresh_casual_social()
             self.refresh_companion_walk()
+            self.refresh_conflict()
             self.refresh_navigation()
             self.refresh_decisions()
             self.refresh_summary()
@@ -1503,6 +1504,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.casual_text = tk.StringVar()
         self.casual_label = ttk.Label(social, textvariable=self.casual_text, wraplength=440, justify="left")
         self.casual_label.pack(anchor="w", fill="x")
+        # G.8: the last or current conflict of this Pet
+        self.conflict_text = tk.StringVar()
+        ttk.Label(social, textvariable=self.conflict_text, wraplength=440, justify="left").pack(anchor="w", pady=(8, 0))
+        self.refresh_conflict()
         self.walk_text = tk.StringVar()
         walk_label = ttk.Label(social, textvariable=self.walk_text, wraplength=440, justify="left")
         walk_label.pack(anchor="w", fill="x", pady=(10, 0))
@@ -1586,6 +1591,23 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if tag:
             rows.insert(0, f"Pet tag: {tag}")
         self.walk_text.set("Companion walk — read-only\n" + "\n".join(rows))
+
+    def refresh_conflict(self):
+        if not hasattr(self, "conflict_text"):
+            return
+        data = ((getattr(self, "navigation_rows", {}) or {}).get(self.selected) or {}).get("conflict")
+        if not data:
+            self.conflict_text.set("Pet conflicts — read-only\nUnavailable: no current garden snapshot.")
+            return
+        labels = {"Active": "Active", "Cause": "Cause", "Role": "Role", "Partner": "Partner", "Reply": "Reply of the other Pet",
+                  "Shared": "Shared action (both quarrel)", "Reaction": "Reaction", "PartnerReaction": "Partner's reaction",
+                  "Emotion": "Feeling", "PartnerEmotion": "Partner's feeling", "Elapsed": "Elapsed (s)",
+                  "RelationshipChange": "Relationship change", "RecoverySeconds": "Recovery (s)",
+                  "LastResult": "Last result", "LastOccasion": "Last occasion"}
+        def show(value):
+            return f"{value:.1f}" if isinstance(value, float) and value != int(value) else "—" if value == "" else str(value)
+        self.conflict_text.set("Pet conflicts — read-only\n" + "\n".join(
+            f"{label}: {show(data.get(key, 'Unavailable'))}" for key, label in labels.items()))
 
     def refresh_casual_social(self):
         if not hasattr(self, "casual_text"):

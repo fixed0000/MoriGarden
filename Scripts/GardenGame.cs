@@ -177,7 +177,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -431,6 +431,7 @@ public partial class GardenGame : Node3D
             tag.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            AdvanceConflicts((float)delta);
             socialReactions.Advance((float)delta,pet,FreeSocialReaction);
             courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao,LayInheritedEgg);
         }
@@ -450,7 +451,7 @@ public partial class GardenGame : Node3D
         if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,MainLayer.Held));
         foreach(var egg in GardenResidents)
             if (egg.Chao?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
-        ChaoContacts.Resolve(bodies);
+        ChaoContacts.Resolve(bodies,zone==GardenZone.Garden ? ConflictTouched : null);
     }
 
     private static ChaoContacts.Member ContactMember(CharacterBody3D body,Node3D art,bool fixedBody)

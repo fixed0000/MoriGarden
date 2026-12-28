@@ -152,7 +152,8 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
         if(interests.Busy)interests.ForgetFinishedPlayback(art());
         if(Lifecycle.Current is {Outcome:not null})return;
         // A shared session action is owned by its executor: the social flag must not cancel it.
-        bool sessionOwned=Lifecycle.Current is {Outcome:null,SharedSessionId:not null};
+        // The same holds for an individual social reaction (G.8), which its executor ends itself.
+        bool sessionOwned=Lifecycle.Current is {Outcome:null,SharedSessionId:not null} or {Outcome:null,Type:"Social reaction"};
         if(controlled || shared && !sessionOwned || Lifecycle.Current is {CancelExecutor:null} && (interests.Busy || sleeping || rest.Requested || extraLeisure))
             CancelAction(controlled ? "Player interaction or call" : "Executor took over");
         if(leisure.Active && (controlled || shared || motion.Airborne || motion.Recovering || !LeisureDestinationCatalog.HasArea(scene.AreaId)))leisure.Cancel(art());

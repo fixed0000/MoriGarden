@@ -58,7 +58,7 @@ if(Array.IndexOf(args,"--decision-engine-check")>=0)
     ChaoDecisionChecks.Run(Check);
     PersonalityModelChecks.Run(Check); PersonalityDecisionChecks.Run(Check);
     ActivitySelectionChecks.Run(Check); ActivityHabitChecks.Run(Check); DailyRhythmChecks.Run(Check);
-    SocialReactionChecks.Run(Check); ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ToyAutonomyChecks.Run(Check);
+    SocialReactionChecks.Run(Check); ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check); ToyAutonomyChecks.Run(Check);
     ChaoGroundNavigationChecks.Run(Check); PersonalityEditorChecks.Run(Check); EditorFixChecks.Run(Check);
     Console.WriteLine($"DECISION_ENGINE_OK {checks}");return;
 }
@@ -134,7 +134,7 @@ PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);
 ChaoMemoryDiagnosticChecks.Run(Check);
 ChaoCasualSocialChecks.Run(Check);
-ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check);
+ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check);
 ChaoGroundNavigationChecks.Run(Check);
 StatDevelopmentChecks.Run(Check);
 SaveRecoveryChecks.Run(Check);

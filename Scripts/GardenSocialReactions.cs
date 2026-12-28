@@ -17,6 +17,7 @@ internal sealed class GardenSocialReactions
     }
     private readonly Dictionary<string,Decline> declines=new(StringComparer.Ordinal);
     private readonly Dictionary<string,AvoidState> avoids=new(StringComparer.Ordinal);
+    internal Action<string,string>? Declined; // G.8: repeated requests after a refusal are too much attention
     internal int Accepted {get;private set;}
     internal int Refused {get;private set;}
     internal int Avoided {get;private set;}
@@ -26,7 +27,7 @@ internal sealed class GardenSocialReactions
         var permission=Policy.Invite(root,a.Id,a.Pet,b.Id,b.Pet,freeA,freeB,a.Pet.SocialSelection.RandomFor(a.Id),b.Pet.SocialSelection.RandomFor(b.Id),play ? ChaoTagPolicy.Willingness(b.Pet) : 1,play);
         if(permission!=null)return permission;
         if(!Policy.RecipientResponded)return null;
-        Refused++;
+        Refused++;Declined?.Invoke(a.Id,b.Id);
         // No ownership is acquired and no movement starts. Protected recipients do not animate a refusal.
         if(freeB && b.Pet.CanAct && !b.Pet.Mood.Sleeping)
         {

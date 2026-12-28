@@ -65,7 +65,7 @@ public partial class GardenGame
         if (!restoring && previous==GardenZone.Garden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
-        socialReactions.ClearPresentation();
+        socialReactions.ClearPresentation();conflicts.Cancel();ResetConflictSenses();
         CanInGarden?.CancelCurrent();
         CloseRelationships();
         courtship.Clear();

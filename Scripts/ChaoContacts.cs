@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -6,7 +7,7 @@ namespace Mori;
 internal static class ChaoContacts
 {
     internal readonly record struct Member(CharacterBody3D Body,bool Fixed=false,float Radius=.17f,Vector3 Offset=default);
-    public static void Resolve(IReadOnlyList<Member> members)
+    public static void Resolve(IReadOnlyList<Member> members,Action<CharacterBody3D,CharacterBody3D>? touched=null)
     {
         for(int pass=0;pass<12;pass++)
         {
@@ -20,6 +21,7 @@ internal static class ChaoContacts
                 float distance=delta.Length(),needed=a.Radius+b.Radius;
                 if (distance>=needed-.0005f) continue;
                 overlap=true;
+                if(pass==0)touched?.Invoke(a.Body,b.Body);
                 var normal=distance>.001f ? delta/distance : ((i+j)%2==0 ? Vector3.Right : Vector3.Back);
                 float depth=needed-distance+.001f;
                 float share=a.Fixed ? 0 : b.Fixed ? 1 : .5f;

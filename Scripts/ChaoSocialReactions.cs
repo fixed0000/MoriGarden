@@ -94,9 +94,16 @@ internal sealed class ChaoSocialReactions
     internal static float AvoidanceProbability(PetState root,string id,PetState state,string peer)
     {
         var score=ChaoSocialPartnerScorer.Evaluate(root,id,state,peer);
-        if(!KnownPair(root,id,peer) || score.Relationship>=0 || score.Relationship> -10 && score.PartnerBias>=-.1f)return 0;
+        float quarrel=-state.History.QuarrelBias(peer); // G.8: after a quarrel even friends keep apart for a while
+        if(!KnownPair(root,id,peer) || quarrel<.04f && (score.Relationship>=0 || score.Relationship> -10 && score.PartnerBias>=-.1f))return 0;
         return Math.Clamp(.22f-.003f*score.Relationship+.12f*(state.Personality?.Solitude ?? 0)/100-
-            .08f*(state.Personality?.Kindness ?? 0)/100-.15f*score.PartnerBias,.12f,.70f);
+            .08f*(state.Personality?.Kindness ?? 0)/100-.15f*score.PartnerBias+1.5f*quarrel,.12f,.70f);
+    }
+    // G.8: two Pets that have just quarrelled do not invite each other until they have cooled down.
+    internal void KeepApart(double now,string a,string b,double seconds)
+    {
+        Clock(now);string key=ChaoCasualSocialRuntime.PairKey(a,b);
+        pairs[key]=Math.Max(pairs.GetValueOrDefault(key),Now+seconds);Trim();
     }
     private void Trim()
     {

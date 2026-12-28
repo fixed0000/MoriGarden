@@ -559,7 +559,7 @@ public partial class GardenGame
             {
                 Fresh();SetLevel(A,4);var d=DanceOf(a);var n=Node(a);Vector3 home=new(-2,0,4);
                 foreach(var r in residents.Skip(1))Put(Node(r),new(9,0,11));Put(friend,new(7,0,11));
-                bool Go(string what){Fresh();Put(Node(a),home);Frames(1);bool ok=Dancing(d,()=>Node(a),()=>Node(a).Layer.Art,()=>A);Check(ok && ImportedChao.Dances(Node(a).Layer.Art),$"a dance starts ({what})");return ok;}
+                bool Go(string what){Fresh();Put(Node(a),home);Frames(1);bool ok=Dancing(d,()=>Node(a),()=>Node(a).Layer.Art,()=>A);if(!(ok && ImportedChao.Dances(Node(a).Layer.Art)))Info($"no dance: begun {ok}, active {d.Active}, {d.LastReason} / {d.LastAdmission}; shared {GardenSocialUses(n)}, conflict {conflicts.Uses(n)}, {IndividualActionFor(n)?.Lifecycle.Last?.EndReason}");Check(ok && ImportedChao.Dances(Node(a).Layer.Art),$"a dance starts ({what})");return ok;}
                 int done=d.Completed;
                 Go("pick-up");heldEgg=n;n.Layer.PickUp();pickingItem=false;pickupTime=PickupDuration;GardenFrame(.05f);
                 Nothing("a pick-up",d,n,n.Layer.Art,A,4,done);Check(d.LastReason is "Picked up by player" or "Urgent physical state",$"a pick-up is a physical interruption ({d.LastReason})");

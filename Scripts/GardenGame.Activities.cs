@@ -32,7 +32,7 @@ public partial class GardenGame : IChaoAutonomyLocation
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
-    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
+    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
     private bool CasualReady(ChaoIntroductions.Candidate c,bool continuing=false,bool initiator=false)
     {
         if(zone!=GardenZone.Garden || !SocialCandidates(true,false,continuing).Any(p=>p.Actor==c.Actor && p.Art==c.Art))return false;
@@ -52,16 +52,16 @@ public partial class GardenGame : IChaoAutonomyLocation
         {
             var rows=new System.Collections.Generic.Dictionary<string,object>
             {
-                ["main"]=new{owner=tag.Uses(friend) ? "Tag" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+                ["main"]=new{owner=conflicts.Uses(friend) ? "Conflict" : tag.Uses(friend) ? "Tag" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriAutonomy.Wander.Diagnostic("Wander",MainLayer.Motion.BlockedTime),leisure=moriAutonomy.Leisure.Diagnostic(),
                     reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
-                    visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet)}
+                    visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet),conflict=ConflictView("main",pet)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
-                rows[egg.Data.Id]=new{owner=tag.Uses(egg) ? "Tag" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+                rows[egg.Data.Id]=new{owner=conflicts.Uses(egg) ? "Conflict" : tag.Uses(egg) ? "Tag" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
                     reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id),
-                    visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Chao!)};
+                    visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Chao!),conflict=ConflictView(egg.Data.Id,egg.Chao!)};
             if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
                 rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id),expeditionTeam.LifecycleDiagnostic(member.Pet.Id));
             return rows;
@@ -126,6 +126,7 @@ public partial class GardenGame : IChaoAutonomyLocation
         introductions.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
         tag.Rebind(actor,updated,art);
+        conflicts.Rebind(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
     }

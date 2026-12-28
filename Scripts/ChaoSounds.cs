@@ -69,7 +69,7 @@ internal static class ChaoSounds
 
     public static void Play(Node3D owner,string cue,float start=0)
     {
-        if(owner is ImportedChao model && cue is "voice" or "angry" or "sniff" or "breath" or "snore" && model.PlayAnimationVoice(cue,start))return;
+        if(owner is ImportedChao model && cue is "voice" or "angry" or "sniff" or "breath" or "snore" or "grumble" or "scold" or "huff" or "yelp" && model.PlayAnimationVoice(cue,start))return;
         var audio=owner.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue);
         if (audio==null)
         {
@@ -79,7 +79,7 @@ internal static class ChaoSounds
         audio.Stream=cue switch
         {
             "drums"=>Drums,"guitar"=>Guitar,"synth"=>Synth,"ball"=>Ball,"angry"=>Angry,"sniff"=>Sniff,"bite"=>Bite,"rattle"=>Rattle,"flute"=>Flute,"voice"=>Voice,
-            "breath"=>Breath,"snore"=>Snore,_=>Mood
+            "breath"=>Breath,"snore"=>Snore,"stomp"=>Stomp,"grumble"=>Grumble,"scold"=>Scold,"huff"=>Huff,"yelp"=>Yelp,_=>Mood
         };
         audio.PitchScale=cue=="voice" ? Mathf.Lerp(.91f,1.23f,GD.Randf()) : 1;
         audio.VolumeDb=cue is "breath" or "snore" ? -19 : -11;
@@ -94,13 +94,43 @@ internal static class ChaoSounds
     private static readonly AudioStreamWav Startled=VocalContour(.24f,570,-560,.025f);
     internal static AudioStreamWav VocalStream(ChaoVocalKind kind,bool sniff=false)=>sniff ? Sniff : kind switch {
         ChaoVocalKind.Happy=>Happy,ChaoVocalKind.Excited=>Excited,ChaoVocalKind.Curious=>CuriousVoice,ChaoVocalKind.Sad=>SadVoice,
-        ChaoVocalKind.Frustrated=>Angry,ChaoVocalKind.Startled=>Startled,ChaoVocalKind.SleepBreath=>Breath,ChaoVocalKind.Snore=>Snore,_=>Voice};
+        ChaoVocalKind.Frustrated=>Angry,ChaoVocalKind.Startled=>Startled,ChaoVocalKind.SleepBreath=>Breath,ChaoVocalKind.Snore=>Snore,
+        ChaoVocalKind.Grumble=>Grumble,ChaoVocalKind.Scold=>Scold,ChaoVocalKind.Huff=>Huff,ChaoVocalKind.Yelp=>Yelp,_=>Voice};
     private static AudioStreamWav VocalContour(float duration,float hz,float sweep,float noise)=>Render(duration,(t,n)=>
     {
         float envelope=Mathf.SmoothStep(0,.035f,t)*(1-Mathf.SmoothStep(duration*.62f,duration,t));
         float phase=Mathf.Tau*(hz*t+sweep*t*t*.5f);
         return envelope*(.45f*Mathf.Sin(phase)+.17f*Mathf.Sin(phase*2)+.08f*Mathf.Sin(phase*3)+noise*n);
     });
+
+    // G.8, original procedural voices of a quarrel. A grumble is a low rolling mutter, a scolding three quick rising
+    // syllables, a huff one breath through the nose, a yelp a short jump of the voice; a stomp is a soft foot on the ground.
+    private static readonly AudioStreamWav Grumble=Render(.62f,(t,n)=>
+    {
+        float roll=.62f+.38f*Mathf.Sin(Mathf.Tau*13*t),bend=Mathf.Tau*(248*t-46*t*t+3.2f*Mathf.Sin(t*17)/17);
+        float envelope=Mathf.SmoothStep(0,.06f,t)*(1-Mathf.SmoothStep(.44f,.62f,t));
+        return envelope*roll*(.42f*Mathf.Sin(bend)+.24f*Mathf.Sin(bend*2)+.13f*Mathf.Sin(bend*3)+.05f*n);
+    });
+    private static readonly AudioStreamWav Scold=Render(.66f,(t,n)=>
+    {
+        int syllable=Mathf.Min(2,(int)(t/.20f));float beat=t-syllable*.20f,length=syllable==2 ? .25f : .16f;
+        if(beat>length)return 0;
+        float hz=430+70*syllable,phase=Mathf.Tau*(hz*beat+(syllable==2 ? -330 : 520)*beat*beat*.5f);
+        float envelope=Mathf.SmoothStep(0,.018f,beat)*(1-Mathf.SmoothStep(length*.55f,length,beat));
+        return envelope*(.44f*Mathf.Sin(phase)+.25f*Mathf.Sin(phase*2)+.15f*Mathf.Sin(phase*3)+.07f*Mathf.Sin(phase*5)+.05f*n);
+    });
+    private static readonly AudioStreamWav Huff=Render(.30f,(t,n)=>
+    {
+        float envelope=Mathf.SmoothStep(0,.03f,t)*Mathf.Pow(1-t/.30f,1.6f);
+        return envelope*(.62f*n+.20f*Mathf.Sin(Mathf.Tau*(300*t-260*t*t)));
+    });
+    private static readonly AudioStreamWav Yelp=Render(.26f,(t,n)=>
+    {
+        float phase=Mathf.Tau*(520*t+(t<.07f ? 2600*t*t : 2600*.0049f+364*(t-.07f)-1500*(t-.07f)*(t-.07f)));
+        float envelope=Mathf.SmoothStep(0,.012f,t)*(1-Mathf.SmoothStep(.13f,.26f,t));
+        return envelope*(.46f*Mathf.Sin(phase)+.18f*Mathf.Sin(phase*2)+.03f*n);
+    });
+    private static readonly AudioStreamWav Stomp=Render(.16f,(t,n)=>Mathf.Exp(-t*38)*(.62f*Mathf.Sin(Mathf.Tau*(118*t-190*t*t))+.24f*n));
 
     private static AudioStreamWav SleepSound(bool snore) => Render(.82f,(t,noise)=>
     {

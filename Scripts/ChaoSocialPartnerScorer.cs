@@ -18,7 +18,7 @@ public static class ChaoSocialPartnerScorer
     {
         var link=root.SocialLink(seekerId,peerId,create:false);
         int score=link?.ScoreFrom(seekerId) ?? 0;
-        float memory=seeker.History.PartnerBias(peerId),relationship=.20f*Math.Clamp(score/100f,-1,1),experience=.25f*memory;
+        float memory=seeker.History.PartnerBias(peerId),relationship=.20f*Math.Clamp(score/100f,-1,1),experience=.25f*memory+seeker.History.QuarrelBias(peerId);
         float modifier=Math.Clamp(relationship+experience,-.30f,.30f),weight=Math.Clamp(1+modifier,.70f,1.30f);
         available=available && peerId!=seekerId && !string.IsNullOrWhiteSpace(peerId) && float.IsFinite(distance) && distance>=0;
         float proximity=float.IsFinite(distance) && distance>=0 ? 1/(1+.12f*distance) : 0;

@@ -74,6 +74,11 @@ public sealed class ChaoMemory
         return ChaoObjectBiasScorer.Evaluate(Events,Seconds,id,area).Bias;
     }
     public float PartnerBias(string peer)=>Math.Clamp(Events.Where(e=>e.Participants.Contains(peer)).Sum(e=>e.Valence*e.Influence(Seconds))*.07f,-.3f,.4f);
+    // G.8: quarrels are ordinary Unpleasant memories. Right after one the partner is clearly less welcome; the
+    // sting fades over some fifteen minutes and only the faint common PartnerBias remains.
+    internal static bool IsQuarrel(ChaoMemoryEvent e)=>e.Kind==ChaoMemoryKind.Unpleasant && e.Source is ChaoConflictPolicy.QuarrelSource or ChaoConflictPolicy.SpatSource;
+    public float QuarrelBias(string peer)=>Math.Clamp(.8f*Events.Where(e=>IsQuarrel(e) && e.Participants.Contains(peer))
+        .Sum(e=>e.Valence*e.Importance*(float)Math.Pow(.5,Math.Max(0,Seconds-e.LastAt)/900)),-.25f,0);
     [System.Text.Json.Serialization.JsonIgnore]
     public float Confidence=>Math.Clamp(Events.Where(e=>e.Kind==ChaoMemoryKind.IndependentStudy).Sum(e=>e.Influence(Seconds))*.025f,0,.18f);
     public float PlaceBias(string area,WorldPoint point)=>Math.Clamp(Events.Where(e=>e.Area==area && e.Place is {} p &&

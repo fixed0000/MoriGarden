@@ -53,7 +53,8 @@ public partial class ImportedChao
         if(vocal==null)return false;
         if(songOwner!=null)return true; // G.4: the song keeps the voice; the cue is not voiced
         bool sleeping=personality?.Mood.Sleeping==true || PoseKind==ChaoPoseKind.Sleep;
-        var kind=cue switch {"angry"=>ChaoVocalKind.Frustrated,"sniff"=>ChaoVocalKind.Sad,"breath"=>ChaoVocalKind.SleepBreath,"snore"=>ChaoVocalKind.Snore,_=>ChaoVocalKind.Neutral};
+        var kind=cue switch {"angry"=>ChaoVocalKind.Frustrated,"sniff"=>ChaoVocalKind.Sad,"breath"=>ChaoVocalKind.SleepBreath,"snore"=>ChaoVocalKind.Snore,
+            "grumble"=>ChaoVocalKind.Grumble,"scold"=>ChaoVocalKind.Scold,"huff"=>ChaoVocalKind.Huff,"yelp"=>ChaoVocalKind.Yelp,_=>ChaoVocalKind.Neutral};
         if(sleeping && kind is not (ChaoVocalKind.SleepBreath or ChaoVocalKind.Snore))return true;
         // Explicit animation calls retain their choreography, including deliberately close replies.
         var d=vocal.Request(kind,ChaoVocalPriority.Animation,"animation:"+cue,personality?.Personality);

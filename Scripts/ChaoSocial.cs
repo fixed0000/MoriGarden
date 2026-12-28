@@ -11,7 +11,7 @@ namespace Mori;
 // "this shared event happened between these Chao". Who may be a partner, how the partner is scored and
 // what an event writes into memory and relationships is decided here, identically for Mori, a garden
 // resident and an expedition companion.
-public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag }
+public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag, Quarrel }
 
 // What the context knows about one candidate. The context measures (distance, line of sight via
 // ChaoPerception, navigation reachability, safe ground, executor gates); ChaoSocial decides.
@@ -178,6 +178,37 @@ public static class ChaoSocial
         return true;
     }
 
+    // G.8: a conflict ran its course. Each side keeps its own mood, memory and one-directional relationship change;
+    // the size comes from the cause, the reply and that Pet's character (ChaoConflictPolicy.Effect).
+    public static (int Offended,int Offender)? Quarrelled(PetState root,string a,PetState offended,string b,PetState offender,
+        ChaoConflictCause cause,ChaoConflictReply reply,string area,string? eventId)
+    {
+        var link=root.SocialLink(a,b,create:false);
+        if(link==null || !Claim(root,ChaoSocialActivity.Quarrel,eventId,new[]{a,b}))return null;
+        bool mutual=reply==ChaoConflictReply.Retort;
+        string source=mutual ? ChaoConflictPolicy.QuarrelSource : ChaoConflictPolicy.SpatSource,why=ChaoConflictPolicy.Phrase(cause);
+        int Apply(string id,PetState self,string peer,PetState other,bool wasOffended)
+        {
+            var effect=ChaoConflictPolicy.Effect(cause,reply,self,wasOffended);
+            if(effect==ChaoConflictEffect.None)return 0;
+            int before=link.ScoreFrom(id),after=before<=ChaoConflictPolicy.RelationshipFloor ? before :
+                Math.Max(ChaoConflictPolicy.RelationshipFloor,before+effect.Relationship);
+            if(after!=before)link.SetScoreFrom(id,after);
+            self.Joy=Math.Max(0,self.Joy+effect.Joy);
+            // Short on purpose: the face follows the feeling and is an ordinary one again soon after.
+            if(effect.Fear>0)self.Mood.React(ChaoEmotion.Afraid,effect.Fear,5,source+"-"+peer,72);
+            else self.Mood.React(ChaoEmotion.Frustrated,effect.Frustration,mutual ? 12 : 8,source+"-"+peer,72);
+            string text=mutual ? $"Quarrelled with {other.Name} {why}." : wasOffended ? $"Was cross with {other.Name} {why}." :
+                reply==ChaoConflictReply.Retreat ? $"{other.Name} was cross and a little frightening {why}." : $"{other.Name} was cross {why}.";
+            self.History.Record(ChaoMemoryKind.Unpleasant,source,area,text,
+                -Math.Clamp(.25f+.05f*-effect.Joy+(effect.Fear>0 ? .1f : 0),.25f,.6f),mutual ? .55f : .4f,new[]{peer});
+            Journal(self,ChaoSocialActivity.Quarrel,mutual ? "Quarrelled" : wasOffended ? "Was cross" : "Was scolded",peer,cause.ToString(),area,
+                $"{reply}, relationship {after-before:+0;-0;0}",true);
+            return after-before;
+        }
+        return (Apply(a,offended,b,offender,true),Apply(b,offender,a,offended,false));
+    }
+
     // Courtship: a player-arranged pairing. Same values as before (Partner, score at least 55).
     public static bool BecamePartners(PetState root,string a,string b,string? eventId,PetState? sa=null,PetState? sb=null)
     {
@@ -223,6 +254,7 @@ public static class ChaoSocial
         "SharedRest"=>ChaoSocialActivity.RestBreak,
         "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
         "Tag"=>ChaoSocialActivity.Tag,
+        "Quarrel"=>ChaoSocialActivity.Quarrel,
         "BallPlay"=>ChaoSocialActivity.Ball,
         "MusicEnsemble"=>ChaoSocialActivity.Music,
         "ExpeditionSharedStudy"=>ChaoSocialActivity.SharedStudy,
