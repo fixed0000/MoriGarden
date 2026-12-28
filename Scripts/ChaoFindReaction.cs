@@ -15,7 +15,9 @@ public enum ChaoFindGesture
     // what it thinks of it
     Nuzzle, Twirl, Hug, Cheer, Splash, Wonder, Smile, Sneeze, Queasy, ShakeOff, CoverEars, Recoil, Cower, Yawn, Shrug, Puzzle, Wave,
     // at the berries
-    Pick, Munch
+    Pick, Munch,
+    // after a butterfly
+    Leap
 }
 public readonly record struct ChaoFindBeat(ChaoFindGesture Gesture,float Seconds);
 public sealed record ChaoFindPlan(ChaoFindFeeling Feeling,float Liking,IReadOnlyList<ChaoFindBeat> Examine,IReadOnlyList<ChaoFindBeat> Verdict)

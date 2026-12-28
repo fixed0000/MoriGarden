@@ -20,8 +20,10 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Layer.Held;
-    internal bool Busy=>Held || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null || crossing!=null || rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal string BusyWith=>Held ? "held" : InFlight ? "in flight" : Pet.State.Carry.Recovering ? "recovering" : AnsweringCall ? "called" : Layer.PlayerCareActive ? "cared for" : distress.Busy ? "distress" :
+    // Runs after a butterfly (MeadowChase): the goal moves all the time and it runs.
+    internal bool Chasing { get; set; }
+    internal bool Busy=>Held || Chasing || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null || crossing!=null || rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal string BusyWith=>Held ? "held" : Chasing ? "chasing" : InFlight ? "in flight" : Pet.State.Carry.Recovering ? "recovering" : AnsweringCall ? "called" : Layer.PlayerCareActive ? "cared for" : distress.Busy ? "distress" :
         waterTrip!=null ? "water trip" : crossing!=null ? CrossingDebug : rising.Active ? "getting up" : CompanionThinking ? "thinking" : Intent.ToString();
     internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null && crossing==null && !rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
@@ -114,6 +116,7 @@ internal sealed partial class ExpeditionCompanion
         Body.AddChild(ChaoBodyShape.For(pet.State,Vector3.One).Collider());
         parent.AddChild(Body); Body.AddToGroup("GardenChao");
         Art=GardenEgg.BuildChaoArt(Body,pet.State,pet.Color); ImportedChao.ApplyDevelopment(Art,pet.State);
+        ImportedChao.BindPresentation(Art,pet.State,id:pet.Id); // its born mouth and habits from the first moment
         this.navigation=navigation;
         Layer=new(new LayerOwner(this,parent),new ChaoAutonomyExecutor(gardenPlaces:false));
         steering.GardenLandmarks=false;
@@ -193,7 +196,7 @@ internal sealed partial class ExpeditionCompanion
         if(Goal.DistanceTo(goal)<=(TargetTolerance<.3f ? .05f : .65f))return;
         Goal=goal;GoalUpdates++;
         if(Action is {} action && Lifecycle.Owns(action)){action.Target=TargetOf(goal);action.NavigationReplans++;}
-        if(Intent==ExpeditionIntent.Follow && steering.Shift(goal,clock+.12f))return;
+        if((Intent==ExpeditionIntent.Follow || Chasing) && steering.Shift(goal,clock+.12f))return;
         steering.DelayPlan(clock+.12f);
         route.SetGoal(goal);
         steering.ResetSteering();
@@ -459,7 +462,7 @@ internal sealed partial class ExpeditionCompanion
         toward=steering.Steer(Body,toward,dt,player);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
-        bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length());
+        bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length()) || Chasing && delta.Length()>.5f;
         bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);

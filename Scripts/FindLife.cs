@@ -13,7 +13,7 @@ internal partial class FindLife : Node3D
     private MultiMesh? left,right;
     private float time;
     private int Count=>Show switch{Kind.Bees=>6,Kind.Butterflies=>3,Kind.Fireflies=>7,_=>6};
-    private static readonly Color[] Wings={new("f4b6c8"),new("f7dc7a"),new("9fd3ec"),new("f3f0e6")};
+    internal static readonly Color[] Wings={new("f4b6c8"),new("f7dc7a"),new("9fd3ec"),new("f3f0e6")};
     public override void _Ready()
     {
         if(DisplayServer.GetName()=="headless"){SetProcess(false);return;}
@@ -41,7 +41,7 @@ internal partial class FindLife : Node3D
     }
     internal static Texture2D Dot()=>new GradientTexture2D { Width=32,Height=32,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(.5f,0),
         Gradient=new(){Offsets=new[]{0f,.22f,1f},Colors=new[]{Colors.White,new Color(1,1,1,.75f),new Color(1,1,1,0)}} };
-    private static Mesh Wing(float side)
+    internal static Mesh Wing(float side)
     {
         var mesh=new SurfaceTool();mesh.Begin(Mesh.PrimitiveType.Triangles);mesh.SetColor(Colors.White);
         // A big fore wing and a smaller hind wing, both hinged at the body.
