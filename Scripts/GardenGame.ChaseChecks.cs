@@ -25,7 +25,7 @@ public partial class GardenGame
             void Fresh(){foreach(var p in pets){p.Run=600;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=40;p.Curiosity=70;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var nav=team.Navigation;var chase=team.Chase;team.Discoveries.AutoScan=false;team.Gifts.Enabled=team.Birds.Enabled=false;
+            var team=expeditionTeam!;var nav=team.Navigation;var chase=team.Chase;team.Discoveries.AutoScan=false;team.Gifts.Enabled=team.Birds.Enabled=team.Stars.Enabled=false;
             void Clock(double seconds){pet.GardenSeconds=seconds;gardenSky.Advance(seconds,false);}
             void Gather(){player.Position=nav.Nearest(new(-3,0,11));team.Reposition(player.Position);}
             var fern=team.Members[1];
