@@ -3,7 +3,7 @@ using Godot;
 
 namespace Mori;
 
-internal sealed class AvatarWalk
+internal sealed partial class AvatarWalk
 {
     private readonly Skeleton3D skeleton;
     private readonly Dictionary<string,int> joints = new();
@@ -12,11 +12,11 @@ internal sealed class AvatarWalk
     internal float AirPose=>jumpArms;
     // The steps and poses were made for legs of .818 m (hip to ankle). LegScale is this hero's share of that; its
     // steps are a little shorter still, because its big shoes and nearly straight legs leave less to stretch. The
-    // cadence stays the same: a foot is on the ground for a shorter part of the cycle, so it never slides.
+    // cadence stays the same: a foot is on the ground for a shorter part of the cycle, to limit sliding.
     internal const float ReferenceLeg=.818f;
     internal float LegScale { get; private set; }=1;
     private float StepScale=>LegScale<1 ? LegScale*.87f : 1;
-    private float Contact=>.58f*StepScale;
+    private float Contact=>.58f*StepScale*Mathf.Lerp(1,.67f,runBlend);
     internal Skeleton3D Skeleton=>skeleton;
     // Landing boundaries come from the same phase as StepLeg, not a second timer.
     internal int FootContacts { get; private set; }
@@ -26,7 +26,7 @@ internal sealed class AvatarWalk
     {
         this.skeleton=skeleton;
         leftHand=skeleton.FindBone("hand.L"); rightHand=skeleton.FindBone("hand.R");
-        foreach (string name in new[]{"spine.001","toe.L","toe.R"})
+        foreach (string name in new[]{"spine","spine.001","spine.005","toe.L","toe.R"})
         {
             int index=skeleton.FindBone(name);
             if (index>=0) joints[name]=index;
@@ -60,50 +60,67 @@ internal sealed class AvatarWalk
         return null;
     }
 
-    public void Step(float dt,float speed,bool grounded,bool carrying,float verticalSpeed,bool wading=false)
+    public void Step(float dt,float speed,bool grounded,bool carrying,float verticalSpeed,bool wading=false,CharacterBody3D? body=null)
     {
         FootContacts=0;
         float previousPhase=phase;
+        TrackMotion(body,dt,speed,grounded,verticalSpeed);
         waterBlend=Mathf.MoveToward(waterBlend,wading && grounded ? 1 : 0,dt*4);
         stepSpeed=Mathf.Lerp(stepSpeed,speed,1-Mathf.Exp(-11*dt));
-        amplitude=Mathf.MoveToward(amplitude,grounded ? Mathf.Clamp(stepSpeed/2.4f,0,1) : 0,dt*5);
+        amplitude=Mathf.MoveToward(amplitude,grounded ? Mathf.Clamp(stepSpeed/2.4f+pivot,0,1) : 0,dt*5);
         jumpArms=Mathf.MoveToward(jumpArms,grounded ? 0 : 1,dt*7);
         runBlend=Mathf.MoveToward(runBlend,Mathf.SmoothStep(3.6f,5.4f,stepSpeed),dt*4);
         // One gait cycle advances by its actual two-foot stride distance.
         float cycleStride=Mathf.Lerp(.38f,.60f,runBlend)*amplitude*(carrying ? .76f : 1)*Mathf.Lerp(1,.82f,waterBlend);
-        if (grounded && speed>.025f && cycleStride>.005f) phase+=Mathf.Tau*(speed*dt)/(2*cycleStride/.58f);
+        if(grounded) phase+=Mathf.Tau*(speed*dt+turnTravel)/(2*Mathf.Max(.18f,cycleStride)/.58f);
+        Balance(dt,carrying);
         if (grounded && speed>.2f)
             for(int foot=0;foot<2;foot++)
                 if(Mathf.Floor((previousPhase+foot*Mathf.Pi)/Mathf.Tau)<Mathf.Floor((phase+foot*Mathf.Pi)/Mathf.Tau)) FootContacts|=1<<foot;
-        float swing=Mathf.Sin(phase)*amplitude*(carrying ? .70f : 1);
+
+        float correction=0;
         for (int side=-1;side<=1;side+=2)
         {
             string suffix=side<0 ? "_L" : "_R";
-            if (grounded)
+            float cycle=Mathf.PosMod(phase/Mathf.Tau+(side>0 ? .5f : 0),1);
+            float progress=Mathf.Clamp((cycle-Contact)/(1-Contact),0,1);
+            float lift=Mathf.Sin(progress*Mathf.Pi);
+            // Match ground velocity on both sides of toe-off and heel strike.
+            float tangent=2*(1-Contact)/Contact;
+            float travel=cycle<Contact ? 1-2*cycle/Contact :
+                Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,progress))-tangent*progress*(1-progress)*(1-2*progress);
+            float roll=cycle<Contact ? Mathf.Lerp(-.065f,.13f,Mathf.Pow(cycle/Contact,2)) :
+                .13f-.195f*progress+Mathf.Sin(progress*Mathf.Tau)*Mathf.Lerp(.16f,.35f,runBlend);
+            Vector3 offset=new(0,lift*Mathf.Lerp(Mathf.Lerp(.12f,.34f,runBlend),.43f,waterBlend)*LegScale*amplitude,
+                travel*cycleStride*Contact/.58f);
+            var sole=feet[side<0 ? 0 : 1];
+            offset=Support(sole,body,suffix,offset,grounded && cycle<Contact && amplitude>.75f,dt);
+            float rise=Mathf.SmoothStep(-4,5,verticalSpeed);
+            Vector3 air=new(0,.07f+(side>0 ? .13f : .04f)*rise,.065f+side*(.09f+.08f*rise));
+            sole.Target=offset.Lerp(air*LegScale,jumpArms);
+            sole.Roll=Mathf.Lerp(roll*amplitude,.22f,jumpArms);
+            if(sole.Plant!=null)
             {
-                float cycle=Mathf.PosMod(phase/Mathf.Tau+(side>0 ? .5f : 0),1);
-                float strideLength=cycleStride*StepScale,contact=Contact;
-                float swingTime=Mathf.Clamp((cycle-contact)/(1-contact),0,1);
-                float lift=Mathf.Sin(swingTime*Mathf.Pi);
-                float travel=cycle<contact ? 1-2*cycle/contact : Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,swingTime));
-                float roll=cycle<contact ? .16f*Mathf.Pow(cycle/contact,3) :
-                    .16f*(1-swingTime)+Mathf.Sin(swingTime*Mathf.Tau)*Mathf.Lerp(.18f,.33f,runBlend);
-                StepLeg(suffix,side<0 ? "toe.L" : "toe.R",
-                    new Vector3(0,lift*Mathf.Lerp(Mathf.Lerp(.10f,.39f,runBlend),.43f,waterBlend)*LegScale*amplitude,travel*strideLength),
-                    roll*amplitude);
-                continue;
+                Vector3 reach=skeleton.GetBoneGlobalRest(joints["Foot"+suffix]).Origin+sole.Target-
+                    skeleton.GetBoneGlobalPose(joints["UpperLeg"+suffix]).Origin;
+                float length=ReferenceLeg*LegScale-.003f;
+                float available=Mathf.Sqrt(Mathf.Max(0,length*length-reach.X*reach.X-reach.Z*reach.Z));
+                correction=Mathf.Max(correction,-reach.Y-available);
             }
-            float stride=swing*side;
-            float hip = -.32f-(side>0 ? .18f : 0)+stride*.08f;
-            float flex = verticalSpeed>0 ? .69f : .43f;
-            AimRotation("UpperLeg"+suffix,new Quaternion(Vector3.Right,hip));
-            AimRotation("LowerLeg"+suffix,new Quaternion(Vector3.Right,hip+flex));
-            AimRotation("Foot"+suffix,new Quaternion(Vector3.Right,.10f));
         }
+        // Both feet must see the same pelvis, including on the downhill side of a step.
+        if(joints.TryGetValue("spine",out int pelvis))
+        {
+            supportDrop=Mathf.MoveToward(supportDrop,Mathf.Min(.078f,correction),dt*1.8f);
+            skeleton.SetBonePosePosition(pelvis,skeleton.GetBonePosePosition(pelvis)-Vector3.Up*supportDrop);
+        }
+        StepLeg("_L","toe.L",feet[0].Target,feet[0].Roll,feet[0].Normal);
+        StepLeg("_R","toe.R",feet[1].Target,feet[1].Roll,feet[1].Normal);
     }
 
-    public void Arms(bool holding,float reach,float stroke,float shake=0)
+    public void Arms(bool holding,float reach,float stroke,float shake=0,float toss=0,float gripWeight=1)
     {
+        float hold=holding ? gripWeight : 0;
         for(int side=-1;side<=1;side+=2)
         {
             string suffix=side<0 ? "_L" : "_R";
@@ -112,25 +129,33 @@ internal sealed class AvatarWalk
             float outward=Mathf.Sign(skeleton.GetBoneGlobalRest(joint).Origin.X);
             if (outward==0) outward=-side;
             float action = reach*(side>0 ? 1 : .25f);
-            float swing = Mathf.Sin(phase)*amplitude*Mathf.Lerp(.22f,.57f,runBlend)*side;
+            float swing = Mathf.Cos(phase-Contact*Mathf.Pi+.87f)*amplitude*Mathf.Lerp(.31f,.68f,runBlend)*side + .028f*Mathf.Sin(clock*1.9f+side);
             float elbowSwing=amplitude*Mathf.Lerp(.23f,.85f,runBlend)+swing*.53f;
-            Vector3 shoulder = new(outward*(holding ? .17f : .29f)+shake*.29f,-1,holding ? .71f : swing+action*(.85f+stroke*.19f));
-            Vector3 elbow = new((holding ? -outward*.34f : outward*.16f)+shake*.39f,
-                holding ? -.29f : Mathf.Lerp(-.96f,-.55f,runBlend),holding ? 1 : swing+elbowSwing+action*(1.05f+stroke*.23f));
+            Vector3 shoulder = new(outward*.24f+shake*.29f,-1,swing+action*(.85f+stroke*.19f));
+            Vector3 elbow = new(outward*.16f+shake*.39f,
+                Mathf.Lerp(-.96f,-.55f,runBlend),swing+elbowSwing+action*(1.05f+stroke*.23f));
+            shoulder=shoulder.Lerp(new(outward*.17f,-1,.71f),hold);
+            elbow=elbow.Lerp(new(-outward*.34f,-.29f,1),hold);
             if (!holding)
             {
                 shoulder=shoulder.Lerp(new(outward*.72f,.62f,.52f),jumpArms);
                 elbow=elbow.Lerp(new(outward*.48f,.84f,.61f),jumpArms);
             }
+            shoulder=shoulder.Lerp(new(outward*.3f,.23f,1),toss);
+            elbow=elbow.Lerp(new(-outward*.14f,.45f,1),toss);
             Aim(upper,shoulder);
             Aim(lower,elbow);
         }
     }
 
-    public void UpperBody(float pitch,float roll) =>
-        AimRotation("spine.001",Quaternion.FromEuler(new Vector3(pitch,0,roll)));
+    public void UpperBody(float pitch,float roll)
+    {
+        float free=1-Mathf.Clamp(pitch*1.8f,0,1);
+        AimRotation("spine.001",Quaternion.FromEuler(new(pitch+lean*free,twist*free,roll+bank*free)));
+        AimRotation("spine.005",Quaternion.FromEuler(new(pitch*.64f+lean*.21f,look*free,roll*.35f)));
+    }
 
-    private void StepLeg(string side,string toe,Vector3 offset,float roll)
+    private void StepLeg(string side,string toe,Vector3 offset,float roll,Vector3? normal=null)
     {
         string thigh="UpperLeg"+side, shin="LowerLeg"+side, foot="Foot"+side;
         if (!joints.TryGetValue(thigh,out int hip) || !joints.TryGetValue(shin,out int knee) ||
@@ -145,15 +170,16 @@ internal sealed class AvatarWalk
         Vector3 target=ankleRest+offset-hipAt;
         if (upper<.005f || lower<.005f || target.LengthSquared()<.0001f) return;
         Vector3 along=target.Normalized();
-        float length=Mathf.Clamp(target.Length(),Mathf.Abs(upper-lower)+.002f,upper+lower-.002f);
+        float length=Mathf.Clamp(target.Length(),Mathf.Sqrt(upper*upper+lower*lower+2*upper*lower*Mathf.Cos(Mathf.DegToRad(145))),upper+lower-.002f);
         float reach=(upper*upper+length*length-lower*lower)/(2*length);
         Vector3 kneeForward=Vector3.Back.Slide(along).Normalized();
         Vector3 upperAim=along*reach+kneeForward*Mathf.Sqrt(Mathf.Max(0,upper*upper-reach*reach));
         var lowerAim=along*length-upperAim;
         AimRotation(thigh,new Quaternion(upperRest.Normalized(),upperAim.Normalized()));
         AimRotation(shin,new Quaternion(lowerRest.Normalized(),lowerAim.Normalized()));
-        AimRotation(foot,new Quaternion(Vector3.Right,roll));
-        AimRotation(toe,new Quaternion(Vector3.Right,roll*.35f));
+        var slope=new Quaternion(Vector3.Up,normal ?? Vector3.Up);
+        AimRotation(foot,slope*new Quaternion(Vector3.Right,roll));
+        AimRotation(toe,slope*new Quaternion(Vector3.Right,roll*.35f));
     }
 
     // The body has sunk this far: the knees bend so that the feet stay where they stand.
