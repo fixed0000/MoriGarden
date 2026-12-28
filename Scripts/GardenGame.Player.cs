@@ -29,18 +29,19 @@ public partial class GardenGame
     // How far the hero sinks to reach the ground: these poses were made for longer legs.
     private float petLean;
     private float BodyDrop(float full)=>full*(avatarWalk?.LegScale ?? 1);
-    private void LoadAvatar()
+    private bool LoadAvatar()
     {
-        string path = HeroModels.Of(PetState.CurrentHero);
+        if(importedAvatar==null)ReadHeroChoice();
+        string path = HeroModels.Of(gardener);
         var document = new GltfDocument();
         var state = new GltfState();
         if (document.AppendFromFile(ProjectSettings.GlobalizePath(path),state) != Error.Ok)
         {
             GD.PushError("The new player model could not be loaded.");
-            return;
+            return false;
         }
         var scene = document.GenerateScene(state) as Node3D;
-        if (scene == null) return;
+        if (scene == null) return false;
         foreach (var child in playerArt.GetChildren().OfType<Node3D>()) child.Hide();
         importedAvatar = new Node3D { Name = "ImportedAvatar" };
         playerArt.AddChild(importedAvatar);
@@ -52,6 +53,7 @@ public partial class GardenGame
             avatarWalk?.BindFace(mesh);
             mesh.CastShadow=mesh.Name.ToString().Contains("Shadow") ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off;
         }
+        return true;
     }
 
     // The closest camera looks at this hero's own face and shoulders.

@@ -56,20 +56,32 @@ public sealed record PersonLook
     public string? Gloves { get; init; }
     public string? Stockings { get; init; }
     public string? ShoeStrap { get; init; }
+    // Hair wound into two pointed horns, held by ties; a closed shirt with a star and the straps of a backpack; rings on the stockings.
+    public string? Horns { get; init; }
+    public string? Star { get; init; }
+    public string? Straps { get; init; }
+    public string? Rings { get; init; }
 }
 
 // Everybody the pets can draw. A look is named by the id the memories and relationships of a pet use for the
 // person, and by its edition: when somebody's clothes change, a new edition is added and the old one stays, so old
-// drawings stay as they are. The future heroine is one more entry here (and in HeroModels), nothing else.
+// drawings stay as they are. The heroine is one more entry here (and in HeroModels).
 public static class PersonLooks
 {
     public const string Boy="player"; // the id the hero has had in every save
+    public const string Girl="heroine";
     private static readonly Dictionary<string,PersonLook[]> all=new()
     {
         [Boy]=new[]{new PersonLook
         {
             Hair="1f8376",Skin="f2c39b",Eyes="d98a1e",Jacket="8ea3b8",Shirt="2a2733",Shorts="5a2560",Shoes="5a2560",
             Visor="f6b32c",VisorFrame="4a4d57",Scarf="ee7d1a",Trim="ee7d1a",Sleeves="2a2733",Gloves="f4f0e6",Stockings="2a2733",ShoeStrap="ee7d1a"
+        }},
+        [Girl]=new[]{new PersonLook
+        {
+            Hair="e9e6cf",Skin="f2c39b",Eyes="a5573c",Jacket="ece6d6",Shirt="ece6d6",Shorts="3b3a4a",Shoes="3b3a4a",
+            Trim="8fdcc4",Sleeves="2c2b38",Gloves="3b3a4a",Stockings="f1f1ea",Rings="2c2b38",ShoeStrap="f0bd2c",
+            Horns="2c2b38",Star="1f7f80",Straps="3b3a4a",HairPoints=5,HairRise=.05f,HairFall=.62f
         }}
     };
     public static bool Known(string? id)=>id!=null && all.ContainsKey(id);
@@ -82,5 +94,5 @@ public static class PersonLooks
         return looks[Math.Clamp(edition<=0 ? looks.Length : edition,1,looks.Length)-1];
     }
     internal static void Add(string id,PersonLook look)=>all[id]=all.TryGetValue(id,out var looks) ? [..looks,look] : [look];
-    internal static void Remove(string id){if(id!=Boy)all.Remove(id);}
+    internal static void Remove(string id){if(id!=Boy && id!=Girl)all.Remove(id);}
 }

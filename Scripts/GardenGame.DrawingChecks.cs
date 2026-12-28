@@ -788,11 +788,11 @@ public partial class GardenGame
             }
             foreach(var layer in ui)layer.Visible=true;
             var heroDrawing=A.Drawings.LastOrDefault(d=>d.Theme==ChaoDrawingThemes.Player && d.Version==4);
-            Check(heroDrawing is {Person:"player",PersonEdition:1},"the finished drawing of the gardener is in the album with the person it shows");
+            Check(heroDrawing is {PersonEdition:1} && heroDrawing.Person==gardener,"the finished drawing of the gardener is in the album with the person it shows");
             string beforeSave=ChaoDrawingComposer.Compose(heroDrawing!).Strokes.Aggregate("",(h,s)=>h+s.Color.R+s.Points.Length+s.Points[0]);
             string file=Path.Combine(directory,"models-save.json");SaveStore.Save(file,pet);var back=SaveStore.Load(file,out _);
             var loadedDrawing=back.GardenEggs.Single(e=>e.Id==a.Id).Chao!.Drawings.Single(d=>d.Id==heroDrawing!.Id);
-            Check(beforeSave==ChaoDrawingComposer.Compose(loadedDrawing).Strokes.Aggregate("",(h,s)=>h+s.Color.R+s.Points.Length+s.Points[0]) && loadedDrawing.Person=="player" && loadedDrawing.AuthorLook!.Iris==heroDrawing!.AuthorLook!.Iris,"after saving and loading it is the same drawing");
+            Check(beforeSave==ChaoDrawingComposer.Compose(loadedDrawing).Strokes.Aggregate("",(h,s)=>h+s.Color.R+s.Points.Length+s.Points[0]) && loadedDrawing.Person==gardener && loadedDrawing.AuthorLook!.Iris==heroDrawing!.AuthorLook!.Iris,"after saving and loading it is the same drawing");
             // Pictures lying on the ground, and the album.
             if(DisplayServer.GetName()!="headless")
             {

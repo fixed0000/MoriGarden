@@ -14,14 +14,14 @@ namespace Mori;
 // still draws them only as well as the Drawing level allows). No memory is created for drawing.
 
 public sealed record DrawingPeer(string Id,string Name,string Tint,int Affection,bool Partner);
-public sealed record DrawingIdeaContext(PetState Author,string AuthorId,string Area,IReadOnlyList<DrawingPeer> Peers,string AuthorTint="",Func<string,PetLook?>? Look=null);
+public sealed record DrawingIdeaContext(PetState Author,string AuthorId,string Area,IReadOnlyList<DrawingPeer> Peers,string AuthorTint="",Func<string,PetLook?>? Look=null,string Gardener=PersonLooks.Boy);
 public sealed record DrawingIdeaOption(string Theme,string Subject,string SubjectName,string Tint,float Weight,string Why,string? Memory=null,string? MemoryText=null);
 public sealed record DrawingIdea(DrawingIdeaOption Choice,IReadOnlyList<DrawingIdeaOption> Options);
 
 public static class ChaoDrawingIdeas
 {
     // Which hero or heroine a drawing is about: whoever the memory names, otherwise the one this pet is closest to.
-    // Only people the game can draw count; before the heroine arrives that is always the hero.
+    // Only people the game can draw count; the gardener is always PetState.CurrentHero here, whatever they look like.
     public static string PersonFor(PetState a,string? memory)
     {
         if(memory!=null && a.History.Events.FirstOrDefault(e=>e.Key==memory)?.Participants.FirstOrDefault(PersonLooks.Known) is {} named)return named;
@@ -109,6 +109,8 @@ public static class ChaoDrawingIdeas
         string theme=idea.Choice.Theme;
         // Looks are taken now, once: later changes of the author, the friend or the hero never reach this drawing.
         string? person=theme is ChaoDrawingThemes.Player or ChaoDrawingThemes.Walk ? PersonFor(c.Author,idea.Choice.Memory) : null;
+        // For the pets the gardener is one person; on the page they look as they do now.
+        if(person==PetState.CurrentHero && PersonLooks.Known(c.Gardener))person=c.Gardener;
         return new()
     {
         Id=id ?? Guid.NewGuid().ToString("N"),AuthorId=c.AuthorId,AuthorName=c.Author.Name,Theme=idea.Choice.Theme,Subject=idea.Choice.Subject,

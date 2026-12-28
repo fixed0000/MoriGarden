@@ -43,8 +43,28 @@ public partial class GardenGame
                 for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,name+".png"));
             }
+            // ---- The choice in the pause menu: the other model takes the place of this one, and the choice is kept.
+            var choice=pauseMenu.GetNode<OptionButton>("Gardener");string wished=OS.GetEnvironment("MORI_HERO")=="heroine" ? PersonLooks.Girl : PersonLooks.Boy;
+            float Eyes()=>avatarWalk!.Skeleton.GetBoneGlobalRest(avatarWalk.Skeleton.FindBone("eye.L")).Origin.Y;
+            var eyeHeights=new Dictionary<string,float>{[gardener]=Eyes()};
+            foreach(var other in HeroModels.Choices.Where(c=>c.Id!=wished).Concat(HeroModels.Choices.Where(c=>c.Id==wished)))
+            {
+                int index=Array.FindIndex(HeroModels.Choices,c=>c.Id==other.Id);choice.Select(index);choice.EmitSignal(OptionButton.SignalName.ItemSelected,index);
+                for(int i=0;i<2;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                using var stored=new ConfigFile();stored.Load(DisplaySettingsPath);
+                Check(gardener==other.Id && ChaoDrawing.Gardener==other.Id && stored.GetValue("hero","look","").AsString()==other.Id && playerArt.GetChildren().OfType<Node3D>().Count(n=>n.Visible)==1,$"the menu dresses the gardener as the {other.Title}; the choice is saved, one figure is shown");
+                eyeHeights[other.Id]=Eyes();
+            }
+            if(DisplayServer.GetName()!="headless")
+            {
+                paused=true;UpdateUi();
+                for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,"menu.png"));
+                paused=false;UpdateUi();
+            }
+            Check(eyeHeights[PersonLooks.Girl] is var small && small<eyeHeights[PersonLooks.Boy]*.97f && small>eyeHeights[PersonLooks.Boy]*.88f,$"the heroine is a little shorter: eyes at {small:0.00} m, the hero's at {eyeHeights[PersonLooks.Boy]:0.00} m");
             // ---- The model.
-            Check(importedAvatar!=null && avatarWalk!=null,"the hero's model and its leg rig are loaded: "+HeroModels.Of(PetState.CurrentHero));
+            Check(importedAvatar!=null && avatarWalk!=null,"the hero's model and its leg rig are loaded: "+HeroModels.Of(gardener));
             var walk=avatarWalk!;var bones=walk.Skeleton;
             foreach(string bone in new[]{"spine.001","UpperLeg_L","LowerLeg_L","Foot_L","toe.L","UpperLeg_R","LowerLeg_R","Foot_R","toe.R","UpperArm_L","LowerArm_L","hand.L","UpperArm_R","LowerArm_R","hand.R"})
                 if(bones.FindBone(bone)<0)Check(false,"the skeleton has "+bone);

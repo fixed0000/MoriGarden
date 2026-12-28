@@ -167,6 +167,7 @@ public static partial class ChaoDrawingComposer
             {
                 var leg=Own(look.Stockings ?? look.Skin);float w=.030f,x=side*.070f;
                 Polygon(new[]{Q(feet,x-w,hem+.02f),Q(feet,x+w,hem+.02f),Q(feet,x+w*.9f,.08f),Q(feet,x-w*.9f,.08f)},Edge(leg),part+" leg",leg);
+                if(look.Rings is {} rings)for(int i=0;i<2;i++){float y=.135f+i*.058f;Line(Q(feet,x-w*.92f,y),Q(feet,x+w*.92f,y),Own(rings),part+" stocking ring",0,1.1f);}
                 var shoe=Own(look.Shoes);var at=Q(feet,x+side*.018f,0);var up=new List<DrawPoint>{Q(at,-.078f,0),Q(at,.078f,0)};
                 for(int i=1;i<8;i++){float a=MathF.PI*i/8;up.Add(Q(at,MathF.Cos(a)*.080f,.012f+MathF.Sin(a)*.105f));}
                 Polygon(up,Edge(shoe),part+" shoe",shoe);
@@ -178,7 +179,19 @@ public static partial class ChaoDrawingComposer
             if(full && look.Trim is {} trim)foreach(float side in new[]{-1f,1f})Line(Q(feet,side*.022f,hem+.010f),Q(feet,side*.120f,hem+.010f),Own(trim),part+" trim",0,1.2f);
             // The jacket, open over the shirt.
             var jacket=Own(look.Jacket);
-            if(full)
+            if(look.Straps is {} straps)
+            {
+                // A closed shirt, a star on it, the straps of a backpack over it.
+                Polygon(new[]{Q(feet,-.100f,shoulder),Q(feet,.100f,shoulder),Q(feet,.120f,waist-.010f),Q(feet,-.120f,waist-.010f)},Edge(jacket),part+" jacket",jacket);
+                if(look.Star is {} star)
+                {
+                    var middle=Q(feet,0,(shoulder+waist)*.5f);var spikes=new List<DrawPoint>();
+                    for(int i=0;i<10;i++){float a=MathF.PI*(i*.2f+.5f),r=i%2==0 ? .052f : .022f;spikes.Add(Q(middle,MathF.Cos(a)*r,MathF.Sin(a)*r));}
+                    Polygon(spikes,Own(star),part+" star",Own(star));
+                }
+                if(full)foreach(float side in new[]{-1f,1f})Line(Q(feet,side*.070f,shoulder),Q(feet,side*.086f,waist+.030f),Own(straps),part+" strap",side*.10f,1.1f);
+            }
+            else if(full)
             {
                 var shirt=Own(look.Shirt);
                 Polygon(new[]{Q(feet,-.060f,shoulder),Q(feet,.060f,shoulder),Q(feet,.082f,waist-.005f),Q(feet,-.082f,waist-.005f)},Edge(shirt),part+" shirt",shirt);
@@ -233,6 +246,14 @@ public static partial class ChaoDrawingComposer
             }
             crown.Add(Q(face,hw*1.24f,hh*.40f));
             Cover(crown);Polygon(crown,Edge(hair),part+" hair",hair);
+            if(look.Horns is {} ties)foreach(float side in new[]{-1f,1f})
+            {
+                // Two locks wound into horns, leaning outward.
+                var foot=Q(face,side*hw*.74f,hh*.86f);var horn=new[]{Q(foot,-.050f,-.010f),Q(foot,side*.012f-.030f,.055f),Q(foot,side*.062f,.118f),Q(foot,side*.012f+.038f,.045f),Q(foot,.050f,-.010f)};
+                Cover(horn);Polygon(horn,Edge(hair),part+" horn",hair);
+                if(full){Line(Q(foot,-.034f,.030f),Q(foot,.040f,.018f),ink,part+" horn turn",.2f,.7f);Line(Q(foot,side*.030f-.020f,.066f),Q(foot,side*.030f+.022f,.056f),ink,part+" horn turn",.2f,.7f);}
+                Line(Q(foot,-.050f,-.004f),Q(foot,.050f,-.004f),Own(ties),part+" tie",0,1.6f);
+            }
             if(full)
             {
                 // The fringe: loose points under the visor, over the forehead.

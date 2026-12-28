@@ -352,7 +352,21 @@ internal static class ChaoDrawingChecks
             float Used(int v,string? theme=null)=>Stories.Where(t=>theme==null || t.Theme==theme).SelectMany((t,k)=>new[]{40,41,42}.Select(d=>{var x=Now(t.Theme,level,d+k,t.Subject,t.Memory);x.Version=v;return Page(ChaoDrawingComposer.Compose(x)).Used;})).Average();
             foreach(string? theme in new[]{null,"player","walk","chao","friends"}){float a=Used(3,theme),b=Used(4,theme);check(b>=a-.05f,$"version 4, level {level}: no more empty space than before in {theme ?? "all themes"} ({a:0.00} -> {b:0.00})");}
         }
-        // The heroine to come: one more entry in the catalogue, the same compositions, no other code.
+        // The heroine: her own hair with two horns, shirt with a star, straps and ringed stockings, and nothing of the hero's.
+        var girl=PersonLooks.Of(PersonLooks.Girl,0);
+        foreach(int level in new[]{2,3,4,5})
+        {
+            var c=ChaoDrawingComposer.Compose(Now("player",level,30,person:PersonLooks.Girl));var used=Colours(c);
+            check(new[]{girl.Hair,girl.Jacket,girl.Shorts,girl.Shoes,girl.Gloves!,girl.Skin,girl.Stockings!}.All(h=>used.Contains(Crayon(h))) && !used.Contains(Crayon(hero.Hair)) && !used.Contains(Crayon(hero.Scarf!)),$"level {level}: the heroine is drawn in her own colours");
+            check(new[]{"horn","tie","star","stocking ring"}.All(p=>c.Strokes.Any(s=>s.Part.EndsWith(" "+p))) && !c.Strokes.Any(s=>s.Part.Contains("visor") || s.Part.Contains("scarf")),$"level {level}: the heroine has her horns of hair, the star and the ringed stockings, no visor and no scarf");
+            check(!ChaoDrawingComposer.Compose(Now("player",level,30)).Strokes.Any(s=>s.Part.EndsWith(" horn") || s.Part.EndsWith(" star") || s.Part.EndsWith(" stocking ring")),$"level {level}: the hero is drawn as before");
+        }
+        // For a pet the gardener is one person, whoever is chosen in the menu; the page shows the chosen look and keeps it.
+        var fond=new PetState();fond.CharacterRelationships.Clear();fond.CharacterRelationships[PetState.CurrentHero]=40;
+        DrawingIdeaContext Seen(string gardener)=>new(fond,"r0","garden",Array.Empty<DrawingPeer>(),"e8adba",Gardener:gardener);
+        var portrait=new DrawingIdea(new("player","","","",1,"Asked"),Array.Empty<DrawingIdeaOption>());
+        check(ChaoDrawingIdeas.Record(Seen(PersonLooks.Boy),portrait,5,1,7).Person==PersonLooks.Boy && ChaoDrawingIdeas.Record(Seen(PersonLooks.Girl),portrait,5,1,7) is {Person:PersonLooks.Girl,PersonEdition:1} && ChaoDrawingIdeas.Record(Seen("somebody-later"),portrait,5,1,7).Person==PersonLooks.Boy,"a drawing of the gardener shows the look chosen at that moment");
+        // Anybody else: one more entry in the catalogue, the same compositions, no other code.
         const string test="test-person";
         try
         {
@@ -370,7 +384,7 @@ internal static class ChaoDrawingChecks
             check(PersonLooks.Of(test,1).Hair=="a83a5e" && PersonLooks.Of(test,0).Hair=="222266" && edition.Record.PersonEdition==1,"a new edition of a look leaves the drawings of the old one as they are");
         }
         finally{PersonLooks.Remove(test);}
-        check(!PersonLooks.Known(test) && PersonLooks.Of("somebody-later",3).Hair==hero.Hair && PersonLooks.Ids.Count==1,"an unknown person is drawn as the hero; the catalogue holds only the hero for now");
+        check(!PersonLooks.Known(test) && PersonLooks.Of("somebody-later",3).Hair==hero.Hair && PersonLooks.Ids.Order().SequenceEqual(new[]{PersonLooks.Girl,PersonLooks.Boy}),"an unknown person is drawn as the hero; the catalogue holds the hero and the heroine");
         var alone=new PetState();alone.CharacterRelationships.Clear();check(ChaoDrawingIdeas.PersonFor(alone,"gone|memory|garden|")==PetState.CurrentHero,"a pet that knows nobody draws the current hero");
         // The looks are taken when the drawing is made.
         var looks=new Dictionary<string,PetLook>{["r0"]=Rosy,["r2"]=blue};
