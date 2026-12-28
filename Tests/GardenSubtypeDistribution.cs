@@ -11,7 +11,7 @@ internal static class GardenSubtypeDistribution
                 {Curious=i==0 ? 90 : -40,Energetic=i==0 ? 85 : -80,Chatty=i==1 ? 90 : -30,Solitude=i==2 ? 80 : 0}};
             var destinations=LeisureDestinationCatalog.For(LeisureDestinationCatalog.Area);
             var rows=ChaoLeisurePreferenceScorer.Candidates(p.History,LeisureDestinationCatalog.Area,destinations.Select(d=>d.Id));
-            var social=new int[3];var rng=new Random(1450);int calm=0,toss=0,observe=0;
+            var social=new int[Enum.GetValues<ChaoSocialActivityKind>().Length];var rng=new Random(1450);int calm=0,toss=0,observe=0;
             var toys=ChaoToyAutonomy.For(p);toys.Bind("distribution-"+i);
             for(int n=0;n<20000;n++)
             {

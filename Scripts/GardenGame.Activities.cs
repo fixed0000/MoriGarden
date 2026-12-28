@@ -26,12 +26,13 @@ public partial class GardenGame : IChaoAutonomyLocation
     private GardenActivityClaims activityClaims=>claims ??=new(Reservations,()=>travel.AreaId(zone));
     internal GardenActivityClaims GroundRestClaims=>activityClaims;
     private readonly ChaoCasualSocial casualSocial=new();
+    private readonly ChaoTagGame tag=new();
     private readonly ChaoCompanionWalk companionWalk=new();
     private readonly ChaoSharedRest sharedRest=new();
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
-    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
+    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
     private bool CasualReady(ChaoIntroductions.Candidate c,bool continuing=false,bool initiator=false)
     {
         if(zone!=GardenZone.Garden || !SocialCandidates(true,false,continuing).Any(p=>p.Actor==c.Actor && p.Art==c.Art))return false;
@@ -51,13 +52,13 @@ public partial class GardenGame : IChaoAutonomyLocation
         {
             var rows=new System.Collections.Generic.Dictionary<string,object>
             {
-                ["main"]=new{owner=companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+                ["main"]=new{owner=tag.Uses(friend) ? "Tag" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriAutonomy.Wander.Diagnostic("Wander",MainLayer.Motion.BlockedTime),leisure=moriAutonomy.Leisure.Diagnostic(),
                     reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
                     visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
-                rows[egg.Data.Id]=new{owner=companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+                rows[egg.Data.Id]=new{owner=tag.Uses(egg) ? "Tag" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
                     reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id),
                     visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Chao!)};
@@ -69,7 +70,7 @@ public partial class GardenGame : IChaoAutonomyLocation
     private System.Collections.Generic.Dictionary<string,CasualSocialDiagnostic> CasualSocialDiagnostics=>
         pet.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>e.Id).Prepend("main").ToDictionary(id=>id,id=>casualSocial.Diagnostic(id));
     private System.Collections.Generic.Dictionary<string,CompanionWalkDiagnostic> CompanionWalkDiagnostics=>
-        pet.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>e.Id).Prepend("main").ToDictionary(id=>id,id=>companionWalk.Diagnostic(id));
+        pet.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>e.Id).Prepend("main").ToDictionary(id=>id,id=>companionWalk.Diagnostic(id) with {Tag=tag.Describe(id)});
     internal bool GardenWateringUses(CharacterBody3D actor)=>CanInGarden?.IsUsing(actor)==true;
     // Navigation scenarios measure plain Wander, so they can hold the coordinator off.
     private bool navigationWanderOnly;
@@ -124,6 +125,7 @@ public partial class GardenGame : IChaoAutonomyLocation
         ballGame.RebindPlayer(actor,updated,art);musicGroup.RebindPlayer(actor,updated,art);
         introductions.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
+        tag.Rebind(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
     }
@@ -150,6 +152,7 @@ public partial class GardenGame : IChaoAutonomyLocation
         var raw=SocialCandidates(true,false);var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return 0;
         var peers=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c)).ToArray();
         int count=peers.Count(c=>introductions.CanStart(pet,self,c));
+        if(peers.Any(c=>TagAvailable(self,c)))count++;
         count+=peers.Count(c=>InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true));
         count+=peers.Count(c=>InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
         count+=peers.Count(c=>InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
@@ -159,6 +162,19 @@ public partial class GardenGame : IChaoAutonomyLocation
             count+=peers.Count(c=>c.Pet.Fun<100 && c.Actor.Position.DistanceTo(actor.Position)<5 &&
                 pet.SocialLink(self.Id,c.Id) is {Met:true} link && link.ScoreFrom(self.Id)>=0);
         return count;
+    }
+    private bool TagAvailable(ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b)=>
+        a.Actor!=b.Actor && tag.Available(pet,a,b) && InvitationAvailable(a,b) && CasualReady(a,initiator:true) && CasualReady(b);
+
+    private bool InviteTag(ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b)
+    {
+        if(!TagAvailable(a,b))return false;
+        var permission=socialReactions.Invite(pet,a,b,true,true,play:true);
+        if(permission==null)return false;
+        if(!tag.Start(pet,a,b,LayerOf(a.Actor)!.Motion,LayerOf(b.Actor)!.Motion,
+            (x,y)=>CompleteSocialReaction(permission,x,y)))return false;
+        socialReactions.Began(pet,a,b,permission);
+        return true;
     }
     private bool StartSocialActivity(CharacterBody3D actor)
     {
@@ -177,6 +193,13 @@ public partial class GardenGame : IChaoAutonomyLocation
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
         if(socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
         if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
+        var players=raw.Where(c=>TagAvailable(self,c)).ToList();
+        bool StartTag()
+        {
+            string? selected=self.Pet.SocialSelection.Select(pet,self.Id,self.Pet,
+                players.Select(c=>new SocialPartnerCandidate(c.Id,c.Actor.Position.DistanceTo(actor.Position))),"Tag");
+            return players.FirstOrDefault(c=>c.Id==selected) is {} partner && InviteTag(self,partner);
+        }
         var rests=raw.Where(c=>c.Actor!=actor && InvitationAvailable(self,c) && sharedRest.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c))).ToList();
         bool StartRest()
         {
@@ -242,6 +265,7 @@ public partial class GardenGame : IChaoAutonomyLocation
             return false;
         }
         var available=new System.Collections.Generic.List<ChaoSocialActivityKind>();
+        if(players.Count>0)available.Add(ChaoSocialActivityKind.Tag);
         if(greetings.Count>0)available.Add(ChaoSocialActivityKind.Greeting);
         if(walks.Count>0)available.Add(ChaoSocialActivityKind.Walk);
         if(rests.Count>0)available.Add(ChaoSocialActivityKind.Rest);
@@ -259,7 +283,7 @@ public partial class GardenGame : IChaoAutonomyLocation
         {
             attempts?.Add(kind.ToString());
             if(!(kind switch { ChaoSocialActivityKind.Greeting=>StartGreeting(),
-                ChaoSocialActivityKind.Walk=>StartWalk(),_=>StartRest() }))continue;
+                ChaoSocialActivityKind.Tag=>StartTag(), ChaoSocialActivityKind.Walk=>StartWalk(),_=>StartRest() }))continue;
             starts?.Add(kind.ToString());
             var selected=scores.First(row=>row.Option.ActionId==kind.ToString()).Option;
             self.Pet.RecordGardenDecision(GardenDecisionStage.Social,new("Social activity subtype",

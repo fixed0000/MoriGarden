@@ -27,7 +27,7 @@ public partial class GardenGame
             actors.AddRange(game.world.GetChildren().OfType<GardenEgg>().Where(e=>e.Data.Hatched).Select(e=>(e.Data.Id,(CharacterBody3D)e)));
             foreach(var (id,actor) in actors)
             foreach(var (name,uses) in new (string,bool)[]{("Introduction",game.introductions.Uses(actor)),("Ball",game.ballGame.Uses(actor)),
-                ("Music",game.musicGroup.Uses(actor)),("Greeting",game.casualSocial.Uses(actor)),("Walk",game.companionWalk.Uses(actor)),("SharedRest",game.sharedRest.Uses(actor))})
+                ("Music",game.musicGroup.Uses(actor)),("Greeting",game.casualSocial.Uses(actor)),("Tag",game.tag.Uses(actor)),("Walk",game.companionWalk.Uses(actor)),("SharedRest",game.sharedRest.Uses(actor))})
             {
                 string key=name+"/"+id;
                 if(uses){frames[name]=frames.GetValueOrDefault(name)+1;if(using_.Add(key)){entries[name]=entries.GetValueOrDefault(name)+1;if(timeline.Count<60)timeline.Add(tick+":"+key);}}
@@ -45,6 +45,7 @@ public partial class GardenGame
             ParticipantSeconds=frames.ToDictionary(p=>p.Key,p=>p.Value*frameSeconds),
             Ball=new{game.ballGame.SessionsStarted,game.ballGame.GroundSessions,game.ballGame.TossSessions,game.ballGame.Invitations,game.ballGame.Accepted,
                 game.ballGame.Refused,game.ballGame.SoloCompleted,game.ballGame.SharedCompleted,game.ballGame.RepeatedThinking},
+            Tag=new{game.tag.Starts,game.tag.Completed,game.tag.Touches},
             Walk=new{game.companionWalk.Completed,game.companionWalk.Cancelled},
             SharedRest=new{game.sharedRest.Completed,game.sharedRest.Cancelled},
             Greeting=new{game.casualSocial.Runtime.Successful,game.casualSocial.Runtime.Cancelled},

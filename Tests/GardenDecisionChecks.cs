@@ -34,7 +34,7 @@ internal static class GardenDecisionChecks
             "Physical gate, direct selection and diagnostics consume no variant random draws");
 
         var social=ChaoSocialActivityChoice.Order(p,Enum.GetValues<ChaoSocialActivityKind>(),new Random(4));
-        check(social.Count==3 && social.Distinct().Count()==3 &&
+        check(social.Count==4 && social.Distinct().Count()==4 &&
             ChaoSocialActivityChoice.Order(p,Array.Empty<ChaoSocialActivityKind>(),new Random(4)).Count==0,
             "Social fallback is a bounded weighted order without replacement");
         var kinds=Enum.GetValues<ChaoSocialActivityKind>();

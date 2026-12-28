@@ -246,7 +246,7 @@ public partial class GardenGame
         foreach (var chao in GardenChao())
         {
             var body=chao.Body;
-            if ((includeCasual || !casualSocial.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
+            if ((includeCasual || !casualSocial.Uses(body) && !tag.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
                 !ballGame.Uses(body) && !musicGroup.Uses(body) && !introductions.Uses(body) &&
                 chao!=heldChao && !chao.InMachine && chao!=offeredChao && chao.SocialReady(forPlay) && !ImportedChao.Pausing(chao.Art) &&
                 !chao.Asleep && !chao.InFlight && !chao.Distress.Busy && !chao.Autonomy.SwimPlanned &&
@@ -259,7 +259,9 @@ public partial class GardenGame
     private bool CanSocializeHere(CharacterBody3D actor) =>
         !courtship.IsBlooming(actor) && !courtship.IsPaired(actor) && CanInGarden?.IsUsing(actor)!=true &&
         !GardenToys.Any(toy=>toy.PlayedBy(actor)) &&
-        actor.MoveAndCollide(Vector3.Down*.14f,testOnly:true) is { } floor && floor.GetNormal().Y>.65f;
+        // A lateral collision during pursuit can be returned before the supporting floor.
+        (tag.Uses(actor) ? GardenActivityAdapter.SafeRestFloor(actor) :
+            actor.MoveAndCollide(Vector3.Down*.14f,testOnly:true) is { } floor && floor.GetNormal().Y>.65f);
 
     private void PairChao(CharacterBody3D a,CharacterBody3D b)
     {

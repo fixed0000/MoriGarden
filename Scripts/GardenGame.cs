@@ -177,7 +177,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--companion-walk-check",
+        "--tag-game-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -428,6 +428,7 @@ public partial class GardenGame : Node3D
         {
             introductions.Advance((float)delta,pet,SocialCandidates,Save,allowStart:false);
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            tag.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             socialReactions.Advance((float)delta,pet,FreeSocialReaction);

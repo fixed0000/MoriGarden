@@ -41,6 +41,13 @@ public sealed class ChaoPhysiology
     private Func<bool>? ownerActive;
     private ChaoSimulationContext? lastContext;
     private long lastStep=-1;
+    // Activity effect only. The frame owner still advances the ordinary needs clock once.
+    internal void PlayTag(float dt)
+    {
+        pet.Energy=Math.Max(0,pet.Energy-.18f*dt);
+        pet.Fun=Math.Min(100,pet.Fun+.65f*dt);
+        pet.Needs.PositiveContact(.35f*dt);
+    }
     internal ChaoPhysiology(PetState pet)=>this.pet=pet;
 
     public ChaoPhysiologicalState State { get; private set; }

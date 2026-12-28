@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Mori;
 
-internal enum ChaoSocialActivityKind { Greeting, Walk, Rest }
+internal enum ChaoSocialActivityKind { Greeting, Walk, Rest, Tag }
 internal sealed record ChaoSocialActivityWeight(ChaoSocialActivityKind Kind,float Weight);
 
 // Choose a subtype only after the existing coordinator chooses Socialize.
@@ -26,12 +26,14 @@ internal static class ChaoSocialActivityChoice
             float character=kind switch
             {
                 ChaoSocialActivityKind.Greeting=>.45f*p.Chatty-.15f*p.Solitude,
+                ChaoSocialActivityKind.Tag=>.40f*p.Energetic-.18f*p.Solitude,
                 ChaoSocialActivityKind.Walk=>.55f*p.Energetic+.25f*p.Curious,
                 _=>-.55f*p.Energetic+.25f*p.Carefree
             };
             float stateBias=kind switch
             {
                 ChaoSocialActivityKind.Greeting=>.15f*mood.Valence,
+                ChaoSocialActivityKind.Tag=>ChaoTagPolicy.Willingness(state)-1.22f+.12f*mood.Valence,
                 ChaoSocialActivityKind.Walk=>.15f*mood.Arousal,
                 _=>.20f*(1-state.Energy/100)+.20f*(1-mood.Arousal)
             };
@@ -40,6 +42,7 @@ internal static class ChaoSocialActivityChoice
             {
                 ChaoSocialActivityKind.Greeting=>"CasualGreeting",
                 ChaoSocialActivityKind.Walk=>"CompanionWalk",
+                ChaoSocialActivityKind.Tag=>"Tag",
                 _=>"SharedRest"
             });
             var option=new ChaoOption(kind.ToString(),null,valid.Contains(kind) ? ChaoFeasibility.Routine : ChaoFeasibility.Unavailable,

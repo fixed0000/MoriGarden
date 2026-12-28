@@ -21,9 +21,9 @@ internal sealed class GardenSocialReactions
     internal int Refused {get;private set;}
     internal int Avoided {get;private set;}
     internal int Reconciled {get;private set;}
-    internal SocialContactPermission? Invite(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,bool freeA,bool freeB)
+    internal SocialContactPermission? Invite(PetState root,ChaoIntroductions.Candidate a,ChaoIntroductions.Candidate b,bool freeA,bool freeB,bool play=false)
     {
-        var permission=Policy.Invite(root,a.Id,a.Pet,b.Id,b.Pet,freeA,freeB,a.Pet.SocialSelection.RandomFor(a.Id),b.Pet.SocialSelection.RandomFor(b.Id));
+        var permission=Policy.Invite(root,a.Id,a.Pet,b.Id,b.Pet,freeA,freeB,a.Pet.SocialSelection.RandomFor(a.Id),b.Pet.SocialSelection.RandomFor(b.Id),play ? ChaoTagPolicy.Willingness(b.Pet) : 1,play);
         if(permission!=null)return permission;
         if(!Policy.RecipientResponded)return null;
         Refused++;

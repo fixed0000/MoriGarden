@@ -11,7 +11,7 @@ namespace Mori;
 // "this shared event happened between these Chao". Who may be a partner, how the partner is scored and
 // what an event writes into memory and relationships is decided here, identically for Mori, a garden
 // resident and an expedition companion.
-public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation }
+public enum ChaoSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag }
 
 // What the context knows about one candidate. The context measures (distance, line of sight via
 // ChaoPerception, navigation reachability, safe ground, executor gates); ChaoSocial decides.
@@ -113,6 +113,15 @@ public static class ChaoSocial
         if(!Claim(root,activity,eventId,participants.Select(p=>p.Id)))return false;
         switch(activity)
         {
+            case ChaoSocialActivity.Tag:
+                var first=participants[0].Id;
+                var second=participants[1].Id;
+                if(root.SocialLink(first,second,false) is {} pair)
+                {
+                    pair.SetScoreFrom(first,Math.Min(100,pair.ScoreFrom(first)+1));
+                    pair.SetScoreFrom(second,Math.Min(100,pair.ScoreFrom(second)+1));
+                }
+                break;
             case ChaoSocialActivity.SharedRest:
                 ChaoExperience.Together(root,participants[0].Id,participants[0].State,participants[1].Id,participants[1].State,ChaoMemoryKind.SharedRest,source,area);
                 break;
@@ -213,6 +222,7 @@ public static class ChaoSocial
         "CompanionWalk" or "ExpeditionSocial"=>ChaoSocialActivity.CompanionWalk,
         "SharedRest"=>ChaoSocialActivity.RestBreak,
         "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
+        "Tag"=>ChaoSocialActivity.Tag,
         "BallPlay"=>ChaoSocialActivity.Ball,
         "MusicEnsemble"=>ChaoSocialActivity.Music,
         "ExpeditionSharedStudy"=>ChaoSocialActivity.SharedStudy,

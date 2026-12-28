@@ -5,7 +5,7 @@ using System.Linq;
 namespace Mori;
 
 public sealed record CompanionWalkDiagnostic(bool Active,string? LeaderId,string? CompanionId,string Target,float Distance,
-    string Phase,float Elapsed,string LastCancellationReason);
+    string Phase,float Elapsed,string LastCancellationReason) { public string? Tag {get;init;} }
 
 // Runtime policy only; this does not add a saved relationship, habit or need.
 internal sealed class ChaoCompanionWalkPolicy

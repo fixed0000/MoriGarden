@@ -1580,7 +1580,12 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         if not data:
             self.walk_text.set("Companion walk — read-only\nUnavailable: no current runtime snapshot.")
             return
-        self.walk_text.set("Companion walk — read-only\n" + "\n".join(f"{key}: {value:.2f}" if isinstance(value, float) else f"{key}: {value}" for key, value in data.items()))
+        tag = data.get("Tag")
+        rows = [f"{key}: {value:.2f}" if isinstance(value, float) else f"{key}: {value}"
+                for key, value in data.items() if key != "Tag"]
+        if tag:
+            rows.insert(0, f"Pet tag: {tag}")
+        self.walk_text.set("Companion walk — read-only\n" + "\n".join(rows))
 
     def refresh_casual_social(self):
         if not hasattr(self, "casual_text"):
