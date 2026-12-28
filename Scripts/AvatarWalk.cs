@@ -25,6 +25,7 @@ internal sealed partial class AvatarWalk
     private AvatarWalk(Skeleton3D skeleton)
     {
         this.skeleton=skeleton;
+        eyes[0]=skeleton.FindBone("eye.L");eyes[1]=skeleton.FindBone("eye.R");
         leftHand=skeleton.FindBone("hand.L"); rightHand=skeleton.FindBone("hand.R");
         foreach (string name in new[]{"spine","spine.001","spine.005","toe.L","toe.R"})
         {
@@ -171,7 +172,7 @@ internal sealed partial class AvatarWalk
     {
         float free=1-Mathf.Clamp(pitch*1.8f,0,1);
         AimRotation("spine.001",Quaternion.FromEuler(new(pitch+lean*free,twist*free,roll+bank*free)));
-        AimRotation("spine.005",Quaternion.FromEuler(new(pitch*.64f+lean*.21f-.17f*stretch*free+(.24f*descent-.12f*ascent)*jumpArms,look*free,roll*.35f)));
+        AimRotation("spine.005",Quaternion.FromEuler(new(headFollow.Y+pitch*.64f+lean*.21f-.17f*stretch*free+(.24f*descent-.12f*ascent)*jumpArms,look*free+headFollow.X,roll*.35f)));
     }
 
     private void StepLeg(string side,string toe,Vector3 offset,float roll,Vector3? normal=null)

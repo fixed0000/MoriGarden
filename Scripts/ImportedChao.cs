@@ -198,14 +198,12 @@ public partial class ImportedChao : Node3D
         uniform float eye_mid_x=0.0;
         uniform float eye_height=0.1;
         uniform float openness=1.0;
-        uniform float lower=0.0;
         uniform float opacity=1.0;
         varying float eye_x;
         varying float eye_y;
         void vertex() { eye_y=VERTEX.y; eye_x=VERTEX.x; }
         void fragment() {
             if (eye_y>midpoint+(openness-.5)*eye_height+slant*(eye_x-eye_mid_x)) discard;
-            if (eye_y<midpoint+(lower-.5)*eye_height) discard;
             ALBEDO=(texture(eye_texture,UV)*eye_color).rgb;
             ALPHA=opacity;
             ROUGHNESS=.82;

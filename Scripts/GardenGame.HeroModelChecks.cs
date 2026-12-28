@@ -190,6 +190,28 @@ public partial class GardenGame
             Check(scan>.95f && stretch>.95f && walk.StretchWeight>.8f,"both long idle variations play");
             for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}
             Check(walk.ScanWeight==0 && walk.StretchWeight==0,"movement clears idle");
+            Stand(open,0);
+            int left=bones.FindBone("eye.L"),right=bones.FindBone("eye.R");
+            var startEye=bones.GetBonePoseRotation(left);
+            float peak=0,closed=0;
+            for(int i=0;i<300;i++)
+            {
+                UpdatePlayerForCheck(dt);
+                peak=Mathf.Max(peak,startEye.AngleTo(bones.GetBonePoseRotation(left)));
+                closed=Mathf.Max(closed,walk.BlinkClosure);
+                if(i%2==0 && OS.HasEnvironment("MORI_EYE_FILM") && DisplayServer.GetName()!="headless")
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f;
+                    camera.GlobalPosition=point+Vector3.Back*.44f;
+                    camera.LookAt(point);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"eyes-{i/2:000}.png"));
+                }
+            }
+            Check(peak>.04f && peak<.6f && closed>.95f,$"gaze excursion {peak:0.000} rad, blink {closed:0.00}");
+            walk.ClearSupport();
+            Check(new[]{left,right}.All(i=>bones.GetBonePoseRotation(i).AngleTo(bones.GetBoneRest(i).Basis.GetRotationQuaternion())<.002f)
+                && walk.BlinkClosure==0,"both eyes reset on scene change");
             File.WriteAllLines(Path.Combine(directory,"hero-model.txt"),failures.Prepend($"passed {passed}, failed {failures.Count}"));
             if(failures.Count>0)throw new Exception(string.Join("; ",failures));
             GD.Print("HERO_MODEL_OK "+passed);GetTree().Quit();

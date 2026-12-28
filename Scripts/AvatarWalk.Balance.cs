@@ -15,7 +15,7 @@ internal sealed partial class AvatarWalk
     private readonly Sole[] feet={new(),new()};
     private MeshInstance3D? face;
     private int blink;
-    private float supportDrop, clock, nextBlink=2.8f, pivot, turnTravel, lean, twist, bank, look;
+    private float supportDrop, clock, pivot, turnTravel, lean, twist, bank, look;
     private float impact,lastYaw, turn, fall, land, impulse;
     private Vector3? lastPosition;
     private float restTime, scan, stretch, stopAge=1, brake, lead=1, ascent, descent;
@@ -47,7 +47,7 @@ internal sealed partial class AvatarWalk
         stretch=Mathf.MoveToward(stretch,secondIdle ? envelope : 0,dt*5);
     }
 
-    internal void ClearSupport()=>lastPosition=null;
+    internal void ClearSupport(){lastPosition=null;ResetEyes();}
 
     internal void BindFace(MeshInstance3D mesh)
     {
@@ -58,8 +58,6 @@ internal sealed partial class AvatarWalk
     private void TrackMotion(CharacterBody3D? body,float dt,float speed,bool grounded,float vertical)
     {
         clock+=dt;
-        if(clock>nextBlink+.11f)nextBlink=clock+4.1f+1.6f*Mathf.Sin(clock*1.22f);
-        face?.SetBlendShapeValue(blink,1-Mathf.SmoothStep(.008f,.10f,Mathf.Abs(clock-nextBlink)));
         float yaw=body?.GlobalRotation.Y ?? 0;
         Vector3 at=body?.GlobalPosition ?? Vector3.Zero;
         bool reset=lastPosition is not Vector3 previous || previous.DistanceTo(at)>.65f;

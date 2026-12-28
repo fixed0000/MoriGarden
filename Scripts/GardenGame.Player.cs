@@ -347,5 +347,15 @@ public partial class GardenGame
                 across,treeGrip,.19f);
         }
 
+        Vector3? attention=null;
+        if(pettedChao is {} petTarget && pettingTime>0)
+            attention=petTarget.Body.GlobalPosition+Vector3.Up*.43f*petTarget.Art.Scale.Y;
+        else if(offeredChao is {} recipient && offerTime>0)
+            attention=recipient.Body.GlobalPosition+Vector3.Up*.32f;
+        else if(picking && t<.4f)attention=pickupStart+Vector3.Up*.20f;
+        else if(handsFull)attention=HandPosition()+Vector3.Up*.12f;
+        else if(treeGrip>0 && shakingTree!=null)attention=shakingTree.GlobalPosition+Vector3.Up*1.18f;
+        avatarWalk?.UpdateEyes(dt,attention);
+
     }
 }
