@@ -147,6 +147,7 @@ internal sealed partial class ExpeditionCompanion
         bool whole=trip.Jumped;
         if(!whole){StopCrossing();return;}
         CrossingsMade++;Pet.State.EnjoyPlay(8,"crossing");
+        if(team!=null){team.Discoveries.Mark(this,trip.Way.HopImpulse<5 ? "stones" : "bridge");if(trip.Timid && trip.First)team.Discoveries.Mark(this,"dared");}
         string how=trip.Way.HopImpulse<5 ? $"Hopped across the river on the {trip.Way.Name}." : trip.Timid ? $"Was scared, but jumped over the gap in the {trip.Way.Name}." : $"Jumped over the gap in the {trip.Way.Name}.";
         if(Pet.State.History.Record(ChaoMemoryKind.IndependentStudy,trip.Way.Id,nav.Area,how,trip.Timid ? .75f : .6f,.6f,place:new(Body.Position.X,Body.Position.Y,Body.Position.Z)))
             Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryFinished,trip.Way.Id);

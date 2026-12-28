@@ -192,12 +192,12 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         {
             var state=singer.Pet.Pet.State;var voice=SongVoice.For(singer.Pet.Pet.Id,state.Personality);int level=ChaoCreativeSkills.Level(state,ChaoCreativeSkills.Singing);
             var audio=ChaoSongbook.Render(ChaoSongbook.Perform(ChaoSongbook.ThemeFor(singer.Pet.Pet.Id,count),level,voice,singer.Pet.Pet.Id,count),voice);
-            told.Add("song/"+singer.Pet.Pet.Id);moment=new(Happening.Song,singer,clock,audio.Seconds+1.4f,null,audio);Songs++;
+            told.Add("song/"+singer.Pet.Pet.Id);moment=new(Happening.Song,singer,clock,audio.Seconds+1.4f,null,audio);Songs++;ExpeditionMoments.Mark(owner.Expedition,singer.Pet.Pet.Id,"song");
             if(DisplayServer.GetName()!="headless")ImportedChao.PlaySong(singer.Pet.Art,this,audio);
         }
         else if(story is {} s)
         {
-            told.Add(s.Seat.Pet.Pet.Id+"/"+s.Find.Id);moment=new(Happening.Story,s.Seat,clock,8.4f,s.Find,null);Stories++;ShowBubble(s.Seat.Pet,s.Find);
+            told.Add(s.Seat.Pet.Pet.Id+"/"+s.Find.Id);moment=new(Happening.Story,s.Seat,clock,8.4f,s.Find,null);Stories++;ExpeditionMoments.Mark(owner.Expedition,s.Seat.Pet.Pet.Id,"story");ShowBubble(s.Seat.Pet,s.Find);
         }
     }
     private static bool Good(ChaoFindFeeling f)=>f is ChaoFindFeeling.Loves or ChaoFindFeeling.Likes or ChaoFindFeeling.Amazed or ChaoFindFeeling.Proud;

@@ -43,12 +43,13 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
         // The fold between two pages.
         for(int i=0;i<9;i++){float strength=(9-i)*.012f;foreach(int side in new[]{-1,1})Add(book,new ColorRect { Color=new(.35f,.25f,.12f,strength),MouseFilter=Control.MouseFilterEnum.Ignore },new(side<0 ? 533-i*4 : 537+i*4,12,4,632));}
         Say(book,"EXPEDITION JOURNAL",25,new(48,28,400,34),Ink);progressText=Say(book,"",15,new(48,62,440,22),Faint);
-        findsTab=Tab(book,"Finds",730,()=>Turn(false));petsTab=Tab(book,"Pets",810,TurnToPets);mapTab=Tab(book,"Map",890,()=>Turn(true));
+        findsTab=Tab(book,"Finds",634,()=>Turn(false));petsTab=Tab(book,"Pets",712,TurnToPets);momentsTab=Tab(book,"Moments",790,TurnToMoments);momentsTab.Size=new(94,32);mapTab=Tab(book,"Map",890,()=>Turn(true));
         var close=Tab(book,"Close",970,Close);close.Name="Close";
         findsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore };Add(book,findsPage,new(0,0,1080,660));
         mapPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,mapPage,new(0,0,1080,660));
         petsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,petsPage,new(0,0,1080,660));
-        BuildFinds();BuildPets();BuildMap();MeadowMap.Prepare();
+        momentsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,momentsPage,new(0,0,1080,660));
+        BuildFinds();BuildPets();BuildMoments();BuildMap();MeadowMap.Prepare();
     }
     private static T Add<T>(Control parent,T child,Rect2 at) where T:Control { child.Position=at.Position;child.Size=at.Size;parent.AddChild(child);return child; }
     private static StyleBoxFlat Style(Color color,int corner,Color? border=null,int width=0)
@@ -140,10 +141,12 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
     internal void Close(){root.Hide();ClearPortrait();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
     internal void Turn(bool toMap)
     {
-        petsPage.Visible=false;ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        petsPage.Visible=momentsPage.Visible=false;Dress(momentsTab,new("ece0c2"),new("fbf6e8"),Red);CountFinds();ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         Dress(findsTab,toMap ? new("ece0c2") : new Color("ffffff"),new("fbf6e8"),Red);Dress(mapTab,toMap ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         map.Selected=Selected;
     }
+    private int foundCount;
+    private void CountFinds()=>progressText.Text=$"Windfall Meadow  ·  {foundCount} of {MeadowDiscoveries.All.Count} found";
     private void Refresh()
     {
         int found=0;var marks=new List<MeadowMap.Mark>();
@@ -156,7 +159,7 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
             cell.Picture.Modulate=known ? Colors.White : new(.10f,.09f,.07f,page==JournalPage.Noticed ? .42f : .16f);
             marks.Add(new(find.Id,MeadowDiscoveries.Spot(find),new(find.Spark),known));
         }
-        progressText.Text=$"Windfall Meadow  ·  {found} of {MeadowDiscoveries.All.Count} found";map.Marks=marks;
+        foundCount=found;CountFinds();map.Marks=marks;
         // Bushes somebody of the team has eaten from.
         map.Food=BerryBush.Places.Where(b=>owner!=null && owner.Expedition.Discoveries.Values.Any(m=>m.Find(b.Id)?.Visits>0)).Select(b=>(b.At,new Color(b.Kind.Color))).ToArray();
     }

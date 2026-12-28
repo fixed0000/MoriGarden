@@ -171,7 +171,7 @@ internal sealed class MeadowChase : MeadowPlay
     private void Reward(ExpeditionCompanion pet,bool sat)
     {
         string what=flyer!.Glows ? "firefly" : "butterfly",id=EventId("chase",pet);var state=pet.Pet.State;
-        state.EnjoyPlay(sat ? 12 : 7,"chase",id);if(sat)state.Delight(2,"chase",id);
+        if(sat)finds.Mark(pet,what);state.EnjoyPlay(sat ? 12 : 7,"chase",id);if(sat)state.Delight(2,"chase",id);
         state.History.Record(ChaoMemoryKind.Pleasant,"chase-"+what,nav.Area,sat ? $"A {what} sat down on its head after a long chase." : $"Ran after a {what} until it flew away.",sat ? .75f : .4f,sat ? .6f : .35f);
         finds.Tell(state.Name+(sat ? $" · A {what} sat down on its head!" : $" · Ran after a {what}"),sat ? ChaoFindFeeling.Loves : ChaoFindFeeling.Likes);
     }

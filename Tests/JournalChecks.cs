@@ -36,5 +36,14 @@ internal static class JournalChecks
         check(new[]{0,1,5,12,23}.Select(n=>ExpeditionJournal.Rank(n,23)).Distinct().Count()==5,"Every stretch of the way has its own name");
         foreach(int i in Enumerable.Range(0,DiscoveryMemory.Capacity))foreach(string who in new[]{"one","two"})progress.Memory(who).Notice("other/"+i,100+i);
         check(progress.Memory("one").Find("meadow/a")==null && ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Studied,"A page stays filled after the visit itself is forgotten");
+        var walkers=new ExpeditionProgress{ExplorationSeconds=77};
+        check(ExpeditionMoments.All.Count==16 && ExpeditionMoments.All.Select(m=>m.Id).Distinct().Count()==16 && ExpeditionMoments.All.Select(m=>m.Title).Distinct().Count()==16,"Sixteen different moments");
+        check(ExpeditionMoments.Mark(walkers,"one","rainbow") && !ExpeditionMoments.Mark(walkers,"two","rainbow") && walkers.Moments["rainbow"] is {Pet:"one",At:77,Times:2},"The stamp belongs to the first one; later times are only counted");
+        check(!ExpeditionMoments.Mark(walkers,"one","nonsense") && !ExpeditionMoments.Mark(walkers,"","puddle") && ExpeditionMoments.Seen(walkers)==1,"Unknown moments and nameless Pets leave no stamp");
+        walkers.Moments["old-idea"]=new(){Pet="one",Times=3};walkers.Moments["puddle"]=new(){Pet="one",At=double.NaN,Times=-4};walkers.Moments["story"]=null!;walkers.Validate();
+        check(walkers.Moments.Count==2 && walkers.Moments["puddle"] is {At:0,Times:1},"Validation keeps the good stamps and repairs their numbers");
+        var older=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>("{\"ExplorationSeconds\":5}")!;older.Validate();check(older.Moments.Count==0,"A save from before the stamps opens with an empty page");
+        var again=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>(System.Text.Json.JsonSerializer.Serialize(walkers))!;again.Validate();check(again.Moments["rainbow"] is {Pet:"one",At:77,Times:2},"The stamps are saved");
+        check(ExpeditionMoments.All.All(m=>ExpeditionMoments.Says(m,"Fern").Contains("Fern") && ExpeditionMoments.Says(m,null).Contains("A Pet")),"Every stamp names its Pet, also one that has left");
     }
 }

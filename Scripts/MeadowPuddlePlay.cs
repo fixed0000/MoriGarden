@@ -98,7 +98,7 @@ internal sealed class MeadowPuddlePlay : MeadowPlay
                 if(t-dt<Landing && t>=Landing)
                 {
                     Jumps++;MeadowPuddles.Splash(pet.Body.Position,.75f+.25f*(float)random.NextDouble());Splashed(pet.Body.Position,pet);
-                    if(runner.Look++==0)Idea(runner,"♥",true);
+                    if(runner.Look++==0){Idea(runner,"♥",true);finds.Mark(pet,"puddle");}
                 }
                 if(t<HopSeconds)break;
                 if(--runner.Turn>0){Enter(runner,Stage.Leap);break;}

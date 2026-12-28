@@ -273,6 +273,7 @@ internal sealed partial class DiscoverySystem
     // What the last finds meant to the team, for the panel: newest last.
     internal readonly record struct FindNote(double Time,string Text,ChaoFindFeeling Feeling);
     internal List<FindNote> Notes { get; }=new();
+    internal void Mark(ExpeditionCompanion pet,string moment)=>ExpeditionMoments.Mark(owner().Expedition,pet.Pet.Id,moment);
     internal void Tell(string text,ChaoFindFeeling feeling){if(Notes.Count>=6)Notes.RemoveAt(0);Notes.Add(new(Now,text,feeling));}
     internal bool Complete(DiscoverySession session)
     {
@@ -304,12 +305,16 @@ internal sealed partial class DiscoverySystem
         }
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;
+        if(session.Item.Interaction is BerryBush)Mark(pet,"berries");
+        else if(item.Kind==DiscoveryKind.Animal)Mark(pet,"animal");
+        else if(completed && session.Item.Shines && MeadowNight.IsNight)Mark(pet,"night");
         Log(pet,session.Item,"studied");
         foreach(var peer in team.Where(p=>p!=pet && ExpeditionCompanion.Flat(p.Body.Position,pet.Body.Position)<5))
         {
             var record=Memory(peer).Find(item.Id);var relation=owner().SocialLink(pet.Pet.Id,peer.Pet.Id);
             if(record?.Visits>0 && Now-record.StudiedAt<90 && relation?.Met==true && relation.ScoreFrom(pet.Pet.Id)>=0 && relation.ScoreFrom(peer.Pet.Id)>=0)
             {
+                Mark(pet,"together");
                 int mine=Memory(pet).ShareSuccess(item.Id,peer.Pet.Id),theirs=Memory(peer).ShareSuccess(item.Id,pet.Pet.Id);
                 ChaoSocial.SharedStudy(owner(),pet.Pet.Id,pet.Pet.State,mine,peer.Pet.Id,peer.Pet.State,theirs,item.Id,item.AreaId,studyEvent);
             }
@@ -324,7 +329,7 @@ internal sealed partial class DiscoverySystem
     }
     internal void Acknowledge(DiscoverySession session)
     {
-        var state=session.Pet.Pet.State;var item=session.Item.Definition;
+        var state=session.Pet.Pet.State;var item=session.Item.Definition;Mark(session.Pet,"called");
         if(state.History.Record(ChaoMemoryKind.PlayerDiscovery,item.Id,item.AreaId,$"Showed you a discovery in {ChaoExperience.AreaTitle(item.AreaId)}.",.8f,.7f,new[]{PetState.CurrentHero},item.Position))
             state.History.Grow(state,item.Id,"Bond",.16f);
     }

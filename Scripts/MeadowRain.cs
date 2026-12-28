@@ -145,7 +145,7 @@ internal sealed class MeadowRain : MeadowPlay
     }
     private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float importance,float fun,string says,ChaoFindFeeling feeling)
     {
-        var state=pet.Pet.State;string e=EventId(source,pet);state.EnjoyPlay(fun,"rain",e);
+        finds.Mark(pet,source=="rain-shelter" ? "shelter" : source);var state=pet.Pet.State;string e=EventId(source,pet);state.EnjoyPlay(fun,"rain",e);
         state.History.Record(ChaoMemoryKind.Pleasant,source,nav.Area,text,valence,importance);
         if(told.Add(pet.Pet.Id+"/"+source)){told.Add(pet.Pet.Id);finds.Tell(state.Name+" · "+says,feeling);}
     }
