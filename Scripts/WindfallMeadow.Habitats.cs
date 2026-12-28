@@ -19,7 +19,7 @@ internal static partial class WindfallMeadow
         var flowers=NatureModels.Foliage(new("e0cc9a"));
         var violets=NatureModels.Foliage(new("a79abb"));
         var reeds=NatureModels.Foliage(Colors.White);
-        var timber=NatureModels.Foliage(Colors.White);
+        var timber=NatureModels.Stiff(Colors.White);
         var groundLeaves=NatureModels.Foliage(new("bb8050"));
         var shrub=NatureModels.Foliage(new("62804d"));
         var rock=NatureModels.Rock(413);

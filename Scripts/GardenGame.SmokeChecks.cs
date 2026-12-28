@@ -1947,6 +1947,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--puddle-check")){RunPuddleCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--photo-check")){RunPhotoCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--hide-check")){RunHideCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--wind-check")){RunWindCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--journey-check")){RunJourneyCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--campfire-check")){RunCampfireCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--forage-check")){RunForageCheck();return true;}

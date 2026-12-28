@@ -5,7 +5,7 @@ using Godot;
 
 namespace Mori;
 
-// The page of stamps: sixteen things that can happen on a walk. An empty place only says where to look.
+// The page of stamps: twenty things that can happen on a walk. An empty place only says where to look.
 internal sealed partial class ExpeditionJournalUi
 {
     private readonly Dictionary<string,(Panel Card,Stamp Picture,Label Title,Label Text,Label When)> stamps=new(StringComparer.Ordinal);
@@ -17,12 +17,12 @@ internal sealed partial class ExpeditionJournalUi
     {
         for(int i=0;i<ExpeditionMoments.All.Count;i++)
         {
-            var moment=ExpeditionMoments.All[i];int page=i/8,cell=i%8;
-            var at=new Vector2((page==0 ? 46 : 572)+cell%2*238,98+cell/2*134);
-            var card=Box(momentsPage,new(at.X,at.Y,232,126),new("fbf6e8"),10,Line,1);
-            var picture=Add(card,new Stamp { Moment=moment,MouseFilter=Control.MouseFilterEnum.Ignore },new(8,19,88,88));
-            var title=Wrapped(card,"",15,new(102,8,126,42),Ink);title.AddThemeConstantOverride("line_spacing",-3);title.VerticalAlignment=VerticalAlignment.Center;
-            var text=Wrapped(card,"",13,new(102,56,126,40),Faint);text.AddThemeConstantOverride("line_spacing",-1);var when=Wrapped(card,"",11,new(102,102,126,18),Faint);
+            var moment=ExpeditionMoments.All[i];int page=i/10,cell=i%10;
+            var at=new Vector2((page==0 ? 46 : 572)+cell%2*238,94+cell/2*108);
+            var card=Box(momentsPage,new(at.X,at.Y,232,102),new("fbf6e8"),10,Line,1);
+            var picture=Add(card,new Stamp { Moment=moment,MouseFilter=Control.MouseFilterEnum.Ignore },new(8,7,88,88));
+            var title=Wrapped(card,"",15,new(102,4,126,38),Ink);title.AddThemeConstantOverride("line_spacing",-3);title.VerticalAlignment=VerticalAlignment.Center;
+            var text=Wrapped(card,"",13,new(102,45,126,36),Faint);text.AddThemeConstantOverride("line_spacing",-1);var when=Wrapped(card,"",11,new(102,81,126,18),Faint);
             stamps[moment.Id]=(card,picture,title,text,when);
         }
     }
@@ -81,6 +81,10 @@ internal sealed partial class ExpeditionJournalUi
                 case "dared": Bar(-13,24,-13,-24,3.4f,Light);Shape(new("fff0c0"),-12,-24,20,-15,-12,-5);Pet(9,8,.85f,Light);break;
                 case "animal": Dot(0,9,12,Light);Dot(-14,-3,5.2f,Light);Dot(-5,-13,5.6f,Light);Dot(6,-13,5.6f,Light);Dot(15,-3,5.2f,Light);break;
                 case "called": Pet(-9,4,1.05f,Light);Bar(-3,14,7,4,3.2f,Light);Bar(17,-22,17,-4,5,new("ffe08a"));Dot(17,5,3.2f,new("ffe08a"));break;
+                case "wind": Pet(-4,2,1.05f,Light);Bar(-10,11,-25,5,3.6f,Light);Bar(2,11,17,5,3.6f,Light);foreach(var (x,y,l) in new[]{(-27f,-16f,17f),(5f,-23f,18f),(8f,22f,18f)}){Bar(x,y,x+l,y,2,new(Light,.85f));Ring(x+l,y-3.5f,3.5f,-Mathf.Pi,Mathf.Pi*.5f,2,new(Light,.85f));}Shape(new("ffe08a"),20,-6,27,-11,30,-4,24,-1);break;
+                case "photo": Shape(Light,-26,-15,26,-15,26,21,-26,21);Shape(Light,-9,-15,-6,-22,6,-22,9,-15);Dot(0,3,13.5f,ink);Dot(0,3,10,new("bfe0f5"));Dot(-3.5f,-.5f,3,Light);Dot(19.5f,-8.5f,2.6f,ink);break;
+                case "seek": Bar(-8,25,-8,-10,13,new("d9b98a"));Dot(-16,-15,11,Light);Dot(0,-15,11,Light);Dot(-8,-23,10,Light);Pet(9,8,.85f,new("ffe08a"));Bar(23,-14,23,0,4.4f,Light);Dot(23,7.5f,2.8f,Light);break;
+                case "well-hidden": Shape(new("cfd6d2"),-25,22,-22,2,-9,-8,8,-6,22,6,26,22);Dot(-6,-10,7,new("ffe08a"));Dot(-6,-21,2,new("ffe08a"));Shape(new("cfd6d2"),-20,8,-9,-4,8,-4,16,8);Dot(-8.5f,-11,1.5f,ink);Dot(-3.5f,-11,1.5f,ink);foreach(var (x,y,r) in new[]{(16f,-15f,5f)}){Ring(x,y,r,-Mathf.Pi,Mathf.Pi*.4f,2.6f,Light);Bar(x+1.5f,y+4.7f,x+1,y+9,2.6f,Light);Dot(x+1,y+13.5f,1.8f,Light);}break;
                 default: Pet(-11,2,.95f,Light);Pet(11,2,.95f,new("ffe08a"));Bar(-7,24,7,24,2,new(Light,.7f));Dot(-2.6f,-19,3.6f,new("ff9fb0"));Dot(2.6f,-19,3.6f,new("ff9fb0"));Shape(new("ff9fb0"),-6,-17.5f,6,-17.5f,0,-10);break;
             }
         }

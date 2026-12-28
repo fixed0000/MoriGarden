@@ -19,6 +19,16 @@ project/assembly_name="Mori"
 [physics]
 common/physics_interpolation=true
 
+[shader_globals]
+wind_flow={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+wind_gust={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

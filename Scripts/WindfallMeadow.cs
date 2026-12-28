@@ -266,7 +266,7 @@ internal static partial class WindfallMeadow
         }
         foreach(var p in new[]{new Vector2(22,-17),new Vector2(25,-21),new Vector2(17,-22),new Vector2(-22,-5),new Vector2(18,3),new Vector2(9,0),new Vector2(-13,13)})
             if(RouteDistance(p)>2.2f) Rock(p,new(rng.RandfRange(.7f,1.6f),rng.RandfRange(.5f,1.3f),rng.RandfRange(.8f,1.5f)),rng.RandiRange(0,4));
-        MeadowDiscoveries.Build(root);BerryBush.Build(root);Campfire.Build(root);MeadowAir.Build(root);MeadowRainfall.Build(root);MeadowPuddles.Build(root);
+        MeadowDiscoveries.Build(root);BerryBush.Build(root);Campfire.Build(root);MeadowAir.Build(root);MeadowRainfall.Build(root);MeadowPuddles.Build(root);MeadowLeaves.Build(root);
         foreach(var camp in Campfire.Places)occupied.Add((camp.At,2.5f));
         foreach(var bush in BerryBush.Places)occupied.Add((bush.At,1.2f));
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())

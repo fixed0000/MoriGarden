@@ -99,7 +99,7 @@ internal sealed class TeamPhoto : MeadowPlay
             {
                 pet.Face(Eye,dt*2);Show(runner,PoseOf(pet.Pet.Id,pet.Pet.State),runner.Time,PoseSeconds,dt);
                 if(runner.Time<PoseSeconds)break;
-                var state=pet.Pet.State;state.EnjoyPlay(4,"photo",EventId("photo",pet));state.History.Record(ChaoMemoryKind.Pleasant,"team-photo",nav.Area,"Was in a picture with the whole team.",.5f,.4f);
+                var state=pet.Pet.State;finds.Mark(pet,"photo");state.EnjoyPlay(4,"photo",EventId("photo",pet));state.History.Record(ChaoMemoryKind.Pleasant,"team-photo",nav.Area,"Was in a picture with the whole team.",.5f,.4f);
                 Finish(runner,"Was in the picture",1);break;
             }
         }

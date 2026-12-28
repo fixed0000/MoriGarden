@@ -34,19 +34,34 @@ internal sealed class NatureModels
     internal static Material Foliage(Color tint) => new ShaderMaterial { Shader=new Shader { Code="""
         shader_type spatial;
         render_mode cull_disabled;
+        global uniform vec4 wind_flow; // where to, breeze, phase
+        global uniform vec4 wind_gust; // place of the front, strength
         uniform vec4 tint : source_color;
+        uniform float supple=1.0;
         varying vec3 world;
+        varying float crest;
         void vertex() {
             world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
             VERTEX.x+=sin(TIME*.85+world.x*.7+world.z*.4)*.025*UV.y;
+            // MeadowWind.GustAt: up in a few metres, down slowly behind the front.
+            float along=dot(world.xz,wind_flow.xy),ahead=along-wind_gust.x;
+            float gust=wind_gust.y*(1.0-smoothstep(0.0,4.0,ahead))*smoothstep(-24.0,-7.0,ahead),blow=(wind_flow.z+gust)*supple;
+            float tall=max(0.0,world.y-MODEL_MATRIX[3].y),across=dot(world.xz,vec2(-wind_flow.y,wind_flow.x));
+            float roll=.5+.5*sin(wind_flow.w-along*.55+sin(across*.35)*1.2);
+            float bend=blow*(.30+.70*roll)*.30*(1.0-exp(-tall*1.5)),flutter=blow*.035*UV.y*sin(wind_flow.w*2.7+world.x*3.1+world.z*2.3+world.y*1.9);
+            vec3 push=vec3(wind_flow.x*(bend+flutter),-bend*.22*min(tall,1.0),wind_flow.y*(bend+flutter));
+            VERTEX+=(push*mat3(MODEL_MATRIX))/max(dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz),.0001);
+            crest=gust*roll*supple*(1.0-smoothstep(.8,2.0,tall));
         }
         void fragment() {
             float vein=smoothstep(.035,.0,abs(UV.x-.5))*.04;
-            ALBEDO=tint.rgb*COLOR.rgb*(.93+UV.y*.10)+vein;
+            ALBEDO=(tint.rgb*COLOR.rgb*(.93+UV.y*.10)+vein)*(1.0+.26*crest);
             ROUGHNESS=.93;
             BACKLIGHT=tint.rgb*.16;
         }
         """ } } .WithTint(tint);
+    // Wood and mushrooms wear the same colours but do not bend.
+    internal static Material Stiff(Color tint){var material=(ShaderMaterial)Foliage(tint);material.SetShaderParameter("supple",0f);return material;}
 
     internal static (Mesh Trunk,Mesh Crown) Tree(int type,int seed,bool feature=false)
     {

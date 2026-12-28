@@ -17,7 +17,9 @@ public enum ChaoFindGesture
     // at the berries
     Pick, Munch,
     // after a butterfly
-    Leap
+    Leap,
+    // in the wind
+    Soar, Brace
 }
 public readonly record struct ChaoFindBeat(ChaoFindGesture Gesture,float Seconds);
 public sealed record ChaoFindPlan(ChaoFindFeeling Feeling,float Liking,IReadOnlyList<ChaoFindBeat> Examine,IReadOnlyList<ChaoFindBeat> Verdict)

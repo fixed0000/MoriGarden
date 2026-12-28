@@ -33,7 +33,11 @@ public static class ExpeditionMoments
         new("dared","Dared at last","Give a timid Pet time at the river","{0} was scared and jumped","cf9a2e"),
         new("animal","Somebody lives here","Walk quietly near the wild animals","{0} met an animal","8c8a4a"),
         new("called","Come and see!","Go along when a Pet calls you","{0} showed you a find","d0776a"),
-        new("together","Two heads are better","Friends like to look together","{0} studied a find with a friend","9a6fae")
+        new("together","Two heads are better","Friends like to look together","{0} studied a find with a friend","9a6fae"),
+        new("wind","Riding the wind","A gust runs over the meadow","{0} spread its arms in the wind","6fa08c"),
+        new("photo","All in one picture","Press P and call everybody","{0} was in a picture with you","c98452"),
+        new("seek","Found you!","Press O and close your eyes","You found {0}","6d9a50"),
+        new("well-hidden","Where can it be?","Some Pets hide very, very well","Nobody could find {0}","8574b0")
     };
     public static ExpeditionMoment? Find(string id)=>All.FirstOrDefault(m=>m.Id==id);
     // True only for the very first time.

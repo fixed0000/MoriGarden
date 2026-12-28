@@ -203,6 +203,6 @@ internal sealed class HideAndSeek : MeadowPlay
     }
     private void Remember(ExpeditionCompanion pet,string what,string text,float joy)
     {
-        var state=pet.Pet.State;state.EnjoyPlay(8,what,EventId(what,pet));state.History.Record(ChaoMemoryKind.Pleasant,what,nav.Area,text,joy,.5f);
+        finds.Mark(pet,what=="hide-and-seek" ? "seek" : "well-hidden");var state=pet.Pet.State;state.EnjoyPlay(8,what,EventId(what,pet));state.History.Record(ChaoMemoryKind.Pleasant,what,nav.Area,text,joy,.5f);
     }
 }

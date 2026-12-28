@@ -94,10 +94,10 @@ public partial class GardenGame
             Check(journal.PetsOpen && !journal.MapOpen && journal.PetText.StartsWith(pet.Name,StringComparison.Ordinal) && journal.PetText.Contains("1 of 23") && journal.TasteTexts.Contains("Old well"),"The Pets page shows what the first Pet loves: "+journal.PetText);
             journal.SelectPet("book-b");Check(journal.PetText.Contains("Pip") && journal.PetText.Contains("Has not studied") && journal.DiaryTexts.Length==1,"A Pet without a visit has an empty page");
             journal.TurnToMoments();await Frames(3);
-            Check(journal.MomentsOpen && !journal.PetsOpen && journal.ProgressText.Contains("0 of 16") && journal.MomentText("rainbow").StartsWith("? | When the rain",StringComparison.Ordinal),"The page of moments has sixteen empty places with hints");
+            Check(journal.MomentsOpen && !journal.PetsOpen && journal.ProgressText.Contains("0 of 20") && journal.MomentText("rainbow").StartsWith("? | When the rain",StringComparison.Ordinal),"The page of moments has sixteen empty places with hints");
             expeditionTeam!.Discoveries.Mark(expeditionTeam.Members[1],"rainbow");expeditionTeam.Discoveries.Mark(expeditionTeam.Members[2],"rainbow");
-            journalCheckIn=0;toast.Text="";WatchJournal(1);Check(toast.Text.Contains("Under the rainbow") && toast.Text.Contains("1 of 16"),"The first time is announced");
-            journal.TurnToMoments();Check(journal.MomentText("rainbow")=="Under the rainbow | Fern looked up at the rainbow | 2 times" && journal.ProgressText.Contains("1 of 16"),"The stamp says who it was and how often");
+            journalCheckIn=0;toast.Text="";WatchJournal(1);Check(toast.Text.Contains("Under the rainbow") && toast.Text.Contains("1 of 20"),"The first time is announced");
+            journal.TurnToMoments();Check(journal.MomentText("rainbow")=="Under the rainbow | Fern looked up at the rainbow | 2 times" && journal.ProgressText.Contains("1 of 20"),"The stamp says who it was and how often");
             journal.Turn(false);Check(!journal.MomentsOpen && journal.ProgressText.Contains("1 of 23"),"The other pages come back");
             Press(Key.N);Check(!JournalOpen,"N closes it");
             Seen("book-b","meadow/lost-kite",ChaoFindFeeling.Loves,.8f,pet.Expedition.ExplorationSeconds+20);pet.Expedition.ExplorationSeconds+=200;

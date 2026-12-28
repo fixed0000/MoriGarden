@@ -37,7 +37,7 @@ internal static class JournalChecks
         foreach(int i in Enumerable.Range(0,DiscoveryMemory.Capacity))foreach(string who in new[]{"one","two"})progress.Memory(who).Notice("other/"+i,100+i);
         check(progress.Memory("one").Find("meadow/a")==null && ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Studied,"A page stays filled after the visit itself is forgotten");
         var walkers=new ExpeditionProgress{ExplorationSeconds=77};
-        check(ExpeditionMoments.All.Count==16 && ExpeditionMoments.All.Select(m=>m.Id).Distinct().Count()==16 && ExpeditionMoments.All.Select(m=>m.Title).Distinct().Count()==16,"Sixteen different moments");
+        check(ExpeditionMoments.All.Count==20 && ExpeditionMoments.All.Select(m=>m.Id).Distinct().Count()==20 && ExpeditionMoments.All.Select(m=>m.Title).Distinct().Count()==20,"Twenty different moments");
         check(ExpeditionMoments.Mark(walkers,"one","rainbow") && !ExpeditionMoments.Mark(walkers,"two","rainbow") && walkers.Moments["rainbow"] is {Pet:"one",At:77,Times:2},"The stamp belongs to the first one; later times are only counted");
         check(!ExpeditionMoments.Mark(walkers,"one","nonsense") && !ExpeditionMoments.Mark(walkers,"","puddle") && ExpeditionMoments.Seen(walkers)==1,"Unknown moments and nameless Pets leave no stamp");
         walkers.Moments["old-idea"]=new(){Pet="one",Times=3};walkers.Moments["puddle"]=new(){Pet="one",At=double.NaN,Times=-4};walkers.Moments["story"]=null!;walkers.Validate();

@@ -79,6 +79,8 @@ internal static class NatureTerrain
             uniform vec2 mask_origin;
             uniform vec2 mask_size;
             uniform float wet=0.0;
+            global uniform vec4 wind_flow;
+            global uniform vec4 wind_gust;
             uniform sampler2D pools : filter_linear, repeat_disable, hint_default_black;
             varying vec3 world;
             float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -101,6 +103,10 @@ internal static class NatureTerrain
                 float hollow=texture(pools,(world.xz-mask_origin)/mask_size).r,rim=mix(1.02,.30,wet*(2.0-wet));
                 float pool=step(.004,hollow)*smoothstep(rim-.01,rim+.09,hollow+(noise(world.xz*2.6)-.5)*.22);
                 base*=1.0-.26*wet;
+                // A gust runs over the grass as light bands.
+                float along=dot(world.xz,wind_flow.xy),ahead=along-wind_gust.x,across=dot(world.xz,vec2(-wind_flow.y,wind_flow.x));
+                float gust=wind_gust.y*(1.0-smoothstep(0.0,4.0,ahead))*smoothstep(-24.0,-7.0,ahead),roll=.5+.5*sin(wind_flow.w-along*.55+sin(across*.35)*1.2+noise(world.xz*.6)*1.4);
+                base*=1.0+.20*gust*roll*roll*(1.0-smoothstep(.04,.6,mask.r))*(1.0-mask.a);
                 ALBEDO=mix(base*(.94+grain*.12),mix(vec3(.16,.19,.20),vec3(.56,.68,.77),pow(1.0-clamp(dot(normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz),vec3(0.0,1.0,0.0)),0.0,1.0),2.6)),pool*.82); ROUGHNESS=mix(.97-.12*wet,.20,pool); SPECULAR=mix(.5,.34,pool);
                 NORMAL=normalize(mix(NORMAL,(VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz,pool));
             }

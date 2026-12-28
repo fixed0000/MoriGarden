@@ -10,8 +10,8 @@ public partial class ImportedChao
     {
         ChaoFindGesture.Spot or ChaoFindGesture.Wonder or ChaoFindGesture.Recoil=>ChaoExpression.Surprised,
         ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug or ChaoFindGesture.Smile or ChaoFindGesture.Munch or ChaoFindGesture.Wave or ChaoFindGesture.Greet=>ChaoExpression.Happy,
-        ChaoFindGesture.Twirl or ChaoFindGesture.Cheer or ChaoFindGesture.Splash or ChaoFindGesture.Leap=>ChaoExpression.Delighted,
-        ChaoFindGesture.Queasy or ChaoFindGesture.ShakeOff=>ChaoExpression.Annoyed,
+        ChaoFindGesture.Twirl or ChaoFindGesture.Cheer or ChaoFindGesture.Splash or ChaoFindGesture.Leap or ChaoFindGesture.Soar=>ChaoExpression.Delighted,
+        ChaoFindGesture.Queasy or ChaoFindGesture.ShakeOff or ChaoFindGesture.Brace=>ChaoExpression.Annoyed,
         ChaoFindGesture.CoverEars or ChaoFindGesture.Cower=>ChaoExpression.Afraid,
         ChaoFindGesture.Yawn=>ChaoExpression.Sleepy,ChaoFindGesture.Shrug=>ChaoExpression.Neutral,
         _=>ChaoExpression.Curious
@@ -24,7 +24,7 @@ public partial class ImportedChao
         {
             ChaoFindGesture.Sniff when Passed(.45f,1.75f)=>"sniff",ChaoFindGesture.Knock when Passed(.40f,.72f,1.04f)=>"stomp",
             ChaoFindGesture.CallInside when Passed(.35f)=>"voice",ChaoFindGesture.Greet when Passed(.25f)=>"voice",
-            ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug when Passed(.30f)=>"coo",ChaoFindGesture.Twirl or ChaoFindGesture.Cheer when Passed(.10f)=>"cheer",ChaoFindGesture.Leap when Passed(.34f)=>"voice",
+            ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug when Passed(.30f)=>"coo",ChaoFindGesture.Twirl or ChaoFindGesture.Cheer when Passed(.10f)=>"cheer",ChaoFindGesture.Leap when Passed(.34f)=>"voice",ChaoFindGesture.Soar when Passed(.60f)=>"cheer",
             ChaoFindGesture.Sneeze when Passed(.78f)=>"huff",ChaoFindGesture.Queasy when Passed(.35f)=>"grumble",ChaoFindGesture.ShakeOff when Passed(.20f)=>"huff",
             ChaoFindGesture.Munch when Passed(.12f,.62f)=>"bite",ChaoFindGesture.Recoil when Passed(.02f)=>"yelp",ChaoFindGesture.Yawn or ChaoFindGesture.Shrug when Passed(.30f)=>"sigh",ChaoFindGesture.Smile when Passed(.25f)=>"coo",_=>null
         };
@@ -165,6 +165,22 @@ public partial class ImportedChao
                 float k=t/seconds,crouch=Mathf.SmoothStep(0,.22f,k)*(1-Mathf.SmoothStep(.24f,.34f,k)),air=k>.28f && k<.80f ? Mathf.Sin((k-.28f)/.52f*Mathf.Pi) : 0,land=Mathf.SmoothStep(.78f,.86f,k)*(1-Mathf.SmoothStep(.88f,1,k));
                 at+=new Vector3(0,.17f*air-.030f*(crouch+.8f*land),.030f*air);turn=new(.16f*crouch-.10f*air+.12f*land,0,0);look=new(-.10f*crouch-.26f*air,0,0);
                 Paws(new Vector3(Mathf.Lerp(-.2f,-2.75f,air)+.7f*crouch,.05f,.35f+.15f*air));
+                break;
+            }
+            case ChaoFindGesture.Soar:
+            {
+                // Arms out wide on its toes, leans into the wind and tips from wing to wing.
+                float bank=Mathf.Sin(t*2.6f),lift=.5f+.5f*Mathf.Sin(t*3.3f);
+                at+=new Vector3(.012f*bank*w,(.020f+.020f*lift)*w,.020f*w);turn=new(.20f*w,.05f*bank*w,.20f*bank*w);look=new(-.24f*w,0,-.10f*bank*w);
+                pawR=new(-.20f*w,0,(1.42f+.16f*bank)*w);pawL=new(-.20f*w,0,(-1.42f+.16f*bank)*w);
+                break;
+            }
+            case ChaoFindGesture.Brace:
+            {
+                // Low, leaning hard into it, one paw before the face; the wind still pushes it about.
+                float push=Mathf.Sin(Time.GetTicksMsec()*.011f)*.6f+Mathf.Sin(Time.GetTicksMsec()*.0237f)*.4f;
+                at+=new Vector3(.004f*push*w,-.026f*w,-.012f*(1+push)*w);turn=new((.30f+.035f*push)*w,0,.030f*push*w);look=new(.16f*w,.04f*push*w,0);
+                pawR=new(-1.90f*w,-.52f*w,.04f*w);pawL=new((.55f+.06f*push)*w,0,-.42f*w);squint=true;
                 break;
             }
             case ChaoFindGesture.Splash:
