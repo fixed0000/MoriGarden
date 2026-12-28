@@ -54,6 +54,14 @@ public partial class GardenGame
         }
     }
 
+    // The closest camera looks at this hero's own face and shoulders.
+    private void BindPortrait()
+    {
+        cameraRig.PortraitOf=player;
+        if(avatarWalk?.Skeleton is {} bones && bones.FindBone("eye.L") is >=0 and var eye)
+            cameraRig.PortraitHeight=bones.GetBoneGlobalRest(eye).Origin.Y-.055f;
+    }
+
     private void MovePlayer(float dt,Vector3? checkDirection=null)
     {
         Vector3 before = player.Position;

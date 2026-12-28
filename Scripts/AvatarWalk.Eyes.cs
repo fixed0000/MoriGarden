@@ -55,7 +55,7 @@ internal sealed partial class AvatarWalk
         var centre=(skeleton.GetBoneRest(eyes[0]).Origin+skeleton.GetBoneRest(eyes[1]).Origin)*.5f;
         var aim=fixation*(1-.85f*amplitude);
         aim.X+=.22f*turn+.21f*scan*Mathf.Cos(restTime*2.6f);
-        aim.Y+=.12f*descent-.08f*ascent-.09f*stretch;
+        aim.Y+=.12f*descent-.08f*ascent;
         float convergence=0;
         if(target is Vector3 world)
         {

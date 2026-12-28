@@ -63,6 +63,7 @@ public partial class GardenGame
         horizonLightWait=0;
         UpdateHorizon(0);
         cameraRig.SetWaterPresentation(zone);
+        BindPortrait();
     }
 
     private void SaveDisplaySetting(string section,string key,Variant value)

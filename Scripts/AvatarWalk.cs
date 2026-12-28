@@ -107,6 +107,11 @@ internal sealed partial class AvatarWalk
                 : new(0,.075f*ascent+.16f*apex+.018f*descent,-.18f+.125f*descent);
             sole.Target=offset.Lerp(air*LegScale,jumpArms);
             sole.Roll=Mathf.Lerp(roll*amplitude,(front ? .04f : .46f)*(1-descent),jumpArms);
+            if(side>0 && ToeTap is > 0 and var tap)
+            {
+                sole.Roll-=.27f*tap;          // the heel stays down, the toe goes up
+                sole.Target+=Vector3.Up*.016f*tap;
+            }
             if(sole.Plant!=null)
             {
                 Vector3 reach=skeleton.GetBoneGlobalRest(joints["Foot"+suffix]).Origin+sole.Target-
@@ -148,15 +153,12 @@ internal sealed partial class AvatarWalk
             if (!holding)
             {
                 float free=1-Mathf.Clamp(reach+toss+jumpArms+amplitude,0,1);
-                // Shade the eyes with one hand, or stretch both arms with a trailing elbow.
+                // Shade the eyes with one hand, or put both hands on the hips (HandOnHip).
                 if(side>0)
                 {
                     shoulder=shoulder.Lerp(new(outward*.7f,.28f,.86f),scan*free);
                     elbow=elbow.Lerp(new(-outward*.72f,.98f,.22f),scan*scan*free);
                 }
-                float extension=Mathf.SmoothStep(.06f,.97f,stretch)*free;
-                shoulder=shoulder.Lerp(new(outward*.65f,1,.23f),extension);
-                elbow=elbow.Lerp(new(-outward*.27f,1,.12f),extension*extension);
                 float drive=side==lead ? -1 : 1;
                 shoulder=shoulder.Lerp(new(outward*(.5f+.56f*descent),-.54f+.48f*ascent,drive*(1-descent)+.21f),jumpArms);
                 elbow=elbow.Lerp(new(outward*.39f,.36f+.54f*drive-.83f*descent,.65f+.4f*drive),jumpArms);
@@ -165,6 +167,7 @@ internal sealed partial class AvatarWalk
             elbow=elbow.Lerp(new(-outward*.14f,.45f,1),toss);
             Aim(upper,shoulder);
             Aim(lower,elbow);
+            HandOnHip(suffix,outward,holding ? 0 : waiting*(1-Mathf.Clamp(reach+toss+jumpArms+amplitude,0,1)));
         }
     }
 
@@ -172,7 +175,7 @@ internal sealed partial class AvatarWalk
     {
         float free=1-Mathf.Clamp(pitch*1.8f,0,1);
         AimRotation("spine.001",Quaternion.FromEuler(new(pitch+lean*free,twist*free,roll+bank*free)));
-        AimRotation("spine.005",Quaternion.FromEuler(new(headFollow.Y+pitch*.64f+lean*.21f-.17f*stretch*free+(.24f*descent-.12f*ascent)*jumpArms,look*free+headFollow.X,roll*.35f)));
+        AimRotation("spine.005",Quaternion.FromEuler(new(headFollow.Y+pitch*.64f+lean*.21f+(.24f*descent-.12f*ascent)*jumpArms,look*free+headFollow.X,roll*.35f)));
     }
 
     private void StepLeg(string side,string toe,Vector3 offset,float roll,Vector3? normal=null)

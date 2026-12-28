@@ -18,10 +18,9 @@ internal sealed partial class AvatarWalk
     private float supportDrop, clock, pivot, turnTravel, lean, twist, bank, look;
     private float impact,lastYaw, turn, fall, land, impulse;
     private Vector3? lastPosition;
-    private float restTime, scan, stretch, stopAge=1, brake, lead=1, ascent, descent;
+    private float restTime, scan, stopAge=1, brake, lead=1, ascent, descent;
     private bool moving, secondIdle;
     internal float ScanWeight=>scan;
-    internal float StretchWeight=>stretch;
 
     // Secondary motion is driven by the motor. It never delays input or consumes gameplay RNG.
     private void Phrasing(float dt,float speed,bool grounded,float vertical,bool busy)
@@ -44,7 +43,7 @@ internal sealed partial class AvatarWalk
         float t=restTime-(secondIdle ? 9.4f : 7.6f);
         float envelope=Mathf.SmoothStep(0,.92f,t)*(1-Mathf.SmoothStep(2.15f,3.42f,t));
         scan=Mathf.MoveToward(scan,secondIdle ? 0 : envelope,dt*5);
-        stretch=Mathf.MoveToward(stretch,secondIdle ? envelope : 0,dt*5);
+        waiting=Mathf.MoveToward(waiting,secondIdle ? envelope : 0,dt*5);
     }
 
     internal void ClearSupport(){lastPosition=null;ResetEyes();}
@@ -65,7 +64,7 @@ internal sealed partial class AvatarWalk
         if(reset)
         {
             foreach(var foot in feet){foot.Plant=null;foot.Normal=Vector3.Up;foot.Height=0;}
-            restTime=scan=stretch=brake=0;moving=secondIdle=false;
+            restTime=scan=waiting=brake=0;moving=secondIdle=false;
             supportDrop=land=fall=turn=pivot=jumpArms=amplitude=stepSpeed=impact=runBlend=impulse=0;
         }
         lastPosition=at;
@@ -90,18 +89,18 @@ internal sealed partial class AvatarWalk
         float load=carrying ? .6f : 1;
         float recoil=brake*Mathf.Sin(stopAge*Mathf.Tau)*Mathf.Pow(1-stopAge,2);
         float yaw=.105f*Mathf.Sin(beat)*amplitude+.10f*scan+.07f*recoil*lead;
-        float shift=.032f*scan-.014f*stretch+.024f*recoil*lead+.022f*sway+.012f*calm*Mathf.Sin(clock*.96f);
+        float shift=.032f*scan-.026f*waiting+.024f*recoil*lead+.022f*sway+.012f*calm*Mathf.Sin(clock*.96f);
         float sink=.009f+.036f*amplitude+.014f*Mathf.Cos(2*phase-.9f)*amplitude+.066f*settle
-            +.034f*recoil+.009f*scan-.006f*stretch+.025f*Mathf.Abs(impulse)*6-.003f*breath*calm;
+            +.034f*recoil+.009f*scan+.005f*waiting+.025f*Mathf.Abs(impulse)*6-.003f*breath*calm;
         if(joints.TryGetValue("spine",out int root))
         {
             skeleton.SetBonePosePosition(root,skeleton.GetBoneRest(root).Origin+new Vector3(shift,-sink,0)*LegScale);
             AimRotation("spine",Quaternion.FromEuler(new(0,yaw,-shift)));
         }
-        lean=load*(amplitude*(.055f+.19f*runBlend)+impulse)+.14f*recoil-.075f*stretch+.11f*jumpArms*(1-descent)+.17f*settle+.012f*breath;
+        lean=load*(amplitude*(.055f+.19f*runBlend)+impulse)+.14f*recoil-.030f*waiting+.11f*jumpArms*(1-descent)+.17f*settle+.012f*breath;
         twist=(-yaw+turn*.15f)*load+.31f*scan;
         bank=-.025f*sway-turn*.12f;
-        look=.62f*scan+turn*.28f+calm*.16f*Mathf.Sin(clock*.86f)*Mathf.SmoothStep(.62f,1,Mathf.Sin(clock*.49f));
+        look=.62f*scan+WaitingLook+turn*.28f+calm*.16f*Mathf.Sin(clock*.86f)*Mathf.SmoothStep(.62f,1,Mathf.Sin(clock*.49f));
     }
 
     private Vector3 Support(Sole foot,CharacterBody3D? body,string side,Vector3 offset,bool stance,float dt)

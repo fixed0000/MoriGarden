@@ -121,8 +121,8 @@ public partial class GardenGame
             cameraRig.Orbit(motion.Relative);
         if (@event is InputEventMouseButton button && button.Pressed)
         {
-            if (button.ButtonIndex == MouseButton.WheelUp) cameraRig.Distance = Math.Max(3, cameraRig.Distance - .5f);
-            if (button.ButtonIndex == MouseButton.WheelDown) cameraRig.Distance = Math.Min(9, cameraRig.Distance + .5f);
+            if (button.ButtonIndex == MouseButton.WheelUp) cameraRig.Zoom(-1);
+            if (button.ButtonIndex == MouseButton.WheelDown) cameraRig.Zoom(1);
         }
     }
 

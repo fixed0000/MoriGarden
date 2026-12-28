@@ -9,6 +9,14 @@ public partial class ThirdPersonCamera : Node3D
     public float Pitch { get; set; } = .22f;
     internal float MinimumPitch=>WaterArt.HasWaterColumn(waterZone,focus) || WaterArt.HasWaterColumn(waterZone,View.GlobalPosition) ? -.39f : -.08f;
     public float Distance { get; set; } = 6.5f;
+    internal const float Farthest=9, Closest=.98f, PortraitStart=3;
+    // Closer than PortraitStart the camera rises to the hero's face and its lens gets longer, until only the face and
+    // the shoulders are in the picture. Everything else it follows (a race) keeps the usual nearest distance.
+    internal Node3D? PortraitOf { get; set; }
+    internal float PortraitHeight { get; set; } = 1.22f;
+    internal float Portrait { get; private set; }
+    private const float WideLens=65, LongLens=42;
+    internal void Zoom(int steps) => Distance=Mathf.Clamp(Distance+steps*(Distance+steps*.01f>PortraitStart ? .5f : .3f),Closest,Farthest);
     public Camera3D View { get; private set; } = null!;
     private readonly SphereShape3D immersedClearance=new() { Radius=.105f };
     private readonly SphereShape3D clearance = new() { Radius = .34f };
@@ -36,12 +44,17 @@ public partial class ThirdPersonCamera : Node3D
 
     public void Follow(Vector3 target, float dt, bool snap = false)
     {
-        Vector3 desired = target + Vector3.Up * 1.16f;
+        bool hero=PortraitOf is {} person && person.GlobalPosition.DistanceTo(target)<1;
+        float wanted=hero ? Distance : Mathf.Max(PortraitStart,Distance);
+        float portrait=1-Mathf.SmoothStep(Closest,PortraitStart,wanted);
+        Portrait=snap || !tracking ? portrait : Mathf.Lerp(Portrait,portrait,1-Mathf.Exp(-9*dt));
+        View.Fov=Mathf.Lerp(WideLens,LongLens,Portrait);
+        Vector3 desired = target + Vector3.Up * Mathf.Lerp(1.16f,PortraitHeight,Portrait);
         bool cut=snap || !tracking || focus.DistanceTo(desired)>5;
         focus=cut ? desired : focus.Lerp(desired,1-Mathf.Exp(-17*dt));
         tracking=true;
         Pitch=Mathf.Clamp(Pitch,MinimumPitch,.7f);
-        Vector3 offset = new Vector3(0, Mathf.Sin(Pitch), Mathf.Cos(Pitch)).Rotated(Vector3.Up, Yaw) * Distance;
+        Vector3 offset = new Vector3(0, Mathf.Sin(Pitch), Mathf.Cos(Pitch)).Rotated(Vector3.Up, Yaw) * wanted;
         var desiredEye=focus+offset;
         bool submerged=WaterArt.HasWaterColumn(waterZone,desiredEye) &&
             desiredEye.Y<WaterArt.Level(waterZone,desiredEye)-.02f;
@@ -51,7 +64,7 @@ public partial class ThirdPersonCamera : Node3D
             Transform = new Transform3D(Basis.Identity, focus), Motion = offset
         };
         var safe = GetWorld3D().DirectSpaceState.CastMotion(sweep);
-        float distance = Mathf.Max(.06f, Distance * safe[0] - .04f);
+        float distance = Mathf.Max(.06f, wanted * safe[0] - .04f);
         cameraDistance=cut || distance<cameraDistance ? distance :
             Mathf.Lerp(cameraDistance,distance,1-Mathf.Exp(-13*dt));
         View.GlobalPosition = focus + offset.Normalized()*cameraDistance;

@@ -154,6 +154,34 @@ public partial class GardenGame
             Stand(open,0);verticalSpeed=6.2f;float top=0;
             for(int i=0;i<60;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);await Film(i);top=Math.Max(top,player.Position.Y-ground);if(i==16)await Shot("jump");}
             Check(top>.6f && Mathf.Abs(player.Position.Y-ground)<.03f,$"it jumps {top:0.00} m and lands");
+            // ---- The wheel brings the camera to the face and the shoulders, and back.
+            Stand(open,0);
+            float usual=cameraRig.Distance,usualPitch=cameraRig.Pitch;
+            void Wheel(MouseButton button,int notches)
+            {
+                for(int i=0;i<notches;i++)_UnhandledInput(new InputEventMouseButton{ButtonIndex=button,Pressed=true});
+                for(int i=0;i<90;i++)cameraRig.Follow(player.Position,dt);
+            }
+            Vector2 Seen(Vector3 point)=>camera.UnprojectPosition(point)/GetViewport().GetVisibleRect().Size;
+            cameraRig.Yaw=0;cameraRig.Pitch=.08f;
+            Wheel(MouseButton.WheelUp,40);
+            var eyes=Seen((At("eye.L")+At("eye.R"))*.5f);var leftArm=Seen(At("UpperArm_L"));var rightArm=Seen(At("UpperArm_R"));var belt=Seen(At("spine"));
+            float gapToFace=camera.GlobalPosition.DistanceTo((At("eye.L")+At("eye.R"))*.5f);
+            Check(eyes.Y>.15f && eyes.Y<.55f && Mathf.Abs(eyes.X-.5f)<.06f && leftArm.Y<1 && rightArm.Y<1 && belt.Y>1 && gapToFace>.5f,
+                $"the closest view shows the face ({eyes.Y:0.00}) and the shoulders ({leftArm.Y:0.00}), not the belt ({belt.Y:0.00}); {gapToFace:0.00} m from the eyes");
+            if(DisplayServer.GetName()!="headless")
+                foreach(float yaw in new[]{0f,.7f,Mathf.Pi})
+                {
+                    HideNameTags();cameraRig.Yaw=yaw;cameraRig.Follow(player.Position,0,true);
+                    for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"zoom-{yaw:0.0}.png"));
+                }
+            var elsewhere=player.Position+Vector3.Right*4;
+            cameraRig.Follow(elsewhere,0,true);
+            Check(cameraRig.Portrait==0 && camera.GlobalPosition.DistanceTo(elsewhere)>2.4f,"somebody else (a race) is never filmed that close");
+            cameraRig.Follow(player.Position,0,true);Wheel(MouseButton.WheelDown,60);
+            Check(cameraRig.Distance==ThirdPersonCamera.Farthest && cameraRig.Portrait<.001f && Mathf.Abs(camera.Fov-65)<.1f,"the wheel takes the camera all the way back");
+            cameraRig.Distance=usual;cameraRig.Pitch=usualPitch;cameraRig.Follow(player.Position,0,true);
             Stand(open,0);
             float worstKnee=0,worstChange=0,turnLift=0;
             var previous=new Dictionary<string,float>();
@@ -177,7 +205,7 @@ public partial class GardenGame
             Check(turnLift>.015f,$"turn in place lifts a foot {turnLift:0.000} m");
             Check(worstKnee<=145.1f && worstChange<60,$"diagonal, reverse, stop: peak knee {worstKnee:0.0} degrees, peak delta {worstChange:0.0} degrees/frame");
             Stand(open,0);
-            float scan=0,stretch=0,narrow=0;
+            float scan=0,wait=0,narrow=0,raised=-9,hips=9;
             walk.ClearSupport();
             for(int i=0;i<1490;i++)
             {
@@ -193,14 +221,21 @@ public partial class GardenGame
                 }
                 if(i>=390 && i<690 || i>=1350)await Film(i);
                 if(scan<.95f && walk.ScanWeight>=.95f)await Shot("scan",.38f);
-                if(stretch<.95f && walk.StretchWeight>=.95f)await Shot("stretch",.38f);
+                if(wait<.95f && walk.WaitingWeight>=.95f){await Shot("waiting",.38f);await Shot("waiting-side",2.4f);await Shot("waiting-back",-6);}
+                if(walk.WaitingWeight>.95f)
+                    foreach(string side in new[]{"L","R"})
+                    {
+                        raised=Mathf.Max(raised,At("hand."+side).Y-At("UpperArm_"+side).Y);
+                        hips=Mathf.Min(hips,Mathf.Abs(At("hand."+side).X-At("spine").X)-Mathf.Abs(At("UpperLeg_"+side).X-At("spine").X));
+                    }
                 scan=Mathf.Max(scan,walk.ScanWeight);
-                stretch=Mathf.Max(stretch,walk.StretchWeight);
+                wait=Mathf.Max(wait,walk.WaitingWeight);
             }
             Check(narrow>.26f && narrow<.5f,$"scan narrows lids independently of blinking: {narrow:0.00}");
-            Check(scan>.95f && stretch>.95f && walk.StretchWeight>.8f,"both long idle variations play");
+            Check(scan>.95f && wait>.95f && walk.WaitingWeight>.8f,"both long idle variations play");
+            Check(raised<-.08f && hips>.04f,$"while waiting the hands rest on the hips: {-raised:0.00} m under the shoulders, {hips:0.00} m outside the legs");
             for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}
-            Check(walk.ScanWeight==0 && walk.StretchWeight==0,"movement clears idle");
+            Check(walk.ScanWeight==0 && walk.WaitingWeight==0,"movement clears idle");
             Stand(open,0);
             int left=bones.FindBone("eye.L"),right=bones.FindBone("eye.R");
             if(OS.HasEnvironment("MORI_PORTRAIT") && DisplayServer.GetName()!="headless")
