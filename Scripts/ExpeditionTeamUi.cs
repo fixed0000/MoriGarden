@@ -7,10 +7,12 @@ namespace Mori;
 
 internal partial class ExpeditionTeamUi : CanvasLayer
 {
+    private const float NoteSeconds=18;
+    internal string NotesText=>notes.Visible ? notes.Text : "";
     internal bool Choosing=>picker?.Visible==true;
     private Control? picker;
     private PanelContainer hud=null!;
-    private Label status=null!, count=null!;
+    private Label status=null!, count=null!, notes=null!;
     private Button depart=null!;
     private readonly List<string> selected=new();
     private readonly List<(Button Button,ExpeditionPet Pet)> cards=new();
@@ -21,10 +23,13 @@ internal partial class ExpeditionTeamUi : CanvasLayer
     {
         Layer=8;
         hud=new PanelContainer { OffsetLeft=-355,OffsetTop=-195,OffsetRight=-18,OffsetBottom=-68 };
+        hud.GrowVertical=Control.GrowDirection.Begin;
         AddChild(hud);hud.SetAnchorsPreset(Control.LayoutPreset.BottomRight,true); Style(hud);
         var box=new VBoxContainer();hud.AddChild(box);
         box.AddChild(new Label { Text="EXPEDITION TEAM",HorizontalAlignment=HorizontalAlignment.Center });
         status=new Label { HorizontalAlignment=HorizontalAlignment.Center };box.AddChild(status);
+        // What the last finds meant to the Pets.
+        notes=new Label { Name="FindNotes",Visible=false,AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new(300,0),Modulate=new("dfe9c9") };box.AddChild(notes);
         var row=new HBoxContainer();box.AddChild(row);
         foreach(var (label,command) in new[]{("Q · Call","Call"),("T · Wait","Wait"),("Y · Follow","Follow")})
         { var button=new Button { Text=label,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };row.AddChild(button);button.Pressed+=()=>Order?.Invoke(command); }
@@ -80,5 +85,9 @@ internal partial class ExpeditionTeamUi : CanvasLayer
     {
         hud.Visible=team!=null && visible;if(team==null)return;
         status.Text=string.Join(" · ",team.Members.Select(m=>m.Pet.State.Name))+"\n"+team.Message;
+        var fresh=team.Discoveries.Notes.Where(n=>team.Discoveries.Now-n.Time<NoteSeconds).TakeLast(2).ToArray();
+        string text=string.Join("\n",fresh.Select(n=>n.Text));
+        if(notes.Text!=text)notes.Text=text;
+        notes.Visible=text.Length>0;
     }
 }

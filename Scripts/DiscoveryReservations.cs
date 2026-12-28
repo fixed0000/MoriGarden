@@ -19,11 +19,15 @@ internal sealed class DiscoveryReservations
         var owner=commit ? registry.Begin(pet.Pet.Id,nameof(DiscoverySession)) : (ReservationOwner?)null;
         var delta=pet.Body.Position-item.GlobalPosition;delta.Y=0;
         float angle=Mathf.Atan2(delta.X,delta.Z);
-        for(int attempt=0;attempt<16;attempt++)
+        // Three rings of free ground close to the object, then the nearest points of the route graph.
+        for(int attempt=0;attempt<40;attempt++)
         {
-            float a=angle+attempt*.85f,radius=(item.Interaction==null ? .85f : .62f)+attempt/8*.75f;
+            bool close=attempt<24;
+            float a=angle+attempt*.85f,radius=close ? item.Reach+attempt/8*.18f : item.Reach+(attempt-24)/8*.75f;
             var raw=item.GlobalPosition+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*radius;raw.Y=nav.Height(raw.X,raw.Z)+.02f;
-            var point=item.Interaction!=null && nav.Safe(raw) ? raw : nav.Nearest(raw);
+            if(close && attempt>0 && !nav.Safe(raw))continue;
+            var point=nav.Safe(raw) ? raw : nav.Nearest(raw);
+            if(close && point!=raw && item.Interaction?.ApproachPoint==null)continue;
             if(attempt==0 && item.Interaction?.ApproachPoint is {} preferred && nav.Safe(preferred))point=preferred;
             var request=new ResourceRequest(registry.Key(area,"Discovery slot",$"{item.GetInstanceId()}/{pet.Pet.Id}"),
                 point,()=>GodotObject.IsInstanceValid(item) && item.IsInsideTree() && !item.IsQueuedForDeletion() &&
@@ -36,6 +40,16 @@ internal sealed class DiscoveryReservations
             return point;
         }
         return null;
+    }
+    internal string WhyNot(DiscoveryInterest item,ExpeditionCompanion pet,ExpeditionNavigation nav)
+    {
+        var reasons=new List<string>();
+        for(int i=0;i<8;i++)
+        {
+            var raw=item.GlobalPosition+new Vector3(Mathf.Sin(i*.785f),0,Mathf.Cos(i*.785f))*item.Reach;raw.Y=nav.Height(raw.X,raw.Z)+.02f;
+            bool safe=nav.Safe(raw);nav.Plan(pet.Body,safe ? raw : nav.Nearest(raw),null,out string why);reasons.Add((safe ? "" : "blocked ")+why);
+        }
+        return pet.Body.Position+" "+string.Join(" | ",reasons.Distinct());
     }
     internal bool Owns(ResourceReservation lease)=>registry.Owns(lease);
     // A shared handover rebinds the lease (new reservation id, same key and action).

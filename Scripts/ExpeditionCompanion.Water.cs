@@ -10,7 +10,7 @@ internal sealed partial class ExpeditionCompanion
     private enum WaterStage { Approach, Think, Detour, Wait, Cross, Retreat }
 
     private sealed record WaterRoute(Vector3 Near,Vector3 Far,Vector3 Heading,float Width,float Depth,
-        bool Swimmable,bool Landable,float Detour,string Source);
+        bool Swimmable,bool Landable,float Detour,string Source,ExpeditionCrossing? Over=null);
     private sealed class WaterTrip
     {
         internal readonly WaterRoute Route;
@@ -33,6 +33,7 @@ internal sealed partial class ExpeditionCompanion
     private bool waterCall;
     internal void ResetWaterTravel()
     {
+        StopCrossing();
         if(waterTrip is {} previous)
         {
             ChaoDecisionEngine.CancelThought(Pet.State,previous,"Crossing interrupted");
@@ -80,6 +81,8 @@ internal sealed partial class ExpeditionCompanion
         if(!ReadyForDiscovery || waterCheck>0 && (waterCheck<8 || Flat(lastWaterTarget,player)<6))return;
         waterCheck=1.15f;
         if(Pet.State.Energy<8 || FindWater(nav,player) is not {} route)return;
+        // There is a bridge or a row of stones close by: no need to get wet, the ordinary route leads over it.
+        if(route.Over!=null && route.Detour<Flat(Body.Position,player)*2+16 && !LovesSwimming){waterCheck=3;return;}
         lastWaterTarget=player;
         var trip=new WaterTrip(route,player) { Called=waterCall };
         waterCall=false;
@@ -97,6 +100,7 @@ internal sealed partial class ExpeditionCompanion
         UpdateGoal(route.Near);
     }
 
+    private bool LovesSwimming=>Pet.State.SwimAbility>=450 && Pet.State.Energy>45 && ChaoCreativeSkills.Individual(Pet.Id,"rather swims")<.35f;
     private WaterRoute? FindWater(ExpeditionNavigation nav,Vector3 player)
     {
         if(nav.Area!=WorldCatalog.Meadow)return null;
@@ -137,7 +141,7 @@ internal sealed partial class ExpeditionCompanion
             var middle=near.Lerp(far,.5f);
             string source=middle.X<24 ? "crossing/pond" : middle.Z<-30 ? "crossing/lake" : "crossing/river";
             bool landing=Mathf.Abs(near.Y-far.Y)<.44f;
-            return new(near,far,direction,t-first,depth,clear,landing,land,source);
+            return new(near,far,direction,t-first,depth,clear,landing,land,source,nav.CrossingOn(path));
         }
         if(first<0)return null;
         var bank=origin+direction*Mathf.Max(0,first-.62f);
@@ -148,7 +152,7 @@ internal sealed partial class ExpeditionCompanion
         float length=0;
         for(int i=1;i<detour.Length;i++)length+=Flat(detour[i-1],detour[i]);
         var sourceId=bank.X<24 ? "crossing/pond" : bank.Z<-30 ? "crossing/lake" : "crossing/river";
-        return new(bank,other,direction,30,depth,false,false,detour.Length>0 ? length : 180,sourceId);
+        return new(bank,other,direction,30,depth,false,false,detour.Length>0 ? length : 180,sourceId,nav.CrossingOn(detour));
     }
 
     private sealed record WaterFacts(string? Blocked,float Effort,float Seconds,float Success,float Danger);
@@ -313,6 +317,7 @@ internal sealed partial class ExpeditionCompanion
         float surface=nav.Water.LevelAt(point);
         bool immersed=IsImmersed(nav);
         if(!immersed)blockedWaterPosition=null;
+        else if(crossing is {} fallen)FellIn(fallen,nav);
         if(waterTrip is not { Stage:WaterStage.Cross or WaterStage.Retreat } && immersed)
         {
             if(blockedWaterPosition is {} blocked && Flat(Body.Position,blocked)<.35f)

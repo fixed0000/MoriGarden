@@ -15,8 +15,8 @@ internal sealed partial class DiscoverySystem
     private DiscoverySession? playerStudy;
     private (DiscoveryInterest Item,string Text,double Until)? invitationFeedback;
     internal string? PlayerInvitationButton=>!Enabled || !PlayerInvitationsEnabled ? null :
-        playerInvitation!=null || playerStudy!=null ? "Отменить приглашение · U" :
-        indicator.Current!=null ? "Позвать на исследование · U" : null;
+        playerInvitation!=null || playerStudy!=null ? "Cancel invitation · U" :
+        indicator.Current!=null ? "Invite to explore · U" : null;
 
     private bool IsUsable(DiscoveryInterest item)=>GodotObject.IsInstanceValid(item) &&
         item.IsInsideTree() && !item.IsQueuedForDeletion() && item.Usable(owner());
@@ -40,13 +40,13 @@ internal sealed partial class DiscoverySystem
         if(playerInvitation!=null)
         {
             EndPlayerApproach("Player cancelled invitation");
-            return "Приглашение отменено";
+            return "Invitation cancelled";
         }
         if(playerStudy is {} study)
         {
             playerStudy=null;
             Cancel(study.Pet,"player cancelled invitation");
-            return "Исследование отменено";
+            return "Exploration cancelled";
         }
         return indicator.Current is {} item ? BeginPlayerInvitation(item,player) : null;
     }
@@ -65,9 +65,9 @@ internal sealed partial class DiscoverySystem
             if(pet.Action is {} action && pet.Lifecycle.Owns(action))
                 invitation.Approaches.Add(new(pet,action,spot));
         }
-        if(invitation.Approaches.Count==0)return "Никто не смог подойти к объекту";
+        if(invitation.Approaches.Count==0)return "Nobody could reach it";
         playerInvitation=invitation;
-        return "Подходят: "+string.Join(", ",invitation.Approaches.Select(a=>a.Pet.Pet.State.Name));
+        return "On the way: "+string.Join(", ",invitation.Approaches.Select(a=>a.Pet.Pet.State.Name));
     }
 
     private void EndPlayerApproach(string reason,bool restore=true)
@@ -114,13 +114,13 @@ internal sealed partial class DiscoverySystem
         var plan=Choose(actor,item);
         if(Start(actor,item,plan,Memory(actor).Find(item.Definition.Id)==null))
             playerStudy=sessions[actor.Pet.Id];
-        else invitationFeedback=(item,actor.Pet.State.Name+" · Не стал исследовать",Now+4);
+        else invitationFeedback=(item,actor.Pet.State.Name+" · Not interested",Now+4);
     }
 
     private string? PlayerInvitationLabel(DiscoveryInterest item)
     {
         if(playerInvitation is {} invitation && invitation.Item==item)
-            return "Подход · "+string.Join(", ",invitation.Approaches.Select(a=>a.Pet.Pet.State.Name))+"\nU · Отменить";
+            return "On the way · "+string.Join(", ",invitation.Approaches.Select(a=>a.Pet.Pet.State.Name))+"\nU · Cancel";
         return invitationFeedback is {} feedback && feedback.Item==item ? feedback.Text : null;
     }
 }

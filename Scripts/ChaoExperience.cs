@@ -7,13 +7,16 @@ internal static class ChaoExperience
 {
     internal static string AreaTitle(string area)=>WorldCatalog.Default.Areas.TryGetValue(area,out var definition) ?
         System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(definition.Title.ToLowerInvariant()) : "a quiet place";
-    internal static void Study(PetState pet,DiscoveryDefinition item,bool requested,string? guide=null)
+    internal static void Study(PetState pet,DiscoveryDefinition item,bool requested,string? guide=null,ChaoFindPlan? find=null,string? title=null)
     {
         pet.ObserveEvent(ChaoStateEvent.DiscoveryFinished,item.Id);
         string place=AreaTitle(item.AreaId);
         var kind=guide!=null ? ChaoMemoryKind.SharedStudy : requested ? ChaoMemoryKind.PlayerDiscovery : ChaoMemoryKind.IndependentStudy;
         string description=guide!=null ? $"Explored a discovery with {guide}'s guidance." : requested ? $"Studied something interesting in {place} with your encouragement." : $"Explored something interesting in {place} independently.";
-        if(pet.History.Record(kind,item.Id,item.AreaId,description,.65f,.55f,place:item.Position))
+        var (valence,importance)=find==null ? (.65f,.55f) : ChaoFindReactions.Feels(find.Feeling);
+        if(find!=null && title!=null)description=ChaoFindReactions.Remembers(find.Feeling,title.ToLowerInvariant())+(guide!=null ? $" {guide} showed the way." : requested ? " You asked for it." : "");
+        if(find?.Feeling==ChaoFindFeeling.Scared)pet.ObserveEvent(ChaoStateEvent.Frightened,item.Id);
+        if(pet.History.Record(kind,item.Id,item.AreaId,description,valence,importance,place:item.Position))
             pet.History.Grow(pet,item.Id,"Curiosity",.18f);
     }
     // ---- U.7 physical experience: one record per event, bound to its place and object. ----

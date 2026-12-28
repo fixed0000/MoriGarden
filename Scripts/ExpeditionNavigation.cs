@@ -24,6 +24,11 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
     private readonly Node3D world;
     internal string Area { get; }
     public NavigationContext Ground { get; }
+    // Structures over the water. Each is one link of the graph between two banks, open only to those who may use it.
+    internal IReadOnlyList<ExpeditionCrossing> Crossings { get; }
+    private readonly List<(ExpeditionCrossing Way,long West,long East)> links=new();
+    // How much longer the way over a structure seems to a companion; null: it cannot use it. Unset: nobody uses it.
+    internal Func<CharacterBody3D,ExpeditionCrossing,float?>? CrossingCost;
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
     internal NaturalWaterBody Water=>water;
     internal ChaoFlightSurface FlightSurface { get; }
@@ -69,6 +74,52 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
                        SafeBetween(a,b,.25f,space) && SafeBetween(a,b,.5f,space) && SafeBetween(a,b,.75f,space))
                         graph.ConnectPoints(pointId,other);
                 }
+        Crossings=Area==WorldCatalog.Meadow ? ExpeditionCrossing.In(world).ToArray() : Array.Empty<ExpeditionCrossing>();
+        foreach(var way in Crossings)
+        {
+            long west=id++,east=id++;
+            if(!Bank(way.West,west,space) | !Bank(way.East,east,space))continue;
+            graph.ConnectPoints(west,east);links.Add((way,west,east));
+            graph.SetPointDisabled(west);graph.SetPointDisabled(east);
+        }
+    }
+    private bool Bank(Vector3 at,long id,PhysicsDirectSpaceState3D space)
+    {
+        at.Y=Height(at.X,at.Z)+.02f;graph.AddPoint(id,at);
+        var center=new Vector2I(Mathf.RoundToInt(at.X/grid),Mathf.RoundToInt(at.Z/grid));int joined=0;
+        for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+            if(cells.TryGetValue(center+new Vector2I(x,z),out long other) && graph.GetPointPosition(other) is var p && Mathf.Abs(p.Y-at.Y)<.8f &&
+                SafeBetween(at,p,.25f,space) && SafeBetween(at,p,.5f,space) && SafeBetween(at,p,.75f,space)){graph.ConnectPoints(id,other);joined++;}
+        return joined>0;
+    }
+    private void OpenCrossings(CharacterBody3D? actor)
+    {
+        foreach(var (way,west,east) in links)
+        {
+            float? cost=actor==null ? null : CrossingCost?.Invoke(actor,way);
+            foreach(long end in new[]{west,east}){graph.SetPointDisabled(end,cost==null);graph.SetPointWeightScale(end,cost ?? 1);}
+        }
+    }
+    // The next step of a route leads over a structure: which one, and in which direction.
+    internal (ExpeditionCrossing Way,bool Eastward)? CrossingBetween(Vector3 from,Vector3 to,float near=.6f)
+    {
+        foreach(var (way,_,_) in links)
+        {
+            if(ExpeditionCompanion.Flat(to,way.East)<.1f && ExpeditionCompanion.Flat(from,way.West)<near)return (way,true);
+            if(ExpeditionCompanion.Flat(to,way.West)<.1f && ExpeditionCompanion.Flat(from,way.East)<near)return (way,false);
+        }
+        return null;
+    }
+    internal ExpeditionCrossing? CrossingOn(IReadOnlyList<Vector3> path)
+    {
+        for(int i=1;i<path.Count;i++)if(CrossingBetween(path[i-1],path[i],.1f) is {} link)return link.Way;
+        return null;
+    }
+    // Standing on a structure above the water.
+    internal ExpeditionCrossing? CrossingUnder(Vector3 at,float feet)
+    {
+        var xz=new Vector2(at.X,at.Z);
+        return links.Count==0 || water.Depth(xz)<=.015f || feet<water.LevelAt(xz)+.04f ? null : links.Select(l=>l.Way).FirstOrDefault(w=>w.LegUnder(at)>=0);
     }
     private bool SafeBetween(Vector3 from,Vector3 to,float weight,PhysicsDirectSpaceState3D space)
     {
@@ -107,6 +158,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
     }
     public Vector3[] Path(Vector3 from,Vector3 to)
     {
+        OpenCrossings(null);
         long a=ClosestPoint(from), b=ClosestPoint(to);
         return a<0 || b<0 ? System.Array.Empty<Vector3>() : graph.GetPointPath(a,b);
     }
@@ -130,6 +182,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
         bool Clear(Vector3 a,Vector3 b) => ChaoGroundNavigation.CheckSegment(actor,a,b,Ground)==GroundRejection.None;
         if(blocked==null && from.DistanceSquaredTo(goal)<4 && Clear(from,target.Floor))
         {reason="";return new[]{target.Floor};}
+        bool Joined(Vector3 a,Vector3 b) => CrossingBetween(a,b,.1f)!=null || Clear(a,b);
         var starts=Connectors(from).Where(id=>Clear(from,graph.GetPointPosition(id))).Take(3).ToArray();
         if(starts.Length==0)
         {
@@ -143,6 +196,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
             return Array.Empty<Vector3>();
         }
 
+        OpenCrossings(actor);
         graph.Blocked=blocked;
         graph.NeighborFilterEnabled=blocked!=null;
         try
@@ -154,7 +208,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
                     if(path.Length==0)continue;
                     // Validate the adjoining edges where the body's size and
                     // current blockers can differ from the shared graph sample.
-                    if(path.Length>1 && (!Clear(path[0],path[1]) || !Clear(path[^2],path[^1])))continue;
+                    if(path.Length>1 && (!Joined(path[0],path[1]) || !Joined(path[^2],path[^1])))continue;
                     var result=new Vector3[path.Length+1];
                     path.CopyTo(result,0);
                     result[^1]=target.Floor;
@@ -166,6 +220,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
         {
             graph.NeighborFilterEnabled=false;
             graph.Blocked=null;
+            OpenCrossings(null);
         }
         reason="no graph path between safe connectors";
         return Array.Empty<Vector3>();

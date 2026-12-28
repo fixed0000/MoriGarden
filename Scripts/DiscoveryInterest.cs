@@ -11,6 +11,48 @@ internal partial class DiscoveryInterest : Node3D
     internal bool Available { get; set; }=true;
     internal bool HasImplementedInteraction=>Interaction!=null || Definition.Reactions!=0;
     internal Vector3 LookPoint=>GlobalPosition+Vector3.Up*Definition.LookHeight;
+    // How far from the middle a Pet stands to reach it: close enough for a nose or a paw.
+    internal float Reach=>Interaction!=null ? .62f : Definition.Kind switch
+        {DiscoveryKind.Plant=>.48f,DiscoveryKind.Hidden=>.58f,DiscoveryKind.Sound=>.62f,DiscoveryKind.Stone=>.70f,DiscoveryKind.Shelter=>.74f,_=>.85f};
     internal bool Usable(PetState owner)=>GodotObject.IsInstanceValid(this) && IsInsideTree() && Available &&
         (Definition.RequiredFlag==null || owner.Expedition.AreaFlags.TryGetValue(Definition.AreaId,out var flags) && flags.Contains(Definition.RequiredFlag));
+
+    // The object answers: it bends under a paw or a nose and swings back, and gives off a few petals, drops or crumbs.
+    private Vector2 lean,leanSpeed;
+    private readonly System.Collections.Generic.Dictionary<Node3D,Quaternion> upright=new();
+    internal void Answer(ChaoFindGesture gesture,float time,float dt)
+    {
+        bool Passed(params float[] moments){foreach(float m in moments)if(time-dt<m && time>=m)return true;return false;}
+        float push=gesture switch
+        {
+            ChaoFindGesture.Sniff when Passed(.45f,1.75f)=>.5f,ChaoFindGesture.Poke when Passed(.60f,1.52f)=>1,ChaoFindGesture.Knock when Passed(.40f,.72f,1.04f)=>.25f,
+            ChaoFindGesture.Pat when Passed(.40f,1.24f,2.08f)=>.6f,ChaoFindGesture.Nuzzle when Passed(.40f,1.03f,1.66f)=>.7f,ChaoFindGesture.Sneeze when Passed(.80f)=>1.6f,
+            ChaoFindGesture.DipPaw when Passed(.70f,1.75f)=>.6f,ChaoFindGesture.Splash when Passed(.15f,.72f,1.29f,1.86f)=>1,ChaoFindGesture.Hug when Passed(.55f)=>.3f,_=>0
+        };
+        if(push<=0)return;
+        Nudge(push);
+        FindSparks.Burst(this,Definition.Kind,push);
+    }
+    private void Nudge(float push)
+    {
+        if(Definition.Kind is not (DiscoveryKind.Plant or DiscoveryKind.Sound or DiscoveryKind.Hidden))return;
+        if(upright.Count==0)foreach(var child in GetChildren())if(child is MeshInstance3D mesh)upright[mesh]=mesh.Quaternion;
+        float angle=GD.Randf()*Mathf.Tau;leanSpeed+=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*push*2.2f;SetProcess(true);
+    }
+    public override void _Ready()=>SetProcess(false);
+    public override void _Process(double delta)
+    {
+        float dt=Mathf.Min((float)delta,.05f);
+        leanSpeed+=(-90*lean-5*leanSpeed)*dt;lean+=leanSpeed*dt;
+        bool still=lean.LengthSquared()<.00002f && leanSpeed.LengthSquared()<.0004f;if(still)lean=leanSpeed=Vector2.Zero;
+        var tilt=Quaternion.FromEuler(new(lean.X,0,lean.Y));
+        foreach(var (mesh,rest) in upright)if(IsInstanceValid(mesh))
+        {
+            // Everything bends about the root of the plant.
+            mesh.Quaternion=tilt*rest;
+            if(!mesh.HasMeta("rest_at"))mesh.SetMeta("rest_at",mesh.Position);
+            mesh.Position=tilt*mesh.GetMeta("rest_at").AsVector3();
+        }
+        if(still)SetProcess(false);
+    }
 }

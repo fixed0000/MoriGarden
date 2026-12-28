@@ -24,6 +24,11 @@ internal sealed class DiscoverySession
     internal bool ResultAttempted { get; set; }
     // Visible outcome text once the inspection resolved.
     internal string? Result { get; set; }
+    // How it finds out about the object and what it makes of it; decided once, on arrival.
+    internal ChaoFindPlan? Find { get; private set; }
+    internal void Conclude(ChaoFindPlan plan)=>Find=plan;
+    internal float InspectSeconds=>Item.Interaction?.InspectSeconds(Pet.Pet.State) ?? Find?.ExamineSeconds ?? 5;
+    internal float ReactSeconds=>Completed && Find!=null ? Find.VerdictSeconds : 2;
     internal bool Invited { get; set; }
     internal bool AttentionSent { get; private set; }
     internal Vector3? PeerLook { get; private set; }
@@ -40,7 +45,7 @@ internal sealed class DiscoverySession
         AttentionOwner=Action is {} owned ? new(nameof(DiscoverySession),owned.Id) :
             ChaoAttentionOwner.Runtime(nameof(DiscoverySession));
         Pet.ReportPhase(Action,ChaoActionPhase.Approaching,"Discovery: "+DiscoveryPhase.Notice);
-        if(item.Interaction!=null)pet.TargetTolerance=.2f;
+        pet.TargetTolerance=.2f;
     }
     private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
     private void Enter(DiscoveryPhase phase)
@@ -81,15 +86,15 @@ internal sealed class DiscoverySession
                 }
                 break;
             case DiscoveryPhase.Travel:
-                if(ExpeditionCompanion.Flat(Pet.Body.Position,Spot)<(Item.Interaction==null ? .6f : .3f))
+                if(ExpeditionCompanion.Flat(Pet.Body.Position,Spot)<(Item.Interaction==null ? .22f : .3f))
                 {
                     if(!system.Perception.Visible(Pet,Item,false)){system.Cancel(Pet,"occluded");return false;}
-                    Enter(DiscoveryPhase.Inspect);
+                    Find=system.Consider(this);Enter(DiscoveryPhase.Inspect);
                 }
                 else if(PhaseTime>60 || Pet.NavigationFailure>8)system.Cancel(Pet,"blocked");
                 break;
             case DiscoveryPhase.Inspect:
-                if(PhaseTime>=(Item.Interaction?.InspectSeconds(Pet.Pet.State) ?? 5))
+                if(PhaseTime>=InspectSeconds)
                 {
                     Completed=system.Complete(this);Enter(DiscoveryPhase.React);
                 }
@@ -97,7 +102,7 @@ internal sealed class DiscoverySession
             case DiscoveryPhase.Observe:
                 if(PhaseTime>=7)Enter(DiscoveryPhase.Settle);break;
             case DiscoveryPhase.React:
-                if(PhaseTime>=2)
+                if(PhaseTime>=ReactSeconds)
                 {
                     if(Plan.SharePlayer && system.TryAttention(this))
                     { AttentionSent=true;Enter(DiscoveryPhase.CallPlayer);ChaoSounds.Play(Pet.Art,"voice"); }

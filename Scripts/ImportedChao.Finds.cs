@@ -1,0 +1,287 @@
+using Godot;
+
+namespace Mori;
+
+// The body and face of a Pet that meets something on an expedition: how it finds out about it and what it thinks.
+// Ordinary ground gestures (Interaction pose); the face is a short lease of the executor. The mouth stays as born.
+public partial class ImportedChao
+{
+    internal static ChaoExpression FindFace(ChaoFindGesture gesture)=>gesture switch
+    {
+        ChaoFindGesture.Spot or ChaoFindGesture.Wonder or ChaoFindGesture.Recoil=>ChaoExpression.Surprised,
+        ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug or ChaoFindGesture.Smile or ChaoFindGesture.Wave or ChaoFindGesture.Greet=>ChaoExpression.Happy,
+        ChaoFindGesture.Twirl or ChaoFindGesture.Cheer or ChaoFindGesture.Splash=>ChaoExpression.Delighted,
+        ChaoFindGesture.Queasy or ChaoFindGesture.ShakeOff=>ChaoExpression.Annoyed,
+        ChaoFindGesture.CoverEars or ChaoFindGesture.Cower=>ChaoExpression.Afraid,
+        ChaoFindGesture.Yawn=>ChaoExpression.Sleepy,ChaoFindGesture.Shrug=>ChaoExpression.Neutral,
+        _=>ChaoExpression.Curious
+    };
+    // The moments of a gesture that are heard: true once when the time passes one of them.
+    internal static string? FindSound(ChaoFindGesture gesture,float before,float now)
+    {
+        bool Passed(params float[] moments){foreach(float m in moments)if(before<m && now>=m)return true;return false;}
+        return gesture switch
+        {
+            ChaoFindGesture.Sniff when Passed(.45f,1.75f)=>"sniff",ChaoFindGesture.Knock when Passed(.40f,.72f,1.04f)=>"stomp",
+            ChaoFindGesture.CallInside when Passed(.35f)=>"voice",ChaoFindGesture.Greet when Passed(.25f)=>"voice",
+            ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug when Passed(.30f)=>"coo",ChaoFindGesture.Twirl or ChaoFindGesture.Cheer when Passed(.10f)=>"cheer",
+            ChaoFindGesture.Sneeze when Passed(.78f)=>"huff",ChaoFindGesture.Queasy when Passed(.35f)=>"grumble",ChaoFindGesture.ShakeOff when Passed(.20f)=>"huff",
+            ChaoFindGesture.Recoil when Passed(.02f)=>"yelp",ChaoFindGesture.Yawn or ChaoFindGesture.Shrug when Passed(.30f)=>"sigh",ChaoFindGesture.Smile when Passed(.25f)=>"coo",_=>null
+        };
+    }
+    // t = seconds into the gesture, seconds = its whole length.
+    internal static void FindPose(Node3D art,object owner,ChaoFindGesture gesture,float t,float seconds,ChaoAction? action=null)
+    {
+        if(!Pose(art,ChaoPoseKind.Interaction))return;
+        ApplyGait(art,0,false,false);
+        StandForAction(art);
+        var model=art as ImportedChao;
+        if(model!=null)model.alignSoles=false;
+        var head=art.FindChild("HeadPivot",true,false) as Node3D;
+        var left=art.FindChild("PaddleL",true,false) as Node3D;
+        var right=art.FindChild("PaddleR",true,false) as Node3D;
+        float w=Mathf.SmoothStep(0,.24f,t)*(1-.85f*Mathf.SmoothStep(seconds-.22f,seconds,t));
+        Vector3 at=Vector3.Up*.008f,turn=Vector3.Zero,look=Vector3.Zero,pawL=Vector3.Zero,pawR=Vector3.Zero;
+        bool squint=false,shut=false;
+        void Paws(Vector3 r){pawR=r;pawL=new(r.X,-r.Y,-r.Z);}
+        float Pulse(float from,float length)=>t>from && t<from+length ? Mathf.Sin((t-from)/length*Mathf.Pi) : 0;
+        switch(gesture)
+        {
+            case ChaoFindGesture.Spot:
+            {
+                // Notices something: a little jump, the head up and forward.
+                at+=Vector3.Up*.035f*Pulse(0,.30f);turn=new(.06f*w,0,0);look=new(-.12f*w,0,.08f*w);Paws(new Vector3(-.45f,.10f,.42f)*w);
+                break;
+            }
+            case ChaoFindGesture.Watch:
+            {
+                // From a distance: leans to one side, then to the other, paws together.
+                float side=Mathf.Sin(t*1.7f);
+                turn=new(.07f*w,0,.09f*side*w);look=new(-.05f*w,.10f*side*w,-.12f*side*w);Paws(new Vector3(-.85f,-.62f,-.05f)*w);
+                break;
+            }
+            case ChaoFindGesture.Sniff:
+            {
+                // Bends down to it and draws the smell in twice with quick little nods.
+                float draw=Mathf.Max(Pulse(.40f,.85f),Pulse(1.70f,.85f)),nod=Mathf.Sin(t*26)*draw;
+                at+=new Vector3(0,-.012f*w,.045f*w);turn=new((.34f+.05f*draw)*w,0,0);look=new((-.02f-.10f*draw+.05f*nod)*w,.06f*Mathf.Sin(t*2.2f)*w,0);
+                Paws(new Vector3(.42f,.05f,.34f)*w);shut=draw>.55f;
+                break;
+            }
+            case ChaoFindGesture.Poke:
+            {
+                // One quick touch, back at once, a look at the paw, and once more.
+                float touch=Mathf.Max(Pulse(.45f,.34f),Pulse(1.35f,.42f)),back=Mathf.Max(Pulse(.70f,.45f),0);
+                at+=new Vector3(0,.014f*back,(.040f*touch-.030f*back)*w);turn=new((.10f+.18f*touch-.20f*back)*w,-.06f*w,0);look=new((.05f+.04f*touch)*w,.05f*w,.10f*w);
+                pawR=new((-.75f-.62f*touch)*w,-.16f*w,(.12f-.06f*touch)*w);pawL=new(-.80f*w,.60f*w,-.05f*w);
+                break;
+            }
+            case ChaoFindGesture.Pat:
+            {
+                float stroke=Mathf.Sin(t*7.5f);
+                at+=new Vector3(0,-.006f*w,.035f*w);turn=new(.22f*w,0,.02f*stroke*w);look=new(.06f*w,0,.09f*w);
+                pawR=new((-1.12f+.18f*stroke)*w,(-.12f+.12f*stroke)*w,.06f*w);pawL=new((-1.02f-.18f*stroke)*w,.12f*w,-.06f*w);
+                break;
+            }
+            case ChaoFindGesture.Knock:
+            {
+                // Three knocks, then an ear to it.
+                float knock=Mathf.Max(Pulse(.28f,.24f),Mathf.Max(Pulse(.60f,.24f),Pulse(.92f,.24f))),hear=Mathf.SmoothStep(1.35f,1.70f,t);
+                at+=new Vector3(0,0,.035f*w);turn=new((.18f+.10f*hear)*w,.10f*hear*w,-.12f*hear*w);look=new(.05f*w,.42f*hear*w,.26f*hear*w);
+                pawR=new((-1.62f+.55f*knock)*(1-.55f*hear)*w,-.08f*w,.16f*w);pawL=new(-.30f*w,.10f*w,-.28f*w);
+                break;
+            }
+            case ChaoFindGesture.Peek:
+            {
+                // On tiptoe, bent over, looks from one side and from the other.
+                float side=Mathf.Sin(t*2.5f);
+                at+=new Vector3(.018f*side*w,.012f*w,.030f*w);turn=new(.30f*w,.12f*side*w,.07f*side*w);look=new(-.10f*w,-.20f*side*w,.10f*side*w);Paws(new Vector3(-.40f,-.10f,.30f)*w);
+                break;
+            }
+            case ChaoFindGesture.CallInside:
+            {
+                // Paws like a trumpet, a call, then it listens for the answer.
+                float hear=Mathf.SmoothStep(1.05f,1.40f,t),call=Pulse(.30f,.55f);
+                at+=new Vector3(0,0,.030f*w);turn=new((.24f+.06f*call)*w,0,-.08f*hear*w);look=new((-.08f*call)*w,.30f*hear*w,.20f*hear*w);
+                pawR=new(Mathf.Lerp(-1.70f,-2.20f,hear)*w,Mathf.Lerp(-.62f,-.10f,hear)*w,Mathf.Lerp(-.05f,.55f,hear)*w);pawL=new(Mathf.Lerp(-1.70f,-.10f,hear)*w,.62f*(1-hear)*w,-.15f*hear*w);
+                break;
+            }
+            case ChaoFindGesture.Listen:
+            {
+                float sway=Mathf.Sin(t*2.1f);
+                turn=new(.08f*w,.10f*w,(-.09f+.03f*sway)*w);look=new(.02f*w,(.34f+.05f*sway)*w,.22f*w);pawR=new(-2.25f*w,-.05f*w,.52f*w);pawL=new(-.10f*w,0,-.14f*w);shut=t>.9f && t<seconds-.7f;
+                break;
+            }
+            case ChaoFindGesture.DipPaw:
+            {
+                // Crouches at the edge and stirs with one paw.
+                float dip=Mathf.SmoothStep(.35f,.70f,t),stir=Mathf.Sin(t*6);
+                at+=new Vector3(0,-.030f*w,.045f*w);turn=new(.40f*w,0,-.06f*w);look=new(-.02f*w,.05f*stir*w,.05f*w);
+                pawR=new((-.95f+.20f*stir*dip)*w,(-.10f+.16f*stir*dip)*w,.10f*w);pawL=new(.35f*w,0,-.45f*w);
+                break;
+            }
+            case ChaoFindGesture.Gaze:
+            {
+                // A paw over the eyes, slowly along the horizon.
+                float pan=Mathf.Sin(t*1.15f-.5f);
+                at+=Vector3.Up*.010f*w;turn=new(-.05f*w,.20f*pan*w,0);look=new(-.10f*w,.26f*pan*w,0);pawR=new(-2.30f*w,-.42f*w,.10f*w);pawL=new(.12f*w,.05f*w,-.40f*w);
+                break;
+            }
+            case ChaoFindGesture.Greet or ChaoFindGesture.Wave:
+            {
+                float wave=Mathf.Sin(t*12);
+                turn=new(.02f*w,0,-.04f*w);look=new(-.08f*w,0,(.07f+.03f*wave)*w);pawR=new(-2.45f*w,-.05f*w,(.30f+.34f*wave)*w);pawL=new(0,0,-.14f*w);
+                break;
+            }
+            case ChaoFindGesture.Nuzzle:
+            {
+                // Rubs its cheek on it with closed eyes.
+                float rub=Mathf.Sin(t*5);
+                at+=new Vector3(.010f*rub*w,-.008f*w,.055f*w);turn=new(.26f*w,0,.05f*rub*w);look=new(-.06f*w,.14f*rub*w,(.16f+.10f*rub)*w);Paws(new Vector3(-1.10f,-.30f,.02f)*w);
+                break;
+            }
+            case ChaoFindGesture.Twirl:
+            {
+                // Once round on its toes, arms out.
+                float k=Mathf.SmoothStep(.12f,seconds-.30f,t);
+                at+=Vector3.Up*(.045f*Mathf.Abs(Mathf.Sin(k*Mathf.Pi*2)))*w;turn=new(-.04f*w,k*Mathf.Tau,.06f*Mathf.Sin(k*Mathf.Tau)*w);look=new(-.14f*w,0,0);Paws(new Vector3(-.35f,0,1.15f)*w);
+                break;
+            }
+            case ChaoFindGesture.Hug:
+            {
+                float hold=Mathf.SmoothStep(.15f,.60f,t),sway=Mathf.Sin(t*3.4f);
+                at+=new Vector3(0,-.006f*w,.060f*hold*w);turn=new((.10f+.14f*hold)*w,0,.05f*sway*w);look=new(.04f*w,0,(.20f+.04f*sway)*hold*w);Paws(new Vector3(-1.25f,Mathf.Lerp(.35f,-.30f,hold),Mathf.Lerp(.60f,.10f,hold))*w);
+                break;
+            }
+            case ChaoFindGesture.Cheer:
+            {
+                float hop=Mathf.Abs(Mathf.Sin(t*Mathf.Pi/Mathf.Max(seconds/3,.2f)));
+                at+=Vector3.Up*.055f*hop*w;turn=new(-.05f*w,0,.05f*Mathf.Sin(t*7)*w);look=new((-.16f+.08f*hop)*w,0,0);Paws(new Vector3(-2.35f-.25f*hop,.05f,.42f+.12f*hop)*w);
+                break;
+            }
+            case ChaoFindGesture.Splash:
+            {
+                float beat=Mathf.Sin(t*11);
+                at+=new Vector3(0,(-.020f+.018f*Mathf.Abs(beat))*w,.040f*w);turn=new(.30f*w,0,.05f*beat*w);look=new(-.14f*w,0,.05f*beat*w);
+                pawR=new((-1.05f+.55f*beat)*w,-.05f*w,.18f*w);pawL=new((-1.05f-.55f*beat)*w,.05f*w,-.18f*w);
+                break;
+            }
+            case ChaoFindGesture.Wonder:
+            {
+                // Both paws at the cheeks, rocks from side to side.
+                float rock=Mathf.Sin(t*4);
+                at+=Vector3.Up*.008f*w;turn=new(-.04f*w,0,.06f*rock*w);look=new(-.10f*w,0,.10f*rock*w);Paws(new Vector3(-1.95f,-.42f,.22f)*w);
+                break;
+            }
+            case ChaoFindGesture.Smile:
+            {
+                float sway=Mathf.Sin(t*3.6f),nod=Mathf.Pow(Mathf.Max(0,Mathf.Sin(t*4.6f-.6f)),1.4f);
+                turn=new(.03f*w,.07f*sway*w,.05f*sway*w);look=new((-.04f+.16f*nod)*w,0,.07f*sway*w);Paws(new Vector3(.40f,.10f,.28f)*w);
+                break;
+            }
+            case ChaoFindGesture.Sneeze:
+            {
+                // Something tickles: breath in, in ... and out.
+                float inhale=Mathf.SmoothStep(.05f,.72f,t),snap=t<.78f ? 0 : Mathf.Exp(-(t-.78f)*4.5f);
+                at+=new Vector3(0,.030f*Pulse(.78f,.25f),-.035f*snap);turn=new((-.14f*inhale*(t<.78f ? 1 : 0)+.36f*snap)*w,0,t>1.1f ? .04f*Mathf.Sin(t*40)*w : 0);
+                look=new((-.34f*inhale*(t<.78f ? 1 : 0)+.34f*snap)*w,0,0);Paws(new Vector3(-1.75f*(t<.78f ? inhale : 1),-.38f,.02f)*w);squint=t>.55f && t<1.25f;
+                break;
+            }
+            case ChaoFindGesture.Queasy:
+            {
+                // It smells awful: turns its face away, a paw before the nose, the other on the belly, the body heaves.
+                float heave=Mathf.Max(Pulse(.35f,.50f),Pulse(1.25f,.60f)),sway=Mathf.Sin(t*3);
+                at+=new Vector3(0,-.012f*heave,-.030f*w);turn=new((.04f+.24f*heave)*w,-.20f*w,.06f*sway*w);look=new((.16f+.16f*heave)*w,(-.42f+.10f*sway)*w,.06f*sway*w);
+                pawR=new((-1.85f+.10f*heave)*w,-.50f*w,.02f*w);pawL=new(-.82f*w,.62f*w,-.16f*w);squint=heave>.25f;
+                break;
+            }
+            case ChaoFindGesture.ShakeOff:
+            {
+                // Leans back and shakes the paw as if something stuck to it.
+                float shake=Mathf.Sin(t*30)*(t<1.5f ? 1 : .15f);
+                at+=new Vector3(0,0,-.030f*w);turn=new(-.10f*w,.10f*w,.06f*w);look=new(.10f*w,-.24f*w,-.08f*w);pawR=new((-1.25f+.16f*shake)*w,-.18f*w,(.50f+.42f*shake)*w);pawL=new(.15f*w,0,-.50f*w);
+                break;
+            }
+            case ChaoFindGesture.CoverEars:
+            {
+                float shiver=Mathf.Sin(t*24);
+                at+=Vector3.Down*.020f*w;turn=new(.12f*w,.010f*shiver*w,.02f*shiver*w);look=new(.22f*w,.05f*shiver*w,0);Paws(new Vector3(-2.35f,-.10f,.62f)*w);squint=true;
+                break;
+            }
+            case ChaoFindGesture.Recoil:
+            {
+                float hop=Pulse(0,.34f);
+                at+=new Vector3(0,.060f*hop,-.055f*Mathf.SmoothStep(0,.30f,t));turn=new(-.22f*w,0,.03f*Mathf.Sin(t*30)*w);look=new(.10f*w,0,0);Paws(new Vector3(-1.45f,.30f,.24f)*w);
+                break;
+            }
+            case ChaoFindGesture.Cower:
+            {
+                // Small and trembling behind its paws, one careful look over them.
+                float shiver=Mathf.Sin(t*34),peek=Pulse(1.15f,.90f);
+                at+=new Vector3(.003f*shiver*w,-.028f*w,-.050f*w);turn=new(.16f*w,0,.012f*shiver*w);look=new((.24f-.30f*peek)*w,.02f*shiver*w,0);Paws(new Vector3(-1.98f+.55f*peek,-.48f,.02f)*w);squint=peek<.25f;
+                break;
+            }
+            case ChaoFindGesture.Yawn:
+            {
+                float stretch=Pulse(.15f,1.5f);
+                at+=Vector3.Up*.010f*stretch;turn=new(-.12f*stretch,0,.03f*Mathf.Sin(t*2)*w);look=new((-.26f*stretch+.10f*(1-stretch))*w,0,.06f*w);Paws(new Vector3(-2.55f*stretch,.05f,.34f+.20f*stretch)*w);shut=stretch>.45f;
+                break;
+            }
+            case ChaoFindGesture.Shrug:
+            {
+                float lift=Pulse(.20f,.80f);
+                at+=Vector3.Up*.006f*lift;turn=new(-.03f*w,-.12f*w,0);look=new(-.06f*w,-.36f*w,.12f*lift);Paws(new Vector3(-.62f*lift,.10f,.30f+.50f*lift)*w);
+                break;
+            }
+            case ChaoFindGesture.Puzzle:
+            {
+                // Head on one side, then on the other, a paw scratches behind it.
+                float side=Mathf.Tanh(Mathf.Sin(t*2.6f)*3),scratch=Mathf.Sin(t*17);
+                turn=new(.03f*w,0,-.03f*side*w);look=new(.02f*w,.06f*side*w,.22f*side*w);pawR=new((-2.40f+.12f*scratch)*w,.05f*w,(.42f+.08f*scratch)*w);pawL=new(-.10f*w,.10f*w,-.16f*w);
+                break;
+            }
+        }
+        if(model is {crawls:true})
+        {
+            // Not standing yet: the same feelings, seated.
+            at=new(at.X,-.025f,at.Z*.4f);if(gesture==ChaoFindGesture.Twirl)turn=new(turn.X,0,turn.Z);
+            foreach(var (name,side) in new[]{("FootL",-1),("FootR",1)})
+                if(art.FindChild(name,true,false) is Node3D foot && model.feet.TryGetValue(foot,out var rest)){foot.Position=rest;foot.Rotation=new(-.9f,0,side*.12f);}
+        }
+        CloseEyes(art,shut);
+        if(model!=null){model.eyesSquint=squint;model.findOwner=owner;}
+        art.Position=at;art.Rotation=turn;
+        if(head!=null)head.Rotation=look;
+        if(left!=null)left.Rotation=pawL;
+        if(right!=null)right.Rotation=pawR;
+        Express(art,owner,FindFace(gesture),.25f,1,action:action);
+        model?.Pale(gesture==ChaoFindGesture.Queasy ? w : 0);
+    }
+    // Sick to the stomach: the head turns a little green. A thin layer over the skin, never the skin itself.
+    private StandardMaterial3D? pale;
+    internal float Paleness { get; private set; }
+    private void Pale(float amount)
+    {
+        if(amount<=.01f)amount=0;
+        if(amount==Paleness || amount==0 && pale==null)return;
+        bool shown=Paleness>0;Paleness=amount;
+        pale??=new(){Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.9f};pale.AlbedoColor=new(.50f,.70f,.32f,.46f*amount);
+        if(shown==amount>0)return;
+        if(FindChild("HeadPivot",true,false) is not Node3D head)return;
+        foreach(var part in head.FindChildren("*","MeshInstance3D",true,false))
+            if(part is MeshInstance3D mesh && !IsFacePart(mesh.Name) && mesh!=bornMouth && (mesh.MaterialOverlay==null || mesh.MaterialOverlay==pale))mesh.MaterialOverlay=amount>0 ? pale : null;
+    }
+    private object? findOwner;
+    internal static bool ShowsFind(Node3D art,object owner)=>art is ImportedChao model && ReferenceEquals(model.findOwner,owner);
+    internal static void EndFindPose(Node3D art,object owner)
+    {
+        if(art is ImportedChao model)
+        {
+            if(!ReferenceEquals(model.findOwner,owner))return;
+            model.findOwner=null;model.eyesSquint=false;model.Pale(0);CloseEyes(art,false);
+        }
+        ClearExpression(art,owner);
+        if(art is ImportedChao other && other.PoseKind!=ChaoPoseKind.Interaction)return;
+        MovePose(art,0,false,false,false,false,false,false);
+    }
+}

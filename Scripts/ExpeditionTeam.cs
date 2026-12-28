@@ -43,6 +43,7 @@ internal sealed class ExpeditionTeam
             var spawn=Spawn(player,Members.Count,Members.Select(m=>m.Body.Position));
             Members.Add(new(world,entry,spawn,Members.Count,Reservations.SessionId,nav){ActionArea="expedition/"+nav.Area});
         }
+        nav.CrossingCost=(body,way)=>Members.FirstOrDefault(m=>m.Body==body)?.CrossingCost(way,nav.Area);
         foreach(var m in Members)
         {
             m.PhysiologyContext=Physiology;var member=m;

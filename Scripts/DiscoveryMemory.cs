@@ -18,6 +18,11 @@ public sealed class DiscoveryRecord
     public int Visits { get; set; }
     public int ObservedRevision { get; set; }
     public int StudiedRevision { get; set; }=-1;
+    // What this Pet thinks of the object (-1..1) and how it felt the last time; absent until it has made up its mind.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public float? Liking { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ChaoFindFeeling? Feeling { get; set; }
 }
 public sealed class DiscoveryMemory
 {
@@ -56,19 +61,20 @@ public sealed class DiscoveryMemory
         }
         record.NoticedAt=now;record.ObservedRevision=Math.Max(record.ObservedRevision,revision);return record;
     }
-    public bool Complete(DiscoveryDefinition item,PetState state,double now)
+    public bool Complete(DiscoveryDefinition item,PetState state,double now,ChaoFindPlan? find=null)
     {
         var old=Find(item.Id);
         if(old?.Visits>0 && old.StudiedRevision>=item.Revision && (!item.Repeatable || now-old.StudiedAt<Math.Max(600,item.RepeatSeconds)))return false;
         var record=Notice(item.Id,now,item.Revision);record.Visits=Math.Min(15,record.Visits+1);record.StudiedAt=now;record.StudiedRevision=item.Revision;LastFinished=now;
         if(Rewarded.Count<64 && Rewarded.Add(item.Id))
         {
-            Affinity[item.Kind]=Math.Min(1,Affinity.GetValueOrDefault(item.Kind)+.035f);
+            Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .035f : ChaoFindReactions.Interest(find.Feeling,true)),0,1);
             InitiativeCredit+=.2f;
             if(InitiativeCredit>=.999f && InitiativeGained<8)
             { state.Initiative=Math.Min(990,state.Initiative+1);InitiativeGained++;InitiativeCredit=0; }
         }
-        else Affinity[item.Kind]=Math.Min(1,Affinity.GetValueOrDefault(item.Kind)+.003f);
+        else Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .003f : ChaoFindReactions.Interest(find.Feeling,false)),0,1);
+        if(find!=null){record.Liking=find.Liking;record.Feeling=find.Feeling;}
         return true;
     }
     public int ShareSuccess(string item,string peer)
@@ -84,6 +90,7 @@ public sealed class DiscoveryMemory
         Objects=(Objects ?? new()).Where(r=>r!=null && ValidId(r.Id) && double.IsFinite(r.NoticedAt) && double.IsFinite(r.StudiedAt))
             .DistinctBy(r=>r.Id).OrderByDescending(r=>Math.Max(r.NoticedAt,r.StudiedAt)).Take(Capacity).ToList();
         foreach(var record in Objects) { record.Visits=Math.Clamp(record.Visits,0,15);record.NoticedAt=Math.Max(0,record.NoticedAt);record.StudiedAt=Math.Max(-1,record.StudiedAt);
+            if(record.Liking is {} liking)record.Liking=float.IsFinite(liking) ? Math.Clamp(liking,-1,1) : null;if(record.Feeling is {} feeling && !Enum.IsDefined(feeling))record.Feeling=null;
             record.ObservedRevision=Math.Clamp(record.ObservedRevision,0,1000000);record.StudiedRevision=record.Visits>0 ? Math.Clamp(record.StudiedRevision<0 ? record.ObservedRevision : record.StudiedRevision,0,1000000) : -1; }
         Rewarded=new((Rewarded ?? new()).Where(ValidId).Take(64),StringComparer.Ordinal);
         SharedRewards=new((SharedRewards ?? new()).Where(id=>id!=null && id.Length<=193).Take(96),StringComparer.Ordinal);

@@ -356,6 +356,18 @@ internal sealed class ChaoMotion
         return true;
     }
 
+    // A measured hop to one place, for a gap in a bridge or the next stone.
+    internal bool LaunchHop(CharacterBody3D actor,Vector3 target,float impulse,float dt)
+    {
+        if(airborne || wall!=WallMode.None || actor.MoveAndCollide(Vector3.Down*.12f,testOnly:true) is not { } floor ||
+            floor.GetNormal().Y<.55f) return false;
+        var way=target-actor.Position;float seconds=new ChaoJump(impulse,1).DescendingTime(way.Y,dt);way.Y=0;
+        if(!float.IsFinite(seconds) || seconds<.1f)return false;
+        Launch(actor,way.Normalized(),false,Mathf.Min(way.Length()/seconds,4.2f));
+        vertical=impulse;lockedHeading=2;
+        return true;
+    }
+
     // Sweep the same body, in the same vertical-then-horizontal order as
     // Advance. A blocked candidate can be rejected without moving the actor.
     internal static bool TryJumpLanding(CharacterBody3D actor,ChaoJump jump,Vector3 heading,

@@ -132,11 +132,12 @@ public partial class GardenGame
         // object's manner while studying and the outcome after it.
         GD.Print("PLAYER_DISCOVERY_LABELS "+string.Join(" | ",labels.Select(l=>l.Replace("\n"," / "))));
         if(labels.Count==0 || labels.Any(l=>!l.StartsWith(DiscoveryPresentation.Title(item)+" · ") || !team.Members.Any(m=>l.Contains(m.Pet.State.Name))) ||
-            !labels.Any(l=>l.EndsWith("\n"+DiscoveryPresentation.Doing(item))) || !labels.Any(l=>l.EndsWith("\nНовое открытие") || l.EndsWith("\nУзнал больше")))
+            !labels.Any(l=>Enum.GetValues<ChaoFindGesture>().Any(g=>l.EndsWith("\n"+ChaoFindReactions.Doing(g)) && ChaoFindReactions.Doing(g)!="Studies it")) ||
+            !labels.Any(l=>Enum.GetValues<ChaoFindFeeling>().Any(f=>l.Contains("\n"+ChaoFindReactions.Says(f,item.Definition.Kind)))))
             throw new Exception("Research labels do not show the object, the Chao, its manner and the result");
         foreach(var interest in discoveries.Perception.Interests)
-            GD.Print($"DISCOVERY_MANNER {interest.Definition.Id} {interest.Definition.Reactions} -> {DiscoveryPresentation.MannerOf(interest)} \"{DiscoveryPresentation.Title(interest)}: {DiscoveryPresentation.Doing(interest)}\"");
-        if(discoveries.Perception.Interests.Any(i=>DiscoveryPresentation.Title(i)==i.Name || DiscoveryPresentation.Title(i) is "Находка"))
+            GD.Print($"DISCOVERY_TITLE {interest.Definition.Id} {interest.Definition.Reactions} -> \"{DiscoveryPresentation.Title(interest)}\"");
+        if(discoveries.Perception.Interests.Any(i=>DiscoveryPresentation.Title(i)==i.Name || DiscoveryPresentation.Title(i) is "Find" or "Hidden thing"))
             throw new Exception("A research object has no player-facing name");
         GD.Print($"PLAYER_DISCOVERY_INVITATION_OK: first arrival resolved, {discoveries.StudiesGranted-awards} study results");
     }

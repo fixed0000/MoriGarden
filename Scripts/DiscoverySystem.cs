@@ -34,7 +34,7 @@ internal sealed partial class DiscoverySystem
     private readonly Dictionary<string,double> scanAt=new(),deferred=new();
     private readonly Dictionary<(string,string),double> occluded=new();
     private double lastAttention=-1000,nextIndex;
-    private double Now=>owner().Expedition.ExplorationSeconds;
+    internal double Now=>owner().Expedition.ExplorationSeconds;
     private DiscoveryMemory Memory(ExpeditionCompanion pet)=>owner().Expedition.Memory(pet.Pet.Id);
     internal DiscoverySystem(Node3D world,Func<PetState> owner,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,Action<ExpeditionCompanion> resume,
         ChaoReservations? registry=null,ChaoSharedSessions? shared=null)
@@ -171,6 +171,10 @@ internal sealed partial class DiscoverySystem
         catch{Reservations.Release(lease);throw;}
         Log(pet,item,plan.Choice==DiscoveryChoice.Approach ? "approach" : "observe");return true;
     }
+    // For checks: the first reason a study could not begin.
+    internal string WhyNot(ExpeditionCompanion pet,DiscoveryInterest item)=>
+        pet.Busy ? "busy with "+pet.Intent+": "+pet.BusyWith : !pet.Pet.State.CanAct ? "cannot act" : ChaoDecisionEngine.CriticalNeed(pet.Pet.State) ? "critical need" : !item.Usable(owner()) ? "not usable" :
+        !Memory(pet).CanConsider(item.Definition,Now) ? "already knows it" : Reservations.Reserve(item,pet,nav,team,commit:false)==null ? "no free place: "+Reservations.WhyNot(item,pet,nav) : "action refused";
     internal bool Request(ExpeditionCompanion pet,DiscoveryInterest item)
     {
         if(pet.Sleeping || pet.Pet.State.Energy<15 || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) ||
@@ -187,6 +191,18 @@ internal sealed partial class DiscoverySystem
     }
     internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
         nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;
+    // Arrived at the object: from here on the whole reaction is settled, nothing is thought over again.
+    internal ChaoFindPlan? Consider(DiscoverySession session)
+    {
+        var item=session.Item;
+        if(item.Interaction!=null && item.Definition.Kind!=DiscoveryKind.Animal)return null;
+        var known=Memory(session.Pet).Find(item.Definition.Id);
+        return ChaoFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random);
+    }
+    // What the last finds meant to the team, for the panel: newest last.
+    internal readonly record struct FindNote(double Time,string Text,ChaoFindFeeling Feeling);
+    internal List<FindNote> Notes { get; }=new();
+    internal void Tell(string text,ChaoFindFeeling feeling){if(Notes.Count>=6)Notes.RemoveAt(0);Notes.Add(new(Now,text,feeling));}
     internal bool Complete(DiscoverySession session)
     {
         var pet=session.Pet;var item=session.Item.Definition;
@@ -194,15 +210,23 @@ internal sealed partial class DiscoverySystem
         if(!pet.Lifecycle.Owns(session.Action) || !sessions.TryGetValue(pet.Pet.Id,out var current) ||
             current!=session || session.ResultAttempted){StaleCompletions++;return false;}
         session.ResultAttempted=true;
-        bool completed=Memory(pet).Complete(item,pet.Pet.State,Now);
-        if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name);StudiesGranted++;}
+        bool first=Memory(pet).Find(item.Id)?.Visits is null or 0;
+        bool completed=Memory(pet).Complete(item,pet.Pet.State,Now,session.Find);
+        if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name,session.Find,DiscoveryPresentation.Title(session.Item));StudiesGranted++;}
         // U.7: one completed study is one event; help and shared study go through the shared contract.
         string studyEvent="study-"+item.Id+"-"+pet.Pet.Id+"-"+Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         if(completed && session.Guide is {} guide)
             ChaoSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
         bool acted=session.Item.Interaction?.Inspected(pet,session.Requested)==true;
         if(Trace!=null)TraceStage(pet,session.Item,"result",new{experience=completed,mechanism=acted,visits=Memory(pet).Find(item.Id)?.Visits,rewards=StudiesGranted});
-        session.Result=acted ? "Сработало" : completed ? session.Novel ? "Новое открытие" : "Узнал больше" : "Без результата";
+        if(session.Find==null)session.Conclude(ChaoFindReactions.Mechanism(acted,pet.Random));
+        var find=session.Find!;
+        string learned=completed && first ? ChaoFindReactions.Learned(find.Feeling,item.Kind) : "";
+        session.Result=ChaoFindReactions.Says(find.Feeling,item.Kind)+(learned.Length>0 ? "\n"+learned : "");
+        if(completed || acted)
+        {
+            Tell(pet.Pet.State.Name+" · "+DiscoveryPresentation.Title(session.Item)+": "+ChaoFindReactions.Says(find.Feeling,item.Kind)+(learned.Length>0 ? "\n    "+learned : ""),find.Feeling);
+        }
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;
         Log(pet,session.Item,"studied");
@@ -288,7 +312,7 @@ internal sealed partial class DiscoverySystem
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status=session.Completed ? "Completed" : "Cancelled",
                 Outcome=session.Completed ? "Study completed" : reason };
-        invitationFeedback=(session.Item,session.Completed ? "Исследование завершено" : "Исследование прервано",Now+4);
+        invitationFeedback=(session.Item,session.Completed ? "Finished exploring" : "Stopped exploring",Now+4);
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
             pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
@@ -317,8 +341,8 @@ internal sealed partial class DiscoverySystem
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status="Completed",
                 Outcome=result };
-        invitationFeedback=(session.Item,session.Completed ? "Исследование завершено" :
-            session.ResultAttempted ? "Результат не получен" : "Наблюдение завершено",Now+4);
+        invitationFeedback=(session.Item,session.Completed ? "Finished exploring" :
+            session.ResultAttempted ? "Nothing came of it" : "Finished watching",Now+4);
         DiscoveryPresentation.Clear(session);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+45;resume(pet);
     }
 }

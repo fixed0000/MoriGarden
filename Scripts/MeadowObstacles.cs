@@ -6,7 +6,7 @@ namespace Mori;
 
 internal enum MeadowObstacleKind { BrokenBridge, SteppingStones, FallenTree, ClimbableRock }
 
-// Scene data for future trials. It never enters discovery selection or a garden save.
+// Scene data for future trials. The bridge and the stones are links of the route graph (ExpeditionCrossing); none of it enters discovery selection or a garden save.
 internal sealed record MeadowObstacle(string Id,MeadowObstacleKind Kind,Vector3 Notice,Vector3 Inspect,
     Vector3[] Approaches,Vector3[] Takeoffs,Vector3[] Landings,Vector3 Size,float LargestGap,
     Vector3[] Bypass,Vector3[] Recovery,Vector3[] Stages,Vector3? FlightDirection=null);

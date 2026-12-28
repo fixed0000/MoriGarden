@@ -20,8 +20,10 @@ internal sealed partial class ExpeditionCompanion
     // Carried by the player (the garden's own carry): no autonomy, no discoveries, no water planning.
     // U.6 FIX: a view of the shared carry contract (carrier: the player), as for Mori and residents.
     internal bool Held=>Layer.Held;
-    internal bool Busy=>Held || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null ||rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
-    internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null &&!rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
+    internal bool Busy=>Held || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null || crossing!=null || rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
+    internal string BusyWith=>Held ? "held" : InFlight ? "in flight" : Pet.State.Carry.Recovering ? "recovering" : AnsweringCall ? "called" : Layer.PlayerCareActive ? "cared for" : distress.Busy ? "distress" :
+        waterTrip!=null ? "water trip" : crossing!=null ? CrossingDebug : rising.Active ? "getting up" : CompanionThinking ? "thinking" : Intent.ToString();
+    internal bool ReadyForDiscovery=>!Held && !InFlight && !distress.Busy && waterTrip==null && crossing==null && !rising.Active && !lying && !CompanionThinking && !ImportedChao.Pausing(Art);
     internal bool FollowingOrder=>Intent==ExpeditionIntent.Follow && clock<followOrderUntil;
     internal void HonorFollowOrder(float seconds)=>followOrderUntil=clock+seconds;
     // FIX.U7B: answering the player's call (Q) walks, as in the garden (ChaoPlayerCall).
@@ -142,7 +144,7 @@ internal sealed partial class ExpeditionCompanion
             }
         }
         public bool CareBlocked=>member.lying || member.rising.Active || member.motion.Airborne ||
-            member.ControllingWaterGoal || member.Held || InWaterForOffer;
+            member.ControllingWaterGoal || member.Crossing || member.Held || InWaterForOffer;
         public void StepPhysiology(float dt)=>member.StepMeters(dt);
         public void Place(Vector3 at){Body.Position=at;Body.ResetPhysicsInterpolation();}
         public void Hatch()=>throw new InvalidOperationException("Eggs cannot join an expedition.");
@@ -311,6 +313,7 @@ internal sealed partial class ExpeditionCompanion
         public void ThoughtInterrupted()=>member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,0);
         public bool Execute(float dt,bool inWater,bool called,ref bool usingGroundRoute)
         {
+            if(!inWater && member.waterTrip==null && member.StepCrossing(dt,Navigation,Team))return false;
             if(!inWater && TraverseWater(dt))return false;
             if(!member.MoveToTarget(dt,Navigation,PlayerPosition))member.PresentAtTarget(dt,Navigation);
             usingGroundRoute=member.route.Goal.HasValue;
@@ -449,6 +452,8 @@ internal sealed partial class ExpeditionCompanion
     {
         var aim=steering.NextPlanned(Body,Goal,nav,clock,reopenAfterBlock:Intent==ExpeditionIntent.Follow,player);
         var toward=aim-Body.Position;toward.Y=0;
+        // The next step leads over a bridge or stones: from here on its own feet and jumps carry it.
+        if(route.Status==ChaoRouteStatus.Moving && nav.CrossingBetween(Body.Position,aim) is {} link && BeginCrossing(link.Way,link.Eastward))return;
         steering.ContextOverride=nav.Ground;
         toward=steering.Steer(Body,toward,dt,player);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
