@@ -330,6 +330,7 @@ public sealed partial class PetState
             link.Score=Math.Clamp(link.Score,-100,100);
             if (link.ReverseScore is int reverse) link.ReverseScore=Math.Clamp(reverse,-100,100);
             link.Introduced|=link.Met;
+            link.Grievance=ChaoGrievance.Checked(link.Grievance,GardenSeconds);
         }
         CharacterRelationships ??= new();
         foreach (var value in CharacterRelationships.Values)
@@ -399,6 +400,9 @@ public sealed class ChaoRelationship
     public bool Met { get; set; }
     public bool Introduced { get; set; }
     public bool Partner { get; set; }
+    // G.8A: a conflict these two have not made up yet. Absent from the file when there is none.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ChaoGrievance? Grievance { get; set; }
 
     public bool Matches(string first,string second) =>
         First==first && Second==second || First==second && Second==first;

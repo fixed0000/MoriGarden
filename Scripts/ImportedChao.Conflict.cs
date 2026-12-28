@@ -13,6 +13,10 @@ public partial class ImportedChao
         ChaoConflictGesture.Stomp or ChaoConflictGesture.ShakePaw=>ChaoExpression.Angry,
         ChaoConflictGesture.Scold=>irritable>.45f ? ChaoExpression.Angry : ChaoExpression.Annoyed,
         ChaoConflictGesture.Startled or ChaoConflictGesture.Flustered=>ChaoExpression.Afraid,
+        // G.8A: making up. Every face lapses by itself into the usual one.
+        ChaoConflictGesture.Hesitate or ChaoConflictGesture.Hope or ChaoConflictGesture.Shy=>ChaoExpression.Curious,
+        ChaoConflictGesture.Offer or ChaoConflictGesture.Relief or ChaoConflictGesture.Wave or ChaoConflictGesture.Welcome=>ChaoExpression.Happy,
+        ChaoConflictGesture.Cheer=>ChaoExpression.Delighted,ChaoConflictGesture.Downcast=>ChaoExpression.Sad,
         ChaoConflictGesture.Leave=>ChaoExpression.Neutral,_=>ChaoExpression.Annoyed
     };
     private static float StompCycle(float seconds)=>Mathf.Max(.36f,seconds/3.4f);
@@ -125,6 +129,79 @@ public partial class ImportedChao
                 turn=new(-.08f*w,0,0);look=new(-.26f*w,.14f*w,0);Fold(w);
                 Raise(footR,.28f*Mathf.Max(0,Mathf.Sin(t*11))*w);
                 break;
+            case ChaoConflictGesture.Hesitate:
+            {
+                // Rocks from one foot to the other, paws together in front, looks at the ground and up again.
+                float sway=Mathf.Sin(t*4.4f),up=Mathf.Max(0,Mathf.Sin(t*3.1f-.6f));
+                turn=new(.06f*w,.09f*sway*w,.055f*sway*w);look=new((.26f-.34f*up)*w,.16f*sway*w,.05f*sway*w);
+                pawL=new((-.92f+.12f*sway)*w,.72f*w,-.06f*w);pawR=new((-.92f-.12f*sway)*w,-.72f*w,.06f*w);
+                Raise(sway>0 ? footL : footR,.22f*Mathf.Abs(sway)*w);
+                break;
+            }
+            case ChaoConflictGesture.Offer:
+            {
+                // One paw is held out, the other stays at the chest; the head tilts and the paw comes a little closer.
+                float reach=Mathf.SmoothStep(.10f,.55f,t),ask=Mathf.Sin(t*5.5f);
+                turn=new((.05f+.09f*reach)*w,0,-.045f*w);look=new((.10f-.12f*reach)*w,0,(.13f+.03f*ask)*w);
+                pawR=new((-1.18f-.10f*ask)*reach*w,-.10f*w,(.30f-.12f*reach)*w);pawL=new(-.80f*w,.66f*w,-.08f*w);
+                
+                break;
+            }
+            case ChaoConflictGesture.Hope:
+            {
+                // Waits for an answer with the paw still half out.
+                float breath=Mathf.Sin(t*3.6f);
+                turn=new(.07f*w,0,-.03f*w);look=new((-.08f+.03f*breath)*w,0,.10f*w);
+                pawR=new((-.92f-.06f*breath)*w,-.12f*w,.20f*w);pawL=new(-.72f*w,.60f*w,-.08f*w);
+                break;
+            }
+            case ChaoConflictGesture.Welcome:
+            {
+                // Holds out both paws and nods twice.
+                float nod=Mathf.Pow(Mathf.Max(0,Mathf.Sin(t*8)),1.3f);
+                turn=new((.06f+.04f*nod)*w,0,0);look=new((-.08f+.24f*nod)*w,0,0);
+                Paws(new Vector3(-1.12f+.10f*nod,.06f,.24f)*w);
+                break;
+            }
+            case ChaoConflictGesture.Shy:
+            {
+                // Taken by surprise: hides behind its paws, peeks out sideways, then nods a little.
+                float peek=Mathf.SmoothStep(.55f,.95f,t/Mathf.Max(seconds,.1f)),side=Mathf.Sin(t*3.4f);
+                turn=new(.05f*w,(-.16f*(1-peek)+.03f*side)*w,.03f*side*w);look=new((.24f-.26f*peek)*w,(-.30f*(1-peek)+.05f*side)*w,.08f*w);
+                pawL=new((-1.95f+1.0f*peek)*w,.52f*w,-.02f*w);pawR=new((-1.95f+1.0f*peek)*w,-.52f*w,.02f*w);
+                break;
+            }
+            case ChaoConflictGesture.Cheer:
+            {
+                // Three small hops with both paws up.
+                float hop=Mathf.Abs(Mathf.Sin(t*Mathf.Pi/Mathf.Max(seconds/3,.2f)));
+                at+=Vector3.Up*.052f*hop*w;turn=new(-.05f*w,0,.05f*Mathf.Sin(t*7)*w);look=new((-.16f+.08f*hop)*w,0,0);
+                Paws(new Vector3(-2.35f-.25f*hop,.05f,.42f+.12f*hop)*w);
+                break;
+            }
+            case ChaoConflictGesture.Relief:
+            {
+                // One deep breath out, shoulders down, a calm nod.
+                float breath=Mathf.Sin(Mathf.Clamp(t/1.1f,0,1)*Mathf.Pi);
+                at+=Vector3.Up*.010f*breath*w;turn=new((-.05f*breath+.02f)*w,0,.02f*Mathf.Sin(t*2.6f)*w);look=new((-.14f*breath+.10f*Mathf.SmoothStep(.9f,1.3f,t))*w,0,.06f*w);
+                Paws(new Vector3(-.18f*breath,.05f,.16f+.22f*breath)*w);
+                break;
+            }
+            case ChaoConflictGesture.Downcast:
+            {
+                // Head and paws hang; it looks up once more and lets it be.
+                float glance=Mathf.Sin(Mathf.Clamp((t-.55f*seconds)/(.3f*seconds),0,1)*Mathf.Pi);
+                at+=Vector3.Down*.006f*w;turn=new(.12f*w,0,.015f*Mathf.Sin(t*2.4f)*w);look=new((.38f-.34f*glance)*w,.08f*w,0);
+                Paws(new Vector3(.12f,.04f,.05f)*w);
+                break;
+            }
+            case ChaoConflictGesture.Wave:
+            {
+                float wave=Mathf.Sin(t*13);
+                turn=new(-.02f*w,0,-.04f*w);look=new(-.10f*w,0,(.06f+.03f*wave)*w);
+                pawR=new(-2.45f*w,-.05f*w,(.30f+.34f*wave)*w);pawL=new(0,0,-.12f*w);
+                break;
+            }
         }
         void Fold(float k){pawL=new(-1.02f*k,.62f*k,-.10f*k);pawR=new(-.88f*k,-.62f*k,.10f*k);}
         if(model is {crawls:true})
@@ -138,6 +215,7 @@ public partial class ImportedChao
         if(head!=null)head.Rotation=look;
         if(left!=null)left.Rotation=pawL;
         if(right!=null)right.Rotation=pawR;
+        // Making up keeps the mouth the Pet was born with, happy eyes or not; only a scolding mouth opens.
         SetMouth(art,owner,mouth);
         Express(art,owner,ConflictFace(gesture,irritable),.25f,gesture==ChaoConflictGesture.Listen ? .75f : 1);
     }

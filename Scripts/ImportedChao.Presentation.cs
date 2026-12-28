@@ -569,6 +569,7 @@ public partial class ImportedChao
     // closed line or the squint. The open eye and a line are never shown together, so no expression can leave
     // fragments of another behind. Intensity only changes lids, slant and body gestures, never the shape mix.
     private enum EyeShape { Open, Smile, Closed, Squint }
+    internal bool EyesSmile=>eyeShape==EyeShape.Smile;
     private EyeShape eyeShape;
     internal string EyeShapeName=>eyeShape.ToString();
     // The smile appears once the smoothed happy weight is clear, and leaves only well below that, so a mood near

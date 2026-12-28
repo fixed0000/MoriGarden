@@ -69,7 +69,7 @@ internal static class ChaoSounds
 
     public static void Play(Node3D owner,string cue,float start=0)
     {
-        if(owner is ImportedChao model && cue is "voice" or "angry" or "sniff" or "breath" or "snore" or "grumble" or "scold" or "huff" or "yelp" && model.PlayAnimationVoice(cue,start))return;
+        if(owner is ImportedChao model && cue is "voice" or "angry" or "sniff" or "breath" or "snore" or "grumble" or "scold" or "huff" or "yelp" or "coo" or "cheer" or "sigh" && model.PlayAnimationVoice(cue,start))return;
         var audio=owner.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue);
         if (audio==null)
         {
@@ -79,7 +79,7 @@ internal static class ChaoSounds
         audio.Stream=cue switch
         {
             "drums"=>Drums,"guitar"=>Guitar,"synth"=>Synth,"ball"=>Ball,"angry"=>Angry,"sniff"=>Sniff,"bite"=>Bite,"rattle"=>Rattle,"flute"=>Flute,"voice"=>Voice,
-            "breath"=>Breath,"snore"=>Snore,"stomp"=>Stomp,"grumble"=>Grumble,"scold"=>Scold,"huff"=>Huff,"yelp"=>Yelp,_=>Mood
+            "breath"=>Breath,"snore"=>Snore,"stomp"=>Stomp,"grumble"=>Grumble,"scold"=>Scold,"huff"=>Huff,"yelp"=>Yelp,"coo"=>Coo,"cheer"=>Cheer,"sigh"=>Sigh,_=>Mood
         };
         audio.PitchScale=cue=="voice" ? Mathf.Lerp(.91f,1.23f,GD.Randf()) : 1;
         audio.VolumeDb=cue is "breath" or "snore" ? -19 : -11;
@@ -95,7 +95,8 @@ internal static class ChaoSounds
     internal static AudioStreamWav VocalStream(ChaoVocalKind kind,bool sniff=false)=>sniff ? Sniff : kind switch {
         ChaoVocalKind.Happy=>Happy,ChaoVocalKind.Excited=>Excited,ChaoVocalKind.Curious=>CuriousVoice,ChaoVocalKind.Sad=>SadVoice,
         ChaoVocalKind.Frustrated=>Angry,ChaoVocalKind.Startled=>Startled,ChaoVocalKind.SleepBreath=>Breath,ChaoVocalKind.Snore=>Snore,
-        ChaoVocalKind.Grumble=>Grumble,ChaoVocalKind.Scold=>Scold,ChaoVocalKind.Huff=>Huff,ChaoVocalKind.Yelp=>Yelp,_=>Voice};
+        ChaoVocalKind.Grumble=>Grumble,ChaoVocalKind.Scold=>Scold,ChaoVocalKind.Huff=>Huff,ChaoVocalKind.Yelp=>Yelp,
+        ChaoVocalKind.Coo=>Coo,ChaoVocalKind.Cheer=>Cheer,ChaoVocalKind.Sigh=>Sigh,_=>Voice};
     private static AudioStreamWav VocalContour(float duration,float hz,float sweep,float noise)=>Render(duration,(t,n)=>
     {
         float envelope=Mathf.SmoothStep(0,.035f,t)*(1-Mathf.SmoothStep(duration*.62f,duration,t));
@@ -129,6 +130,29 @@ internal static class ChaoSounds
         float phase=Mathf.Tau*(520*t+(t<.07f ? 2600*t*t : 2600*.0049f+364*(t-.07f)-1500*(t-.07f)*(t-.07f)));
         float envelope=Mathf.SmoothStep(0,.012f,t)*(1-Mathf.SmoothStep(.13f,.26f,t));
         return envelope*(.46f*Mathf.Sin(phase)+.18f*Mathf.Sin(phase*2)+.03f*n);
+    });
+    // G.8A, original procedural voices of making up: a coo is two soft notes that ask, a cheer three light ones that climb,
+    // a sigh a breath with a voice that sinks.
+    private static readonly AudioStreamWav Coo=Render(.52f,(t,n)=>
+    {
+        bool second=t>=.24f;float beat=second ? t-.24f : t,length=second ? .28f : .19f;
+        if(beat>length)return 0;
+        float hz=second ? 455 : 390,phase=Mathf.Tau*(hz*beat+(second ? 240 : 60)*beat*beat*.5f+.8f*Mathf.Sin(beat*32)/32);
+        float envelope=Mathf.SmoothStep(0,.05f,beat)*(1-Mathf.SmoothStep(length*.45f,length,beat));
+        return envelope*(.46f*Mathf.Sin(phase)+.10f*Mathf.Sin(phase*2)+.03f*Mathf.Sin(phase*3)+.02f*n);
+    });
+    private static readonly AudioStreamWav Cheer=Render(.58f,(t,n)=>
+    {
+        int note=Mathf.Min(2,(int)(t/.15f));float beat=t-note*.15f,length=note==2 ? .28f : .13f;
+        if(beat>length)return 0;
+        float hz=note switch{0=>470,1=>590,_=>705},phase=Mathf.Tau*(hz*beat+(note==2 ? 330 : 180)*beat*beat*.5f);
+        float envelope=Mathf.SmoothStep(0,.02f,beat)*(1-Mathf.SmoothStep(length*.5f,length,beat));
+        return envelope*(.44f*Mathf.Sin(phase)+.17f*Mathf.Sin(phase*2)+.07f*Mathf.Sin(phase*3)+.02f*n);
+    });
+    private static readonly AudioStreamWav Sigh=Render(.60f,(t,n)=>
+    {
+        float envelope=Mathf.SmoothStep(0,.10f,t)*(1-Mathf.SmoothStep(.26f,.60f,t)),phase=Mathf.Tau*(365*t-190*t*t);
+        return envelope*(.30f*Mathf.Sin(phase)+.10f*Mathf.Sin(phase*2)+.16f*n);
     });
     private static readonly AudioStreamWav Stomp=Render(.16f,(t,n)=>Mathf.Exp(-t*38)*(.62f*Mathf.Sin(Mathf.Tau*(118*t-190*t*t))+.24f*n));
 

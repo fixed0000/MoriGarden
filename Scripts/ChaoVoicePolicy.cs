@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Mori;
 
-public enum ChaoVocalKind { Neutral, Happy, Excited, Curious, Sad, Frustrated, Startled, SleepBreath, Snore, Grumble, Scold, Huff, Yelp }
+public enum ChaoVocalKind { Neutral, Happy, Excited, Curious, Sad, Frustrated, Startled, SleepBreath, Snore, Grumble, Scold, Huff, Yelp, Coo, Cheer, Sigh }
 internal enum ChaoVocalPriority { Sleep=1, Ambient=2, Emotional=3, Important=4, Animation=5 }
 public sealed record ChaoVoiceProfile(float BasePitchMultiplier,float ChattyMultiplier,float EnergeticAdjustment,float CuriousAdjustment)
 {
@@ -63,7 +63,7 @@ internal sealed class ChaoVoicePolicy
         ChaoEmotion.Happy=>ChaoVocalKind.Happy,ChaoEmotion.Excited=>ChaoVocalKind.Excited,ChaoEmotion.Curious=>ChaoVocalKind.Curious,
         ChaoEmotion.Sad or ChaoEmotion.Lonely=>ChaoVocalKind.Sad,ChaoEmotion.Frustrated=>ChaoVocalKind.Frustrated,ChaoEmotion.Afraid=>ChaoVocalKind.Startled,
         ChaoEmotion.Sleepy=>null,_=>ChaoVocalKind.Neutral};
-    internal static float Duration(ChaoVocalKind kind)=>kind switch {ChaoVocalKind.Startled=>.24f,ChaoVocalKind.SleepBreath or ChaoVocalKind.Snore=>.82f,ChaoVocalKind.Frustrated=>.55f,ChaoVocalKind.Grumble=>.62f,ChaoVocalKind.Scold=>.66f,ChaoVocalKind.Huff=>.30f,ChaoVocalKind.Yelp=>.26f,ChaoVocalKind.Sad=>.36f,_=>.36f};
+    internal static float Duration(ChaoVocalKind kind)=>kind switch {ChaoVocalKind.Startled=>.24f,ChaoVocalKind.SleepBreath or ChaoVocalKind.Snore=>.82f,ChaoVocalKind.Frustrated=>.55f,ChaoVocalKind.Grumble=>.62f,ChaoVocalKind.Scold=>.66f,ChaoVocalKind.Huff=>.30f,ChaoVocalKind.Yelp=>.26f,ChaoVocalKind.Coo=>.52f,ChaoVocalKind.Cheer=>.58f,ChaoVocalKind.Sigh=>.60f,ChaoVocalKind.Sad=>.36f,_=>.36f};
     internal ChaoVoiceDecision? Request(ChaoVocalKind kind,ChaoVocalPriority priority,string source,ChaoPersonality? p)
     {
         Profile=ChaoVoiceProfile.For(Id,p);

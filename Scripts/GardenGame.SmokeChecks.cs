@@ -1937,6 +1937,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--tag-game-check")){RunTagCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-actions-check")){RunSharedActionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}

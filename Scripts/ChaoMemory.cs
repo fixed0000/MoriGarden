@@ -18,6 +18,9 @@ public sealed class ChaoMemoryEvent
     public float Importance { get; set; }
     public int Occurrences { get; set; }=1;
     public WorldPoint? Place { get; set; }
+    // G.8A: how far making up has taken the sting out of a quarrel (0..1). The event itself stays.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public float Eased { get; set; }
     public float Influence(double now)=>(float)(Importance*Math.Pow(.5,Math.Max(0,now-LastAt)/(1800+Importance*18000)));
     [System.Text.Json.Serialization.JsonIgnore]
     public string Key=>$"{Kind}|{Source}|{Area}|{string.Join(',',Participants)}";
@@ -50,7 +53,7 @@ public sealed class ChaoMemory
             if(Seconds-previous.LastAt<120)return false;
             previous.LastAt=Seconds;previous.Occurrences=Math.Min(20,previous.Occurrences+1);
             previous.Valence=previous.Valence*.7f+item.Valence*.3f;previous.Importance=Math.Max(previous.Importance,item.Importance);
-            previous.Description=item.Description;previous.Place=place ?? previous.Place;return true;
+            previous.Description=item.Description;previous.Place=place ?? previous.Place;previous.Eased=0;return true;
         }
         if(Events.Count>=Capacity)
         {
@@ -73,12 +76,19 @@ public sealed class ChaoMemory
     {
         return ChaoObjectBiasScorer.Evaluate(Events,Seconds,id,area).Bias;
     }
-    public float PartnerBias(string peer)=>Math.Clamp(Events.Where(e=>e.Participants.Contains(peer)).Sum(e=>e.Valence*e.Influence(Seconds))*.07f,-.3f,.4f);
+    public float PartnerBias(string peer)=>Math.Clamp(Events.Where(e=>e.Participants.Contains(peer)).Sum(e=>e.Valence*e.Influence(Seconds)*(1-.5f*e.Eased))*.07f,-.3f,.4f);
     // G.8: quarrels are ordinary Unpleasant memories. Right after one the partner is clearly less welcome; the
     // sting fades over some fifteen minutes and only the faint common PartnerBias remains.
     internal static bool IsQuarrel(ChaoMemoryEvent e)=>e.Kind==ChaoMemoryKind.Unpleasant && e.Source is ChaoConflictPolicy.QuarrelSource or ChaoConflictPolicy.SpatSource;
     public float QuarrelBias(string peer)=>Math.Clamp(.8f*Events.Where(e=>IsQuarrel(e) && e.Participants.Contains(peer))
-        .Sum(e=>e.Valence*e.Importance*(float)Math.Pow(.5,Math.Max(0,Seconds-e.LastAt)/900)),-.25f,0);
+        .Sum(e=>e.Valence*e.Importance*(1-e.Eased)*(float)Math.Pow(.5,Math.Max(0,Seconds-e.LastAt)/900)),-.25f,0);
+    // G.8A: eases the quarrels with one partner and returns how much they hurt, for the good memory that follows.
+    internal float EaseQuarrels(string peer,float by)
+    {
+        float hurt=0;
+        foreach(var e in Events.Where(e=>IsQuarrel(e) && e.Participants.Contains(peer))){hurt=Math.Max(hurt,-e.Valence*e.Importance);e.Eased=Math.Clamp(Math.Max(e.Eased,by),0,1);}
+        return hurt;
+    }
     [System.Text.Json.Serialization.JsonIgnore]
     public float Confidence=>Math.Clamp(Events.Where(e=>e.Kind==ChaoMemoryKind.IndependentStudy).Sum(e=>e.Influence(Seconds))*.025f,0,.18f);
     public float PlaceBias(string area,WorldPoint point)=>Math.Clamp(Events.Where(e=>e.Area==area && e.Place is {} p &&
@@ -108,7 +118,7 @@ public sealed class ChaoMemory
         {
             e.Participants=(e.Participants ?? Array.Empty<string>()).Where(DiscoveryMemory.ValidId).Distinct().OrderBy(p=>p,StringComparer.Ordinal).Take(3).ToArray();
             e.Description=(e.Description ?? "")[..Math.Min(180,(e.Description ?? "").Length)];e.FirstAt=Math.Clamp(e.FirstAt,0,Seconds);e.LastAt=Math.Clamp(e.LastAt,e.FirstAt,Seconds);
-            e.Valence=Math.Clamp(e.Valence,-1,1);e.Importance=Math.Clamp(e.Importance,.05f,1);e.Occurrences=Math.Clamp(e.Occurrences,1,20);
+            e.Valence=Math.Clamp(e.Valence,-1,1);e.Importance=Math.Clamp(e.Importance,.05f,1);e.Occurrences=Math.Clamp(e.Occurrences,1,20);e.Eased=float.IsFinite(e.Eased) ? Math.Clamp(e.Eased,0,1) : 0;
             if(e.Place is {} p && (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z) || Math.Abs(p.X)>10000 || Math.Abs(p.Z)>10000))e.Place=null;
         }
         Events=Events.GroupBy(e=>e.Key).Select(g=>g.OrderByDescending(e=>e.LastAt).First()).OrderByDescending(e=>e.Influence(Seconds)).Take(Capacity).ToList();

@@ -9,7 +9,9 @@ namespace Mori;
 // unpleasant memories in ChaoMemory, emotions in ChaoMood.
 public enum ChaoConflictCause { SameToy, TakingItem, Bump, Pestering, BadMood, OldGrudge }
 public enum ChaoConflictReply { Retort, TurnAway, Retreat, Ignore }
-public enum ChaoConflictGesture { Notice, Reach, Grumble, Stomp, ShakePaw, Scold, Listen, Startled, Flustered, TurnedAway, Leave }
+public enum ChaoConflictGesture { Notice, Reach, Grumble, Stomp, ShakePaw, Scold, Listen, Startled, Flustered, TurnedAway, Leave,
+    // G.8A, making up:
+    Hesitate, Offer, Hope, Welcome, Shy, Cheer, Relief, Downcast, Wave }
 
 public readonly record struct ChaoTemper(float Irritable,float Timid,float Calm);
 public readonly record struct ChaoConflictBeat(ChaoConflictGesture Gesture,float Seconds);
@@ -18,13 +20,13 @@ public sealed record ChaoConflictEffect(int Relationship,float Joy,float Frustra
 
 // Everything about one conflict is drawn once, when it begins: the reply, every gesture and who walks away.
 // The executor only plays these tracks, so nobody deliberates between two gestures.
-public sealed record ChaoConflictPlan(ChaoConflictCause Cause,ChaoConflictReply Reply,
+public record ChaoConflictPlan(ChaoConflictCause Cause,ChaoConflictReply Reply,
     IReadOnlyList<ChaoConflictBeat> Offended,IReadOnlyList<ChaoConflictBeat> Offender)
 {
-    public bool Mutual=>Reply==ChaoConflictReply.Retort;
+    public virtual bool Mutual=>Reply==ChaoConflictReply.Retort;
     public float Seconds=>Math.Max(Offended.Sum(b=>b.Seconds),Offender.Sum(b=>b.Seconds));
     // The exchange itself is over when the first Pet starts to walk away (or when there is nothing left to show).
-    public float ExchangeSeconds=>Math.Min(UntilLeave(Offended),UntilLeave(Offender));
+    public virtual float ExchangeSeconds=>Math.Min(UntilLeave(Offended),UntilLeave(Offender));
     private float UntilLeave(IReadOnlyList<ChaoConflictBeat> track)
     {
         float t=0;
@@ -202,6 +204,8 @@ internal sealed class ChaoConflictMemory
         while(judged.Count>512)judged.Remove(judged.MinBy(e=>e.Value).Key);
         return first;
     }
+    // Like FirstTime, but asking again in between does not put the next look off.
+    internal bool FirstTimeIn(string occasion,double seconds)=>!judged.ContainsKey(occasion) && FirstTime(occasion,seconds);
     internal void Rest(string a,string b,double pair,double actor)
     {
         pairs[Pair(a,b)]=Math.Max(pairs.GetValueOrDefault(Pair(a,b)),Now+pair);

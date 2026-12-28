@@ -55,13 +55,13 @@ public partial class GardenGame : IChaoAutonomyLocation
                 ["main"]=new{owner=conflicts.Uses(friend) ? "Conflict" : tag.Uses(friend) ? "Tag" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriAutonomy.Wander.Diagnostic("Wander",MainLayer.Motion.BlockedTime),leisure=moriAutonomy.Leisure.Diagnostic(),
                     reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
-                    visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet),conflict=ConflictView("main",pet)}
+                    visual=ImportedChao.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet),conflict=ConflictView("main",pet),reconciliation=ReconciliationView("main",pet)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
                 rows[egg.Data.Id]=new{owner=conflicts.Uses(egg) ? "Conflict" : tag.Uses(egg) ? "Tag" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
                     reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id),
-                    visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Chao!),conflict=ConflictView(egg.Data.Id,egg.Chao!)};
+                    visual=ImportedChao.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Chao!),conflict=ConflictView(egg.Data.Id,egg.Chao!),reconciliation=ReconciliationView(egg.Data.Id,egg.Chao!)};
             if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)
                 rows[member.Pet.Id]=member.NavigationView(Reservations.Diagnostic(member.Pet.Id),expeditionTeam.LifecycleDiagnostic(member.Pet.Id));
             return rows;
@@ -177,10 +177,12 @@ public partial class GardenGame : IChaoAutonomyLocation
         socialReactions.Began(pet,a,b,permission);
         return true;
     }
-    private bool StartSocialActivity(CharacterBody3D actor)
+    private bool StartSocialActivity(CharacterBody3D actor)=>StartSocialActivity(actor,null);
+    // with: only with this partner (G.8A: two Pets that have just made up).
+    private bool StartSocialActivity(CharacterBody3D actor,string? with)
     {
         socialStartAttempts++;
-        var raw=SocialCandidates(true,false);var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return false;
+        var raw=SocialCandidates(true,false);if(with!=null)raw=raw.Where(c=>c.Actor==actor || c.Id==with).ToArray();var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return false;
         var eligible=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c) && introductions.CanStart(pet,self,c)).ToList();
         while(eligible.Count>0)
         {
@@ -192,8 +194,8 @@ public partial class GardenGame : IChaoAutonomyLocation
         }
         var props=GardenToys.Where(t=>activityClaims.Free(t,actor)).ToArray();
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
-        if(socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
-        if(musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
+        if(with==null && socialBall.Length>0 && ChaoToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
+        if(with==null && musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
         var players=raw.Where(c=>TagAvailable(self,c)).ToList();
         bool StartTag()
         {

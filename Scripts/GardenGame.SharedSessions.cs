@@ -81,10 +81,11 @@ internal static class ChaoSharedGarden
         GardenGame.ActionSlotOf(c.Actor) is {} slot ? new(c.Id,slot,role,target,category,existing,consented) : null;
     // Pair activities whose consent was obtained before the start (introduction, greeting, walk, rest).
     internal static ChaoSharedAction? StartPair(ChaoIntroductions.Candidate initiator,ChaoIntroductions.Candidate partner,
-        string type,string executor,Action<ChaoSharedAction.Member,ChaoActionOutcome,string> cancel)
+        string type,string executor,Action<ChaoSharedAction.Member,ChaoActionOutcome,string> cancel,ChaoAction? existing=null)
     {
         if(GardenGame.SessionsOf(initiator.Actor) is not {} registry)return null;
-        var first=Seat(initiator,ChaoSharedRole.Initiator,partner.Id);
+        // existing: the action with which the initiator already came over goes on inside the session.
+        var first=Seat(initiator,ChaoSharedRole.Initiator,partner.Id,existing:existing);
         var second=Seat(partner,ChaoSharedRole.Invited,initiator.Id);
         if(first==null || second==null){registry.Refuse("Participant has no action slot");return null;}
         return ChaoSharedAction.TryStart(registry,type,executor,new[]{first,second},cancel);

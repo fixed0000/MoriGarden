@@ -91,10 +91,28 @@ internal sealed class ChaoSocialReactions
         // The permission object is the event: one consumed permission, one reconciliation.
         return ChaoSocial.Reconciled(root,a,b,"reconcile-"+permission.Generation+"-"+(++reconciliations));
     }
+    // G.8A: the same consent for making up. The receiver answers once, by its own character, mood and grudge; the
+    // cool-down that G.8 sets for ordinary invitations does not stand in the way of an apology.
+    internal SocialContactPermission? AskForPeace(PetState root,string sender,PetState from,string receiver,PetState to,Random random,out ChaoReconciliationReply reply,ChaoReconciliationReply? decided=null)
+    {
+        Clock(root.GardenSeconds);
+        var weights=ChaoReconciliationPolicy.ReplyWeights(root,receiver,to,sender);reply=decided ?? ChaoReconciliationPolicy.Reply(root,receiver,to,sender,random);
+        bool accepted=reply is ChaoReconciliationReply.Accept or ChaoReconciliationReply.Flustered;var score=ChaoSocialPartnerScorer.Evaluate(root,receiver,to,sender);
+        RecipientResponded=true;
+        LastReception=new(accepted ? SocialResponse.Friendly : SocialResponse.Refusal,weights.GetValueOrDefault(reply)/weights.Values.Sum(),score.Relationship,score.PartnerBias,"Making up: "+reply);
+        if(accepted)return new(true,generation,sender,receiver);
+        recipients[receiver]=Now+12;Trim();return null;
+    }
+    internal bool MadePeace(SocialContactPermission permission)
+    {
+        if(permission.Consumed || permission.Generation!=generation)return false;
+        permission.Consumed=true;pairs.Remove(ChaoCasualSocialRuntime.PairKey(permission.Sender,permission.Receiver));return true;
+    }
     internal static float AvoidanceProbability(PetState root,string id,PetState state,string peer)
     {
         var score=ChaoSocialPartnerScorer.Evaluate(root,id,state,peer);
-        float quarrel=-state.History.QuarrelBias(peer); // G.8: after a quarrel even friends keep apart for a while
+        // G.8: after a quarrel even friends keep apart for a while; G.8A: a touchy Pet does so longer, an easy-going one less.
+        float quarrel=-state.History.QuarrelBias(peer)*(.7f+.85f*ChaoConflictPolicy.Temper(state).Irritable);
         if(!KnownPair(root,id,peer) || quarrel<.04f && (score.Relationship>=0 || score.Relationship> -10 && score.PartnerBias>=-.1f))return 0;
         return Math.Clamp(.22f-.003f*score.Relationship+.12f*(state.Personality?.Solitude ?? 0)/100-
             .08f*(state.Personality?.Kindness ?? 0)/100-.15f*score.PartnerBias+1.5f*quarrel,.12f,.70f);

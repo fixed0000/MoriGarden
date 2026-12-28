@@ -137,6 +137,8 @@ public partial class GardenGame
                 }
                 double closest=ended.GroupBy(e=>e.Pair).SelectMany(g=>g.Zip(g.Skip(1),(x,y)=>y.At-x.At)).DefaultIfEmpty(double.NaN).Min();
                 GD.Print("CONFLICT_LIFE_OK "+System.Text.Json.JsonSerializer.Serialize(new{seed,seconds,Pets=actors.Length,conflicts.Started,conflicts.Quarrels,conflicts.Settled,conflicts.Interrupted,conflicts.Wishes,Refusals=socialReactions.Refused,
+                    Peace=new{Over=conflicts.PeaceWalks,Met=conflicts.PeaceMeetings,conflicts.MadeUp,Declined=conflicts.PeaceDeclined,Unfinished=conflicts.PeaceInterrupted,Broken=conflicts.PeaceBroken,Answers=conflicts.ByAnswer,Looks=PeaceOccasions,Open=pet.SocialLinks.Count(l=>l.Grievance!=null)},
+                    Relations=pet.SocialLinks.Average(l=>(l.ScoreFrom(l.First)+l.ScoreFrom(l.Second))/2.0).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture),
                     Causes=conflicts.ByCause,Replies=conflicts.ByReply,Occasions=ConflictOccasions,FrownShare=Math.Round(frown/seconds/actors.Length,4),ConflictShare=Math.Round(busy/seconds/actors.Length,4),
                     SamePairAgainAfter=double.IsNaN(closest) ? "never" : closest.ToString("0"),Lowest=pet.SocialLinks.Min(l=>Math.Min(l.ScoreFrom(l.First),l.ScoreFrom(l.Second))),Events=ended.Select(e=>$"{e.At:0}s {e.What}")}));
                 GetTree().Quit();return;

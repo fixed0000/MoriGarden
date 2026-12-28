@@ -206,7 +206,51 @@ public static class ChaoSocial
                 $"{reply}, relationship {after-before:+0;-0;0}",true);
             return after-before;
         }
-        return (Apply(a,offended,b,offender,true),Apply(b,offender,a,offended,false));
+        var change=(Apply(a,offended,b,offender,true),Apply(b,offender,a,offended,false));
+        // G.8A: it stays between them until they make up or it fades. A new conflict adds to an old one.
+        var g=link.Grievance ??=new();
+        g.Cause=cause;g.Mutual|=mutual;g.At=root.GardenSeconds;g.Times=Math.Min(20,g.Times+1);g.Attempts=0;g.RetryAt=0;
+        int lostFirst=a==link.First ? -change.Item1 : -change.Item2,lostSecond=a==link.First ? -change.Item2 : -change.Item1;
+        g.LostFirst=Math.Min(ChaoReconciliationPolicy.MostLost,g.LostFirst+Math.Max(0,lostFirst));
+        g.LostSecond=Math.Min(ChaoReconciliationPolicy.MostLost,g.LostSecond+Math.Max(0,lostSecond));
+        return change;
+    }
+
+    // G.8A: they made up. Gives back at most what this conflict took, eases the memory of it without removing it,
+    // and closes the unfinished conflict, so one conflict can be made up only once.
+    public static (int Asking,int Asked)? MadeUp(PetState root,string a,PetState asking,string b,PetState asked,
+        ChaoReconciliationReply answer,string area,string? eventId)
+    {
+        var link=root.SocialLink(a,b,create:false);
+        if(link?.Grievance is not {} g || answer is ChaoReconciliationReply.Refuse or ChaoReconciliationReply.Ignore ||
+            !Claim(root,ChaoSocialActivity.Reconciliation,eventId,new[]{a,b}))return null;
+        int Apply(string id,PetState self,string peer,PetState other,bool asks)
+        {
+            int lost=g.Lost(link,id);float healing=ChaoReconciliationPolicy.Healing(self,g,answer);
+            int before=link.ScoreFrom(id),after=Math.Min(100,before+ChaoReconciliationPolicy.Restored(lost,healing));
+            if(after!=before)link.SetScoreFrom(id,after);
+            self.Joy=Math.Min(100,self.Joy+ChaoReconciliationPolicy.Joy(lost));
+            self.Mood.React(ChaoEmotion.Happy,g.Mutual ? .5f : .38f,8,ChaoReconciliationPolicy.Source+"-"+peer,45);
+            float hurt=self.History.EaseQuarrels(peer,.55f+.4f*healing);
+            // The good memory is never stronger than the bad one it answers.
+            self.History.Record(ChaoMemoryKind.Pleasant,ChaoReconciliationPolicy.Source,area,
+                asks ? $"Went over and made up with {other.Name}." : $"{other.Name} came to make up.",Math.Clamp(hurt*.9f/.45f,.1f,.6f),.45f,new[]{peer});
+            self.SocialSelection.LastCompletedPartner=peer;
+            Journal(self,ChaoSocialActivity.Reconciliation,"Made up",peer,g.Cause.ToString(),area,$"{answer}, relationship {after-before:+0;-0;0} of {lost} lost",true);
+            return after-before;
+        }
+        var change=(Apply(a,asking,b,asked,true),Apply(b,asked,a,asking,false));
+        link.Grievance=null;
+        return change;
+    }
+    // The other one was not ready: nothing is lost, but the next attempt has to wait.
+    public static void PeaceDeclined(PetState root,string a,PetState asking,string b,PetState asked,ChaoReconciliationReply answer)
+    {
+        if(root.SocialLink(a,b,create:false)?.Grievance is not {} g)return;
+        double wait=ChaoReconciliationPolicy.RetryAfter(asked,g.Attempts);
+        g.Attempts=Math.Min(ChaoReconciliationPolicy.MaxAttempts,g.Attempts+1);g.RetryAt=root.GardenSeconds+wait;
+        asking.Mood.React(ChaoEmotion.Sad,answer==ChaoReconciliationReply.Refuse ? .4f : .28f,6,"reconciliation-declined-"+b,45);
+        Refused(asking,a,asked,b,ChaoSocialActivity.Reconciliation,answer==ChaoReconciliationReply.Refuse ? "Turned away" : "Paid no attention");
     }
 
     // Courtship: a player-arranged pairing. Same values as before (Partner, score at least 55).
@@ -255,6 +299,7 @@ public static class ChaoSocial
         "ExpeditionSharedRest"=>ChaoSocialActivity.SharedRest,
         "Tag"=>ChaoSocialActivity.Tag,
         "Quarrel"=>ChaoSocialActivity.Quarrel,
+        "MakingUp"=>ChaoSocialActivity.Reconciliation,
         "BallPlay"=>ChaoSocialActivity.Ball,
         "MusicEnsemble"=>ChaoSocialActivity.Music,
         "ExpeditionSharedStudy"=>ChaoSocialActivity.SharedStudy,

@@ -41,9 +41,11 @@ public partial class GardenGame
         socialReactions.Declined ??=conflicts.Memory.Refused;
         conflicts.Advance(dt,pet,ConflictReady,(a,b,plan)=>
         {
+            if(plan is ChaoReconciliationPlan){Save();return;}
             socialReactions.Policy.KeepApart(pet.GardenSeconds,a.Id,b.Id,plan.Mutual ? ChaoConflictPolicy.MutualCoolness : ChaoConflictPolicy.SpatCoolness);
             Save();
         });
+        AdvanceReconciliation(dt);
         conflictScan-=dt;
         if(conflictScan>0 && touches.Count==0)return;
         float elapsed=.5f-Math.Min(conflictScan,.5f);
@@ -166,5 +168,5 @@ public partial class GardenGame
         return IndividualActionFor(c.Actor)?.Lifecycle.Current==null;
     }
     private object ConflictView(string id,PetState state)=>conflicts.Diagnostic(pet,id,state);
-    private void ResetConflictSenses(){crowding.Clear();close.Clear();touches.Clear();conflictScan=0;}
+    private void ResetConflictSenses(){crowding.Clear();close.Clear();touches.Clear();conflictScan=0;ResetReconciliation();}
 }

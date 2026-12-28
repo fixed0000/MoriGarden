@@ -508,6 +508,7 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             self.refresh_casual_social()
             self.refresh_companion_walk()
             self.refresh_conflict()
+            self.refresh_reconciliation()
             self.refresh_navigation()
             self.refresh_decisions()
             self.refresh_summary()
@@ -1508,6 +1509,10 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
         self.conflict_text = tk.StringVar()
         ttk.Label(social, textvariable=self.conflict_text, wraplength=440, justify="left").pack(anchor="w", pady=(8, 0))
         self.refresh_conflict()
+        # G.8A: open conflicts and attempts to make up
+        self.reconciliation_text = tk.StringVar()
+        ttk.Label(social, textvariable=self.reconciliation_text, wraplength=440, justify="left").pack(anchor="w", pady=(8, 0))
+        self.refresh_reconciliation()
         self.walk_text = tk.StringVar()
         walk_label = ttk.Label(social, textvariable=self.walk_text, wraplength=440, justify="left")
         walk_label.pack(anchor="w", fill="x", pady=(10, 0))
@@ -1608,6 +1613,33 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
             return f"{value:.1f}" if isinstance(value, float) and value != int(value) else "—" if value == "" else str(value)
         self.conflict_text.set("Pet conflicts — read-only\n" + "\n".join(
             f"{label}: {show(data.get(key, 'Unavailable'))}" for key, label in labels.items()))
+
+    def refresh_reconciliation(self):
+        if not hasattr(self, "reconciliation_text"):
+            return
+        data = ((getattr(self, "navigation_rows", {}) or {}).get(self.selected) or {}).get("reconciliation")
+        if not data:
+            self.reconciliation_text.set("Pet reconciliation — read-only\nUnavailable: no current garden snapshot.")
+            return
+        lines = []
+        for item in data.get("Open") or []:
+            lines.append(f"Open conflict with {item.get('Partner')}: {item.get('Cause')}, {'quarrel' if item.get('Mutual') else 'one-sided'}, "
+                         f"times {item.get('Times')}, relationship lost {item.get('Lost')}")
+            lines.append(f"  Attempts {item.get('Attempts')} of {item.get('MaxAttempts')}, cool-off {item.get('CoolOffSeconds', 0):.0f} s, "
+                         f"next attempt in {item.get('RetrySeconds', 0):.0f} s, fades in {item.get('FadesInSeconds', 0):.0f} s")
+            lines.append(f"  Wish to make up {item.get('Desire', 0):.0%}, chance to avoid the partner {item.get('Avoidance', 0):.0%}")
+        if not lines:
+            lines.append("Open conflicts: none")
+        if data.get("Partner"):
+            lines.append(f"{'Attempt under way' if data.get('Active') else 'Last attempt'}: {data.get('Role')} with {data.get('Partner')}, {data.get('Phase')}")
+            if data.get("Reaction") or data.get("PartnerReaction"):
+                lines.append(f"  Reaction: {data.get('Reaction') or '—'} / partner: {data.get('PartnerReaction') or '—'}")
+            lines.append(f"  Answer: {data.get('Reply') or '—'}, result: {data.get('Result')} ({data.get('SecondsAgo', 0):.0f} s ago)")
+            lines.append(f"  Relationship change: {data.get('RelationshipChange', 0):+d} of {data.get('Lost', 0)} lost")
+        else:
+            lines.append("Last attempt: none yet")
+        lines.append(f"Last thought: {data.get('LastOccasion') or '—'}")
+        self.reconciliation_text.set("Pet reconciliation — read-only\n" + "\n".join(lines))
 
     def refresh_casual_social(self):
         if not hasattr(self, "casual_text"):
