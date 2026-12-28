@@ -61,6 +61,12 @@ public partial class GardenGame
             MeadowWind.Still();MeadowWind.Enter(false,3);Check(MeadowWind.At(home)==0,"Other places have no wind");MeadowWind.Enter(true,3);
             float waited=0;await Until(()=>MeadowWind.Blowing,60,()=>waited+=dt);Check(waited is >15 and <35,$"The first gust comes by itself after {waited:0} s");
             Check(team.Members.All(m=>m.CancelConflicts==0 && m.PlanRefusals==0),"No action is left behind");
+            if(review)
+            {
+                // The flame leans with the gust.
+                Clock(355);var fire=team.Discoveries.Fires[0];var at=fire.GlobalPosition;player.Position=nav.Nearest(at+new Vector3(3,0,2));fire.Light();MeadowWind.Still();await Until(()=>false,3);var beside=MeadowWind.Along.Rotated(Vector3.Up,Mathf.Pi/2);
+                await Shot("7-fire",at+beside*2.6f+Vector3.Up*.9f,at+Vector3.Up*.45f);MeadowWind.Blow(at);await Until(()=>MeadowWind.GustAt(at)>.8f,20);await Until(()=>false,.8f);await Shot("8-fire-gust",at+beside*2.6f+Vector3.Up*.9f,at+Vector3.Up*.45f);
+            }
             GD.Print($"WIND_CHECK_OK: {checks} checks");GetTree().Quit();
         }
         catch(Exception error){GD.PushError("WIND_CHECK_FAILED: "+error);GD.Print("WIND_CHECK_FAILED: "+error.Message);GetTree().Quit(1);}

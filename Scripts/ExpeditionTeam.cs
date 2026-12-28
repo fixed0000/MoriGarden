@@ -218,8 +218,9 @@ internal sealed class ExpeditionTeam
         Wind.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Puddles.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Chase.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
-        Gifts.Step(dt,player,Order!=ExpeditionOrder.Wait && !Photo.Active && !Hide.Active);
-        Birds.Step(dt,player,playerSpeed<=1.6f && !Photo.Active && !Hide.Active,playerSpeed);
+        // By a burning fire everybody would rather sit down: nothing new calls them away.
+        bool free=!Photo.Active && !Hide.Active && !Discoveries.Fires.Any(f=>f.Lit && ExpeditionCompanion.Flat(f.GlobalPosition,player)<6);
+        Gifts.Step(dt,player,Order!=ExpeditionOrder.Wait && free);Birds.Step(dt,player,playerSpeed<=1.6f && free,playerSpeed);
         ChaoContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)
             if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2 &&

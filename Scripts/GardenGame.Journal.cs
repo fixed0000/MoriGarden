@@ -92,6 +92,8 @@ public partial class GardenGame
             for(int i=0;i<600 && !MeadowMap.Painted;i++)await Frames(1);Check(MeadowMap.Painted,"The map is painted");
             journal.TurnToPets();await Frames(3);
             Check(journal.PetsOpen && !journal.MapOpen && journal.PetText.StartsWith(pet.Name,StringComparison.Ordinal) && journal.PetText.Contains("1 of 23") && journal.TasteTexts.Contains("Old well"),"The Pets page shows what the first Pet loves: "+journal.PetText);
+            pet.GardenEggs[0].Chao!.History.Record(ChaoMemoryKind.Pleasant,"rain-dance",WorldCatalog.Meadow,"Danced in the rain.",.6f,.4f);pet.GardenEggs[0].Chao!.History.Record(ChaoMemoryKind.Pleasant,"birds-rush",WorldCatalog.Meadow,"Ran into the middle of the birds.",.6f,.5f);
+            Check(journal.WaysText=="","No habits before it has shown any");journal.SelectPet("book-a");Check(journal.WaysText=="Runs at birds  ·  Dances in the rain","Its habits stand under its name: "+journal.WaysText);
             journal.SelectPet("book-b");Check(journal.PetText.Contains("Pip") && journal.PetText.Contains("Has not studied") && journal.DiaryTexts.Length==1,"A Pet without a visit has an empty page");
             journal.TurnToMoments();await Frames(3);
             Check(journal.MomentsOpen && !journal.PetsOpen && journal.ProgressText.Contains("0 of 20") && journal.MomentText("rainbow").StartsWith("? | When the rain",StringComparison.Ordinal),"The page of moments has sixteen empty places with hints");

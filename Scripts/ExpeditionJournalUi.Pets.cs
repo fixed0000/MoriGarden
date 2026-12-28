@@ -12,6 +12,8 @@ internal sealed partial class ExpeditionJournalUi
     private VBoxContainer household=null!;
     private Label petName=null!,petRank=null!,interestTitle=null!;
     private Control interests=null!,tastes=null!;
+    private Label ways=null!;
+    internal string WaysText=>ways.Text;
     private VBoxContainer diary=null!;
     private SubViewport petStage=null!;
     private Portrait? portrait;
@@ -38,8 +40,9 @@ internal sealed partial class ExpeditionJournalUi
         petStage=new SubViewport { Size=new(376,464),OwnWorld3D=true,TransparentBg=true,Msaa3D=Viewport.Msaa.Msaa4X,RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled };AddChild(petStage);Light(petStage);
         petStage.GetNode<Camera3D>("Eye").Current=true;
         Add(petsPage,new TextureRect { Texture=petStage.GetTexture(),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore },new(572,84,188,232));
-        petName=Say(petsPage,"",27,new(778,88,260,38),Ink);petRank=Say(petsPage,"",15,new(778,126,260,22),Faint);
-        interestTitle=Say(petsPage,"DRAWN TO",13,new(778,166,260,20),Faint);
+        petName=Say(petsPage,"",27,new(778,88,260,38),Ink);petRank=Say(petsPage,"",15,new(778,124,260,22),Faint);
+        ways=Say(petsPage,"",13,new(778,145,266,20),new("5f8f5a"));ways.ClipText=true;ways.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;ways.Size=new(266,20);
+        interestTitle=Say(petsPage,"DRAWN TO",13,new(778,170,260,20),Faint);
         interests=Add(petsPage,new Control { MouseFilter=Control.MouseFilterEnum.Ignore },new(778,188,262,124));
         tastes=Add(petsPage,new Control { MouseFilter=Control.MouseFilterEnum.Ignore },new(572,326,472,150));
         Add(petsPage,new ColorRect { Color=Line,MouseFilter=Control.MouseFilterEnum.Ignore },new(580,484,456,2));
@@ -74,6 +77,7 @@ internal sealed partial class ExpeditionJournalUi
         SelectedPet=id;foreach(var (key,row) in petRows)row.SetPressedNoSignal(key==id);
         var profile=ExpeditionJournal.Profile(owner.Expedition,id,MeadowDiscoveries.Ids);
         petName.Text=pet.State.Name;petRank.Text=profile.Found>0 ? $"{profile.Rank}  ·  {profile.Found} of {MeadowDiscoveries.All.Count} finds" : profile.Rank;
+        ways.Text=string.Join("  ·  ",ExpeditionJournal.Ways(pet.State.History));
         foreach(var box in new[]{interests,tastes})foreach(var old in box.GetChildren()){box.RemoveChild(old);old.QueueFree();}
         foreach(var old in diary.GetChildren()){diary.RemoveChild(old);old.QueueFree();}
         interestTitle.Visible=profile.Interests.Count>0;

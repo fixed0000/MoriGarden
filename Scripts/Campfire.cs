@@ -75,6 +75,9 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         shader_type spatial;
         render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
         instance uniform float power = 1.0;
+        global uniform vec4 wind_flow;
+        global uniform vec4 wind_gust;
+        varying float lean;
         float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float noise(vec2 p) {
             vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -83,12 +86,17 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         void vertex() {
             vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz));
             MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(right, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(cross(right, vec3(0.0, 1.0, 0.0)), 0.0), MODEL_MATRIX[3]);
+            // The wind lays the flame over (MeadowWind.GustAt).
+            float before = dot(MODEL_MATRIX[3].xz, wind_flow.xy) - wind_gust.x;
+            float gust = wind_gust.y * (1.0 - smoothstep(0.0, 4.0, before)) * smoothstep(-24.0, -7.0, before);
+            lean = dot(wind_flow.xy, right.xz) * (0.10 * wind_flow.z + 0.62 * gust);
         }
         void fragment() {
             float y = 1.0 - UV.y, x = UV.x * 2.0 - 1.0;
             float t = TIME * 1.7;
             float curl = noise(vec2(x * 1.7 + 7.0, y * 2.3 - t)) - 0.5;
             float lick = noise(vec2(x * 4.2, y * 3.4 - t * 1.9)) - 0.5;
+            x -= lean * y * (0.7 + 0.8 * y) * (1.0 + 0.3 * sin(TIME * 11.0));
             x += curl * 0.75 * y + sin(TIME * 2.3 + y * 5.0) * 0.05 * y;
             float tall = (0.66 + 0.16 * sin(TIME * 3.1) * 0.5 + 0.34 * lick) * mix(0.35, 1.0, power);
             // Three tongues: one tall in the middle and two lower ones beside it.
@@ -106,6 +114,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     {
         float want=Lit ? Mathf.Lerp(.35f,1,Mathf.Min(1,Left/45)) : 0;size=Mathf.MoveToward(size,want,(float)delta*(want>size ? .7f : .25f));
         bool on=size>.01f;flame!.Visible=glow!.Visible=on;embers!.Emitting=on && Lit;smoke!.Emitting=on || Left>-14;
+        float blow=.12f*MeadowWind.Breeze+1.5f*MeadowWind.GustAt(GlobalPosition);smoke.Gravity=new Vector3(0,.10f-.05f*blow,0)+MeadowWind.Along*blow;embers.Gravity=new Vector3(0,.10f,0)+MeadowWind.Along*blow*1.2f;
         if(on)
         {
             float t=Time.GetTicksMsec()*.001f;flame.Scale=Vector3.One*size;flame.SetInstanceShaderParameter("power",size);

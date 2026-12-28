@@ -52,5 +52,7 @@ internal static class JournalChecks
         box.Keepsakes["gold"]=new(){Pet="one",Times=1};box.Keepsakes["leaf"]=new(){Pet="two",At=double.PositiveInfinity,Times=0};box.Keepsakes["cone"]=null!;box.Validate();check(box.Keepsakes.Count==2 && box.Keepsakes["leaf"] is {At:0,Times:1},"Validation keeps the good gifts");
         var plain=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>("{\"ExplorationSeconds\":5,\"Keepsakes\":null}")!;plain.Validate();check(ExpeditionKeepsakes.Seen(plain)==0,"An older save has an empty box");
         var packed=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>(System.Text.Json.JsonSerializer.Serialize(box))!;packed.Validate();check(packed.Keepsakes["acorn"] is {Pet:"one",Times:2},"Gifts survive a save");
+        var life=new ChaoMemory();life.Record(ChaoMemoryKind.Pleasant,"wind-ride","windfall-meadow","Rode on the wind.",.6f,.3f);life.Seconds=300;life.Record(ChaoMemoryKind.Pleasant,"puddle-jump","windfall-meadow","Jumped in the puddles.",.6f,.3f);life.Record(ChaoMemoryKind.Pleasant,"something-else","windfall-meadow","Slept well.",.6f,.9f);
+        check(ExpeditionJournal.Ways(life).SequenceEqual(new[]{"Jumps in puddles","Rides the wind"}) && ExpeditionJournal.Ways(life,1).Count==1 && ExpeditionJournal.Ways(new()).Count==0,"Habits come from what a Pet has really done, the latest first");
     }
 }
