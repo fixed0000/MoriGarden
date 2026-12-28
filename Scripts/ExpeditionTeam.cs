@@ -13,8 +13,9 @@ internal sealed class ExpeditionTeam
     internal DiscoverySystem Discoveries { get; }
     internal MeadowChase Chase { get; }
     internal MeadowRain Rain { get; }
+    internal MeadowPuddlePlay Puddles { get; }
     // Off for a scene that follows one task only: nobody runs off to play in the middle of it.
-    internal bool Plays { set { Chase.Enabled=Rain.Enabled=value; } }
+    internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=value; } }
     internal ExpeditionOrder Order { get; private set; }
     internal string Message { get; private set; }="Following · Free to explore";
     private PetState owner;
@@ -56,7 +57,7 @@ internal sealed class ExpeditionTeam
         Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
             Reservations,Shared);
         int seed=17+(int)(owner.Expedition.ExplorationSeconds*10%100000);
-        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);
+        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);
     }
     private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
     // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
@@ -96,7 +97,7 @@ internal sealed class ExpeditionTeam
         if(Ended)return;
         Ended=true;EndReason=reason;
         Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
-        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();
+        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();
         foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
         foreach(var member in Members)
             member.Pet.State.RestCycle.Release(member);
@@ -202,6 +203,7 @@ internal sealed class ExpeditionTeam
             Discoveries.Present(m,player,dt);
         }
         Rain.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
+        Puddles.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Chase.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         ChaoContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)

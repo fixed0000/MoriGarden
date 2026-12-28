@@ -47,9 +47,9 @@ internal static class MeadowWeather
         static float To(float value,float goal,float step)=>Mathf.MoveToward(value,goal,step);
         cloud=To(cloud,Now is Phase.Gathering or Phase.Rain ? 1 : 0,dt/15);
         rain=To(rain,Now==Phase.Rain ? 1 : 0,dt/(Now==Phase.Rain ? 9 : 12));
-        wet=To(wet,rain>.2f ? 1 : 0,dt/(rain>.2f ? 28 : 120));
+        wet=To(wet,rain>.2f ? 1 : 0,dt/(rain>.2f ? 28 : 200));
         // The arch stands while the ground is still wet and the sun is back.
-        rainbow=To(rainbow,Now is Phase.Clearing or Phase.Clear && wet>.42f && rain<.35f ? 1 : 0,dt/9);
+        rainbow=To(rainbow,Now is Phase.Clearing or Phase.Clear && wet>.62f && rain<.35f ? 1 : 0,dt/9);
         flash=To(flash,0,dt*2.2f);
         if(Now==Phase.Rain && !rumbled && left<48){rumbled=true;if(random.NextDouble()<.6)Thunder();}
         Ground?.SetShaderParameter("wet",wet);

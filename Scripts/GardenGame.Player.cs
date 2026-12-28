@@ -149,6 +149,14 @@ public partial class GardenGame
                     playerSplashes.Restart();playerSplashes.Emitting=true;
                 }
             }
+        if(zone==GardenZone.Expedition && !wetNow && grounded && speedNow>.2f && avatarWalk!=null && MeadowWeather.Wet>.05f)
+            for(int foot=0;foot<2;foot++)
+            {
+                if((avatarWalk.FootContacts & (1<<foot))==0)continue;
+                var contact=avatarWalk.FootPosition(foot==1);if(MeadowPuddles.Under(new(contact.X,player.Position.Y,contact.Z))==null)continue;
+                float strength=Mathf.Clamp((speedNow-1)/4.5f,.15f,.9f);MeadowPuddles.Splash(contact,strength);
+                if(strength>.75f)expeditionTeam?.Puddles.Splashed(contact,null);
+            }
         SwimAudio.Wade(wadeSound,wading ? FlatDistance(before,player.Position) : 0,wetNow && grounded,ref wadeStride);
         float waterImpactY=WaterArt.Level(zone,player.Position)+.021f;
         if (wetNow && before.Y>waterImpactY && player.Position.Y<=waterImpactY && fallingSpeed<-5.8f)

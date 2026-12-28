@@ -79,14 +79,14 @@ internal static class NatureTerrain
             uniform vec2 mask_origin;
             uniform vec2 mask_size;
             uniform float wet=0.0;
+            uniform sampler2D pools : filter_linear, repeat_disable, hint_default_black;
             varying vec3 world;
-            varying float level;
             float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
             float noise(vec2 p) {
                 vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
                 return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
             }
-            void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; level=NORMAL.y; }
+            void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
             void fragment() {
                 vec4 mask=texture(masks,(world.xz-mask_origin)/mask_size);
                 float broad=noise(world.xz*.23), grain=noise(world.xz*16.0);
@@ -98,9 +98,11 @@ internal static class NatureTerrain
                 base=mix(base,rock,mask.b*.75);
                 base=mix(base,vec3(.30,.27,.20),mask.a*.94);
                 // After rain the ground is darker, and puddles stand in the hollows of the trails.
-                float pool=wet*smoothstep(.56,.66,noise(world.xz*.62+vec2(7.3,2.1)))*smoothstep(.35,.8,mask.r)*smoothstep(.975,.995,level);
+                float hollow=texture(pools,(world.xz-mask_origin)/mask_size).r,rim=mix(1.02,.30,wet*(2.0-wet));
+                float pool=step(.004,hollow)*smoothstep(rim-.01,rim+.09,hollow+(noise(world.xz*2.6)-.5)*.22);
                 base*=1.0-.26*wet;
-                ALBEDO=mix(base*(.94+grain*.12),vec3(.17,.20,.22),pool*.75); ROUGHNESS=mix(.97-.12*wet,.20,pool); SPECULAR=mix(.5,.34,pool);
+                ALBEDO=mix(base*(.94+grain*.12),mix(vec3(.16,.19,.20),vec3(.56,.68,.77),pow(1.0-clamp(dot(normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz),vec3(0.0,1.0,0.0)),0.0,1.0),2.6)),pool*.82); ROUGHNESS=mix(.97-.12*wet,.20,pool); SPECULAR=mix(.5,.34,pool);
+                NORMAL=normalize(mix(NORMAL,(VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz,pool));
             }
             """ } };
         material=surfaceMaterial ?? material;
