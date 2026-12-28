@@ -19,7 +19,7 @@ internal partial class ExpeditionTeamUi : CanvasLayer
     private Action<List<string>>? accept;
     private Action? cancel;
     internal Action<string>? Order;
-    internal Action? OpenJournal,Photo;
+    internal Action? OpenJournal,Photo,Hide;
     public override void _Ready()
     {
         Layer=8;
@@ -35,7 +35,8 @@ internal partial class ExpeditionTeamUi : CanvasLayer
         foreach(var (label,command) in new[]{("Q · Call","Call"),("T · Wait","Wait"),("Y · Follow","Follow")})
         { var button=new Button { Text=label,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };row.AddChild(button);button.Pressed+=()=>Order?.Invoke(command); }
         var book=new Button { Text="N · Journal",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };row.AddChild(book);book.Pressed+=()=>OpenJournal?.Invoke();
-        var shot=new Button { Text="P · Photo",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };box.AddChild(shot);shot.Pressed+=()=>{shot.ReleaseFocus();Photo?.Invoke();};
+        var games=new HBoxContainer();box.AddChild(games);var shot=new Button { Text="P · Photo",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };games.AddChild(shot);shot.Pressed+=()=>{shot.ReleaseFocus();Photo?.Invoke();};
+        var seek=new Button { Text="O · Hide and seek",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };games.AddChild(seek);seek.Pressed+=()=>{seek.ReleaseFocus();Hide?.Invoke();};
         hud.Visible=false;
     }
     private static void Style(PanelContainer panel)

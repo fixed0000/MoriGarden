@@ -17,7 +17,7 @@ public partial class GardenGame
     private void BuildJournalUi()
     {
         journal=new ExpeditionJournalUi();AddChild(journal);
-        BuildPhotoUi();teamUi.Photo=()=>TakeTeamPhoto();
+        BuildPhotoUi();BuildHideUi();teamUi.Photo=()=>TakeTeamPhoto();teamUi.Hide=()=>ToggleHideAndSeek();
         teamUi.OpenJournal=()=>{if(!paused && transition<0 && !teamUi.Choosing)OpenJournal();};
     }
     internal void OpenJournal(string? find=null)

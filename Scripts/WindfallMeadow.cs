@@ -146,6 +146,9 @@ internal static partial class WindfallMeadow
     // Where the trees of this visit stand; the map draws them.
     private static readonly List<(Vector2 At,float Size)> trees=new();
     internal static IReadOnlyList<(Vector2 At,float Size)> Trees=>trees;
+    // Trunks and rocks a Pet can hide behind.
+    private static readonly List<(Vector2 At,float Radius)> covers=new();
+    internal static IReadOnlyList<(Vector2 At,float Radius)> Covers=>covers;
     internal static float ForestCover(Vector2 p)
     {
         float cover=0;
@@ -160,7 +163,7 @@ internal static partial class WindfallMeadow
     internal static void Build(Node3D root)
     {
         var rng=new RandomNumberGenerator { Seed=386271 };
-        trees.Clear();
+        trees.Clear();covers.Clear();
         var footprint=new Rect2I(-110,-90,220,180);
         var ground=NatureTerrain.CreateMaterial(p=>new Color(
             1-Mathf.SmoothStep(.72f,1.72f,RouteDistance(p)+Mathf.Sin(p.X*3+p.Y)*.12f),
@@ -205,6 +208,7 @@ internal static partial class WindfallMeadow
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
             occupied.Add((p,scale));trees.Add((p,scale));
             if(!solid)return;
+            covers.Add((p,(type==2 ? .18f : .43f)*scale));
             AddObstacle(new CapsuleShape3D { Radius=(type==2 ? .18f : .43f)*scale,Height=(type==2 ? 3 : 5.5f)*scale },
                 new(Basis.Identity,at+Vector3.Up*(type==2 ? 1.4f : 2.4f)*scale));
         }
@@ -234,7 +238,7 @@ internal static partial class WindfallMeadow
             if(MeadowObstacles.Reserved(p,Mathf.Max(size.X,size.Z)) || MeadowDiscoveries.Reserved(p,Mathf.Max(size.X,size.Z)) || BerryBush.Reserved(p,Mathf.Max(size.X,size.Z)) || Campfire.Reserved(p,Mathf.Max(size.X,size.Z)))return;
             models.Instance($"MeadowRocks{variant}",rocks[variant],stone,new(basis,at));
             if(!solid) return;
-            occupied.Add((p,Mathf.Max(size.X,size.Z)*1.15f));
+            occupied.Add((p,Mathf.Max(size.X,size.Z)*1.15f));if(size.Y>.8f && Mathf.Max(size.X,size.Z)<2.6f)covers.Add((p,Mathf.Max(size.X,size.Z)*.55f));
             var shape=new ConvexPolygonShape3D { Points=rockShapes[variant].Points.Select(point=>basis*point).ToArray() };
             AddObstacle(shape,new(Basis.Identity,at));
         }

@@ -51,6 +51,7 @@ public partial class GardenGame
             return;
         }
         if(PhotoActive && code==Key.Escape){CancelPhoto();GetViewport().SetInputAsHandled();return;}
+        if(HideCounting && !paused){if(code is Key.Escape or Key.O)CancelHide();GetViewport().SetInputAsHandled();return;}
         if (code == Key.Escape)
         {
             if (slotMode!=SlotMode.Closed) { ShowSlotMenu(SlotMode.Closed); return; }
@@ -62,6 +63,7 @@ public partial class GardenGame
         if (paused || transition >= 0 || thinkTime>0) return;
         if(PhotoActive){if(code is Key.Escape or Key.P)CancelPhoto();GetViewport().SetInputAsHandled();return;}
         if(code==Key.P && zone==GardenZone.Expedition){TakeTeamPhoto();GetViewport().SetInputAsHandled();return;}
+        if(code==Key.O && zone==GardenZone.Expedition){ToggleHideAndSeek();GetViewport().SetInputAsHandled();return;}
         if(code==Key.N && !racing){OpenJournal();GetViewport().SetInputAsHandled();return;}
         if(zone==GardenZone.Expedition && code==Key.U)
         {
