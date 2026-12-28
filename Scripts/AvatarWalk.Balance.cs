@@ -14,7 +14,7 @@ internal sealed partial class AvatarWalk
     }
     private readonly Sole[] feet={new(),new()};
     private MeshInstance3D? face;
-    private int blink;
+    private int blink, blinkArc=-1;
     private float supportDrop, clock, pivot, turnTravel, lean, twist, bank, look;
     private float impact,lastYaw, turn, fall, land, impulse;
     private Vector3? lastPosition;
@@ -51,7 +51,7 @@ internal sealed partial class AvatarWalk
     internal void BindFace(MeshInstance3D mesh)
     {
         int index=mesh.FindBlendShapeByName("blink");
-        if(index>=0){face=mesh;blink=index;}
+        if(index>=0){face=mesh;blink=index;blinkArc=mesh.FindBlendShapeByName("blinkArc");}
     }
 
     private void TrackMotion(CharacterBody3D? body,float dt,float speed,bool grounded,float vertical)

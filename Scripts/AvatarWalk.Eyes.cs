@@ -19,9 +19,20 @@ internal sealed partial class AvatarWalk
         gaze=fixation=headFollow=Vector2.Zero;
         BlinkClosure=0;
         lidFollow=0;LidAmount=RelaxedLid;
-        face?.SetBlendShapeValue(blink,LidAmount);
+        ShowLids();
         foreach(int eye in eyes)
             if(eye>=0)skeleton.SetBonePoseRotation(eye,skeleton.GetBoneRest(eye).Basis.GetRotationQuaternion());
+    }
+
+    // The lid slides round the eyeball: on its way between open and closed a second shape
+    // lifts it off the straight line, which would cut through the eye.
+    private void ShowLids()
+    {
+        if(face==null)return;
+        face.SetBlendShapeValue(blink,LidAmount);
+        if(blinkArc<0)return;
+        float way=Mathf.Clamp((LidAmount-RelaxedLid)/(1-RelaxedLid),0,1);
+        face.SetBlendShapeValue(blinkArc,4*way*(1-way));
     }
 
     // The imported eyes face +Z in head space. Rotate each around its own socket,
@@ -49,7 +60,7 @@ internal sealed partial class AvatarWalk
         float following=Mathf.Clamp(headFollow.Y*.72f,-.06f,.08f);
         lidFollow=Mathf.Lerp(lidFollow,narrow+following,1-Mathf.Exp(-dt*(narrow>lidFollow ? 8 : 5)));
         LidAmount=Mathf.Lerp(RelaxedLid+lidFollow,1,BlinkClosure);
-        face?.SetBlendShapeValue(blink,LidAmount);
+        ShowLids();
         if(eyes[0]<0 || eyes[1]<0)return;
         var head=skeleton.GetBoneGlobalPose(skeleton.GetBoneParent(eyes[0]));
         var centre=(skeleton.GetBoneRest(eyes[0]).Origin+skeleton.GetBoneRest(eyes[1]).Origin)*.5f;
