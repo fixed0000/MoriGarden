@@ -22,6 +22,8 @@ internal sealed partial class ExpeditionCompanion
     internal bool Held=>Layer.Held;
     // What it gives itself to at the moment (MeadowPlay): it runs to where that takes it.
     internal string? Play { get; set; }
+    // A play that goes quietly: walks instead of running.
+    internal bool Tiptoe { get; set; }
     internal bool Busy=>Held || Play!=null || InFlight || Pet.State.Carry.Recovering || AnsweringCall || Layer.PlayerCareActive || distress.Busy || waterTrip!=null || crossing!=null || rising.Active || CompanionThinking || (Remaining>0 && Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep or ExpeditionIntent.Social or ExpeditionIntent.Investigate);
     internal string BusyWith=>Held ? "held" : Play!=null ? Play : InFlight ? "in flight" : Pet.State.Carry.Recovering ? "recovering" : AnsweringCall ? "called" : Layer.PlayerCareActive ? "cared for" : distress.Busy ? "distress" :
         waterTrip!=null ? "water trip" : crossing!=null ? CrossingDebug : rising.Active ? "getting up" : CompanionThinking ? "thinking" : Intent.ToString();
@@ -462,7 +464,7 @@ internal sealed partial class ExpeditionCompanion
         toward=steering.Steer(Body,toward,dt,player);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
-        bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length()) || Play!=null && delta.Length()>.5f;
+        bool running=ChaoPlayerCall.Runs(ChaoActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length()) || Play!=null && !Tiptoe && delta.Length()>.5f;
         bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);

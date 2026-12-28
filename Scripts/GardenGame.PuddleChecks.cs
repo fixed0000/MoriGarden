@@ -26,7 +26,7 @@ public partial class GardenGame
             var pets=new[]{pet,lover,hater};void Fresh(){foreach(var p in pets){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=45;p.Curiosity=60;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var nav=team.Navigation;var play=team.Puddles;team.Discoveries.AutoScan=false;team.Chase.Enabled=team.Rain.Enabled=team.Gifts.Enabled=false;var fern=team.Members[1];var pip=team.Members[2];
+            var team=expeditionTeam!;var nav=team.Navigation;var play=team.Puddles;team.Discoveries.AutoScan=false;team.Chase.Enabled=team.Rain.Enabled=team.Gifts.Enabled=team.Birds.Enabled=false;var fern=team.Members[1];var pip=team.Members[2];
             void Clock(double seconds){pet.GardenSeconds=seconds;gardenSky.Advance(seconds,false);}
             async System.Threading.Tasks.Task<bool> Until(Func<bool> done,float seconds)
             {for(int i=0;i<seconds*60;i++){team.Step(dt,player.Position,camera);if(drawn)Clock(pet.GardenSeconds);if(done())return true;if(i%(drawn ? 1 : 90)==0)await Frames(1);}return false;}

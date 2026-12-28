@@ -166,6 +166,23 @@ internal partial class MeadowVoices : Node3D
 
 internal static class MeadowSounds
 {
+    private static AudioStreamWav? flutter;
+    // Many small wings at once: short soft puffs, quicker and quieter as they get away.
+    internal static AudioStreamWav Flutter=>GodotObject.IsInstanceValid(flutter) ? flutter! : flutter=Wings();
+    private static AudioStreamWav Wings()
+    {
+        var random=new Random(77);var samples=new float[(int)(1.5f*Rate)];float soft=0;
+        for(int bird=0;bird<6;bird++)
+        {
+            float start=.05f*bird+.05f*(float)random.NextDouble(),beat=17+5*(float)random.NextDouble();
+            for(int i=(int)(start*Rate);i<samples.Length;i++)
+            {
+                float t=(float)i/Rate-start,puff=Mathf.Pow(Mathf.Max(0,Mathf.Sin(Mathf.Tau*beat*t)),3);soft+=(((float)random.NextDouble()*2-1)-soft)*.34f;
+                samples[i]+=soft*puff*Mathf.Exp(-t*2.9f);
+            }
+        }
+        return Pack(samples,false,.8f);
+    }
     private const int Rate=22050;
     private static AudioStreamWav? wind,crickets,river,owl,frog,rainfall,thunder;
     private static AudioStreamWav[]? birds;
