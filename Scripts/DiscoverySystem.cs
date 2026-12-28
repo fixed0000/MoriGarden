@@ -64,6 +64,7 @@ internal sealed partial class DiscoverySystem
         if(!Enabled)return;
         owner().Expedition.ExplorationSeconds+=dt;
         if(Now>=nextIndex){Perception.Reindex();nextIndex=Now+2;}
+        foreach(var bush in Bushes)bush.Grow(dt);
         AdvancePlayerInvitation(player);
         // These participants will exit the executor before the object-action phase.
         foreach(var session in sessions.Values.Where(s=>!s.Pet.Pet.State.CanAct || s.Pet.Held || s.Pet.InFlight).ToArray())
@@ -78,7 +79,7 @@ internal sealed partial class DiscoverySystem
         {
             if(!pet.Lifecycle.Owns(session.Action)) { Cancel(pet,"action replaced",false);return; }
             if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);return; }
-            if(session.Phase is DiscoveryPhase.Notice or DiscoveryPhase.Think && ChaoDecisionEngine.CriticalNeed(pet.Pet.State))
+            if(session.Phase is DiscoveryPhase.Notice or DiscoveryPhase.Think && Pressed(pet.Pet.State,session.Item))
             { Cancel(pet,"Critical physiological need");return; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner()) ||
                 session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");return; }
@@ -91,6 +92,7 @@ internal sealed partial class DiscoverySystem
             if(done)Finish(session);
         }
         if(!mayChoose || !AutoScan)return;
+        if(Forage(pet,index,player,waitAnchor))return;
         if(!scanAt.ContainsKey(id)){scanAt[id]=Now+.65+index*.37;return;}
         if(Now<scanAt[id] || Now<deferred.GetValueOrDefault(id))return;
         scanAt[id]=Now+1.1+index*.17;
@@ -98,6 +100,35 @@ internal sealed partial class DiscoverySystem
             pet.Pet.State.Energy<20 || pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>5 ||
             Now-Memory(pet).LastFinished<45)return;
         Scan(pet,waitAnchor);
+    }
+    // A critical need keeps a Pet away from everything except what eases it.
+    private static bool Pressed(PetState pet,DiscoveryInterest item)=>pet.Needs.Evaluate().Priorities.Any(p=>
+        p.Level==NeedUrgency.Critical && p.Need is ChaoNeed.Hunger or ChaoNeed.Fatigue && item.Interaction?.Eases(p.Need)!=true);
+    private readonly Dictionary<string,double> forageAt=new();
+    private BerryBush[]? bushes;
+    internal BerryBush[] Bushes=>bushes??=Perception.Interests.Select(i=>i.Interaction).OfType<BerryBush>().ToArray();
+    internal const float HungryBelow=55;
+    // Hunger looks for food before curiosity looks for anything: the hungrier, the sooner and the further.
+    private bool Forage(ExpeditionCompanion pet,int index,Vector3 player,Vector3? waitAnchor)
+    {
+        string id=pet.Pet.Id;var state=pet.Pet.State;
+        if(state.Fullness>=HungryBelow || sessions.ContainsKey(id) || Now<forageAt.GetValueOrDefault(id))return false;
+        forageAt[id]=Now+1.6+index*.3;
+        if(pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || state.Energy<15)return false;
+        bool starving=state.Fullness<=25;
+        if(!starving && pet.Random.NextDouble()>.12+(HungryBelow-state.Fullness)/60)return false;
+        foreach(var item in Perception.Nearby(pet.Body.Position,starving ? 15 : 9).Where(i=>i.Interaction is BerryBush {Berries:>=BerryBush.Handful} && i.Usable(owner()) && i!=playerInvitation?.Item && i!=playerStudy?.Item &&
+            ExpeditionCompanion.Flat(i.GlobalPosition,player)<16 && (waitAnchor==null || ExpeditionCompanion.Flat(waitAnchor.Value,i.GlobalPosition)<6))
+            .OrderBy(i=>ExpeditionCompanion.Flat(i.GlobalPosition,pet.Body.Position)).Take(2))
+        {
+            if(Pressed(state,item))continue;
+            var thought=ChaoDecisionEngine.Deliberate(state,new("Forage","Hunger",.1f,.8f,0,.1f,.03f,1));
+            var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,state.Sociability>20)
+                { Decision=new("Expedition / Hunger",new(new("Forage",item.Definition.Id,ChaoFeasibility.Routine,"Berries within reach",20),starving ? "Critical hunger: goes to the berries" : "Hungry: goes to the berries"),Array.Empty<ChaoOptionScore>(),thought,Status:"Committed") };
+            if(!Start(pet,item,plan,false,forage:true))continue;
+            state.ExpeditionDecision=plan.Decision;forageAt[id]=Now+25;return true;
+        }
+        return false;
     }
     internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null)
     {
@@ -137,12 +168,12 @@ internal sealed partial class DiscoverySystem
         if(Trace!=null)TraceStage(pet,item,"choice",new{safe,requested,invited,actor.Energy,actor.Fullness,plan.Decision});
         return plan;
     }
-    internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false,bool ranked=false)
+    internal bool Start(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,bool novel,bool invited=false,bool requested=false,bool ranked=false,bool forage=false)
     {
         if(item==playerInvitation?.Item || item==playerStudy?.Item && !invited)return false;
         bool firstStudyInvitation=invited && Memory(pet).Find(item.Definition.Id)?.Visits==0;
-        if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) || !item.Usable(owner()) ||
-            !requested && !firstStudyInvitation && !Memory(pet).CanConsider(item.Definition,Now) || plan.Choice==DiscoveryChoice.Ignore)return false;
+        if(sessions.ContainsKey(pet.Pet.Id) || pet.Busy || !pet.Pet.State.CanAct || Pressed(pet.Pet.State,item) || !item.Usable(owner()) ||
+            !requested && !firstStudyInvitation && !forage && !Memory(pet).CanConsider(item.Definition,Now) || plan.Choice==DiscoveryChoice.Ignore)return false;
         ResourceReservation? lease=null;
         var point=plan.Choice==DiscoveryChoice.Approach ? Reservations.Reserve(item,pet,nav,team,out lease) : pet.Body.Position;
         if(point==null){if(Trace!=null)TraceStage(pet,item,"reservation rejected");return false;}
@@ -177,7 +208,7 @@ internal sealed partial class DiscoverySystem
         !Memory(pet).CanConsider(item.Definition,Now) ? "already knows it" : Reservations.Reserve(item,pet,nav,team,commit:false)==null ? "no free place: "+Reservations.WhyNot(item,pet,nav) : "action refused";
     internal bool Request(ExpeditionCompanion pet,DiscoveryInterest item)
     {
-        if(pet.Sleeping || pet.Pet.State.Energy<15 || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) ||
+        if(pet.Sleeping || pet.Pet.State.Energy<15 || Pressed(pet.Pet.State,item) ||
             pet.Pet.State.Joy<10 || pet.Pet.State.RelationshipWith()<-50 ||
             item.Interaction==null || !Perception.Visible(pet,item,false))return false;
         if(sessions.ContainsKey(pet.Pet.Id))Cancel(pet,"player request");
@@ -195,6 +226,7 @@ internal sealed partial class DiscoverySystem
     internal ChaoFindPlan? Consider(DiscoverySession session)
     {
         var item=session.Item;
+        if(item.Interaction?.Opinion(session.Pet,session.Pet.Random) is {} opinion)return opinion;
         if(item.Interaction!=null && item.Definition.Kind!=DiscoveryKind.Animal)return null;
         var known=Memory(session.Pet).Find(item.Definition.Id);
         return ChaoFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random);
@@ -222,10 +254,13 @@ internal sealed partial class DiscoverySystem
         if(session.Find==null)session.Conclude(ChaoFindReactions.Mechanism(acted,pet.Random));
         var find=session.Find!;
         string learned=completed && first ? ChaoFindReactions.Learned(find.Feeling,item.Kind) : "";
-        session.Result=ChaoFindReactions.Says(find.Feeling,item.Kind)+(learned.Length>0 ? "\n"+learned : "");
+        string says=session.Item.Interaction?.Says(pet.Pet.State,find) ?? ChaoFindReactions.Says(find.Feeling,item.Kind);
+        // A find is also play: a dull walk cheers up with everything that pleases.
+        if(completed)pet.Pet.State.EnjoyPlay(ChaoFindReactions.Fun(find.Feeling),"find",studyEvent);
+        session.Result=says+(learned.Length>0 ? "\n"+learned : "");
         if(completed || acted)
         {
-            Tell(pet.Pet.State.Name+" · "+DiscoveryPresentation.Title(session.Item)+": "+ChaoFindReactions.Says(find.Feeling,item.Kind)+(learned.Length>0 ? "\n    "+learned : ""),find.Feeling);
+            Tell(pet.Pet.State.Name+" · "+DiscoveryPresentation.Title(session.Item)+": "+says+(learned.Length>0 ? "\n    "+learned : ""),find.Feeling);
         }
         if(acted)Log(pet,session.Item,"mechanism action");
         if(!completed && !acted)return false;

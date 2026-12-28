@@ -29,7 +29,7 @@ internal partial class DiscoveryInterest : Node3D
         {
             ChaoFindGesture.Sniff when Passed(.45f,1.75f)=>.5f,ChaoFindGesture.Poke when Passed(.60f,1.52f)=>1,ChaoFindGesture.Knock when Passed(.40f,.72f,1.04f)=>.25f,
             ChaoFindGesture.Pat when Passed(.40f,1.24f,2.08f)=>.6f,ChaoFindGesture.Nuzzle when Passed(.40f,1.03f,1.66f)=>.7f,ChaoFindGesture.Sneeze when Passed(.80f)=>1.6f,
-            ChaoFindGesture.DipPaw when Passed(.70f,1.75f)=>.6f,ChaoFindGesture.Splash when Passed(.15f,.72f,1.29f,1.86f)=>1,ChaoFindGesture.Hug when Passed(.55f)=>.3f,_=>0
+            ChaoFindGesture.DipPaw when Passed(.70f,1.75f)=>.6f,ChaoFindGesture.Pick when Passed(.50f)=>.7f,ChaoFindGesture.Splash when Passed(.15f,.72f,1.29f,1.86f)=>1,ChaoFindGesture.Hug when Passed(.55f)=>.3f,_=>0
         };
         if(push<=0)return;
         Nudge(push);

@@ -9,7 +9,7 @@ public partial class ImportedChao
     internal static ChaoExpression FindFace(ChaoFindGesture gesture)=>gesture switch
     {
         ChaoFindGesture.Spot or ChaoFindGesture.Wonder or ChaoFindGesture.Recoil=>ChaoExpression.Surprised,
-        ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug or ChaoFindGesture.Smile or ChaoFindGesture.Wave or ChaoFindGesture.Greet=>ChaoExpression.Happy,
+        ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug or ChaoFindGesture.Smile or ChaoFindGesture.Munch or ChaoFindGesture.Wave or ChaoFindGesture.Greet=>ChaoExpression.Happy,
         ChaoFindGesture.Twirl or ChaoFindGesture.Cheer or ChaoFindGesture.Splash=>ChaoExpression.Delighted,
         ChaoFindGesture.Queasy or ChaoFindGesture.ShakeOff=>ChaoExpression.Annoyed,
         ChaoFindGesture.CoverEars or ChaoFindGesture.Cower=>ChaoExpression.Afraid,
@@ -26,7 +26,7 @@ public partial class ImportedChao
             ChaoFindGesture.CallInside when Passed(.35f)=>"voice",ChaoFindGesture.Greet when Passed(.25f)=>"voice",
             ChaoFindGesture.Nuzzle or ChaoFindGesture.Hug when Passed(.30f)=>"coo",ChaoFindGesture.Twirl or ChaoFindGesture.Cheer when Passed(.10f)=>"cheer",
             ChaoFindGesture.Sneeze when Passed(.78f)=>"huff",ChaoFindGesture.Queasy when Passed(.35f)=>"grumble",ChaoFindGesture.ShakeOff when Passed(.20f)=>"huff",
-            ChaoFindGesture.Recoil when Passed(.02f)=>"yelp",ChaoFindGesture.Yawn or ChaoFindGesture.Shrug when Passed(.30f)=>"sigh",ChaoFindGesture.Smile when Passed(.25f)=>"coo",_=>null
+            ChaoFindGesture.Munch when Passed(.12f,.62f)=>"bite",ChaoFindGesture.Recoil when Passed(.02f)=>"yelp",ChaoFindGesture.Yawn or ChaoFindGesture.Shrug when Passed(.30f)=>"sigh",ChaoFindGesture.Smile when Passed(.25f)=>"coo",_=>null
         };
     }
     // t = seconds into the gesture, seconds = its whole length.
@@ -177,6 +177,20 @@ public partial class ImportedChao
             {
                 float sway=Mathf.Sin(t*3.6f),nod=Mathf.Pow(Mathf.Max(0,Mathf.Sin(t*4.6f-.6f)),1.4f);
                 turn=new(.03f*w,.07f*sway*w,.05f*sway*w);look=new((-.04f+.16f*nod)*w,0,.07f*sway*w);Paws(new Vector3(.40f,.10f,.28f)*w);
+                break;
+            }
+            case ChaoFindGesture.Pick:
+            {
+                // On tiptoe, both paws up to a berry, a tug, and it is off.
+                float tug=Pulse(.48f,.20f);
+                at+=new Vector3(0,.022f*w,(.050f-.045f*tug)*w);turn=new((.16f-.12f*tug)*w,0,0);look=new(-.16f*w,0,.05f*w);Paws(new Vector3(-1.75f+.25f*tug,-.30f,.10f)*w);
+                break;
+            }
+            case ChaoFindGesture.Munch:
+            {
+                // The food in both paws at the mouth, quick little bites, a happy sway.
+                float chew=Mathf.Sin(t*23);
+                turn=new(.09f*chew*w,0,.05f*Mathf.Sin(t*4.2f)*w);look=new(.03f*w,0,.06f*Mathf.Sin(t*4.2f)*w);Paws(new Vector3(-.98f+.14f*chew,-.10f,.29f)*w);
                 break;
             }
             case ChaoFindGesture.Sneeze:

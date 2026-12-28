@@ -197,7 +197,7 @@ internal static partial class WindfallMeadow
             var basis=Basis.FromEuler(new(rng.RandfRange(-.035f,.035f),yaw,rng.RandfRange(-.045f,.045f))).Scaled(Vector3.One*scale);
             // Reserve the original sample and consume its variation even if this site needs the space.
             positions.Add(p);
-            if(MeadowObstacles.Reserved(p,.9f) || MeadowDiscoveries.Reserved(p,type==2 ? .6f : 1))return;
+            if(MeadowObstacles.Reserved(p,.9f) || MeadowDiscoveries.Reserved(p,type==2 ? .6f : 1) || BerryBush.Reserved(p,type==2 ? .5f : .8f))return;
             models.Instance($"TreeWood{variant}",mesh.Trunk,bark,new(basis,at));
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
             occupied.Add((p,scale));trees.Add((p,scale));
@@ -228,7 +228,7 @@ internal static partial class WindfallMeadow
         {
             var at=new Vector3(p.X,Water.Bed(p.X,p.Y)+size.Y*.34f,p.Y);
             var basis=Basis.FromEuler(new(.08f,rng.Randf()*Mathf.Tau,.12f)).Scaled(size);
-            if(MeadowObstacles.Reserved(p,Mathf.Max(size.X,size.Z)) || MeadowDiscoveries.Reserved(p,Mathf.Max(size.X,size.Z)))return;
+            if(MeadowObstacles.Reserved(p,Mathf.Max(size.X,size.Z)) || MeadowDiscoveries.Reserved(p,Mathf.Max(size.X,size.Z)) || BerryBush.Reserved(p,Mathf.Max(size.X,size.Z)))return;
             models.Instance($"MeadowRocks{variant}",rocks[variant],stone,new(basis,at));
             if(!solid) return;
             occupied.Add((p,Mathf.Max(size.X,size.Z)*1.15f));
@@ -259,7 +259,8 @@ internal static partial class WindfallMeadow
         }
         foreach(var p in new[]{new Vector2(22,-17),new Vector2(25,-21),new Vector2(17,-22),new Vector2(-22,-5),new Vector2(18,3),new Vector2(9,0),new Vector2(-13,13)})
             if(RouteDistance(p)>2.2f) Rock(p,new(rng.RandfRange(.7f,1.6f),rng.RandfRange(.5f,1.3f),rng.RandfRange(.8f,1.5f)),rng.RandiRange(0,4));
-        MeadowDiscoveries.Build(root);
+        MeadowDiscoveries.Build(root);BerryBush.Build(root);
+        foreach(var bush in BerryBush.Places)occupied.Add((bush.At,1.2f));
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
             occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
         DressHabitats(models,ForestCover,occupied,positions,ruinsFootprint,AddObstacle,bark,stone);

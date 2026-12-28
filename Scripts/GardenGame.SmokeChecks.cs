@@ -586,7 +586,7 @@ public partial class GardenGame
             sawWake |= wake.Visible;
         }
         if (!sawWake || swimmingTrip || pet.Stat("Swim").Level*100+pet.Stat("Swim").Progress <= oldSwim)
-            throw new Exception("Mori did not complete a swim and return to shore");
+            throw new Exception($"Mori did not complete a swim and return to shore: wake {sawWake}, trip {swimmingTrip}, leaving {leavingWater}, {swimTime:0.0} s at {friend.Position}, energy {pet.Energy:0}");
 
         var cameraWall = new Node3D();
         AddChild(cameraWall);
@@ -1941,6 +1941,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-crossing-check")){RunCrossingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-finds-check")){RunMeadowFindsCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--forage-check")){RunForageCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--journal-check")){RunJournalCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-actions-check")){RunSharedActionChecks();return true;}

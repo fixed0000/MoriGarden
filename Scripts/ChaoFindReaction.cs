@@ -13,7 +13,9 @@ public enum ChaoFindGesture
     // finding out
     Spot, Watch, Sniff, Poke, Pat, Knock, Peek, CallInside, Listen, DipPaw, Gaze, Greet,
     // what it thinks of it
-    Nuzzle, Twirl, Hug, Cheer, Splash, Wonder, Smile, Sneeze, Queasy, ShakeOff, CoverEars, Recoil, Cower, Yawn, Shrug, Puzzle, Wave
+    Nuzzle, Twirl, Hug, Cheer, Splash, Wonder, Smile, Sneeze, Queasy, ShakeOff, CoverEars, Recoil, Cower, Yawn, Shrug, Puzzle, Wave,
+    // at the berries
+    Pick, Munch
 }
 public readonly record struct ChaoFindBeat(ChaoFindGesture Gesture,float Seconds);
 public sealed record ChaoFindPlan(ChaoFindFeeling Feeling,float Liking,IReadOnlyList<ChaoFindBeat> Examine,IReadOnlyList<ChaoFindBeat> Verdict)
@@ -146,6 +148,8 @@ public static class ChaoFindReactions
     // How the find changes the interest in this kind of thing (DiscoveryMemory.Affinity). The first time counts most.
     public static float Interest(ChaoFindFeeling feeling,bool first)=>(first ? 1 : .15f)*feeling switch{ChaoFindFeeling.Loves=>.07f,ChaoFindFeeling.Amazed=>.055f,ChaoFindFeeling.Likes or ChaoFindFeeling.Proud=>.035f,
         ChaoFindFeeling.Unsure or ChaoFindFeeling.Puzzled=>.012f,ChaoFindFeeling.Bored=>0,ChaoFindFeeling.Dislikes=>-.025f,_=>-.03f};
+    // How much fun it was. Even a fright or a bad smell is better than nothing happening.
+    public static float Fun(ChaoFindFeeling feeling)=>feeling switch{ChaoFindFeeling.Loves=>16,ChaoFindFeeling.Amazed=>14,ChaoFindFeeling.Proud=>12,ChaoFindFeeling.Likes=>10,ChaoFindFeeling.Unsure or ChaoFindFeeling.Puzzled=>6,ChaoFindFeeling.Bored=>1,_=>3};
     public static string Learned(ChaoFindFeeling feeling,DiscoveryKind kind)
     {
         float change=Interest(feeling,true);

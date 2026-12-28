@@ -12,6 +12,8 @@ public partial class FruitTree : Node3D
     public bool IsFeeder { get; init; }
     public bool SingleUse { get; init; }
     public bool IsHeartFruit { get; init; }
+    // A handful of berries from the meadow: eaten like a fruit, never stored or planted.
+    internal BerryKind? Berry { get; init; }
     public string FruitKind { get; init; } = FruitKinds.Garden;
     public string Kind => IsHeartFruit ? FruitKinds.Heart : FruitKind;
     public bool IsSpecial => FruitKinds.IsSpecial(Kind);
@@ -137,6 +139,7 @@ public partial class FruitTree : Node3D
         fruit = new CharacterBody3D { Position = branch, CollisionLayer = 0, CollisionMask = 1 };
         fruit.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius=.18f } });
         AddChild(fruit);
+        if(Berry!=null){fruitSkin=BerryBush.Handfull(Berry);fruit.AddChild(fruitSkin);RefreshGrowth();return;}
         fruitSkin=DrawFruit(fruit,Kind);
         GardenArt.Ball(fruit,new(.05f,.15f,0),new(.12f,.035f,.07f),new("51663b"));
         RefreshGrowth();

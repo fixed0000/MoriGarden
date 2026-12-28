@@ -19,6 +19,7 @@ internal partial class MeadowMap : Control
     private static ImageTexture? picture;
     internal IReadOnlyList<Mark> Marks=Array.Empty<Mark>();
     internal IReadOnlyList<Walker> Walkers=Array.Empty<Walker>();
+    internal IReadOnlyList<(Vector2 At,Color Color)> Food=Array.Empty<(Vector2,Color)>();
     internal IReadOnlyList<ExpeditionCrossing> Crossings=Array.Empty<ExpeditionCrossing>();
     internal string? Selected;
     internal Action<string>? Chosen;
@@ -97,6 +98,11 @@ internal partial class MeadowMap : Control
         foreach(var (name,at) in new[]{("Plaza",new Vector2(0,27)),("Greenhouse",new Vector2(3,-22))})
         {
             var p=Place(at);DrawRect(new(p-new Vector2(6,7),new(12,14)),Ink);DrawRect(new(p-new Vector2(4,5),new(8,12)),new("8fd0c8"));Say(name,p+new Vector2(0,20),12,Ink);
+        }
+        foreach(var (at,color) in Food)
+        {
+            var p=Place(at);DrawCircle(p,6.5f,new("43662f"));DrawCircle(p,5.2f,new("6f9d47"));
+            foreach(var berry in new Vector2[]{new(-2.2f,1.2f),new(2.2f,1.4f),new(0,-2.2f)}){DrawCircle(p+berry,2.6f,Ink);DrawCircle(p+berry,1.9f,color);}
         }
         foreach(var mark in Marks)
         {

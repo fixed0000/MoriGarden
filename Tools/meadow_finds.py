@@ -620,6 +620,16 @@ def bush(part, centre, size, leaves, R, w=None, dark="41703a", light="86b052"):
 
 
 @find
+def berry_bush(still, sway):
+    R = random.Random(23)
+    w = weight(.55)
+    for k in range(9):
+        a = k * 2.4
+        still.tube([Vector((.05 * math.cos(a), .05 * math.sin(a), -.02)), Vector((.14 * math.cos(a), .14 * math.sin(a), .13)), Vector((.25 * math.cos(a), .25 * math.sin(a), .27))], lambda t: .017 - .009 * t, flat("7a5a3c", shade=.3), 6)
+    bush(sway, (0, 0, .29), (.42, .42, .27), 300, R, w, dark="4a7d3c", light="9cc463")
+
+
+@find
 def lost_kite(still, sway):
     R = random.Random(9)
     w = weight(.9)

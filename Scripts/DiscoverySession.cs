@@ -94,6 +94,7 @@ internal sealed class DiscoverySession
                 else if(PhaseTime>60 || Pet.NavigationFailure>8)system.Cancel(Pet,"blocked");
                 break;
             case DiscoveryPhase.Inspect:
+                Item.Interaction?.Work(Pet,PhaseTime,dt);
                 if(PhaseTime>=InspectSeconds)
                 {
                     Completed=system.Complete(this);Enter(DiscoveryPhase.React);

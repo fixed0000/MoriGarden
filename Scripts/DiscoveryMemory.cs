@@ -56,7 +56,7 @@ public sealed class DiscoveryMemory
         var record=Find(id);
         if(record==null)
         {
-            if(Objects.Count>=Capacity)Objects.Remove(Objects.OrderBy(r=>Math.Max(r.NoticedAt,r.StudiedAt)).First());
+            if(Objects.Count>=Capacity)Objects.Remove(Objects.OrderBy(r=>!r.Id.StartsWith("berry/",StringComparison.Ordinal)).ThenBy(r=>Math.Max(r.NoticedAt,r.StudiedAt)).First()); // a snack is forgotten before a find
             record=new() { Id=id };Objects.Add(record);
         }
         record.NoticedAt=now;record.ObservedRevision=Math.Max(record.ObservedRevision,revision);return record;

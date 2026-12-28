@@ -14,8 +14,20 @@ public partial class GardenGame
         if(NearbyChao() is {} chao) options.Add((chao.Body,chao.Body.Position));
         if(NearbyAnimal() is {} animal) options.Add((animal,animal.Position));
         if(NearbyCompanion() is {} companion) options.Add((companion.Body,companion.Body.Position));
-        if(zone==GardenZone.Garden && NearbyTree() is {} tree)
+        if(NearbyBerries() is {} bush)options.Add((bush,bush.GlobalPosition));
+        if(zone is GardenZone.Garden or GardenZone.Expedition && NearbyTree() is {} tree)
             options.Add((tree,tree.HasFruitOnGround ? tree.FruitPosition : tree.Position));
         return options.OrderBy(item=>player.Position.DistanceSquaredTo(item.At)).Select(item=>item.Target).FirstOrDefault();
+    }
+
+    // Berries for the player: a handful into the free hands, for whoever looks hungry.
+    private BerryBush? NearbyBerries()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Bushes
+        .Where(b=>b.Berries>=BerryBush.Handful && FlatDistance(player.Position,b.GlobalPosition)<1.45f).OrderBy(b=>FlatDistance(player.Position,b.GlobalPosition)).FirstOrDefault();
+    private void PickBerries(BerryBush bush)
+    {
+        if(bush.Take(player.Position+Vector3.Up*.6f)==0)return;
+        var berries=new FruitTree { IsFeeder=true,SingleUse=true,Berry=bush.Kind,Position=player.Position };world.AddChild(berries);
+        heldFruit=berries;var from=bush.GlobalPosition+Vector3.Up*.4f;BeginPickup(from);berries.Hold(from);
+        Notify($"You picked {bush.Kind.Name}. Face a Pet to offer them.");
     }
 }

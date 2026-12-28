@@ -9,6 +9,7 @@ internal static class DiscoveryPresentation
     {
         string id=item.Definition.Id;
         if(item.Interaction is WildAnimal animal)return animal.Species.Name;
+        if(item.Interaction is BerryBush bush)return bush.Title;
         if(item.GetParent() is PuzzleElement element)return element.Kind switch
         {
             PuzzleElementKind.Switch=>"Lever",PuzzleElementKind.Rotary=>"Valve wheel",PuzzleElementKind.Plate=>"Pressure plate",_=>"Reset button"
@@ -21,6 +22,7 @@ internal static class DiscoveryPresentation
     }
     internal static string Doing(DiscoverySession session)
     {
+        if(session.Item.Interaction?.Doing(session.Pet.Pet.State) is {} doing)return doing;
         if(session.Item.Interaction!=null)return session.Item.Definition.Kind==DiscoveryKind.Animal ? "Says hello" : "Tries the mechanism";
         return session.Find is {} find ? ChaoFindReactions.Doing(ChaoFindPlan.At(find.Examine,session.PhaseTime).Beat.Gesture) : "Studies it";
     }
@@ -40,6 +42,8 @@ internal static class DiscoveryPresentation
     }
     internal static void Clear(DiscoverySession session)
     {
+        // Cut short in the middle of it: whatever is still in the paws is let go.
+        session.Item.Interaction?.EndPose(session.Pet);
         ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
         if(ImportedChao.ShowsFind(session.Pet.Art,session))ImportedChao.EndFindPose(session.Pet.Art,session);
         session.Pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(session.AttentionOwner,null,false);
@@ -87,7 +91,8 @@ internal static class DiscoveryPresentation
                 Act(ChaoFindGesture.Spot,session.PhaseTime,1.5f);break;
             case DiscoveryPhase.Think: Plain(ChaoExpression.Curious);ChaoThought.Present(pet.Art,pet.Pet.State,session);break;
             case DiscoveryPhase.Inspect:
-                if(item.Interaction!=null && !(item.Definition.Kind==DiscoveryKind.Animal && session.PhaseTime<2.4f)){Plain(ChaoExpression.Focused);item.Interaction.Pose(pet,session.PhaseTime);}
+                if(item.Interaction?.Gesture(pet,session.PhaseTime) is {} way_)Act(way_.Gesture,way_.Time,way_.Seconds);
+                else if(item.Interaction!=null && !(item.Definition.Kind==DiscoveryKind.Animal && session.PhaseTime<2.4f)){Plain(ChaoExpression.Focused);item.Interaction.Pose(pet,session.PhaseTime);}
                 else if(session.Find is {} way)Play(way.Examine);
                 else Plain(ChaoExpression.Focused);
                 break;

@@ -233,7 +233,7 @@ public partial class GardenGame
                     ImportedChao.SetHappy(art,false);
                     recipient.Delight(6,"welcome fruit");
                 }
-                Notify($"{recipient.Name} ate the fruit. Stamina progress increased.");
+                Notify(heldFruit.Berry is {} berry ? $"{recipient.Name} ate the {berry.Name}." : $"{recipient.Name} ate the fruit. Stamina progress increased.");
                 Save();
                 heldFruit.Regrow(); heldFruit=null;
                 FinishOffer(true);
@@ -289,7 +289,7 @@ public partial class GardenGame
         .OrderBy(toy=>toy.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
 
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&
-        eatTime<=0 && heldFruit is { Bites:0 } && pet.FruitCount(heldFruit.Kind)<12;
+        eatTime<=0 && heldFruit is { Bites:0,Berry:null } && pet.FruitCount(heldFruit.Kind)<12;
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
         heldAnimal==null && heldShell==null && !HandsHoldChao && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
         ChaoReadyNearby(2.1f);

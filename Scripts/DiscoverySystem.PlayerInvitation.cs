@@ -24,10 +24,10 @@ internal sealed partial class DiscoverySystem
     private bool Eligible(ExpeditionCompanion pet,DiscoveryInterest item,Vector3 player)=>
         !pet.Busy && pet.ReadyForDiscovery && !pet.Sleeping &&
         !sessions.ContainsKey(pet.Pet.Id) && pet.Pet.State.CanAct &&
-        !ChaoDecisionEngine.CriticalNeed(pet.Pet.State) && pet.Pet.State.RelationshipWith()>=-50 &&
+        !Pressed(pet.Pet.State,item) && pet.Pet.State.RelationshipWith()>=-50 &&
         ExpeditionCompanion.Flat(pet.Body.Position,player)<=16 &&
-        Memory(pet).CanConsider(item.Definition,Now) &&
-        DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,Memory(pet),Now)>.06f;
+        (item.Interaction is BerryBush {Berries:>=BerryBush.Handful} && pet.Pet.State.Fullness<90 || Memory(pet).CanConsider(item.Definition,Now) &&
+        DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,Memory(pet),Now)>.06f);
 
     private bool CanInviteAt(DiscoveryInterest item,Vector3 player)=>Enabled && PlayerInvitationsEnabled &&
         IsUsable(item) && item.HasImplementedInteraction && playerInvitation==null && playerStudy==null &&
@@ -96,7 +96,7 @@ internal sealed partial class DiscoverySystem
         {
             var pet=approach.Pet;
             if(pet.Lifecycle.Owns(approach.Action) && !pet.Held && !pet.InFlight &&
-                pet.Pet.State.CanAct && !ChaoDecisionEngine.CriticalNeed(pet.Pet.State) &&
+                pet.Pet.State.CanAct && !Pressed(pet.Pet.State,item) &&
                 pet.NavigationFailure<8)continue;
             invitation.Approaches.Remove(approach);
             if(pet.EndAction(approach.Action,ChaoActionOutcome.Interrupted,"Invitation approach interrupted"))resume(pet);
@@ -112,7 +112,8 @@ internal sealed partial class DiscoverySystem
         var actor=winner.Pet;
         Log(actor,item,"player invitation arrival");
         var plan=Choose(actor,item);
-        if(Start(actor,item,plan,Memory(actor).Find(item.Definition.Id)==null))
+        bool treat=item.Interaction is BerryBush;if(treat)plan=plan with { Choice=DiscoveryChoice.Approach };
+        if(Start(actor,item,plan,Memory(actor).Find(item.Definition.Id)==null,forage:treat))
             playerStudy=sessions[actor.Pet.Id];
         else invitationFeedback=(item,actor.Pet.State.Name+" · Not interested",Now+4);
     }

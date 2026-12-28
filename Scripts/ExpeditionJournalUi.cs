@@ -156,6 +156,8 @@ internal partial class ExpeditionJournalUi : CanvasLayer
             marks.Add(new(find.Id,MeadowDiscoveries.Spot(find),new(find.Spark),known));
         }
         progressText.Text=$"Windfall Meadow  ·  {found} of {MeadowDiscoveries.All.Count} found";map.Marks=marks;
+        // Bushes somebody of the team has eaten from.
+        map.Food=BerryBush.Places.Where(b=>owner!=null && owner.Expedition.Discoveries.Values.Any(m=>m.Find(b.Id)?.Visits>0)).Select(b=>(b.At,new Color(b.Kind.Color))).ToArray();
     }
     internal void Select(string id)
     {

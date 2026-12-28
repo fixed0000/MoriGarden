@@ -147,7 +147,8 @@ public partial class GardenGame
             Notify($"Picked up {animal.AnimalName}. Bring it to Mori and press E.");
             return;
         }
-        if (zone == GardenZone.Garden && !HandsHoldChao && pickup is FruitTree tree)
+        if(pickup is BerryBush bush){PickBerries(bush);return;}
+        if (zone is GardenZone.Garden or GardenZone.Expedition && !HandsHoldChao && pickup is FruitTree tree)
         {
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)
