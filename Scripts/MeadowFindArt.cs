@@ -6,7 +6,7 @@ namespace Mori;
 // The models of Tools/meadow_finds.py. "<name>" stands still, "<name>_sway" moves in the wind and bends under a paw.
 internal static class MeadowFindArt
 {
-    private const string File="res://Assets/meadow-finds.glb";
+    private static readonly string[] Files={"res://Assets/meadow-finds.glb","res://Assets/keepsakes.glb"};
     private static Dictionary<string,Mesh>? meshes;
     private static ShaderMaterial? matte,sway;
     private const string Code="""
@@ -39,11 +39,15 @@ internal static class MeadowFindArt
     {
         if(meshes!=null)return meshes;
         // Read like the heroes and the Chao: straight from the file, so nothing has to be imported first.
-        var document=new GltfDocument();var state=new GltfState();
-        if(document.AppendFromFile(ProjectSettings.GlobalizePath(File),state)!=Error.Ok)throw new System.InvalidOperationException("Could not load "+File);
-        meshes=new();var scene=document.GenerateScene(state);
-        void Visit(Node node){if(node is MeshInstance3D {Mesh:{} mesh})meshes[node.Name.ToString()]=mesh;foreach(var child in node.GetChildren())Visit(child);}
-        Visit(scene);scene.Free();return meshes;
+        var all=new Dictionary<string,Mesh>();
+        void Visit(Node node){if(node is MeshInstance3D {Mesh:{} mesh})all[node.Name.ToString()]=mesh;foreach(var child in node.GetChildren())Visit(child);}
+        foreach(string file in Files)
+        {
+            var document=new GltfDocument();var state=new GltfState();
+            if(document.AppendFromFile(ProjectSettings.GlobalizePath(file),state)!=Error.Ok)throw new System.InvalidOperationException("Could not load "+file);
+            var scene=document.GenerateScene(state);Visit(scene);scene.Free();
+        }
+        return meshes=all;
     }
     internal static bool Has(string name)=>Meshes().ContainsKey(name) || Meshes().ContainsKey(name+"_sway");
     // The space a model takes up, for its picture in the journal.

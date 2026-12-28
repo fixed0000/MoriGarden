@@ -9,7 +9,7 @@ namespace Mori;
 // shelter under a tree. Each takes the ordinary action slot of the companion and gives way to everything important.
 internal abstract class MeadowPlay
 {
-    internal enum Stage { Notice,Run,Leap,Hold,Miss,Watch, LookUp,Dance,Seek,Shelter,Dry,Rainbow,Fright, Hide,Hidden,PeekOut,Creep,Found,Proud,Tell, Ride,Smell,Brace }
+    internal enum Stage { Notice,Run,Leap,Hold,Miss,Watch, LookUp,Dance,Seek,Shelter,Dry,Rainbow,Fright, Hide,Hidden,PeekOut,Creep,Found,Proud,Tell, Ride,Smell,Brace, Search,Carry,Offer,Tease }
     internal sealed class Runner(ExpeditionCompanion pet)
     {
         internal ExpeditionCompanion Pet { get; }=pet;

@@ -413,6 +413,7 @@ public partial class GardenGame
         if (zone==GardenZone.Lobby && !HandsHoldChao && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
             return "E: Egg Shop";
         if (CanOpenEmptyMachine()) return "E: Open Chao Machine";
+        if(pickup is MeadowGifts.Item present)return $"E: Take {present.Thing.Called}";
         if(pickup is Campfire fire)return fire.Lit ? "E: Add wood" : "E: Light the campfire";
         if(pickup is BerryBush berries)return $"E: Pick {berries.Kind.Name}";
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";

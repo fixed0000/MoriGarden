@@ -49,7 +49,7 @@ internal sealed partial class ExpeditionJournalUi
     internal void TurnToPhotos()
     {
         if(owner==null)return;
-        findsPage.Hide();mapPage.Hide();petsPage.Hide();momentsPage.Hide();ClearPortrait();photosPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
+        HideGifts();findsPage.Hide();mapPage.Hide();petsPage.Hide();momentsPage.Hide();ClearPortrait();photosPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
         foreach(var tab in new[]{findsTab,petsTab,momentsTab,mapTab})Dress(tab,new("ece0c2"),new("fbf6e8"),Red);Dress(photosTab,new Color("ffffff"),new("fbf6e8"),Red);
         photos=PhotoFolder==null ? Array.Empty<string>() : ExpeditionPhotos.List(PhotoFolder);progressText.Text=photos.Count==1 ? "One picture" : $"{photos.Count} pictures";
         SelectedPhoto=null;TurnPhotos(0);

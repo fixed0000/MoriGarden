@@ -59,7 +59,7 @@ internal static partial class WindfallMeadow
         return Mathf.Exp(-d.LengthSquared());
     }
 
-    private static float WaterDistance(Vector2 p)
+    internal static float WaterDistance(Vector2 p)
     {
         float center=42+6*Mathf.Sin((p.Y+7)*.064f)+3*Mathf.Sin(p.Y*.13f);
         float width=3.8f+1.4f*Mathf.Sin(p.Y*.12f+.5f);

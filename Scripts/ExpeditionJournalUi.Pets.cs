@@ -50,7 +50,7 @@ internal sealed partial class ExpeditionJournalUi
     internal void TurnToPets()
     {
         if(owner==null)return;
-        HidePhotos();findsPage.Hide();mapPage.Hide();momentsPage.Hide();CountFinds();petsPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
+        HidePhotos();HideGifts();findsPage.Hide();mapPage.Hide();momentsPage.Hide();CountFinds();petsPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
         foreach(var (tab,open) in new[]{(findsTab,false),(petsTab,true),(momentsTab,false),(mapTab,false)})Dress(tab,open ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         foreach(var row in household.GetChildren()){household.RemoveChild(row);row.QueueFree();}petRows.Clear();
         var team=owner.Expedition.LastTeamIds;

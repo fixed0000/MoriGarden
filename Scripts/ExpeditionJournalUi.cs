@@ -43,14 +43,15 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
         // The fold between two pages.
         for(int i=0;i<9;i++){float strength=(9-i)*.012f;foreach(int side in new[]{-1,1})Add(book,new ColorRect { Color=new(.35f,.25f,.12f,strength),MouseFilter=Control.MouseFilterEnum.Ignore },new(side<0 ? 533-i*4 : 537+i*4,12,4,632));}
         Say(book,"EXPEDITION JOURNAL",25,new(48,28,400,34),Ink);progressText=Say(book,"",15,new(48,62,440,22),Faint);
-        findsTab=Tab(book,"Finds",556,()=>Turn(false));petsTab=Tab(book,"Pets",634,TurnToPets);momentsTab=Tab(book,"Moments",712,TurnToMoments);momentsTab.Size=new(94,32);photosTab=Tab(book,"Photos",812,TurnToPhotos);mapTab=Tab(book,"Map",890,()=>Turn(true));
+        findsTab=Tab(book,"Finds",556,()=>Turn(false));petsTab=Tab(book,"Pets",623,TurnToPets);momentsTab=Tab(book,"Moments",684,TurnToMoments);giftsTab=Tab(book,"Gifts",775,TurnToGifts);photosTab=Tab(book,"Photos",836,TurnToPhotos);mapTab=Tab(book,"Map",909,()=>Turn(true));
+        foreach(var (tab,wide) in new[]{(findsTab,61),(petsTab,55),(momentsTab,85),(giftsTab,55),(photosTab,67),(mapTab,52)})tab.Size=new(wide,32);
         var close=Tab(book,"Close",970,Close);close.Name="Close";
         findsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore };Add(book,findsPage,new(0,0,1080,660));
         mapPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,mapPage,new(0,0,1080,660));
         petsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,petsPage,new(0,0,1080,660));
         momentsPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,momentsPage,new(0,0,1080,660));
         photosPage=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };Add(book,photosPage,new(0,0,1080,660));
-        BuildFinds();BuildPets();BuildMoments();BuildPhotos();BuildMap();MeadowMap.Prepare();
+        BuildFinds();BuildPets();BuildMoments();BuildGifts(book);BuildPhotos();BuildMap();MeadowMap.Prepare();
     }
     private static T Add<T>(Control parent,T child,Rect2 at) where T:Control { child.Position=at.Position;child.Size=at.Size;parent.AddChild(child);return child; }
     private static StyleBoxFlat Style(Color color,int corner,Color? border=null,int width=0)
@@ -139,10 +140,10 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
     }
     private double Latest(string id)=>owner!.Expedition.Discoveries.Values.Max(m=>m.Find(id)?.StudiedAt ?? -1);
     private JournalPage Page(MeadowFind find)=>ExpeditionJournal.Page(owner!.Expedition,find.Id);
-    internal void Close(){root.Hide();HidePhotos();ClearPortrait();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
+    internal void Close(){root.Hide();HidePhotos();HideGifts();ClearPortrait();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
     internal void Turn(bool toMap)
     {
-        HidePhotos();petsPage.Visible=momentsPage.Visible=false;Dress(momentsTab,new("ece0c2"),new("fbf6e8"),Red);CountFinds();ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        HidePhotos();HideGifts();petsPage.Visible=momentsPage.Visible=false;Dress(momentsTab,new("ece0c2"),new("fbf6e8"),Red);CountFinds();ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         Dress(findsTab,toMap ? new("ece0c2") : new Color("ffffff"),new("fbf6e8"),Red);Dress(mapTab,toMap ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         map.Selected=Selected;
     }

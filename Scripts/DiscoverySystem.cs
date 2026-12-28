@@ -272,6 +272,7 @@ internal sealed partial class DiscoverySystem
     }
     // What the last finds meant to the team, for the panel: newest last.
     internal readonly record struct FindNote(double Time,string Text,ChaoFindFeeling Feeling);
+    internal ExpeditionProgress Progress=>owner().Expedition;
     internal List<FindNote> Notes { get; }=new();
     internal void Mark(ExpeditionCompanion pet,string moment)=>ExpeditionMoments.Mark(owner().Expedition,pet.Pet.Id,moment);
     internal void Tell(string text,ChaoFindFeeling feeling){if(Notes.Count>=6)Notes.RemoveAt(0);Notes.Add(new(Now,text,feeling));}

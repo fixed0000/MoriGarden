@@ -45,5 +45,12 @@ internal static class JournalChecks
         var older=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>("{\"ExplorationSeconds\":5}")!;older.Validate();check(older.Moments.Count==0,"A save from before the stamps opens with an empty page");
         var again=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>(System.Text.Json.JsonSerializer.Serialize(walkers))!;again.Validate();check(again.Moments["rainbow"] is {Pet:"one",At:77,Times:2},"The stamps are saved");
         check(ExpeditionMoments.All.All(m=>ExpeditionMoments.Says(m,"Fern").Contains("Fern") && ExpeditionMoments.Says(m,null).Contains("A Pet")),"Every stamp names its Pet, also one that has left");
+        var box=new ExpeditionProgress{ExplorationSeconds=31};var luck=new System.Random(5);
+        check(ExpeditionKeepsakes.All.Count==12 && ExpeditionKeepsakes.All.Select(k=>k.Id).Distinct().Count()==12 && System.Enum.GetValues<KeepsakePlace>().All(p=>ExpeditionKeepsakes.All.Count(k=>k.Place==p)==3),"Twelve gifts, three for each kind of place");
+        check(ExpeditionKeepsakes.Give(box,"one","acorn") && !ExpeditionKeepsakes.Give(box,"two","acorn") && box.Keepsakes["acorn"] is {Pet:"one",At:31,Times:2} && !ExpeditionKeepsakes.Give(box,"one","treasure") && !ExpeditionKeepsakes.Give(box,"","leaf"),"The first giver is remembered, the next ones only count");
+        int fresh=Enumerable.Range(0,400).Count(_=>ExpeditionKeepsakes.Choose(box,KeepsakePlace.Forest,luck).Id!="acorn");check(fresh is >330 and <400,"Mostly something new is found, but not only");
+        box.Keepsakes["gold"]=new(){Pet="one",Times=1};box.Keepsakes["leaf"]=new(){Pet="two",At=double.PositiveInfinity,Times=0};box.Keepsakes["cone"]=null!;box.Validate();check(box.Keepsakes.Count==2 && box.Keepsakes["leaf"] is {At:0,Times:1},"Validation keeps the good gifts");
+        var plain=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>("{\"ExplorationSeconds\":5,\"Keepsakes\":null}")!;plain.Validate();check(ExpeditionKeepsakes.Seen(plain)==0,"An older save has an empty box");
+        var packed=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>(System.Text.Json.JsonSerializer.Serialize(box))!;packed.Validate();check(packed.Keepsakes["acorn"] is {Pet:"one",Times:2},"Gifts survive a save");
     }
 }

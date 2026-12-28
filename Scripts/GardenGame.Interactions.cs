@@ -8,6 +8,7 @@ public partial class GardenGame
 {
     private GodotObject? NearestPickup()
     {
+        if(NearbyGift() is {} gift)return gift;
         var options=new List<(GodotObject Target,Vector3 At)>();
         if(NearbyShell() is {} shell)options.Add((shell,shell.GlobalPosition));
         if(NearbyToy() is {} toy) options.Add((toy,toy.Position));
@@ -26,6 +27,14 @@ public partial class GardenGame
         .Where(b=>b.Berries>=BerryBush.Handful && FlatDistance(player.Position,b.GlobalPosition)<1.45f).OrderBy(b=>FlatDistance(player.Position,b.GlobalPosition)).FirstOrDefault();
     private Campfire? NearbyFire()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Fires
         .FirstOrDefault(f=>f.Left<Campfire.Burns*.6f && FlatDistance(player.Position,f.GlobalPosition)<1.5f);
+    private MeadowGifts.Item? NearbyGift()=>zone!=GardenZone.Expedition || !HandsAvailable || expeditionTeam?.Gifts.Offered is not {} gift || FlatDistance(player.Position,gift.Giver.Pet.Body.Position)>MeadowGifts.Reach ? null : gift;
+    // Something a Pet has brought: it goes into the journal, the hands stay free.
+    private void TakeGift(MeadowGifts.Item gift)
+    {
+        string name=gift.Giver.Pet.Pet.State.Name;Face(gift.GlobalPosition);StartReleasePose(false);
+        if(expeditionTeam!.Gifts.Take() is not {} got){Notify(name+" pulls it back. Not so fast!",3);return;}
+        Notify(got.Fresh ? $"{name} gave you {got.Thing.Called}!   ·   N: Gifts {ExpeditionKeepsakes.Seen(pet.Expedition)} of {ExpeditionKeepsakes.All.Count}" : $"{name} gave you {got.Thing.Called}!",5);Save();
+    }
     private void TendFire(Campfire fire)
     {
         bool fresh=!fire.Lit;Face(fire.GlobalPosition);StartReleasePose(false);fire.Light();

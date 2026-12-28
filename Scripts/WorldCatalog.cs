@@ -61,6 +61,8 @@ public sealed class ExpeditionProgress
     public double ExplorationSeconds { get; set; }
     // The first time of each special thing (ExpeditionMoments).
     public Dictionary<string,MomentRecord> Moments { get; set; }=new(StringComparer.Ordinal);
+    // What the Pets have brought to the player (ExpeditionKeepsakes).
+    public Dictionary<string,MomentRecord> Keepsakes { get; set; }=new(StringComparer.Ordinal);
     public Dictionary<string,DiscoveryMemory> Discoveries { get; set; }=new(StringComparer.Ordinal);
     public DiscoveryMemory Memory(string petId)
     {
@@ -79,7 +81,7 @@ public sealed class ExpeditionProgress
         ExplorationSeconds=double.IsFinite(ExplorationSeconds) ? Math.Clamp(ExplorationSeconds,0,1e12) : 0;
         Discoveries=(Discoveries ?? new()).Where(p=>DiscoveryMemory.ValidId(p.Key) && p.Value!=null).Take(13).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
         foreach(var memory in Discoveries.Values)memory.Validate();
-        ExpeditionMoments.Validate(this);
+        ExpeditionMoments.Validate(this);ExpeditionKeepsakes.Validate(this);
         LastTeamIds=(LastTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         UnlockedAreas??=new(); VisitedAreas??=new(); AreaFlags??=new();
         UnlockedAreas.RemoveWhere(string.IsNullOrWhiteSpace); VisitedAreas.RemoveWhere(string.IsNullOrWhiteSpace);

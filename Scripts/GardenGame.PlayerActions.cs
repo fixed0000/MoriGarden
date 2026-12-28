@@ -64,6 +64,7 @@ public partial class GardenGame
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldChao is {Hatched:true,State:not null});
         // U.8.5в: any held Chao (the main one too) is set down or thrown the same way.
+        if(pickup is MeadowGifts.Item present){TakeGift(present);return;}
         if (heldChao!=null) { if(!RefuseSetDownHere())ReleaseHeldChao(throwItem); return; }
         if (heldShell!=null)
         {
