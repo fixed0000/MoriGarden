@@ -12,8 +12,10 @@ internal sealed partial class MeadowGifts : MeadowPlay
     internal sealed partial class Item : Node3D
     { internal Keepsake Thing { get; init; }=null!;internal Runner Giver { get; init; }=null!; }
     internal const float Reach=1.75f;
-    private const float Patience=75;
+    private const float Patience=45;
     private float wait;
+    // The player does not care for presents just now: they come less often.
+    private int ignored;
     private Item? item;
     private Keepsake? thing;
     private bool teased;
@@ -76,7 +78,7 @@ internal sealed partial class MeadowGifts : MeadowPlay
     }
     private void Play(Runner runner,float dt)
     {
-        var pet=runner.Pet;if(runner.Dropped || Broken(runner,room+8,"The player has gone on")){wait=40;return;}
+        var pet=runner.Pet;if(runner.Dropped || Broken(runner,room+8,"The player has gone on")){wait=90+60*Math.Min(ignored++,3);return;}
         runner.Time+=dt;pet.HoldSocial(6);float t=runner.Time;var body=pet.Body.Position;
         if(runner.Stage is Stage.Carry or Stage.Offer && (carried+=dt)>Patience){Kept++;Hide();Enter(runner,Stage.Watch);return;}
         switch(runner.Stage)
@@ -111,11 +113,11 @@ internal sealed partial class MeadowGifts : MeadowPlay
             {
                 var gesture=ChaoFindReactions.Temper(pet.Pet.State).Timid>.5f ? ChaoFindGesture.Smile : pet.Pet.State.Personality?.Kindness>60 ? ChaoFindGesture.Nuzzle : ChaoFindGesture.Cheer;
                 pet.Face(player,dt*6);Show(runner,gesture,t,1.9f,dt);if(t<1.9f)break;
-                wait=150+100*(float)random.NextDouble();Finish(runner,"Gave it to the player",1);break;
+                ignored=0;wait=150+100*(float)random.NextDouble();Finish(runner,"Gave it to the player",1);break;
             }
             default: // nobody wanted it
                 Show(runner,ChaoFindGesture.Shrug,t,1.6f,dt);if(t<1.6f)break;
-                wait=120;Finish(runner,"Keeps it",1);break;
+                wait=150+90*Math.Min(ignored++,3);Finish(runner,"Keeps it",1);break;
         }
     }
     private Vector3 Before()
