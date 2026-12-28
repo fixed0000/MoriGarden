@@ -43,6 +43,7 @@ public partial class GardenGame
 
     private void SwitchZone(GardenZone next,bool restoring=false)
     {
+        avatarWalk?.ClearSupport();
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         LeaveAcademyViews(); RememberCarriedResident(next); // G.4: a patient or pupil with staff comes back to the arms first

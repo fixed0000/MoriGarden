@@ -14,7 +14,7 @@ public partial class ImportedChao
     internal float PresentationClock=>presentationClock;
     private Random microRandom=new(Guid.NewGuid().GetHashCode());
     private float presentationClock,blinkAt,blinkAge=-1,nextIdleLook,idleYaw,idlePitch;
-    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight,angryWeight,focusWeight,tiredWeight;
+    private float happyWeight,sleepWeight,squintWeight,lidWeight,sadWeight,curiousWeight,fearWeight,surpriseWeight,delightWeight,annoyWeight,angryWeight,tiredWeight;
     private ChaoBackgroundMoodRhythm backgroundMood=new();
     private ChaoExpression requestedExpression;
     private ChaoAction? expressionAction;
@@ -499,7 +499,6 @@ public partial class ImportedChao
         delightWeight=To(delightWeight,When(e==ChaoExpression.Delighted),speed);
         annoyWeight=To(annoyWeight,When(e==ChaoExpression.Annoyed),speed);
         angryWeight=To(angryWeight,When(e==ChaoExpression.Angry),speed);
-        focusWeight=To(focusWeight,When(e==ChaoExpression.Focused),speed);
         tiredWeight=To(tiredWeight,When(e==ChaoExpression.Sleepy && !eyesClosed),speed);
         sleepWeight=eyesClosed ? 1 : snap ? 0 : Ease(sleepWeight,0,10,dt);
         squintWeight=To(squintWeight,eyesSquint ? 1 : 0,10);
@@ -593,7 +592,6 @@ public partial class ImportedChao
         float annoyed=protectedPose && Expression!=ChaoExpression.Annoyed ? 0 : annoyWeight;
         float angry=protectedPose && Expression!=ChaoExpression.Angry ? 0 : angryWeight;
         float curious=protectedPose && Expression!=ChaoExpression.Curious ? 0 : curiousWeight;
-        float focus=protectedPose && Expression!=ChaoExpression.Focused ? 0 : focusWeight;
         float tired=protectedPose && Expression!=ChaoExpression.Sleepy ? 0 : tiredWeight;
         bool smile=eyesHappy || happyFace && happyWeight>=(eyeShape==EyeShape.Smile ? SmileExit : SmileEnter);
         eyeShape=closed>=.5f ? EyeShape.Closed : eyesSquint || squintWeight>=.5f ? EyeShape.Squint : smile ? EyeShape.Smile : EyeShape.Open;
@@ -604,9 +602,8 @@ public partial class ImportedChao
         {
             float side=EyeSide(mesh);
             float opening=1-covered;
-            // Concentration narrows the eye from below; the upper lid (the one that frowns) stays up.
-            float lower=.17f*focus;
-            mesh.MaterialOverride=opening<.999f || lower>.001f ? lid.Half : lid.Original;lid.Half.SetShaderParameter("lower",lower);
+            // Concentration keeps the natural open eye. Only the upper lid can occlude it.
+            mesh.MaterialOverride=opening<.999f ? lid.Half : lid.Original;
             lid.Half.SetShaderParameter("openness",opening);lid.Half.SetShaderParameter("opacity",1f);
             // Sadness and tiredness lower the outer corners; annoyance and anger (like a scolding) lower the inner
             // ones. The two must never share a direction, or a sad Chao reads as a cross one.

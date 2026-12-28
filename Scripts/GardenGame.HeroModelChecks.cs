@@ -25,6 +25,12 @@ public partial class GardenGame
             pet=PlayerActionState("Mori",57);pet.GardenEggs.Clear();petZone=GardenZone.Garden;carrying=false;mainActivity=null;sleeping=false;following=false;
             SwitchZone(GardenZone.Garden,restoring:true);friend.Visible=true;friendArt.QueueFree();friendArt=BuildLifeArt();
             for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            int frame=0;
+            async Task Film(int tick)
+            {
+                if(tick%3==0 && OS.HasEnvironment("MORI_HERO_FILM") && DisplayServer.GetName()!="headless")
+                    await Shot($"frame{frame++:0000}",1.6f);
+            }
             async Task Shot(string name,float side=1,float distance=2.6f)
             {
                 if(DisplayServer.GetName()=="headless")return;
@@ -58,14 +64,25 @@ public partial class GardenGame
             async Task Gait(string name,bool run,bool carry)
             {
                 Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=run});Input.FlushBufferedEvents();
-                Stand(open+Vector3.Left*4,Mathf.Pi/2);float lowest=9,highest=0,slide=0,speed=0;int still=0,steps=0;var last=new Dictionary<string,Vector3>();
+                Stand(open+Vector3.Left*4,Mathf.Pi/2);float lowest=9,highest=0,slide=0,speed=0;float surfaceError=0;int samples=0;int still=0,steps=0;var last=new Dictionary<string,Vector3>();
                 for(int i=0;i<110;i++)
                 {
-                    var before=player.Position;MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);if(carry)MoveFriend(dt);if(i<35)continue;
+                    var before=player.Position;MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);if(carry)MoveFriend(dt);if(i<35){await Film(i);continue;}await Film(i);
                     speed=FlatDistance(before,player.Position)/dt;float low=9;string? foot=null;steps+=System.Numerics.BitOperations.PopCount((uint)walk.FootContacts);
                     foreach(string s in new[]{"L","R"})
                     {
                         float up=At("Foot_"+s).Y-player.Position.Y-Rest("Foot_"+s);highest=Math.Max(highest,up);
+                        if(up<.012f)
+                        {
+                            var ankle=At("Foot_"+s);
+                            var ray=PhysicsRayQueryParameters3D.Create(ankle+Vector3.Up*.16f,ankle-Vector3.Up*.5f,1,new(){player.GetRid()});
+                            var floor=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                            if(floor.Count>0)
+                            {
+                                samples++;
+                                surfaceError+=Mathf.Abs(ankle.Y-((Vector3)floor["position"]).Y-Rest("Foot_"+s));
+                            }
+                        }
                         if(up<low){low=up;foot=s;}
                         if(up<.012f && last.TryGetValue(s,out var was) && was.Y<.012f){slide+=FlatDistance(At("Foot_"+s),was)/dt;still++;}
                         last[s]=At("Foot_"+s) with{Y=up};
@@ -74,6 +91,7 @@ public partial class GardenGame
                     if(i==58 || i==66)await Shot(name+(i==58 ? "-1" : "-2"),1.6f);
                 }
                 Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=false});Input.FlushBufferedEvents();
+                Check(samples>0 && surfaceError/samples<.04f,$"{name} mean ankle clearance error {surfaceError/samples:0.0000} m");
                 float mean=still>0 ? slide/still : 9;
                 Check(lowest>-.05f && highest>.04f && highest<.50f,$"{name} at {speed:0.0} m/s: feet between {lowest:0.000} and {highest:0.000} m above the ground");
                 Check(still>6 && mean<speed*.22f,$"{name}: a foot on the ground slides {mean:0.00} m/s of {speed:0.0} ({still} frames, {steps} steps)");
@@ -86,7 +104,7 @@ public partial class GardenGame
             float nearest=9,feet=0;
             for(int i=0;i<60;i++)
             {
-                UpdatePlayerForCheck(dt);MoveFriend(dt);nearest=Math.Min(nearest,Hands(pickupStart+Vector3.Up*.26f));
+                UpdatePlayerForCheck(dt);MoveFriend(dt);await Film(i);nearest=Math.Min(nearest,Hands(pickupStart+Vector3.Up*.26f));
                 foreach(string s in new[]{"L","R"})feet=Math.Min(feet,At("Foot_"+s).Y-player.Position.Y-Rest("Foot_"+s));
                 if(i==15)await Shot("pick-up");
             }
@@ -98,7 +116,7 @@ public partial class GardenGame
             Check(gap<.42f && held.Y-player.Position.Y>.25f,$"the pet is held in both hands (farther hand {gap:0.00} m, {held.Y-player.Position.Y:0.00} m up)");
             await Gait("carry-walk",false,true);
             throwForCheck=false;Interact();
-            for(int i=0;i<60;i++){UpdatePlayerForCheck(dt);MoveFriend(dt);if(i==13)await Shot("set-down");}
+            for(int i=0;i<60;i++){UpdatePlayerForCheck(dt);MoveFriend(dt);await Film(i);if(i==13)await Shot("set-down");}
             throwForCheck=null;Check(!carrying && friend.Position.Y-player.Position.Y<.15f,"the pet is set down on the ground");
             // ---- A fruit from hand to paws.
             for(int i=0;i<90;i++)MoveFriend(dt);AdapterFor(friend).CancelAction("Hero check");Stand(open,0);pet.Fullness=50;friend.Position=open+Vector3.Back*1.05f;friend.Rotation=new(0,Mathf.Pi,0);
@@ -106,7 +124,7 @@ public partial class GardenGame
             bool given=false;nearest=9;
             for(int i=0;i<240 && !(given && offerTime<=0);i++)
             {
-                UpdatePlayerForCheck(dt);UpdateOffering(dt);friendArt._PhysicsProcess(dt);
+                UpdatePlayerForCheck(dt);UpdateOffering(dt);await Film(i);friendArt._PhysicsProcess(dt);
                 if(offerTime>0 && !preparingGift && offerLean>.9f){nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.16f+Vector3.Forward*.19f));if(!given && offerTime<.08f){given=true;await Shot("offer");}}
             }
             GD.Print($"HERO_MODEL_INFO receive {MainLayer.CanReceive} fruit {MainLayer.CanAcceptFruit} using {UsingItem(friend)} act {pet.CanAct} racing {racing} arms {HandsHoldChao} release {releasePose} offer {offerTime:0.00} preparing {preparingGift} lean {offerLean:0.00} candidate {offeredChao!=null}");Check(given && nearest<.40f,$"the fruit is handed into the paws (wrist {nearest:0.00} m from them)");
@@ -114,7 +132,7 @@ public partial class GardenGame
             // ---- Petting.
             Stand(open,0);friend.Position=open+Vector3.Back*.85f;friend.Rotation=new(0,Mathf.Pi,0);
             PetFriend();nearest=9;
-            for(int i=0;i<40;i++){UpdatePlayerForCheck(dt);friendArt._PhysicsProcess(dt);nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.45f));if(i==22)await Shot("petting");}
+            for(int i=0;i<40;i++){UpdatePlayerForCheck(dt);friendArt._PhysicsProcess(dt);nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.45f));await Film(i);if(i==22)await Shot("petting");}
             Check(nearest<.40f,$"the petting hand comes to the head (nearest {nearest:0.00} m)");
             for(int i=0;i<90;i++)UpdatePlayerForCheck(dt);
             EndPetSession();
@@ -127,15 +145,95 @@ public partial class GardenGame
                 {
                     UpdatePlayerForCheck(dt);var trunk=tree.Position with{Y=0};
                     if(treeReachTime>0)nearest=Math.Min(nearest,Math.Max(FlatDistance(At("hand.L"),trunk),FlatDistance(At("hand.R"),trunk)));
-                    if(i==(int)(.62f/dt))await Shot("tree",1.4f,3.1f);
+                    await Film(i);if(i==(int)(.62f/dt))await Shot("tree",1.4f,3.1f);
                 }
                 Check(nearest<.58f+.18f,$"both hands take hold of the trunk (farther hand {nearest:0.00} m from its middle)");
             }
             else Check(false,"a tree to shake");
             // ---- A jump.
             Stand(open,0);verticalSpeed=6.2f;float top=0;
-            for(int i=0;i<60;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);top=Math.Max(top,player.Position.Y-ground);if(i==16)await Shot("jump");}
+            for(int i=0;i<60;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);await Film(i);top=Math.Max(top,player.Position.Y-ground);if(i==16)await Shot("jump");}
             Check(top>.6f && Mathf.Abs(player.Position.Y-ground)<.03f,$"it jumps {top:0.00} m and lands");
+            Stand(open,0);
+            float worstKnee=0,worstChange=0,turnLift=0;
+            var previous=new Dictionary<string,float>();
+            for(int i=0;i<150;i++)
+            {
+                if(i<24)player.RotateY(Mathf.Pi/24);
+                var diagonal=(Vector3.Left+Vector3.Forward).Normalized();
+                MovePlayer(dt,i<30 || i>=110 ? Vector3.Zero : i<70 ? diagonal : -diagonal);
+                UpdatePickupPose(dt);
+                foreach(string side in new[]{"_L","_R"})
+                {
+                    var knee=At("LowerLeg"+side);
+                    var ankle=At("Foot"+side);
+                    float angle=Mathf.RadToDeg((knee-At("UpperLeg"+side)).AngleTo(ankle-knee));
+                    if(i<24)turnLift=Mathf.Max(turnLift,ankle.Y-player.Position.Y-Rest("Foot"+side));
+                    worstKnee=Mathf.Max(angle,worstKnee);
+                    if(previous.TryGetValue(side,out float last))worstChange=Mathf.Max(worstChange,Mathf.Abs(last-angle));
+                    previous[side]=angle;
+                }
+            }
+            Check(turnLift>.015f,$"turn in place lifts a foot {turnLift:0.000} m");
+            Check(worstKnee<=145.1f && worstChange<60,$"diagonal, reverse, stop: peak knee {worstKnee:0.0} degrees, peak delta {worstChange:0.0} degrees/frame");
+            Stand(open,0);
+            float scan=0,stretch=0,narrow=0;
+            walk.ClearSupport();
+            for(int i=0;i<1490;i++)
+            {
+                UpdatePlayerForCheck(dt);
+                if(walk.ScanWeight>.8f && walk.BlinkClosure<.01f)narrow=Mathf.Max(narrow,walk.LidAmount);
+                if(i>=390 && i<720 && i%2==0 && OS.HasEnvironment("MORI_LID_FILM") && DisplayServer.GetName()!="headless")
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f-Vector3.Up*.03f;
+                    camera.GlobalPosition=point+new Vector3(.175f,.013f,.61f);
+                    camera.LookAt(point);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"scan-{(i-390)/2:000}.png"));
+                }
+                if(i>=390 && i<690 || i>=1350)await Film(i);
+                if(scan<.95f && walk.ScanWeight>=.95f)await Shot("scan",.38f);
+                if(stretch<.95f && walk.StretchWeight>=.95f)await Shot("stretch",.38f);
+                scan=Mathf.Max(scan,walk.ScanWeight);
+                stretch=Mathf.Max(stretch,walk.StretchWeight);
+            }
+            Check(narrow>.26f && narrow<.5f,$"scan narrows lids independently of blinking: {narrow:0.00}");
+            Check(scan>.95f && stretch>.95f && walk.StretchWeight>.8f,"both long idle variations play");
+            for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}
+            Check(walk.ScanWeight==0 && walk.StretchWeight==0,"movement clears idle");
+            Stand(open,0);
+            int left=bones.FindBone("eye.L"),right=bones.FindBone("eye.R");
+            if(OS.HasEnvironment("MORI_PORTRAIT") && DisplayServer.GetName()!="headless")
+            {
+                foreach(float angle in new[]{0f,42f,86f})
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f-Vector3.Up*.035f-Vector3.Back*.035f;
+                    camera.GlobalPosition=point+Vector3.Back.Rotated(Vector3.Up,Mathf.DegToRad(angle))*.64f;
+                    camera.LookAt(point);
+                    for(int tick=0;tick<3;tick++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"portrait-{angle}.png"));
+                }
+            }
+            var startEye=bones.GetBonePoseRotation(left);
+            float peak=0,closed=0;
+            for(int i=0;i<300;i++)
+            {
+                UpdatePlayerForCheck(dt);
+                peak=Mathf.Max(peak,startEye.AngleTo(bones.GetBonePoseRotation(left)));
+                closed=Mathf.Max(closed,walk.BlinkClosure);
+                if(i%2==0 && OS.HasEnvironment("MORI_EYE_FILM") && DisplayServer.GetName()!="headless")
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f;
+                    camera.GlobalPosition=point+Vector3.Back*.44f;
+                    camera.LookAt(point);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"eyes-{i/2:000}.png"));
+                }
+            }
+            Check(peak>.04f && peak<.6f && closed>.95f,$"gaze excursion {peak:0.000} rad, blink {closed:0.00}");
+            walk.ClearSupport();
+            Check(new[]{left,right}.All(i=>bones.GetBonePoseRotation(i).AngleTo(bones.GetBoneRest(i).Basis.GetRotationQuaternion())<.002f)
+                && walk.BlinkClosure==0,"both eyes reset on scene change");
             File.WriteAllLines(Path.Combine(directory,"hero-model.txt"),failures.Prepend($"passed {passed}, failed {failures.Count}"));
             if(failures.Count>0)throw new Exception(string.Join("; ",failures));
             GD.Print("HERO_MODEL_OK "+passed);GetTree().Quit();
