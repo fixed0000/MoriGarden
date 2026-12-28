@@ -17,13 +17,14 @@ public partial class GardenGame
     private void BuildJournalUi()
     {
         journal=new ExpeditionJournalUi();AddChild(journal);
+        BuildPhotoUi();teamUi.Photo=()=>TakeTeamPhoto();
         teamUi.OpenJournal=()=>{if(!paused && transition<0 && !teamUi.Choosing)OpenJournal();};
     }
     internal void OpenJournal(string? find=null)
     {
         if(memoriesOpen){memoriesOpen=false;memoriesPanel.Hide();}
         if(albumOpen)CloseAlbum();
-        journal.Show(pet,JournalParty,find);
+        journal.PhotoFolder=ExpeditionPhotos.Folder(savePath);journal.Show(pet,JournalParty,find);
     }
     private (IReadOnlyList<MeadowMap.Walker>,IReadOnlyList<ExpeditionCrossing>) JournalParty()
     {

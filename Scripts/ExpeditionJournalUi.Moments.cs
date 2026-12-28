@@ -29,7 +29,7 @@ internal sealed partial class ExpeditionJournalUi
     internal void TurnToMoments()
     {
         if(owner==null)return;
-        findsPage.Hide();mapPage.Hide();petsPage.Hide();ClearPortrait();momentsPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
+        HidePhotos();findsPage.Hide();mapPage.Hide();petsPage.Hide();ClearPortrait();momentsPage.Show();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
         foreach(var (tab,open) in new[]{(findsTab,false),(petsTab,false),(momentsTab,true),(mapTab,false)})Dress(tab,open ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         var names=Household(owner).ToDictionary(p=>p.Id,p=>p.State.Name,StringComparer.Ordinal);
         foreach(var moment in ExpeditionMoments.All)

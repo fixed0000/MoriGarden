@@ -14,6 +14,9 @@ internal sealed class ExpeditionTeam
     internal MeadowChase Chase { get; }
     internal MeadowRain Rain { get; }
     internal MeadowPuddlePlay Puddles { get; }
+    internal TeamPhoto Photo { get; }
+    // Everybody who hears the call comes and poses.
+    internal bool TakePhoto(Vector3 player,Vector3 from){if(!Photo.Begin(player,from))return false;Command("Call",player);Message="Photo · Everybody together!";return true;}
     // Off for a scene that follows one task only: nobody runs off to play in the middle of it.
     internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=value; } }
     internal ExpeditionOrder Order { get; private set; }
@@ -57,7 +60,7 @@ internal sealed class ExpeditionTeam
         Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
             Reservations,Shared);
         int seed=17+(int)(owner.Expedition.ExplorationSeconds*10%100000);
-        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);
+        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);
     }
     private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
     // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
@@ -97,7 +100,7 @@ internal sealed class ExpeditionTeam
         if(Ended)return;
         Ended=true;EndReason=reason;
         Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
-        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();
+        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Photo.End();
         foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
         foreach(var member in Members)
             member.Pet.State.RestCycle.Release(member);
@@ -138,6 +141,7 @@ internal sealed class ExpeditionTeam
     }
     internal void Command(string command,Vector3 player)
     {
+        if(Photo.Active && Photo.Time>0)Photo.Cancel();
         if(command=="Wait") { Order=ExpeditionOrder.Wait;anchor=nav.Nearest(player);Message="Wait here · Exploring nearby"; }
         else if(command=="Follow") { Order=ExpeditionOrder.Follow;Message="Follow · Travelling together"; }
         else { Message="Come here · Calling the team";if(Order==ExpeditionOrder.Wait)anchor=nav.Nearest(player); }
@@ -202,6 +206,7 @@ internal sealed class ExpeditionTeam
             if(!m.Advance(dt,nav,player,this))continue;
             Discoveries.Present(m,player,dt);
         }
+        Photo.Step(dt,player);
         Rain.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Puddles.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Chase.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
