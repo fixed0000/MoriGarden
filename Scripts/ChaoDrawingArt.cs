@@ -933,26 +933,31 @@ public static partial class ChaoDrawingComposer
     }
 }
 
-// The crayon picture on paper: RGBA pixels drawn stroke by stroke. Every pixel takes each stroke's
-// colour once (no darker spots where a stroke's segments meet), so drawing the strokes bit by bit
-// frame after frame gives exactly the same picture as drawing it at once. Waxy grain from a fixed
-// hash: the same drawing always gives the same pixels.
+// The chalk picture on paper: RGBA pixels drawn stroke by stroke. A line is pressed harder and softer on its way, so it
+// is never evenly thick; the chalk catches on the grain of the paper, crumbles at the edge and leaves some dust. Every
+// pixel takes each stroke once, as strong as its strongest touch (no darker spots where a stroke's segments meet), so
+// drawing the strokes bit by bit frame after frame gives exactly the same picture as drawing it at once. All of it comes
+// from fixed numbers: the same drawing always gives the same pixels.
 public sealed class DrawingCanvas
 {
     public int Width { get; }
     public int Height { get; }
     public byte[] Pixels { get; }
     private readonly int[] stamp;
+    // The stroke being drawn: how strongly it covers each pixel so far, and what was there before it.
+    private readonly float[] cover;
+    private readonly byte[] under;
+    private readonly float[] tooth;
     private float[] done=Array.Empty<float>();
     private DrawingComposition? composition;
     public static readonly DrawColor Paper=DrawColor.Hex("fbf7ec");
-    // Transparent: a drawing with nothing under it (on the ground). The same strokes and the same wax; what is
+    // Transparent: a drawing with nothing under it (on the ground). The same strokes and the same chalk; what is
     // not drawn has no colour of its own (its hidden colour is taken from the nearest crayon, so soft edges
     // never show a pale or dark rim).
     public bool Transparent { get; }
     public DrawingCanvas(int width=192,int height=144,bool transparent=false)
     {
-        Transparent=transparent;Width=width;Height=height;Pixels=new byte[width*height*4];stamp=new int[width*height];Clear();
+        Transparent=transparent;Width=width;Height=height;Pixels=new byte[width*height*4];stamp=new int[width*height];cover=new float[width*height];under=new byte[width*height*4];tooth=Tooth(width,height);Clear();
     }
     public void Clear()
     {
@@ -985,48 +990,102 @@ public sealed class DrawingCanvas
     private void Paint(DrawStroke s,int index,float from,float to)
     {
         float radius=MathF.Max(.7f,s.Width*Width*.5f);
-        float step=MathF.Max(.35f,radius*.35f);
-        if(s.Length<=0){if(from<=0)Disc(s.Points[0],radius,s.Color,index,s.Fill);return;}
+        float step=MathF.Max(.35f,radius*.36f);
+        int hand=(composition?.Record.Seed ?? 0)*31+index*7919;
+        if(s.Length<=0){if(from<=0)Disc(s.Points[0],radius,1,s.Color,index,s.Fill);return;}
         // Dabs on one fixed grid along the stroke (in pixels), so any split of the stroke into frames
         // puts down exactly the same dabs; the last dab sits on the stroke's end.
         float pixels=s.Length*Width;int total=Math.Max(1,(int)MathF.Ceiling(pixels/step));
         int first=from<=0 ? 0 : (int)MathF.Floor(from*total)+1,last=(int)MathF.Floor(to*total);
-        for(int k=first;k<=last;k++)Disc(s.At(k/(float)total),radius,s.Color,index,s.Fill);
+        for(int k=first;k<=last;k++)
+        {
+            float press=Pressure(s,k/(float)total,hand);
+            Disc(s.At(k/(float)total),MathF.Max(.62f,radius*press),press,s.Color,index,s.Fill,k%3==0 || k==total);
+        }
     }
-    private void Disc(DrawPoint p,float radius,DrawColor color,int index,bool fill)
+    // How hard the chalk is pressed at a place of the stroke (1 = the stroke's own width): every stroke a little
+    // differently, slow and quick changes on the way, a soft start and a tail where the chalk is lifted.
+    // Small marks (a mouth, a lash) stay calmer, so a face can be read.
+    private static float Pressure(DrawStroke s,float k,int hand)
     {
-        float cx=p.X*Width,cy=p.Y*Height;
-        int x0=(int)MathF.Floor(cx-radius),x1=(int)MathF.Ceiling(cx+radius),y0=(int)MathF.Floor(cy-radius),y1=(int)MathF.Ceiling(cy+radius);
-        float r2=radius*radius;
-        if(Transparent)Bleed(cx,cy,radius+2.5f,color);
+        float at=k*s.Length,own=1+.16f*(Noise(hand,11,3)*2-1);
+        float slow=Wave(at/.100f,hand),quick=Wave(at/.032f,hand+5);
+        if(s.Fill)return own*(1+.24f*slow+.14f*quick);
+        float room=MathF.Min(1,s.Length/.16f);
+        float start=1-.34f*room*(1-Smooth(at/.022f)),tail=1-.58f*room*(1-Smooth((s.Length-at)/.050f));
+        return MathF.Max(.36f,own*(1.06f+(.62f*slow+.24f*quick)*(.45f+.55f*room))*start*tail);
+    }
+    private static float Smooth(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
+    // Smooth random numbers -1..1 along a line.
+    private static float Wave(float x,int salt)
+    {
+        int i=(int)MathF.Floor(x);float a=Noise(i,salt,1),b=Noise(i+1,salt,1);
+        return (a+(b-a)*Smooth(x-i))*2-1;
+    }
+    // The grain of the paper, 0 (chalk always catches) .. 1 (a hollow it misses): fine crumbs on larger patches. It belongs
+    // to the page, not to the pixels, so a small and a large copy of a drawing have the same one.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int,int),float[]> teeth=new();
+    private static float[] Tooth(int width,int height)=>teeth.GetOrAdd((width,height),static size=>
+    {
+        var grain=new float[size.Item1*size.Item2];float scale=384f/size.Item1;
+        for(int y=0;y<size.Item2;y++)for(int x=0;x<size.Item1;x++)
+            grain[y*size.Item1+x]=.20f*Noise(x,y,2)+.50f*Patch(x*scale/1.9f,y*scale/1.9f,3)+.30f*Patch(x*scale/5.5f,y*scale/5.5f,4);
+        return grain;
+    });
+    private static float Patch(float x,float y,int salt)
+    {
+        int i=(int)MathF.Floor(x),j=(int)MathF.Floor(y);float u=Smooth(x-i),v=Smooth(y-j);
+        float a=Noise(i,j,salt),b=Noise(i+1,j,salt),c=Noise(i,j+1,salt),d=Noise(i+1,j+1,salt);
+        return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+    }
+    private void Disc(DrawPoint p,float radius,float press,DrawColor color,int index,bool fill,bool bleed=true)
+    {
+        float cx=p.X*Width,cy=p.Y*Height,dust=radius*1.45f+.4f;
+        int y0=(int)MathF.Floor(cy-dust),y1=(int)MathF.Ceiling(cy+dust);byte[] pixels=Pixels;int width=Width;
+        if(Transparent && bleed)Bleed(cx,cy,radius+3f,color);
+        // Pressed harder, the chalk reaches deeper into the grain; colouring is lighter than a line.
+        float most=fill ? .88f : .95f,reach=(fill ? .70f : .84f)+.14f*(press-1);
         for(int y=Math.Max(0,y0);y<=Math.Min(Height-1,y1);y++)
-            for(int x=Math.Max(0,x0);x<=Math.Min(Width-1,x1);x++)
+        {
+            float dy=y+.5f-cy,room=dust*dust-dy*dy;
+            if(room<0)continue;
+            room=MathF.Sqrt(room);int x0=Math.Max(0,(int)MathF.Ceiling(cx-room-.5f)),x1=Math.Min(width-1,(int)MathF.Floor(cx+room-.5f));
+            for(int x=x0;x<=x1;x++)
             {
-                float dx=x+.5f-cx,dy=y+.5f-cy;
-                if(dx*dx+dy*dy>r2)continue;
-                int j=y*Width+x;
-                if(stamp[j]==index+1)continue;
-                stamp[j]=index+1;
-                // Wax: a crayon leaves a little paper showing through, more in colouring than in lines.
-                float grain=Noise(x,y,index%5);
-                float alpha=fill ? .62f+.30f*grain : .80f+.20f*grain;
+                int j=y*width+x;
+                if(stamp[j]==index+1 && cover[j]>=most)continue;
+                float dx=x+.5f-cx,d=MathF.Sqrt(dx*dx+dy*dy),hollow=tooth[j],alpha;
+                if(d<=radius)
+                {
+                    // Full in the middle, crumbling toward the edge.
+                    float edge=d/radius;edge*=edge*edge;
+                    alpha=Math.Clamp((reach-.42f*edge-hollow)*(fill ? 4.2f : 5f)+.18f,0,1)*most;
+                    // On the ground a thin film of chalk dust covers the hollows too: grass must not colour the picture.
+                    if(Transparent)alpha=MathF.Max(alpha,(fill ? .78f : .62f)*(1-edge)*(1.15f-.5f*hollow));
+                }
+                else alpha=hollow<.17f && !fill ? .42f*(1-(d-radius)/(dust-radius)) : 0;
+                if(alpha<.03f)continue;
                 int i=j*4;
+                if(stamp[j]!=index+1)
+                {
+                    stamp[j]=index+1;cover[j]=0;
+                    under[i]=pixels[i];under[i+1]=pixels[i+1];under[i+2]=pixels[i+2];under[i+3]=pixels[i+3];
+                }
+                if(alpha<=cover[j])continue;
+                cover[j]=alpha;
+                float share=alpha;
                 if(Transparent)
                 {
-                    // Without paper the crayon covers a little better: only its own wax carries the colour.
-                    alpha=fill ? .80f+.20f*grain : .92f+.08f*grain;
-                    float under=Pixels[i+3]/255f,all=alpha+under*(1-alpha),share=alpha/all;
-                    Pixels[i]=(byte)(Pixels[i]+(color.R-Pixels[i])*share);
-                    Pixels[i+1]=(byte)(Pixels[i+1]+(color.G-Pixels[i+1])*share);
-                    Pixels[i+2]=(byte)(Pixels[i+2]+(color.B-Pixels[i+2])*share);
-                    Pixels[i+3]=(byte)MathF.Round(all*255);
-                    continue;
+                    float below=under[i+3]/255f,all=alpha+below*(1-alpha);share=alpha/all;
+                    pixels[i+3]=(byte)MathF.Round(all*255);
                 }
-                Pixels[i]=(byte)(Pixels[i]+(color.R-Pixels[i])*alpha);
-                Pixels[i+1]=(byte)(Pixels[i+1]+(color.G-Pixels[i+1])*alpha);
-                Pixels[i+2]=(byte)(Pixels[i+2]+(color.B-Pixels[i+2])*alpha);
+                // Chalk is matt and a little powdery: paler where it lies thin.
+                float powder=.05f+.10f*hollow;
+                pixels[i]=Mix(under[i],color.R,powder,share);pixels[i+1]=Mix(under[i+1],color.G,powder,share);pixels[i+2]=Mix(under[i+2],color.B,powder,share);
             }
+        }
     }
+    private static byte Mix(byte under,byte color,float powder,float share)=>(byte)(under+(color+(255-color)*powder-under)*share);
     private void Bleed(float cx,float cy,float radius,DrawColor color)
     {
         for(int y=Math.Max(0,(int)(cy-radius));y<=Math.Min(Height-1,(int)(cy+radius));y++)

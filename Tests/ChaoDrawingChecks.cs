@@ -25,6 +25,28 @@ internal static class ChaoDrawingChecks
         double sum=0;for(int i=0;i<a.Pixels.Length;i+=4)sum+=Math.Abs(a.Pixels[i]-b.Pixels[i])+Math.Abs(a.Pixels[i+1]-b.Pixels[i+1])+Math.Abs(a.Pixels[i+2]-b.Pixels[i+2]);
         return (float)(sum/(a.Pixels.Length/4*3*255.0));
     }
+    // One long straight line: its thickness along the way (tenth and ninetieth percentile) and the bare specks inside it.
+    private static (float Thin,float Thick,float Holes) ChalkLine(int size)
+    {
+        var widths=new List<int>();int inside=0,bare=0;
+        for(int seed=1;seed<=6;seed++)
+        {
+            var line=new DrawStroke(new[]{new DrawPoint(.08f,.5f),new DrawPoint(.92f,.5f)},DrawColor.Hex("2c292d"),.024f,false,"line"){Seconds=1};
+            var canvas=DrawingCanvas.Render(new DrawingComposition(new ChaoDrawingRecord{Seed=seed},new(){line},new(),1),size,size*3/4);
+            int smooth=size/48;
+            for(int x=size/8;x<size*7/8;x+=smooth)
+            {
+                // A short piece of the line: outermost chalk on both sides, and what is left bare between.
+                int top=int.MaxValue,bottom=-1;
+                bool Ink(int px,int py)=>canvas.Pixels[(py*size+px)*4]<170;
+                for(int y=0;y<canvas.Height;y++){int n=0;for(int k=0;k<smooth;k++)if(Ink(x+k,y))n++;if(n*2>=smooth){top=Math.Min(top,y);bottom=y;}}
+                if(bottom<0)continue;
+                widths.Add(bottom-top+1);
+                for(int y=top;y<=bottom;y++)for(int k=0;k<smooth;k++){inside++;if(!Ink(x+k,y))bare++;}
+            }
+        }
+        widths.Sort();return (widths[widths.Count/10],widths[widths.Count*9/10],bare/(float)inside);
+    }
     // How shaky the outlines are: mean distance of each point from the average of its neighbours.
     private static float Wobble(DrawingComposition c)
     {
@@ -167,6 +189,13 @@ internal static class ChaoDrawingChecks
         var gradual=new DrawingCanvas();gradual.Begin(c1);var inks=new List<float>();
         for(float t=0;t<=c1.Seconds+.5f;t+=1/30f){gradual.AdvanceTo(t);if(Math.Abs(t-c1.Seconds*.5f)<1/60f)inks.Add(gradual.Inked);}
         check(gradual.Pixels.SequenceEqual(full.Pixels),"drawn frame by frame = drawn at once (no doubled spots)");
+        // ---- Chalk: no line keeps one thickness, and the paper shows through it ----
+        foreach(int size in new[]{192,384})
+        {
+            var (thin,thick,holes)=ChalkLine(size);
+            check(thick>thin*1.6f && thick<thin*5f,$"chalk: one line is thin and thick in turn, {size} px ({thin:0.0}–{thick:0.0} px)");
+            check(holes>.03f && holes<.40f,$"chalk: the grain of the paper shows inside the line, {size} px ({holes:P0})");
+        }
         var half=new DrawingCanvas();half.Begin(c1);half.AdvanceTo(c1.Seconds*.5f);
         check(half.Inked>full.Inked*.1f && half.Inked<full.Inked*.9f && c1.InkAt(0)==0 && Math.Abs(c1.InkAt(c1.Seconds+1)-1)<1e-4,"the picture grows gradually (half the time: part of the picture)");
         bool onLine=true;int down=0,up=0;
@@ -365,20 +394,26 @@ internal static class ChaoDrawingChecks
         Sheet("g5b-themes-2",Stories.Select((t,i)=>R(Now(t.Theme,2,40+i,t.Subject,t.Memory),256,192)),7);
     }
 
-    // ---- Version 1 (G.5) must stay reproducible for ever: one fingerprint of 130 pictures, taken from the
-    // code before version 2 existed (commit 59c7906). ----
-    private const string GoldenV1="3ACBF7CE4C126ADB023229ABFAD40520";
-    // The same for version 2, taken from commit aad15e8 before version 3 existed.
-    private const string GoldenV2="6A9200C6B233FDBB823DDD98162D64CE";
-    // Version 3, taken from commit 26d8adf before version 4 existed.
-    private const string GoldenV3="D96D60EEB7B1FC156D76806CA7079A94";
+    // ---- What a published version draws must stay reproducible for ever: one fingerprint per version of every line,
+    // colour, width and time of 130 pictures, taken from commit f6b1c80. How the chalk lies on the paper (the canvas)
+    // is the same for all versions and not part of it. ----
+    private const string GoldenV1="ED3932CFAD1B8A8A9FDAAF78ACE044B5";
+    private const string GoldenV2="1CADAD1F9D8AC486E916B54816C4CC17";
+    private const string GoldenV3="DA06662351BA5E06ED56AD10392AD5B1";
+    private const string GoldenV4="2818A82238560908404476CEA23DFB55";
     private static string Golden(int version=1)
     {
         using var h=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         foreach(var theme in ChaoDrawingThemes.All)for(int level=1;level<=5;level++)foreach(int seed in new[]{3,1450})
         {
             var c=ChaoDrawingComposer.Compose(new ChaoDrawingRecord{Id="golden",Theme=theme,Subject=theme switch{"fruit"=>FruitKinds.Blue,"toy"=>"toy-car","animal"=>"songbird","imagination"=>"moon","outing"=>"coastal-cove",_=>""},Tint="668ce2",AuthorTint=version>1 ? "74c4ea" : "",Level=level,Seed=seed,Version=version});
-            h.AppendData(DrawingCanvas.Render(c,96,72).Pixels);h.AppendData(BitConverter.GetBytes(c.Seconds));h.AppendData(BitConverter.GetBytes(c.Strokes.Count));
+            h.AppendData(BitConverter.GetBytes(c.Seconds));h.AppendData(BitConverter.GetBytes(c.Strokes.Count));
+            foreach(var s in c.Strokes)
+            {
+                h.AppendData(new[]{s.Color.R,s.Color.G,s.Color.B,(byte)(s.Fill ? 1 : 0)});h.AppendData(System.Text.Encoding.UTF8.GetBytes(s.Part));
+                foreach(float v in new[]{s.Width,s.Start,s.Seconds})h.AppendData(BitConverter.GetBytes(v));
+                foreach(var q in s.Points){h.AppendData(BitConverter.GetBytes(q.X));h.AppendData(BitConverter.GetBytes(q.Y));}
+            }
         }
         return Convert.ToHexString(h.GetHashAndReset())[..32];
     }
@@ -398,9 +433,10 @@ internal static class ChaoDrawingChecks
     }
     private static void StoryChecks(Action<bool,string> check)
     {
-        check(Golden(3)==GoldenV3,"version 3: all 130 reference pictures are exactly what the game drew before the new models");
-        check(Golden(2)==GoldenV2,"version 2: all 130 reference pictures are exactly what G.5A drew");
-        check(Golden()==GoldenV1,"version 1: all 130 reference pictures are exactly what G.5 drew (old albums never change)");
+        check(Golden(4)==GoldenV4,"version 4: every line of all 130 reference drawings is exactly what G.5B drew");
+        check(Golden(3)==GoldenV3,"version 3: every line of all 130 reference drawings is exactly what the game drew before the new models");
+        check(Golden(2)==GoldenV2,"version 2: every line of all 130 reference drawings is exactly what G.5A drew");
+        check(Golden()==GoldenV1,"version 1: every line of all 130 reference drawings is exactly what G.5 drew (old albums keep their drawings)");
         check(new ChaoDrawingRecord().Version==1 && ChaoDrawingComposer.Version==4,"a record that names no version is an old one; new garden drawings are version 4");
         var untouched=new PetState();untouched.Drawings.Add(new ChaoDrawingRecord{Id="old",Theme="tree",Level=4,Seed=8,Version=1,AuthorId="a"});ChaoAlbum.Validate(untouched);
         check(untouched.Drawings[0].Version==1 && Diff(DrawingCanvas.Render(ChaoDrawingComposer.Compose(untouched.Drawings[0])),DrawingCanvas.Render(ChaoDrawingComposer.Compose(Story("tree",4,8))))>.05f,

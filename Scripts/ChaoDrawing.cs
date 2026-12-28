@@ -323,7 +323,7 @@ internal sealed class ChaoDrawing
                 {
                     var (width,ahead,sideways)=GroundLayout(visual);
                     var composition=ChaoDrawingComposer.Compose(record!);
-                    sheet=new DrawingSheet(composition,width,256,ground:true);
+                    sheet=new DrawingSheet(composition,width,384,ground:true);
                     var root=actor.GetParent<Node3D>();
                     root.AddChild(sheet);
                     var centre=actor.Position+facing*ahead+PawSide(facing)*sideways;centre.Y=spot.Y;
