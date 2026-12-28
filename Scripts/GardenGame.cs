@@ -177,7 +177,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--meadow-finds-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--meadow-finds-check", "--journal-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -320,7 +320,7 @@ public partial class GardenGame : Node3D
         cameraRig = new ThirdPersonCamera(); AddChild(cameraRig);
         camera = cameraRig.View; cameraRig.Follow(player.Position, 0, true);
         BuildUi();
-        BuildTeamUi();
+        BuildTeamUi(); BuildJournalUi();
         BuildNeedsDebug();
         GetTree().AutoAcceptQuit = false;
         Notify(pet.IsEgg ? "Pick up the egg with E. Hold X to rock it, then set it down." : "Welcome back to the garden.", 7);
@@ -339,7 +339,7 @@ public partial class GardenGame : Node3D
         expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
             discoveryIndicatorsEnabled && !paused && transition<0 && !teamUi.Choosing);
         var invitation=zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
-            !memoriesOpen && !albumOpen && relationshipSubject==null && thinkTime<=0
+            !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0
             ? expeditionTeam?.Discoveries.PlayerInvitationButton : null;
         discoveryInvitationButton.Visible=invitation!=null;
         if(invitation!=null)discoveryInvitationButton.Text=invitation;
@@ -350,6 +350,8 @@ public partial class GardenGame : Node3D
         PollChaoEditor(dt);
         MeasureGardenPhase("editor",profileStart);
         teamUi.Update(expeditionTeam,!paused && transition<0);
+        if(transition>=0 && JournalOpen)journal.Close();
+        if(zone==GardenZone.Expedition && transition<0)WatchJournal(dt);
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
         // G.3A: the academy's clock runs in active game time in every area (not while paused,
@@ -402,7 +404,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !AcademyUiBlocking) MovePlayer((float)delta);
+        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);

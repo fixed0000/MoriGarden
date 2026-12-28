@@ -10,7 +10,7 @@ public partial class GardenGame
     private void ActivateDiscoveryInvitation()
     {
         if(zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
-            !memoriesOpen && !albumOpen && relationshipSubject==null && thinkTime<=0 &&
+            !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0 &&
             expeditionTeam?.Discoveries.TogglePlayerInvitation(player.Position) is {} invitation)
             Notify(invitation);
     }
@@ -25,6 +25,7 @@ public partial class GardenGame
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}
         if(albumOpen){if(code==Key.Escape)CloseAlbum();return;}
+        if(JournalOpen){if(code is Key.Escape or Key.N){journal.Close();GetViewport().SetInputAsHandled();}return;}
         if(teamUi.Choosing)
         {
             if(code==Key.Escape)teamUi.Cancel();
@@ -58,6 +59,7 @@ public partial class GardenGame
             return;
         }
         if (paused || transition >= 0 || thinkTime>0) return;
+        if(code==Key.N && !racing){OpenJournal();GetViewport().SetInputAsHandled();return;}
         if(zone==GardenZone.Expedition && code==Key.U)
         {
             ActivateDiscoveryInvitation();
@@ -116,7 +118,7 @@ public partial class GardenGame
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
+        if (paused || teamUi.Choosing || JournalOpen || transition >= 0 || StadiumBlocking) return;
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
             cameraRig.Orbit(motion.Relative);
         if (@event is InputEventMouseButton button && button.Pressed)

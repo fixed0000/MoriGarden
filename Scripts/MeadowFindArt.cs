@@ -43,6 +43,13 @@ internal static class MeadowFindArt
         Visit(scene);scene.Free();return meshes;
     }
     internal static bool Has(string name)=>Meshes().ContainsKey(name) || Meshes().ContainsKey(name+"_sway");
+    // The space a model takes up, for its picture in the journal.
+    internal static Aabb Bounds(string name)
+    {
+        Aabb? all=null;
+        foreach(var key in new[]{name,name+"_sway"})if(Meshes().TryGetValue(key,out var mesh))all=all?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
+        return all ?? throw new System.ArgumentException("No model for the find "+name);
+    }
     internal static void Attach(Node3D item,string name,Transform3D pose)
     {
         if(!Has(name))throw new System.ArgumentException("No model for the find "+name);

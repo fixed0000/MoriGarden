@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Godot;
+
+namespace Mori;
+
+// N opens the expedition journal anywhere outside a competition or a lesson.
+public partial class GardenGame
+{
+    private ExpeditionJournalUi journal=null!;
+    private readonly HashSet<string> journalKnown=new(StringComparer.Ordinal);
+    private PetState? journalOwner;
+    private float journalCheckIn;
+    internal bool JournalOpen=>journal?.Open==true;
+    private void BuildJournalUi()
+    {
+        journal=new ExpeditionJournalUi();AddChild(journal);
+        teamUi.OpenJournal=()=>{if(!paused && transition<0 && !teamUi.Choosing)OpenJournal();};
+    }
+    internal void OpenJournal(string? find=null)
+    {
+        if(memoriesOpen){memoriesOpen=false;memoriesPanel.Hide();}
+        if(albumOpen)CloseAlbum();
+        journal.Show(pet,JournalParty,find);
+    }
+    private (IReadOnlyList<MeadowMap.Walker>,IReadOnlyList<ExpeditionCrossing>) JournalParty()
+    {
+        if(zone!=GardenZone.Expedition || travel.ExpeditionArea!=WorldCatalog.Meadow || expeditionTeam==null)return (Array.Empty<MeadowMap.Walker>(),Array.Empty<ExpeditionCrossing>());
+        var party=expeditionTeam.Members.Select(m=>new MeadowMap.Walker(m.Pet.State.Name,MeadowMap.Where(m.Body.Position),0,false))
+            .Append(new("",MeadowMap.Where(player.Position),player.Rotation.Y,true)).ToArray();
+        return (party,expeditionTeam.Navigation.Crossings);
+    }
+    // Says once when a Pet has filled a new page.
+    private void WatchJournal(float dt)
+    {
+        if((journalCheckIn-=dt)>0)return;journalCheckIn=.5f;
+        var ids=MeadowDiscoveries.All.Select(f=>f.Id);
+        if(!ReferenceEquals(journalOwner,pet)){journalOwner=pet;journalKnown.Clear();ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);return;}
+        var fresh=ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);if(fresh.Count==0)return;
+        int all=MeadowDiscoveries.All.Count;string name=MeadowDiscoveries.Find(fresh[^1])!.Title;
+        Notify(journalKnown.Count>=all ? $"{name}! The journal is complete: all {all} finds of Windfall Meadow." : $"New in the journal: {name} ({journalKnown.Count} of {all})  ·  N to open",journalKnown.Count>=all ? 9 : 5);
+    }
+
+    // --journal-check: the rules above and the real panel; --journal-review also takes pictures.
+    private bool journalCheckStarted;
+    private void RunJournalCheck(){if(journalCheckStarted)return;journalCheckStarted=true;CheckJournal();}
+    private async void CheckJournal()
+    {
+        try
+        {
+            SetPhysicsProcess(false);string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);bool drawn=DisplayServer.GetName()!="headless";
+            GetWindow().Title="MoriGarden — Isolated journal check";int checks=0;
+            void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("JOURNAL: "+description);}
+            async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
+            void Press(Key key)=>_UnhandledKeyInput(new InputEventKey { Pressed=true,PhysicalKeycode=key });
+            pet.GardenEggs.Clear();pet.Expedition.Discoveries.Clear();
+            pet.GardenEggs.Add(new(){Id="book-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="book-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)))p.Energy=p.Fullness=90;
+            pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
+            SwitchZone(GardenZone.Expedition);await Frames(4);SetProcess(true);
+            WatchJournal(1);Check(journalKnown.Count==0,"A new garden has an empty journal");
+            Press(Key.N);await Frames(3);Check(JournalOpen && journal.ProgressText.Contains("0 of 23") && journal.TitleText=="Not found yet","N opens it; nothing is named before it is found");
+            var before=player.Position;Press(Key.Escape);Check(!JournalOpen && !paused,"Esc closes the journal, not the game");
+            void Seen(string who,string id,ChaoFindFeeling feeling,float liking,double at)=>pet.Expedition.Memory(who).Complete(new(id,MeadowDiscoveries.Find(id)!.Kind,new(0,0,0),10,1,DiscoveryReaction.Inspect),pet,at,new ChaoFindPlan(feeling,liking,Array.Empty<ChaoFindBeat>(),Array.Empty<ChaoFindBeat>()));
+            Seen("main","meadow/old-well",ChaoFindFeeling.Loves,.9f,10);Seen("book-a","meadow/old-well",ChaoFindFeeling.Scared,-.6f,20);
+            pet.Expedition.Memory("book-b").Notice("meadow/lost-kite",25);
+            journalCheckIn=0;WatchJournal(1);Check(toast.Text.Contains("Old well") && toast.Text.Contains("1 of 23"),"The first visit is announced once");
+            toast.Text="";journalCheckIn=0;WatchJournal(1);Check(toast.Text=="","The second look says nothing");
+            Press(Key.N);await Frames(3);
+            Check(journal.TitleText=="Old well" && journal.OpinionTexts.Length==2 && journal.OpinionTexts[0].StartsWith(pet.Name,StringComparison.Ordinal) && journal.OpinionTexts[0].Contains("loves it") && journal.OpinionTexts[1].Contains("Fern is afraid of it"),"It opens at the newest page with the opinion of each Pet: "+string.Join(" / ",journal.OpinionTexts));
+            journal.Select("meadow/lost-kite");Check(journal.TitleText=="Not found yet","A find seen from afar stays a shadow");
+            journal.Turn(true);await Frames(3);Check(journal.MapOpen && journal.MapMarks.Count(m=>m.Known)==1,"The map marks only what was studied");
+            for(int i=0;i<600 && !MeadowMap.Painted;i++)await Frames(1);Check(MeadowMap.Painted,"The map is painted");
+            Press(Key.N);Check(!JournalOpen,"N closes it");
+            var json=System.Text.Json.JsonSerializer.Serialize(pet);Check(!json.Contains("journal",StringComparison.OrdinalIgnoreCase),"The journal adds nothing to the save");
+            if(drawn && OS.GetCmdlineUserArgs().Contains("--journal-review"))
+            {
+                var feelings=Enum.GetValues<ChaoFindFeeling>();int n=0;
+                foreach(var find in MeadowDiscoveries.All)
+                {
+                    n++;if(n%4==0)continue;
+                    foreach(var who in new[]{"main","book-a","book-b"})if((n+who.Length)%3!=0 || who=="main")Seen(who,find.Id,feelings[(n*3+who[^1])%7],((n*7+who[^1])%20)/10f-1,30+n);
+                }
+                SetProcess(true);OpenJournal("meadow/giant-snail-shell");await Frames(70);
+                async System.Threading.Tasks.Task Shot(string name){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(directory,name+".jpg"),.94f);}
+                await Shot("journal-finds");journal.Select("windfall/hollow-timber");await Frames(5);await Shot("journal-unknown");journal.Select("meadow/lost-kite");
+                var spots=new[]{new Vector2(-30,8),new Vector2(-33,11),new Vector2(-28,12),new Vector2(-32,5)};player.Position=new(spots[0].X,3,spots[0].Y);player.Rotation=new(0,-2.2f,0);
+                for(int i=0;i<3;i++)expeditionTeam!.Members[i].Body.Position=new(spots[i+1].X,3,spots[i+1].Y);
+                journal.Turn(true);await Frames(20);await Shot("journal-map");journal.Close();teamUi.Update(expeditionTeam,true);await Frames(5);await Shot("journal-hud");GD.Print("JOURNAL_PICTURES "+journal.PicturesReady);
+            }
+            GD.Print($"JOURNAL_CHECK_OK: {checks} checks");GetTree().Quit();
+        }
+        catch(Exception error){GD.PushError("JOURNAL_CHECK_FAILED: "+error);GD.Print("JOURNAL_CHECK_FAILED: "+error.Message);GetTree().Quit(1);}
+    }
+}

@@ -91,7 +91,7 @@ public partial class GardenGame
         hint = Text(ui, "", 16, new(190, 680, 910, 28), GardenArt.Ink);
         toast = Text(ui, "", 16, new(170, 617, 940, 42), GardenArt.Ink); toast.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Panel(ui, new(24, 741, 1232, 40), new("304e49"));
-        controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause", 14,
+        controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause", 14,
             new(40, 752, 1205, 28), new("f3ecd8"));
         pauseMenu=Panel(ui,new(407,172,466,391),new("fff5df"));
         pauseMenu.MouseFilter=Control.MouseFilterEnum.Stop;
@@ -364,7 +364,7 @@ public partial class GardenGame
         PetState inspected=heldChao?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Chao : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldChao?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
-        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   Tab Mori   M Music   Esc Pause";
+        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
         if (details.Visible)
         {
             formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";

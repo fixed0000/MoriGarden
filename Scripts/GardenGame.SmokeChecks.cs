@@ -1941,6 +1941,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-crossing-check")){RunCrossingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-finds-check")){RunMeadowFindsCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--journal-check")){RunJournalCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--companion-walk-check")){RunCompanionWalkChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--shared-actions-check")){RunSharedActionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--casual-social-check")){RunCasualSocialChecks();return true;}

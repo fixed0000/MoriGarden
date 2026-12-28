@@ -143,22 +143,26 @@ internal static partial class WindfallMeadow
         }
     }
 
+    // Where the trees of this visit stand; the map draws them.
+    private static readonly List<(Vector2 At,float Size)> trees=new();
+    internal static IReadOnlyList<(Vector2 At,float Size)> Trees=>trees;
+    internal static float ForestCover(Vector2 p)
+    {
+        float cover=0;
+        foreach(var c in ForestCenters) cover=Mathf.Max(cover,Mound(p,c,9,9));
+        foreach(var c in OuterForest) cover=Mathf.Max(cover,Mound(p,c,13,11));
+        return cover;
+    }
     internal static bool Wet(Vector3 p)=>Water.Contains(p);
     internal static float RouteDistance(Vector2 p)=>Trails.Distance(p);
     internal static void Build(Node3D root)
     {
         var rng=new RandomNumberGenerator { Seed=386271 };
-        float Forest(Vector2 p)
-        {
-            float cover=0;
-            foreach(var c in ForestCenters) cover=Mathf.Max(cover,Mound(p,c,9,9));
-            foreach(var c in OuterForest) cover=Mathf.Max(cover,Mound(p,c,13,11));
-            return cover;
-        }
+        trees.Clear();
         var footprint=new Rect2I(-110,-90,220,180);
         var ground=NatureTerrain.CreateMaterial(p=>new Color(
             1-Mathf.SmoothStep(.72f,1.72f,RouteDistance(p)+Mathf.Sin(p.X*3+p.Y)*.12f),
-            Forest(p),Mathf.Max(Mound(p,new(22,-22),8,8),.84f*Mound(p,new(-53,-52),20,18)),
+            ForestCover(p),Mathf.Max(Mound(p,new(22,-22),8,8),.84f*Mound(p,new(-53,-52),20,18)),
             Mathf.Max(1-Mathf.SmoothStep(1,1.7f,PondDistance(p)),1-Mathf.SmoothStep(.99f,1.37f,WaterDistance(p)))),
             footprint,new(512,416));
         for(int x=-110;x<110;x+=20) for(int z=-90;z<90;z+=20)
@@ -196,7 +200,7 @@ internal static partial class WindfallMeadow
             if(MeadowObstacles.Reserved(p,.9f) || MeadowDiscoveries.Reserved(p,type==2 ? .6f : 1))return;
             models.Instance($"TreeWood{variant}",mesh.Trunk,bark,new(basis,at));
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
-            occupied.Add((p,scale));
+            occupied.Add((p,scale));trees.Add((p,scale));
             if(!solid)return;
             AddObstacle(new CapsuleShape3D { Radius=(type==2 ? .18f : .43f)*scale,Height=(type==2 ? 3 : 5.5f)*scale },
                 new(Basis.Identity,at+Vector3.Up*(type==2 ? 1.4f : 2.4f)*scale));
@@ -258,7 +262,7 @@ internal static partial class WindfallMeadow
         MeadowDiscoveries.Build(root);
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
             occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
-        DressHabitats(models,Forest,occupied,positions,ruinsFootprint,AddObstacle,bark,stone);
+        DressHabitats(models,ForestCover,occupied,positions,ruinsFootprint,AddObstacle,bark,stone);
         MeadowObstacles.Build(root,models,AddObstacle,bark,stone);
         foreach(var body in collisionCells.Values)root.AddChild(body);
         models.Flush();
