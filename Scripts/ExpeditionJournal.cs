@@ -76,7 +76,7 @@ public static class ExpeditionJournal
     private static readonly (string Source,string Says)[] ways=
     {
         ("rain-dance","Dances in the rain"),("rain-shelter","Waits for the rain to stop"),("wind-ride","Rides the wind"),("wind-smell","Smells the wind"),("wind-brace","Holds on in the wind"),
-        ("puddle-jump","Jumps in puddles"),("birds-rush","Runs at birds"),("birds-watch","Watches birds"),("birds-friend","Birds trust it"),("star-wish","Wishes on falling stars"),("star-catch","Jumps after falling stars"),("chase-butterfly","Chases butterflies"),
+        ("puddle-jump","Jumps in puddles"),("birds-rush","Runs at birds"),("birds-watch","Watches birds"),("birds-friend","Birds trust it"),("fish-leap","Leaps like a fish"),("fish-wave","Waves to fish"),("fish-watch","Looks for fish"),("star-wish","Wishes on falling stars"),("star-catch","Jumps after falling stars"),("chase-butterfly","Chases butterflies"),
         ("chase-firefly","Chases fireflies"),("hid-too-well","Hides very well"),("gift","Brings presents")
     };
     public static IReadOnlyList<string> Ways(ChaoMemory memory,int most=2)=>memory.Events.OrderByDescending(e=>e.LastAt).ThenByDescending(e=>e.Importance)

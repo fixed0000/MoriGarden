@@ -73,9 +73,13 @@ internal partial class MeadowPuddles : Node3D
     // strength: .2 a careful step, 1 both feet at once.
     internal static void Splash(Vector3 at,float strength)
     {
-        Splashes++;
+        Splashes++;Throw(at,WindfallMeadow.Height(at.X,at.Z),strength);
+    }
+    // The same drops, rings and sound on any water.
+    internal static void Throw(Vector3 at,float ground,float strength)
+    {
         if(current is not {rings:{} rings} here || !IsInstanceValid(here))return;
-        float ground=WindfallMeadow.Height(at.X,at.Z);var spot=new Vector3(at.X,ground,at.Z);
+        var spot=new Vector3(at.X,ground,at.Z);
         rings.Contact(spot,ground,1+4.5f*strength);
         var d=here.drops[here.next++%here.drops.Length];d.GlobalPosition=spot+Vector3.Up*.03f;d.InitialVelocityMin=.5f+.7f*strength;d.InitialVelocityMax=.9f+1.6f*strength;d.Restart();d.Emitting=true;
         var sound=here.sounds[here.voice++%here.sounds.Length];sound.GlobalPosition=spot;sound.PitchScale=1.28f-.36f*strength+GD.Randf()*.12f;sound.VolumeDb=-19+8*strength;sound.Play();

@@ -47,7 +47,11 @@ internal static class GreenhouseArt
         foreach(int side in new[]{-1,1})
         {
             Box(facade,new(side*4.7f,1,0),new(4,2,.45f),Stone,true);
-            Box(facade,new(side*6.6f,2.5f,-2),new(.25f,5,4),Frame,true);
+            // The side wall: a stone foot, glass in a frame, and the slope of the roof above it.
+            float x=side*6.6f;Solid(facade,new(x,2.5f,-2),new(.25f,5,4));Box(facade,new(x,1,-2.1f),new(.36f,2,3.8f),Stone);Box(facade,new(x,2.03f,-2.1f),new(.46f,.08f,3.9f),Frame);
+            var wall=Box(facade,new(x,3.4f,-2),new(.06f,2.7f,3.9f),Stone);wall.MaterialOverride=Glass();
+            for(int z=0;z>=-4;z--)Beam(facade,new(x,z%2==0 ? 0 : 2,z),new(x,4.75f,z),z%2==0 ? .075f : .04f,Frame);
+            Beam(facade,new(x,3.4f,0),new(x,3.4f,-4),.04f,Frame);Beam(facade,new(x,4.75f,.05f),new(x,4.75f,-4.05f),.085f,Frame);
             var glass=Box(facade,new(side*4.5f,3.3f,0),new(4,2.4f,.07f),Stone);glass.MaterialOverride=Glass();
         }
         for(int x=-6;x<=6;x+=2)Beam(facade,new(x,1.6f,0),new(x,5.3f,0),.06f,Frame);

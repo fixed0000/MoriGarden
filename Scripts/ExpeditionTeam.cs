@@ -16,6 +16,7 @@ internal sealed class ExpeditionTeam
     internal MeadowPuddlePlay Puddles { get; }
     internal MeadowWindPlay Wind { get; }
     internal MeadowStars Stars { get; }
+    internal MeadowFish Fish { get; }
     internal MeadowGifts Gifts { get; }
     internal MeadowBirds Birds { get; }
     internal TeamPhoto Photo { get; }
@@ -25,7 +26,7 @@ internal sealed class ExpeditionTeam
     // Everybody who hears the call comes and poses.
     internal bool TakePhoto(Vector3 player,Vector3 from){if(!Photo.Begin(player,from))return false;Command("Call",player);Message="Photo · Everybody together!";return true;}
     // Off for a scene that follows one task only: nobody runs off to play in the middle of it.
-    internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=Wind.Enabled=Gifts.Enabled=Birds.Enabled=Stars.Enabled=value; } }
+    internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=Wind.Enabled=Gifts.Enabled=Birds.Enabled=Stars.Enabled=Fish.Enabled=value; } }
     internal ExpeditionOrder Order { get; private set; }
     internal string Message { get; private set; }="Following · Free to explore";
     private PetState owner;
@@ -67,7 +68,7 @@ internal sealed class ExpeditionTeam
         Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
             Reservations,Shared);
         int seed=17+(int)(owner.Expedition.ExplorationSeconds*10%100000);
-        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);Hide=new(world,nav,Members,Discoveries,seed+4);Wind=new(world,nav,Members,Discoveries,seed+5);Gifts=new(world,nav,Members,Discoveries,seed+6);Birds=new(world,nav,Members,Discoveries,seed+7);Stars=new(world,nav,Members,Discoveries,seed+8);
+        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);Hide=new(world,nav,Members,Discoveries,seed+4);Wind=new(world,nav,Members,Discoveries,seed+5);Gifts=new(world,nav,Members,Discoveries,seed+6);Birds=new(world,nav,Members,Discoveries,seed+7);Stars=new(world,nav,Members,Discoveries,seed+8);Fish=new(world,nav,Members,Discoveries,seed+9);
     }
     private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
     // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
@@ -107,7 +108,7 @@ internal sealed class ExpeditionTeam
         if(Ended)return;
         Ended=true;EndReason=reason;
         Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
-        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Photo.End();Hide.End();Wind.End();Gifts.End();Birds.End();Stars.End();
+        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Photo.End();Hide.End();Wind.End();Gifts.End();Birds.End();Stars.End();Fish.End();
         foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
         foreach(var member in Members)
             member.Pet.State.RestCycle.Release(member);
@@ -221,7 +222,7 @@ internal sealed class ExpeditionTeam
         Chase.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         // By a burning fire everybody would rather sit down: nothing new calls them away.
         bool free=!Photo.Active && !Hide.Active && !Discoveries.Fires.Any(f=>f.Lit && ExpeditionCompanion.Flat(f.GlobalPosition,player)<6);
-        Gifts.Step(dt,player,Order!=ExpeditionOrder.Wait && free);Birds.Step(dt,player,playerSpeed<=1.6f && free,playerSpeed);Stars.Step(dt,player,free);
+        Gifts.Step(dt,player,Order!=ExpeditionOrder.Wait && free);Birds.Step(dt,player,playerSpeed<=1.6f && free,playerSpeed);Stars.Step(dt,player,free);Fish.Step(dt,player,playerSpeed<=1.6f && free);
         ChaoContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)
             if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2 &&

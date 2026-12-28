@@ -28,7 +28,7 @@ public partial class GardenGame
             var pets=new[]{pet,lover,hater};void Fresh(){foreach(var p in pets){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=45;p.Curiosity=60;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var nav=team.Navigation;var rain=team.Rain;team.Discoveries.AutoScan=false;team.Gifts.Enabled=team.Birds.Enabled=team.Stars.Enabled=false;var fern=team.Members[1];var pip=team.Members[2];
+            var team=expeditionTeam!;var nav=team.Navigation;var rain=team.Rain;team.Discoveries.AutoScan=false;team.Gifts.Enabled=team.Birds.Enabled=team.Stars.Enabled=team.Fish.Enabled=false;var fern=team.Members[1];var pip=team.Members[2];
             void Clock(double seconds){pet.GardenSeconds=seconds;gardenSky.Advance(seconds,false);}
             // An open place near the forest with trees within reach.
             var home=Vector3.Zero;float worth=0;
