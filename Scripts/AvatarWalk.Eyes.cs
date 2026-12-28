@@ -8,6 +8,9 @@ internal sealed partial class AvatarWalk
     private float eyeTime, nextBlink=2.6f, nextLook=1.5f, blinkStart=-1;
     private int lookIndex, blinkIndex;
     private Vector2 gaze, fixation, headFollow;
+    private const float RelaxedLid=.115f;
+    private float lidFollow;
+    internal float LidAmount {get;private set;}
     internal float BlinkClosure {get;private set;}
 
     private void ResetEyes()
@@ -15,7 +18,8 @@ internal sealed partial class AvatarWalk
         eyeTime=0;nextBlink=2.6f;nextLook=1.5f;blinkStart=-1;
         gaze=fixation=headFollow=Vector2.Zero;
         BlinkClosure=0;
-        face?.SetBlendShapeValue(blink,0);
+        lidFollow=0;LidAmount=RelaxedLid;
+        face?.SetBlendShapeValue(blink,LidAmount);
         foreach(int eye in eyes)
             if(eye>=0)skeleton.SetBonePoseRotation(eye,skeleton.GetBoneRest(eye).Basis.GetRotationQuaternion());
     }
@@ -39,7 +43,13 @@ internal sealed partial class AvatarWalk
         }
         float age=eyeTime-blinkStart;
         BlinkClosure=Mathf.SmoothStep(0,.061f,age)*(1-Mathf.SmoothStep(.094f,.222f,age));
-        face?.SetBlendShapeValue(blink,BlinkClosure);
+        // A deliberate narrowing while scanning, then a slower release. The upper
+        // lid also follows downward gaze. A full blink always has final priority.
+        float narrow=Mathf.SmoothStep(.18f,.96f,scan)*.24f;
+        float following=Mathf.Clamp(headFollow.Y*.72f,-.06f,.08f);
+        lidFollow=Mathf.Lerp(lidFollow,narrow+following,1-Mathf.Exp(-dt*(narrow>lidFollow ? 8 : 5)));
+        LidAmount=Mathf.Lerp(RelaxedLid+lidFollow,1,BlinkClosure);
+        face?.SetBlendShapeValue(blink,LidAmount);
         if(eyes[0]<0 || eyes[1]<0)return;
         var head=skeleton.GetBoneGlobalPose(skeleton.GetBoneParent(eyes[0]));
         var centre=(skeleton.GetBoneRest(eyes[0]).Origin+skeleton.GetBoneRest(eyes[1]).Origin)*.5f;

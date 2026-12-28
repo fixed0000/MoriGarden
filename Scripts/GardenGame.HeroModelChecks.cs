@@ -177,21 +177,43 @@ public partial class GardenGame
             Check(turnLift>.015f,$"turn in place lifts a foot {turnLift:0.000} m");
             Check(worstKnee<=145.1f && worstChange<60,$"diagonal, reverse, stop: peak knee {worstKnee:0.0} degrees, peak delta {worstChange:0.0} degrees/frame");
             Stand(open,0);
-            float scan=0,stretch=0;
+            float scan=0,stretch=0,narrow=0;
+            walk.ClearSupport();
             for(int i=0;i<1490;i++)
             {
                 UpdatePlayerForCheck(dt);
+                if(walk.ScanWeight>.8f && walk.BlinkClosure<.01f)narrow=Mathf.Max(narrow,walk.LidAmount);
+                if(i>=390 && i<720 && i%2==0 && OS.HasEnvironment("MORI_LID_FILM") && DisplayServer.GetName()!="headless")
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f-Vector3.Up*.03f;
+                    camera.GlobalPosition=point+new Vector3(.175f,.013f,.61f);
+                    camera.LookAt(point);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"scan-{(i-390)/2:000}.png"));
+                }
                 if(i>=390 && i<690 || i>=1350)await Film(i);
                 if(scan<.95f && walk.ScanWeight>=.95f)await Shot("scan",.38f);
                 if(stretch<.95f && walk.StretchWeight>=.95f)await Shot("stretch",.38f);
                 scan=Mathf.Max(scan,walk.ScanWeight);
                 stretch=Mathf.Max(stretch,walk.StretchWeight);
             }
+            Check(narrow>.26f && narrow<.5f,$"scan narrows lids independently of blinking: {narrow:0.00}");
             Check(scan>.95f && stretch>.95f && walk.StretchWeight>.8f,"both long idle variations play");
             for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}
             Check(walk.ScanWeight==0 && walk.StretchWeight==0,"movement clears idle");
             Stand(open,0);
             int left=bones.FindBone("eye.L"),right=bones.FindBone("eye.R");
+            if(OS.HasEnvironment("MORI_PORTRAIT") && DisplayServer.GetName()!="headless")
+            {
+                foreach(float angle in new[]{0f,42f,86f})
+                {
+                    var point=(At("eye.L")+At("eye.R"))*.5f-Vector3.Up*.035f-Vector3.Back*.035f;
+                    camera.GlobalPosition=point+Vector3.Back.Rotated(Vector3.Up,Mathf.DegToRad(angle))*.64f;
+                    camera.LookAt(point);
+                    for(int tick=0;tick<3;tick++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"portrait-{angle}.png"));
+                }
+            }
             var startEye=bones.GetBonePoseRotation(left);
             float peak=0,closed=0;
             for(int i=0;i<300;i++)
