@@ -23,6 +23,8 @@ public partial class GardenGame
             if(!kept && ChaoAlbum.Full(chao))Notify($"{chao.Name}'s album is full ({ChaoAlbum.Capacity} drawings). The new drawing was not kept.",6);
         };
         ChaoAlbum.InProgress=id=>ChaoDrawingStage.OfId(id) is {} d ? new(d.Title,d.Theme,d.Phase,d.Progress,d.Level) : null;
+        ChaoDanceBook.InProgress=id=>ChaoDanceStage.OfId(id) is {} n ? new(n.Performance.Title,n.Phase,n.Progress,n.Performance.Level,n.Performance.Sitting,n.Watchers) : null;
+        ChaoDanceWatcher.Affection=(watcher,dancer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,dancer))?.ScoreFrom(watcher) ?? 0;
         ChaoDrawingWatcher.Affection=(watcher,drawer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,drawer))?.ScoreFrom(watcher) ?? 0;
     }
     private IReadOnlyList<DrawingPeer> DrawingPeers(string id)

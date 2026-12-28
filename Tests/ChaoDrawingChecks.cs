@@ -45,14 +45,14 @@ internal static class ChaoDrawingChecks
         // ---- Catalog and schedule ----
         check(drawing is {Implemented:true,MaxLevel:5,Category:LessonCategory.Drawing,Stage:"G.5",Autonomy:"draw"} &&
               ChaoCreativeSkills.Find(ChaoLessonCatalog.Drawing)==ChaoCreativeSkills.Drawing,"drawing: implemented lesson 0–5 in the shared catalog and the creative skill list");
-        check(config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing}) && config.LessonSeconds==600 && config.ScheduleSeconds==1800 && config.Seats==4,
-            "schedule: Flute, Singing, Drawing in turn; 600 s lessons, 1800 s period, 4 seats unchanged");
+        check(config.Schedule.SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing,ChaoLessonCatalog.Dancing}) && config.LessonSeconds==600 && config.ScheduleSeconds==1800 && config.Seats==4,
+            "schedule: Flute, Singing, Drawing, Dancing in turn; 600 s lessons, 1800 s period, 4 seats unchanged");
         check(Enumerable.Range(0,7).Select(p=>ChaoAcademy.ScheduledAt(p*1800+1).Id).SequenceEqual(new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing,
-            ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing,ChaoLessonCatalog.Flute}),"schedule: the three lessons rotate every 1800 active seconds");
+            ChaoLessonCatalog.Dancing,ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing}),"schedule: the four lessons rotate every 1800 active seconds");
 
         // ---- Learning 0 → 5 ----
         var owner=Owner(1);var pupil=owner.GardenEggs[0].Chao!;
-        void ToDrawing(){double p=Math.Floor(owner.Academy.ActiveSeconds/1800)+1;while(p%3!=2)p++;owner.Academy.ActiveSeconds=p*1800;}
+        void ToDrawing(){double p=Math.Floor(owner.Academy.ActiveSeconds/1800)+1;while(p%4!=2)p++;owner.Academy.ActiveSeconds=p*1800;}
         int grantCount=0;
         for(int lesson=1;lesson<=5;lesson++)
         {

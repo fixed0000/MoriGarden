@@ -18,7 +18,7 @@ public enum LessonCategory { Singing, Drawing, Dancing, Instrument, Exercise }
 public enum LessonCompletion { GrantBookedLevel }
 
 // Id is a stable save key (PetState.Skills, AcademyEnrollment.LessonId). MaxLevel 1 is a one-time
-// ability (an instrument, a dance); higher values are multi-level skills (singing, drawing).
+// ability (an instrument); higher values are multi-level skills (singing, drawing, dancing).
 // Autonomy names the autonomous action that uses the skill. Implemented lessons have a complete game
 // behaviour and are the only ones the schedule may offer; the rest are planned stages (Stage).
 public sealed record LessonDefinition(string Id,string Title,LessonCategory Category,int MaxLevel,string Autonomy,
@@ -32,12 +32,13 @@ public static class ChaoLessonCatalog
     public const string Flute="instrument-flute";
     public const string Singing="singing";
     public const string Drawing="drawing";
+    public const string Dancing="dancing";
     public static readonly IReadOnlyList<LessonDefinition> All=new LessonDefinition[]
     {
         new(Singing,"Singing",LessonCategory.Singing,5,"sing",true,"G.4"),
         new(Drawing,"Drawing",LessonCategory.Drawing,5,"draw",true,"G.5"),
-        new("dance-step","Step Dance",LessonCategory.Dancing,1,"dance:step",false,"G.6"),
-        new("dance-spin","Spin Dance",LessonCategory.Dancing,1,"dance:spin",false,"G.6"),
+        // G.6: one skill of five levels (the two one-time dances planned in G.3A became its phrases).
+        new(Dancing,"Dancing",LessonCategory.Dancing,5,"dance",true,"G.6"),
         new(Flute,"Flute",LessonCategory.Instrument,1,"play-learned-flute",true,"G.3A"),
         new("instrument-drums","Drums",LessonCategory.Instrument,1,"play-learned-drums",false,"later"),
         new("instrument-guitar","Electric Guitar",LessonCategory.Instrument,1,"play-learned-guitar",false,"later"),
@@ -49,11 +50,11 @@ public static class ChaoLessonCatalog
 }
 
 // Shared configuration of the school (MoriGarden start values). Schedule lists the lessons in their
-// cyclic order; only implemented lessons are accepted. G.4/G.5: the flute (first, as in G.3A), singing
-// and drawing take turns every period.
+// cyclic order; only implemented lessons are accepted. G.4–G.6: the flute (first, as in G.3A), singing,
+// drawing and dancing take turns every period.
 public sealed record AcademyConfig(float LessonSeconds,float ScheduleSeconds,int Seats,IReadOnlyList<string> Schedule)
 {
-    public static readonly AcademyConfig Default=new(600,1800,4,new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing});
+    public static readonly AcademyConfig Default=new(600,1800,4,new[]{ChaoLessonCatalog.Flute,ChaoLessonCatalog.Singing,ChaoLessonCatalog.Drawing,ChaoLessonCatalog.Dancing});
     public AcademyConfig Checked()
     {
         if(!float.IsFinite(LessonSeconds) || LessonSeconds<=0 || !float.IsFinite(ScheduleSeconds) || ScheduleSeconds<=0 || Seats is <1 or >8 ||

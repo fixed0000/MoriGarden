@@ -361,14 +361,16 @@ public partial class GardenGame
         if(pupilsRoot!=null)StepArrivals(pupilsRoot,dt);
         bool singingClass=pupilsRoot!=null && teacherArt!=null && StepSingingClass(root,teacherArt,pupilsRoot,dt);
         bool drawingClass=pupilsRoot!=null && teacherArt!=null && !singingClass && StepDrawingClass(root,teacherArt,pupilsRoot,dt);
+        bool dancingClass=pupilsRoot!=null && teacherArt!=null && !singingClass && !drawingClass && StepDancingClass(root,teacherArt,pupilsRoot,dt);
         if(root.GetNodeOrNull<Node3D>("Teacher/TeacherFlute") is {} teacherFlute)
-            teacherFlute.Visible=!singingClass && !drawingClass;
+            teacherFlute.Visible=!singingClass && !drawingClass && !dancingClass;
         if(pupilsRoot!=null)
             foreach(var s in pet.Academy.Students)
             {
                 if(pupilsRoot.GetNodeOrNull<Node3D>($"Pupil_{s.ChaoId}/Art") is not {} art)continue;
                 if(pupilArrivals.ContainsKey(s.ChaoId) || singingClass && s.LessonId==ChaoLessonCatalog.Singing && s.Status==AcademyStudentStatus.Learning ||
-                   drawingClass && s.LessonId==ChaoLessonCatalog.Drawing && s.Status==AcademyStudentStatus.Learning)continue;
+                   drawingClass && s.LessonId==ChaoLessonCatalog.Drawing && s.Status==AcademyStudentStatus.Learning ||
+                   dancingClass && s.LessonId==ChaoLessonCatalog.Dancing && s.Status==AcademyStudentStatus.Learning)continue;
                 float phase=(time+s.Seat*2.3f)%9f;
                 if(s.Status==AcademyStudentStatus.Learning)
                 {
@@ -382,7 +384,7 @@ public partial class GardenGame
                     ImportedChao.IdeaPose(art,.6f+.4f*Mathf.Sin(time*2.4f+s.Seat));
                 }
             }
-        if(teacherArt!=null && pet.Academy.Students.Count>0 && !singingClass)
+        if(teacherArt!=null && pet.Academy.Students.Count>0 && !singingClass && !dancingClass)
             ImportedChao.Attend(teacherArt,this,AcademyArt.Seats[(int)(time/3)%AcademyArt.Seats.Length]+Vector3.Up*.4f,2,.4f);
         academyBoardClock-=dt;
         if(academyBoardClock>0)return;
@@ -460,6 +462,7 @@ public partial class GardenGame
         if(deskHandoff!=null)ReturnFromDesk("");
         StopSingingClass();
         StopDrawingClass();
+        StopDancingClass();
         pupilArrivals.Clear();
         StopObservation();
         if(academyPanel.Visible)academyPanel.Hide();

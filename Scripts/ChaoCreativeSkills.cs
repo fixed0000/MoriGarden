@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Mori;
 
-// G.4/G.5: the shared mechanics of creative skills (singing, drawing; dancing in a later stage).
+// G.4/G.5/G.6: the shared mechanics of creative skills (singing, drawing, dancing).
 // A creative skill is an Academy lesson with mastery levels 1..MaxLevel stored in PetState.Skills under
 // its lesson id (the one learned-skills record the school, autonomy and the Chao Editor share). This
 // file owns only what every creative skill has in common:
@@ -14,7 +14,7 @@ namespace Mori;
 //    tiredness, recent activity, its own habit, the place, needs) and the configurable re-use period;
 //  · the catalog of creative skills (lesson id, autonomy action, cooldown, energy floor).
 // A specific skill turns a mastery into its own performance (ChaoSongbook for singing, ChaoDrawingComposer
-// for drawing); its runtime executor (ChaoSinging, ChaoDrawing) runs it as one lifecycle action of the
+// for drawing, ChaoDanceBook for dancing); its runtime executor (ChaoSinging, ChaoDrawing, ChaoDancing) runs it as one lifecycle action of the
 // Leisure category.
 
 // The qualities of one mastery level, each 0..1. Level 0 = not learned (no performance).
@@ -49,7 +49,11 @@ public static class ChaoCreativeSkills
     // G.5 start values. Drawing takes longer than a song, so it comes back less often.
     public static readonly CreativeSkillDefinition Drawing=new("drawing","Drawing","draw",CooldownSeconds:240,CooldownVariation:.3f,
         MinimumEnergy:25,MinimumFullness:25);
-    public static readonly IReadOnlyList<CreativeSkillDefinition> All=new[]{Singing,Drawing};
+    // G.6 start values: 180–240 s between two dances, each Pet a little different. Dancing is the most
+    // active of the three, so it needs a little more energy.
+    public static readonly CreativeSkillDefinition Dancing=new("dancing","Dancing","dance",CooldownSeconds:210,CooldownVariation:.14f,
+        MinimumEnergy:35,MinimumFullness:25);
+    public static readonly IReadOnlyList<CreativeSkillDefinition> All=new[]{Singing,Drawing,Dancing};
     public static CreativeSkillDefinition? Find(string? lessonId)=>All.FirstOrDefault(s=>s.LessonId==lessonId);
 
     // The one mastery scale of every creative skill. Every quality grows with the level, so two levels
@@ -64,7 +68,7 @@ public static class ChaoCreativeSkills
         new(5,1.0f,1.0f,1.0f,1.0f,1.0f,1.0f)
     };
     // Who is performing which creative action right now (runtime only, never saved): the editor and
-    // diagnostics read it; the stages (singing now, drawing/dance later) write it.
+    // diagnostics read it; the stages (singing, drawing, dancing) write it.
     private static readonly Dictionary<string,string> performing=new();
     public static void MarkPerforming(string stableId,CreativeSkillDefinition skill,bool on)
     {
@@ -148,12 +152,15 @@ public static class ChaoCreativePolicy
         p*=Add("place",Math.Clamp(audience,.25f,1.5f));
         p*=Add("habit",.8f+.4f*ChaoCreativeSkills.Individual(stableId,"habit/"+skill.LessonId));
         if(context.RecentlyPerformed)p*=Add("recent",.5f);
-        if(illness!=null)p*=Add("illness",.4f);
+        // An ill Pet moves about even less than it sings or draws.
+        if(illness!=null)p*=Add("illness",skill==ChaoCreativeSkills.Dancing ? .25f : .4f);
         p=Math.Clamp(p,0,MaximumProbability);
         return new(p,p>0 ? "Feels like "+skill.Action : "No positive wish",factors);
     }
-    // Who enjoys a skill by character: lively, chatty Chao sing; curious, skilful, calm ones draw.
+    // Who enjoys a skill by character: lively, chatty Chao sing; curious, skilful, calm ones draw;
+    // energetic, carefree, charming ones dance.
     private static float Character(CreativeSkillDefinition skill,NormalizedChaoPersonality t)=>skill==ChaoCreativeSkills.Drawing
         ? Math.Clamp(1+.25f*t.Curious+.15f*t.Skillful-.12f*t.Energetic+.08f*t.Solitude+.08f*t.Naive,.35f,1.7f)
+        : skill==ChaoCreativeSkills.Dancing ? Math.Clamp(1+.28f*t.Energetic+.12f*t.Carefree+.12f*t.Charm+.06f*t.Naive-.06f*t.Solitude,.35f,1.7f)
         : Math.Clamp(1+.25f*t.Chatty+.15f*t.Energetic+.10f*t.Charm+.10f*t.Carefree,.35f,1.7f);
 }

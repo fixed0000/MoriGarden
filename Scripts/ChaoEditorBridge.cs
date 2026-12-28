@@ -286,7 +286,7 @@ internal sealed class ChaoEditorBridge
         }
     }
 
-    // G.4: shared creative-skill details (singing now; drawing/dance later reuse the same shape).
+    // G.4: shared creative-skill details (singing, drawing, dancing: one shape).
     private static object? CreativeSnapshot(PetState pet,string id,string lessonId,string directory)
     {
         if(ChaoCreativeSkills.Find(lessonId) is not {} skill)return null;
@@ -295,7 +295,17 @@ internal sealed class ChaoEditorBridge
         return new{action=skill.Action,maxLevel=ChaoCreativeSkills.MaxLevel,performing,
             accuracy=m.Accuracy,rhythm=m.RhythmStability,length=m.Length,complexity=m.Complexity,confidence=m.Confidence,expressiveness=m.Expressiveness,
             cooldownSeconds=skill.CooldownSeconds,
-            drawing=skill==ChaoCreativeSkills.Drawing ? DrawingSnapshot(pet,id,level,directory) : null};
+            drawing=skill==ChaoCreativeSkills.Drawing ? DrawingSnapshot(pet,id,level,directory) : null,
+            dance=skill==ChaoCreativeSkills.Dancing ? DanceSnapshot(id,level) : null};
+    }
+
+    // G.6: the dancing side of the Lessons tab: what the level means, the favourite dance and the dance
+    // in progress (read-only; the level itself is changed like every other skill).
+    private static object DanceSnapshot(string id,int level)
+    {
+        var active=ChaoDanceBook.InProgress?.Invoke(id);
+        return new{description=ChaoDanceBook.LevelText(level),favourite=ChaoDanceBook.FamilyTitle(ChaoDanceBook.Favourite(id)),
+            active=active==null ? null : new{title=active.Title,phase=active.Phase,progress=active.Progress,level=active.Level,sitting=active.Sitting,watchers=active.Watchers}};
     }
 
     // G.5: the drawing side of the Lessons tab: what the level means, what is being drawn now and the

@@ -1187,6 +1187,19 @@ class ChaoEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
                     lines.append(f"  Drawing now: {active['title']} (level {active['level']}) · {active['phase']} · "
                                  f"{100*active.get('progress', 0):.0f}% drawn")
                 lines.append(f"  Finished drawings: {drawing.get('count', 0)}")
+            elif creative.get("dance") is not None:
+                # G.6: what the level means, every quality of the shared scale, the dance in progress.
+                dance = creative["dance"]
+                lines.append(f"  Mastery: {dance.get('description', '')}")
+                if skill["level"] > 0:
+                    lines.append(f"  accuracy {creative['accuracy']:.0%} · rhythm {creative['rhythm']:.0%} · length "
+                                 f"{creative['length']:.0%} · complexity {creative['complexity']:.0%} · confidence "
+                                 f"{creative['confidence']:.0%} · expressiveness {creative['expressiveness']:.0%}")
+                    lines.append(f"  Favourite dance: {dance.get('favourite', '')}")
+                active = dance.get("active")
+                if active:
+                    lines.append(f"  Dancing now: {active['title']} (level {active['level']}) · {active['phase']} · "
+                                 f"{active['progress']:.0%}{' · sitting' if active.get('sitting') else ''} · watching {active.get('watchers', 0)}")
             elif skill["level"] > 0:
                 lines.append(f"  accuracy {creative['accuracy']:.0%} · rhythm {creative['rhythm']:.0%} · phrase length "
                              f"{creative['length']:.0%} · confidence {creative['confidence']:.0%} · expressiveness {creative['expressiveness']:.0%}")

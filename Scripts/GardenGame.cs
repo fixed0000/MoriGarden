@@ -173,6 +173,7 @@ public partial class GardenGame : Node3D
         "--health-center-check",
         "--singing-check",
         "--drawing-check",
+        "--dancing-check",
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",

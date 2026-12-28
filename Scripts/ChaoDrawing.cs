@@ -173,6 +173,7 @@ internal sealed class ChaoDrawing
         foreach(var d in ChaoDrawingStage.Active)
             if(d.Body!=actor && Flat(d.Sheet.GlobalPosition-at)<1.6f)return false;
         if(!ChaoGroundDrawings.Free(actor.GetWorld3D(),centre))return false; // never over a drawing that still lies there
+        if(!ChaoDanceStage.Clear(actor.GetWorld3D(),centre,.75f))return false; // nor on somebody's dance floor (G.6)
         return true;
     }
     private static ResourceRequest SpotRequest(ChaoReservations registry,string areaId,Vector3 at,Node actor)=>new(

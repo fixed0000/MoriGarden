@@ -318,10 +318,10 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     // Frees the previous optional activity for a confirmed shared start (no category adoption:
     // the shared action reports its own category when the executor confirms it).
     internal void YieldForShared(string reason)
-    {CancelAction(reason);interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();started=socialBall=false;}
+    {CancelAction(reason);interests.Cancel(actor,art());leisure.Cancel(art());leisure.YieldToShared(art());ReleaseClaim();started=socialBall=false;}
     internal void CancelSharedAction(string reason,bool physiological=false)
     {if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null})CancelAction(reason,physiological);}
     internal void ReserveSocial()
-    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());ReleaseClaim();Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
+    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());leisure.YieldToShared(art());ReleaseClaim();Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
     internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}ReleaseClaim();Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
 }

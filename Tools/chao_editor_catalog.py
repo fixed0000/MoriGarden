@@ -159,7 +159,10 @@ LESSONS_HELP = ("Lessons are learned at the Chao Academy (Garden Plaza). Impleme
                 "lesson adds one level; the next performance uses the level set here, and 0 stops a song in progress. "
                 "Drawing (0-5): each finished drawing lesson adds one level; the level decides how well the Chao draws "
                 "(1 scribbles … 5 little scenes). A new level is used only for future drawings: kept drawings never "
-                "change, and 0 stops a drawing in progress (it is not kept). Kept drawings can be viewed, not edited.")
+                "change, and 0 stops a drawing in progress (it is not kept). Kept drawings can be viewed, not edited. "
+                "Dancing (0-5): each finished dancing lesson adds one level; the level decides how long, how steady and "
+                "how rich the dances are (1 shy swaying … 5 a little performance). The next dance uses the level set "
+                "here, and 0 stops a dance in progress.")
 
 HEALTH_HELP = ("Illness is one shared record per Chao (G.3B): at most one illness at a time, which ends by itself "
                "after its duration or at once when the doctor at the Chao Academy treats it. It never changes needs, "

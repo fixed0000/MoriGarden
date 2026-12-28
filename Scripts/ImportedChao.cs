@@ -145,21 +145,7 @@ public partial class ImportedChao : Node3D
         UpdatePresentation(dt,actor);
         if (alignSoles && Mathf.Abs(Rotation.X)<.6f)
         {
-            if (soleVertices.Count==0)
-                foreach (string name in new[]{"FootL","FootR"})
-                {
-                    if (FindChild(name,true,false) is not Node3D foot) continue;
-                    var meshes=new System.Collections.Generic.List<MeshInstance3D>();
-                    if (foot is MeshInstance3D own) meshes.Add(own);
-                    foreach (var child in foot.FindChildren("*","MeshInstance3D",true,false)) meshes.Add((MeshInstance3D)child);
-                    foreach (var mesh in meshes)
-                    {
-                        var vertices=new System.Collections.Generic.List<Vector3>();
-                        for(int surface=0;surface<mesh.Mesh.GetSurfaceCount();surface++)
-                            vertices.AddRange(mesh.Mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array());
-                        soleVertices[mesh]=vertices.ToArray();
-                    }
-                }
+            EnsureSoles();
             var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.30f,at-Vector3.Up*.16f,1));
             if (hit.Count>0 && ((Vector3)hit["normal"]).Y>.70f)
             {
@@ -170,6 +156,7 @@ public partial class ImportedChao : Node3D
                 ConformStanceFeet();
             }
         }
+        PlantDanceFeet(actor); // G.6: a dancer's feet stand on their footprints
         ApplyIdleGestureVisuals();
         // Last word on the limbs for this frame: whatever the poses above wrote, arms stay on
         // their shoulders and feet under the body.
@@ -183,6 +170,24 @@ public partial class ImportedChao : Node3D
             RestOnFloor(this,1,.08f,liftOnly:true);
         }
         else {crawlContacts.Clear();crawlLiftWeight=1;}
+    }
+    private void EnsureSoles()
+    {
+        if (soleVertices.Count>0) return;
+        foreach (string name in new[]{"FootL","FootR"})
+        {
+            if (FindChild(name,true,false) is not Node3D foot) continue;
+            var meshes=new System.Collections.Generic.List<MeshInstance3D>();
+            if (foot is MeshInstance3D own) meshes.Add(own);
+            foreach (var child in foot.FindChildren("*","MeshInstance3D",true,false)) meshes.Add((MeshInstance3D)child);
+            foreach (var mesh in meshes)
+            {
+                var vertices=new System.Collections.Generic.List<Vector3>();
+                for(int surface=0;surface<mesh.Mesh.GetSurfaceCount();surface++)
+                    vertices.AddRange(mesh.Mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array());
+                soleVertices[mesh]=vertices.ToArray();
+            }
+        }
     }
     private readonly System.Collections.Generic.Dictionary<Node3D,Vector3> feet=new();
     private readonly System.Collections.Generic.Dictionary<Node3D,(Vector3 Position,Vector3 Scale)> paddleRest=new();

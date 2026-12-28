@@ -34,7 +34,18 @@ def drawing_creative(level, album=(), active=None):
     return data
 
 
-def skills(flute=0, singing=0, performing=False, drawing=0, album=(), active=None):
+def dance_creative(level, active=None):
+    data = creative(level, active is not None)
+    data["action"] = "dance"
+    data["dance"] = dict(description=["Cannot dance yet.", "Sways, pats its paws and tries a step or two, with shy pauses.",
+                                      "Joins a few steps together, a little steadier.", "Dances a whole simple phrase.",
+                                      "Confident combinations with flowing changes and a bow.",
+                                      "A little performance of several phrases."][level],
+                         favourite="Pebble Path", active=active)
+    return data
+
+
+def skills(flute=0, singing=0, performing=False, drawing=0, album=(), active=None, dancing=0, dance=None):
     return [
         dict(id="instrument-flute", title="Flute", category="Instrument", maxLevel=1, implemented=True, stage="G.3A",
              oneTime=True, level=flute, creative=None),
@@ -42,8 +53,10 @@ def skills(flute=0, singing=0, performing=False, drawing=0, album=(), active=Non
              oneTime=False, level=singing, creative=creative(singing, performing)),
         dict(id="drawing", title="Drawing", category="Drawing", maxLevel=5, implemented=True, stage="G.5",
              oneTime=False, level=drawing, creative=drawing_creative(drawing, album, active)),
-        dict(id="dance-step", title="Dance", category="Dance", maxLevel=5, implemented=False, stage="later",
-             oneTime=False, level=0, creative=None),
+        dict(id="dancing", title="Dancing", category="Dancing", maxLevel=5, implemented=True, stage="G.6",
+             oneTime=False, level=dancing, creative=dance_creative(dancing, dance)),
+        dict(id="instrument-drums", title="Drums", category="Instrument", maxLevel=1, implemented=False, stage="later",
+             oneTime=True, level=0, creative=None),
     ]
 
 
@@ -72,7 +85,8 @@ class EditorLessonTests(unittest.TestCase):
         self.assertIn("instrument-flute", self.editor.skill_variables)
         self.assertIn("singing", self.editor.skill_variables)  # G.4: singing is editable
         self.assertIn("drawing", self.editor.skill_variables)  # G.5: drawing is editable
-        self.assertNotIn("dance-step", self.editor.skill_variables)  # planned lessons stay read-only
+        self.assertIn("dancing", self.editor.skill_variables)  # G.6: dancing is editable
+        self.assertNotIn("instrument-drums", self.editor.skill_variables)  # planned lessons stay read-only
 
     def test_session_is_shown_read_only(self):
         text = self.editor.lesson_text.get()
@@ -169,6 +183,56 @@ class EditorLessonTests(unittest.TestCase):
         self.assertIn("Drawing now: A Flower (level 3) · Draw · 40% drawn", text)
         self.assertIn("Finished drawings: 0", text)
         self.assertIn("Drawing lesson in progress: booked level 4, 25% done", text)
+
+    def dance_request(self, level):
+        e = self.editor
+        self.rows[0]["lessons"]["skills"] = skills(dancing=2)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.reload(force=True)
+        e.skill_variables["dancing"][0].set(level)
+        e.apply()
+        request = self.request()
+        self.assertEqual(request["skills"], {"dancing": int(level)})
+        self.assertEqual(request["target"], self.rows[0]["id"])  # the selected Pet, no other
+
+    def test_dancing_level_is_a_partial_request(self):
+        self.dance_request("5")
+
+    def test_dancing_can_be_set_to_zero(self):
+        self.dance_request("0")
+
+    def test_dancing_above_five_is_refused_locally(self):
+        e = self.editor
+        e.skill_variables["dancing"][0].set("6")
+        e.apply()
+        self.assertFalse((self.directory / "chao-editor-request.json").exists())
+        self.assertIn("between 0 and 5", e.status.get())
+
+    def test_dancing_details_active_dance_and_lesson_are_shown(self):
+        e = self.editor
+        active = dict(title="Pebble Path", phase="Dance", progress=.5, level=3, sitting=True, watchers=1)
+        self.rows[0]["lessons"]["skills"] = skills(dancing=3, dance=active)
+        self.rows[0]["lessons"]["enrollment"].update(lessonId="dancing", lessonTitle="Dancing", level=4, progressSeconds=150.0,
+                                                     secondsLeft=450.0)
+        self.write()
+        e.update_roster(self.snapshot)
+        e.refresh_lessons()
+        text = e.lesson_text.get()
+        self.assertIn("Dancing: level 3 of 5 · performing now", text)
+        self.assertIn("Mastery: Dances a whole simple phrase.", text)
+        self.assertIn("accuracy 60% · rhythm 60% · length 60% · complexity 60% · confidence 60% · expressiveness 60%", text)
+        self.assertIn("Favourite dance: Pebble Path", text)
+        self.assertIn("Dancing now: Pebble Path (level 3) · Dance · 50% · sitting · watching 1", text)
+        self.assertIn("Dancing lesson in progress: booked level 4, 25% done", text)
+
+    def test_dancing_is_not_written_while_disconnected(self):
+        e = self.editor
+        e.skill_variables["dancing"][0].set("4")
+        (self.directory / "chao-editor-state.json").unlink()
+        e.reload(force=True)
+        e.apply()
+        self.assertFalse((self.directory / "chao-editor-request.json").exists())
 
     def test_album_lists_drawings_and_shows_the_picture(self):
         e = self.editor

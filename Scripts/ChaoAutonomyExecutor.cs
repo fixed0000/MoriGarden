@@ -37,11 +37,13 @@ internal sealed class ChaoAutonomyExecutor
     internal readonly ChaoSongListener SongListener=new();
     // G.5: how this Chao takes another Chao drawing nearby (a glance, coming over to watch, or nothing).
     internal readonly ChaoDrawingWatcher DrawingWatcher=new();
+    // G.6: how this Pet takes another Pet dancing nearby (a glance, coming over to watch, or nothing).
+    internal readonly ChaoDanceWatcher DanceWatcher=new();
 
     // U.8.3г: one construction order for every Chao (the resident's): the perch draws, then the leisure.
     internal ChaoAutonomyExecutor(bool gardenPlaces=true)
     {
-        Perch=new(gardenPlaces);Leisure=new(initialDelay:gardenPlaces ? null : 4);
+        Perch=new(gardenPlaces);Leisure=new(initialDelay:gardenPlaces ? null : 4);Leisure.DanceWatcher=DanceWatcher;
     }
 
     // U.8.4а (decision 5): the gait rate of the walk to the bed, the same for every Chao.
@@ -100,7 +102,7 @@ internal sealed class ChaoAutonomyExecutor
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
-    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");SongListener.Cancel(null);DrawingWatcher.Cancel(null);}
+    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");SongListener.Cancel(null);DrawingWatcher.Cancel(null);DanceWatcher.Cancel(null);}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
     internal void ClearCallAndNap(){NapRemaining=0;ClearCall();}
     // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
@@ -121,6 +123,8 @@ internal sealed class ChaoAutonomyExecutor
         Symptom.BeginFrame(c.Visual);
         SongListener.BeginFrame(c.Visual);
         DrawingWatcher.BeginFrame(c.Visual);
+        DanceWatcher.BeginFrame(c.Visual);
+        Leisure.Dancing.BeginFrame(dt,c.State);
         Leisure.Drawing.BeginFrame(dt,c.State);
         Leisure.Singing.BeginFrame(dt);
         // 1. Support: a rest that lost its surface ends before rest recovery is credited.
@@ -163,6 +167,8 @@ internal sealed class ChaoAutonomyExecutor
         if(SongListener.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && !Symptom.Active && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 8d. Someone drawing nearby: maybe come over and watch for a while (G.5); never cancels an action.
         if(DrawingWatcher.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && !Symptom.Active && !SongListener.Listening && c.State.Deliberation is not {State:"Thinking"}))return false;
+        // 8e. Someone dancing nearby: maybe come over and watch for a while (G.6); never cancels an action.
+        if(DanceWatcher.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && !Symptom.Active && !SongListener.Listening && !DrawingWatcher.Watching && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 9. The current action of the environment (courtship seat, a study session, a moving target).
         if(env.StepCurrentAction(dt,mayChoose))return false;
         // 10. Admission, choice and start of a new action.

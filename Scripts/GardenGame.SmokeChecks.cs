@@ -1906,6 +1906,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--health-center-check")){RunHealthCenterChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--singing-check")){RunSingingChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--drawing-check")){RunDrawingChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--dancing-check")){RunDancingChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--hero-model-check")){RunHeroModelChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-navigation-check")){RunNavigationChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--south-terrace-check")){RunSouthTerraceChecks();return true;}

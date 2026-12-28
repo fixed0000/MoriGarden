@@ -62,6 +62,7 @@
     <Compile Include="../Scripts/ChaoHealth.cs" Link="ChaoHealth.cs" />
     <Compile Include="../Scripts/ChaoCreativeSkills.cs" Link="ChaoCreativeSkills.cs" />
     <Compile Include="../Scripts/ChaoSongbook.cs" Link="ChaoSongbook.cs" />
+    <Compile Include="../Scripts/ChaoDanceBook.cs" Link="ChaoDanceBook.cs" />
     <Compile Include="../Scripts/ChaoDrawingArt.cs" Link="ChaoDrawingArt.cs" />
     <Compile Include="../Scripts/ChaoDrawingStories.cs" Link="ChaoDrawingStories.cs" />
     <Compile Include="../Scripts/ChaoDrawingLooks.cs" Link="ChaoDrawingLooks.cs" />

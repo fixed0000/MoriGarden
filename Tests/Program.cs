@@ -13,6 +13,7 @@ void Check(bool condition, string label)
 }
 if(Array.IndexOf(args,"--singing-check")>=0){ChaoSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--drawing-check")>=0){ChaoDrawingChecks.Run(Check);Console.WriteLine($"DRAWING_UNIT_OK {checks}");return;}
+if(Array.IndexOf(args,"--dancing-check")>=0){ChaoDancingChecks.Run(Check);Console.WriteLine($"DANCING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--decision-integration-check")>=0)
 {
     ChaoDecisionIntegrationChecks.Run(Check);
@@ -125,6 +126,7 @@ ChaoAcademyChecks.Run(Check);
 ChaoHealthChecks.Run(Check);
 ChaoSingingChecks.Run(Check);
 ChaoDrawingChecks.Run(Check);
+ChaoDancingChecks.Run(Check);
 ChaoSocialMemoryChecks.Run(Check);
 ChaoPlayerActionsChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
