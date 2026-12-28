@@ -196,7 +196,16 @@ internal sealed class ChaoWander
     private float nextPlan;
     internal int BlockedEdgeCount=>blockedEdges.Count;
     internal void ForgetBlockedEdges()=>blockedEdges.Clear();
+    private bool shifted;
+    private float plainUntil;
     internal void PlanNow()=>nextPlan=0;
+    // A followed goal: false when there is no walk to keep up.
+    internal bool Shift(Vector3 goal,float until)
+    {
+        if(!route.Shift(goal))return false;
+        if(!shifted){shifted=true;nextPlan=until;}
+        return true;
+    }
     // A moved goal of the same action is planned again after a short pause (no restart, no thought).
     internal void DelayPlan(float until)=>nextPlan=Math.Max(nextPlan,until);
     internal Vector3 NextPlanned(CharacterBody3D actor,Vector3 goal,IChaoRoutePlanner planner,float clock,bool reopenAfterBlock,Vector3 player)
@@ -207,12 +216,14 @@ internal sealed class ChaoWander
             ClearRoute("temporary block expired");
             route.SetGoal(goal);
         }
-        if(route.Status==ChaoRouteStatus.Planning && clock>=nextPlan)
+        if(route.Status!=ChaoRouteStatus.Moving)shifted=false;
+        if((route.Status==ChaoRouteStatus.Planning || shifted) && clock>=nextPlan)
         {
+            shifted=false;
             foreach(var expired in new List<(long,long)>(blockedEdges.Keys))
                 if(blockedEdges[expired]<=clock)blockedEdges.Remove(expired);
             bool Excluded(long a,long b) => blockedEdges.TryGetValue((Math.Min(a,b),Math.Max(a,b)),out float until) && until>clock;
-            var points=planner.Plan(actor,goal,blockedEdges.Count>0 ? Excluded : null,out string reason);
+            var points=planner.Plan(actor,goal,blockedEdges.Count>0 || clock<plainUntil ? Excluded : null,out string reason);
             if(points.Length>0)route.SetPath(points);
             else
             {
@@ -236,6 +247,7 @@ internal sealed class ChaoWander
         var progress=TrackProgress(actor,aim,intent,dt,pace,out string? failure);
         if(!intent || failure==null && progress==NavigationProgressState.Moving)return;
         if(planner.EdgeAt(actor.Position,aim) is {} edge)blockedEdges[(edge.From,edge.To)]=clock+EdgeBlockSeconds;
+        plainUntil=clock+EdgeBlockSeconds;
         route.Retry(failure ?? "no route progress");
         ResetSteering();
         nextPlan=clock+ProgressRetryDelay;

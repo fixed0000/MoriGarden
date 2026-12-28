@@ -164,6 +164,22 @@ internal static class ChaoSounds
         return envelope*(buzz+noise*(snore ? .13f : .20f));
     });
 
+    // A fire: a soft low rush and dry wood snapping now and then. The end runs into the beginning.
+    internal static AudioStreamWav FireLoop=>fireLoop??=LoopFire();
+    private static AudioStreamWav? fireLoop;
+    private static AudioStreamWav LoopFire()
+    {
+        const float length=6;var random=new System.Random(77);var snaps=new (float At,float Loud,float Hz)[26];
+        for(int i=0;i<snaps.Length;i++)snaps[i]=((float)random.NextDouble()*(length-.2f),.25f+.75f*(float)System.Math.Pow(random.NextDouble(),3),1300+2600*(float)random.NextDouble());
+        float low=0;
+        var stream=Render(length,(t,n)=>
+        {
+            low+=(n-low)*.05f;float edge=Mathf.Min(1,Mathf.Min(t,length-t)*12),sound=low*(.9f+.3f*Mathf.Sin(t*Mathf.Tau/length*5));
+            foreach(var (at,loud,hz) in snaps){float after=t-at;if(after>=0 && after<.05f)sound+=loud*Mathf.Exp(-after*190)*(.75f*n+.25f*Mathf.Sin(Mathf.Tau*hz*after));}
+            return sound*edge;
+        });
+        stream.LoopMode=AudioStreamWav.LoopModeEnum.Forward;stream.LoopEnd=stream.Data.Length/2;return stream;
+    }
     private static AudioStreamWav Render(float duration,System.Func<float,float,float> signal)
     {
         const int rate=22050;

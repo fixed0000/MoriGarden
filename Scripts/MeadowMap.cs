@@ -99,6 +99,11 @@ internal partial class MeadowMap : Control
         {
             var p=Place(at);DrawRect(new(p-new Vector2(6,7),new(12,14)),Ink);DrawRect(new(p-new Vector2(4,5),new(8,12)),new("8fd0c8"));Say(name,p+new Vector2(0,20),12,Ink);
         }
+        foreach(var camp in Campfire.Places)
+        {
+            var p=Place(camp.At);DrawLine(p+new Vector2(-6,6),p+new Vector2(6,3),Ink,3.4f);DrawLine(p+new Vector2(6,6),p+new Vector2(-6,3),Ink,3.4f);
+            DrawColoredPolygon(new[]{p+new Vector2(-5,2),p+new Vector2(-3,-4),p+new Vector2(-1,-2),p+new Vector2(1,-9),p+new Vector2(4,-3),p+new Vector2(5,2)},new("e8662c"));DrawColoredPolygon(new[]{p+new Vector2(-2.4f,2),p+new Vector2(.8f,-4),p+new Vector2(2.6f,2)},new("ffd35c"));
+        }
         foreach(var (at,color) in Food)
         {
             var p=Place(at);DrawCircle(p,6.5f,new("43662f"));DrawCircle(p,5.2f,new("6f9d47"));

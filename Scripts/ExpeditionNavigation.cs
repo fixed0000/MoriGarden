@@ -209,6 +209,12 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
                     // Validate the adjoining edges where the body's size and
                     // current blockers can differ from the shared graph sample.
                     if(path.Length>1 && (!Joined(path[0],path[1]) || !Joined(path[^2],path[^1])))continue;
+                    // The nearest point of the graph is often behind the walker: go straight to the first
+                    // point it can reach on its own, never past a bridge or stones.
+                    int skip=0;
+                    if(blocked==null)
+                        while(skip<4 && skip+1<path.Length && CrossingBetween(path[skip],path[skip+1],.1f)==null && Clear(from,path[skip+1]))skip++;
+                    path=path[skip..];
                     var result=new Vector3[path.Length+1];
                     path.CopyTo(result,0);
                     result[^1]=target.Floor;

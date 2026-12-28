@@ -193,6 +193,7 @@ internal sealed partial class ExpeditionCompanion
         if(Goal.DistanceTo(goal)<=(TargetTolerance<.3f ? .05f : .65f))return;
         Goal=goal;GoalUpdates++;
         if(Action is {} action && Lifecycle.Owns(action)){action.Target=TargetOf(goal);action.NavigationReplans++;}
+        if(Intent==ExpeditionIntent.Follow && steering.Shift(goal,clock+.12f))return;
         steering.DelayPlan(clock+.12f);
         route.SetGoal(goal);
         steering.ResetSteering();

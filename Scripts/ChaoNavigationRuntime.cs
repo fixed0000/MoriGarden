@@ -97,6 +97,14 @@ internal sealed class ChaoRoute<T> where T : struct
         return true;
     }
 
+    // The goal of a walk in progress has moved on (it follows somebody): the feet keep to the old path
+    // until the new one is ready, so nobody stops at every step of the one ahead.
+    internal bool Shift(T goal)
+    {
+        if(Status!=ChaoRouteStatus.Moving || !Goal.HasValue)return false;
+        Goal=goal;Retries=0;ReplanReason="moving goal";return true;
+    }
+
     internal void SetPath(IEnumerable<T> route)
     {
         points.Clear();

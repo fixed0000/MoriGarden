@@ -10,6 +10,7 @@ internal static class DiscoveryPresentation
         string id=item.Definition.Id;
         if(item.Interaction is WildAnimal animal)return animal.Species.Name;
         if(item.Interaction is BerryBush bush)return bush.Title;
+        if(item.Interaction is Campfire fire)return fire.Title;
         if(item.GetParent() is PuzzleElement element)return element.Kind switch
         {
             PuzzleElementKind.Switch=>"Lever",PuzzleElementKind.Rotary=>"Valve wheel",PuzzleElementKind.Plate=>"Pressure plate",_=>"Reset button"
@@ -28,6 +29,7 @@ internal static class DiscoveryPresentation
     }
     internal static string Label(DiscoverySession session)
     {
+        if(session.Item.Interaction is Campfire {Seated:>0} fire)return fire.Title+"\n"+fire.Headline;
         string phase=session.Phase switch
         {
             DiscoveryPhase.Notice=>session.Requested ? "Came because you asked" : session.Novel ? "Noticed something new!" : "Noticed it",
@@ -91,6 +93,7 @@ internal static class DiscoveryPresentation
                 Act(ChaoFindGesture.Spot,session.PhaseTime,1.5f);break;
             case DiscoveryPhase.Think: Plain(ChaoExpression.Curious);ChaoThought.Present(pet.Art,pet.Pet.State,session);break;
             case DiscoveryPhase.Inspect:
+                if(item.Interaction?.Draw(session,dt)==true)break;
                 if(item.Interaction?.Gesture(pet,session.PhaseTime) is {} way_)Act(way_.Gesture,way_.Time,way_.Seconds);
                 else if(item.Interaction!=null && !(item.Definition.Kind==DiscoveryKind.Animal && session.PhaseTime<2.4f)){Plain(ChaoExpression.Focused);item.Interaction.Pose(pet,session.PhaseTime);}
                 else if(session.Find is {} way)Play(way.Examine);

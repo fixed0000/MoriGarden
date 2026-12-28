@@ -41,7 +41,16 @@ internal partial class WildlifeWorld : Node3D
     }
     internal bool VisibleTo(Vector3 eye,WildAnimal animal)
     {
-        var hit=GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye,animal.GlobalPosition+Vector3.Up*.2f,1));return hit.Count==0;
+        // Walls and trees hide an animal; a Pet standing in between does not.
+        using var ray=PhysicsRayQueryParameters3D.Create(eye,animal.GlobalPosition+Vector3.Up*.2f,1);var ignored=new Godot.Collections.Array<Rid>();
+        for(int i=0;i<5;i++)
+        {
+            ray.Exclude=ignored;var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            if(hit.Count==0)return true;
+            if(hit["collider"].AsGodotObject() is not CharacterBody3D body)return false;
+            ignored.Add(body.GetRid());
+        }
+        return false;
     }
     internal WildAnimal? Nearby(CharacterBody3D player)=>Animals.Where(a=>a.Present && a.Species.Obtainable &&
         ExpeditionCompanion.Flat(a.Position,player.Position)<1.85f && Mathf.Abs(a.Position.Y-player.Position.Y)<1.2f &&

@@ -630,6 +630,30 @@ def berry_bush(still, sway):
 
 
 @find
+def campfire(still, sway):
+    R = random.Random(31)
+    for i in range(11):
+        a = i * TAU / 11
+        s = R.uniform(.085, .12)
+        still.blob((math.cos(a) * .40, math.sin(a) * .40, s * .45), (s * 1.15, s, s * .8), flat(("8d8a82", "9d978b", "7d7b77")[i % 3], shade=.35), .22, 10)
+    still.lathe([(.001, .030), (.20, .028), (.33, .012), (.36, -.01)], flat("3b332e", shade=.4, scale=14), 20)
+    for i in range(6):
+        a = i * TAU / 6 + .3
+        c, s = math.cos(a), math.sin(a)
+        still.tube([Vector((c * .30, s * .30, .03)), Vector((c * .15, s * .15, .19)), Vector((-c * .02, -s * .02, .35 + .02 * (i % 2)))], .034, ramp("6d4a30", "2f2723", by="u", low=.25, high=.8), 8)
+    # Two logs to sit on. Blender y is minus z of the game.
+    for (x, y, yaw) in ((0, 1.85, 0), (1.85 * .94, -1.85 * .34, 1.92)):
+        d, n = Vector((math.cos(yaw), math.sin(yaw), 0)), Vector((-math.sin(yaw), math.cos(yaw), 0))
+        m = Vector((x, y, .165))
+        still.tube([m + d * (-.72 + 1.44 * k / 8) + Vector((0, 0, .008 * math.sin(k * 2.1))) for k in range(9)], .165, mossy("7b5a3e", start=.55, amount=.8), 14)
+        for e in (-1, 1):
+            rot = d.to_track_quat("Z", "Y").to_matrix().to_4x4() if e > 0 else (-d).to_track_quat("Z", "Y").to_matrix().to_4x4()
+            still.lathe([(.001, 0), (.05, .001), (.052, .002), (.10, .001), (.102, .002), (.150, -.002), (.166, -.02)], lambda p, u, v: flat("d9b888" if int(u * 6) % 2 == 0 else "b98f5f")(p, u, v), 16, matrix=Matrix.Translation(m + d * e * .722) @ rot)
+        for e in (-.42, .42):
+            still.blob(m + d * e + Vector((0, 0, -.13)), (.10, .15, .06), flat("8d8a82", shade=.35), .2, 9)
+
+
+@find
 def lost_kite(still, sway):
     R = random.Random(9)
     w = weight(.9)

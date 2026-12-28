@@ -14,6 +14,7 @@ public partial class GardenGame
         if(NearbyChao() is {} chao) options.Add((chao.Body,chao.Body.Position));
         if(NearbyAnimal() is {} animal) options.Add((animal,animal.Position));
         if(NearbyCompanion() is {} companion) options.Add((companion.Body,companion.Body.Position));
+        if(NearbyFire() is {} fire)options.Add((fire,fire.GlobalPosition));
         if(NearbyBerries() is {} bush)options.Add((bush,bush.GlobalPosition));
         if(zone is GardenZone.Garden or GardenZone.Expedition && NearbyTree() is {} tree)
             options.Add((tree,tree.HasFruitOnGround ? tree.FruitPosition : tree.Position));
@@ -23,6 +24,13 @@ public partial class GardenGame
     // Berries for the player: a handful into the free hands, for whoever looks hungry.
     private BerryBush? NearbyBerries()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Bushes
         .Where(b=>b.Berries>=BerryBush.Handful && FlatDistance(player.Position,b.GlobalPosition)<1.45f).OrderBy(b=>FlatDistance(player.Position,b.GlobalPosition)).FirstOrDefault();
+    private Campfire? NearbyFire()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Fires
+        .FirstOrDefault(f=>f.Left<Campfire.Burns*.6f && FlatDistance(player.Position,f.GlobalPosition)<1.5f);
+    private void TendFire(Campfire fire)
+    {
+        bool fresh=!fire.Lit;Face(fire.GlobalPosition);StartReleasePose(false);fire.Light();
+        Notify(fresh ? "The fire is burning. Stay near it and the Pets will gather around." : "You added some wood.");
+    }
     private void PickBerries(BerryBush bush)
     {
         if(bush.Take(player.Position+Vector3.Up*.6f)==0)return;

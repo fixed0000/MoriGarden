@@ -30,7 +30,7 @@ internal sealed partial class DiscoverySystem
         DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,Memory(pet),Now)>.06f);
 
     private bool CanInviteAt(DiscoveryInterest item,Vector3 player)=>Enabled && PlayerInvitationsEnabled &&
-        IsUsable(item) && item.HasImplementedInteraction && playerInvitation==null && playerStudy==null &&
+        IsUsable(item) && item.HasImplementedInteraction && item.Interaction?.Study!=false && playerInvitation==null && playerStudy==null &&
         !sessions.Values.Any(s=>s.Item==item) && team.Any(pet=>Eligible(pet,item,player) &&
             Reservations.Reserve(item,pet,nav,team,commit:false)!=null);
 

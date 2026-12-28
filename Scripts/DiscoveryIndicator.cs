@@ -88,7 +88,7 @@ internal sealed class DiscoveryIndicator
     }
 
     private static Vector3 Anchor(DiscoveryInterest item,Camera3D camera)=>
-        item.GlobalPosition+Vector3.Up*Mathf.Max(.95f,item.Definition.LookHeight+.36f)+camera.GlobalBasis.X*.28f;
+        item.GlobalPosition+Vector3.Up*(item.LabelHeight ?? Mathf.Max(.95f,item.Definition.LookHeight+.36f))+camera.GlobalBasis.X*.28f;
     private static bool ClearView(Camera3D camera,Vector3 at,DiscoveryInterest item)
     {
         using var query=PhysicsRayQueryParameters3D.Create(camera.GlobalPosition,at,1);

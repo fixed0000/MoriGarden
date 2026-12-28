@@ -11,6 +11,10 @@ internal interface IDiscoveryInteraction
     void Pose(ExpeditionCompanion pet,float time);
     // Something that also eases a need: a Pet comes to it even when that need is critical.
     bool Eases(ChaoNeed need)=>false;
+    // Whether a visit is a study of a find (experience, memory); sitting down somewhere is not.
+    bool Study=>true;
+    // Draws the whole inspection by itself.
+    bool Draw(DiscoverySession session,float dt)=>false;
     // One physics step of the inspection itself (picking berries).
     void Work(ExpeditionCompanion pet,float time,float dt){}
     // A body gesture of the inspection, when it is one of the common ones; otherwise Pose draws it.

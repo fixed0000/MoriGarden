@@ -14,6 +14,7 @@ internal partial class DiscoveryInterest : Node3D
     // How far from the middle a Pet stands to reach it: close enough for a nose or a paw.
     internal float? Near { get; init; }
     internal Color? Spark { get; init; }
+    internal float? LabelHeight { get; init; }
     internal float Reach=>Near ?? (Interaction!=null ? .62f : Definition.Kind switch
         {DiscoveryKind.Plant=>.48f,DiscoveryKind.Hidden=>.58f,DiscoveryKind.Sound=>.62f,DiscoveryKind.Stone=>.70f,DiscoveryKind.Shelter=>.74f,_=>.85f});
     internal bool Usable(PetState owner)=>GodotObject.IsInstanceValid(this) && IsInsideTree() && Available &&

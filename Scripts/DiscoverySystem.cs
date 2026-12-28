@@ -65,6 +65,7 @@ internal sealed partial class DiscoverySystem
         owner().Expedition.ExplorationSeconds+=dt;
         if(Now>=nextIndex){Perception.Reindex();nextIndex=Now+2;}
         foreach(var bush in Bushes)bush.Grow(dt);
+        foreach(var fire in Fires)fire.Tend(dt,owner(),owner().Expedition.Memory,Tell);
         AdvancePlayerInvitation(player);
         // These participants will exit the executor before the object-action phase.
         foreach(var session in sessions.Values.Where(s=>!s.Pet.Pet.State.CanAct || s.Pet.Held || s.Pet.InFlight).ToArray())
@@ -92,14 +93,14 @@ internal sealed partial class DiscoverySystem
             if(done)Finish(session);
         }
         if(!mayChoose || !AutoScan)return;
-        if(Forage(pet,index,player,waitAnchor))return;
+        if(Forage(pet,index,player,waitAnchor) || Gather(pet,index,player))return;
         if(!scanAt.ContainsKey(id)){scanAt[id]=Now+.65+index*.37;return;}
         if(Now<scanAt[id] || Now<deferred.GetValueOrDefault(id))return;
         scanAt[id]=Now+1.1+index*.17;
         if(sessions.ContainsKey(id) || pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery ||
-            pet.Pet.State.Energy<20 || pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>5 ||
-            Now-Memory(pet).LastFinished<45)return;
-        Scan(pet,waitAnchor);
+            pet.Pet.State.Energy<20 || pet.Intent==ExpeditionIntent.Follow && ExpeditionCompanion.Flat(pet.Body.Position,player)>9 ||
+            Now-Memory(pet).LastFinished<24)return;
+        Scan(pet,waitAnchor,pet.Intent==ExpeditionIntent.Follow ? player : null);
     }
     // A critical need keeps a Pet away from everything except what eases it.
     private static bool Pressed(PetState pet,DiscoveryInterest item)=>pet.Needs.Evaluate().Priorities.Any(p=>
@@ -130,13 +131,33 @@ internal sealed partial class DiscoverySystem
         }
         return false;
     }
-    internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null)
+    private Campfire[]? fires;
+    internal Campfire[] Fires=>fires??=Perception.Interests.Select(i=>i.Interaction).OfType<Campfire>().ToArray();
+    private readonly Dictionary<string,double> gatherAt=new();
+    // A burning fire calls everybody near it: the sociable and the tired at once, the loners after a while.
+    private bool Gather(ExpeditionCompanion pet,int index,Vector3 player)
+    {
+        string id=pet.Pet.Id;var state=pet.Pet.State;
+        if(sessions.ContainsKey(id) || Now<gatherAt.GetValueOrDefault(id))return false;
+        gatherAt[id]=Now+1.3+index*.4;
+        if(Fires.FirstOrDefault(f=>f.Lit && f.Left>20 && ExpeditionCompanion.Flat(f.GlobalPosition,player)<12 && ExpeditionCompanion.Flat(f.GlobalPosition,pet.Body.Position)<16) is not {} fire || fire.Tired(id) ||
+            pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || state.Energy<15 || Pressed(state,fire.Interest))return false;
+        var t=ChaoPersonalityActivityWeights.Normalize(state.Personality);
+        if(pet.Random.NextDouble()>Math.Clamp(.42+.16*t.Chatty-.22*t.Solitude-.12*t.Energetic+(60-state.Energy)*.006,.08,.9))return false;
+        var thought=ChaoDecisionEngine.Deliberate(state,new("Campfire","Company",.1f,.8f,0,.05f,.02f,1));
+        var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,false)
+            { Decision=new("Expedition / Campfire",new(new("Campfire",fire.Interest.Definition.Id,ChaoFeasibility.Routine,"A fire is burning",Campfire.Stay(state)),state.Energy<45 ? "Tired: rests by the fire" : "Sits down with the others by the fire"),Array.Empty<ChaoOptionScore>(),thought,Status:"Committed") };
+        if(!Start(pet,fire.Interest,plan,false,forage:true))return false;
+        state.ExpeditionDecision=plan.Decision;return true;
+    }
+    internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null,Vector3? leader=null)
     {
         if(ChaoDecisionEngine.CriticalNeed(pet.Pet.State))return;
         var memory=Memory(pet);
         var candidates=Perception.Nearby(pet.Body.Position,Perception.SearchRadius).Where(item=>item!=playerInvitation?.Item &&
-            item!=playerStudy?.Item && item.Usable(owner()) &&
+            item!=playerStudy?.Item && item.Usable(owner()) && item.Interaction?.Study!=false &&
             ExpeditionCompanion.Flat(pet.Body.Position,item.GlobalPosition)<=DiscoveryDecisions.DetectionRadius(item.Definition,pet.Pet.State) &&
+            (leader==null || ExpeditionCompanion.Flat(leader.Value,item.GlobalPosition)<12) && // on the way: nothing the player has left behind
             (waitAnchor==null || ExpeditionCompanion.Flat(waitAnchor.Value,item.GlobalPosition)<4) &&
             Now>=occluded.GetValueOrDefault((pet.Pet.Id,item.Definition.Id)) && memory.CanConsider(item.Definition,Now))
             .Select(item=>(Item:item,Score:DiscoveryDecisions.Appeal(item.Definition,pet.Pet.State,memory,Now)/(1+.035f*pet.Body.Position.DistanceTo(item.GlobalPosition))))
@@ -179,8 +200,11 @@ internal sealed partial class DiscoverySystem
         if(point==null){if(Trace!=null)TraceStage(pet,item,"reservation rejected");return false;}
         try
         {
-            Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
-            pet.Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryNoticed,item.Definition.Id);
+            if(item.Interaction?.Study!=false)
+            {
+                Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
+                pet.Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryNoticed,item.Definition.Id);
+            }
             // The study is the companion's own action; this system is its cancel executor.
             DiscoverySession? session=null;
             session=new DiscoverySession(pet,item,plan,point.Value,novel,requested,(outcome,why)=>
@@ -220,6 +244,21 @@ internal sealed partial class DiscoverySystem
         if(!pet.Transitioning && sessions.TryGetValue(pet.Pet.Id,out var session) && pet.Lifecycle.Owns(session.Action))
             DiscoveryPresentation.Pose(session,player,dt);
     }
+    // How likely a Pet is to walk up to an unknown thing after watching it from afar: the curious and lively nearly always,
+    // the timid often stay where they are and come back to it another time.
+    internal static float Daring(PetState pet)
+    {
+        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.50f+.35f*(DiscoveryDecisions.Curiosity(pet)*2-1)+.15f*t.Energetic-.40f*ChaoFindReactions.Temper(pet).Timid,.10f,.92f);
+    }
+    internal bool Dares(DiscoverySession session)
+    {
+        var pet=session.Pet;var item=session.Item;
+        if(item.Interaction!=null || session.Requested || Memory(pet).Find(item.Definition.Id) is not {Visits:0} || Pressed(pet.Pet.State,item) ||
+            pet.Random.NextDouble()>=Daring(pet.Pet.State) || Reservations.Reserve(item,pet,nav,team,out var lease) is not {} spot)return false;
+        if(lease==null || Reservations.Adopt(lease,pet,session.Action!) is not {} held){Reservations.Release(lease);return false;}
+        session.Reservation=held;session.Dare(spot);Log(pet,item,"dared");return true;
+    }
     internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
         nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;
     // Arrived at the object: from here on the whole reaction is settled, nothing is thought over again.
@@ -243,7 +282,8 @@ internal sealed partial class DiscoverySystem
             current!=session || session.ResultAttempted){StaleCompletions++;return false;}
         session.ResultAttempted=true;
         bool first=Memory(pet).Find(item.Id)?.Visits is null or 0;
-        bool completed=Memory(pet).Complete(item,pet.Pet.State,Now,session.Find);
+        bool study=session.Item.Interaction?.Study!=false;
+        bool completed=study && Memory(pet).Complete(item,pet.Pet.State,Now,session.Find);
         if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name,session.Find,DiscoveryPresentation.Title(session.Item));StudiesGranted++;}
         // U.7: one completed study is one event; help and shared study go through the shared contract.
         string studyEvent="study-"+item.Id+"-"+pet.Pet.Id+"-"+Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
@@ -378,6 +418,6 @@ internal sealed partial class DiscoverySystem
                 Outcome=result };
         invitationFeedback=(session.Item,session.Completed ? "Finished exploring" :
             session.ResultAttempted ? "Nothing came of it" : "Finished watching",Now+4);
-        DiscoveryPresentation.Clear(session);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+45;resume(pet);
+        DiscoveryPresentation.Clear(session);Log(pet,session.Item,"finished");deferred[pet.Pet.Id]=Now+(session.Completed ? 24 : 12);resume(pet);
     }
 }

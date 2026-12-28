@@ -271,6 +271,45 @@ public partial class ImportedChao
         Express(art,owner,FindFace(gesture),.25f,1,action:action);
         model?.Pale(gesture==ChaoFindGesture.Queasy ? w : 0);
     }
+    // Sitting by a fire. The head follows the ordinary look, so the poses only move the body and the paws.
+    internal static void CampfirePose(Node3D art,object owner,CampPose pose,float t,float w)
+    {
+        if(!Pose(art,ChaoPoseKind.Interaction))return;
+        ApplyGait(art,0,false,false);StandForAction(art);
+        var model=art as ImportedChao;if(model!=null){model.alignSoles=false;model.findOwner=owner;model.eyesSquint=false;}
+        float breath=Mathf.Sin(t*2),sway=0,lean=-.05f,hop=0;Vector3 left=new(-.55f,.30f,-.22f),right=new(-.55f,-.30f,.22f);bool shut=false;
+        switch(pose)
+        {
+            case CampPose.Warm:
+                // Both paws to the fire, turned a little now and then.
+                float turn=Mathf.Sin(t*1.3f);lean=.07f;left=new(-1.28f+.05f*breath,.14f,-.10f-.22f*turn);right=new(-1.28f-.05f*breath,-.14f,.10f+.22f*turn);break;
+            case CampPose.Rub:
+                float rub=Mathf.Sin(t*11)*Mathf.SmoothStep(-.2f,.3f,Mathf.Sin(t*1.9f));lean=.03f;left=new(-1.02f+.16f*rub,.62f,-.05f);right=new(-1.02f-.16f*rub,-.62f,.05f);break;
+            case CampPose.Hum:
+                sway=Mathf.Sin(t*2.6f)*.10f;left=new(-.35f,.12f,-.45f-.10f*sway);right=new(-.35f,-.12f,.45f-.10f*sway);break;
+            case CampPose.Sing:
+                sway=Mathf.Sin(t*2.6f)*.08f;lean=-.12f;float open=.5f+.5f*Mathf.Sin(t*1.7f);left=new(-1.05f+.35f*open,.35f-.3f*open,-.30f-.60f*open);right=new(-1.05f+.35f*open,-.35f+.3f*open,.30f+.60f*open);break;
+            case CampPose.Tell:
+                // Big gestures: how high it was, how wide it was.
+                float show=Mathf.PosMod(t,3.2f),high=Mathf.SmoothStep(.1f,.6f,show)*(1-Mathf.SmoothStep(1.3f,1.7f,show)),wide=Mathf.SmoothStep(1.6f,2.0f,show)*(1-Mathf.SmoothStep(2.8f,3.2f,show));
+                sway=.05f*Mathf.Sin(t*4);hop=.012f*Mathf.Abs(Mathf.Sin(t*5))*(high+wide);left=new(-.80f-1.1f*high-.25f*wide,.30f-.2f*high,-.20f-.95f*wide);right=new(-.80f-1.4f*high-.25f*wide,-.30f+.2f*high,.20f+.95f*wide);break;
+            case CampPose.Listen:lean=.06f;sway=.03f*Mathf.Sin(t*.9f);left=new(-.90f,.55f,-.02f);right=new(-.90f,-.55f,.02f);break;
+            case CampPose.Laugh:
+                float laugh=Mathf.Sin(t*15);hop=.010f*Mathf.Abs(laugh);lean=-.16f+.04f*laugh;left=new(-.95f,.65f,.10f);right=new(-.95f,-.65f,-.10f);break;
+            case CampPose.Ew:sway=.06f*Mathf.Sin(t*9);lean=-.14f;left=new(-1.35f,-.05f,-.25f);right=new(-1.35f,.05f,.25f);break;
+            case CampPose.Long:lean=.12f;hop=.014f*Mathf.Abs(Mathf.Sin(t*6));left=new(-1.15f,.45f,-.05f);right=new(-1.15f,-.45f,.05f);break;
+            case CampPose.Doze:
+                // The head sinks, it starts up a little, and sinks again.
+                float nod=Mathf.PosMod(t,5.2f);lean=.20f*Mathf.SmoothStep(0,3.8f,nod)*(1-Mathf.SmoothStep(4.3f,4.6f,nod));sway=.04f*Mathf.Sin(t*.7f);shut=nod<4.35f || nod>5;left=new(-.30f,.10f,-.14f);right=new(-.30f,-.10f,.14f);break;
+        }
+        CloseEyes(art,shut);
+        art.Position=new(0,(-.025f+hop+.002f*breath)*w,0);art.Rotation=new((lean+.012f*breath)*w,0,sway*w);
+        foreach(var (name,side) in new[]{("L",-1),("R",1)})
+        {
+            if(art.FindChild("Foot"+name,true,false) is Node3D foot)foot.Rotation=new(-.9f*w,0,side*.12f*w);
+            if(art.FindChild("Paddle"+name,true,false) is Node3D paw)paw.Rotation=(side<0 ? left : right)*w;
+        }
+    }
     // Sick to the stomach: the head turns a little green. A thin layer over the skin, never the skin itself.
     private StandardMaterial3D? pale;
     internal float Paleness { get; private set; }

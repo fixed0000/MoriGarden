@@ -8,8 +8,8 @@ internal sealed class DiscoverySession
 {
     internal ExpeditionCompanion Pet { get; }
     internal DiscoveryInterest Item { get; }
-    internal DiscoveryPlan Plan { get; }
-    internal Vector3 Spot { get; }
+    internal DiscoveryPlan Plan { get; private set; }
+    internal Vector3 Spot { get; private set; }
     internal ResourceReservation? Reservation { get; set; }
     // The companion's individual action for this study; the session is its executor.
     internal ChaoAction? Action { get; }
@@ -48,6 +48,8 @@ internal sealed class DiscoverySession
         pet.TargetTolerance=.2f;
     }
     private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
+    // It has looked long enough from afar and wants to see the thing close by after all.
+    internal void Dare(Vector3 spot){Plan=Plan with {Choice=DiscoveryChoice.Approach};Spot=spot;}
     private void Enter(DiscoveryPhase phase)
     {
         DiscoveryPresentation.Clear(this);Phase=phase;PhaseTime=0;
@@ -101,7 +103,7 @@ internal sealed class DiscoverySession
                 }
                 break;
             case DiscoveryPhase.Observe:
-                if(PhaseTime>=7)Enter(DiscoveryPhase.Settle);break;
+                if(PhaseTime>=7)Enter(system.Dares(this) ? DiscoveryPhase.Travel : DiscoveryPhase.Settle);break;
             case DiscoveryPhase.React:
                 if(PhaseTime>=ReactSeconds)
                 {

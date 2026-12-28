@@ -49,7 +49,7 @@ public sealed class DiscoveryMemory
     {
         var record=Find(item.Id);
         return record==null || record.ObservedRevision<item.Revision ||
-            (record.Visits==0 || record.StudiedRevision<item.Revision ? now-record.NoticedAt>=120 : item.Repeatable && now-record.StudiedAt>=Math.Max(600,item.RepeatSeconds));
+            (record.Visits==0 || record.StudiedRevision<item.Revision ? now-record.NoticedAt>=75 : item.Repeatable && now-record.StudiedAt>=Math.Max(600,item.RepeatSeconds));
     }
     public DiscoveryRecord Notice(string id,double now,int revision=0)
     {
