@@ -13,7 +13,8 @@ internal static class FindSparks
     };
     internal static void Burst(DiscoveryInterest item,DiscoveryKind kind,float strength)
     {
-        if(!Tints.TryGetValue(kind,out var tint) || !item.IsInsideTree() || DisplayServer.GetName()=="headless")return;
+        if(!Tints.TryGetValue(kind,out var tint) && item.Spark==null || !item.IsInsideTree() || DisplayServer.GetName()=="headless")return;
+        tint=item.Spark ?? tint;
         bool water=kind==DiscoveryKind.Water,light=kind is DiscoveryKind.Plant or DiscoveryKind.Hidden or DiscoveryKind.Sound;
         var drops=new CpuParticles3D
         {

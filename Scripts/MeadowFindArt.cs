@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace Mori;
+
+// The models of Tools/meadow_finds.py. "<name>" stands still, "<name>_sway" moves in the wind and bends under a paw.
+internal static class MeadowFindArt
+{
+    private const string File="res://Assets/meadow-finds.glb";
+    private static Dictionary<string,Mesh>? meshes;
+    private static ShaderMaterial? matte,sway;
+    private const string Code="""
+        shader_type spatial;
+        render_mode cull_disabled;
+        uniform float wind=0.0;
+        varying float glow;
+        void vertex() {
+            vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+            float gust=sin(TIME*1.3+at.x*.9+at.z*.6)+.45*sin(TIME*2.9+at.x*2.1);
+            VERTEX.x+=gust*.022*UV.x*wind;
+            VERTEX.z+=cos(TIME*1.05+at.z*.8)*.014*UV.x*wind;
+            glow=1.0-COLOR.a;
+        }
+        void fragment() {
+            vec3 tint=pow(COLOR.rgb,vec3(1.0/2.2)); // the file keeps linear colours, the garden is painted in sRGB
+            ALBEDO=tint;
+            ROUGHNESS=mix(.88,.35,glow);
+            SPECULAR=.25;
+            EMISSION=tint*glow*.6;
+            BACKLIGHT=tint*.18*step(.001,wind);
+        }
+        """;
+    private static ShaderMaterial Matte=>GodotObject.IsInstanceValid(matte) ? matte! : matte=new(){Shader=new(){Code=Code}};
+    private static ShaderMaterial Swaying(){if(GodotObject.IsInstanceValid(sway))return sway!;sway=new(){Shader=Matte.Shader};sway.SetShaderParameter("wind",1.0f);return sway;}
+    private static Dictionary<string,Mesh> Meshes()
+    {
+        if(meshes!=null)return meshes;
+        // Read like the heroes and the Chao: straight from the file, so nothing has to be imported first.
+        var document=new GltfDocument();var state=new GltfState();
+        if(document.AppendFromFile(ProjectSettings.GlobalizePath(File),state)!=Error.Ok)throw new System.InvalidOperationException("Could not load "+File);
+        meshes=new();var scene=document.GenerateScene(state);
+        void Visit(Node node){if(node is MeshInstance3D {Mesh:{} mesh})meshes[node.Name.ToString()]=mesh;foreach(var child in node.GetChildren())Visit(child);}
+        Visit(scene);scene.Free();return meshes;
+    }
+    internal static bool Has(string name)=>Meshes().ContainsKey(name) || Meshes().ContainsKey(name+"_sway");
+    internal static void Attach(Node3D item,string name,Transform3D pose)
+    {
+        if(!Has(name))throw new System.ArgumentException("No model for the find "+name);
+        // Only direct children bend when the object is touched.
+        if(Meshes().TryGetValue(name,out var still))
+        {
+            var root=new Node3D { Name="Still",Transform=pose };item.AddChild(root);
+            root.AddChild(new MeshInstance3D { Name=name,Mesh=still,MaterialOverride=Matte,VisibilityRangeEnd=70 });
+        }
+        if(Meshes().TryGetValue(name+"_sway",out var moving))
+            item.AddChild(new MeshInstance3D { Name=name+"_sway",Mesh=moving,MaterialOverride=Swaying(),Transform=pose,VisibilityRangeEnd=70 });
+    }
+}

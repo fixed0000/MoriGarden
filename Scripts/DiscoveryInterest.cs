@@ -12,8 +12,10 @@ internal partial class DiscoveryInterest : Node3D
     internal bool HasImplementedInteraction=>Interaction!=null || Definition.Reactions!=0;
     internal Vector3 LookPoint=>GlobalPosition+Vector3.Up*Definition.LookHeight;
     // How far from the middle a Pet stands to reach it: close enough for a nose or a paw.
-    internal float Reach=>Interaction!=null ? .62f : Definition.Kind switch
-        {DiscoveryKind.Plant=>.48f,DiscoveryKind.Hidden=>.58f,DiscoveryKind.Sound=>.62f,DiscoveryKind.Stone=>.70f,DiscoveryKind.Shelter=>.74f,_=>.85f};
+    internal float? Near { get; init; }
+    internal Color? Spark { get; init; }
+    internal float Reach=>Near ?? (Interaction!=null ? .62f : Definition.Kind switch
+        {DiscoveryKind.Plant=>.48f,DiscoveryKind.Hidden=>.58f,DiscoveryKind.Sound=>.62f,DiscoveryKind.Stone=>.70f,DiscoveryKind.Shelter=>.74f,_=>.85f});
     internal bool Usable(PetState owner)=>GodotObject.IsInstanceValid(this) && IsInsideTree() && Available &&
         (Definition.RequiredFlag==null || owner.Expedition.AreaFlags.TryGetValue(Definition.AreaId,out var flags) && flags.Contains(Definition.RequiredFlag));
 

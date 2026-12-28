@@ -117,7 +117,7 @@ public partial class GardenGame
                 var target=nav.Nearest(new(point.X,0,point.Y));
                 var path=nav.Path(player.Position,target);
                 if(FlatDistance(target,new(point.X,0,point.Y))>3 || path.Length<2 || path.Any(p=>!nav.Safe(p)))
-                    throw new Exception($"Missing safe route to {name}: {target}, {path.Length} waypoints");
+                    throw new Exception($"Missing safe route to {name}: {target}, {path.Length} waypoints, unsafe {string.Join(" ",path.Where(p=>!nav.Safe(p)))}");
                 foreach(var waypoint in path)
                 {
                     for(int n=0;n<140 && FlatDistance(player.Position,waypoint)>.38f;n++)

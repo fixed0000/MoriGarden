@@ -13,16 +13,10 @@ internal static class DiscoveryPresentation
         {
             PuzzleElementKind.Switch=>"Lever",PuzzleElementKind.Rotary=>"Valve wheel",PuzzleElementKind.Plate=>"Pressure plate",_=>"Reset button"
         };
-        return id switch
+        return MeadowDiscoveries.Find(id)?.Title ?? item.Definition.Kind switch
         {
-            "windfall/bellflowers"=>"Bellflowers","windfall/veined-stone"=>"Veined stone","windfall/hollow-timber"=>"Hollow log",
-            "windfall/pond-ripples"=>"Pond ripples","windfall/woodland-overlook"=>"Woodland view","windfall/rustling-grass"=>"Rustling grass",
-            "windfall/fern-nest"=>"Fern nest",
-            _=>item.Definition.Kind switch
-            {
-                DiscoveryKind.Plant=>"Plant",DiscoveryKind.Stone=>"Stone",DiscoveryKind.Shelter=>"Hideout",DiscoveryKind.Vista=>"View",
-                DiscoveryKind.Water=>"Water",DiscoveryKind.Sound=>"Sound",DiscoveryKind.Hidden=>"Hidden thing",DiscoveryKind.Animal=>"Animal",_=>"Find"
-            }
+            DiscoveryKind.Plant=>"Plant",DiscoveryKind.Stone=>"Stone",DiscoveryKind.Shelter=>"Hideout",DiscoveryKind.Vista=>"View",
+            DiscoveryKind.Water=>"Water",DiscoveryKind.Sound=>"Sound",DiscoveryKind.Hidden=>"Hidden thing",DiscoveryKind.Animal=>"Animal",_=>"Find"
         };
     }
     internal static string Doing(DiscoverySession session)
