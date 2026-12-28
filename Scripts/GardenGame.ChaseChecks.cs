@@ -46,7 +46,7 @@ public partial class GardenGame
                 chase.AppearForCheck(player.Position);if(chase.Flyer==null)continue;
                 chase.Join(fern);if(rounds%2==0)chase.Join(team.Members[2]);
                 var before=fern.Body.Position;run=0;fun=fern.Pet.State.Fun;int ends=chase.Caught+chase.Missed;float time=0;
-                bool over=await Until(()=>!team.Members.Any(m=>m.Chasing),50,()=>{time+=dt;run+=ExpeditionCompanion.Flat(before,fern.Body.Position);before=fern.Body.Position;ran|=fern.MotionForCheck.GroundSpeed>2;leapt|=chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Leap);if(chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Watch))watched++;});
+                bool over=await Until(()=>!team.Members.Any(m=>m.Play!=null),50,()=>{time+=dt;run+=ExpeditionCompanion.Flat(before,fern.Body.Position);before=fern.Body.Position;ran|=fern.MotionForCheck.GroundSpeed>2;leapt|=chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Leap);if(chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Watch))watched++;});
                 if(!over)throw new Exception($"A chase never ended: {string.Join(", ",chase.Runners.Select(r=>r.Pet.Pet.State.Name+" "+r.Stage+" "+r.Pet.RouteDebug))}");
                 longest=Mathf.Max(longest,time);walked.Add(run);GD.Print($"CHASE_ROUND {rounds}: {time:0.0} s, Fern ran {run:0.0} m, caught {chase.Caught}, missed {chase.Missed}, ends {chase.Caught+chase.Missed-ends}");
                 await Until(()=>chase.Flyer==null,8);
@@ -59,11 +59,11 @@ public partial class GardenGame
 
             // Every way out in the middle of it.
             async System.Threading.Tasks.Task Start(){chase.End();Fresh();Gather();await Until(()=>team.Members.All(m=>m.ReadyForDiscovery && !m.Busy),6);for(int i=0;i<20 && chase.Flyer==null;i++)chase.AppearForCheck(player.Position);chase.Join(fern);await Until(()=>chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Run),4);}
-            await Start();Check(fern.Chasing && fern.Busy && fern.BusyWith=="chasing","A chasing Pet is busy");
-            team.Command("Call",player.Position);await Until(()=>false,.1f);Check(!fern.Chasing && fern.AnsweringCall && chase.Runners.Count==0,"The player's call ends the chase");
-            await Start();team.Hold(fern);await Until(()=>false,.1f);Check(!fern.Chasing && fern.Held && chase.Runners.All(r=>r.Pet!=fern),"A Pet that is picked up stops chasing; a friend may take over");fern.EndHeld(nav.Nearest(player.Position+Vector3.Right));
-            await Start();fern.Pet.State.Energy=10;await Until(()=>false,.1f);Check(!fern.Chasing,"A tired Pet gives up");
-            await Start();player.Position=nav.Nearest(new(-30,0,14));await Until(()=>!fern.Chasing,3);Check(!fern.Chasing,"It does not lose the player over a butterfly");
+            await Start();Check(fern.Play!=null && fern.Busy && fern.BusyWith=="chasing","A chasing Pet is busy");
+            team.Command("Call",player.Position);await Until(()=>false,.1f);Check(fern.Play==null && fern.AnsweringCall && chase.Runners.Count==0,"The player's call ends the chase");
+            await Start();team.Hold(fern);await Until(()=>false,.1f);Check(fern.Play==null && fern.Held && chase.Runners.All(r=>r.Pet!=fern),"A Pet that is picked up stops chasing; a friend may take over");fern.EndHeld(nav.Nearest(player.Position+Vector3.Right));
+            await Start();fern.Pet.State.Energy=10;await Until(()=>false,.1f);Check(fern.Play==null,"A tired Pet gives up");
+            await Start();player.Position=nav.Nearest(new(-30,0,14));await Until(()=>fern.Play==null,3);Check(fern.Play==null,"It does not lose the player over a butterfly");
             chase.End();Fresh();Gather();Clock(355);for(int i=0;i<20 && chase.Flyer==null;i++)chase.AppearForCheck(player.Position);Check(chase.Flyer!.Glows,"At night it is a firefly");
             if(review)
             {

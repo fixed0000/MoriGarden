@@ -32,7 +32,7 @@ public partial class GardenGame
             foreach(var a in owner.Expedition.LastTeamIds)foreach(var b in owner.Expedition.LastTeamIds.Where(b=>string.CompareOrdinal(a,b)<0))
             {var link=owner.SocialLink(a,b,true)!;link.Met=true;link.Score=60;}
             var observer=flower.Position+new Vector3(3,0,4);
-            team=new(world,owner,observer);team.Discoveries.AutoScan=false;
+            team=new(world,owner,observer);team.Discoveries.AutoScan=false;team.Plays=false;
             var nav=team.Navigation;
             void Advance(int ticks,Vector3? at=null){for(int i=0;i<ticks;i++)team!.Step(1f/60,at ?? observer,camera);}
             var first=team.Members[0];var second=team.Members[1];var third=team.Members[2];

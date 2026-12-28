@@ -54,7 +54,7 @@ internal partial class FindLife : Node3D
         var camera=GetViewport().GetCamera3D();
         if(left==null || camera==null || camera.GlobalPosition.DistanceSquaredTo(GlobalPosition)>Range*Range)return;
         // Bees and butterflies sleep at night; fireflies wait for the dark.
-        float awake=Show switch{Kind.Bees or Kind.Butterflies=>1-Mathf.SmoothStep(.25f,.7f,MeadowNight.Dark),Kind.Fireflies=>Mathf.Lerp(.35f,1.5f,MeadowNight.Dark),_=>1+.5f*MeadowNight.Dark};
+        float awake=Show switch{Kind.Bees or Kind.Butterflies=>1-Mathf.SmoothStep(.25f,.7f,MeadowNight.Dark),Kind.Fireflies=>Mathf.Lerp(.35f,1.5f,MeadowNight.Dark),_=>1+.5f*MeadowNight.Dark}*(Show==Kind.Sparkles ? 1 : 1-MeadowWeather.Rain);
         Visible=awake>.02f;if(!Visible)return;
         time+=(float)delta;
         for(int i=0;i<Count;i++)

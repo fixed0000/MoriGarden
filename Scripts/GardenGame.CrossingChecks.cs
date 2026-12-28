@@ -28,7 +28,7 @@ public partial class GardenGame
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(12);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var nav=team.Navigation;team.Discoveries.AutoScan=false;
+            var team=expeditionTeam!;var nav=team.Navigation;team.Discoveries.AutoScan=false;team.Plays=false;
             Check(nav.Crossings.Count==2 && team.Members.Count==3,"The meadow has two ways over the river: "+string.Join(", ",nav.Crossings.Select(c=>$"{c.Name} {c.Length:0} m")));
             var bridge=nav.Crossings[0];var stones=nav.Crossings[1];Vector3 observer=default;
             void Frame(){team.Step(dt,observer,camera);}

@@ -27,7 +27,7 @@ public partial class GardenGame
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(5);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var nav=team.Navigation;var finds=team.Discoveries;finds.AutoScan=false;
+            var team=expeditionTeam!;var nav=team.Navigation;var finds=team.Discoveries;finds.AutoScan=false;team.Plays=false;
             var items=MeadowDiscoveries.All.Select(f=>(Find:f,Item:finds.Perception.Interests.Single(i=>i.Definition.Id==f.Id))).ToArray();
             Check(items.Length==23 && items.Select(i=>i.Find.Title).Distinct().Count()==23 && items.All(i=>i.Find.Note.Length>10 && MeadowFindArt.Has(i.Find.Model)),"23 finds, each with a model, a name and a line for the journal");
             Check(items.All(a=>items.All(b=>a==b || ExpeditionCompanion.Flat(a.Item.GlobalPosition,b.Item.GlobalPosition)>4.5f)),"They are spread over the meadow");

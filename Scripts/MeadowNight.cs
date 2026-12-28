@@ -72,8 +72,8 @@ internal partial class MeadowAir : Node3D
     public override void _Process(double delta)
     {
         if(GetViewport().GetCamera3D() is not {} camera || flies==null)return;
-        float dt=(float)delta,dark=MeadowNight.Dark;time+=dt;var eye=camera.GlobalPosition;
-        flies.VisibleInstanceCount=dark>.03f ? Flies : 0;seeds!.VisibleInstanceCount=dark<.6f ? Seeds : 0;
+        float dt=(float)delta,dark=MeadowNight.Dark*(1-MeadowWeather.Rain);bool dry=MeadowWeather.Rain<.5f;time+=dt;var eye=camera.GlobalPosition;
+        flies.VisibleInstanceCount=dark>.03f ? Flies : 0;seeds!.VisibleInstanceCount=MeadowNight.Dark<.6f && dry ? Seeds : 0;
         if(dark>.03f)
             for(int i=0;i<Flies;i++)
             {
@@ -90,9 +90,9 @@ internal partial class MeadowAir : Node3D
                 float blink=Mathf.Pow(.5f+.5f*Mathf.Sin(time*1.25f+o*3),2)*dark*Mathf.SmoothStep(.8f,2.2f,at.DistanceTo(eye));
                 flies.SetInstanceTransform(i,new(Basis.Identity.Scaled(Vector3.One*Mathf.Max(.001f,blink)),at));
             }
-        if(dark<.6f)
+        if(MeadowNight.Dark<.6f && dry)
         {
-            float fade=1-dark/.6f;
+            float fade=(1-MeadowNight.Dark/.6f)*(1-2*MeadowWeather.Rain);
             for(int i=0;i<Seeds;i++)
             {
                 float o=i*1.7f;seedAt[i]+=new Vector3(.24f+.10f*Mathf.Sin(time*.4f+o),0,.10f+.10f*Mathf.Cos(time*.33f+o))*dt;
@@ -107,13 +107,16 @@ internal partial class MeadowAir : Node3D
 // Wind, birds, crickets, frogs, an owl and the river. All of it is made here; nothing is recorded.
 internal partial class MeadowVoices : Node3D
 {
-    private AudioStreamPlayer wind=null!,crickets=null!;
+    private AudioStreamPlayer wind=null!,crickets=null!,rain=null!,rumble=null!;
+    private int thunders;
+    private float rumbleIn=-1;
     private AudioStreamPlayer3D river=null!,caller=null!,second=null!;
     private static List<Vector3>? shore;
     private float birdAt=2,nightAt=6,search;
     private Vector3 riverTo;
     public override void _Ready()
     {
+        rain=new AudioStreamPlayer { Stream=MeadowSounds.Rain,VolumeDb=-60 };rumble=new AudioStreamPlayer { Stream=MeadowSounds.Thunder,VolumeDb=-7 };AddChild(rain);AddChild(rumble);rain.Play();thunders=MeadowWeather.Thunders;
         wind=new AudioStreamPlayer { Stream=MeadowSounds.Wind,VolumeDb=-60 };crickets=new AudioStreamPlayer { Stream=MeadowSounds.Crickets,VolumeDb=-60 };
         river=new AudioStreamPlayer3D { Stream=MeadowSounds.River,VolumeDb=-13,UnitSize=5,MaxDistance=26 };
         caller=new AudioStreamPlayer3D { UnitSize=9,MaxDistance=60 };second=new AudioStreamPlayer3D { UnitSize=9,MaxDistance=60 };
@@ -132,7 +135,12 @@ internal partial class MeadowVoices : Node3D
     internal void Step(Vector3 eye,float dt)
     {
         float dark=MeadowNight.Dark,t=Time.GetTicksMsec()*.001f;
-        wind.VolumeDb=Loudness(.10f*(.75f+.25f*Mathf.Sin(t*.11f))*Mathf.Lerp(1,.7f,dark));crickets.VolumeDb=Loudness(.075f*dark);
+        wind.VolumeDb=Loudness(.10f*(.75f+.25f*Mathf.Sin(t*.11f))*Mathf.Lerp(1,.7f,dark));crickets.VolumeDb=Loudness(.075f*dark*(1-MeadowWeather.Rain));
+        rain.VolumeDb=Loudness(.17f*MeadowWeather.Rain);
+        // The flash comes first.
+        if(thunders!=MeadowWeather.Thunders){thunders=MeadowWeather.Thunders;rumbleIn=1.3f;}
+        if(rumbleIn>0 && (rumbleIn-=dt)<=0)rumble.Play();
+        if(MeadowWeather.Rain>.3f){birdAt=Mathf.Max(birdAt,3);nightAt=Mathf.Max(nightAt,4);}
         search-=dt;
         if(search<=0){search=.5f;riverTo=Shore().MinBy(p=>p.DistanceSquaredTo(eye));}
         river.GlobalPosition=river.GlobalPosition.DistanceTo(riverTo)>20 ? riverTo : river.GlobalPosition.Lerp(riverTo,1-Mathf.Exp(-dt*2));
@@ -157,7 +165,7 @@ internal partial class MeadowVoices : Node3D
 internal static class MeadowSounds
 {
     private const int Rate=22050;
-    private static AudioStreamWav? wind,crickets,river,owl,frog;
+    private static AudioStreamWav? wind,crickets,river,owl,frog,rainfall,thunder;
     private static AudioStreamWav[]? birds;
     private static AudioStreamWav Pack(float[] samples,bool loop,float peak)
     {
@@ -177,6 +185,25 @@ internal static class MeadowSounds
     }
     private static float[] Once(float seconds,Func<float,float> signal){var raw=new float[(int)(seconds*Rate)];for(int i=0;i<raw.Length;i++)raw[i]=signal((float)i/Rate);return raw;}
     internal static AudioStreamWav Wind { get { if(wind!=null)return wind;float a=0,b=0;return wind=Pack(Seamless(11,(t,n)=>{float open=.012f+.010f*Mathf.Sin(t*Mathf.Tau/11*2)+.006f*Mathf.Sin(t*Mathf.Tau/11*5);a+=(n-a)*(open+.01f);b+=(a-b)*.08f;return b*(1+.45f*Mathf.Sin(t*Mathf.Tau/11*3));}),true,.9f); } }
+    // A soft hiss with many small drops in it.
+    internal static AudioStreamWav Rain
+    {
+        get
+        {
+            if(rainfall!=null)return rainfall;float a=0,b=0,c=0;var random=new Random(77);
+            var drops=new float[(int)(8*Rate)];for(int i=0;i<2600;i++){int at=random.Next(drops.Length-600);float loud=.10f+.5f*MathF.Pow((float)random.NextDouble(),3),hz=1400+3200*(float)random.NextDouble();for(int k=0;k<420;k++)drops[at+k]+=loud*Mathf.Exp(-k/70f)*Mathf.Sin(Mathf.Tau*hz*k/Rate);}
+            return rainfall=Pack(Seamless(7,(t,n)=>{a+=(n-a)*.42f;b+=(a-b)*.05f;c+=(n-c)*.02f;return (a-b)*.50f+c*.8f+drops[Math.Min(drops.Length-1,(int)(t*Rate))]*.8f;}),true,.7f);
+        }
+    }
+    // Far away, rolling out slowly.
+    internal static AudioStreamWav Thunder
+    {
+        get
+        {
+            if(thunder!=null)return thunder;float a=0,b=0;var random=new Random(31);
+            return thunder=Pack(Once(5.5f,t=>{float n=(float)random.NextDouble()*2-1;a+=(n-a)*.030f;b+=(a-b)*.030f;float roll=Mathf.SmoothStep(0,.25f,t)*Mathf.Exp(-t*.75f)*(.65f+.35f*Mathf.Sin(t*5.1f)*Mathf.Sin(t*2.3f+1));return b*roll*(1-Mathf.SmoothStep(4.5f,5.5f,t));}),false,.75f);
+        }
+    }
     internal static AudioStreamWav River
     {
         get

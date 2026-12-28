@@ -26,7 +26,7 @@ public partial class GardenGame
             string peerId=pet.GardenEggs.First(e=>e.Chao!=null && e.Hatched).Id;
             pet.Expedition.LastTeamIds=new(){"main",peerId};travel.ExpeditionArea=WorldCatalog.Meadow;
             SwitchZone(GardenZone.Expedition,restoring:true);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam ?? throw new Exception("Real expedition team was not created");team.Discoveries.AutoScan=false;
+            var team=expeditionTeam ?? throw new Exception("Real expedition team was not created");team.Discoveries.AutoScan=false;team.Plays=false;
             var flower=world.GetChildren().OfType<DiscoveryInterest>().First(i=>i.Definition.Kind==DiscoveryKind.Plant);
             var member=team.Members.First();var nav=new ExpeditionNavigation(world);member.Body.Position=nav.Nearest(flower.Position+Vector3.Back*2.6f);
             member.SetIntent(ExpeditionIntent.Observe,member.Body.Position,100);

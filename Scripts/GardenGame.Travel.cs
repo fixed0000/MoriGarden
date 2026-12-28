@@ -99,6 +99,7 @@ public partial class GardenGame
         // Pond fish shy away from Chao swimming nearby (Mori and the residents).
         if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
+        MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         if (zone==GardenZone.Expedition) pet.Expedition.VisitedAreas.Add(travel.ExpeditionArea);

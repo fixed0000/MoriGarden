@@ -11,6 +11,10 @@ internal partial class GardenSky : Node3D
         uniform float day=1.0;
         uniform float dusk=0.0;
         uniform float seconds=0.0;
+        uniform float rain=0.0;
+        uniform float flash=0.0;
+        uniform float rainbow=0.0;
+        uniform vec3 arch_dir=vec3(0.0,0.0,1.0);
         uniform vec3 sun_dir;
         uniform vec3 moon_dir;
         float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -24,10 +28,23 @@ internal partial class GardenSky : Node3D
             vec3 horizon=mix(vec3(.075,.105,.20),vec3(.66,.85,.98),day);
             horizon=mix(horizon,vec3(.92,.48,.29),dusk*.44);
             COLOR=mix(horizon,mix(vec3(.021,.036,.095),vec3(.20,.52,.86),day),smoothstep(0.0,.82,h));
+            vec3 grey=mix(vec3(.050,.062,.095),mix(vec3(.62,.68,.72),vec3(.40,.46,.52),smoothstep(0.0,.6,h)),day);
+            COLOR=mix(COLOR,grey,rain*.90);
             vec2 p=EYEDIR.xz/(h+.22)*4.3+vec2(seconds*.018,seconds*.006);
             float cloud=noise(p)*.60+noise(p*2.05)*.27+noise(p*4.2)*.13;
-            float cover=smoothstep(.53,.69,cloud)*smoothstep(.02,.19,h);
-            COLOR=mix(COLOR,mix(vec3(.12,.16,.25),vec3(.96,.98,1.0),day),cover*.91);
+            float cover=smoothstep(mix(.53,.30,rain),mix(.69,.74,rain),cloud)*smoothstep(.02,.19,h);
+            COLOR=mix(COLOR,mix(mix(vec3(.12,.16,.25),vec3(.96,.98,1.0),day),mix(vec3(.07,.085,.12),vec3(.50,.55,.60),day),rain),cover*.91);
+            COLOR+=vec3(.55,.60,.72)*flash*(.35+.65*cloud);
+            if(rainbow>.001) {
+                // Forty-two degrees around the point opposite the sun, red outside; a faint second arch the other way round.
+                float around=degrees(acos(clamp(dot(EYEDIR,arch_dir),-1.0,1.0)));
+                float t=(around-39.6)/3.4,u=(54.0-around)/4.6;
+                vec3 inner=vec3(smoothstep(.45,.80,t),smoothstep(.12,.42,t)*(1.0-smoothstep(.62,.95,t)),1.0-smoothstep(.18,.50,t))*smoothstep(-.12,.12,t)*(1.0-smoothstep(.90,1.15,t));
+                vec3 outer=vec3(smoothstep(.45,.80,u),smoothstep(.12,.42,u)*(1.0-smoothstep(.62,.95,u)),1.0-smoothstep(.18,.50,u))*smoothstep(-.12,.12,u)*(1.0-smoothstep(.90,1.15,u));
+                float seen=rainbow*smoothstep(-.02,.10,EYEDIR.y);
+                float band=smoothstep(-.10,.16,t)*(1.0-smoothstep(.88,1.14,t)),faint=smoothstep(-.10,.16,u)*(1.0-smoothstep(.88,1.14,u));
+                COLOR=mix(COLOR,COLOR*.45+inner*.72+.10,band*seen*.62);COLOR=mix(COLOR,COLOR*.6+outer*.5+.06,faint*seen*.22);
+            }
             vec2 stars=SKY_COORDS*vec2(490,245);
             float star=(1.0-smoothstep(.07,.19,length(fract(stars)-.5)))*step(.993,hash(floor(stars)));
             COLOR+=vec3(.85,.90,1.0)*star*(1.0-day)*(1.0-cover)*smoothstep(.05,.24,h);
@@ -111,22 +128,25 @@ internal partial class GardenSky : Node3D
         float angle=day.Angle,altitude=day.Altitude;
         var sunDirection=new Vector3(Mathf.Cos(angle),altitude*.76f,-.25f).Normalized();
         var moonDirection=new Vector3(-sunDirection.X,-sunDirection.Y,.15f).Normalized();
-        float light=day.DaylightIntensity;MeadowNight.Set(day.NightIntensity);
+        SunDirection=sunDirection;float light=day.DaylightIntensity;MeadowNight.Set(day.NightIntensity);
         float dusk=day.Twilight;
         sky.SetShaderParameter("day",light);
         sky.SetShaderParameter("dusk",dusk);
         sky.SetShaderParameter("seconds",(float)seconds);
+        float cloud=MeadowWeather.Cloud,flash=MeadowWeather.Flash;
+        sky.SetShaderParameter("rain",cloud);sky.SetShaderParameter("flash",flash);sky.SetShaderParameter("rainbow",MeadowWeather.Rainbow);
+        sky.SetShaderParameter("arch_dir",RainbowDirection(sunDirection));
         sky.SetShaderParameter("sun_dir",sunDirection);
         sky.SetShaderParameter("moon_dir",moonDirection);
         sun.LookAt(-sunDirection);
         moon.LookAt(-moonDirection);
         sun.LightEnergy=.46f*light*Mathf.SmoothStep(-.025f,.065f,altitude);
-        sun.LightSpecular=.18f;
+        sun.LightEnergy*=1-.72f*cloud;sun.ShadowOpacity=1-.78f*cloud;sun.LightSpecular=.18f;
         moon.LightEnergy=(natureAtmosphere ? .30f : .19f)*(1-light);
-        if(natureAtmosphere)environment.FogLightColor=new Color("22304e").Lerp(new Color("899d99"),light);
+        if(natureAtmosphere){environment.FogLightColor=new Color("22304e").Lerp(new Color("899d99").Lerp(new Color("8b979c"),cloud),light);environment.FogDensity=.0022f+.0075f*cloud;environment.FogSkyAffect=.10f+.25f*cloud;}
         sun.LightColor=new Color("fff3dd").Lerp(new Color("ffad7a"),dusk*.55f);
         environment.AmbientLightColor=new Color("9dabdd").Lerp(new Color("eaf3ff"),light);
-        environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0);
+        environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0)+.05f*cloud*light+.9f*flash;
         float flight=Mathf.PosMod((float)seconds+51,83);
         for (int i=0;i<gulls.Length;i++)
         {
@@ -141,6 +161,9 @@ internal partial class GardenSky : Node3D
             wings[i,1].Rotation=new(0,0,-flap);
         }
     }
+    internal static Vector3 SunDirection { get; private set; }=Vector3.Up;
+    // Low over the horizon, away from the sun.
+    internal static Vector3 RainbowDirection(Vector3 sun)=>new Vector3(-sun.X,-.03f,Mathf.Max(.22f,-sun.Z)).Normalized();
     private void MoveGullShadow(MeshInstance3D shadow,Vector3 from,Vector3 towardSun)
     {
         var ray=PhysicsRayQueryParameters3D.Create(from,from-towardSun*80,1);

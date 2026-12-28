@@ -165,6 +165,7 @@ internal static partial class WindfallMeadow
             ForestCover(p),Mathf.Max(Mound(p,new(22,-22),8,8),.84f*Mound(p,new(-53,-52),20,18)),
             Mathf.Max(1-Mathf.SmoothStep(1,1.7f,PondDistance(p)),1-Mathf.SmoothStep(.99f,1.37f,WaterDistance(p)))),
             footprint,new(512,416));
+        MeadowWeather.Ground=ground as ShaderMaterial;
         for(int x=-110;x<110;x+=20) for(int z=-90;z<90;z+=20)
             NatureTerrain.BuildTile(root,Height,new(x,z,20,20),ground,$"MeadowTerrain_{x}_{z}");
         WaterArt.Build(root,Water);
@@ -259,7 +260,7 @@ internal static partial class WindfallMeadow
         }
         foreach(var p in new[]{new Vector2(22,-17),new Vector2(25,-21),new Vector2(17,-22),new Vector2(-22,-5),new Vector2(18,3),new Vector2(9,0),new Vector2(-13,13)})
             if(RouteDistance(p)>2.2f) Rock(p,new(rng.RandfRange(.7f,1.6f),rng.RandfRange(.5f,1.3f),rng.RandfRange(.8f,1.5f)),rng.RandiRange(0,4));
-        MeadowDiscoveries.Build(root);BerryBush.Build(root);Campfire.Build(root);MeadowAir.Build(root);
+        MeadowDiscoveries.Build(root);BerryBush.Build(root);Campfire.Build(root);MeadowAir.Build(root);MeadowRainfall.Build(root);
         foreach(var camp in Campfire.Places)occupied.Add((camp.At,2.5f));
         foreach(var bush in BerryBush.Places)occupied.Add((bush.At,1.2f));
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())

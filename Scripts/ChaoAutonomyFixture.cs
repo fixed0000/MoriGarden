@@ -35,7 +35,7 @@ public partial class ChaoAutonomyFixture : Node3D
             pet.GardenEggs.Add(new() { Id="fixture-peer",Hatched=true,Color="White",Chao=new PetState { IsEgg=false,Run=320,Energy=80,Fullness=80,Bond=90 } });
             pet.Expedition.LastTeamIds=new(){"main","fixture-peer"};
             team=new(this,pet,player.Position,nav);
-            team.Discoveries.AutoScan=false;
+            team.Discoveries.AutoScan=false;team.Plays=false;
             var first=team.Members[0];
             await Frames(360);
             Require(team.Members.Count==2 && team.Members.All(m=>m.ActionsStarted>0 && m.Pet.State.Physiology.Steps==360),"autonomous decisions and one physiology step per frame");

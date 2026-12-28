@@ -45,7 +45,7 @@ public partial class GardenGame
                 for(int i=1;i<count;i++)pet.GardenEggs.Add(new(){Id="wildlife-test-"+i,Hatched=true,Chao=new(){Run=150,Curiosity=80,Initiative=850,Sociability=90,Bond=85}});
                 pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
                 petZone=GardenZone.Garden;carrying=false;paused=false;travel.ExpeditionArea=WorldCatalog.Meadow;SwitchZone(GardenZone.Expedition,restoring:true);
-                var wildlife=Wildlife!;expeditionTeam!.Discoveries.AutoScan=false;Step(1);
+                var wildlife=Wildlife!;expeditionTeam!.Discoveries.AutoScan=false;expeditionTeam.Plays=false;Step(1);
                 if(wildlife.Animals.Count!=4 || wildlife.Animals.Any(a=>!a.Present || !expeditionTeam.Navigation.Safe(a.Position)))throw new Exception("Habitat spawn is missing or unsafe");
                 if(wildlife.Animals.Single(a=>a.Species.Id=="penguin").Position.DistanceTo(new Vector3(14,WindfallMeadow.Height(14,9),9))>4)throw new Exception("Shore species left its habitat");
                 var rabbit=wildlife.Animals.Single(a=>a.Species.Id=="rabbit");Stand(rabbit);Step(600);

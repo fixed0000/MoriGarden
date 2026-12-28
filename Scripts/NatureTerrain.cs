@@ -78,13 +78,15 @@ internal static class NatureTerrain
             uniform sampler2D masks : filter_linear, repeat_disable;
             uniform vec2 mask_origin;
             uniform vec2 mask_size;
+            uniform float wet=0.0;
             varying vec3 world;
+            varying float level;
             float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
             float noise(vec2 p) {
                 vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
                 return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
             }
-            void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
+            void vertex() { world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; level=NORMAL.y; }
             void fragment() {
                 vec4 mask=texture(masks,(world.xz-mask_origin)/mask_size);
                 float broad=noise(world.xz*.23), grain=noise(world.xz*16.0);
@@ -95,7 +97,10 @@ internal static class NatureTerrain
                 vec3 base=mix(grass,dirt,smoothstep(.04,.97,mask.r));
                 base=mix(base,rock,mask.b*.75);
                 base=mix(base,vec3(.30,.27,.20),mask.a*.94);
-                ALBEDO=base*(.94+grain*.12); ROUGHNESS=.97;
+                // After rain the ground is darker, and puddles stand in the hollows of the trails.
+                float pool=wet*smoothstep(.56,.66,noise(world.xz*.62+vec2(7.3,2.1)))*smoothstep(.35,.8,mask.r)*smoothstep(.975,.995,level);
+                base*=1.0-.26*wet;
+                ALBEDO=mix(base*(.94+grain*.12),vec3(.17,.20,.22),pool*.75); ROUGHNESS=mix(.97-.12*wet,.20,pool); SPECULAR=mix(.5,.34,pool);
             }
             """ } };
         material=surfaceMaterial ?? material;

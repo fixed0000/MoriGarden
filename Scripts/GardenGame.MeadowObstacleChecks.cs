@@ -69,7 +69,7 @@ public partial class GardenGame
 
         var savedPosition=player.Position;
         var savedYaw=cameraRig.Yaw;
-        team.Discoveries.AutoScan=false;
+        team.Discoveries.AutoScan=false;team.Plays=false;
         var directory=Path.GetDirectoryName(savePath)!;
         async Task Capture(string name)
         {

@@ -39,7 +39,7 @@ public partial class GardenGame
                     Chao=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
                 owner.Expedition.LastTeamIds=ExpeditionRoster.Available(owner).Select(p=>p.Id).ToList();
                 foreach(var entry in owner.GardenEggs){var relation=owner.SocialLink("main",entry.Id,true)!;relation.Met=true;relation.Score=50;}
-                team=new(world,owner,observer);team.Discoveries.AutoScan=false;
+                team=new(world,owner,observer);team.Discoveries.AutoScan=false;team.Plays=false;
                 var nav=new ExpeditionNavigation(world);
                 for(int i=0;i<count;i++)
                 {
@@ -153,7 +153,7 @@ public partial class GardenGame
                 if(team.Discoveries.Perception.VisibilityQueries-rays>70)throw new Exception("Perception exceeded its periodic visibility budget");
                 if(count>1)
                 {
-                    team.Discoveries.AutoScan=false;Prepare();
+                    team.Discoveries.AutoScan=false;team.Plays=false;Prepare();
                     for(int i=0;i<count;i++)
                     {
                         var m=team.Members[i];m.Body.Position=nav.Nearest(flower.Position+(i==0 ? Vector3.Back : i==1 ? Vector3.Right : Vector3.Left)*2.4f);

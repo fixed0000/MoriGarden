@@ -30,7 +30,7 @@ public partial class GardenGame
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(77);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var team=expeditionTeam!;var finds=team.Discoveries;finds.AutoScan=false;
+            var team=expeditionTeam!;var finds=team.Discoveries;finds.AutoScan=false;team.Plays=false;
             Check(team.Members.Count==3,"Three Pets went on the expedition");
             var items=finds.Perception.Interests.Where(i=>i.Definition.Id.StartsWith("windfall/") && i.Interaction==null).OrderBy(i=>i.Definition.Id,StringComparer.Ordinal).ToArray();
             Check(items.Length==7,"The meadow has its seven natural finds");

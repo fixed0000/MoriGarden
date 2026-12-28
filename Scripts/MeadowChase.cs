@@ -7,36 +7,19 @@ namespace Mori;
 
 // A butterfly by day, a big firefly by night. It flutters by, somebody runs after it, a friend joins in, and in the end
 // one of them jumps for it: now and then it sits down on the head of the Pet for a while. Pure play: nothing is caught.
-internal sealed class MeadowChase
+internal sealed class MeadowChase : MeadowPlay
 {
-    internal enum Stage { Notice,Run,Leap,Hold,Miss,Watch }
-    internal sealed class Runner(ExpeditionCompanion pet)
-    {
-        internal ExpeditionCompanion Pet { get; }=pet;
-        internal ChaoAction? Action;
-        internal Stage Stage;
-        internal float Time,Look;
-        internal bool Dropped,Lucky;
-    }
     private const float Room=6.5f,WaitRoom=4,Shy=1.15f,HoldSeconds=5.2f,LeapSeconds=1.15f;
-    private readonly Node3D world;
-    private readonly ExpeditionNavigation nav;
-    private readonly IReadOnlyList<ExpeditionCompanion> team;
-    private readonly DiscoverySystem finds;
-    private readonly List<Runner> runners=new();
-    private readonly Random random;
     private MeadowFlyer? flyer;
-    private Vector3 aim,centre,last;
-    private float wait,age,tires,goalIn,aimIn,room;
+    private Vector3 aim,last;
+    private float wait,age,tires,goalIn,aimIn;
     private bool leaving;
-    internal bool Enabled { get; set; }=true;
-    internal IReadOnlyList<Runner> Runners=>runners;
     internal MeadowFlyer? Flyer=>flyer;
     internal int Caught { get; private set; }
     internal int Missed { get; private set; }
     internal int Chases { get; private set; }
-    internal MeadowChase(Node3D world,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,DiscoverySystem finds,int seed)
-    { this.world=world;this.nav=nav;this.team=team;this.finds=finds;random=new(seed);wait=20+22*(float)random.NextDouble(); }
+    internal MeadowChase(Node3D world,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,DiscoverySystem finds,int seed):base(world,nav,team,finds,seed)
+    {wait=20+22*(float)random.NextDouble();}
 
     // How gladly this Pet runs after something small and quick.
     internal static float Playful(PetState pet)
@@ -45,8 +28,6 @@ internal sealed class MeadowChase
         return Math.Clamp(.34f+.24f*t.Energetic+.16f*t.Curious+.12f*t.Carefree-.14f*ChaoFindReactions.Temper(pet).Timid+(60-pet.Fun)*.003f,.06f,.92f);
     }
     internal static float Luck(PetState pet)=>Math.Clamp(.34f+.30f*pet.RunAbility/990f+.12f*ChaoPersonalityActivityWeights.Normalize(pet.Personality).Energetic,.2f,.8f);
-    private bool Free(ExpeditionCompanion pet)=>!pet.Busy && !pet.FollowingOrder && pet.ReadyForDiscovery && pet.Pet.State.CanAct && pet.Pet.State.Energy>32 && !finds.HasSession(pet) &&
-        pet.Partner==null && !ChaoDecisionEngine.CriticalNeed(pet.Pet.State) && ExpeditionCompanion.Flat(pet.Body.Position,centre)<room+2;
 
     internal void Step(float dt,Vector3 middle,bool waiting,bool calm)
     {
@@ -54,7 +35,7 @@ internal sealed class MeadowChase
         if(flyer==null && runners.Count==0)
         {
             // It comes only to a team that takes its time, by day or in the dark, not at dusk.
-            if(!Enabled || nav.Area!=WorldCatalog.Meadow || !calm || MeadowNight.Dark is >.3f and <.6f)return;
+            if(!Enabled || nav.Area!=WorldCatalog.Meadow || !calm || MeadowWeather.Cloud>.4f || MeadowNight.Dark is >.3f and <.6f)return;
             if((wait-=dt)>0)return;
             if(!Appear()){wait=6;return;}
         }
@@ -86,32 +67,16 @@ internal sealed class MeadowChase
     internal void AppearForCheck(Vector3 middle){centre=middle;room=Room;flyer?.QueueFree();flyer=null;Appear();}
     internal void Join(ExpeditionCompanion pet)
     {
-        var runner=new Runner(pet);string what=flyer!.Glows ? "firefly" : "butterfly";
-        pet.Partner=null;pet.Chasing=true;
-        pet.Pet.State.ExpeditionDecision=new("Expedition / Play",new(new("Chase",what,ChaoFeasibility.Routine,"A "+what+" flies by",24),"Wants to run after it"),Array.Empty<ChaoOptionScore>());
-        pet.SetIntent(ExpeditionIntent.Explore,pet.Body.Position,40,owner:nameof(MeadowChase),cancel:(outcome,why)=>{Drop(runner);pet.EndAction(runner.Action,outcome,why);});
-        runner.Action=pet.Action;runners.Add(runner);
+        string what=flyer!.Glows ? "firefly" : "butterfly";
+        Begin(pet,"chasing","Chase",what,"A "+what+" flies by","Wants to run after it");
         if(runners.Count==1)Chases++;
         ChaoSounds.Play(pet.Art,"voice");
     }
-    private void Drop(Runner runner)
+    protected override void Dropped(Runner runner){if(flyer!=null && flyer.Seat==runner.Pet.Art){flyer.Seat=null;Leave();}}
+    internal override void End()
     {
-        if(runner.Dropped)return;runner.Dropped=true;runner.Pet.Chasing=false;
-        ImportedChao.EndFindPose(runner.Pet.Art,runner);ImportedChao.ReleaseAttention(runner.Pet.Art,Owner(runner));Orb(runner)?.SetIdea(Owner(runner),null,false);
-        if(flyer!=null && flyer.Seat==runner.Pet.Art){flyer.Seat=null;Leave();}
+        base.End();if(flyer!=null && GodotObject.IsInstanceValid(flyer))flyer.QueueFree();flyer=null;wait=40;
     }
-    private void Finish(Runner runner,string result)
-    {
-        var pet=runner.Pet;Drop(runner);pet.EndAction(runner.Action,ChaoActionOutcome.Success,result);
-        pet.SetIntent(ExpeditionIntent.Observe,pet.Body.Position,2);
-    }
-    internal void End()
-    {
-        foreach(var runner in runners.ToArray())Drop(runner);
-        runners.Clear();if(flyer!=null && GodotObject.IsInstanceValid(flyer))flyer.QueueFree();flyer=null;wait=40;
-    }
-    private static ChaoAttentionOwner Owner(Runner runner)=>runner.Action is {} action ? new(nameof(MeadowChase),action.Id) : ChaoAttentionOwner.Runtime(nameof(MeadowChase));
-    private static EmotionOrb? Orb(Runner runner)=>runner.Pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
     private void Leave(){if(leaving)return;leaving=true;if(flyer!=null){flyer.Seat=null;age=0;}}
 
     // Open dry ground that can be walked to in a straight line.
@@ -158,25 +123,16 @@ internal sealed class MeadowChase
     private void Play(Runner runner,float dt)
     {
         var pet=runner.Pet;var state=pet.Pet.State;
-        if(runner.Dropped)return;
-        if(!pet.Lifecycle.Owns(runner.Action) || pet.Held || pet.InFlight || pet.Crossing || !state.CanAct || state.Energy<18 || ExpeditionCompanion.Flat(pet.Body.Position,centre)>room+4.5f || flyer==null && runner.Stage is not (Stage.Miss or Stage.Watch))
-        {
-            bool own=pet.Lifecycle.Owns(runner.Action);Drop(runner);
-            if(own){pet.EndAction(runner.Action,ChaoActionOutcome.Cancelled,"The chase is over");if(!pet.Held && !pet.InFlight)pet.SetIntent(ExpeditionIntent.Observe,pet.Body.Position,1);}
-            return;
-        }
+        if(runner.Dropped || Broken(runner,room+4.5f,"The chase is over"))return;
+        if(flyer==null && runner.Stage is not (Stage.Miss or Stage.Watch)){Abandon(runner,"The chase is over");return;}
         runner.Time+=dt;pet.HoldSocial(6);if(flyer!=null)last=flyer.GlobalPosition;var at=last;
-        void Enter(Stage stage){runner.Stage=stage;runner.Time=0;ImportedChao.EndFindPose(pet.Art,runner);if(stage!=Stage.Run)pet.UpdateGoal(pet.Body.Position);}
-        void Show(ChaoFindGesture gesture,float seconds)
-        {
-            ImportedChao.ReleaseAttention(pet.Art,Owner(runner));ImportedChao.FindPose(pet.Art,runner,gesture,runner.Time,seconds,runner.Action);
-            if(ImportedChao.FindSound(gesture,runner.Time-dt,runner.Time) is {} cue)ChaoSounds.Play(pet.Art,cue);
-        }
+        void Enter(Stage stage)=>MeadowPlay.Enter(runner,stage,stage!=Stage.Run);
+        void Show(ChaoFindGesture gesture,float seconds)=>this.Show(runner,gesture,runner.Time,seconds,dt);
         switch(runner.Stage)
         {
             case Stage.Notice:
-                pet.Face(at,dt*2);Orb(runner)?.SetIdea(Owner(runner),"!",false,runner.Action);Show(ChaoFindGesture.Spot,1);
-                if(runner.Time>=1){Orb(runner)?.SetIdea(Owner(runner),null,false);Enter(Stage.Run);}
+                pet.Face(at,dt*2);Idea(runner,"!");Show(ChaoFindGesture.Spot,1);
+                if(runner.Time>=1){Idea(runner,null);Enter(Stage.Run);}
                 break;
             case Stage.Run:
                 ImportedChao.Express(pet.Art,runner,ChaoExpression.Delighted,.3f,action:runner.Action);ImportedChao.Attend(pet.Art,Owner(runner),at,80,action:runner.Action);
@@ -202,8 +158,8 @@ internal sealed class MeadowChase
                 else {Missed++;Enter(Stage.Miss);Reward(pet,false);Leave();}
                 break;
             case Stage.Hold:
-                Orb(runner)?.SetIdea(Owner(runner),"♥",true,runner.Action);Show(runner.Time<2.6f ? ChaoFindGesture.Gaze : ChaoFindGesture.Smile,runner.Time<2.6f ? 2.6f : HoldSeconds);
-                if(runner.Time>=HoldSeconds){Orb(runner)?.SetIdea(Owner(runner),null,false);flyer!.Seat=null;Leave();Finish(runner,"It sat on its head");}
+                Idea(runner,"♥",true);Show(runner.Time<2.6f ? ChaoFindGesture.Gaze : ChaoFindGesture.Smile,runner.Time<2.6f ? 2.6f : HoldSeconds);
+                if(runner.Time>=HoldSeconds){Idea(runner,null);flyer!.Seat=null;Leave();Finish(runner,"It sat on its head");}
                 break;
             case Stage.Miss:
                 Show(runner.Time<1.3f ? ChaoFindGesture.Spot : ChaoFindGesture.Wave,runner.Time<1.3f ? 1.3f : 3);if(runner.Time>=3)Finish(runner,"It flew away");break;
@@ -214,7 +170,7 @@ internal sealed class MeadowChase
     }
     private void Reward(ExpeditionCompanion pet,bool sat)
     {
-        string what=flyer!.Glows ? "firefly" : "butterfly",id="chase-"+Chases+"-"+pet.Pet.Id+"-"+finds.Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);var state=pet.Pet.State;
+        string what=flyer!.Glows ? "firefly" : "butterfly",id=EventId("chase",pet);var state=pet.Pet.State;
         state.EnjoyPlay(sat ? 12 : 7,"chase",id);if(sat)state.Delight(2,"chase",id);
         state.History.Record(ChaoMemoryKind.Pleasant,"chase-"+what,nav.Area,sat ? $"A {what} sat down on its head after a long chase." : $"Ran after a {what} until it flew away.",sat ? .75f : .4f,sat ? .6f : .35f);
         finds.Tell(state.Name+(sat ? $" · A {what} sat down on its head!" : $" · Ran after a {what}"),sat ? ChaoFindFeeling.Loves : ChaoFindFeeling.Likes);
