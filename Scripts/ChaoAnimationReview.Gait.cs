@@ -113,6 +113,31 @@ public partial class ChaoAnimationReview
                     }
                 }
             }
+            if(OS.HasEnvironment("MORI_HERO_FILM"))
+            {
+                var model=GaitModel(walker,"Blue");
+                foreach(var ui in GetChildren().OfType<CanvasLayer>())ui.Visible=false;
+                var rise=new ChaoRising();
+                for(int f=0;f<360;f++)
+                {
+                    if(f<100)
+                    {
+                        float t=Mathf.Clamp((f-50)/40f,0,1);
+                        actor.Position=new(0,1.64f*t*(1-t),Mathf.Min(90,f)/75f);
+                        ImportedChao.MovePose(model,0,f<90,false,false,false,f>50 && f<90,false);
+                    }
+                    else if(f<185)ImportedChao.LieDown(model,(f-100)/84f);
+                    else if(f<240)ImportedChao.SleepPose(model,(f-185)/60f);
+                    else if(f<330){if(f==240)rise.Begin(model);rise.Step(model,1f/60);}
+                    else ImportedChao.MovePose(model,0,false,false,false,false,false,false);
+                    model._PhysicsProcess(1f/60);
+                    if(f%2!=0)continue;
+                    camera.Position=(actor.Position with {Y=0})+new Vector3(1.42f,.42f,.56f);
+                    camera.LookAt((actor.Position with {Y=0})+Vector3.Up*.34f);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,$"motion-{f/2:000}.png"));
+                }
+            }
             File.WriteAllText(Path.Combine(directory,"gait-check.json"),JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));
             GD.Print("GAIT_CHECK_OK: no saves opened");GetTree().Quit();
         }

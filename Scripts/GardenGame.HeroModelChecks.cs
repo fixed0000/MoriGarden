@@ -176,6 +176,20 @@ public partial class GardenGame
             }
             Check(turnLift>.015f,$"turn in place lifts a foot {turnLift:0.000} m");
             Check(worstKnee<=145.1f && worstChange<60,$"diagonal, reverse, stop: peak knee {worstKnee:0.0} degrees, peak delta {worstChange:0.0} degrees/frame");
+            Stand(open,0);
+            float scan=0,stretch=0;
+            for(int i=0;i<1490;i++)
+            {
+                UpdatePlayerForCheck(dt);
+                if(i>=390 && i<690 || i>=1350)await Film(i);
+                if(scan<.95f && walk.ScanWeight>=.95f)await Shot("scan",.38f);
+                if(stretch<.95f && walk.StretchWeight>=.95f)await Shot("stretch",.38f);
+                scan=Mathf.Max(scan,walk.ScanWeight);
+                stretch=Mathf.Max(stretch,walk.StretchWeight);
+            }
+            Check(scan>.95f && stretch>.95f && walk.StretchWeight>.8f,"both long idle variations play");
+            for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}
+            Check(walk.ScanWeight==0 && walk.StretchWeight==0,"movement clears idle");
             File.WriteAllLines(Path.Combine(directory,"hero-model.txt"),failures.Prepend($"passed {passed}, failed {failures.Count}"));
             if(failures.Count>0)throw new Exception(string.Join("; ",failures));
             GD.Print("HERO_MODEL_OK "+passed);GetTree().Quit();

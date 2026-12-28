@@ -348,7 +348,15 @@ public partial class ImportedChao : Node3D
         var scale=art.Scale;
         Basis LyingBasis(float angle) => new Basis(Vector3.Back,Mathf.DegToRad(angle))*
             new Basis(Vector3.Right,-Mathf.Pi/2);
-        art.Basis=LyingBasis(roll).Scaled(scale);
+        // Rest on the back and heels, rather than balancing the entire body on the skull.
+        const float backTilt=.19f;
+        float recline=backTilt*(1-Mathf.Abs(roll)/88);
+        art.Basis=(LyingBasis(roll)*new Basis(Vector3.Right,recline)).Scaled(scale);
+        if(art.FindChild("HeadPivot",true,false) is Node3D pillow)
+            pillow.Rotation=new(recline*.64f,0,0);
+        foreach(int side in new[]{-1,1})
+            if(art.FindChild(side<0 ? "FootL" : "FootR",true,false) is Node3D heel)
+                heel.Rotation=new(-recline*.9f,side*recline*.6f,0);
         if (art is ImportedChao model)
         {
             int key=(int)Mathf.Round(roll/5)*5;
@@ -356,7 +364,7 @@ public partial class ImportedChao : Node3D
             {
                 float bottom=0;
                 var inverse=art.GlobalTransform.AffineInverse();
-                var pose=LyingBasis(key).Scaled(scale);
+                var pose=(LyingBasis(key)*new Basis(Vector3.Right,backTilt*(1-Mathf.Abs(key)/88))).Scaled(scale);
                 foreach (var node in art.GetChild(0).FindChildren("*","MeshInstance3D",true,false))
                 {
                     if (node is not MeshInstance3D mesh || mesh.Mesh==null || !mesh.IsVisibleInTree()) continue;
@@ -453,9 +461,12 @@ public partial class ImportedChao : Node3D
         if (starting || model.riseFrom.Count==0) model.CaptureRiseStart();
         ApplyGait(art,0,false,false); CloseEyes(art,false);
         float push=Mathf.SmoothStep(0,1,Mathf.Clamp((t-(fromCrawl ? 0 : .28f))/(fromCrawl ? .85f : .65f),0,1));
-        art.Quaternion=from.Slerp(Quaternion.Identity,push);
+        // Gather weight over the paws, push, then settle over the feet.
+        float gather=fromCrawl ? 0 : Mathf.Sin(Mathf.Pi*Mathf.SmoothStep(0,.54f,t));
+        float settle=Mathf.Sin(Mathf.Pi*Mathf.SmoothStep(.66f,1,t));
+        art.Quaternion=from.Slerp(Quaternion.Identity,push)*Quaternion.FromEuler(new(.13f*settle,.085f*gather,.095f*gather));
         art.Position=fromHeight.Lerp(Vector3.Up*.008f,push);
-        if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.18f*(1-push),0,0);
+        if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.18f*(1-push)-.18f*gather-.08f*settle,-.09f*gather,0);
         // How much the start pose still shows, and how firmly the paws are planted. From a crawl
         // the paws come off the ground at once (turned up about the shoulders, so they do not
         // drag), and the body is carried up by the feet.
@@ -468,7 +479,7 @@ public partial class ImportedChao : Node3D
             if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw)
             {
                 var planted=fromCrawl ? Quaternion.FromEuler(new(CrawlPawReach-crawlLift,side*.22f,side*.26f)) : TowardFloor(paw,side,.35f);
-                var target=paw.Quaternion.Normalized().Slerp(planted,brace);
+                var target=paw.Quaternion.Normalized().Slerp(planted,fromCrawl ? brace : Mathf.Clamp(brace+side*.13f*settle,0,1));
                 paw.Quaternion=model.riseFrom.TryGetValue(paw,out var start) ? start.Slerp(target,leave) : target;
             }
             if (art.FindChild("Foot"+suffix,true,false) is Node3D foot && model.riseFrom.TryGetValue(foot,out var footStart))
@@ -504,8 +515,27 @@ public partial class ImportedChao : Node3D
         ApplySleepPose(art,0,manners);
         var rotation=art.Quaternion;
         var height=art.Position;
-        art.Quaternion=Quaternion.Identity.Slerp(rotation,t);
-        art.Position=(Vector3.Up*.034f).Lerp(height,t);
+        float fold=Mathf.Sin(Mathf.Pi*Mathf.SmoothStep(0,.58f,t));
+        float lower=Mathf.SmoothStep(.10f,.94f,t);
+        float brace=Mathf.Sin(Mathf.Pi*Mathf.SmoothStep(.06f,.91f,t));
+        art.Quaternion=Quaternion.Identity.Slerp(rotation,lower)*Quaternion.FromEuler(new(.16f*fold,0,-.09f*brace));
+        art.Position=(Vector3.Up*.008f).Lerp(height,lower);
+        if(art.FindChild("HeadPivot",true,false) is Node3D head)
+            head.Rotation=head.Rotation*lower+new Vector3(.19f*fold+.28f*brace,0,.05f*brace);
+        foreach(int side in new[]{-1,1})
+        {
+            string suffix=side<0 ? "L" : "R";
+            if(art.FindChild("Paddle"+suffix,true,false) is Node3D arm && !ChaoGrip.OwnsArm(art,side>0))
+            {
+                float load=Mathf.Sin(Mathf.Pi*Mathf.SmoothStep(.06f+side*.035f,.91f,t));
+                arm.Quaternion=Quaternion.Identity.Slerp(arm.Quaternion.Normalized(),lower)
+                    .Slerp(TowardFloor(arm,side,.32f),load);
+            }
+            if(art.FindChild("Foot"+suffix,true,false) is Node3D foot)
+                foot.Rotation=foot.Rotation*lower+new Vector3(-.46f*brace,side*.16f*brace,0);
+        }
+        KeepLimbsAttached(art);
+        RestOnFloor(art,brace,.12f);
         CloseEyes(art,t>.7f);
     }
 
@@ -552,7 +582,10 @@ public partial class ImportedChao : Node3D
         float local=Mathf.PosMod(phase,Mathf.Tau);
         if (local<Mathf.Pi) return (stride*(1-2*local/Mathf.Pi),0);
         float swing=(local-Mathf.Pi)/Mathf.Pi;
-        return (-stride*Mathf.Cos(swing*Mathf.Pi),lift*Mathf.Sin(swing*Mathf.Pi));
+        // Continue backwards briefly through toe-off and match stance velocity at contact.
+        float wave=Mathf.Sin(swing*Mathf.Pi);
+        return (stride*(2*swing-1-2*Mathf.Sin(swing*Mathf.Tau)/Mathf.Pi),
+            lift*wave*(1+.18f*Mathf.Sin(swing*Mathf.Tau)));
     }
 
     public static void Gait(Node3D art,float phase,bool moving,bool swimming,bool sprinting=false,bool struggling=false,bool distancePhase=false)
@@ -690,6 +723,8 @@ public partial class ImportedChao : Node3D
             // never from pulling paws or feet away from the body.
             if (crawler.wasCrawling){crawler.ApplyCrawlFeet();RestOnFloor(art,1,.08f);}
             // Guided flight is the last layer: nothing above (gait, crawl) is left on the limbs.
+            crawler.WeightTransfer(phase,distanceGait && !crawl && moving,sprinting,airborne && !flying,
+                water || flying || crawl || authoredPhase);
             crawler.FlightLayer(airborne && flying && !water);
         }
         KeepLimbsAttached(art);

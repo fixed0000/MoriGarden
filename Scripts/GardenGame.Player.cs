@@ -120,7 +120,9 @@ public partial class GardenGame
             var below=player.MoveAndCollide(Vector3.Down*(nearStones ? .72f : .34f),testOnly:true);
             lowStep=below!=null && below.GetNormal().Y>.58f;
         }
-        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldChao,verticalSpeed,inWater,player);
+        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldChao,verticalSpeed,inWater,player,
+            pickingItem || releasePose>0 || pettingTime>0 || treeReachTime>0 || offerTime>0 ||
+            heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null || machineLoad>0);
         playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-BodyDrop(.54f)*offerLean,1-Mathf.Exp(-12*dt)),0);
         bool wetNow=WaterArt.PlayerWet(zone,player.Position);
         bool wading=wetNow && grounded && speedNow>.2f;
