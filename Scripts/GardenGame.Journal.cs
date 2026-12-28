@@ -41,7 +41,7 @@ public partial class GardenGame
         if(walk is not {} past)return;walk=null;if(restoring)return;
         var team=ExpeditionJournalUi.Household(pet).Where(p=>pet.Expedition.LastTeamIds.Contains(p.Id)).Select(p=>(p.Id,p.State.Name));
         var story=ExpeditionJournal.Story(pet.Expedition,past,MeadowDiscoveries.Ids,team);
-        if(story.Visits>0)journal.TellStory(story,MeadowDiscoveries.Ids.Count(id=>ExpeditionJournal.Page(pet.Expedition,id)==JournalPage.Studied));
+        if(!story.Empty)journal.TellStory(story,MeadowDiscoveries.Ids.Count(id=>ExpeditionJournal.Page(pet.Expedition,id)==JournalPage.Studied));
     }
     // Says once when a Pet has filled a new page.
     private readonly HashSet<string> momentsKnown=new(StringComparer.Ordinal);
@@ -104,9 +104,10 @@ public partial class GardenGame
             Press(Key.N);Check(!JournalOpen,"N closes it");
             Seen("book-b","meadow/lost-kite",ChaoFindFeeling.Loves,.8f,pet.Expedition.ExplorationSeconds+20);pet.Expedition.ExplorationSeconds+=200;
             SwitchZone(GardenZone.Lobby);await Frames(3);
-            Check(journal.StoryText.Contains("BACK FROM WINDFALL MEADOW") && journal.StoryText.Contains("2 new finds ") && journal.StoryText.Contains(pet.Name+" fell in love with the old well") && journal.StoryText.Contains("Pip fell in love with the lost kite"),"The way home sums up the walk: "+journal.StoryText.Replace("\n"," / "));
+            Check(journal.StoryText.Contains("BACK FROM WINDFALL MEADOW") && journal.StoryText.Contains("2 new finds ") && journal.StoryText.Contains(pet.Name+" fell in love with the old well") && journal.StoryText.Contains("Pip fell in love with the lost kite"),"The way home sums up the walk: "+journal.StoryText.Replace("\n"," / "));Check(journal.StoryText.Contains("1 new moment") && !journal.StoryText.Contains("gift"),"It counts the first moments of this walk");
             SwitchZone(GardenZone.Expedition);await Frames(3);Check(journal.StoryText=="","A new walk puts the card away");
             SwitchZone(GardenZone.Lobby);await Frames(3);Check(journal.StoryText=="","A walk without a visit has no card");SwitchZone(GardenZone.Expedition);await Frames(3);
+            ExpeditionKeepsakes.Give(pet.Expedition,"book-a","clover");SwitchZone(GardenZone.Lobby);await Frames(3);Check(journal.StoryText.Contains("1 new gift") && !journal.StoryText.Contains("moment"),"A present alone is worth a card");pet.Expedition.Keepsakes.Clear();SwitchZone(GardenZone.Expedition);await Frames(3);
             var json=System.Text.Json.JsonSerializer.Serialize(pet);Check(!json.Contains("journal",StringComparison.OrdinalIgnoreCase),"The journal adds nothing to the save");
             if(drawn && OS.GetCmdlineUserArgs().Contains("--journal-review"))
             {
@@ -128,7 +129,9 @@ public partial class GardenGame
                 OpenJournal();journal.TurnToMoments();await Frames(10);await Shot("journal-moments");journal.TurnToPets();await Frames(40);await Shot("journal-pets");journal.SelectPet("book-a");await Frames(40);await Shot("journal-pets-2");journal.Close();
                 foreach(var memory in pet.Expedition.Discoveries.Values)foreach(var r in memory.Objects.Where(r=>r.Visits>0).Take(3))r.StudiedAt=pet.Expedition.ExplorationSeconds+5;
                 foreach(var memory in pet.Expedition.Discoveries.Values){memory.Rewarded.Remove("meadow/lost-kite");if(memory.Find("meadow/lost-kite") is {} r)r.Visits=0;}
-                walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);foreach(string id in new[]{"meadow/lost-kite"})Seen("book-a",id,ChaoFindFeeling.Amazed,.7f,pet.Expedition.ExplorationSeconds+60);pet.Expedition.ExplorationSeconds+=700;
+                foreach(string id in new[]{"rain-dance","rainbow","puddle"})pet.Expedition.Moments.Remove(id);
+                walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);foreach(string id in new[]{"rain-dance","rainbow","puddle"})ExpeditionMoments.Mark(pet.Expedition,"book-a",id);foreach(string id in new[]{"feather","heart"})ExpeditionKeepsakes.Give(pet.Expedition,"book-b",id);
+                foreach(string id in new[]{"meadow/lost-kite"})Seen("book-a",id,ChaoFindFeeling.Amazed,.7f,pet.Expedition.ExplorationSeconds+60);pet.Expedition.ExplorationSeconds+=700;
                 SwitchZone(GardenZone.Lobby);await Frames(90);await Shot("journal-story");GD.Print("JOURNAL_PICTURES "+journal.PicturesReady);
             }
             GD.Print($"JOURNAL_CHECK_OK: {checks} checks");GetTree().Quit();

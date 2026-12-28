@@ -150,6 +150,24 @@ internal sealed partial class ExpeditionJournalUi
             void Fill(){foreach(var (id,at) in places)if(GodotObject.IsInstanceValid(at) && pictures.TryGetValue(id,out var picture))at.Texture=picture;}
             Fill();PictureReady+=Fill;card.TreeExiting+=()=>PictureReady-=Fill;y+=74;
         }
+        // The first time for a moment or a present.
+        int extra=story.Stamps.Count+story.Gifts.Count;
+        if(extra>0)
+        {
+            const float side=48;const int most=6;var presents=new List<(string Id,TextureRect At)>();int n=0;
+            // At least one place is left for the presents.
+            foreach(string id in story.Stamps.Take(most-Math.Min(2,story.Gifts.Count)))
+                Add(card,new Stamp { Moment=ExpeditionMoments.Find(id)!,Seen=true,Scale=Vector2.One*(side/88),MouseFilter=Control.MouseFilterEnum.Ignore },new(18+n++*56,y,88,88));
+            foreach(string id in story.Gifts.Take(most-n))
+            {
+                Box(card,new(18+n*56,y,side,side),new("e9f0dc"),8,Line,1);
+                presents.Add((id,Add(card,new TextureRect { ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore },new(21+n++*56,y+3,side-6,side-6))));
+            }
+            void Wrap(){foreach(var (id,at) in presents)if(GodotObject.IsInstanceValid(at) && giftPictures.TryGetValue(id,out var picture))at.Texture=picture;}
+            if(presents.Count>0){Wrap();GiftReady+=Wrap;card.TreeExiting+=()=>GiftReady-=Wrap;TakeGiftPictures();}
+            string Count(int number,string what)=>number==0 ? "" : $"{number} new {what}{(number==1 ? "" : "s")}";
+            Say(card,string.Join("  ·  ",new[]{Count(story.Stamps.Count,"moment"),Count(story.Gifts.Count,"gift")}.Where(s=>s!="")),14,new(18,y+side+3,340,22),Faint);y+=side+32;
+        }
         foreach(var (_,name,taste) in story.Moments)
         {
             Add(card,new FeelingDot { Feeling=taste.Feeling,MouseFilter=Control.MouseFilterEnum.Ignore },new(18,y+2,20,20));
@@ -157,7 +175,7 @@ internal sealed partial class ExpeditionJournalUi
             var line=Wrapped(card,name+" "+char.ToLowerInvariant(text[0])+text[1..],15,new(46,y,312,42),Ink);y+=line.GetLineCount()>1 ? 46 : 27;
         }
         Say(card,"N · Journal",13,new(18,y+4,200,20),Faint);y+=32;
-        card.SetAnchorsPreset(Control.LayoutPreset.CenterRight);card.OffsetLeft=-394;card.OffsetRight=-18;card.OffsetTop=-y/2;card.OffsetBottom=y/2;cardTime=0;card.Modulate=Colors.Transparent;
+        card.SetAnchorsPreset(Control.LayoutPreset.CenterRight);card.OffsetLeft=-394;card.OffsetRight=-18;float low=Mathf.Min(y/2,146);card.OffsetTop=low-y;card.OffsetBottom=low;cardTime=0;card.Modulate=Colors.Transparent;
     }
     internal void HideStory(){if(card==null)return;RemoveChild(card);card.QueueFree();card=null;}
     private void ShowStory(float dt)

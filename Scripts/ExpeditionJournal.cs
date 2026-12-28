@@ -9,8 +9,9 @@ public sealed record JournalTaste(string Id,ChaoFindFeeling Feeling,float Liking
 // One Pet as an explorer: how much it has found, what it loves and what it keeps away from.
 public sealed record JournalProfile(int Found,string Rank,IReadOnlyList<JournalTaste> Loves,IReadOnlyList<JournalTaste> Avoids,IReadOnlyList<(DiscoveryKind Kind,float Level)> Interests);
 // A walk is only a moment to look back to: when it began and which pages were filled by then.
-public sealed record JournalWalk(double Began,IReadOnlySet<string> Known);
-public sealed record JournalStory(double Seconds,IReadOnlyList<string> Fresh,IReadOnlyList<(string PetId,string Name,JournalTaste Taste)> Moments,int Visits);
+public sealed record JournalWalk(double Began,IReadOnlySet<string> Known,IReadOnlySet<string> Stamps,IReadOnlySet<string> Gifts);
+public sealed record JournalStory(double Seconds,IReadOnlyList<string> Fresh,IReadOnlyList<(string PetId,string Name,JournalTaste Taste)> Moments,int Visits,IReadOnlyList<string> Stamps,IReadOnlyList<string> Gifts)
+{ public bool Empty=>Visits==0 && Stamps.Count==0 && Gifts.Count==0; }
 public sealed record JournalOpinion(string PetId,string Name,ChaoFindFeeling? Feeling,float Liking,int Visits,double At);
 
 // What the expedition journal knows about a find. It is read from the memories of the Pets and stores nothing itself.
@@ -45,7 +46,8 @@ public static class ExpeditionJournal
             memory.Affinity.Where(a=>a.Value>.001f).OrderByDescending(a=>a.Value).ThenBy(a=>a.Key).Take(4).Select(a=>(a.Key,Math.Clamp(a.Value/most,0,1))).ToArray());
     }
     public static JournalWalk Begin(ExpeditionProgress progress,IEnumerable<string> ids)=>
-        new(progress.ExplorationSeconds,ids.Where(id=>Page(progress,id)==JournalPage.Studied).ToHashSet(StringComparer.Ordinal));
+        new(progress.ExplorationSeconds,ids.Where(id=>Page(progress,id)==JournalPage.Studied).ToHashSet(StringComparer.Ordinal),
+            progress.Moments.Keys.ToHashSet(StringComparer.Ordinal),progress.Keepsakes.Keys.ToHashSet(StringComparer.Ordinal));
     // What a walk was about: the new pages and, for each Pet, the one find that moved it most.
     public static JournalStory Story(ExpeditionProgress progress,JournalWalk walk,IReadOnlyCollection<string> ids,IEnumerable<(string Id,string Name)> pets)
     {
@@ -57,7 +59,8 @@ public static class ExpeditionJournal
             if(seen.Where(r=>r.Feeling!=null).OrderByDescending(r=>r.Feeling switch{ChaoFindFeeling.Bored or ChaoFindFeeling.Unsure=>0,ChaoFindFeeling.Loves or ChaoFindFeeling.Scared=>.5f,_=>.25f}+Math.Abs(r.Liking ?? 0)).ThenBy(r=>r.StudiedAt).FirstOrDefault() is {} top)
                 moments.Add((id,name,new(top.Id,top.Feeling!.Value,top.Liking ?? 0)));
         }
-        return new(Math.Max(0,progress.ExplorationSeconds-walk.Began),ids.Where(id=>!walk.Known.Contains(id) && Page(progress,id)==JournalPage.Studied).ToArray(),moments,visits);
+        return new(Math.Max(0,progress.ExplorationSeconds-walk.Began),ids.Where(id=>!walk.Known.Contains(id) && Page(progress,id)==JournalPage.Studied).ToArray(),moments,visits,
+            ExpeditionMoments.All.Select(m=>m.Id).Where(id=>progress.Moments.ContainsKey(id) && !walk.Stamps.Contains(id)).ToArray(),ExpeditionKeepsakes.All.Select(k=>k.Id).Where(id=>progress.Keepsakes.ContainsKey(id) && !walk.Gifts.Contains(id)).ToArray());
     }
     public static string Thinks(JournalOpinion opinion)
     {

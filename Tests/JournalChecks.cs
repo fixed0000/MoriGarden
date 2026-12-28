@@ -30,6 +30,9 @@ internal static class JournalChecks
         var story=ExpeditionJournal.Story(progress,walk,many,new[]{("one","Fern"),("two","Pip")});
         check(story.Fresh.SequenceEqual(new[]{"meadow/b","meadow/c"}) && story.Visits==2 && Math.Abs(story.Seconds-300)<.01,"The story counts the new pages and the time, not the berries");
         check(story.Moments.Count==1 && story.Moments[0].Name=="Fern" && story.Moments[0].Taste is {Id:"meadow/c",Feeling:ChaoFindFeeling.Scared},"The strongest moment of a Pet is told, and nothing about a Pet that saw nothing");
+        check(story.Stamps.Count==0 && story.Gifts.Count==0 && !story.Empty && ExpeditionJournal.Story(progress,ExpeditionJournal.Begin(progress,many) with{Began=500},many,Array.Empty<(string,string)>()).Empty,"Nothing new, nothing to tell");
+        var gifted=new ExpeditionProgress();ExpeditionMoments.Mark(gifted,"one","rainbow");var stroll=ExpeditionJournal.Begin(gifted,many);ExpeditionMoments.Mark(gifted,"one","rainbow");ExpeditionMoments.Mark(gifted,"one","puddle");ExpeditionKeepsakes.Give(gifted,"one","clover");
+        var tale=ExpeditionJournal.Story(gifted,stroll,many,new[]{("one","Fern")});check(tale.Stamps.SequenceEqual(new[]{"puddle"}) && tale.Gifts.SequenceEqual(new[]{"clover"}) && !tale.Empty,"First moments and presents of a walk belong to its story");
         var self=ExpeditionJournal.Profile(progress,"one",many);
         check(self.Found==3 && self.Rank=="Explorer" && self.Loves.Single().Id=="meadow/a" && self.Avoids.Single().Id=="meadow/c" && self.Interests.Count>0 && self.Interests[0].Level<=1,"A Pet's page tells what it loves and what it keeps away from");
         int pets=progress.Discoveries.Count;check(ExpeditionJournal.Profile(progress,"nobody",many).Found==0 && progress.Discoveries.Count==pets,"Looking at a Pet that stayed at home creates no memory");

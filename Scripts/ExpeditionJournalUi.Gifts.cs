@@ -14,6 +14,7 @@ internal sealed partial class ExpeditionJournalUi
     private Button giftsTab=null!;
     private bool takingGifts;
     internal bool GiftsOpen=>Open && giftsPage.Visible;
+    private event Action? GiftReady;
     internal int GiftPictures=>giftPictures.Count;
     internal string GiftText(string id)=>gifts[id] is var g ? g.Title.Text+" | "+g.Text.Text+" | "+g.When.Text : "";
     private void BuildGifts(Control book)
@@ -61,7 +62,7 @@ internal sealed partial class ExpeditionJournalUi
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             if(!IsInsideTree())return;
             var image=port.GetTexture().GetImage();model.QueueFree();port.RemoveChild(model);
-            giftPictures[gift.Id]=ImageTexture.CreateFromImage(image);gifts[gift.Id].Picture.Texture=giftPictures[gift.Id];
+            giftPictures[gift.Id]=ImageTexture.CreateFromImage(image);gifts[gift.Id].Picture.Texture=giftPictures[gift.Id];GiftReady?.Invoke();
         }
         port.QueueFree();takingGifts=false;
     }
