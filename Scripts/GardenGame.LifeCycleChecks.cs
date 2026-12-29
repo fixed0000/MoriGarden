@@ -78,16 +78,16 @@ public partial class GardenGame
             ImportedTamagochi.ApplyDevelopment(friendArt,main);ImportedTamagochi.ApplyDevelopment(resident.Art,other);
             var field=typeof(ImportedTamagochi).GetField("development",BindingFlags.NonPublic|BindingFlags.Instance)!;
             var before=(Vector3)field.GetValue(friendArt)!;var oldMain=friendArt;var oldResident=resident.Art;
-            AdvanceMoriLife(.1f);resident.AdvanceGrowth(.1f);
+            var sizes=(friendArt.Scale,resident.Art.Scale);AdvanceMoriLife(.1f);resident.AdvanceGrowth(.1f);
             Check(main.LifeStage=="Second evolution" && other.LifeStage=="Second evolution" && ReferenceEquals(friendArt,oldMain) && ReferenceEquals(resident.Art,oldResident),"second-evolution threshold never rebuilds or resets either live model");
-            Check(before.DistanceTo((Vector3)field.GetValue(friendArt)!)<.001f,"visual development is continuous across the second-evolution threshold");
+            Check(before==(Vector3)field.GetValue(friendArt)! && sizes==(friendArt.Scale,resident.Art.Scale),"size and figure do not change outside a cocoon, across the second-evolution threshold too");
             main.AgeSeconds=2*PetState.SecondsPerTamagochiYear+12;other.AgeSeconds=3*PetState.SecondsPerTamagochiYear+7;Save();
             var roster=pet.GardenEggs.Where(e=>e.Tamagochi!=null).ToDictionary(e=>e.Id,e=>e.Tamagochi!);roster["main"]=pet;var bridge=new TamagochiEditorBridge(directory);bridge.Poll(roster,true);
             var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"tamagochi-editor-state.json")))!;var row=snapshot["tamagochi"]!.AsArray().Single(r=>r!["id"]!.GetValue<string>()=="main")!["lifeCycle"]!;
             Check(row["ageYears"]!.GetValue<int>()==2 && row["stage"]!.GetValue<string>()=="Second evolution","Tamagochi Editor snapshot reports canonical years and stage");
             var previousProgress=main.SecondEvolutionProgress;pet=SaveStore.Load(savePath,out _);mainActivity=null;SwitchZone(GardenZone.Garden,restoring:true);friendArt.QueueFree();friendArt=BuildLifeArt();
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            Check(pet.SecondEvolutionProgress==previousProgress && ((Vector3)field.GetValue(friendArt)!).X>1 && pet.GardenEggs.Select(e=>e.Id).SequenceEqual(originalIds),"loaded adult retains progressive appearance and every saved resident ID");
+            Check(pet.SecondEvolutionProgress==previousProgress && before.IsEqualApprox((Vector3)field.GetValue(friendArt)!) && pet.GardenEggs.Select(e=>e.Id).SequenceEqual(originalIds),"loaded adult keeps its figure and every saved resident ID");
             Check(TamagochiBody.Collider(friend)?.Shape is CapsuleShape3D loaded &&
                 loaded.Height>TamagochiBodyShape.Capsule.Height,"loading reapplies the grown collision profile");
             File.WriteAllText(Path.Combine(directory,"life-cycle-check.json"),JsonSerializer.Serialize(new{passed=true,checks}));GD.Print("LIFE_CYCLE_SCENE_OK");GetTree().Quit();

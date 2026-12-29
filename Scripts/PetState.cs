@@ -228,7 +228,7 @@ public sealed partial class PetState
         if (IsEgg || InCocoon || grown!=Child || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
         EnsureStatistics();
         // The cocoon looks back at everything the child practised; from here on the specialization never changes.
-        specialization=DominantAbility;grown=Adult;
+        specialization=DominantAbility;grown=Adult;SettleLook();
         AdultSeconds=0;EvolutionFoodSeconds=0;
         Statistics!.Promote(specialization==Normal ? "Stamina" : specialization);
         return true;

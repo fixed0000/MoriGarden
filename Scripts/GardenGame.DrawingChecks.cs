@@ -761,6 +761,12 @@ public partial class GardenGame
                 Check(look.Mouth==(int)ImportedTamagochi.MouthOf(egg.Id,egg.Tamagochi!) && look.Child==(egg.Tamagochi!.Form=="seed") && Mathf.Abs(look.Size-art.Scale.Y)<.001f,$"its born mouth, age and size are read from the model (mouth {look.Mouth}, {(look.Child ? "young" : "grown")}, size {look.Size:0.00})");
             }
             var mine=DrawingLook("main")!;
+            if(pet.Grown)
+            {
+                // A grown default pet has the colours of its design; as a child it is pink with cream paws.
+                var (skin,paws,_)=TamagochiLook.Of(pet).Colours(null);Check(mine.Body==skin.ToHtml(false) && mine.Paws==paws.ToHtml(false),$"the grown default pet is drawn in the colours of its design ({pet.Specialization} {pet.FormAlignment})");
+                string form=pet.Form;pet.Form="seed";ImportedTamagochi.ApplyDevelopment(friendArt,pet);mine=DrawingLook("main")!;pet.Form=form;ImportedTamagochi.ApplyDevelopment(friendArt,pet);
+            }
             Check(mine.Body==ImportedTamagochi.DefaultSkin.ToHtml(false) && mine.Paws==ImportedTamagochi.DefaultPaws.ToHtml(false) && mine.Iris==ImportedTamagochi.DefaultIris.ToHtml(false),"the default pet is pink with cream paws and dark eyes");
             var ideas=new DrawingIdeaContext(A,a.Id,"garden",DrawingPeers(a.Id),DrawingTint(a.Id),DrawingLook);
             TamagochiDrawingRecord Of(string theme,string subject,int level,int seed,string tint="")=>TamagochiDrawingIdeas.Record(ideas,new(new(theme,subject,"",tint,1,""),Array.Empty<DrawingIdeaOption>()),level,pet.GardenSeconds,seed,"models-"+theme+level+"-"+seed+subject);

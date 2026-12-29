@@ -33,7 +33,7 @@ public partial class ImportedTamagochi
         if(GetChildCount()==0)return bottom;
         foreach(var node in GetChild(0).FindChildren("*","MeshInstance3D",true,false))
         {
-            if(node is not MeshInstance3D mesh || mesh.Mesh==null || !mesh.IsVisibleInTree())continue;
+            if(node is not MeshInstance3D mesh || mesh.Mesh==null || !mesh.IsVisibleInTree() || mesh.Name==CrestedHead)continue;
             if(!stadiumVertices.TryGetValue(mesh,out var vertices))
             {
                 var points=new List<Vector3>();for(int i=0;i<mesh.Mesh.GetSurfaceCount();i++)points.AddRange(mesh.Mesh.SurfaceGetArrays(i)[(int)Mesh.ArrayType.Vertex].AsVector3Array());

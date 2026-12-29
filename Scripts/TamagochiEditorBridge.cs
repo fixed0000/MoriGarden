@@ -23,6 +23,8 @@ internal sealed class TamagochiEditorBridge
             && p.Name!=nameof(PetState.Stadium) && p.Name!=nameof(PetState.Athletics)
             // Started by the "evolution" request only; the timer itself stays editable.
             && p.Name!=nameof(PetState.ChaosCocoon)
+            // Follows the Alignment set here, or the last cocoon.
+            && p.Name!=nameof(PetState.LookAlignment)
             // The star balance belongs to the player, not to one Tamagochi: only the separate "player" request edits it.
             && p.Name!=nameof(PetState.Stars)
             && p.Name!=nameof(PetState.Statistics) && p.Name!=nameof(PetState.StatSchemaVersion) && p.Name!=nameof(PetState.StatReincarnations)
@@ -138,6 +140,7 @@ internal sealed class TamagochiEditorBridge
                             if(value==null && field.PropertyType!=typeof(string))throw new ArgumentException("Missing parameter: "+key);
                             field.SetValue(next,value?.Deserialize(field.PropertyType));
                         }
+                        if(patch.ContainsKey(nameof(PetState.AlignmentValue)))next.SettleLook(); // set by hand: shown at once
                         foreach(var (name,record) in stats)
                             {
                                 var old=JsonSerializer.SerializeToNode(next.Stat(name))!.AsObject();

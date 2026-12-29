@@ -125,7 +125,7 @@ internal sealed partial class ExpeditionJournalUi
         internal Portrait(SubViewport port,ExpeditionPet pet)
         {
             this.port=port;root=new Node3D();port.AddChild(root);art=GardenEgg.BuildTamagochiArt(root,pet.State,pet.Color);ImportedTamagochi.BindPresentation(art,pet.State,false,pet.Id);
-            port.GetNode<Camera3D>("Eye").LookAtFromPosition(new(.54f,.44f,1.26f),new(0,.232f,0));
+            TamagochiFigure.Portrait(port.GetNode<Camera3D>("Eye"),new(.54f,.44f,1.26f),new(0,.232f,0),pet.State);
         }
         internal void Move(float dt){time+=dt;root.Rotation=new(0,.18f*Mathf.Sin(time*.6f),0);}
         internal void Remove(){port.RemoveChild(root);root.QueueFree();}

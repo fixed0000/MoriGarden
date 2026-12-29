@@ -108,9 +108,9 @@ public partial class ImportedTamagochi : Node3D
         // Keep the current reach until the item executor releases its contact.
         if(TamagochiGrip.Owned(model))return;
         model.TakeFigure(TamagochiFigure.Of(state));
-        model.development=TamagochiFigure.Development(state);
+        model.development=TamagochiFigure.Of(state).Body;model.TakeLook(TamagochiLook.Of(state));
         if(!model.tracked && model.softBody!=null)model.softBody.Scale=model.development; // right from the first picture
-        TamagochiBody.Apply(model,state,model.development);
+        TamagochiBody.Apply(model,state,TamagochiFigure.Common(state).Body); // the same room for every specialization of a stage
     }
 
     public override void _PhysicsProcess(double delta)
@@ -370,7 +370,7 @@ public partial class ImportedTamagochi : Node3D
                 var pose=(LyingBasis(key)*new Basis(Vector3.Right,backTilt*(1-Mathf.Abs(key)/88))).Scaled(scale);
                 foreach (var node in art.GetChild(0).FindChildren("*","MeshInstance3D",true,false))
                 {
-                    if (node is not MeshInstance3D mesh || mesh.Mesh==null || !mesh.IsVisibleInTree()) continue;
+                    if (node is not MeshInstance3D mesh || mesh.Mesh==null || !mesh.IsVisibleInTree() || mesh.Name==CrestedHead) continue; // it lies on its soft crest
                     var relative=inverse*mesh.GlobalTransform;
                     for (int surface=0;surface<mesh.Mesh.GetSurfaceCount();surface++)
                         foreach (var vertex in mesh.Mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
@@ -1140,7 +1140,7 @@ public partial class ImportedTamagochi : Node3D
         var orbColor=EmotionOrb.OrbColor;
         var light=GardenArt.Ball(orb,Vector3.Zero,new(.062f,.062f,.062f),orbColor);
         light.MaterialOverride=GardenArt.Material(orbColor,true);
-        if(!FirstModel){light.Mesh=DropMesh();light.Scale=Vector3.One;}
+        if(!FirstModel){light.Mesh=DropMesh();light.Scale=Vector3.One;orb.LightMesh=light;}
         return model;
     }
 }

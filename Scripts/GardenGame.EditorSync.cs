@@ -37,8 +37,11 @@ public partial class GardenGame
                             bool changedArt=entry.Tamagochi?.Form!=edited.Form || entry.Tamagochi?.LifeStage!=edited.LifeStage || entry.Tamagochi?.Stage!=edited.Stage;
                             bool preserve=entry.Tamagochi?.CanAct==true && edited.CanAct;
                             entry.Tamagochi=edited;
-                            if (changedArt && GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
-                                resident.RefreshArt(preserve);
+                            if (GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
+                            {
+                                if (changedArt) resident.RefreshArt(preserve);
+                                else ImportedTamagochi.ApplyDevelopment(resident.Art,edited); // the look of its Alignment
+                            }
                         }
                     }
                     else
@@ -47,6 +50,7 @@ public partial class GardenGame
                         bool preserve=pet.CanAct && edited.CanAct;
                         pet=edited;
                         if (changedArt) ReplaceMoriModel(preserve);
+                        else ImportedTamagochi.ApplyDevelopment(friendArt,pet);
                     }
                     RebindGardenExecutors(editor.EditedTarget,edited);
                     if(editor.CreatedId is {} createdId)AddEditorCreatedResident(createdId);

@@ -125,15 +125,18 @@ internal sealed class TamagochiGrip
     }
     // How far the worse of two contact points lies outside natural reach (0 when both are
     // reachable): beyond the arm's full give, or closer to the shoulder than the arm can fold.
+    // Measured in the shoulder's own space, as ReachPaw moves the paw: a grown body is longer than it is deep, so its
+    // arm reaches less far forward than up.
     internal static float Shortfall(Node3D art,Vector3 left,Vector3 right)
     {
-        if(!Shoulder(art,false,out var l,out float lr) || !Shoulder(art,true,out var r,out float rr))return float.PositiveInfinity;
-        static float Out(Vector3 joint,float reach,Vector3 at)
+        return Mathf.Max(Out(false,left),Out(true,right));
+        float Out(bool isRight,Vector3 at)
         {
-            float d=joint.DistanceTo(at),fold=reach*(1-ImportedTamagochi.ArmFold)/(1+ImportedTamagochi.ArmGive);
-            return Mathf.Max(0,Mathf.Max(d-reach,fold-d));
+            if(art.FindChild(isRight ? "PaddleR" : "PaddleL",true,false) is not Node3D paw || paw.GetParent() is not Node3D parent)return float.PositiveInfinity;
+            var (pivot,_,length)=ImportedTamagochi.ArmAtRest(art,paw);var toward=parent.ToLocal(at)-pivot;float d=toward.Length();
+            float beyond=Mathf.Max(d-length*(1+ImportedTamagochi.ArmGive),length*(1-ImportedTamagochi.ArmFold)-d);
+            return beyond<=0 ? 0 : d<1e-5f ? beyond*parent.GlobalBasis.Scale.Y : (parent.GlobalBasis*(toward/d*beyond)).Length();
         }
-        return Mathf.Max(Out(l,lr,left),Out(r,rr,right));
     }
     internal const float ContactTolerance=.006f;
     internal static bool Reachable(Node3D art,Vector3 left,Vector3 right)=>Shortfall(art,left,right)<=ContactTolerance;

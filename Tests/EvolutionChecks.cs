@@ -114,6 +114,17 @@ internal static class EvolutionChecks
         var before=Child(("Run",200));string abilities=JsonSerializer.Serialize(before.Statistics);before.AlignmentValue=-80;check(JsonSerializer.Serialize(before.Statistics)==abilities && before.DominantAbility=="Run","the Alignment touches neither abilities nor type");
 
         // ---- The editor's bridge. ----
+        // The look: decided when a cocoon opens, the same until the next one, kept in a save and found again for an old one.
+        {
+            var p=new PetState{IsEgg=false};p.Stat("Fly").Level=6;p.AlignmentValue=50;p.ChildSeconds=PetState.FirstEvolutionSeconds;
+            check(p.FormAlignment=="Neutral" && p.LookAlignment==null,"a child has no look of an Alignment yet");
+            p.AdvanceLife(.1f);p.AdvanceLife(9);check(p is {Stage:"Adult",Specialization:"Fly",FormAlignment:"Light"},"the look is that of the moment the cocoon opened");
+            p.AlignmentValue=-80;p.AdvanceLife(60);check(p.Alignment=="Dark" && p.FormAlignment=="Light","later treatment changes the Alignment, not the look");
+            var saved=JsonSerializer.Serialize(p);var again=JsonSerializer.Deserialize<PetState>(saved)!;again.Validate();check(again.FormAlignment=="Light" && again.Alignment=="Dark","the look is in the save");
+            var node=JsonNode.Parse(saved)!.AsObject();node.Remove("LookAlignment");var old=JsonSerializer.Deserialize<PetState>(node.ToJsonString())!;old.Validate();old.AlignmentValue=90;check(old.FormAlignment=="Dark","a save from before the looks takes the one of its Alignment and keeps it");
+            node["LookAlignment"]="Odd";var odd=JsonSerializer.Deserialize<PetState>(node.ToJsonString())!;odd.Validate();check(odd.FormAlignment=="Dark","an unknown look is replaced");
+            check(p.BeginChaosCocoon(ChaosEvolutionSource.Test) && p.FormAlignment=="Light","a closed cocoon still keeps the old look");p.AdvanceLife(9);check(p is {Stage:"Chaos",Specialization:"Fly",FormAlignment:"Dark"},"the Chaos cocoon looks at the Alignment anew");
+        }
         string box=Path.Combine(Path.GetTempPath(),"MoriEvolutionEditor-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(box);
         try
         {

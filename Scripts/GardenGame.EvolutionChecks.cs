@@ -52,6 +52,17 @@ public partial class GardenGame
             foreach(var p in plan)State(p.Item1).CocoonSeconds=.05f;await Until(()=>plan.All(p=>!State(p.Item1).InCocoon));
             Check(plan.All(p=>State(p.Item1) is var s && s.Stage=="Adult" && s.Specialization==p.Item4 && s.AlignmentValue==p.Item5),"Each emerges with the type it practised: "+string.Join(", ",plan.Select(p=>$"{p.Item2} {State(p.Item1).Specialization} {State(p.Item1).Alignment}")));
             Check(plan.All(p=>Mathf.IsEqualApprox(Size(p.Item1),1.06f) && Tall(p.Item1)>.43f) && plan.Select(p=>Tall(p.Item1)).Distinct().Count()==1,"New adults are larger, taller in proportion and equal among the types");Eyes("Adult");
+            // The design: a head for each type and Alignment, decided when the cocoon opened.
+            Mesh? Crest(string id)=>Node(id).Art.FindChild(ImportedTamagochi.CrestedHead,true,false) is MeshInstance3D m ? m.Mesh : null;
+            Check(plan.All(p=>Crest(p.Item1)==TamagochiForms.Mesh("Head"+p.Item4+State(p.Item1).Alignment)) && plan.Select(p=>Crest(p.Item1)).Distinct().Count()==5,"Five types, five different heads");
+            foreach(var p in plan)
+            {
+                var s=State(p.Item1);var (size,head)=(Size(p.Item1),Crest(p.Item1));float value=s.AlignmentValue,seconds=s.AdultSeconds;s.AdultSeconds=PetState.SecondEvolutionSeconds*1.2f;s.AlignmentValue=value>0 ? -90 : 90;
+                ImportedTamagochi.ApplyDevelopment(Node(p.Item1).Art,s);if(Size(p.Item1)!=size || Crest(p.Item1)!=head)throw new Exception(p.Item2+" changed outside a cocoon");s.AdultSeconds=seconds;s.AlignmentValue=value;
+                // A Pet from a coloured egg keeps that colour everywhere, whatever its Alignment.
+                foreach(string part in new[]{"Body_1",ImportedTamagochi.CrestedHead})if(((MeshInstance3D)Node(p.Item1).Art.FindChild(part,true,false)).MaterialOverride is not StandardMaterial3D {AlbedoTexture:null} paint || paint.AlbedoColor!=GardenEgg.Pigment(p.Item3))throw new Exception($"{p.Item2}: {part} lost the colour of its egg");
+            }
+            Check(true,"Size and looks stay between two cocoons, and so do the colours of the eggs");
             if(pictures)await EvolutionShot("adults");
             float adultHeight=Tall("reed");
             // Life goes on: a minute as adults.
@@ -89,6 +100,7 @@ public partial class GardenGame
             foreach(var p in plan)State(p.Item1).CocoonSeconds=.05f;await Until(()=>plan.All(p=>!State(p.Item1).InCocoon));
             Check(plan.All(p=>State(p.Item1) is var s && s.Stage=="Chaos" && s.LifeStage=="Chaos" && s.Specialization==p.Item4 && s.AlignmentValue==p.Item5 && s.CanAct),"All five take the Chaos form and keep type and Alignment");
             Check(plan.All(p=>Mathf.IsEqualApprox(Size(p.Item1),1.12f) && Tall(p.Item1)>adultHeight+.03f),$"The Chaos form is taller than an adult ({Tall("reed"):0.00} against {adultHeight:0.00} m)");Eyes("Chaos");
+            Check(plan.All(p=>Crest(p.Item1)==TamagochiForms.Mesh("HeadChaos"+State(p.Item1).Alignment)),"The Chaos form has a look of its own for each Alignment");
             if(pictures)await EvolutionShot("chaos");
             await Live("Chaos");
             Save();saved=SaveStore.Load(savePath,out _);Check(saved.GardenEggs.All(e=>e.Tamagochi is {Stage:"Chaos"} t && plan.Single(p=>p.Item1==e.Id) is var p && t.Specialization==p.Item4 && t.Alignment==State(e.Id).Alignment),"Saved and loaded in the Chaos form");
@@ -96,7 +108,7 @@ public partial class GardenGame
             var stand=Node("reed").Position;int shown=0;
             foreach(string stage in new[]{"Adult","Chaos"})foreach(string type in PetState.Specializations)foreach(float value in new[]{80f,0f,-80f})
             {
-                string status=Ask("reed",new{patch=new{Stage=stage,Specialization=type,AlignmentValue=value}});var s=State("reed");
+                string status=Ask("reed",new{patch=new{Stage=stage,Specialization=type,AlignmentValue=value}});var s=State("reed");string look=(stage=="Chaos" ? "HeadChaos" : "Head"+type)+s.Alignment;if(Crest("reed")!=TamagochiForms.Mesh(look))throw new Exception("Not the look "+look);
                 if(status!="Applied" || s.Stage!=stage || s.Specialization!=type || s.AlignmentValue!=value || !Mathf.IsEqualApprox(Size("reed"),stage=="Adult" ? 1.06f : 1.12f))throw new Exception($"{stage} {type} {value}: {status} {Size("reed")}");shown++;
             }
             Check(shown==30 && Node("reed").Position.DistanceTo(stand)<.2f,"All 30 combinations can be set in the running garden");

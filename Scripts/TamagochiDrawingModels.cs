@@ -107,12 +107,26 @@ public static partial class TamagochiDrawingComposer
                 if(y>0)y-=.17f*MathF.Exp(-x*x/.030f)*(level==2 ? 1.25f : 1);   // the dimple
                 shape.Add(Q(head,x*rx,y*ry));
             }
+            // The crest of a grown one stands behind the head: what grows on both sides, then what grows on top.
+            foreach(var (both,points) in Crests(look.Crest,look.Mood))foreach(float side in both ? new[]{-1f,1f} : new[]{1f})
+            {
+                var lock1=points.Select(p=>Q(head,p.X*side*big/.97f,p.Y*big/.97f)).ToList();
+                // Somebody already stands there: the crest goes behind that one and is not seen.
+                if(parts.Any(o=>o.Name.EndsWith(" figure") && !o.Name.StartsWith(part) && lock1.Any(p=>p.X>o.X+o.W*.08f && p.X<o.X+o.W*.92f && p.Y>o.Y && p.Y<o.Y+o.H)))continue;
+                Cover(lock1);Polygon(lock1,ink,part+" crest",Own(look.CrestColour));
+            }
             Cover(shape);Polygon(shape,ink,part,body);
             foreach(var (side,aim) in new[]{(-1f,left),(1f,right)})if(Raised(aim,side))Paw(side,aim);
             Look();
             // The light over the head: a small drop, point up.
             var drop=Q(head,0,ry+.20f);var light=Crayons["yellow"];var bead=new List<DrawPoint>();
-            for(int i=0;i<18;i++){float a=-MathF.PI/2+MathF.Tau*i/18,k=MathF.Max(0,-MathF.Sin(a));bead.Add(drop+P(MathF.Cos(a)*.060f*u*(1-.45f*MathF.Pow(k,3))/Aspect,MathF.Sin(a)*.060f*u*(1+.75f*MathF.Pow(k,5))));}
+            if(look.Mood=="Light")for(int i=0;i<10;i++){float a=-MathF.PI/2+MathF.Tau*i/10,r=(i%2==0 ? .085f : .040f)*u;bead.Add(drop+P(MathF.Cos(a)*r/Aspect,MathF.Sin(a)*r));}
+            else if(look.Mood=="Dark")
+            {
+                for(int i=0;i<=10;i++){float a=-1.05f-MathF.PI*1.33f*i/10;bead.Add(drop+P(MathF.Cos(a)*.075f*u/Aspect,MathF.Sin(a)*.075f*u));}
+                for(int i=0;i<=7;i++){float a=2.09f+(MathF.PI*2-2.09f*2+0)*i/7;bead.Add(drop+P((.040f+MathF.Cos(a)*.060f)*u/Aspect,MathF.Sin(a)*.060f*u));}
+            }
+            else for(int i=0;i<18;i++){float a=-MathF.PI/2+MathF.Tau*i/18,k=MathF.Max(0,-MathF.Sin(a));bead.Add(drop+P(MathF.Cos(a)*.060f*u*(1-.45f*MathF.Pow(k,3))/Aspect,MathF.Sin(a)*.060f*u*(1+.75f*MathF.Pow(k,5))));}
             if(lamp)Polygon(bead,level>=3 ? Crayons["orange"] : light,part+" light",light);
             Part(part+" figure",Q(feet,0,.58f),.80f*u*wide/Aspect,1.16f*u*tall);
 
@@ -148,6 +162,41 @@ public static partial class TamagochiDrawingComposer
                 for(int i=0;i<=n;i++){float a=MathF.Tau*turns*i/n,k=MathF.Min(1,i/(n*.72f));list.Add(at+P(MathF.Cos(a)*ax*k/Aspect,MathF.Sin(a)*ay*k));}
                 strokes.Add(new(list.Select(Clamp).ToArray(),c,MathF.Min(hand.Width,MathF.Max(.006f,MathF.Min(w*u*wide,t*u*tall)*1.3f)),false,name));
                 Part(name,at,w*2*u*wide/Aspect,t*2*u*tall);
+            }
+        }
+
+        // The crests from the front, from the middle of the head in shares of the pet's height (the head reaches .37 to the
+        // side and .29 up); Both: the same on the other side.
+        private static IEnumerable<(bool Both,DrawPoint[] Points)> Crests(string kind,string mood)
+        {
+            static DrawPoint[] At(params float[] v)=>Enumerable.Range(0,v.Length/2).Select(i=>new DrawPoint(v[2*i],v[2*i+1])).ToArray();
+            switch(kind)
+            {
+                case "Normal":
+                    yield return (false,At(-.06f,.20f,-.05f,.31f,.00f,.39f,.09f,.38f,.05f,.32f,.07f,.20f));
+                    if(mood is "Light" or "Dark")yield return (true,At(.14f,.20f,.28f,.38f,.32f,.12f));
+                    break;
+                case "Swim":yield return (true,At(.26f,.12f,.44f,.11f,.56f,-.03f,.55f,-.18f,.44f,-.11f,.30f,-.10f));break;
+                case "Fly":
+                    yield return (true,At(.30f,.02f,.54f,.04f,.36f,-.10f));
+                    yield return (true,At(.14f,.20f,.40f,.35f,.70f,.36f,.50f,.21f,.33f,.05f));
+                    break;
+                case "Run":
+                    yield return (true,At(.28f,.12f,.56f,.18f,.36f,-.06f));
+                    yield return (true,At(.12f,.21f,.38f,.42f,.32f,.10f));
+                    yield return (false,At(-.09f,.20f,.03f,.41f,.11f,.20f));
+                    break;
+                case "Power":yield return (true,At(.10f,.20f,.24f,.42f,.36f,.48f,.41f,.36f,.35f,.06f));break;
+                case PetState.Chaos when mood=="Light":
+                    yield return (true,At(.30f,.04f,.50f,.00f,.52f,-.20f,.42f,-.12f,.32f,-.10f));
+                    yield return (false,At(-.10f,.20f,-.11f,.38f,.00f,.58f,.11f,.38f,.10f,.20f));
+                    yield return (true,At(.12f,.20f,.24f,.42f,.46f,.56f,.48f,.32f,.34f,.06f));
+                    break;
+                case PetState.Chaos when mood=="Dark":yield return (true,At(.14f,.21f,.38f,.27f,.44f,.42f,.36f,.55f,.20f,.62f,.42f,.62f,.56f,.42f,.48f,.18f,.34f,.05f));break;
+                case PetState.Chaos:
+                    yield return (true,At(.30f,.06f,.48f,-.06f,.62f,-.30f,.46f,-.22f,.31f,-.11f));
+                    yield return (false,At(-.11f,.20f,-.08f,.40f,.02f,.50f,.12f,.42f,.11f,.20f));
+                    break;
             }
         }
 

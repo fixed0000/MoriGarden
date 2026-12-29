@@ -78,6 +78,11 @@ public partial class GardenGame
         chartHeader=Text(chartPanel,"MEDICAL CHART",23,new(22,12,700,34),GardenArt.Ink);
         var close=new Button{Text="Close",Position=new(836,12),Size=new(120,38)};chartPanel.AddChild(close);close.Pressed+=CloseMedicalChart;
         chartTabs=new TabContainer{Position=new(18,58),Size=new(944,566)};chartPanel.AddChild(chartTabs);
+        // Light paper behind the dark writing (the engine's own tabs are dark grey).
+        StyleBoxFlat Paper(string colour,int radius,int bottom){var box=new StyleBoxFlat{BgColor=new(colour),ContentMarginLeft=12,ContentMarginRight=12,ContentMarginTop=6,ContentMarginBottom=6,CornerRadiusTopLeft=radius,CornerRadiusTopRight=radius,CornerRadiusBottomLeft=bottom,CornerRadiusBottomRight=bottom};return box;}
+        chartTabs.AddThemeStyleboxOverride("panel",Paper("eef3e4",0,10));chartTabs.AddThemeStyleboxOverride("tab_selected",Paper("eef3e4",9,0));
+        chartTabs.AddThemeStyleboxOverride("tab_unselected",Paper("cfdccb",9,0));chartTabs.AddThemeStyleboxOverride("tab_hovered",Paper("dde8d6",9,0));
+        foreach(string part in new[]{"font_selected_color","font_unselected_color","font_hovered_color"})chartTabs.AddThemeColorOverride(part,new("24433f"));
         // Stats: the Tamagochi's own look, its identity and the five abilities from the shared statistics.
         var stats=new Control{Name="Stats"};chartTabs.AddChild(stats);
         var frame=new SubViewportContainer{Position=new(12,14),Size=new(230,300),Stretch=true};stats.AddChild(frame);
@@ -454,7 +459,8 @@ public partial class GardenGame
         foreach(var a in chart.Abilities)
         {
             Cell(a.Name);Cell($"Lv {a.Level}");Cell(a.Points.ToString());
-            var bar=new ProgressBar{MinValue=0,MaxValue=100,Value=a.Progress,CustomMinimumSize=new(200,24),ShowPercentage=true,Name="Progress_"+a.Name};
+            static StyleBoxFlat Paper(string colour){var box=new StyleBoxFlat{BgColor=new(colour)};box.SetCornerRadiusAll(6);return box;}
+            var bar=new ProgressBar{MinValue=0,MaxValue=100,Value=a.Progress,CustomMinimumSize=new(200,24),ShowPercentage=true,Name="Progress_"+a.Name};bar.AddThemeStyleboxOverride("background",Paper("cfdccb"));bar.AddThemeStyleboxOverride("fill",Paper("7fb58a"));bar.AddThemeColorOverride("font_color",new("24433f"));
             chartAbilities.AddChild(bar);
             Cell(a.GradeLetter,18);
         }

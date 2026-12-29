@@ -30,6 +30,8 @@ public partial class EmotionOrb : Node3D
     }
 
     private MeshInstance3D? spring, heart;
+    // The small body of the light itself (its shape tells the Alignment of a grown Pet).
+    internal MeshInstance3D? LightMesh { get; set; }
     private MeshInstance3D? mark;
     internal string CurrentGlyph => displayed;
     private bool thinking;

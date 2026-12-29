@@ -61,6 +61,8 @@ public partial class ImportedTamagochi
     {
         if(art is not ImportedTamagochi model)return;
         look.Iris=model.irisColor.ToHtml(false);look.Size=model.Scale.Y;look.Wide=model.development.X;look.Tall=model.development.Y;
+        if(model.look.Grown){look.Crest=model.look.Stage==PetState.Chaos ? PetState.Chaos : model.look.Type;look.Mood=model.look.Mood;look.CrestColour=model.look.Colours(model.pigment).Crest.ToHtml(false);}
+        if(model.look.Grown && model.pigment==null){var (main,paws,_)=model.look.Colours(null);look.Body=main.ToHtml(false);look.Paws=paws.ToHtml(false);}
     }
     private Color irisColor=DefaultIris;
     // TamagochiLookReview: no blinking in still pictures.

@@ -316,6 +316,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
             // "Entirely one colour": the wings too. The first model keeps its own wing picture.
             if (!ImportedTamagochi.IsWingMesh(name) || !ImportedTamagochi.FirstModel) part.MaterialOverride=bodyPaint;
         }
+        ImportedTamagochi.SetPigment(art,Pigment(color));
         return art;
     }
 

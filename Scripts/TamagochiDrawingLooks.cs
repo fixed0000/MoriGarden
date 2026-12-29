@@ -15,6 +15,11 @@ public sealed class PetLook
     // The mouth it was born with: 0 none, 1 "v", 2 "^".
     public int Mouth { get; set; }
     public bool Child { get; set; }
+    // The design of a grown one: its specialization or "Chaos" (empty: a round head without a crest), the Alignment it
+    // took in its cocoon and the colour of the crest.
+    public string Crest { get; set; }="";
+    public string Mood { get; set; }="";
+    public string CrestColour { get; set; }="";
     // The model's own size and how it has grown in width and height (1 = as hatched).
     public float Size { get; set; }=1;
     public float Wide { get; set; }=1;
@@ -25,7 +30,7 @@ public sealed class PetLook
     internal PetLook Checked()
     {
         static float Near1(float v)=>float.IsFinite(v) ? Math.Clamp(v,.6f,1.5f) : 1;
-        return new(){Body=Body ?? "e8adba",Paws=Paws ?? Body ?? "f8ebe5",Iris=Iris ?? "2c2b38",Mouth=Math.Clamp(Mouth,0,2),Child=Child,Size=Near1(Size),Wide=Near1(Wide),Tall=Near1(Tall)};
+        return new(){Body=Body ?? "e8adba",Paws=Paws ?? Body ?? "f8ebe5",Iris=Iris ?? "2c2b38",Mouth=Math.Clamp(Mouth,0,2),Child=Child,Crest=Crest ?? "",Mood=Mood ?? "",CrestColour=string.IsNullOrEmpty(CrestColour) ? Body ?? "e8adba" : CrestColour,Size=Near1(Size),Wide=Near1(Wide),Tall=Near1(Tall)};
     }
 }
 

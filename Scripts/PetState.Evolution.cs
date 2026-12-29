@@ -90,6 +90,18 @@ public sealed partial class PetState
         AlignmentValue=Math.Clamp(AlignmentValue+amount*(Grown ? GrownAlignmentPace : 1),-100,100);
     }
 
+    // What the Alignment was when the last cocoon opened: the look of a grown Pet follows this one and does not change
+    // between two cocoons, however it is treated later. Empty for a child.
+    private string formAlignment="";
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public string? LookAlignment
+    {
+        get=>grown==Child || formAlignment.Length==0 ? null : formAlignment;
+        set=>formAlignment=value ?? "";
+    }
+    [JsonIgnore] public string FormAlignment=>grown==Child ? "Neutral" : formAlignment.Length==0 ? Alignment : formAlignment;
+    // A cocoon has opened, or the Tamagochi Editor has set the Alignment by hand.
+    internal void SettleLook()=>formAlignment=Grown ? Alignment : "";
+
     // ---- The Chaos form: a second cocoon of a grown Pet. ----
     // True only while that cocoon is closed (an ordinary cocoon belongs to a child).
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool ChaosCocoon { get; set; }
@@ -104,7 +116,7 @@ public sealed partial class PetState
         if(!ChaosEvolution.Check(this,source).Available)return false;
         ChaosCocoon=true;CocoonSeconds=ChaosEvolution.CocoonSeconds;CourtshipReadiness=0;CourtshipBlooming=false;return true;
     }
-    private bool EmergeChaos(){ChaosCocoon=false;grown=Chaos;return true;}
+    private bool EmergeChaos(){ChaosCocoon=false;grown=Chaos;SettleLook();return true;}
 
     // 0…1 of the present stage: hatching, growing up, the cocoon, adult development (complete in the Chaos form).
     [JsonIgnore] public float EvolutionProgress=>IsEgg ? 1-Math.Clamp(EggSeconds/28,0,1) :
@@ -122,6 +134,7 @@ public sealed partial class PetState
         if(stage is Egg or Child)ChildSeconds=AdultSeconds=EvolutionFoodSeconds=0;
         else if(!wasGrown){specialization=DominantAbility;AdultSeconds=EvolutionFoodSeconds=0;}
         if(!CanAct){CourtshipReadiness=0;CourtshipBlooming=false;}
+        SettleLook();
     }
     internal void ValidateEvolution()
     {
@@ -132,6 +145,8 @@ public sealed partial class PetState
         if(IsEgg || grown==Child)specialization="";
         else if(specialization.Length==0)specialization=DominantAbility;
         if(!InCocoon || grown!=Adult)ChaosCocoon=false;
+        if(grown==Child)formAlignment="";
+        else if(!Alignments.Contains(formAlignment))formAlignment=Alignment; // a save from before the looks
     }
 }
 
