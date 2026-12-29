@@ -38,14 +38,14 @@ internal sealed class StadiumSession
     internal StadiumSession(Node3D parent,Node3D world,Func<PetState> owner,Action save,Action<string> message,Action<bool> showResident)
     {
         this.world=world;this.owner=owner;this.save=save;this.message=message;this.showResident=showResident;
-        Ui=new();parent.AddChild(Ui);Ui.Initialize(owner);Ui.Start=Start;Ui.Leave=Leave;Ui.Next=Next;Ui.Cheer=Cheer;
+        Ui=new();parent.AddChild(Ui);Ui.Initialize(owner);Ui.Start=Start;Ui.Leave=Leave;Ui.Next=Next;Ui.Cheer=Cheer;Ui.Worn=save;
     }
     internal void Watch(int index){if(Race!=null)WatchIndex=Math.Clamp(index,0,Race.Entrants.Count-1);}
     internal void Open(){if(InCompetition)return;Ui.Open();}
     internal void Start(string petId,string eventId)
     {
         var entrant=ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petId);var competition=SportsCatalog.Find(eventId);
-        if(entrant==null || competition==null || !SportsCatalog.Open(competition,entrant.State) || entrant.State.Energy<15){message("Choose an eligible Tamagochi and an unlocked competition.");return;}
+        if(entrant==null || competition==null || !SportsCatalog.Open(competition,owner(),entrant.State) || entrant.State.Energy<15){message("Choose an eligible Tamagochi and an unlocked competition.");return;}
         ClearView();Entrant=entrant;Event=competition;
         // The competition owns the entrant's physiological updates while it lasts (no garden update).
         var competitor=entrant.State;entrant.State.Physiology.Enter(Physiology,()=>InCompetition && ReferenceEquals(Entrant?.State,competitor));owner().Stadium.LastPet=petId;ticket=owner().Stadium.Begin(petId,eventId);seed=Random.Shared.Next();
@@ -54,7 +54,7 @@ internal sealed class StadiumSession
         if(competition.Mode==SportMode.Race)
         {
             var entrants=new System.Collections.Generic.List<RaceEntrant>{new(petId,entrant.Color,entrant.State,seed)};
-            for(int i=0;i<7;i++){var rival=SportsRivals.All[(i+competition.Level)%SportsRivals.All.Length];entrants.Add(new("npc-"+rival.Id,rival.Color,rival.Create(competition.Rating),seed+i+1));}
+            entrants.AddRange(SportsRivals.Entrants(competition,seed));
             Race=new(competition,entrants);View=new(world);View.BuildRace(Race);ViewBuilt?.Invoke();
         }
         else BeginBout();
@@ -82,6 +82,7 @@ internal sealed class StadiumSession
             if(race.Finished && !ResultsReady)
             {
                 var result=Race.Entrants[0];Prize=SportsRewards.Apply(owner(),new(ticket,Entrant!.Id,Event!.Id,result.Place,result.FinishedAt<0 ? elapsed : result.FinishedAt,Cleared:result.FinishedAt>=0));ResultsReady=true;
+                if(Prize?.Medal.Length>0 && JewelMedals.All.FirstOrDefault(m=>m.Course==Event.Medal) is {} jewel)View.PrizeMedal=jewel.Id;
                 Ui.Results(board+$"\n\n{Entrant.State.Name}: place {result.Place}\n"+(Prize?.Message ?? "Entry closed.")+(Prize?.NewRecord==true ? "\nNew personal record!" : ""),false);save();
                 TamagochiSounds.Play(View.Bodies[0],"mood");
             }

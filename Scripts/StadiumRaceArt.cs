@@ -244,7 +244,7 @@ internal static class StadiumRaceArt
     }
     internal static void Lettering(Node3D root,string text,Vector3 at,Color color,bool back=false,float pixels=.0032f)
     {root.AddChild(new Label3D{Text=text,Position=at,Rotation=new(0,back ? Mathf.Pi : 0,0),FontSize=56,PixelSize=pixels,OutlineSize=0,Modulate=color});}
-    private static void Gate(Node3D root,Vector3 at,bool finish)
+    internal static void Gate(Node3D root,Vector3 at,bool finish)
     {
         var gate=new Node3D{Position=at};root.AddChild(gate);
         foreach(int side in new[]{-1,1})GardenArt.Cylinder(gate,new(side*3.2f,1.1f,0),.12f,2.2f,new("b5b5a2"));

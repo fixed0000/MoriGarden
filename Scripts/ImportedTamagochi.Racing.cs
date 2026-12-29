@@ -15,7 +15,8 @@ public partial class ImportedTamagochi
     private static TamagochiPoseKind? RacingProtected(RaceEntrant racer,RaceSurface surface)=>
         racer.Action is RaceAction.Fall or RaceAction.Prone ? TamagochiPoseKind.Distress : racer.Action==RaceAction.Rise ? TamagochiPoseKind.Rise :
         racer.Action==RaceAction.Finish ? null : surface==RaceSurface.Swim ? TamagochiPoseKind.Water :
-        surface==RaceSurface.Fly || racer.Traversal.Phase is RaceObstaclePhase.Climb or RaceObstaclePhase.Mount or RaceObstaclePhase.Takeoff or RaceObstaclePhase.FailedFlight ? TamagochiPoseKind.Air : null;
+        racer.Traversal.Phase==RaceObstaclePhase.Think ? TamagochiPoseKind.Thought : racer.Traversal.Phase is RaceObstaclePhase.Push or RaceObstaclePhase.Brace or RaceObstaclePhase.Touch ? TamagochiPoseKind.Interaction :
+        surface==RaceSurface.Fly || racer.Traversal.Phase is RaceObstaclePhase.PitClimb or RaceObstaclePhase.Climb or RaceObstaclePhase.Mount or RaceObstaclePhase.Takeoff or RaceObstaclePhase.FailedFlight ? TamagochiPoseKind.Air : null;
     internal static void RacingPose(ImportedTamagochi art,RaceEntrant racer,RaceSurface surface,float time,float dt)
     {
         art.racingAuthority=RacingProtected(racer,surface);
@@ -25,10 +26,11 @@ public partial class ImportedTamagochi
         art.sportMotionDriven=false;
         var previousRotation=art.Quaternion;var previousPosition=art.Position;
         var traversal=racer.Traversal;var stage=traversal.Phase;
-        bool moving=racer.Action==RaceAction.Move && !traversal.OwnsMovement;
+        bool moving=racer.Action==RaceAction.Move && (!traversal.OwnsMovement || stage is RaceObstaclePhase.Walk or RaceObstaclePhase.Push);
         bool water=surface==RaceSurface.Swim,air=surface==RaceSurface.Fly;
         if(water!=art.racingWet){art.racingWet=water;art.racingWaterTransition=.22f;}
         art.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetIdea(racer,racer.Reaction=="cheer" ? "!" : null,racer.Reaction=="cheer");
+        if(stage!=RaceObstaclePhase.Think)art.GetNode<EmotionOrb>(NodeNames.MoodOrb).SetThinking(false);
         float gait=traversal.Travelled*13;
         MovePose(art,gait,moving,water,TamagochiTraversalProfile.CanSwim(racer.Pet),!racer.Winded && TamagochiWalkingPace.Sprints(racer.Pet.Run,racer.Pet.RunAbility,racer.Speed),air,air && RaceGuidedFlight(racer.Pet,stage),authoredPhase:water || air,forceCrawl:racer.Winded);
         if(stage==RaceObstaclePhase.Climb)RaceClimb(art,traversal.Travelled*TamagochiTraversalProfile.ClimbPhasePerMetre);
@@ -44,12 +46,31 @@ public partial class ImportedTamagochi
             WallClimbPose(art,traversal.Travelled*TamagochiTraversalProfile.ClimbPhasePerMetre,traversal.Progress,false);
         }
         if(stage==RaceObstaclePhase.Land && !water){StandForAction(art);float settle=Mathf.Sin(traversal.Progress*Mathf.Pi);art.Rotation=new(settle*.3f,0,0);art.Position=Vector3.Down*settle*.025f;}
+        if(traversal.TaskIndex>=0)TaskPose(art,racer,stage,time);
         if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)TripPose(art,racer.Action,racer.TripAge,racer);
         else if(racer.Winded && moving && !water && !air && stage==RaceObstaclePhase.Run){Express(art,racer,TamagochiExpression.Sleepy);}
         else if(racer.Reaction=="cheer")Express(art,racer,TamagochiExpression.Delighted);
         if(racer.Action==RaceAction.Finish){Pose(art,TamagochiPoseKind.Idle);Express(art,racer,racer.Place==1 ? TamagochiExpression.Delighted : TamagochiExpression.Sad);}
         if(art.racingWaterTransition>0){art.racingWaterTransition=Mathf.Max(0,art.racingWaterTransition-dt);float blend=1-Mathf.Exp(-18*dt);art.Quaternion=previousRotation.Slerp(art.Quaternion,blend);art.Position=previousPosition.Lerp(art.Position,blend);}
         KeepLimbsAttached(art);
+    }
+    // What a racer does at a block, a fork, an altar, a bell or in a pit.
+    private static void TaskPose(ImportedTamagochi art,RaceEntrant racer,RaceObstaclePhase stage,float time)
+    {
+        float t=racer.Traversal.Progress;void Paws(float lift,float spread){foreach(string side in new[]{"L","R"})if(art.FindChild("Paddle"+side,true,false) is Node3D paw)paw.Rotation=new(lift,0,side=="L" ? -spread : spread);}
+        switch(stage)
+        {
+            case RaceObstaclePhase.Hop:art.alignSoles=false;art.Rotation=new(-.22f+.5f*t,0,0);Paws(-.7f*Mathf.Sin(t*Mathf.Pi),.55f*Mathf.Sin(t*Mathf.Pi));foreach(string side in new[]{"L","R"})if(art.FindChild("Foot"+side,true,false) is Node3D foot)foot.Rotation=new(-.9f*Mathf.Sin(t*Mathf.Pi),0,0);Express(art,racer,TamagochiExpression.Focused);break;
+            case RaceObstaclePhase.Brace:ReceivePose(art,Mathf.SmoothStep(0,1,t));art.Rotation=new(.16f*t,0,0);Express(art,racer,TamagochiExpression.Focused);break;
+            case RaceObstaclePhase.Push:Paws(-1.25f,.12f);art.Rotation=new(.30f+.03f*Mathf.Sin(time*9),0,0);Express(art,racer,TamagochiExpression.Focused);break;
+            case RaceObstaclePhase.Think:ThinkPose(art,1);break;
+            case RaceObstaclePhase.Touch:ReceivePose(art,Mathf.Sin(t*Mathf.Pi));Express(art,racer,TamagochiExpression.Focused);break;
+            case RaceObstaclePhase.Right:Express(art,racer,TamagochiExpression.Delighted);art.Position+=Vector3.Up*Mathf.Abs(Mathf.Sin(t*Mathf.Pi*2))*.045f;Paws(-.4f,.9f*Mathf.Sin(t*Mathf.Pi));break;
+            case RaceObstaclePhase.Wrong:Express(art,racer,t<.4f ? TamagochiExpression.Surprised : TamagochiExpression.Sad);if(art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new(.18f*t,Mathf.Sin(t*Mathf.Pi*4)*.35f*(1-t),0);break;
+            case RaceObstaclePhase.PitFall:art.alignSoles=false;Paws(-2.3f,.7f);Express(art,racer,TamagochiExpression.Surprised);break;
+            case RaceObstaclePhase.PitWait:Express(art,racer,TamagochiExpression.Sad);if(art.FindChild("HeadPivot",true,false) is Node3D up)up.Rotation=new(-.30f,Mathf.Sin(time*3)*.25f,0);break;
+            case RaceObstaclePhase.PitClimb:RaceClimb(art,racer.Traversal.Travelled*TamagochiTraversalProfile.ClimbPhasePerMetre);break;
+        }
     }
     // A tripped racer: falls flat on its front (resting on the floor with its real shape), then
     // gets up with the shared StandUpPose. Shared with the arm/body check.

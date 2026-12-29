@@ -52,6 +52,7 @@ public static class TamagochiWear
     internal static void Sync(Node3D art,PetState state,bool shellOnHead=false)
     {
         if(ImportedTamagochi.FirstModel)return;
+        JewelMedalArt.Sync(art,state);
         if(art.FindChild("HeadPivot",true,false) is Node3D head)
             Hold(head,HatNode,shellOnHead || !state.CanAct ? null : Worn(state,true)?.Id,head.GetNodeOrNull<Node3D>("Head_1")?.Transform ?? new(Basis.Identity,Vector3.Down*.235f));
         string? shoes=state.CanAct ? Worn(state,false)?.Id : null;

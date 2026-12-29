@@ -36,7 +36,7 @@ internal static class BambooShrine
             return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
                 mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
         """;
-    private static ShaderMaterial Skin(string body,bool local=false)=>new(){Shader=Shared("shader_type spatial;\nvarying vec3 at;varying vec3 up;\nvoid vertex(){at="+(local ? "VERTEX" : "(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz")+";up=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz);}\n"+Grain+"void fragment(){ROUGHNESS=.93;SPECULAR=.18;\n"+body+"}")};
+    internal static ShaderMaterial Skin(string body,bool local=false)=>new(){Shader=Shared("shader_type spatial;\nvarying vec3 at;varying vec3 up;\nvoid vertex(){at="+(local ? "VERTEX" : "(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz")+";up=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz);}\n"+Grain+"void fragment(){ROUGHNESS=.93;SPECULAR=.18;\n"+body+"}")};
     // One shader for one text, however many pieces wear it.
     private static readonly Dictionary<string,Shader> shaders=new();
     private static Shader Shared(string code)=>shaders.TryGetValue(code,out var known) ? known : shaders[code]=new(){Code=code};
@@ -47,7 +47,7 @@ internal static class BambooShrine
         skin.Shader=Shared(skin.Shader.Code.Replace("varying vec3 at;","uniform float foot;varying vec3 at;"));skin.SetShaderParameter("foot",ground);return skin;
     }
     internal static ShaderMaterial Stone()=>Skin("float n=noise(at*1.7),f=noise(at*13.0);vec3 grey=mix(vec3(.36,.37,.35),vec3(.55,.55,.51),n*.7+f*.3);float moss=smoothstep(.42,.75,up.y*.55+n*.65)+.5*smoothstep(.55,.8,noise(at*3.1+7.0));ALBEDO=mix(grey,mix(vec3(.19,.29,.10),vec3(.33,.43,.16),f),clamp(moss,0.0,1.0)*.85);");
-    private static ShaderMaterial Timber(string dark="4a3426",string light="6d5039")
+    internal static ShaderMaterial Timber(string dark="4a3426",string light="6d5039")
     {var a=new Color(dark);var b=new Color(light);string V(Color c)=>FormattableString.Invariant($"vec3({c.R:0.000},{c.G:0.000},{c.B:0.000})");return Skin($"float n=noise(at*vec3(5.0,5.0,5.0)),f=noise(at*vec3(31.0,4.0,31.0));ALBEDO=mix({V(a)},{V(b)},n*.5+f*.5);");}
     // Layers of cypress bark, mossy where it stays wet.
     private static ShaderMaterial Bark()=>Skin("float n=noise(at*.9),f=noise(at*vec3(22.0,9.0,22.0)),line=smoothstep(.30,.0,abs(fract(at.y*7.5+n*.4)-.5));vec3 bark=mix(vec3(.21,.16,.12),vec3(.36,.29,.22),f)*(1.0-.32*line);float moss=smoothstep(.48,.72,noise(at*1.4+3.0)*.8+.25*f)*smoothstep(.2,.7,up.y);ALBEDO=mix(bark,mix(vec3(.20,.30,.10),vec3(.36,.46,.17),f),moss*.9);");
@@ -57,7 +57,7 @@ internal static class BambooShrine
 
     // ---- Pieces ----
     // Hundreds of small beams, stones and ropes that never move become one piece for every material and stretch of the way.
-    private static void Join(Node3D root)
+    internal static void Join(Node3D root)
     {
         var groups=new Dictionary<(Material Skin,int Part,bool Shadow,bool Indexed),List<(Mesh Mesh,int Surface,Transform3D Pose)>>();var gone=new List<MeshInstance3D>();
         void Visit(Node n,Transform3D pose)

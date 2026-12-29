@@ -10,6 +10,8 @@ internal partial class StadiumBroadcast : Control
     private RaceEntrant? watching;
     private TamagochiKarate? fight;
     private int round,rounds,wins;
+    private RaceCourse? mapped;
+    private Vector2 least,most;
     internal void Race(TamagochiRace value,RaceEntrant selected){fight=null;race=value;watching=selected;Show();QueueRedraw();}
     internal void Karate(TamagochiKarate value,int bout,int count,int victories){race=null;fight=value;round=bout;rounds=count;wins=victories;Show();QueueRedraw();}
     internal bool IsKarate=>fight!=null;
@@ -33,7 +35,10 @@ internal partial class StadiumBroadcast : Control
         Caption("TIME",new(470,36),20,Gold);Caption(TimeSpan.FromSeconds(Math.Max(0,race.Time-3)).ToString(@"mm\:ss\.ff"),new(465,82),36,White);
         Caption(watching.Pet.Name,new(805,35),25,White);Caption("Stamina",new(805,62),18,White);Bar(new(805,73,400,25),watching.StaminaFraction,watching.OutOfEnergy ? new("cf7175") : Gold);
         DrawRect(new(16,136,118,260),new Color(.035f,.10f,.17f,.52f));
-        Vector2 Map(System.Numerics.Vector3 p)=>new(74+p.X*4,152+p.Z*3.7f);
+        // The whole course in the frame, the way ahead upwards.
+        if(mapped!=race.Course){mapped=race.Course;var all=race.Course.Samples.Select(s=>s.Point.Position).ToArray();least=new(all.Min(p=>p.X),all.Min(p=>p.Z));most=new(all.Max(p=>p.X),all.Max(p=>p.Z));}
+        float zoom=Mathf.Min(86/Mathf.Max(6,most.X-least.X),232/Mathf.Max(10,most.Y-least.Y));var middle=(least+most)*.5f;
+        Vector2 Map(System.Numerics.Vector3 p)=>new(75-(p.X-middle.X)*zoom,266-(p.Z-middle.Y)*zoom);
         for(int i=1;i<race.Course.Samples.Count;i++)DrawLine(Map(race.Course.Samples[i-1].Point.Position),Map(race.Course.Samples[i].Point.Position),new("d6dbbe"),3);
         for(int i=0;i<race.Entrants.Count;i++){var racer=race.Entrants[i];var at=Map(race.Course.Position(racer.Distance,0,racer.Pet));DrawCircle(at,racer==watching ? 5 : 3,racer==watching ? Gold : new("a5d9e7"));}
         int row=0;foreach(var racer in race.Standings){Caption($"{racer.Place}  {racer.Pet.Name}",new(24,443+row*23),16,racer==watching ? Gold : White);row++;}

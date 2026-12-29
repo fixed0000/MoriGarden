@@ -61,8 +61,11 @@ public sealed class TamagochiRace
     public static float CrawlLimit(RaceCourse course)
     {
         var none=new PetState{Energy=0,Joy=0};const float step=.05f;double seconds=0;
-        for(float d=0;d<course.Length;d+=step)seconds+=step*course.MovementScale(d,none)/(Pace(none,course.TravelSurface(d,none),0)*.98f*.985f);
-        return (float)Math.Ceiling(seconds*1.15f+60);
+        for(float d=0;d<course.Length;d+=step){
+            var surface=course.TravelSurface(d,none);float pace=Pace(none,surface,0)*.98f*.985f;
+            seconds+=step*course.MovementScale(d,none)/course.Carry(surface,d,none,pace);
+        }
+        return (float)Math.Ceiling(seconds*1.15f+60+course.Tasks.Sum(t=>t.Worst));
     }
     public static float Pace(PetState pet,RaceSurface surface,float staminaFraction)
     {
@@ -98,7 +101,8 @@ public sealed class TamagochiRace
         if(!CanCheer(id))return false;var runner=Entrants.First(e=>e.Id==id);
         runner.Fatigue-=CheerCost;runner.BoostRemaining=BoostSeconds;runner.Reaction="cheer";runner.ReactionTime=.7f;CheerCooldown=.16f;Cheers++;return true;
     }
-    public void Trip(RaceEntrant racer){if(racer.FinishedAt>=0)return;racer.Delay=1.8f;racer.TripAge=0;racer.Reaction="stumble";racer.ReactionTime=1.8f;racer.BoostRemaining=0;racer.Action=RaceAction.Fall;racer.Speed=0;}
+    public void Trip(RaceEntrant racer)=>Stumble(racer);
+    internal static void Stumble(RaceEntrant racer){if(racer.FinishedAt>=0)return;racer.Delay=1.8f;racer.TripAge=0;racer.Reaction="stumble";racer.ReactionTime=1.8f;racer.BoostRemaining=0;racer.Action=RaceAction.Fall;racer.Speed=0;}
     private double pendingTime;
     public void Step(float dt)
     {
@@ -129,6 +133,7 @@ public sealed class TamagochiRace
             }
             float pace=Pace(racer.Pet,surface,racer.Winded ? 0 : racer.Fatigue/racer.Capacity)*racer.Form*(.985f+racer.Pet.Initiative/990f*.03f);
             if(racer.BoostRemaining>0 && !racer.Winded)pace*=CheerBoost;
+            pace=Course.Carry(surface,racer.Distance,racer.Pet,pace);
             racer.BoostRemaining=Math.Max(0,racer.BoostRemaining-dt);racer.Action=RaceAction.Move;
             racer.Speed+=(pace-racer.Speed)*(1-MathF.Exp(-6*dt));float previous=racer.Distance;float metric=Course.MovementScale(racer.Distance,racer.Pet);
             racer.Distance=racer.Traversal.Limit(Course,racer,Math.Min(Course.Length,racer.Distance+racer.Speed*dt/metric));

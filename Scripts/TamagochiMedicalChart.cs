@@ -64,6 +64,7 @@ public sealed record TamagochiMedicalChart(
 
     private static string MedalTitle(string key)
     {
+        if(JewelMedals.Of(key) is {} jewel)return jewel.Title+" Medal · Jewel race";
         int cut=key.LastIndexOf('-');if(cut<=0)return key;
         string colour=key[(cut+1)..];var e=SportsCatalog.Find(key[..cut]);
         return $"{char.ToUpperInvariant(colour[0])}{colour[1..]} Medal · {e?.Title ?? key[..cut]}";

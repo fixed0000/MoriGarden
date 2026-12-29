@@ -17,10 +17,15 @@ public sealed class RaceCourse
     public const float Width=5.2f,LaneSpacing=.55f;
     private readonly List<(float Distance,RaceRoutePoint Point)> samples=new();
     public IReadOnlyList<(float Distance,RaceRoutePoint Point)> Samples=>samples;
-    public RaceCourse(SportsEvent competition)
+    // What only the Jewel courses have: a low road under the flights, currents, tasks, slopes that count.
+    public JewelShape? Shape {get;}
+    public IReadOnlyList<RaceTask> Tasks=>Shape?.Tasks ?? (IReadOnlyList<RaceTask>)Array.Empty<RaceTask>();
+    internal static float[] Measure(JewelShape shape)=>new RaceCourse("",shape).Lengths;
+    public RaceCourse(SportsEvent competition):this(competition.Course.Length>0 ? competition.Course : "mushroom-forest",JewelCourses.Of(competition.Course)){}
+    private RaceCourse(string key,JewelShape? shape)
     {
-        Key=competition.Course.Length>0 ? competition.Course : "mushroom-forest";
-        (Anchors,Surfaces)=Key switch {
+        Key=key;Shape=shape;
+        (Anchors,Surfaces)=shape!=null ? (shape.Anchors,shape.Surfaces) : Key switch {
             // The swim line lies 22 cm under the pool surface (StadiumRaceArt.PoolLevel, kept below the dry shore).
             "crab-pool"=>(new Vector3[]{new(0,0,0),new(0,0,5),new(0,-.30f,9),new(2,-.30f,30),new(-1,-.30f,46),new(0,0,51),new(0,.1f,57)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Swim,RaceSurface.Swim,RaceSurface.Run,RaceSurface.Run}),
             "stump-valley"=>(new Vector3[]{new(0,0,0),new(0,.4f,8),new(1,3.2f,18),new(0,2.4f,32),new(-2,2.6f,44),new(0,2.7f,57)},new[]{RaceSurface.Run,RaceSurface.Run,RaceSurface.Fly,RaceSurface.Run,RaceSurface.Run}),
@@ -81,7 +86,10 @@ public sealed class RaceCourse
         if(delta.LengthSquared()<.00001f)delta=Vector3.UnitZ;return Vector3.Normalize(delta);
     }
     // Weak fliers come down at this share of the flight section (Fly ability scale, full flight at 450).
-    public float FlightLanding(PetState pet)=>TamagochiTraversalProfile.RaceFlightLanding(pet);
+    // The gaps of the Jewel courses are wider: they have a measure of their own, and every point of Fly carries further.
+    private float JewelLanding(PetState pet,int section)=>.08f+.60f*Math.Clamp(pet.FlyAbility/(float)Shape!.Wings.GetValueOrDefault(section,450),0,1);
+    // Whether the wings carry across this gap; without a section, across every gap of the course.
+    public bool Crosses(PetState pet,int section=-1)=>Shape is not {} jewel ? TamagochiTraversalProfile.CompletesRaceFlight(pet) : section<0 ? jewel.Wings.Values.All(need=>pet.FlyAbility>=need) : pet.FlyAbility>=jewel.Wings.GetValueOrDefault(section,450);
     // A flight section starts on top of a platform (the stump): the Tamagochi runs across it and leaves the
     // ground at its rim in its own lane, not at the platform's middle. Lane offset is sideways from the line.
     public const float TakeoffMargin=.3f;
@@ -100,7 +108,7 @@ public sealed class RaceCourse
         return Math.Max(takeoff+.01f,MathF.Sqrt(MathF.Max(0,(StumpRadius+.2f)*(StumpRadius+.2f)-lane*lane))/across);
     }
     // Where a weak flier is down: its Fly reach, but always some way past the rim it leapt from.
-    public float FlightLanding(PetState pet,int section,float lane)=>Math.Max(FlightLanding(pet),RimClearFraction(section,lane)+.06f);
+    public float FlightLanding(PetState pet,int section,float lane=0)=>Shape!=null ? JewelLanding(pet,section) : Math.Max(TamagochiTraversalProfile.RaceFlightLanding(pet),RimClearFraction(section,lane)+.06f);
     public float MovementScale(float distance,PetState pet)
     {
         float a=Math.Max(0,distance-.015f),b=Math.Min(Length,distance+.015f);return Math.Clamp(Vector3.Distance(Position(a,0,pet),Position(b,0,pet))/Math.Max(.001f,b-a),.3f,8);
@@ -108,6 +116,7 @@ public sealed class RaceCourse
     public RaceSurface TravelSurface(float distance,PetState pet,float lane=0)
     {
         var point=Sample(distance);if(point.Surface!=RaceSurface.Fly)return point.Surface;
+        if(Shape!=null)return Crosses(pet,point.Section) || point.Fraction<FlightLanding(pet,point.Section) ? RaceSurface.Fly : RaceSurface.Run;
         // Still on the platform top before the rim: a run-up at the Tamagochi's Run pace.
         if(point.Fraction<TakeoffFraction(point.Section,lane))return RaceSurface.Run;
         if(TamagochiTraversalProfile.CompletesRaceFlight(pet) || point.Fraction<FlightLanding(pet,point.Section,lane))return RaceSurface.Fly;
@@ -118,9 +127,41 @@ public sealed class RaceCourse
     {
         var top=Anchors[section+1];return top+Side(section)*lane-Flat(section)*(MathF.Sqrt(StumpRadius*StumpRadius-lane*lane)+.16f);
     }
+    // The low road of a flight section: a point of it by its share, in a lane.
+    public Vector3 LowRoad(int section,float share,float lane)
+    {
+        var road=Shape!.Lower[section];float f=Math.Clamp(share,0,1)*(road.Length-1);int i=Math.Min((int)f,road.Length-2);var at=Vector3.Lerp(road[i],road[i+1],f-i);
+        Vector3 Way(int k){var w=road[Math.Min(road.Length-1,k+2)]-road[Math.Max(0,k-2)];w.Y=0;return w.LengthSquared()<.0001f ? Flat(section) : Vector3.Normalize(w);}
+        var d=Vector3.Normalize(Vector3.Lerp(Way(i),Way(i+1),f-i));
+        // Where it reaches the far edge it has turned into the line of the course.
+        float turn=Math.Clamp((f-(road.Length-1)*.94f)/((road.Length-1)*.06f),0,1);d=Vector3.Normalize(Vector3.Lerp(d,Flat(section),turn));
+        return at+new Vector3(d.Z,0,-d.X)*lane;
+    }
+    // Slopes tell on a Jewel course: a trained runner minds them less, and downhill everybody is quicker.
+    public float Ease(float distance,PetState pet)
+    {
+        if(Shape==null)return 1;var a=Position(Math.Max(0,distance-.12f),0,pet);var b=Position(Math.Min(Length,distance+.12f),0,pet);
+        float flat=new Vector2(b.X-a.X,b.Z-a.Z).Length();if(flat<.02f)return 1;float slope=Math.Clamp((b.Y-a.Y)/flat,-.6f,.6f);
+        return slope>0 ? 1/(1+slope*(2.4f-1.4f*Math.Min(1,pet.RunAbility/900f))) : 1-slope*.45f;
+    }
+    // What moves a Pet besides itself, by where it is.
+    public float Carry(RaceSurface surface,float distance,PetState pet,float pace)=>Shape==null ? pace :
+        surface switch{RaceSurface.Swim=>Drift(distance,pet,pace),RaceSurface.Run=>pace*Ease(distance,pet),RaceSurface.Fly=>pace+Shape.Wind,_=>pace};
+    // Moving water: against the swimmer it takes something off, less from a strong one; with the swimmer it carries everybody alike.
+    public float Drift(float distance,PetState pet,float pace)
+    {
+        if(Shape==null || !Shape.Current.TryGetValue(Sample(distance).Section,out float current))return pace;
+        return current>0 ? pace+current : Math.Max(pace*.35f,pace+current*(1.15f-.75f*Math.Min(1,pet.SwimAbility/900f)));
+    }
     public Vector3 Position(float distance,float lane,PetState? pet)
     {
-        var p=Sample(distance);var at=p.Position;var tangent=Tangent(distance);var flat=new Vector3(tangent.X,0,tangent.Z);
+        if(Shape!=null && pet!=null && Sample(distance) is {Surface:RaceSurface.Fly} air && !Crosses(pet,air.Section))
+        {
+            float landing=FlightLanding(pet,air.Section);if(air.Fraction>=landing)return LowRoad(air.Section,air.Fraction,lane);
+            var from=Anchors[air.Section]+Side(air.Section)*lane;var down=LowRoad(air.Section,landing,lane);float u=air.Fraction/landing;
+            var glide=Vector3.Lerp(from,down,u);glide.Y=float.Lerp(from.Y,down.Y,MathF.Pow(u,1.6f))+MathF.Sin(u*MathF.PI)*.3f;return glide;
+        }
+        var p=Sample(distance);var at=p.Position;var tangent=Shape!=null ? Sample(Math.Min(Length,distance+.7f)).Position-Sample(Math.Max(0,distance-.7f)).Position : Tangent(distance);var flat=new Vector3(tangent.X,0,tangent.Z);
         if(flat.LengthSquared()<.001f)flat=Vector3.UnitZ;flat=Vector3.Normalize(flat);at+=new Vector3(flat.Z,0,-flat.X)*lane;
         float takeoff=p.Surface==RaceSurface.Fly ? TakeoffFraction(p.Section,lane) : 0;
         // The run-up across the platform top, at its own height.
@@ -128,7 +169,7 @@ public sealed class RaceCourse
         else if(p.Surface==RaceSurface.Fly && pet!=null)
         {
             float u=(p.Fraction-takeoff)/MathF.Max(.01f,1-takeoff);
-            if(TamagochiTraversalProfile.CompletesRaceFlight(pet))at.Y=TamagochiTraversalProfile.RaceFlightHeight(Anchors[p.Section].Y,Anchors[p.Section+1].Y,u);
+            if(Crosses(pet,p.Section))at.Y=TamagochiTraversalProfile.RaceFlightHeight(Anchors[p.Section].Y,Anchors[p.Section+1].Y,u);
             else
             {
                 float landing=FlightLanding(pet,p.Section,lane);float landingHeight=-.30f;var side=Side(p.Section);

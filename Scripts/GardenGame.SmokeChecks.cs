@@ -1943,6 +1943,8 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--jewel-review")){try{ReviewJewels((float)delta);}catch(Exception ex){GD.PushError("JEWEL_REVIEW_FAILED: "+ex);GetTree().Quit(1);}return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--jewel-check")){RunJewelCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--menu-check"))RunMenuCheck(); // the garden goes on as in play
         if(OS.GetCmdlineUserArgs().Contains("--shrine-check")){RunShrineCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}

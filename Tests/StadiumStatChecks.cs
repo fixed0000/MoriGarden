@@ -69,7 +69,8 @@ internal static class StadiumStatChecks
         var roadPhases=new HashSet<RaceAction>();
         var obstaclePhases=new HashSet<RaceObstaclePhase>();
         bool budget=true;
-        foreach(string course in RaceStaminaChecks.Courses)
+        // The tasks (logs, blocks, questions, traps) are met on the Jewel courses only.
+        foreach(string course in RaceStaminaChecks.Courses.Concat(new[]{"peridot","garnet","onyx"}))
         {
             int run=course=="mushroom-forest" ? 0 : 330;
             var race=RaceStaminaChecks.Field($"race-{course}-1",Profile("Run",run,"seed"),Seed);

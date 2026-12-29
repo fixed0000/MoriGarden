@@ -35,7 +35,7 @@ internal static class MarbleIsle
         float vein(vec3 p){float w=noise(p*1.3)*.6+noise(p*2.9)*.3;return pow(1.0-abs(sin((p.x*.9+p.y*1.4+p.z*.6+w*3.2)*2.1)),9.0);}
         """;
     private static readonly Dictionary<string,ShaderMaterial> stones=new();
-    private static ShaderMaterial Marble(string tint="f6f3ee",float veins=.30f,float polish=.32f)
+    internal static ShaderMaterial Marble(string tint="f6f3ee",float veins=.30f,float polish=.32f)
     {
         string key=tint+veins+polish;if(stones.TryGetValue(key,out var made) && GodotObject.IsInstanceValid(made))return made;
         made=new(){Shader=new(){Code="shader_type spatial;\nuniform vec3 tint;uniform float veins;uniform float polish;varying vec3 world;\nvoid vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}\n"+Noise+"""
@@ -71,7 +71,7 @@ internal static class MarbleIsle
         body.AddChild(new CollisionShape3D{Shape=shape});root.AddChild(body);
     }
     private static Mesh? column;
-    private static Mesh ColumnMesh=>GodotObject.IsInstanceValid(column) ? column! : column=Lathe(new[]{(0f,0f),(.44f,0),(.44f,.14f),(.38f,.16f),(.40f,.24f),(.33f,.30f),(.285f,.36f),(.29f,1.2f),(.27f,2.3f),(.245f,3.08f),(.28f,3.12f),(.27f,3.17f),(.36f,3.34f),(.42f,3.36f),(.42f,3.46f),(0,3.46f)},72,18,.075f,6,9);
+    internal static Mesh ColumnMesh=>GodotObject.IsInstanceValid(column) ? column! : column=Lathe(new[]{(0f,0f),(.44f,0),(.44f,.14f),(.38f,.16f),(.40f,.24f),(.33f,.30f),(.285f,.36f),(.29f,1.2f),(.27f,2.3f),(.245f,3.08f),(.28f,3.12f),(.27f,3.17f),(.36f,3.34f),(.42f,3.36f),(.42f,3.46f),(0,3.46f)},72,18,.075f,6,9);
 
     internal static void Build(Node3D root)
     {
@@ -240,7 +240,7 @@ internal static class MarbleIsle
     }
     // ---- Figures of Pets who did something kind once; nobody remembers their names, only what they carry. ----
     private static Dictionary<string,(Mesh Mesh,Vector3 At)>? parts;
-    private static Node3D PetFigure(Material stone,Node3D parent,Vector3 at,float yaw,float scale,float left,float right,float nod)
+    internal static Node3D PetFigure(Material stone,Node3D parent,Vector3 at,float yaw,float scale,float left,float right,float nod)
     {
         if(parts==null)
         {

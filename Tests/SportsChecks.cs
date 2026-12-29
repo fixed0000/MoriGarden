@@ -8,9 +8,9 @@ internal static class SportsChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        SportMotionChecks.Run(check);KarateChecks.Run(check);StadiumMotionChecks.Run(check);
+        SportMotionChecks.Run(check);KarateChecks.Run(check);StadiumMotionChecks.Run(check);JewelChecks.Run(check);
         var pool=SportsCatalog.Find("race-crab-pool-1")!;var forest=SportsCatalog.Find("race-mushroom-forest-1")!;
-        check(SportsCatalog.Events.Count(e=>e.Mode==SportMode.Race)==12,"Four distinct Beginner courses each have three levels");
+        check(SportsCatalog.Events.Count(e=>e.Mode==SportMode.Race && e.Category==SportsCatalog.Beginner)==12,"Four distinct Beginner courses each have three levels");
         check(SportsCatalog.Events.Count(e=>e.Mode==SportMode.Race && SportsCatalog.Open(e,new()))==4,"Each Beginner course starts at level one");
         check(SportsCatalog.Find("race-beginner-3")!=null && !SportsCatalog.Open(SportsCatalog.Find("race-beginner-3")!,new()),"Legacy races remain historical entries rather than unearned new course victories");
         foreach(var surface in new[]{RaceSurface.Run,RaceSurface.Swim,RaceSurface.Fly,RaceSurface.Power})
@@ -28,7 +28,7 @@ internal static class SportsChecks
         check(TamagochiRace.Pace(strong,RaceSurface.Run,0)<=TamagochiRace.Pace(strong,RaceSurface.Run,1)*.2f,"Complete exhaustion reduces normal pace by at least eighty percent");
         reserve=selected.Fatigue;race.Step(1);check(selected.Fatigue<reserve,"Stamina only depletes during a race");
         selected.Fatigue=0;check(!race.Cheer("chosen"),"An empty energy bar cannot fund a boost");
-        bool valid=true,geometry=true;foreach(var entry in SportsCatalog.Events.Where(e=>e.Mode==SportMode.Race))
+        bool valid=true,geometry=true;foreach(var entry in SportsCatalog.Events.Where(e=>e.Mode==SportMode.Race && e.Category==SportsCatalog.Beginner))
         {
             var trial=Make(entry);while(!trial.Finished)trial.Step(.25f);
             valid&=trial.Entrants.Count==8 && trial.Entrants.All(e=>e.FinishedAt>0) && trial.Standings.Select(e=>e.Place).SequenceEqual(Enumerable.Range(1,8));

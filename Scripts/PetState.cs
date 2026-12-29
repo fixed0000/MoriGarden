@@ -339,6 +339,7 @@ public sealed partial class PetState
         GardenTamagochiSlots.Capture(this);
         foreach (var egg in GardenEggs)
             if(egg.Tamagochi is {} resident){resident.ValidateEvolution();resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();TamagochiAcademy.ValidateSkills(resident);TamagochiAlbum.Validate(resident);TamagochiHealth.Validate(resident,"resident|"+egg.Id);}
+        Stadium.Collect(this);
         TamagochiAcademy.ValidateSkills(this);
         TamagochiAlbum.Validate(this);
         TamagochiHealth.Validate(this,"main|"+TamagochiHealth.Identity(this));

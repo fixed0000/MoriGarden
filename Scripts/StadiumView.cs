@@ -5,7 +5,7 @@ using Godot;
 
 namespace Mori;
 
-internal sealed class StadiumView
+internal sealed partial class StadiumView
 {
     internal Node3D Root {get;}
     private readonly List<(CharacterBody3D Body,ImportedTamagochi Art)> actors=new();
@@ -26,15 +26,16 @@ internal sealed class StadiumView
         var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(body,state,color);ImportedTamagochi.BindPresentation(art,state,false,id);ImportedTamagochi.ApplyDevelopment(art,state);ImportedTamagochi.PrepareSportRig(art);
         var name=new Label3D{Text=state.Name,Position=Vector3.Up*.58f,FontSize=22,PixelSize=.002f,Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,Modulate=new("fff1c7")};body.AddChild(name);actors.Add((body,art));
     }
-    internal void BuildRace(TamagochiRace race){Root.Position=new(100,0,0);StadiumArt.Race(Root,race.Course);foreach(var racer in race.Entrants)Actor(racer.Id,racer.Color,racer.Pet);}
+    internal void BuildRace(TamagochiRace race){Root.Position=new(100,0,0);if(race.Course.Shape!=null)jewel=JewelArt.Build(Root,race.Course);else StadiumArt.Race(Root,race.Course);foreach(var racer in race.Entrants)Actor(racer.Id,racer.Color,racer.Pet);}
     internal void BuildKarate(TamagochiKarate fight){Root.Position=new(-100,0,0);StadiumArt.Karate(Root);Actor(fight.A.Id,fight.A.Color,fight.A.Pet);Actor(fight.B.Id,fight.B.Color,fight.B.Pet);}
-    private void Camera(Camera3D camera,Vector3 desired,Vector3 focus,float dt)
+    // `free` is a place that is certainly in the open: from there the camera looks for its room.
+    private void Camera(Camera3D camera,Vector3 desired,Vector3 focus,float dt,Vector3? free=null)
     {
         var space=Root.GetWorld3D().DirectSpaceState;
         Vector3 Clear(Vector3 at)
         {
-            var motion=at-focus;using var query=new PhysicsShapeQueryParameters3D{Shape=cameraShell,CollisionMask=1,Transform=new(Basis.Identity,focus),Motion=motion};var safe=space.CastMotion(query);
-            return focus+motion*Mathf.Max(0,safe[0]-.012f);
+            var from=free ?? focus;var motion=at-from;using var query=new PhysicsShapeQueryParameters3D{Shape=cameraShell,CollisionMask=1,Transform=new(Basis.Identity,from),Motion=motion};var safe=space.CastMotion(query);
+            return from+motion*Mathf.Max(0,safe[0]-.012f);
         }
         desired=Clear(desired);cameraAt=cameraReady ? cameraAt.Lerp(desired,1-Mathf.Exp(-4*dt)) : desired;cameraAt=Clear(cameraAt);cameraReady=true;camera.GlobalPosition=cameraAt;
         if(cameraAt.DistanceSquaredTo(focus)>.0001f)camera.LookAt(focus);
@@ -42,7 +43,7 @@ internal sealed class StadiumView
 
     internal void Race(TamagochiRace race,string playerId,Camera3D camera,float dt)
     {
-        endAge=race.Finished ? endAge+dt : 0;camera.Fov=50;
+        endAge=race.Finished ? endAge+dt : 0;camera.Fov=50;jewel?.Update(race,dt);
         bool ceremony=race.Finished && endAge>.45f;var podium=StadiumRaceArt.V(race.Course.Anchors[^1])+new Vector3(0,0,5);
         for(int i=0;i<actors.Count;i++)
         {
@@ -50,22 +51,26 @@ internal sealed class StadiumView
             var next=race.Course.Position(Mathf.Min(race.Course.Length,racer.Distance+.15f),(i-(actors.Count-1)*.5f)*RaceCourse.LaneSpacing,racer.Pet);
             var (body,art)=actors[i];body.Position=StadiumRaceArt.V(point);var direction=StadiumRaceArt.V(next-point);
             if(racer.Traversal.Phase is RaceObstaclePhase.Climb or RaceObstaclePhase.Mount){var section=race.Course.Sample(racer.Distance).Section;direction=StadiumRaceArt.V(race.Course.Anchors[section+1]-race.Course.Anchors[section]);}
+            if(racer.Traversal.Facing is var turned && turned!=System.Numerics.Vector3.Zero)direction=StadiumRaceArt.V(turned);
             if(new Vector2(direction.X,direction.Z).LengthSquared()>.00001f)body.Rotation=new(0,Mathf.LerpAngle(body.Rotation.Y,Mathf.Atan2(direction.X,direction.Z),1-Mathf.Exp(-8*dt)),0);
             ImportedTamagochi.RacingPose(art,racer,race.Course.TravelSurface(racer.Distance,racer.Pet,racer.Lane),race.Time,dt);
-            if(racer.Traversal.Phase==RaceObstaclePhase.Run && racer.Action==RaceAction.Move){var tangent=race.Course.Tangent(racer.Distance);art.Rotation+=new Vector3(-Mathf.Atan2(tangent.Y,new Vector2(tangent.X,tangent.Z).Length()),0,0);}
+            if(racer.Traversal.Phase==RaceObstaclePhase.Run && racer.Action==RaceAction.Move){var tangent=race.Course.Shape!=null ? direction : StadiumRaceArt.V(race.Course.Tangent(racer.Distance));art.Rotation+=new Vector3(-Mathf.Atan2(tangent.Y,new Vector2(tangent.X,tangent.Z).Length()),0,0);}
             if(racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise)ImportedTamagochi.SupportStadiumFloor(art);
             if(ceremony)
             {
-                float x=racer.Place==1 ? 0 : racer.Place==2 ? -.85f : racer.Place==3 ? .85f : (racer.Place-6)*.7f;
-                float height=racer.Place==1 ? .8f : racer.Place==2 ? .48f : racer.Place==3 ? .28f : 0;
-                body.Position=podium+new Vector3(x,height,racer.Place<=3 ? 0 : -1.6f);body.Rotation=new(0,racer.Place<=3 ? Mathf.Pi : 0,0);
-                ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);ImportedTamagochi.Express(art,this,racer.Place<=3 ? TamagochiExpression.Delighted : TamagochiExpression.Sad);
-                if(racer.Place==1)art.Position+=Vector3.Up*Mathf.Abs(Mathf.Sin(endAge*4))*.05f;
+                Honour(body,art,racer,podium,dt);
             }
         }
         int selected=race.Entrants.FindIndex(e=>e.Id==playerId);var racerAt=race.Entrants[Math.Max(0,selected)];var at=actors[Math.Max(0,selected)].Body.Position;
-        if(ceremony){var focus=Root.ToGlobal(podium+new Vector3(-.45f,.7f,0));Camera(camera,Root.ToGlobal(podium+new Vector3(-.45f,1.9f,-3.7f)),focus,dt);return;}
+        if(ceremony)
+        {
+            // From the winner's face out to the whole podium, a little from the side.
+            float t=Mathf.SmoothStep(.45f,3.6f,endAge),sway=Mathf.Sin(endAge*.22f)*.35f;Festivity(podium,endAge);
+            var focus=Root.ToGlobal(podium+new Vector3(-1.0f*t,Mathf.Lerp(1.02f,.66f,t),0));if(endAge<.6f)cameraReady=false;
+            Camera(camera,Root.ToGlobal(podium+new Vector3(Mathf.Lerp(.5f,-.95f,t)+sway,Mathf.Lerp(1.25f,1.85f,t),Mathf.Lerp(-1.5f,-4.2f,t))),focus,dt);return;
+        }
         if(race.Countdown>0){var start=StadiumRaceArt.V(race.Course.Anchors[0]);Camera(camera,Root.ToGlobal(start+new Vector3(1.8f,1.2f,4.3f)),Root.ToGlobal(start+Vector3.Up*.25f),dt);return;}
+        if(race.Course.Shape!=null){Follow(race,racerAt,at,camera,dt);return;}
         var surface=race.Course.Sample(racerAt.Distance).Surface;
         var cameraOffset=surface==RaceSurface.Fly ? new Vector3(4.3f,3.5f,-4.8f) : surface==RaceSurface.Power ? new Vector3(3.5f,2.1f,-3.8f) : new Vector3(2.6f,1.9f,-3.4f);
         if(surface==RaceSurface.Fly)

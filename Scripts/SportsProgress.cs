@@ -18,6 +18,8 @@ public sealed class TamagochiAthletics
     public Dictionary<string,SportsRecord> Results {get;set;}=new();
     public HashSet<string> Medals {get;set;}=new();
     public HashSet<string> Cups {get;set;}=new();
+    // The jewel medal worn on the chest in the garden (a medal id), or none.
+    public string WornMedal {get;set;}="";
     public string KarateRank
     {
         get
@@ -28,9 +30,10 @@ public sealed class TamagochiAthletics
     }
     public void Validate()
     {
-        Results=(Results ?? new()).Where(p=>DiscoveryMemory.ValidId(p.Key) && p.Value!=null).Take(64).ToDictionary(p=>p.Key,p=>p.Value);
+        Results=(Results ?? new()).Where(p=>DiscoveryMemory.ValidId(p.Key) && p.Value!=null).Take(128).ToDictionary(p=>p.Key,p=>p.Value);
         foreach(var r in Results.Values){r.Entries=Math.Clamp(r.Entries,0,1000000);r.Wins=Math.Clamp(r.Wins,0,r.Entries);r.BestPlace=Math.Clamp(r.BestPlace,1,99);r.BoutWins=Math.Clamp(r.BoutWins,0,1000000);r.BestBouts=Math.Clamp(r.BestBouts,0,5);r.BestSeconds=float.IsFinite(r.BestSeconds) ? Math.Clamp(r.BestSeconds,0,3600) : 0;}
         Medals=new((Medals ?? new()).Where(DiscoveryMemory.ValidId).Take(128));Cups=new((Cups ?? new()).Where(DiscoveryMemory.ValidId).Take(32));
+        if(JewelMedals.Of(WornMedal)==null || !Medals.Contains(WornMedal))WornMedal="";
     }
 }
 public sealed class StadiumProgress
@@ -41,12 +44,23 @@ public sealed class StadiumProgress
     public string LastPet {get;set;}="main";
     public HashSet<string> Toys {get;set;}=new();
     public List<string> Receipts {get;set;}=new();
+    // The races somebody of this garden has won: what opens the next ones for everybody.
+    public HashSet<string> Won {get;set;}=new();
+    // Every Pet of the save, also one that is in a cocoon or at school just now.
+    internal static IEnumerable<PetState> Everybody(PetState owner)=>new[]{owner}.Concat((owner.GardenEggs ?? new()).Where(e=>e?.Tamagochi!=null).Select(e=>e.Tamagochi!));
+    // Wins from before the shared progress (or brought by a Pet) count as well.
+    public void Collect(PetState owner)
+    {
+        foreach(var state in Everybody(owner))foreach(var result in state.Athletics.Results)
+            if(result.Value.Wins>0 && SportsCatalog.Events.Any(e=>e.Id==result.Key && e.Mode==SportMode.Race))Won.Add(result.Key);
+    }
     public string Begin(string pet,string competition)
     {ActivePet=pet;ActiveEvent=competition;return ActiveTicket=Guid.NewGuid().ToString("N");}
     public void Cancel(){ActiveTicket=ActivePet=ActiveEvent=null;}
     public void Validate()
     {
         Toys=new((Toys ?? new()).Where(t=>t is "champion-rattle" or "karate-ball" or "canyon-car"));Receipts=(Receipts ?? new()).Where(DiscoveryMemory.ValidId).Distinct().TakeLast(64).ToList();
+        Won=new((Won ?? new()).Where(id=>SportsCatalog.Events.Any(e=>e.Id==id && e.Mode==SportMode.Race)));
         LastPet=DiscoveryMemory.ValidId(LastPet) ? LastPet : "main";
         if(!DiscoveryMemory.ValidId(ActiveTicket) || !DiscoveryMemory.ValidId(ActivePet) || SportsCatalog.Find(ActiveEvent ?? "")==null)Cancel();
     }
@@ -66,16 +80,15 @@ public static class SportsRewards
         bool best=e.Mode==SportMode.Race && outcome.Cleared && (record.BestSeconds<=0 || outcome.Seconds<record.BestSeconds);
         record.Entries++;record.BestPlace=Math.Min(record.BestPlace,outcome.Place);record.BoutWins+=outcome.BoutWins;record.BestBouts=Math.Max(record.BestBouts,outcome.BoutWins);
         if(best)record.BestSeconds=outcome.Seconds;if(win)record.Wins++;
+        if(win && e.Mode==SportMode.Race)ledger.Won.Add(e.Id);
         string medal="",cup="",toy="";
-        if(win && (e.Mode==SportMode.Karate || e.Level==3))
+        if(win && e.Medal.Length>0)
         {
-            string name=outcome.Place==1 ? "Gold" : outcome.Place==2 ? "Silver" : "Bronze";
-            if(history.Medals.Add(e.Id+"-"+name.ToLowerInvariant()))medal=name+" Medal";
+            var jewel=JewelMedals.All.FirstOrDefault(m=>m.Course==e.Medal);
+            if(history.Medals.Add(jewel?.Id ?? e.Id+"-"+e.Medal.ToLowerInvariant()))medal=(jewel?.Title ?? e.Medal)+" Medal";
         }
-        if(win && (e.Mode==SportMode.Karate || e.Level==3) && !(e.Id=="karate-super" && history.Cups.Contains("karate-master")) && history.Cups.Add(e.Id))cup=e.Title+" Cup";
-        if(win && (e.Mode==SportMode.Race && e.Course=="mushroom-forest" && e.Level==3 || e.Mode==SportMode.Karate && e.Level==1))
-        {string id=e.Mode==SportMode.Race ? "champion-rattle" : "karate-ball";if(ledger.Toys.Add(id))toy=id=="champion-rattle" ? "Champion Rattle" : "Karate Beach Ball";}
-        if(win && e.Course=="block-canyon" && e.Level==3 && ledger.Toys.Add("canyon-car"))toy="Canyon Toy Car";
+        if(win && e.Cup && !(e.Id=="karate-super" && history.Cups.Contains("karate-master")) && history.Cups.Add(e.Id))cup=e.Title+" Cup";
+        if(win && e.Toy.Length>0 && ledger.Toys.Add(e.Toy))toy=e.Toy switch{"champion-rattle"=>"Champion Rattle","karate-ball"=>"Karate Beach Ball",_=>"Canyon Toy Car"};
         int stars=outcome.Withdrawn ? outcome.BoutWins*2 : win ? (firstWin ? 8+e.Level*2 : 3+e.Level) : outcome.Cleared ? Math.Max(1,5-outcome.Place) : outcome.BoutWins*2;
         owner.Stars+=stars;
         if(e.Mode==SportMode.Race)
@@ -88,9 +101,25 @@ public static class SportsRewards
         string area="stadium";
         if(record.Entries==1)pet.History.Record(TamagochiMemoryKind.Pleasant,"sports-entry-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Took part in Tamagochi Race." : "Took part in Tamagochi Karate.",.35f,.55f);
         if(win && !pet.History.Events.Any(m=>m.Source=="sports-win-"+e.Mode.ToString().ToLowerInvariant()))pet.History.Record(TamagochiMemoryKind.Pleasant,"sports-win-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Won a first Tamagochi Race." : "Won a first Tamagochi Karate tournament.",.85f,.9f);
+        if(e.Category==SportsCatalog.Jewel && medal.Length>0)pet.History.Record(TamagochiMemoryKind.Pleasant,"medal-"+e.Medal,area,"Won the "+medal+".",1,1);
         if(cup.Length>0)pet.History.Record(TamagochiMemoryKind.Pleasant,"cup-"+e.Id,area,"Won the "+cup+".",1,1);
         if(!win && !outcome.Withdrawn && e.Level>=3)pet.History.Record(TamagochiMemoryKind.Unpleasant,"sports-setback-"+e.Mode.ToString().ToLowerInvariant(),area,"Faced a difficult competition and kept trying.",-.25f,.4f);
         ledger.Receipts.Add(outcome.Ticket);if(ledger.Receipts.Count>64)ledger.Receipts.RemoveAt(0);ledger.Cancel();
         return new(stars,medal,cup,toy,best,$"Stars +{stars}"+(medal.Length>0 ? " · "+medal : "")+(cup.Length>0 ? " · "+cup : "")+(toy.Length>0 ? " · "+toy : ""));
+    }
+}
+
+// The six jewel medals: one for the last level of each Jewel course.
+public sealed record JewelMedal(string Course,string Title,string Shape){public string Id=>"jewel-"+Course;}
+public static class JewelMedals
+{
+    public static readonly JewelMedal[] All={new("aquamarine","Aquamarine","drop"),new("topaz","Topaz","sun"),new("peridot","Peridot","leaf"),new("garnet","Garnet","shield"),new("onyx","Onyx","moon"),new("diamond","Diamond","star")};
+    public static JewelMedal? Of(string? id)=>All.FirstOrDefault(m=>m.Id==id);
+    public static JewelMedal[] Won(PetState pet)=>All.Where(m=>pet.Athletics.Medals.Contains(m.Id)).ToArray();
+    // Puts a medal on, or takes it off with an empty id; only one that this Pet has won itself.
+    public static bool Wear(PetState pet,string id)
+    {
+        if(id.Length>0 && (Of(id)==null || !pet.Athletics.Medals.Contains(id)))return false;
+        pet.Athletics.WornMedal=id;return true;
     }
 }
