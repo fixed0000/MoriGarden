@@ -5,7 +5,7 @@ using Mori;
 if(args.Length==3 && args[0]=="--audit-recovery") { SaveRecoveryChecks.Audit(args[1],args[2]);return; }
 if(Array.IndexOf(args,"--expedition-distribution")>=0){Console.WriteLine(ExpeditionDecisionDistribution.Run());return;}
 if(Array.IndexOf(args,"--garden-subtype-distribution")>=0){GardenSubtypeDistribution.Run();return;}
-if(args.Length>0 && args[0]=="--jewel-balance"){JewelBalance.Report(args.Length>1 ? int.Parse(args[1]) : 40);return;}
+if(args.Length>0 && args[0]=="--jewel-balance"){JewelBalance.Report(args.Length>1 ? int.Parse(args[1]) : 40,args.Length>2 ? args[2] : "");return;}
 int checks = 0;
 void Check(bool condition, string label)
 {

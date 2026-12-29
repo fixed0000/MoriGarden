@@ -116,9 +116,9 @@ public static class JewelCourses
     private static JewelShape Diamond()
     {
         var w=new Walk(0,.6f,0){Place="forest"};w.Run(0,.6f,5.5f).Run(3,1.3f,12).Task(RaceTaskKind.Hop,.60f).Run(0,WaterLine,18);
-        w.Place="lagoon";w.Swim(-4,28,-.35f).Swim(-3,39,-.25f).Swim(-1,48);w.Run(0,.5f,52);
-        w.Place="canyon";w.Run(1,.8f,57).Task(RaceTaskKind.Push,.30f).Climb(4.4f).Run(2,5.2f,63.5f).Task(RaceTaskKind.Push,.35f).Climb(4.4f);
-        w.Place="temple";w.Deck(2,9.6f,68).Deck(2,9.6f,97).Task(RaceTaskKind.Fork,.03f,-1).Task(RaceTaskKind.Trap,.31f).Task(RaceTaskKind.Pick,.42f,1).Task(RaceTaskKind.Echo,.58f,1,3,0,2);
-        w.Place="sky";w.Deck(1,10.2f,102).Fly(-3,9.0f,125,360).Deck(-4,9.4f,130).Climb(4.4f).Deck(-3,13.8f,135.5f).Fly(1,12.2f,157,440).Deck(2,12.4f,162).Deck(2,12.4f,167);return w.Done(2.2f,1.2f);
+        w.Place="lagoon";w.Swim(-4,29,-.35f).Swim(-3,44,-.25f).Swim(-1,57);w.Run(0,.5f,61);
+        w.Place="canyon";w.Run(1,.8f,66).Task(RaceTaskKind.Push,.30f).Climb(4.4f).Run(2,5.2f,72.5f).Task(RaceTaskKind.Push,.35f).Climb(4.4f);
+        w.Place="temple";w.Deck(2,9.6f,77).Deck(2,9.6f,99).Task(RaceTaskKind.Fork,.04f,-1).Task(RaceTaskKind.Trap,.41f).Task(RaceTaskKind.Pick,.55f,1).Task(RaceTaskKind.Echo,.76f,1,3,0,2);
+        w.Place="sky";w.Deck(1,10.2f,104).Fly(-3,9.0f,127,370).Deck(-4,9.4f,132).Climb(4.4f).Deck(-3,13.8f,137.5f).Fly(1,12.2f,159,500).Deck(2,12.4f,164).Deck(2,12.4f,169);return w.Done(2.2f,1.2f);
     }
 }

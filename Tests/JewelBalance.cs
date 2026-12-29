@@ -21,9 +21,9 @@ internal static class JewelBalance
         while(!race.Finished){race.Step(.1f);if(cheer && racer.StaminaFraction>.35f)race.Cheer("player");}
         return racer;
     }
-    internal static void Report(int races)
+    internal static void Report(int races,string only="")
     {
-        foreach(var course in SportsCatalog.In(SportsCatalog.Jewel))
+        foreach(var course in SportsCatalog.In(SportsCatalog.Jewel).Where(c=>only.Length==0 || c.Id==only))
         {
             string special=SportsRivals.Special(course.Id);Console.WriteLine($"\n== {course.Title} ({new RaceCourse(SportsCatalog.Find("race-"+course.Id+"-1")!).Length:0} m, made for {special})");
             for(int level=1;level<=course.Ratings.Length;level++)
