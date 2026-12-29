@@ -206,12 +206,12 @@ internal sealed partial class ExpeditionTeam
     }
     internal void Step(float dt,Vector3 player,Camera3D camera)
     {
+        if(Camp!=null){Camp.Step(dt);Shared.Tick();return;}
         Physiology.BeginStep();
         Shared.Tick();
         float moved=ExpeditionCompanion.Flat(player,lastPlayer);
         playerSpeed=Mathf.Lerp(playerSpeed,moved/Mathf.Max(dt,.001f),1-Mathf.Exp(-4*dt));lastPlayer=player;
         foreach(var m in Members)StepFollowing(m,player,moved,dt);
-        Camp?.Step(dt);
         Discoveries.BeginFrame(dt,player);
         foreach(var m in Members)
             if(m.Partner is {} other && other.Partner==m && m.Intent==ExpeditionIntent.Social && other.Intent==ExpeditionIntent.Social && !m.WalkedTogether)
@@ -244,7 +244,7 @@ internal sealed partial class ExpeditionTeam
         {
             if(m.Partner is not {} other || string.CompareOrdinal(m.Pet.Id,other.Pet.Id)>=0 ||
                 m.Intent!=ExpeditionIntent.Social || other.Intent!=ExpeditionIntent.Social || m.WalkedTogether)continue;
-            if(Camp!=null || !m.AtGoal || !other.AtGoal)continue;
+            if(!m.AtGoal || !other.AtGoal)continue;
             m.SocialContact+=dt;
             if(m.SocialContact<3)continue;
             var center=(m.Body.Position+other.Body.Position)*.5f;

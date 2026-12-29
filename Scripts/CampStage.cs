@@ -4,92 +4,231 @@ using Godot;
 
 namespace Mori;
 
-// What the travellers put up for one rest: two tents, mats, a stone to sit on, lamps and a few things that belong to
-// this kind of country. It is built when the camp begins and taken away with it; the fire stays.
+// The camp as a scene of its own, far away from every other place: a piece of the country it is made in, seen from the side
+// and near. Two canvas tents, a stone to sit on, a cloth on poles over the fire, and what one carries on a hike.
 internal sealed partial class CampStage : Node3D
 {
-    internal Camera3D Lens { get; }=new() { Name="CampCamera",Fov=44 };
-    internal Vector3 Seat { get; private set; }
+    internal static readonly Vector3 Away=new(1500,400,1500);
+    internal Camera3D Lens { get; }=new() { Name="CampCamera",Fov=37 };
+    internal Vector3 Seat => At(-1.02f,.06f);
+    // The hero faces the camera, a little towards the fire.
+    internal Vector3 Front => new Vector3(.30f,0,1).Normalized();
     internal const float SeatHeight=.36f;
     internal int Tents { get; private set; }
-    private readonly List<(Vector3 At,float Room)> pitched=new();
-    internal bool InTheWay(Vector3 p)=>pitched.Exists(t=>ExpeditionCompanion.Flat(t.At,p)<t.Room) || ExpeditionCompanion.Flat(Seat,p)<.55f;
+    internal Campfire Fire { get; private set; }=null!;
+    internal CampKind Kind { get; private set; }
     private readonly List<OmniLight3D> lamps=new();
-    private ExpeditionNavigation nav=null!;
-    private Vector3 centre;
-    private Basis turn;
-    private float clock;
-    private Vector3 eye,look;
-
-    internal static CampStage Build(Node3D world,CampSite site,Vector3 fire,ExpeditionNavigation nav)
+    private OmniLight3D? tentLight;
+    private CpuParticles3D? rain;
+    private float clock,near,up;
+    private Node3D? under,roof;
+    // Out from under the cloth, and the view goes up to the sky.
+    internal bool Skyward { get=>roof?.Visible==false;set{if(roof!=null)roof.Visible=!value;up=0;} }
+    private readonly List<MeshInstance3D> logs=new();
+    private MeshInstance3D? water;
+    private Node3D? cooking;
+    internal bool Cooking { set{if(cooking!=null)cooking.Visible=value;} }
+    internal void Show(CampStock stock){for(int i=0;i<logs.Count;i++)logs[i].Visible=i<stock.Wood;if(water!=null)water.Visible=stock.Water>0;Fire.Keep(stock.Wood>0);}
+    // What a Pet carries home, or eats from: held in front of it.
+    internal static Node3D Load(string what)
     {
-        var stage=new CampStage { Name="CampStage" };world.AddChild(stage);stage.nav=nav;stage.centre=fire;stage.turn=new(Vector3.Up,site.Yaw);
-        stage.Fill(site);return stage;
+        var load=new Node3D { Name="CampLoad" };void Add(Mesh mesh,Material skin,Transform3D at)=>load.AddChild(new MeshInstance3D { Mesh=mesh,MaterialOverride=skin,Transform=at });
+        if(what=="wood")for(int i=0;i<4;i++)Add(new CylinderMesh { TopRadius=.026f,BottomRadius=.03f,Height=.40f+.03f*i,RadialSegments=8 },Skin(i%2==0 ? "6b4f35" : "7c5f41"),new(new Basis(Vector3.Up,.10f*(i-1.5f))*new Basis(Vector3.Back,Mathf.Pi/2),new(0,.05f*(i/2),.045f*(i%2))));
+        else if(what=="water"){Add(new CylinderMesh { TopRadius=.085f,BottomRadius=.065f,Height=.13f,RadialSegments=16 },Skin("7d8789",.45f),Transform3D.Identity);Add(new CylinderMesh { TopRadius=.077f,BottomRadius=.077f,Height=.01f,RadialSegments=16 },Skin("5f93a8",.08f),new(Basis.Identity,new(0,.064f,0)));}
+        else if(what=="bowl"){Add(new CylinderMesh { TopRadius=.075f,BottomRadius=.045f,Height=.06f,RadialSegments=16 },Skin("8a6a45"),Transform3D.Identity);Add(new CylinderMesh { TopRadius=.066f,BottomRadius=.066f,Height=.01f,RadialSegments=16 },Skin("b9703c",.4f),new(Basis.Identity,new(0,.029f,0)));}
+        else for(int i=0;i<(what=="fruits" ? 2 : 1);i++)Add(new SphereMesh { Radius=.075f,Height=.15f,RadialSegments=14,Rings=7 },Skin(FruitTree.FruitColor(FruitKinds.Garden).ToHtml(false),.5f),new(Basis.Identity,new(what=="fruits" ? (i-.5f)*.14f : 0,0,0)));
+        return load;
     }
-    private Vector3 At(float x,float z,float up=0){var p=centre+turn*new Vector3(x,0,z);p.Y=nav.Height(p.X,p.Z)+up;return p;}
-    private Transform3D Pose(float x,float z,float yaw=0,float up=0)=>new(turn*new Basis(Vector3.Up,yaw),At(x,z,up));
+    // Everybody in the tents and on the mats; the camera comes a little nearer.
+    internal bool Night { get; set; }
+
+    internal static CampStage Build(Node3D game,CampSite site)
+    {
+        var stage=new CampStage { Name="CampStage",Kind=site.Kind,Position=Away };game.AddChild(stage);stage.Fill(site);return stage;
+    }
+    internal Vector3 At(float x,float z,float up=0)=>Away+new Vector3(x,up,z);
+    internal Vector3 At(CampPlace p)=>At(p.X,p.Z);
+    private static Transform3D Pose(float x,float z,float yaw=0,float up=0)=>new(new Basis(Vector3.Up,yaw),new(x,up,z));
     private static StandardMaterial3D Skin(string color,float rough=.92f)=>new() { AlbedoColor=new(color),Roughness=rough,MetallicSpecular=.18f };
     private MeshInstance3D Piece(Mesh mesh,Material skin,Transform3D at,bool shadow=true)
     {
-        var item=new MeshInstance3D { Mesh=mesh,MaterialOverride=skin,Transform=at,CastShadow=shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };AddChild(item);return item;
+        var item=new MeshInstance3D { Mesh=mesh,MaterialOverride=skin,Transform=at,CastShadow=shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };(under ?? this).AddChild(item);return item;
     }
-    private void Solid(Shape3D shape,Transform3D at){var body=new StaticBody3D { Transform=at };body.SetMeta("no_step",true);body.AddChild(new CollisionShape3D { Shape=shape });AddChild(body);}
 
     private void Fill(CampSite site)
     {
-        var (cloth,stripe,inside)=site.Kind switch
+        var (cloth,edge,inside)=site.Kind switch
         {
-            CampKind.Shore=>("4f94a8","f4ecd6","2f5a66"),CampKind.Mountain=>("d9793a","f2c98a","7a3f22"),CampKind.Snow=>("b5443f","f0e3cf","6a2a2a"),CampKind.Ruins=>("b99a5e","e9dcb6","64502d"),_=>("6f9150","efe6c4","3c5232")
+            CampKind.Shore=>("a89a78","8b7d5e","5b5240"),CampKind.Mountain=>("8f7a52","75633f","4a3f2b"),CampKind.Snow=>("8c6f52","6d553e","463729"),CampKind.Ruins=>("8d8a6c","716e54","4a4838"),_=>("7b8058","636846","3f422f")
         };
-        // The stone the hero sits on: to the left of the fire, never on a log or in it.
-        foreach(var (x,z) in new[]{(-1.85f,.30f),(-1.75f,.75f),(-1.95f,-.20f),(-1.55f,1.15f),(-1.9f,1.0f)}){Seat=At(x,z);if(nav.Safe(Seat+Vector3.Up*.02f))break;}
-        var stone=new SphereMesh { Radius=.36f,Height=.72f,RadialSegments=18,Rings=9 };var rock=Skin(site.Kind switch { CampKind.Shore=>"b8a98c",CampKind.Snow=>"98a3ab",CampKind.Ruins=>"b3ad97",_=>"8c918a" });
-        Piece(stone,rock,new(new Basis(Vector3.Up,.6f).Scaled(new(1.08f,.92f,.95f)),Seat+Vector3.Up*(SeatHeight-.33f)));
-        Piece(new CylinderMesh { TopRadius=.24f,BottomRadius=.27f,Height=.05f,RadialSegments=20 },Skin(stripe),new(turn,Seat+Vector3.Up*(SeatHeight+.005f)));
-        // The hero's tent and the smaller one for the Pets, behind the fire where the ground is free.
-        PlaceTent(new[]{(-2.0f,-4.3f,.22f),(-2.6f,-3.9f,.35f),(-1.4f,-4.6f,.12f),(-3.2f,-3.2f,.55f),(-1.0f,-5.0f,.1f)},1.95f,1.55f,2.4f,cloth,stripe,inside,site.Kind);
-        PlaceTent(new[]{(1.95f,-4.35f,-.20f),(2.5f,-4.1f,-.3f),(1.5f,-4.6f,-.1f),(2.9f,-3.6f,-.5f),(1.0f,-5.0f,-.05f)},1.65f,1.05f,1.6f,stripe,cloth,inside,site.Kind);
-        int mat=0;foreach(var (x,z) in CampLife.Beds)
+        // The floor everybody stands on.
+        var floor=new StaticBody3D();floor.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(40,1,24) },Position=new(0,-.5f,0) });AddChild(floor);
+        Ground(site.Kind);
+        if(DisplayServer.GetName()!="headless"){Backdrop(site);Tufts(site.Kind);Weather();}
+        var rock=Skin(site.Kind switch { CampKind.Shore=>"a39680",CampKind.Snow=>"8f9aa3",CampKind.Ruins=>"a5a08c",_=>"85898a" });var seat=Seat-Away;
+        Piece(new SphereMesh { Radius=.36f,Height=.72f,RadialSegments=18,Rings=9 },rock,new(new Basis(Vector3.Up,.6f).Scaled(new(1.08f,.92f,.95f)),seat+Vector3.Up*(SeatHeight-.33f)));
+        // A folded blanket on the stone.
+        Piece(new BoxMesh { Size=new(.46f,.035f,.40f) },Skin(edge),new(new Basis(Vector3.Up,.15f),seat+Vector3.Up*(SeatHeight+.002f)));
+        foreach(var (x,z,yaw,w,h,l) in new[]{(-2.35f,-2.55f,.50f,1.85f,1.45f,2.3f),(2.05f,-2.85f,-.42f,1.55f,1.05f,1.7f)}){Tents++;AddChild(Tent(Pose(x,z,yaw),w,h,l,new(cloth),new(edge),new(inside),site.Kind));}
+        tentLight=new OmniLight3D { LightColor=new("ffb765"),OmniRange=1.9f,LightEnergy=0,Position=new(-2.3f,.7f,-2.4f) };AddChild(tentLight);
+        for(int i=0;i<CampScript.Mats.Length;i++)
         {
-            var skin=Skin(new[]{"d98f73","7fa7b8","d8b95e"}[mat]);Piece(new CylinderMesh { TopRadius=.36f,BottomRadius=.38f,Height=.035f,RadialSegments=26 },skin,Pose(x,z,mat*.4f,.012f),false);
-            Piece(new TorusMesh { InnerRadius=.30f,OuterRadius=.375f,Rings=26,RingSegments=8 },skin,Pose(x,z,mat*.4f,.022f),false);mat++;
+            var p=CampScript.Mats[i];var skin=Skin(new[]{"8a5f4c","5f6f74","8b7748"}[i]);Piece(new CylinderMesh { TopRadius=.26f,BottomRadius=.275f,Height=.03f,RadialSegments=26 },skin,Pose(p.X,p.Z,i*.4f,.012f),false);
+            Piece(new TorusMesh { InnerRadius=.21f,OuterRadius=.27f,Rings=26,RingSegments=8 },skin,Pose(p.X,p.Z,i*.4f,.02f),false);
         }
-        Lamp(-2.75f,-1.35f,1.15f);Lamp(3.1f,-1.75f,1.0f);Flags(cloth,stripe);Pack();Decor(site.Kind);
-        // The view of the camp: from in front of the fire, a little above a sitting person's eyes; nearer when a trunk is in the way.
-        look=centre+turn*new Vector3(-.10f,.62f,-.65f);
-        foreach(var (x,y,z) in new[]{(.55f,1.75f,6.4f),(1.3f,1.8f,6.1f),(-.5f,1.8f,6.2f),(2.1f,1.9f,5.7f),(.6f,1.9f,5.4f),(.4f,2.3f,4.9f)})
-        {
-            eye=centre+turn*new Vector3(x,0,z);eye.Y=Mathf.Max(centre.Y+y,nav.Height(eye.X,eye.Z)+.85f);
-            var space=GetWorld3D().DirectSpaceState;bool Open(Vector3 to)=>space.IntersectRay(PhysicsRayQueryParameters3D.Create(to,eye,1)).Count==0;
-            using var probe=new PhysicsShapeQueryParameters3D { Shape=new SphereShape3D { Radius=.45f },CollisionMask=1,Transform=new(Basis.Identity,eye) };
-            if(space.IntersectShape(probe,1).Count==0 && Open(Seat+Vector3.Up*1.1f) && Open(centre+Vector3.Up*.9f) && Open(At(1.9f,0,.7f)))break;
-        }
-        AddChild(Lens);Aim();
+        Shelter(cloth,edge);Lamp(-.62f,-1.32f,1.12f);under=null;Pack();Decor(site.Kind);
+        Fire=Campfire.Stand(this,site);
+        Lens.Near=.05f;AddChild(Lens);Aim();
     }
-    private void Aim(){Lens.GlobalPosition=eye+turn*new Vector3(.05f*Mathf.Sin(clock*.23f),.03f*Mathf.Sin(clock*.31f),0);Lens.LookAt(look);}
-    internal void Film(Camera3D like){Lens.Near=like.Near;Lens.Far=like.Far;Lens.CullMask=like.CullMask;Lens.Environment=like.Environment;Lens.Attributes=like.Attributes;Lens.MakeCurrent();}
+    private void Aim()
+    {
+        near=Mathf.MoveToward(near,Night ? 1 : 0,.004f);float k=Mathf.SmoothStep(0,1,near);
+        Lens.Position=new(.20f+.05f*Mathf.Sin(clock*.23f)+.35f*k,1.18f+.02f*Mathf.Sin(clock*.31f),4.95f-.35f*k);if(Skyward)up=Mathf.MoveToward(up,1,.0035f);float sky=Skyward ? Mathf.SmoothStep(0,1,up) : 0;Lens.LookAt(At(.20f+.45f*k,-.35f,.80f+1.75f*sky));
+    }
+    internal void Film(Camera3D like){Lens.Far=like.Far;Lens.CullMask=like.CullMask;Lens.Environment=like.Environment;Lens.Attributes=like.Attributes;Lens.MakeCurrent();}
     public override void _Process(double delta)
     {
         clock+=(float)delta;Aim();
-        foreach(var lamp in lamps)lamp.LightEnergy=(.10f+1.15f*MeadowNight.Dark)*(.94f+.06f*Mathf.Sin(clock*7+lamp.GetIndex()));
+        foreach(var lamp in lamps)lamp.LightEnergy=(.05f+.95f*MeadowNight.Dark)*(Night ? .35f : 1)*(.94f+.06f*Mathf.Sin(clock*7+lamp.GetIndex()));
+        if(tentLight!=null)tentLight.LightEnergy=Mathf.MoveToward(tentLight.LightEnergy,Night ? 1.1f : 0,(float)delta);
+        if(rain!=null){bool pours=MeadowWeather.Rain>.15f;if(rain.Emitting!=pours)rain.Emitting=pours;}
+    }
+
+    // ---- The country round it ----
+    private void Ground(CampKind kind)
+    {
+        var (one,two,bare)=kind switch { CampKind.Shore=>("d6bf8f","c9ae7a","dcc79a"),CampKind.Mountain=>("77835a","8a8268","8d7c62"),CampKind.Snow=>("eaf0f5","d6e2ec","c9cdd0"),CampKind.Ruins=>("9a9682","868370","8f8a76"),_=>("667c42","57703a","8a7350") };
+        var skin=new ShaderMaterial { Shader=new Shader { Code="""
+            shader_type spatial;
+            uniform vec3 one : source_color; uniform vec3 two : source_color; uniform vec3 bare : source_color; uniform float slabs = 0.0;
+            varying vec3 at;
+            void vertex(){ at=VERTEX; }
+            float hash(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+            float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+            void fragment(){
+                vec2 p=at.xz; float n=noise(p*1.7)*.6+noise(p*6.0)*.3+noise(p*19.0)*.1; vec3 c=mix(one,two,smoothstep(.3,.7,n));
+                float worn=1.0-smoothstep(1.0,2.5,length(p*vec2(.62,.95))+noise(p*2.6)*.8); c=mix(c,bare*(.92+.14*noise(p*13.0)),worn*(1.0-slabs));
+                vec2 g=p*vec2(.85,1.1)+vec2(floor(p.y*1.1)*.37,0.0); vec2 f=abs(fract(g)-.5); float joint=smoothstep(.45,.485,max(f.x,f.y)+.02*noise(p*9.0)); c=mix(c,c*(.90+.2*hash(floor(g))),slabs); c=mix(c,vec3(.13,.16,.08),joint*slabs*.8);
+                c*=1.0-.55*(1.0-smoothstep(.25,.62,length(p))); ALBEDO=c; ROUGHNESS=.95; SPECULAR=.15;
+            }
+            """ } };
+        skin.SetShaderParameter("one",new Color(one));skin.SetShaderParameter("two",new Color(two));skin.SetShaderParameter("bare",new Color(bare));skin.SetShaderParameter("slabs",kind==CampKind.Ruins ? 1f : 0f);
+        float back=kind switch { CampKind.Shore=>8.5f,CampKind.Mountain=>8,_=>42 };
+        Piece(new PlaneMesh { Size=new(90,back+12),CenterOffset=new(0,0,(12-back)/2) },skin,Transform3D.Identity,false);
+    }
+    private void Tufts(CampKind kind)
+    {
+        if(kind is CampKind.Snow)return;
+        var random=new Random(21);var blades=new SurfaceTool();blades.Begin(Mesh.PrimitiveType.Triangles);
+        var tint=new Color(kind switch { CampKind.Shore=>"a9a566",CampKind.Mountain=>"7f8a55",CampKind.Ruins=>"6f8450",_=>"6f8f45" });int count=kind switch { CampKind.Shore=>150,CampKind.Mountain=>900,CampKind.Ruins=>420,_=>2600 };
+        for(int i=0;i<count;i++)
+        {
+            float x=((float)random.NextDouble()-.5f)*13,z=2.9f-(float)random.NextDouble()*10.5f;if(new Vector2(x*.62f,z*.95f).Length()<1.75f)continue;
+            float tall=(.07f+.12f*(float)random.NextDouble())*(z<-3 ? 1.6f : z>1.9f ? .6f : 1),turn=(float)random.NextDouble()*Mathf.Tau;
+            for(int b=0;b<4;b++)
+            {
+                float a=turn+b*1.6f;var foot=new Vector3(x+.03f*Mathf.Cos(a*2),0,z+.03f*Mathf.Sin(a*2));var side=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*.010f;var tip=foot+new Vector3(Mathf.Sin(a)*.05f,tall*(.7f+.1f*b),Mathf.Cos(a)*.05f);
+                var low=tint.Darkened(.30f+.1f*(float)random.NextDouble());foreach(var (p,c) in new[]{(foot-side,low),(foot+side,low),(tip,tint.Lightened(.10f))}){blades.SetNormal(Vector3.Up);blades.SetColor(c);blades.AddVertex(p);}
+            }
+        }
+        Piece(blades.Commit(),new StandardMaterial3D { VertexColorUseAsAlbedo=true,VertexColorIsSrgb=true,Roughness=1,MetallicSpecular=0,CullMode=BaseMaterial3D.CullModeEnum.Disabled },Transform3D.Identity,false);
+    }
+    private void Backdrop(CampSite site)
+    {
+        var random=new Random(site.Id.Length*31+(int)site.X);float R(float low,float high)=>low+(high-low)*(float)random.NextDouble();
+        void Hill(float x,float z,float wide,float high,string color)=>Piece(new SphereMesh { Radius=1,Height=2,RadialSegments=36,Rings=14 },Skin(color),new(Basis.Identity.Scaled(new(wide,high,wide*.45f)),new(x,-.4f,z)),false);
+        void Grow((Mesh Trunk,Mesh Crown) tree,Material bark,string leaf,float x,float z,float size)
+        {
+            var pose=new Transform3D(new Basis(Vector3.Up,R(0,6)).Scaled(Vector3.One*size),new(x,-.03f,z));Piece(tree.Trunk,bark,pose);Piece(tree.Crown,NatureModels.Foliage(new Color(leaf).Lerp(new Color("8fa45a"),R(0,.25f))),pose);
+        }
+        void Peak(float x,float z,float wide,float high,string stone,float snow)
+        {
+            Piece(new CylinderMesh { TopRadius=0,BottomRadius=wide,Height=high,RadialSegments=9,Rings=1 },Skin(stone),new(new Basis(Vector3.Up,x),new(x,high/2-3,z)),false);
+            if(snow>0)Piece(new CylinderMesh { TopRadius=0,BottomRadius=wide*snow*1.03f,Height=high*snow,RadialSegments=9,Rings=1 },Skin("f1f5f8"),new(new Basis(Vector3.Up,x),new(x,high-high*snow/2-2.94f,z)),false);
+        }
+        switch(site.Kind)
+        {
+            case CampKind.Forest:
+            {
+                bool birch=site.Area==WorldCatalog.Birches;Material bark=birch ? Skin("ded9cc") : GardenSurfaceMaterials.Bark;var kinds=birch ? new[]{NatureModels.Tree(1,377),NatureModels.Tree(1,412)} : new[]{NatureModels.Tree(0,154),NatureModels.Tree(1,377),NatureModels.Tree(0,911)};
+                // Two trees near, a wood behind them.
+                Grow(kinds[0],bark,"5d8a45",-4.4f,-4.6f,.62f);Grow(kinds[1],bark,"6a9448",4.3f,-5.2f,.62f);
+                for(int i=0;i<26;i++)Grow(kinds[i%kinds.Length],bark,birch ? "8fae58" : "55803f",-19+i*1.55f+R(-.6f,.6f),-8.5f-(i*7%5)*2.4f+R(-.8f,.8f),R(.62f,.92f));
+                for(int i=0;i<9;i++){var bush=NatureModels.Understory(i%3);Piece(bush,NatureModels.Foliage(new("5f8a48")),new(new Basis(Vector3.Up,R(0,6)).Scaled(Vector3.One*R(.8f,1.4f)),new(-6+i*1.5f+R(-.4f,.4f),0,-4.8f-R(0,2.5f))));}
+                Hill(-16,-36,26,4.2f,"55744a");Hill(18,-39,30,3.4f,"5f7d54");break;
+            }
+            case CampKind.Shore:
+            {
+                var sea=new ShaderMaterial { Shader=new Shader { Code="""
+                    shader_type spatial;
+                    varying vec3 at;
+                    void vertex(){ at=VERTEX; }
+                    void fragment(){
+                        float far=clamp((-at.z-8.0)/40.0,0.0,1.0); float w=sin(at.x*.9+at.z*2.6+TIME*.9)+sin(at.x*-1.7+at.z*4.1-TIME*1.3)*.6+sin(at.x*3.9+TIME*2.0)*.25;
+                        vec3 c=mix(vec3(.20,.52,.53),vec3(.06,.22,.34),pow(far,.45)); c+=vec3(.10,.13,.13)*smoothstep(1.1,1.8,w)*(1.0-far*.6);
+                        float edge=-8.35+.35*sin(TIME*.55+at.x*.12)+.10*sin(at.x*1.4); float foam=1.0-smoothstep(0.0,.28,abs(at.z-edge)); c=mix(c,vec3(.86,.92,.90),foam*.85);
+                        ALBEDO=c; ROUGHNESS=.22; SPECULAR=.45; ALPHA=smoothstep(edge+.12,edge-.12,at.z);
+                    }
+                    """ } };
+                Piece(new PlaneMesh { Size=new(300,230),CenterOffset=new(0,0,-122),SubdivideDepth=2 },sea,new(Basis.Identity,Vector3.Up*.02f),false);
+                Piece(new PlaneMesh { Size=new(90,3),CenterOffset=new(0,0,-9.5f) },Skin("b79c69"),new(new Basis(Vector3.Right,-.03f),new(0,-.27f,0)),false);
+                Grow(NatureModels.Palm(23),GardenSurfaceMaterials.Bark,"5f9650",-4.7f,-4.3f,.62f);Grow(NatureModels.Palm(57),GardenSurfaceMaterials.Bark,"6a9b52",4.9f,-5.0f,.58f);
+                Hill(-34,-60,20,5,"6f8a68");Hill(38,-75,24,7,"78907a");for(int i=0;i<5;i++)Piece(NatureModels.Rock(40+i),NatureModels.StoneMaterial(),new(new Basis(Vector3.Up,R(0,6)).Scaled(new(R(.6f,1.3f),R(.4f,.8f),R(.6f,1.1f))),new(-9+i*4.4f,-.1f,-11-R(0,5))));break;
+            }
+            case CampKind.Mountain:
+                Peak(-22,-52,20,27,"7c8288",.36f);Peak(6,-66,25,36,"858b92",.42f);Peak(30,-50,18,22,"757b80",.30f);Peak(-46,-60,22,24,"838990",.34f);Peak(52,-68,26,30,"8a9097",.38f);
+                Hill(-12,-34,22,3.2f,"5e7550");Hill(20,-30,20,2.4f,"68805a");
+                for(int i=0;i<8;i++)Piece(NatureModels.Rock(60+i),NatureModels.StoneMaterial(),new(new Basis(Vector3.Up,R(0,6)).Scaled(new(R(.7f,1.5f),R(.6f,1.3f),R(.6f,1.2f))),new(-6.5f+i*1.9f,-.1f,-6.1f-R(0,1.6f))));break;
+            case CampKind.Snow:
+            {
+                var pines=new[]{SnowPass.Pine(3),SnowPass.Pine(8)};var wood=GardenSurfaceMaterials.Bark;
+                void Spruce(float x,float z,float size,int kind){var (w,g,s)=pines[kind%2];var pose=new Transform3D(new Basis(Vector3.Up,R(0,6)).Scaled(Vector3.One*size),new(x,0,z));Piece(w,wood,pose);Piece(g,new StandardMaterial3D { AlbedoColor=new("3d6350"),VertexColorUseAsAlbedo=true,Roughness=1,CullMode=BaseMaterial3D.CullModeEnum.Disabled },pose);Piece(s,new StandardMaterial3D { AlbedoColor=new("eef4f9"),Roughness=.9f,CullMode=BaseMaterial3D.CullModeEnum.Disabled },pose);}
+                Spruce(-4.4f,-4.7f,.62f,0);Spruce(4.4f,-5.0f,.66f,1);for(int i=0;i<18;i++)Spruce(-17+i*2+R(-.6f,.6f),-9-(i*5%4)*2.6f,R(.7f,1.1f),i);
+                Peak(-24,-54,22,26,"8d99a4",.62f);Peak(10,-64,26,34,"97a3ae",.66f);Peak(38,-56,22,25,"8d99a4",.60f);Hill(-10,-30,24,3.4f,"dfe8f0");Hill(20,-28,22,2.6f,"e6eef4");break;
+            }
+            case CampKind.Ruins:
+            {
+                // The ribs of the old greenhouse, some of its glass, beds gone wild and the wood behind.
+                var iron=Skin("4d6158",.6f);var glass=new StandardMaterial3D { AlbedoColor=new(.70f,.84f,.80f,.16f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.12f,CullMode=BaseMaterial3D.CullModeEnum.Disabled };
+                void Rod(Vector3 a,Vector3 b,float r){var line=b-a;Piece(new CylinderMesh { TopRadius=r,BottomRadius=r,Height=line.Length(),RadialSegments=7 },iron,new(new Basis(new Quaternion(Vector3.Up,line.Normalized())),(a+b)*.5f));}
+                for(int i=-4;i<=4;i++)
+                {
+                    float x=i*1.9f;Rod(new(x,0,-6.6f),new(x,3.2f,-6.6f),.045f);Rod(new(x,3.2f,-6.6f),new(x,4.6f,-3.6f),.035f);
+                    if(i<4){foreach(float y in new[]{1.05f,2.1f,3.2f})Rod(new(x,y,-6.6f),new(x+1.9f,y,-6.6f),.022f);Rod(new(x,4.6f,-3.6f),new(x+1.9f,4.6f,-3.6f),.03f);if((i+4)%3!=1)Piece(new QuadMesh { Size=new(1.85f,2.1f) },glass,new(Basis.Identity,new(x+.95f,2.12f,-6.6f)),false);}
+                }
+                foreach(float x in new[]{-5.0f,4.6f}){Piece(new BoxMesh { Size=new(3.0f,.45f,1.1f) },Skin("8b8873"),Pose(x,-5.2f,0,.22f));for(int i=0;i<7;i++)Piece(NatureModels.Understory(i%3),NatureModels.Foliage(new("6c8f50")),new(new Basis(Vector3.Up,R(0,6)).Scaled(Vector3.One*R(.5f,.9f)),new(x-1.2f+i*.4f,.42f,-5.2f+R(-.3f,.3f))));}
+                var trees=new[]{NatureModels.Tree(0,154),NatureModels.Tree(1,377)};for(int i=0;i<16;i++)Grow(trees[i%2],GardenSurfaceMaterials.Bark,"5b8446",-17+i*2.2f+R(-.6f,.6f),-10-(i*5%4)*2.2f,R(.65f,.95f));break;
+            }
+        }
+    }
+    // Drops behind the shelter and at its sides; under the cloth it stays dry.
+    private void Weather()
+    {
+        rain=new CpuParticles3D { Amount=420,Lifetime=.62f,Emitting=false,LocalCoords=true,EmissionShape=CpuParticles3D.EmissionShapeEnum.Box,EmissionBoxExtents=new(7,.2f,2.6f),Position=new(0,4.6f,-4.2f),Direction=Vector3.Down,Spread=1,InitialVelocityMin=7,InitialVelocityMax=8,Gravity=Vector3.Zero,
+            Mesh=new QuadMesh { Size=new(.008f,.30f) },MaterialOverride=new StandardMaterial3D { AlbedoColor=new(.80f,.88f,.94f,.42f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,BillboardMode=BaseMaterial3D.BillboardModeEnum.FixedY },CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(rain);
+    }
+    // A cloth on four poles, slanting to the back: the fire goes on burning in the rain.
+    private void Shelter(string cloth,string edge)
+    {
+        under=roof=new Node3D { Name="Shelter" };AddChild(roof);
+        var wood=Skin("6d5236");var corners=new Vector3[4];int k=0;
+        foreach(var (x,z,y) in new[]{(-2.15f,-1.42f,1.58f),(2.40f,-1.42f,1.50f),(2.46f,.52f,2.02f),(-2.20f,.52f,2.08f)})
+        {
+            Piece(new CylinderMesh { TopRadius=.018f,BottomRadius=.026f,Height=y+.08f,RadialSegments=8 },wood,Pose(x,z,0,(y+.08f)/2));corners[k++]=new(x,y,z);
+            var foot=new Vector3(x*1.25f,.01f,z<0 ? z-.55f : z+.35f);var top=new Vector3(x,y,z);var line=foot-top;Piece(new CylinderMesh { TopRadius=.005f,BottomRadius=.005f,Height=line.Length(),RadialSegments=4 },Skin("b8ac90"),new(new Basis(new Quaternion(Vector3.Up,line.Normalized())),(foot+top)*.5f),false);
+        }
+        var tool=new SurfaceTool();tool.Begin(Mesh.PrimitiveType.Triangles);const int n=12;var light=new Color(cloth);var dark=new Color(edge);
+        Vector3 On(float u,float v)=>corners[0].Lerp(corners[1],u).Lerp(corners[3].Lerp(corners[2],u),v)+Vector3.Down*(.13f*Mathf.Sin(u*Mathf.Pi)*(.35f+.65f*Mathf.Sin(v*Mathf.Pi))+.03f*Mathf.Sin(u*Mathf.Pi*2)*Mathf.Sin(v*Mathf.Pi));
+        for(int i=0;i<n;i++)for(int j=0;j<n;j++)
+        {
+            float a=(float)i/n,b=(i+1f)/n,c=(float)j/n,d=(j+1f)/n;var color=i is 0 or n-1 || j is 0 or n-1 ? dark : light.Lerp(dark,.12f*((i*5+j*3)%3));
+            foreach(var p in new[]{On(a,c),On(b,c),On(b,d),On(a,c),On(b,d),On(a,d)}){tool.SetColor(color);tool.SetSmoothGroup(0);tool.AddVertex(p);}
+        }
+        tool.GenerateNormals();Piece(tool.Commit(),new StandardMaterial3D { VertexColorUseAsAlbedo=true,VertexColorIsSrgb=true,Roughness=.95f,MetallicSpecular=.08f,CullMode=BaseMaterial3D.CullModeEnum.Disabled,BacklightEnabled=true,Backlight=light.Darkened(.55f) },Transform3D.Identity);
     }
 
     // ---- Tents ----
-    private void PlaceTent((float X,float Z,float Yaw)[] places,float width,float height,float length,string cloth,string stripe,string inside,CampKind kind)
-    {
-        int best=-1;float free=-1;
-        for(int i=0;i<places.Length;i++)
-        {
-            var (x,z,yaw)=places[i];int ok=0,all=0;var way=new Basis(Vector3.Up,yaw);
-            foreach(float a in new[]{-.5f,0,.5f})foreach(float b in new[]{-.5f,-.2f,.2f,.5f}){var by=way*new Vector3(a*width,0,b*length);all++;if(nav.Safe(At(x+by.X,z+by.Z,.02f)))ok++;}
-            float share=(float)ok/all;if(share>free+.01f){free=share;best=i;}if(share>=1)break;
-        }
-        if(free<.6f)return; // no room for it here
-        var (px,pz,turned)=places[best];var at=Pose(px,pz,turned);
-        // It stands level on uneven ground: as high as the lower side allows.
-        Tents++;pitched.Add((at.Origin,length*.5f+.45f));AddChild(Tent(at,width,height,length,new(cloth),new(stripe),new(inside),kind));
-        Solid(new BoxShape3D { Size=new(width*.8f,height,length*.96f) },at.TranslatedLocal(Vector3.Up*height*.45f));
-    }
     private static Node3D Tent(Transform3D at,float width,float height,float length,Color cloth,Color stripe,Color inside,CampKind kind)
     {
         var tent=new Node3D { Name="Tent",Transform=at };const int U=8,V=16;
@@ -104,7 +243,7 @@ internal sealed partial class CampStage : Node3D
         foreach(float side in new[]{-1f,1f})
             for(int v=0;v<V;v++)for(int u=0;u<U;u++)
             {
-                var color=v is 1 or 2 or V-3 or V-2 ? stripe : cloth;float a=(float)u/U,b=(float)(u+1)/U,c=(float)v/V,d=(float)(v+1)/V;
+                var color=v is 0 or V-1 ? stripe : cloth.Lerp(stripe,.10f*((v*7+u*3)%4)/3f);float a=(float)u/U,b=(float)(u+1)/U,c=(float)v/V,d=(float)(v+1)/V;
                 if(side<0)Quad(On(side,a,c),On(side,a,d),On(side,b,d),On(side,b,c),color);else Quad(On(side,a,d),On(side,a,c),On(side,b,c),On(side,b,d),color);
             }
         // The back wall, and in front two flaps tied to the sides.
@@ -123,7 +262,6 @@ internal sealed partial class CampStage : Node3D
         Part(new BoxMesh { Size=new(width*.42f,.10f,length*.70f) },stripe.Lerp(inside,.25f),new(Basis.Identity,new(0,.07f,-.04f*length)));
         Part(new SphereMesh { Radius=.13f*width,Height=.13f*width,RadialSegments=16,Rings=8 },stripe,new(Basis.Identity.Scaled(new(1.3f,.7f,.8f)),new(0,.15f,-.32f*length)));
         var wood=new Color("7a5a3a");foreach(float end in new[]{-.5f,.5f})Part(new CylinderMesh { TopRadius=.022f,BottomRadius=.028f,Height=height*1.10f,RadialSegments=10 },wood,new(Basis.Identity,new(0,height*.53f,end*length)));
-        Part(new SphereMesh { Radius=.045f,Height=.09f,RadialSegments=12,Rings=6 },stripe,new(Basis.Identity,new(0,height*1.10f,length*.5f)));
         // Ropes and pegs.
         foreach(float side in new[]{-1f,1f})foreach(float end in new[]{-.42f,.42f})
         {
@@ -142,75 +280,55 @@ internal sealed partial class CampStage : Node3D
     // ---- Small things ----
     private void Lamp(float x,float z,float up)
     {
-        var wood=Skin("6d5236");var pole=Pose(x,z);Piece(new CylinderMesh { TopRadius=.020f,BottomRadius=.028f,Height=up+.18f,RadialSegments=9 },wood,pole.TranslatedLocal(Vector3.Up*(up+.18f)*.5f));
-        float inward=x<0 ? 1 : -1;Piece(new CylinderMesh { TopRadius=.012f,BottomRadius=.012f,Height=.26f,RadialSegments=7 },wood,new(pole.Basis*new Basis(Vector3.Back,Mathf.Pi/2),pole*new Vector3(inward*.11f,up+.13f,0)));
-        var hang=pole*new Vector3(inward*.21f,up,0);var glass=new StandardMaterial3D { AlbedoColor=new("ffdf9a"),EmissionEnabled=true,Emission=new("ffb95a"),EmissionEnergyMultiplier=.55f,Roughness=.4f };
+        var wood=Skin("6d5236");var pole=Pose(x,z);
+        // On a cord from the edge of the shelter.
+        var hang=pole*new Vector3(0,up,0);Piece(new CylinderMesh { TopRadius=.005f,BottomRadius=.005f,Height=.30f,RadialSegments=5 },wood,new(Basis.Identity,hang+Vector3.Up*.21f),false);var glass=new StandardMaterial3D { AlbedoColor=new("ffdf9a"),EmissionEnabled=true,Emission=new("ffb95a"),EmissionEnergyMultiplier=.55f,Roughness=.4f };
         Piece(new CylinderMesh { TopRadius=.055f,BottomRadius=.055f,Height=.10f,RadialSegments=12 },glass,new(Basis.Identity,hang),false);
         foreach(float y in new[]{-.062f,.062f})Piece(new CylinderMesh { TopRadius=y>0 ? .03f : .068f,BottomRadius=y>0 ? .070f : .06f,Height=.026f,RadialSegments=12 },Skin("4a4238"),new(Basis.Identity,hang+Vector3.Up*y),false);
         var light=new OmniLight3D { LightColor=new("ffc476"),OmniRange=3.6f,OmniAttenuation=1.4f,LightEnergy=.1f,ShadowEnabled=false,Position=hang };AddChild(light);lamps.Add(light);
     }
-    // A cord with small flags between the lamp and the tents.
-    private void Flags(string one,string two)
-    {
-        var a=At(-2.75f,-1.35f,1.30f);var b=At(-.2f,-3.9f,1.75f);var c=At(3.1f,-1.75f,1.15f);var cord=Skin("e8dfc6");
-        Piece(new CylinderMesh { TopRadius=.02f,BottomRadius=.03f,Height=1.85f,RadialSegments=8 },Skin("6d5236"),new(Basis.Identity,At(-.2f,-3.9f,.9f)));
-        void Hang(Vector3 from,Vector3 to)
-        {
-            const int count=9;Vector3 P(float k)=>from.Lerp(to,k)-Vector3.Up*.26f*Mathf.Sin(k*Mathf.Pi);
-            for(int i=0;i<count;i++)
-            {
-                var p=P((float)i/count);var q=P((i+1f)/count);var line=q-p;Piece(new CylinderMesh { TopRadius=.004f,BottomRadius=.004f,Height=line.Length(),RadialSegments=4 },cord,new(new Basis(new Quaternion(Vector3.Up,line.Normalized())),(p+q)*.5f),false);
-                var flag=new PrismMesh { Size=new(.13f,.15f,.006f) };var mid=(p+q)*.5f;float yaw=Mathf.Atan2(-line.Z,line.X);Piece(flag,Skin(new[]{one,two,"d98f73"}[i%3]),new(new Basis(Vector3.Up,yaw)*new Basis(Vector3.Right,Mathf.Pi),mid-Vector3.Up*.075f),false);
-            }
-        }
-        Hang(a,b);Hang(b,c);
-    }
     private void Pack()
     {
-        // A rucksack against the stone and a kettle by the fire.
-        var side=Seat+turn*new Vector3(-.52f,0,-.30f);side.Y=nav.Height(side.X,side.Z);var lean=turn*new Basis(Vector3.Up,.5f)*new Basis(Vector3.Right,-.18f);
-        Piece(new CapsuleMesh { Radius=.16f,Height=.44f,RadialSegments=16,Rings=6 },Skin("8a6a44"),new(lean.Scaled(new(1,1,.8f)),side+Vector3.Up*.21f));Piece(new BoxMesh { Size=new(.20f,.13f,.08f) },Skin("a5835a"),new(lean,side+turn*new Vector3(.06f,0,.10f)+Vector3.Up*.15f));
-        Piece(new CylinderMesh { TopRadius=.07f,BottomRadius=.07f,Height=.36f,RadialSegments=14 },Skin("7f9fae"),new(lean*new Basis(Vector3.Back,Mathf.Pi/2),side+Vector3.Up*.46f));
-        var pot=At(.58f,-.50f);var iron=Skin("44484c",.5f);Piece(new SphereMesh { Radius=.12f,Height=.20f,RadialSegments=18,Rings=9 },iron,new(turn,pot+Vector3.Up*.10f));
-        Piece(new CylinderMesh { TopRadius=.035f,BottomRadius=.07f,Height=.03f,RadialSegments=12 },iron,new(turn,pot+Vector3.Up*.20f));Piece(new CylinderMesh { TopRadius=.012f,BottomRadius=.022f,Height=.13f,RadialSegments=8 },iron,new(turn*new Basis(Vector3.Back,-.9f),pot+turn*new Vector3(.13f,.13f,0)));
+        // A rucksack against the stone, a rolled mat on it, a pot by the fire and a bottle.
+        var side=new Vector3(-1.55f,0,-.42f);var lean=new Basis(Vector3.Up,.5f)*new Basis(Vector3.Right,-.18f);
+        Piece(new CapsuleMesh { Radius=.18f,Height=.50f,RadialSegments=16,Rings=6 },Skin("6f5a3c"),new(lean.Scaled(new(1,1,.8f)),side+Vector3.Up*.24f));Piece(new BoxMesh { Size=new(.22f,.15f,.09f) },Skin("87704c"),new(lean,side+new Vector3(.06f,.17f,.12f)));
+        Piece(new CylinderMesh { TopRadius=.075f,BottomRadius=.075f,Height=.42f,RadialSegments=14 },Skin("5f6b62"),new(lean*new Basis(Vector3.Back,Mathf.Pi/2),side+Vector3.Up*.52f));
+        var pot=new Vector3(.66f,0,-.02f);var iron=Skin("3d4043",.5f);Piece(new SphereMesh { Radius=.12f,Height=.20f,RadialSegments=18,Rings=9 },iron,new(Basis.Identity,pot+Vector3.Up*.10f));
+        Piece(new CylinderMesh { TopRadius=.035f,BottomRadius=.07f,Height=.03f,RadialSegments=12 },iron,new(Basis.Identity,pot+Vector3.Up*.20f));Piece(new CylinderMesh { TopRadius=.012f,BottomRadius=.022f,Height=.13f,RadialSegments=8 },iron,new(new Basis(Vector3.Back,-.9f),pot+new Vector3(.13f,.13f,0)));
+        // The camp's wood and water, as much as there is.
+        for(int i=0;i<CampStock.Most;i++)logs.Add(Piece(new CylinderMesh { TopRadius=.045f,BottomRadius=.05f,Height=.48f,RadialSegments=9 },Skin(i%2==0 ? "6b4f35" : "7c5f41"),new(new Basis(Vector3.Up,.12f*(i%3))*new Basis(Vector3.Back,Mathf.Pi/2),new(-.42f+.01f*i,.05f+(i/3)*.085f,-1.05f+(i%3)*.10f+(i/3)*.05f))));
+        var tin=Skin("7d8789",.45f);var stand=new Vector3(-.02f,0,-1.0f);Piece(new CylinderMesh { TopRadius=.13f,BottomRadius=.10f,Height=.22f,RadialSegments=18,CapTop=false },new StandardMaterial3D { AlbedoColor=new("7d8789"),Roughness=.45f,Metallic=.3f,CullMode=BaseMaterial3D.CullModeEnum.Disabled },new(Basis.Identity,stand+Vector3.Up*.11f));Piece(new TorusMesh { InnerRadius=.122f,OuterRadius=.138f,Rings=20,RingSegments=6 },tin,new(Basis.Identity,stand+Vector3.Up*.22f));
+        water=Piece(new CylinderMesh { TopRadius=.12f,BottomRadius=.12f,Height=.01f,RadialSegments=18 },Skin("5f93a8",.08f),new(Basis.Identity,stand+Vector3.Up*.18f),false);
+        // The big pot on its rod over the fire, only while something cooks.
+        cooking=new Node3D { Visible=false };AddChild(cooking);void Hang(Mesh mesh,Material skin,Transform3D at)=>cooking.AddChild(new MeshInstance3D { Mesh=mesh,MaterialOverride=skin,Transform=at });
+        foreach(float x in new[]{-.62f,.62f})Hang(new CylinderMesh { TopRadius=.018f,BottomRadius=.024f,Height=1.02f,RadialSegments=8 },Skin("6d5236"),new(new Basis(Vector3.Back,-x*.06f),new(x,.51f,0)));
+        Hang(new CylinderMesh { TopRadius=.016f,BottomRadius=.016f,Height=1.34f,RadialSegments=8 },iron,new(new Basis(Vector3.Back,Mathf.Pi/2),new(0,1.0f,0)));Hang(new CylinderMesh { TopRadius=.005f,BottomRadius=.005f,Height=.24f,RadialSegments=5 },iron,new(Basis.Identity,new(0,.88f,0)));
+        Hang(new CylinderMesh { TopRadius=.19f,BottomRadius=.15f,Height=.20f,RadialSegments=22 },iron,new(Basis.Identity,new(0,.66f,0)));Hang(new CylinderMesh { TopRadius=.172f,BottomRadius=.172f,Height=.01f,RadialSegments=22 },Skin("b9703c",.4f),new(Basis.Identity,new(0,.765f,0)));
+        if(DisplayServer.GetName()!="headless")cooking.AddChild(new CpuParticles3D { Amount=16,Lifetime=1.8f,Position=new(0,.80f,0),EmissionShape=CpuParticles3D.EmissionShapeEnum.Sphere,EmissionSphereRadius=.10f,Direction=Vector3.Up,Spread=14,Gravity=Vector3.Up*.10f,InitialVelocityMin=.10f,InitialVelocityMax=.22f,ScaleAmountMin=.6f,ScaleAmountMax=1.4f,Mesh=new SphereMesh { Radius=.05f,Height=.10f,RadialSegments=8,Rings=4 },MaterialOverride=new StandardMaterial3D { AlbedoColor=new(1,1,1,.13f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded },CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
     }
     private void Decor(CampKind kind)
     {
         var random=new Random(7);float R(float low,float high)=>low+(high-low)*(float)random.NextDouble();
-        void Rock(float x,float z,float size,string color,float flat=.7f)=>Piece(new SphereMesh { Radius=size,Height=size*2,RadialSegments=12,Rings=6 },Skin(color),new(turn*new Basis(Vector3.Up,R(0,6)).Scaled(new(1.15f,flat,.95f)),At(x,z,size*flat*.35f)));
+        void Rock(float x,float z,float size,string color,float flat=.7f)=>Piece(new SphereMesh { Radius=size,Height=size*2,RadialSegments=12,Rings=6 },Skin(color),new(new Basis(Vector3.Up,R(0,6)).Scaled(new(1.15f,flat,.95f)),new(x,size*flat*.35f,z)));
         void Log(float x,float z,float yaw,float length,float r,string bark,float up=0)
         {
             var at=Pose(x,z,yaw,r+up);var lying=new Transform3D(at.Basis*new Basis(Vector3.Back,Mathf.Pi/2),at.Origin);Piece(new CylinderMesh { TopRadius=r*.94f,BottomRadius=r,Height=length,RadialSegments=12 },Skin(bark),lying);
             foreach(float end in new[]{-.5f,.5f})Piece(new CylinderMesh { TopRadius=r*.80f,BottomRadius=r*.80f,Height=.012f,RadialSegments=12 },Skin("d9b98a"),lying.TranslatedLocal(Vector3.Up*end*(length+.01f)),false);
         }
         void Find(string name,float x,float z,float yaw,float scale){if(MeadowFindArt.Has(name)){var item=new Node3D { Transform=Pose(x,z,yaw) };AddChild(item);MeadowFindArt.Attach(item,name,new(Basis.Identity.Scaled(Vector3.One*scale),Vector3.Zero));}}
-        void Pile(string bark){Log(3.35f,.15f,1.35f,.62f,.075f,bark);Log(3.51f,.17f,1.30f,.60f,.075f,bark);Log(3.19f,.13f,1.40f,.60f,.07f,bark);Log(3.43f,.16f,1.36f,.58f,.07f,bark,.125f);Log(3.27f,.14f,1.30f,.58f,.07f,bark,.125f);Log(3.35f,.15f,1.35f,.56f,.065f,bark,.245f);}
         switch(kind)
         {
-            case CampKind.Forest:
-                Pile("7d5b3c");Find("mushroom-ring",-3.9f,.2f,.4f,.8f);Log(-3.6f,-2.3f,.7f,.42f,.17f,"74583e");break;
-            case CampKind.Shore:
-                Log(3.4f,.3f,1.1f,1.5f,.085f,"cdb999");Log(3.25f,.75f,.6f,.7f,.05f,"d9c8aa");
-                foreach(var (x,z) in new[]{(-3.4f,1.6f),(2.9f,2.3f),(-2.9f,2.6f),(1.3f,3.2f)})Piece(new SphereMesh { Radius=.07f,Height=.14f,RadialSegments=14,Rings=7 },Skin(x>0 ? "f2c9b8" : "f4e7cf",.5f),new(turn*new Basis(Vector3.Up,x).Scaled(new(1,.42f,.8f)),At(x,z,.02f)),false);
-                Piece(new BoxMesh { Size=new(.62f,.012f,1.15f) },Skin("e27f6a"),Pose(-3.5f,.9f,.35f,.02f),false);Piece(new BoxMesh { Size=new(.16f,.014f,1.16f) },Skin("f7efdc"),Pose(-3.5f,.9f,.35f,.021f),false);break;
-            case CampKind.Mountain:
-                Rock(-3.7f,-1.9f,.42f,"8d8a84");Rock(-3.25f,-2.3f,.24f,"9a968e");Rock(3.7f,.2f,.36f,"87857f");Rock(3.95f,.75f,.20f,"a19c92");
-                // A cairn, and a coil of rope with a pick.
-                for(int i=0;i<5;i++)Piece(new SphereMesh { Radius=.21f-.032f*i,Height=.42f-.064f*i,RadialSegments=12,Rings=6 },Skin(i%2==0 ? "9a968e" : "86837c"),new(new Basis(Vector3.Up,i*1.1f).Scaled(new(1,.5f,.85f)),At(-3.6f,.35f,.09f+.155f*i)));
-                foreach(float up in new[]{.035f,.085f})Piece(new TorusMesh { InnerRadius=.13f,OuterRadius=.20f,Rings=22,RingSegments=8 },Skin("d9b25a"),Pose(3.2f,.75f,0,up));break;
-            case CampKind.Snow:
-                foreach(var (x,z,size) in new[]{(-3.6f,-2.2f,.62f),(3.8f,-.5f,.55f),(-3.9f,.6f,.45f),(3.9f,.7f,.38f),(-.2f,-5.0f,.6f)})Rock(x,z,size,"f1f6fb",.42f);
-                // A sledge with the wood on it.
-                foreach(float dx in new[]{-.17f,.17f})Log(3.2f+dx,.35f,1.48f,1.0f,.022f,"8a5a34");for(int i=0;i<5;i++)Piece(new BoxMesh { Size=new(.42f,.02f,.13f) },Skin("b9803f"),Pose(3.2f,.35f+(i-2)*.19f,-.09f,.11f));
-                Log(3.12f,.35f,1.48f,.62f,.065f,"74583e",.12f);Log(3.28f,.35f,1.48f,.62f,.065f,"74583e",.12f);Log(3.20f,.35f,1.48f,.60f,.06f,"74583e",.235f);break;
+            case CampKind.Forest:Find("mushroom-ring",3.15f,-.9f,.4f,.6f);Log(-3.1f,-.55f,.5f,.9f,.13f,"5f4a33");Rock(3.2f,1.3f,.16f,"7f857f");break;
+            case CampKind.Shore:Log(3.05f,.55f,.7f,1.0f,.07f,"b9a88a");foreach(var (x,z) in new[]{(-2.7f,1.9f),(2.7f,1.8f),(-.9f,2.2f)})Piece(new SphereMesh { Radius=.05f,Height=.10f,RadialSegments=14,Rings=7 },Skin(x>0 ? "d9bfae" : "e6dcc6",.6f),new(new Basis(Vector3.Up,x).Scaled(new(1,.42f,.8f)),new(x,.015f,z)),false);break;
+            case CampKind.Mountain:Rock(-3.1f,-.5f,.34f,"85837d");Rock(3.1f,-1.1f,.40f,"7f7d77");Rock(2.95f,1.35f,.13f,"938f86");foreach(float up in new[]{.03f,.07f})Piece(new TorusMesh { InnerRadius=.11f,OuterRadius=.17f,Rings=22,RingSegments=8 },Skin("a28b56"),Pose(-2.55f,.25f,0,up));break;
+            case CampKind.Snow:foreach(var (x,z,size) in new[]{(-3.3f,-.9f,.55f),(3.3f,-1.2f,.60f),(-3.2f,1.4f,.36f),(3.4f,1.1f,.34f)})Rock(x,z,size,"f1f6fb",.42f);break;
             case CampKind.Ruins:
-                // Drums of a fallen column and a cracked slab.
-                foreach(var (x,z,up,lie) in new[]{(-3.6f,-1.9f,.24f,false),(3.7f,.1f,.24f,true)})
+                foreach(var (x,z,up,lie) in new[]{(-3.2f,-.7f,.24f,false),(3.15f,.9f,.24f,true)})
                 {
                     var at=Pose(x,z,.5f,up);if(lie)at=new(at.Basis*new Basis(Vector3.Back,Mathf.Pi/2),at.Origin);
-                    Piece(new CylinderMesh { TopRadius=.25f,BottomRadius=.26f,Height=.46f,RadialSegments=14 },Skin("cfc7ae"),at);for(int i=0;i<10;i++){float a=i*Mathf.Tau/10;Piece(new CylinderMesh { TopRadius=.03f,BottomRadius=.03f,Height=.47f,RadialSegments=6 },Skin("b9b198"),at.TranslatedLocal(new(Mathf.Cos(a)*.25f,0,Mathf.Sin(a)*.25f)),false);}
+                    Piece(new CylinderMesh { TopRadius=.25f,BottomRadius=.26f,Height=.46f,RadialSegments=14 },Skin("b5ae98"),at);
                 }
-                Piece(new BoxMesh { Size=new(.85f,.10f,.55f) },Skin("c3bba3"),Pose(-3.5f,.5f,.6f,.05f));Pile("6f5a42");break;
+                break;
         }
     }
 }

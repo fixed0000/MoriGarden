@@ -7,30 +7,17 @@ internal sealed partial class ExpeditionTeam
 {
     internal PetState OwnerState=>owner;
     internal bool Waiting=>Order==ExpeditionOrder.Wait;
-    // The camp takes over what they choose to do; bodies, needs and routes stay with the team.
-    internal void EnterCamp(CampLife camp)
-    {
-        if(Camp!=null)return;
-        EndGathering(true);Order=ExpeditionOrder.Follow;Plays=false;Discoveries.CancelAll("camp");Discoveries.AutoScan=false;Camp=camp;Message="Resting in the camp";
-        float wait=.4f;
-        foreach(var m in Members){m.Cancel(TamagochiActionOutcome.Interrupted,"camp");m.Partner=null;m.CancelWaterPlanning();m.Follow.Reset();m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,wait+=.9f);}
-        Shared.Tick();
-    }
+    // On the stage of a camp the evening's script moves them; the walk stands still until they come back.
+    internal void EnterCamp(){EndGathering(true);Order=ExpeditionOrder.Follow;Plays=false;Discoveries.CancelAll("camp");foreach(var m in Members){m.Cancel(TamagochiActionOutcome.Interrupted,"camp");m.Partner=null;m.CancelWaterPlanning();m.Follow.Reset();m.StandUp();}Shared.Tick();}
+    internal void BeginCamp(CampShow camp){Camp=camp;Message="Resting in the camp";}
     internal void LeaveCamp(Vector3 player)
     {
         if(Camp is not {} camp)return;
-        camp.End();Discoveries.CancelAll("camp ended");
-        foreach(var m in Members)
-        {
-            m.Partner=null;m.Cancel(TamagochiActionOutcome.Interrupted,"The camp is over");
-            m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,1.2f);m.Follow.Reset();
-        }
-        camp.Fire.BreakUp(Members.Select(m=>m.Pet.Id));
-        Camp=null;Discoveries.AutoScan=true;Plays=true;Order=ExpeditionOrder.Follow;lastPlayer=player;Message="Follow · Travelling together";Shared.Tick();
+        camp.End();Camp=null;
+        foreach(var m in Members){m.Cancel(TamagochiActionOutcome.Interrupted,"The camp is over");m.SetIntent(ExpeditionIntent.Observe,m.Body.Position,1.2f);m.Follow.Reset();}
+        foreach(var fire in Discoveries.Fires)if(fire.Interest.Definition.Id==camp.Site.Id)fire.BreakUp(Members.Select(m=>m.Pet.Id));
+        Plays=true;lastPlayer=player;Message="Follow · Travelling together";Shared.Tick();
     }
-    internal bool OnGoodTerms(ExpeditionCompanion a,ExpeditionCompanion b)=>owner.SocialLink(a.Pet.Id,b.Pet.Id,create:false) is not {} link || link.ScoreFrom(a.Pet.Id)>=0 && link.ScoreFrom(b.Pet.Id)>=0;
-    // They really sat side by side: the shared rest counts when it ends.
-    internal void RestedSideBySide(ExpeditionCompanion m){if(Shared.For(m.Pet.Id) is {Type:"ExpeditionSharedRest"} rest)restContact.Add(rest.Id);}
     internal void PlaceMembers(System.Collections.Generic.IEnumerable<PartyMember> places)
     {
         foreach(var place in places)

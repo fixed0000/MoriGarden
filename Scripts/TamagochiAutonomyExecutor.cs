@@ -110,6 +110,8 @@ internal sealed class TamagochiAutonomyExecutor
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
     internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");SongListener.Cancel(null);DrawingWatcher.Cancel(null);DanceWatcher.Cancel(null);}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
+    // The night in a camp: the sleep goes on until the morning comes.
+    internal void SleepOn(PetState state){if(!IsAsleep(state))FallAsleep(state);NapRemaining=Mathf.Max(NapRemaining,3);}
     internal void ClearCallAndNap(){NapRemaining=0;ClearCall();}
     // Lie down now (arrival at the rest spot; sleep fixtures of the checks).
     internal void FallAsleep(PetState? state){SetAsleep(state,true);NapRemaining=TamagochiRest.MinimumSleep;}
@@ -166,7 +168,7 @@ internal sealed class TamagochiAutonomyExecutor
         // 8. Care the player already started (a given meal).
         if(env.StepPlayerCare(dt,out bool careChanged))return careChanged;
         if(ImportedTamagochi.StepActionPause(c.Visual,dt))return false;
-        bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called;
+        bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called && !env.Rehearsed;
         // 8a. Somebody comes close: a look, a smile, or a step aside; nothing is cancelled.
         if(c.FrameEnvironment!=null || c.Location!=null)People.Step(c,this,Leader(c),dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"});
         // 8b. A symptom of an illness: a short gesture in place while the body is free (G.3B).

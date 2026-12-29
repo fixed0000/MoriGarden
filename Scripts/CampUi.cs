@@ -5,31 +5,48 @@ using Godot;
 
 namespace Mori;
 
-// The quiet strip at the bottom of the camp: who does what, and what the player can do.
+// The evening's buttons, big and at both sides, so that the camp between them stays free: at the left the Pets and what is
+// for one of them, at the right what everybody does together. The lights at the top are the deeds that are left.
 internal sealed partial class CampUi : CanvasLayer
 {
     internal Action<int>? Pick;
-    internal Action? Feed,Stroke,Journal,Wood,Leave;
+    internal Action<Key>? Press;
     internal int Picked { get; private set; }
     internal string Line=>note.Visible ? note.Text : "";
-    private Control root=null!;
-    private Label title=null!,note=null!;
-    private HBoxContainer pets=null!;
-    private readonly List<Button> cards=new();
-    private Button feed=null!,stroke=null!;
+    internal int Offered { get; private set; }
+    private Control root=null!,sides=null!;
+    private Label title=null!,note=null!,caption=null!,stock=null!;
+    private VBoxContainer pets=null!;
+    private HBoxContainer lights=null!;
+    private readonly List<Button> cards=new(),deeds=new();
+    private Button feed=null!,leave=null!,bed=null!,cook=null!;
     private readonly ColorRect shade=new() { Color=new(.05f,.08f,.09f,0),MouseFilter=Control.MouseFilterEnum.Ignore };
     private float noteLeft;
     public override void _Ready()
     {
         Layer=7;root=new Control { MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false };AddChild(root);root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        title=Words(30,GameMenu.Cream);title.Position=new(34,24);root.AddChild(title);
-        note=Words(19,new("f6ecd0"));note.HorizontalAlignment=HorizontalAlignment.Center;root.AddChild(note);note.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);note.OffsetLeft=-420;note.OffsetRight=420;note.OffsetTop=-150;note.OffsetBottom=-116;
-        var strip=new CenterContainer { MouseFilter=Control.MouseFilterEnum.Ignore };root.AddChild(strip);strip.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);strip.OffsetTop=-100;strip.OffsetBottom=-14;var panel=new PanelContainer();strip.AddChild(panel);
-        panel.AddThemeStyleboxOverride("panel",Box(new(.075f,.13f,.125f,.82f),16,14,10));
-        var row=new HBoxContainer();row.AddThemeConstantOverride("separation",8);panel.AddChild(row);pets=new HBoxContainer();pets.AddThemeConstantOverride("separation",8);row.AddChild(pets);
-        row.AddChild(new VSeparator());
-        Button Add(string text,Action act){var b=Key(text);b.Pressed+=()=>{b.ReleaseFocus();act();};row.AddChild(b);return b;}
-        feed=Add("H  Feed",()=>Feed?.Invoke());stroke=Add("F  Pet",()=>Stroke?.Invoke());Add("E  Wood",()=>Wood?.Invoke());Add("N  Journal",()=>Journal?.Invoke());Add("R  Break camp",()=>Leave?.Invoke());
+        title=Words(30,GameMenu.Cream);title.Position=new(28,20);root.AddChild(title);
+        lights=new HBoxContainer { MouseFilter=Control.MouseFilterEnum.Ignore };lights.AddThemeConstantOverride("separation",9);root.AddChild(lights);lights.Position=new(30,66);
+        foreach(var (label,at) in new[]{(note=Words(20,new("f6ecd0")),-128),(caption=Words(24,GameMenu.Cream),-74)})
+        {
+            label.HorizontalAlignment=HorizontalAlignment.Center;root.AddChild(label);label.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);label.OffsetLeft=-400;label.OffsetRight=400;label.OffsetTop=at;label.OffsetBottom=at+36;
+        }
+        sides=new Control { MouseFilter=Control.MouseFilterEnum.Ignore };root.AddChild(sides);sides.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        VBoxContainer Side(bool right)
+        {
+            var box=new VBoxContainer { MouseFilter=Control.MouseFilterEnum.Ignore,Alignment=BoxContainer.AlignmentMode.Center };box.AddThemeConstantOverride("separation",7);sides.AddChild(box);
+            box.SetAnchorsAndOffsetsPreset(right ? Control.LayoutPreset.RightWide : Control.LayoutPreset.LeftWide);if(right){box.OffsetLeft=-206;box.OffsetRight=-22;}else{box.OffsetLeft=22;box.OffsetRight=206;}box.OffsetTop=100;box.OffsetBottom=-40;return box;
+        }
+        var left=Side(false);var together=Side(true);pets=new VBoxContainer { MouseFilter=Control.MouseFilterEnum.Ignore };pets.AddThemeConstantOverride("separation",8);left.AddChild(pets);void Head(VBoxContainer box,string text){var label=Words(16,new("e9dcb8"));label.Text=text;label.CustomMinimumSize=new(0,26);label.VerticalAlignment=VerticalAlignment.Bottom;box.AddChild(label);}
+        Head(left,"For the chosen one");
+        Button Add(VBoxContainer box,string text,Key key,bool deed){var b=Key(text);b.Alignment=HorizontalAlignment.Left;b.Pressed+=()=>{b.ReleaseFocus();Press?.Invoke(key);};box.AddChild(b);if(deed)deeds.Add(b);return b;}
+        feed=Add(left,"H  Feed",Godot.Key.H,true);Add(left,"F  Cuddle",Godot.Key.F,true);
+        Head(together,"All together");Add(together,"T  Tell a story",Godot.Key.T,true);Add(together,"G  Sing together",Godot.Key.G,true);Add(together,"P  Play a game",Godot.Key.P,true);Add(together,"L  Look at the sky",Godot.Key.L,true);
+        stock=Words(16,new("e9dcb8"));stock.CustomMinimumSize=new(0,26);stock.VerticalAlignment=VerticalAlignment.Bottom;together.AddChild(stock);
+        Add(together,"W  Wood and water",Godot.Key.W,true);Add(together,"O  Look for food",Godot.Key.O,true);cook=Add(together,"C  Cook a meal",Godot.Key.C,true);
+        together.AddChild(new Control { CustomMinimumSize=new(0,8),MouseFilter=Control.MouseFilterEnum.Ignore });bed=Add(together,"B  Go to sleep",Godot.Key.B,false);
+        var small=new HBoxContainer { MouseFilter=Control.MouseFilterEnum.Ignore };small.AddThemeConstantOverride("separation",7);sides.AddChild(small);small.SetAnchorsPreset(Control.LayoutPreset.TopRight);small.OffsetLeft=-418;small.OffsetRight=-28;small.OffsetTop=22;small.OffsetBottom=62;small.Alignment=BoxContainer.AlignmentMode.End;
+        foreach(var (text,key) in new[]{("N  Journal",Godot.Key.N),("R  Leave",Godot.Key.R)}){var b=Key(text);b.CustomMinimumSize=new(0,40);b.AddThemeFontSizeOverride("font_size",16);b.Pressed+=()=>{b.ReleaseFocus();Press?.Invoke(key);};small.AddChild(b);if(key==Godot.Key.R)leave=b;}
         AddChild(shade);shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
     private static Label Words(int size,Color color)
@@ -44,27 +61,35 @@ internal sealed partial class CampUi : CanvasLayer
     }
     private static Button Key(string text)
     {
-        var button=new Button { Text=text,FocusMode=Control.FocusModeEnum.None,CustomMinimumSize=new(0,52) };button.AddThemeFontSizeOverride("font_size",17);button.AddThemeColorOverride("font_color",GameMenu.Cream);
-        button.AddThemeStyleboxOverride("normal",Box(new(1,1,1,.07f),10,12,6));button.AddThemeStyleboxOverride("hover",Box(new(1,1,1,.16f),10,12,6));button.AddThemeStyleboxOverride("pressed",Box(new(1,1,1,.24f),10,12,6));button.AddThemeStyleboxOverride("disabled",Box(new(1,1,1,.03f),10,12,6));return button;
+        var button=new Button { Text=text,FocusMode=Control.FocusModeEnum.None,CustomMinimumSize=new(184,50) };button.AddThemeFontSizeOverride("font_size",17);button.AddThemeColorOverride("font_color",GameMenu.Cream);
+        button.AddThemeStyleboxOverride("normal",Box(new(.075f,.13f,.125f,.80f),14,13,6));button.AddThemeStyleboxOverride("hover",Box(new(.14f,.22f,.20f,.90f),14,13,6));button.AddThemeStyleboxOverride("pressed",Box(new(.20f,.30f,.27f,.95f),14,13,6));button.AddThemeStyleboxOverride("disabled",Box(new(.075f,.13f,.125f,.42f),14,13,6));return button;
     }
     internal float Shade { set=>shade.Color=new(shade.Color,Mathf.Clamp(value,0,1)); }
     internal void Open(string name,ExpeditionTeam team)
     {
-        title.Text=name;root.Visible=true;foreach(var card in cards){pets.RemoveChild(card);card.QueueFree();}cards.Clear();Picked=0;noteLeft=0;
-        for(int i=0;i<team.Members.Count;i++){int at=i;var b=Key("");b.Pressed+=()=>{b.ReleaseFocus();Pick?.Invoke(at);};pets.AddChild(b);cards.Add(b);}
+        title.Text=name;root.Visible=true;caption.Text="";foreach(var card in cards){pets.RemoveChild(card);card.QueueFree();}cards.Clear();Picked=0;noteLeft=0;
+        for(int i=0;i<team.Members.Count;i++){int at=i;var b=Key("");b.Alignment=HorizontalAlignment.Left;b.Pressed+=()=>{b.ReleaseFocus();Pick?.Invoke(at);};pets.AddChild(b);cards.Add(b);}
+        foreach(var light in lights.GetChildren()){lights.RemoveChild(light);light.QueueFree();}
+        for(int i=0;i<CampScript.Deeds;i++)lights.AddChild(new Panel { CustomMinimumSize=new(20,20),MouseFilter=Control.MouseFilterEnum.Ignore });Offered=-1;
     }
-    internal void Close(){root.Visible=false;noteLeft=0;}
+    internal void Close(){root.Visible=false;noteLeft=0;caption.Text="";}
     internal void Choose(int index){if(index>=0 && index<cards.Count)Picked=index;}
     internal void Say(string text,float seconds=4){note.Text=text;noteLeft=seconds;}
-    internal void Refresh(ExpeditionTeam team,CampLife camp,bool visible,int fruit,bool holding,float dt)
+    internal void Caption(string text){if(caption.Text!=text)caption.Text=text;}
+    internal void Refresh(ExpeditionTeam team,CampShow camp,bool visible,bool mayChoose,int fruit,bool holding,float dt)
     {
         root.Visible=visible;if(!visible)return;
-        noteLeft-=dt;note.Visible=noteLeft>0;
+        noteLeft-=dt;note.Visible=noteLeft>0 && caption.Text.Length==0;sides.Visible=mayChoose;
         for(int i=0;i<cards.Count && i<team.Members.Count;i++)
         {
-            var m=team.Members[i];string text=$"{i+1}  {m.Pet.State.Name}\n{camp.Saying(m)}";if(cards[i].Text!=text)cards[i].Text=text;
-            cards[i].AddThemeStyleboxOverride("normal",Box(new(1,1,1,i==Picked ? .18f : .07f),10,12,6,i==Picked ? GameMenu.Cream : null));
+            var m=team.Members[i];string text=$"{i+1}  {m.Pet.State.Name}\n     {camp.Saying(m)}";if(cards[i].Text!=text)cards[i].Text=text;
+            cards[i].AddThemeStyleboxOverride("normal",Box(new(.075f,.13f,.125f,i==Picked ? .92f : .62f),14,13,6,i==Picked ? GameMenu.Cream : null));
         }
-        string food=holding ? "H  Put away" : $"H  Feed · {fruit}";if(feed.Text!=food)feed.Text=food;feed.Disabled=fruit==0 && !holding;
+        string food=holding ? "H  Put away" : $"H  Feed  ({fruit})";if(feed.Text!=food)feed.Text=food;
+        foreach(var b in deeds)b.Disabled=camp.Left<=0;feed.Disabled=camp.Left<=0 && !holding || fruit==0 && !holding;leave.Disabled=camp.Left<=0;cook.Disabled|=camp.Stock.Missing(fruit)!=null;
+        string kept=$"Wood {camp.Stock.Wood}  ·  Water {camp.Stock.Water}";if(stock.Text!=kept)stock.Text=kept;
+        if(Offered==camp.Left)return;
+        Offered=camp.Left;int n=0;foreach(var light in lights.GetChildren().OfType<Panel>())light.AddThemeStyleboxOverride("panel",n++<camp.Left ? Box(new("f2b45c"),10,0,0,new("fbe3b4")) : Box(new(.10f,.14f,.15f,.55f),10,0,0,new(1,1,1,.25f)));
+        bed.AddThemeStyleboxOverride("normal",Box(new(.075f,.13f,.125f,.80f),14,13,6,camp.Left<=1 ? new Color("f2b45c") : null));
     }
 }

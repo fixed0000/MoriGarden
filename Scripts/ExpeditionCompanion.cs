@@ -259,6 +259,15 @@ internal sealed partial class ExpeditionCompanion
         return true;
     }
 
+    // Up from whatever ground it lay on: the stage of a camp begins with everybody free.
+    internal void StandUp(){lying=false;rising.Cancel();motion.Reset();}
+    // On the stage of a camp the same frame runs with the evening's script in place of the field.
+    internal void AdvanceInCamp(float dt,ITamagochiFrameEnvironment stage)
+    {
+        if(Layer.TryAdvancePhysicalPriority(dt,out _))return;
+        bool route=false;Layer.StepAutonomy(dt,new(null,Array.Empty<ToyCar>(),null,null),ref route,stage);Layer.EndPhysiologyFrame(dt,stepIfMissing:true);
+    }
+
     // The expedition's operations of a frame. The order of the phases is TamagochiAutonomyExecutor.Step's;
     // this answers them with the team's targets, the study sessions, the water crossing and the walk.
     private sealed class FieldFrame(ExpeditionCompanion member) : ITamagochiFrameEnvironment, ITamagochiDecisionSource
@@ -333,7 +342,6 @@ internal sealed partial class ExpeditionCompanion
     internal void ChooseIntent(ExpeditionTeam team,Vector3 player)
     {
         Partner=null;
-        if(team.Camp is {} camp){camp.Choose(this);return;}
         var (facts,anyFriend)=team.DecisionCompany(this);
         var intent=ExpeditionDecisions.Choose(Pet.State,anyFriend,Random,team.Navigation.Safe(Body.Position),
             team.MayFollow(this),team.MustFollow(this),out var decision);
@@ -407,7 +415,6 @@ internal sealed partial class ExpeditionCompanion
     {
         var state=Pet.State;
         Move(Vector3.Zero,state,false,false,dt);
-        if(fieldFrame?.Team?.Camp is {} camp && camp.Present(this,dt))return;
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
             if(!lying && !CanRestOnSupport(nav))

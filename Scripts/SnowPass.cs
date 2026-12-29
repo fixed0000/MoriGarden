@@ -67,7 +67,7 @@ internal static class SnowPass
         var mission=new CairnMission { Name="PlaceMission" };root.AddChild(mission);mission.BuildParts();
     }
     // A spruce in tiers, with snow lying on each of them.
-    private static (Mesh Wood,Mesh Green,Mesh Snow) Pine(int seed)
+    internal static (Mesh Wood,Mesh Green,Mesh Snow) Pine(int seed)
     {
         var random=new RandomNumberGenerator { Seed=(ulong)seed };var wood=new SurfaceTool();var green=new SurfaceTool();var snow=new SurfaceTool();foreach(var m in new[]{wood,green,snow})m.Begin(Mesh.PrimitiveType.Triangles);
         float tall=random.RandfRange(5.2f,7);NatureModels.Tube(wood,new(0,-.4f,0),new(0,tall*.95f,0),.22f,.03f,8);

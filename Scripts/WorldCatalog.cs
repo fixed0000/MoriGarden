@@ -97,12 +97,18 @@ public sealed class PartyRecord
     // The camp they rest in; the place above is where the player goes on from.
     public string? Camp { get; set; }
     public float CampSeconds { get; set; }
+    // What was done there this evening, and the garden's hour when they came.
+    public int CampDeeds { get; set; }
+    public double CampSince { get; set; }
+    public int CampWood { get; set; }
+    public int CampWater { get; set; }
     // False: beyond repair, the journey is forgotten and the player stands at home.
     public bool Sound()
     {
         if(!(WorldCatalog.Default.IsExpedition(Area ?? "") || Area==WorldCatalog.Cove) || !float.IsFinite(X+Y+Z+Yaw) || MathF.Abs(X)>5000 || MathF.Abs(Y)>5000 || MathF.Abs(Z)>5000)return false;
         Members=(Members ?? new()).Where(m=>m!=null && !string.IsNullOrWhiteSpace(m.Id) && float.IsFinite(m.X+m.Y+m.Z)).GroupBy(m=>m.Id,StringComparer.Ordinal).Select(g=>g.First()).Take(3).ToList();
         CampSeconds=float.IsFinite(CampSeconds) ? Math.Clamp(CampSeconds,0,1e7f) : 0;
+        CampWood=Math.Clamp(CampWood,0,CampStock.Most);CampWater=Math.Clamp(CampWater,0,CampStock.Most);CampDeeds=Math.Clamp(CampDeeds,0,CampScript.Deeds);if(!double.IsFinite(CampSince) || CampSince<0)CampSince=0;
         if(string.IsNullOrWhiteSpace(Camp))Camp=null;
         return true;
     }

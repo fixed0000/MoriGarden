@@ -7,8 +7,8 @@ using Godot;
 
 namespace Mori;
 
-// --camp-check: the camps with one, two and three Pets of different age, character and skill: gathering, places, what
-// they choose, food, petting, the journal, the way on, and the save. --camp-review: pictures of every camp (graphical).
+// --camp-check: the camps with one, two and three Pets of different age, character and skill: gathering, the stage, the
+// evening's script, food, petting, the deeds together and their limit, the night, the journal, the way on, and the save. --camp-review: pictures of every camp (graphical).
 // --camp-film: a short film of one evening, picture by picture.
 public partial class GardenGame
 {
@@ -43,7 +43,7 @@ public partial class GardenGame
             {
                 for(int i=0;i<seconds*60 && until?.Invoke()!=true;i++)
                 {
-                    UpdatePetSession(dt);if(Camping)CampHeroPose(dt);else{if(film)MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);}UpdateOffering(dt);expeditionTeam?.Step(dt,player.Position,camera);sharedSessions?.Tick();time+=dt;messageTime-=dt;AdvanceGathering();AdvanceCamp(dt);
+                    UpdatePetSession(dt);if(Camping)CampHeroPose(dt);else{if(film)MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);}UpdateOffering(dt);expeditionTeam?.Step(dt,player.Position,camera);sharedSessions?.Tick();time+=dt;messageTime-=dt;AdvanceGathering();AdvanceCamp(dt);if(Camping && i%4==0)gardenSky.Advance(camp!.Clock,true);
                     if(i%(film ? 2 : review ? 4 : 240)==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
             }
@@ -67,68 +67,102 @@ public partial class GardenGame
                 // One of them is still far away: the camp waits for it.
                 var far=team.Members[^1];if(count>1){far.Body.Position=nav.Nearest(stood+new Vector3(8,0,3));far.Body.ResetPhysicsInterpolation();}
                 MakeCamp(site);Check(count==1 || GatheringTeam && !Camping,"Nobody is left out: "+(GatheringTeam ? "waiting for "+far.Pet.State.Name : "everybody is here"));
-                await Turned(()=>Camping && campTurn<0);
-                Check(Camping && fire.Lit && campStage!.Lens.Current && campStage.Tents==2 && !gardenHudRoot.Visible && CampBusy,$"The camp stands with {campStage?.Tents} tents, a fire and its own view");
-                Check(FlatDistance(player.Position,campStage!.Seat)<.01f && FlatDistance(player.Position,fire.GlobalPosition) is >1.2f and <2.6f && playerArt.Position.Y<-.1f,$"The hero sits {FlatDistance(player.Position,fire.GlobalPosition):0.0} m from the fire, {-playerArt.Position.Y:0.00} m lower");
-                var feet=new[]{avatarWalk!.FootPosition(false),avatarWalk.FootPosition(true)};float ground=nav.Height(feet[0].X,feet[0].Z);
+                await Turned(()=>Camping && campTurn<0);string tag=site.Id.Replace('/','-');
+                var home=team.Members.ToDictionary(m=>m.Pet.Id,m=>camp!.HomeOf(m).At);
+                Check(Camping && camp!.Fire.Lit && campStage!.Lens.Current && campStage.Tents==2 && !gardenHudRoot.Visible && CampBusy && FlatDistance(campStage.Position,stood)>500,$"The camp is a scene of its own with {campStage?.Tents} tents, a fire and its own view");
+                Check(FlatDistance(player.Position,campStage!.Seat)<.01f && playerArt.Position.Y<-.1f,$"The hero sits {-playerArt.Position.Y:0.00} m lower on the stone");
+                var feet=new[]{avatarWalk!.FootPosition(false),avatarWalk.FootPosition(true)};float ground=CampStage.Away.Y;
                 Check(feet.All(f=>f.Y-ground is >-.02f and <.24f),$"The feet stand on the ground: {feet[0].Y-ground:0.00} and {feet[1].Y-ground:0.00} m");
+                async Task Together(Key key,string name)
+                {
+                    int left=camp!.Left,written=camp.Written;CampKey(key);await Turned(()=>camp.Deed!=null && campTurn<0);
+                    Check(camp.Deed!=null && camp.Left==left-1,$"{name}: together at the fire, {camp.Left} deeds left");
+                    await Steps(camp.DeedLength*.45f);if(review)await Shot(tag+"-"+name);
+                    await Steps(40,()=>camp.Deed==null && campTurn<0);Check(camp.Deed==null && camp.Written==written+1,"Afterwards the next hours are written anew");
+                }
+                async Task Care(Key key,string name)
+                {
+                    var mine=team.Members[0];mine.Pet.State.Fullness=30;mine.Pet.State.Energy=80;float hunger=30,bond=mine.Pet.State.BondWith();int fruit=pet.BagFruit,left=camp!.Left;
+                    campUi.Choose(0);CampKey(key);Check(campCall!=null,$"{mine.Pet.State.Name} is called: {campUi.Line} {toast.Text}");
+                    if(key==Key.H)
+                    {
+                        await Steps(45,()=>offerTime>0);if(offerTime<=0)GD.Print($"CAMP_FEED held {heldFruit!=null} guest {campGuest?.Pet.State.Name} call {campCall?.Pet.Pet.State.Name} there {camp.Of(mine).GuestThere} at {mine.Body.Position-CampStage.Away} receives {mine.Layer.CanReceive} hand {mine.Layer.Handoff!=null} rising {mine.Layer.Autonomy.Rising.Active} touch {mine.Layer.Autonomy.Touch.Active} distress {mine.Layer.Distress.Busy} reserved {mine.Layer.Reserved} nap {mine.Layer.Autonomy.IslandNap.IsNapping} swims {mine.Layer.Motion.IsSwimmingAt(mine.Body)} away {FlatDistance(mine.Body.Position,player.Position):0.00} turned {campFacing:0.00} act {mine.Pet.State.CanAct} asleep {mine.Layer.Asleep} picking {pickingItem} release {releasePose} petted {pettedTamagochi!=null} time {eatTime} {thinkTime}");if(review)await Shot(tag+"-feed");await Steps(45,()=>campGuest==null && campCall==null);
+                        Check(mine.Pet.State.Fullness>hunger+8 && pet.BagFruit==fruit-1 && heldFruit==null,$"It ate from the hand: {hunger:0} -> {mine.Pet.State.Fullness:0}, {pet.BagFruit} fruit left ({toast.Text})");
+                    }
+                    else
+                    {
+                        await Steps(45,()=>pettedTamagochi!=null);Check(pettedTamagochi==mine.Layer,$"It comes to be petted ({toast.Text})");await Steps(.8f);if(review)await Shot(tag+"-cuddle");
+                        await Steps(20,()=>campGuest==null && campCall==null);Check(mine.Pet.State.BondWith()>bond,$"The bond with {GameContext.ActiveCharacter} grew: {bond:0.0} -> {mine.Pet.State.BondWith():0.0}");
+                    }
+                    Check(camp.Left==left-1 && campGuest==null,$"{name} is one deed, {camp.Left} left");
+                }
                 if(film)
                 {
-                    // One evening for the film: the day, the dusk, the fire at night, food, petting, and the way on.
-                    var first=team.Members[0];first.Pet.State.Fullness=30;Clock(60);await Steps(16);
-                    campUi!.Choose(0);CampKey(Key.H);await Steps(30,()=>offerTime>0);await Steps(14,()=>heldFruit==null && campCall==null && eatTime<=0);await Steps(3);
-                    for(int s=0;s<60;s++){Clock(Mathf.Lerp(240,355,s/59f));await Steps(.1f);}
-                    await Steps(12);campUi.Choose(0);CampKey(Key.F);await Steps(20,()=>pettedTamagochi!=null);await Steps(8,()=>pettedTamagochi==null);await Steps(12);
-                    CampKey(Key.R);await Turned(()=>!Camping && campTurn<0);await Steps(3);
-                    Check(!Camping,"The film is taken");GD.Print("CAMP_CHECK_OK: "+checks+" checks");GetTree().Quit();return;
+                    await Steps(15);await Care(Key.H,"Food");await Steps(5);await Together(Key.P,"game");await Steps(7);await Together(Key.G,"song");await Steps(5);await Together(Key.W,"fetch");await Steps(4);await Together(Key.C,"cook");await Care(Key.F,"Cuddling");await Together(Key.T,"story");await Steps(5);await Together(Key.L,"sky");await Steps(8);
+                    CampKey(Key.B);await Steps(40,()=>!Camping && campTurn<0);await Steps(3);Check(!Camping,"The film is taken");GD.Print("CAMP_CHECK_OK: "+checks+" checks");GetTree().Quit();return;
                 }
-                if(review){Clock(60);await Steps(14);await Shot(site.Id.Replace('/','-')+"-day");Clock(355);await Steps(12);await Shot(site.Id.Replace('/','-')+"-night");}
-                // An evening: what they do, and that nobody runs on the spot or stands inside something.
-                foreach(var m in team.Members){m.Pet.State.Energy=78;m.Pet.State.Fun=50;}
-                var kinds=team.Members.ToDictionary(m=>m,_=>new Dictionary<CampActivity,float>());var still=team.Members.ToDictionary(m=>m,_=>0f);float worst=0;var place=team.Members.ToDictionary(m=>m,m=>m.Body.Position);
-                Clock(60);
-                for(int s=0;s<(review ? 60 : 210);s++)
+                if(!review)
                 {
-                    if(s==105)Clock(355);
-                    await Steps(1);
+                    // Only a look: away again at once, and the walk stands where it stood.
+                    CampKey(Key.R);await Turned(()=>!Camping && campTurn<0);
+                    Check(camera.Current && player.Position.DistanceTo(stood)<.35f && playerArt.Position==Vector3.Zero && team.Camp==null && team.Members.All(m=>m.Body.Position.DistanceTo(home[m.Pet.Id])<.6f),"Leaving at once: the hero and everybody else stand where they stood");
+                    await Steps(1);MakeCamp(site);await Steps(60,()=>Camping && campTurn<0);Check(Camping && camp!.Left==CampScript.Deeds,"The camp can be made again");
+                }
+                // The evening as it is written: everybody has something to do, nobody the place of another.
+                foreach(var m in team.Members){m.Pet.State.Energy=78;m.Pet.State.Fun=50;m.Pet.State.Fullness=70;}
+                camp!.Write();
+                foreach(var round in camp.Script)GD.Print("CAMP_ROUND "+string.Join(" | ",round.Select(b=>$"{b.Key}: {b.Value.What} at {b.Value.Place.Spot}{b.Value.Place.Index}{(b.Value.Peer is {} p ? " with "+p : "")}")));
+                Check(camp.Script.Count==CampScript.Rounds && camp.Script.All(r=>r.Count==count && r.Values.All(a=>r.Values.Where(b=>b!=a).All(b=>a.Place.To(b.Place)>=.45f))),"Everybody has something to do in every round and a place of its own");
+                var kinds=team.Members.ToDictionary(m=>m,_=>new HashSet<CampActivity>());float nearest=9,hot=9;var fastest=team.Members.ToDictionary(m=>m,_=>0f);var last=team.Members.ToDictionary(m=>m,m=>m.Body.Position);var still=team.Members.ToDictionary(m=>m,_=>0f);float worst=0;int first=camp.Written;
+                for(int s=0;s<(review ? 60 : 125)*4;s++)
+                {
+                    await Steps(.25f);
                     foreach(var m in team.Members)
                     {
-                        if(camp!.Of(m) is {There:true} act)kinds[m][act.What]=kinds[m].GetValueOrDefault(act.What)+1;else if(m.Sleeping)kinds[m][CampActivity.Sleep]=kinds[m].GetValueOrDefault(CampActivity.Sleep)+1;else if(team.Discoveries.Sessions.Any(x=>x.Pet==m))kinds[m][CampActivity.Fireside]=kinds[m].GetValueOrDefault(CampActivity.Fireside)+1;
-                        bool stuck=!m.AtGoal && m.Intent!=ExpeditionIntent.Observe && ExpeditionCompanion.Flat(place[m],m.Body.Position)<.03f && (m.MotionForCheck.GroundSpeed>.2f || m.NavigationFailure>2);still[m]=stuck ? still[m]+1 : 0;if(still[m] is 3 or 10)GD.Print($"CAMP_STILL {s} s {m.Pet.State.Name} {m.Intent} {camp!.Of(m)?.What} {m.BusyWith} energy {m.Pet.State.Energy:0} fail {m.NavigationFailure:0.0} at {m.Body.Position} {m.RouteDebug}");worst=Mathf.Max(worst,still[m]);place[m]=m.Body.Position;
-                        if(!m.Body.Position.IsFinite() || ExpeditionCompanion.Flat(m.Body.Position,fire.GlobalPosition)>7.5f)throw new Exception($"{m.Pet.State.Name} left the camp: {m.Body.Position}");
+                        var a=camp.Of(m);if(a.There && a.Beat is {} beat)kinds[m].Add(beat.What);
+                        float moved=FlatDistance(m.Body.Position,last[m]);last[m]=m.Body.Position;if(!a.There)fastest[m]=Mathf.Max(fastest[m],moved/.25f/CampScript.Pace(m.Pet.State,true,0));
+                        still[m]=!a.There && a.Beat?.Peer==null && moved<.01f ? still[m]+.25f : 0;worst=Mathf.Max(worst,still[m]);if(still[m] is 3)GD.Print($"CAMP_STILL {m.Pet.State.Name} {a.Beat} at {m.Body.Position-CampStage.Away} asleep {m.Layer.Asleep}");
+                        hot=Mathf.Min(hot,FlatDistance(m.Body.Position,camp.Fire.GlobalPosition));foreach(var other in team.Members)if(other!=m && FlatDistance(m.Body.Position,other.Body.Position)<Mathf.Min(nearest,.30f))GD.Print($"CAMP_NEAR {FlatDistance(m.Body.Position,other.Body.Position):0.00} {m.Pet.State.Name} {a.Beat?.What} {a.There} and {other.Pet.State.Name} {camp.Of(other).Beat?.What} {camp.Of(other).There}");foreach(var other in team.Members)if(other!=m)nearest=Mathf.Min(nearest,FlatDistance(m.Body.Position,other.Body.Position));
+                        if(!m.Body.Position.IsFinite() || FlatDistance(m.Body.Position,CampStage.Away)>4)throw new Exception($"{m.Pet.State.Name} left the stage: {m.Body.Position-CampStage.Away}");
                     }
-                    if(review && s%12==6)await Shot(site.Id.Replace('/','-')+$"-life-{s:00}");
+                    if(review && s%40==20)await Shot(tag+$"-life-{s/4:00}");
                 }
-                foreach(var (m,did) in kinds)GD.Print($"CAMP_LIFE {site.Id} {m.Pet.State.Name}: "+string.Join(", ",did.OrderByDescending(d=>d.Value).Select(d=>$"{d.Key} {d.Value:0} s")));
-                Check(kinds.All(k=>k.Value.Count>=(review ? 1 : 2)) && kinds.SelectMany(k=>k.Value.Keys).Distinct().Count()>=(review ? 1 : Math.Min(4,count+2)),"Everybody finds several things to do: "+string.Join(" | ",kinds.Select(k=>k.Key.Pet.State.Name+" "+k.Value.Count)));
-                Check(worst<4,$"Nobody runs on the spot ({worst:0} s at most), given up {camp!.GaveUp}");
-                // Care: the chosen one comes, is fed, is petted.
-                var mine=team.Members[0];if(mine.Sleeping)mine.Cancel(TamagochiActionOutcome.Interrupted,"check");mine.Pet.State.Energy=80;mine.Pet.State.Fullness=30;float hunger=mine.Pet.State.Fullness,bond=mine.Pet.State.BondWith();int fruit=pet.BagFruit;
-                campUi.Choose(0);CampKey(Key.H);Check(campCall!=null || heldFruit!=null,$"{mine.Pet.State.Name} is called to eat: {campUi.Line} {toast.Text}");
-                await Steps(45,()=>offerTime>0);if(review)await Shot(site.Id.Replace('/','-')+"-feed");
-                await Steps(45,()=>heldFruit==null && campCall==null && eatTime<=0);
-                Check(mine.Pet.State.Fullness>hunger+8 && pet.BagFruit==fruit-1,$"It ate from the hand: {hunger:0} -> {mine.Pet.State.Fullness:0}, {pet.BagFruit} fruit left ({toast.Text})");
-                await Steps(3);campUi.Choose(0);CampKey(Key.F);await Steps(40,()=>pettedTamagochi!=null);Check(pettedTamagochi==mine.Layer,$"It comes to be petted ({toast.Text})");
-                await Steps(.6f);if(review)await Shot(site.Id.Replace('/','-')+"-pet");await Steps(12,()=>pettedTamagochi==null);
-                Check(mine.Pet.State.BondWith()>bond,$"The bond with {GameContext.ActiveCharacter} grew: {bond:0.0} -> {mine.Pet.State.BondWith():0.0}");
-                CampKey(Key.N);Check(JournalOpen,"The journal opens in the camp");journal.Close();
-                // The sleeping one is left alone.
-                var sleepy=team.Members[^1];sleepy.Cancel(TamagochiActionOutcome.Interrupted,"check");sleepy.Pet.State.Energy=12;camp.Begin(sleepy,CampActivity.Sleep);await Steps(40,()=>sleepy.Sleeping);
-                Check(sleepy.Sleeping,sleepy.Pet.State.Name+" sleeps on its mat");if(review)await Shot(site.Id.Replace('/','-')+"-sleep");
-                campUi.Choose(count-1);CampKey(Key.F);Check(sleepy.Sleeping && campCall==null && toast.Text.Contains("Let it rest"),"It is not woken: "+toast.Text);
-                float rest=sleepy.Pet.State.Energy;await Steps(10);Check(sleepy.Pet.State.Energy>rest,$"It recovers: {rest:0.0} -> {sleepy.Pet.State.Energy:0.0}");
-                // The save in the middle of the camp, and the game opened again.
-                CaptureGardenState();var party=pet.Expedition.Party!;var where=team.Members.ToDictionary(m=>m.Pet.Id,m=>m.Body.Position);float seconds=camp.Seconds;int bag=pet.BagFruit;
-                Check(party.Camp==site.Id && party.Members.Count==count && new Vector3(party.X,party.Y,party.Z).DistanceTo(campFrom)<.01f,"The camp and everybody's place are in the save");
+                foreach(var (m,did) in kinds)GD.Print($"CAMP_LIFE {site.Id} {m.Pet.State.Name}: "+string.Join(", ",did)+$" fastest {fastest[m]:0.00} of its pace");
+                Check(kinds.SelectMany(k=>k.Value).Distinct().Count()>=(review ? 1 : Math.Min(4,count+1)),"They find different things to do: "+string.Join(" | ",kinds.Select(k=>k.Key.Pet.State.Name+" "+k.Value.Count)));
+                Check(review || camp.Repeats>=1 && camp.Written==first,$"Left alone the evening begins again ({camp.Repeats} times) and nothing new is thought up");
+                Check(fastest.Values.All(v=>v<1.08f) && worst<4,$"Nobody walks faster than its legs or stands on the spot ({fastest.Values.Max():0.00} of the pace, {worst:0.0} s)");
+                Check(hot>.55f && nearest>.24f,$"Nobody walks through the fire ({hot:0.00} m) or through another ({nearest:0.00} m)");
+                float early=team.Members.Average(m=>camp.Sleepy(m));double noon=camp.Clock;
+                await Care(Key.H,"Food");CampKey(Key.N);Check(JournalOpen,"The journal opens in the camp");journal.Close();
+                await Together(Key.P,"game");
+                // Supplies: the pot needs water, wood and fruit; what is brought is really there afterwards.
+                var had=camp.Stock;await Together(Key.W,"fetch");Check(camp.Stock.Wood+camp.Stock.Water>had.Wood+had.Water,$"Wood and water: {had} -> {camp.Stock}");
+                int before=pet.BagFruit;await Together(Key.O,"forage");Check(pet.BagFruit>before && pet.BagFruit<=before+2*count,$"Food for the bag: {before} -> {pet.BagFruit}");
+                foreach(var m in team.Members)m.Pet.State.Fullness=40;var pot=camp.Stock;before=pet.BagFruit;await Together(Key.C,"cook");
+                Check(pet.BagFruit==before-CampStock.Meal && camp.Stock.Water==pot.Water-1 && team.Members.All(m=>m.Pet.State.Fullness>60),$"A meal for everybody from {CampStock.Meal} fruit and water: fullness 40 -> "+string.Join(", ",team.Members.Select(m=>$"{m.Pet.State.Fullness:0}")));
+                pet.BagFruit=1;CampKey(Key.C);await Steps(1.2f);Check(camp.Deed==null && toast.Text.Contains("fruit"),"Without fruit nothing is cooked: "+toast.Text);pet.BagFruit=before;
+                // The save in the middle of the evening, and the game opened again.
+                CaptureGardenState();var party=pet.Expedition.Party!;int bag=pet.BagFruit,used=camp.Used;float seconds=camp.Seconds;
+                Check(party.Camp==site.Id && party.CampDeeds==used && party.CampWood==camp.Stock.Wood && party.CampWater==camp.Stock.Water && party.Members.Count==count && new Vector3(party.X,party.Y,party.Z).DistanceTo(campFrom)<.01f && party.Members.All(m=>new Vector3(m.X,m.Y,m.Z).DistanceTo(campFrom)<20),"The camp, the deeds and everybody's place on the way are in the save");
                 string file=Path.Combine(directory,"journey.json");SaveStore.Save(file,pet);var energy=team.Members.ToDictionary(m=>m.Pet.Id,m=>m.Pet.State.Energy);
                 var again=SaveStore.Load(file,out string warning);Check(warning.Length==0 && again.Expedition.Party?.Camp==site.Id,"The save reads back");
-                SwitchZone(GardenZone.Garden,restoring:true);Check(!Camping && camera.Current,"Leaving the place takes the camp away");
+                SwitchZone(GardenZone.Garden,restoring:true);Check(!Camping && camera.Current && playerArt.Visible,"Leaving the place takes the camp away");
                 pet=again;RestoreJourney();await Steps(.1f);team=expeditionTeam!;
-                Check(Camping && camp!.Site==site && team.Members.Count==count && campStage!.Lens.Current,"The game goes on in the same camp");
+                Check(Camping && camp!.Site==site && camp.Used==used && team.Members.Count==count && campStage!.Lens.Current,"The game goes on in the same camp with the same deeds left");
                 Check(camp.Seconds>=seconds && pet.BagFruit==bag && team.Members.All(m=>Mathf.Abs(m.Pet.State.Energy-energy[m.Pet.Id])<1.5f),"Time, bag and needs are the same");
-                Check(team.Members.All(m=>ExpeditionCompanion.Flat(m.Body.Position,where[m.Pet.Id])<1.6f),"Everybody is where it was: "+string.Join(", ",team.Members.Select(m=>$"{ExpeditionCompanion.Flat(m.Body.Position,where[m.Pet.Id]):0.0} m")));
-                await Steps(5);var back=campFrom;CampKey(Key.R);await Turned(()=>!Camping && campTurn<0);
-                Check(camera.Current && player.Position.DistanceTo(back)<.05f && back.DistanceTo(stood)<.35f && playerArt.Position==Vector3.Zero && expeditionTeam!.Camp==null,"The walk goes on from the same place");
+                if(review){await Together(Key.L,"sky");await Shot(tag+"-evening");}await Care(Key.F,"Cuddling");if(!review)await Together(Key.G,"song");await Together(Key.T,"story");
+                // The last deed is done.
+                gardenSky.Advance(camp.Clock,true);float late=team.Members.Average(m=>camp.Sleepy(m));await Steps(review ? 14 : 20);
+                Check(camp.Left==0 && late>early+.4f && camp.Clock>noon && GardenDayCycle.Evaluate(camp.Clock).NightIntensity>.5f,$"After {CampScript.Deeds} deeds it is night and everybody is sleepy: {early:0.00} -> {late:0.00}");
+                Check(camp.Script.SelectMany(r=>r.Values).Count(b=>b.What is CampActivity.Sleep or CampActivity.Doze or CampActivity.Rest)*2>=camp.Script.Sum(r=>r.Count),"Most of them doze, rest or sleep: "+string.Join(", ",camp.Script.SelectMany(r=>r.Values).Select(b=>b.What)));
+                if(review)await Shot(tag+"-late");
+                CampKey(Key.T);await Steps(1.2f);Check(camp.Deed==null && toast.Text.Contains("sleep"),"No story any more: "+toast.Text);CampKey(Key.R);await Steps(1.2f);Check(Camping,"Nobody walks on that tired: "+toast.Text);
+                foreach(var m in team.Members)m.Pet.State.Energy=22;var back=campFrom;double evening=camp.Clock;CampKey(Key.B);await Turned(()=>camp.Asleep && campTurn<0);await Steps(3);
+                Check(team.Members.All(m=>m.Layer.Asleep) && !playerArt.Visible,"Everybody sleeps on its mat, the hero in the tent");if(review)await Shot(tag+"-sleep");
+                await Turned(()=>!Camping && campTurn<0);
+                Check(!Camping && playerArt.Visible && pet.GardenSeconds>evening && !(GardenDayCycle.Evaluate(pet.GardenSeconds).NightIntensity>.5f),$"It is morning ({GardenDayCycle.GetCyclePosition(pet.GardenSeconds):0} s of the day)");
+                Check(team.Members.All(m=>m.Pet.State.Energy>60 && !m.Layer.Asleep),"Everybody has slept well: "+string.Join(", ",team.Members.Select(m=>$"{m.Pet.State.Name} 22 -> {m.Pet.State.Energy:0}")));
+                Check(camera.Current && player.Position.DistanceTo(back)<.05f && playerArt.Position==Vector3.Zero && team.Camp==null,"The walk goes on from the same place");
                 // The player walks on: the whole group comes along.
                 nav=team.Navigation;var road=Enumerable.Range(0,16).Select(i=>nav.Path(player.Position,nav.Nearest(player.Position+new Vector3(Mathf.Sin(i*.3927f),0,Mathf.Cos(i*.3927f))*15))).Where(p=>p.Length>0).OrderByDescending(p=>FlatDistance(p[^1],player.Position)).First();
                 foreach(var m in team.Members)m.Pet.State.Energy=80;

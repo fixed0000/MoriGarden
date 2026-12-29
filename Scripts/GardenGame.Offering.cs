@@ -50,7 +50,7 @@ public partial class GardenGame
             // (on a tie the first listed, the main Tamagochi). A temporarily unwilling nearest receiver
             // does not send the gift past it.
             var candidate=(heldFruit!=null ? PlayerCareTamagochi() : GardenTamagochi())
-                .Where(tamagochi=>tamagochi.State is { CanAct:true } && tamagochi.CanReceive && !introductions.Uses(tamagochi.Body) &&
+                .Where(tamagochi=>(!Camping || tamagochi==campGuest?.Layer) && tamagochi.State is { CanAct:true } && tamagochi.CanReceive && !introductions.Uses(tamagochi.Body) &&
                     Faces(tamagochi.Body.Position,1.25f))
                 .OrderBy(tamagochi=>player.Position.DistanceSquaredTo(tamagochi.Body.Position)).FirstOrDefault();
             if (heldFruit is { IsHeartFruit:false } && candidate!=null && zone==GardenZone.Garden &&

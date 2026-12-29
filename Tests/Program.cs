@@ -107,6 +107,7 @@ if(Array.IndexOf(args,"--championship-check")>=0){ChampionshipChecks.Run(Check);
 if(Array.IndexOf(args,"--character-check")>=0){CharacterChecks.Run(Check);Console.WriteLine($"CHARACTERS_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--evolution-check")>=0){EvolutionChecks.Run(Check);Console.WriteLine($"EVOLUTION_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--following-check")>=0){FollowingChecks.Run(Check);Console.WriteLine($"FOLLOWING_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--camp-check")>=0){CampChecks.Run(Check);Console.WriteLine($"CAMP_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
 ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
@@ -139,6 +140,7 @@ TamagochiSocialMemoryChecks.Run(Check);
 TamagochiPlayerActionsChecks.Run(Check);
 EvolutionChecks.Run(Check);
 FollowingChecks.Run(Check);
+CampChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
 PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);

@@ -374,7 +374,7 @@ public partial class GardenGame : Node3D
         time += dt; saveTimer += dt; messageTime -= dt;
         RefreshWardrobe(dt);
         AdvanceGardenWeather(dt);
-        gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
+        gardenSky.Advance(camp?.Clock ?? pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
         UpdateHorizon(dt);
         ImportedTamagochi.ApplyDevelopment(friendArt,pet);
         dashCooldown = Math.Max(0, dashCooldown - dt);

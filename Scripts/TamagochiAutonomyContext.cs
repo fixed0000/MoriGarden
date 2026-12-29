@@ -77,6 +77,8 @@ internal interface ITamagochiFrameEnvironment
     Vector3 PlayerPosition { get; }
     // G.3B (phase 8b): an illness symptom may show now (no action but free roaming owns the body), and
     // the roaming action it then belongs to. Environments without such a notion never show symptoms.
+    // A stage on which everything is laid down beforehand (the camp): nothing is chosen, noticed or thought about.
+    bool Rehearsed=>false;
     bool SymptomAllowed=>false;
     TamagochiAction? SymptomHost=>null;
 }

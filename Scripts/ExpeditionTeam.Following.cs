@@ -10,7 +10,7 @@ namespace Mori;
 internal sealed partial class ExpeditionTeam
 {
     internal const float Gathered=5.5f;
-    internal CampLife? Camp { get; private set; }
+    internal CampShow? Camp { get; private set; }
     internal bool Gathering { get; private set; }
     private ExpeditionOrder before;
     internal void BeginGathering(string why)
