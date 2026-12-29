@@ -18,7 +18,7 @@ public partial class GardenGame
         var layer=new CanvasLayer{Layer=90};AddChild(layer);
         var panel=new PanelContainer{Position=new(840,130),CustomMinimumSize=new(420,560)};layer.AddChild(panel);
         var box=new VBoxContainer();panel.AddChild(box);
-        box.AddChild(new Label{Text="CHAO STATE — DEVELOPER VIEW"});
+        box.AddChild(new Label{Text="TAMAGOCHI STATE — DEVELOPER VIEW"});
         needsDebugPicker=new OptionButton();box.AddChild(needsDebugPicker);
         needsDebugPicker.ItemSelected+=i=>{needsDebugId=needsDebugPicker.GetItemMetadata((int)i).AsString();RefreshNeedsDebug();};
         needsDebugText=new RichTextLabel{CustomMinimumSize=new(410,470),ScrollActive=true,SelectionEnabled=true};box.AddChild(needsDebugText);
@@ -39,8 +39,8 @@ public partial class GardenGame
         {needsDebugPicker.AddItem(item.State.Name);needsDebugPicker.SetItemMetadata(needsDebugPicker.ItemCount-1,item.Id);}
         int selected=Array.FindIndex(roster,p=>p.Id==needsDebugId);
         if(selected<0)selected=0;
-        if(roster.Length==0){needsDebugText.Text="No active Chao.";return;}
+        if(roster.Length==0){needsDebugText.Text="No active Tamagochi.";return;}
         needsDebugPicker.Select(selected);needsDebugId=roster[selected].Id;
-        needsDebugText.Text=ChaoStateDiagnostics.Describe(roster[selected].State,ExpressionDiagnostics.GetValueOrDefault(needsDebugId));
+        needsDebugText.Text=TamagochiStateDiagnostics.Describe(roster[selected].State,ExpressionDiagnostics.GetValueOrDefault(needsDebugId));
     }
 }

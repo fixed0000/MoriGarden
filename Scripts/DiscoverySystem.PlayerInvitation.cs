@@ -9,7 +9,7 @@ internal sealed partial class DiscoverySystem
 {
     internal static bool PlayerInvitationsEnabled { get; }=
         System.Environment.GetEnvironmentVariable("MORI_DISABLE_DISCOVERY_INVITATIONS")!="1";
-    private sealed record Approach(ExpeditionCompanion Pet,ChaoAction Action,Vector3 Spot);
+    private sealed record Approach(ExpeditionCompanion Pet,TamagochiAction Action,Vector3 Spot);
     private sealed record Invitation(DiscoveryInterest Item,Vector3 Origin,double Deadline,List<Approach> Approaches);
     private Invitation? playerInvitation;
     private DiscoverySession? playerStudy;
@@ -75,7 +75,7 @@ internal sealed partial class DiscoverySystem
         if(playerInvitation is not {} invitation)return;
         playerInvitation=null;
         foreach(var approach in invitation.Approaches)
-            if(approach.Pet.EndAction(approach.Action,ChaoActionOutcome.Interrupted,reason) && restore)resume(approach.Pet);
+            if(approach.Pet.EndAction(approach.Action,TamagochiActionOutcome.Interrupted,reason) && restore)resume(approach.Pet);
     }
 
     private void AdvancePlayerInvitation(Vector3 player)
@@ -99,7 +99,7 @@ internal sealed partial class DiscoverySystem
                 pet.Pet.State.CanAct && !Pressed(pet.Pet.State,item) &&
                 pet.NavigationFailure<8)continue;
             invitation.Approaches.Remove(approach);
-            if(pet.EndAction(approach.Action,ChaoActionOutcome.Interrupted,"Invitation approach interrupted"))resume(pet);
+            if(pet.EndAction(approach.Action,TamagochiActionOutcome.Interrupted,"Invitation approach interrupted"))resume(pet);
         }
         if(invitation.Approaches.Count==0){EndPlayerApproach("No participants");return;}
 

@@ -21,8 +21,8 @@ public partial class GardenGame
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("JOURNEY: "+description);}
             int seed=int.TryParse(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--journey-seed="))?.Split('=')[1],out int given) ? given : 1;var dice=new Random(seed);
             pet.GardenEggs.Clear();
-            pet.GardenEggs.Add(new(){Id="walk-a"+seed,Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="walk-b"+seed,Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)))
+            pet.GardenEggs.Add(new(){Id="walk-a"+seed,Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="walk-b"+seed,Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)))
             {
                 int Trait()=>dice.Next(-80,81);
                 p.Personality=new(){Energetic=Trait(),Kindness=Trait(),Curious=Trait(),Chatty=Trait(),Solitude=Trait(),Carefree=Trait(),Naive=Trait(),Charm=Trait()};

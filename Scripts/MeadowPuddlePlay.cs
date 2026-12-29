@@ -85,7 +85,7 @@ internal sealed class MeadowPuddlePlay : MeadowPlay
         switch(runner.Stage)
         {
             case Stage.Notice:
-                pet.Face(runner.Spot,dt*2);Show(runner,ChaoFindGesture.Spot,t,.9f,dt);
+                pet.Face(runner.Spot,dt*2);Show(runner,TamagochiFindGesture.Spot,t,.9f,dt);
                 if(t>=.9f){Enter(runner,Stage.Run,false);pet.UpdateGoal(runner.Spot);}
                 break;
             case Stage.Run:
@@ -94,7 +94,7 @@ internal sealed class MeadowPuddlePlay : MeadowPlay
                 break;
             case Stage.Leap:
             {
-                Show(runner,ChaoFindGesture.Leap,Mathf.Min(t,HopSeconds),HopSeconds,dt);
+                Show(runner,TamagochiFindGesture.Leap,Mathf.Min(t,HopSeconds),HopSeconds,dt);
                 if(t-dt<Landing && t>=Landing)
                 {
                     Jumps++;MeadowPuddles.Splash(pet.Body.Position,.75f+.25f*(float)random.NextDouble());Splashed(pet.Body.Position,pet);
@@ -103,16 +103,16 @@ internal sealed class MeadowPuddlePlay : MeadowPlay
                 if(t<HopSeconds)break;
                 if(--runner.Turn>0){Enter(runner,Stage.Leap);break;}
                 Idea(runner,null);string e=EventId("puddle",pet);state.EnjoyPlay(9,"puddle",e);
-                if(told.Add(id)){state.History.Record(ChaoMemoryKind.Pleasant,"puddle-jump",nav.Area,"Jumped in the puddles after the rain.",.65f,.45f);finds.Tell(state.Name+" · Jumped in a puddle!",ChaoFindFeeling.Loves);}
+                if(told.Add(id)){state.History.Record(TamagochiMemoryKind.Pleasant,"puddle-jump",nav.Area,"Jumped in the puddles after the rain.",.65f,.45f);finds.Tell(state.Name+" · Jumped in a puddle!",TamagochiFindFeeling.Loves);}
                 runner.Turn=0;Enter(runner,Stage.Dry);break;
             }
             case Stage.Dry:
             {
                 // Its own shake at the end; laughter or annoyance when somebody else did it.
                 pet.Face(runner.Turn==0 ? centre : runner.Spot,dt);
-                if(runner.Turn<0){float k=t-.45f;if(k<0)Show(runner,ChaoFindGesture.Recoil,t,.45f,dt);else Show(runner,ChaoFindGesture.ShakeOff,k,1.3f,dt);if(t>.45f)ImportedChao.Express(pet.Art,runner,ChaoExpression.Annoyed,.3f,action:runner.Action);}
-                else if(runner.Turn>0)Show(runner,ChaoFindGesture.Cheer,t,1.6f,dt);
-                else Show(runner,ChaoFindGesture.ShakeOff,t,1.3f,dt);
+                if(runner.Turn<0){float k=t-.45f;if(k<0)Show(runner,TamagochiFindGesture.Recoil,t,.45f,dt);else Show(runner,TamagochiFindGesture.ShakeOff,k,1.3f,dt);if(t>.45f)ImportedTamagochi.Express(pet.Art,runner,TamagochiExpression.Annoyed,.3f,action:runner.Action);}
+                else if(runner.Turn>0)Show(runner,TamagochiFindGesture.Cheer,t,1.6f,dt);
+                else Show(runner,TamagochiFindGesture.ShakeOff,t,1.3f,dt);
                 if(t<(runner.Turn<0 ? 1.75f : runner.Turn>0 ? 1.6f : 1.3f))break;
                 if(runner.Turn>0)state.EnjoyPlay(3,"puddle",EventId("splashed",pet));
                 if(runner.Turn==0)readyAt[id]=clock+24+26*(float)random.NextDouble();

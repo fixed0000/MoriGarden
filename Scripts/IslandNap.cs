@@ -14,17 +14,17 @@ internal sealed class IslandNap
     private bool exploredIsland;
     private static readonly Vector3[] NapPlaces={new(-12.73f,.32f,-10.36f),new(-13.67f,.32f,-10.36f),
         new(-12.73f,.32f,-11.24f),new(-13.67f,.32f,-11.24f)};
-    internal ChaoReservations Spaces { get; set; }=new();
+    internal TamagochiReservations Spaces { get; set; }=new();
     private ResourceReservation? spotReservation;
-    private ChaoIndividualAction? individual;
-    private ChaoAction? action;
-    private void FinishAction(ChaoActionOutcome outcome,string reason)
+    private TamagochiIndividualAction? individual;
+    private TamagochiAction? action;
+    private void FinishAction(TamagochiActionOutcome outcome,string reason)
     {individual?.End(action,outcome,reason);action=null;}
     private ResourceKey NapKey(int index)=>Spaces.Key(LeisureDestinationCatalog.Area,"Island nap slot",index.ToString());
     private int slot=-1;
     internal Vector3 NapSpot => NapPlaces[slot<0 ? 0 : slot];
-    private readonly ChaoSettling settling=new();
-    private readonly ChaoRising rising=new();
+    private readonly TamagochiSettling settling=new();
+    private readonly TamagochiRising rising=new();
     private float landingAge=-1;
     private Vector3 landingAt;
     private bool returnLanding;
@@ -32,19 +32,19 @@ internal sealed class IslandNap
     private int stone=-1;
     private bool useStones;
     private Vector3 hopFrom;
-    private readonly ChaoWander walker=new();
+    private readonly TamagochiWander walker=new();
     internal bool IsSettling=>settling.Active;
     public bool IsNapping => remaining>0;
-    // U.6: the nap timer is this executor's; whether the Chao physiologically sleeps is decided by
+    // U.6: the nap timer is this executor's; whether the Tamagochi physiologically sleeps is decided by
     // the shared rest cycle this executor reports to.
     private PetState? napper;
     public bool IsVisiting => settling.Active || rising.Active || landingAge>=0 || approach>0 || stone>=0 || IsNapping || returning!=ReturnMode.None || islandWalk>0;
 
-    public void Cancel(Node3D art,ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Island visit interrupted")
+    public void Cancel(Node3D art,TamagochiActionOutcome outcome=TamagochiActionOutcome.Cancelled,string reason="Island visit interrupted")
     {
         if (IsNapping)
         {
-            ImportedChao.CloseEyes(art,false);
+            ImportedTamagochi.CloseEyes(art,false);
             if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=Vector3.Zero;
         }
         if (remaining>0 || approach>0) cooldown=62;
@@ -56,14 +56,14 @@ internal sealed class IslandNap
         FinishAction(outcome,reason);
     }
 
-    public bool Step(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,float dt)
+    public bool Step(CharacterBody3D actor,Node3D art,PetState tamagochi,TamagochiMotion motion,float dt)
     {
-        napper=chao;
+        napper=tamagochi;
         if (rising.Active)
         {
-            individual?.Progress(action,ChaoActionPhase.Recovering,"Waking on island",ActivityInterruptibility.Atomic);
+            individual?.Progress(action,TamagochiActionPhase.Recovering,"Waking on island",ActivityInterruptibility.Atomic);
             rising.Step(art,dt);
-            if (!rising.Active) { chao.RestCycle.Finish(this); ReleaseSpot(); BeginReturn(GD.Randf()<(!ChaoTraversalProfile.CanSwim(chao) ? .68f : .42f)); }
+            if (!rising.Active) { tamagochi.RestCycle.Finish(this); ReleaseSpot(); BeginReturn(GD.Randf()<(!TamagochiTraversalProfile.CanSwim(tamagochi) ? .68f : .42f)); }
             return true;
         }
         if (landingAge>=0)
@@ -71,33 +71,33 @@ internal sealed class IslandNap
             landingAge+=dt;
             float rebound=landingAge<.26f ? Mathf.Sin(landingAge/.26f*Mathf.Pi)*.065f : 0;
             actor.Position=new(actor.Position.X,landingAt.Y+rebound,actor.Position.Z);
-            ImportedChao.MovePose(art,0,false,false,false,false,landingAge<.26f,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,landingAge<.26f,false);
             if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.18f,Mathf.Sin(landingAge*2)*.22f,0);
             if (landingAge>=2.26f) { landingAge=-1; if (returnLanding) FinishReturn(); }
             return true;
         }
         if (settling.Active)
         {
-            if (chao.Energy>=ChaoRestPolicy.Rested) { settling.Cancel(); chao.RestCycle.Release(this); ReleaseSpot(); FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
-            if (settling.Step(actor,art,chao.Manners,dt)) { remaining=NapDuration; chao.RestCycle.Enter(this,ChaoRestKind.IslandNap,ChaoRestPhase.Sleeping,"island slot "+slot); }
-            else chao.RestCycle.Enter(this,ChaoRestKind.IslandNap,ChaoRestPhase.Preparing,"island slot "+slot);
+            if (tamagochi.Energy>=TamagochiRestPolicy.Rested) { settling.Cancel(); tamagochi.RestCycle.Release(this); ReleaseSpot(); FinishAction(TamagochiActionOutcome.Declined,"Already rested on arrival");return false; }
+            if (settling.Step(actor,art,tamagochi.Manners,dt)) { remaining=NapDuration; tamagochi.RestCycle.Enter(this,TamagochiRestKind.IslandNap,TamagochiRestPhase.Sleeping,"island slot "+slot); }
+            else tamagochi.RestCycle.Enter(this,TamagochiRestKind.IslandNap,TamagochiRestPhase.Preparing,"island slot "+slot);
             return true;
         }
         if (remaining>0)
         {
-            individual?.Progress(action,ChaoActionPhase.Executing,"Island nap",ActivityInterruptibility.Atomic);
-            using(var pose=ImportedChao.AuthorizeSleep(art,this,()=>remaining>0))
-                if(pose.Granted)ImportedChao.SleepPose(art,NapDuration-remaining,chao.Manners);
+            individual?.Progress(action,TamagochiActionPhase.Executing,"Island nap",ActivityInterruptibility.Atomic);
+            using(var pose=ImportedTamagochi.AuthorizeSleep(art,this,()=>remaining>0))
+                if(pose.Granted)ImportedTamagochi.SleepPose(art,NapDuration-remaining,tamagochi.Manners);
             remaining=Mathf.Max(0,remaining-dt);
             if (remaining<=0)
             {
-                chao.RestCycle.Wake(this,ChaoWakeCause.Natural);
-                ImportedChao.CloseEyes(art,false);
+                tamagochi.RestCycle.Wake(this,TamagochiWakeCause.Natural);
+                ImportedTamagochi.CloseEyes(art,false);
                 rising.Begin(art);
             }
             return true;
         }
-        if (returning!=ReturnMode.None) return Return(actor,art,chao,motion,dt);
+        if (returning!=ReturnMode.None) return Return(actor,art,tamagochi,motion,dt);
         if (approach<=0 && OnIsland(actor.Position) && !exploredIsland)
         {
             exploredIsland=true;
@@ -115,10 +115,10 @@ internal sealed class IslandNap
                 strollTarget=IslandCenter+offset;
                 nextStroll=2.5f;
             }
-            Walk(actor,art,chao,motion,strollTarget,dt);
+            Walk(actor,art,tamagochi,motion,strollTarget,dt);
             if (islandWalk<=0)
             {
-                if (chao.Energy<ChaoRestPolicy.IslandNapAfterStroll && ReserveSpot(actor,art)) { approach=15; useStones=false; }
+                if (tamagochi.Energy<TamagochiRestPolicy.IslandNapAfterStroll && ReserveSpot(actor,art)) { approach=15; useStones=false; }
                 else BeginReturn(GD.Randf()<.5f);
             }
             return true;
@@ -128,7 +128,7 @@ internal sealed class IslandNap
         if (approach<=0)
         {
             cooldown=Mathf.Max(0,cooldown-dt);
-            if (cooldown>0 || chao.Energy>=ChaoRestPolicy.IslandNapSkip || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
+            if (cooldown>0 || tamagochi.Energy>=TamagochiRestPolicy.IslandNapSkip || direction.Length()>90 || !ReserveSpot(actor,art)) return false;
             direction=NapSpot-actor.Position;
             approach=70;
             useStones=!motion.IsSwimmingAt(actor);
@@ -140,23 +140,23 @@ internal sealed class IslandNap
             if (direction.Length()>.035f)
             {
                 actor.MoveAndCollide(direction.LimitLength(dt*.38f));
-                ImportedChao.MovePose(art,phase+=dt*5,true,false,false,false,false,false);
+                ImportedTamagochi.MovePose(art,phase+=dt*5,true,false,false,false,false,false);
                 return true;
             }
             approach=0;
             exploredIsland=true;
-            if (chao.Energy>=ChaoRestPolicy.Rested) { ReleaseSpot();FinishAction(ChaoActionOutcome.Declined,"Already rested on arrival");return false; }
+            if (tamagochi.Energy>=TamagochiRestPolicy.Rested) { ReleaseSpot();FinishAction(TamagochiActionOutcome.Declined,"Already rested on arrival");return false; }
             var support=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(
                 actor.Position+Vector3.Up*.4f,actor.Position-Vector3.Up*.5f,1));
             if (support.Count>0) actor.Position=new(actor.Position.X,((Vector3)support["position"]).Y,actor.Position.Z);
             settling.Begin(actor);
-            individual?.Progress(action,ChaoActionPhase.Executing,"Settling on island",ActivityInterruptibility.Atomic);
+            individual?.Progress(action,TamagochiActionPhase.Executing,"Settling on island",ActivityInterruptibility.Atomic);
             return true;
         }
         if (stone>=0) return Cross(actor,art,dt);
         if (approach<=0 || motion.BlockedTime>2.7f)
         {
-            approach=0; cooldown=55; ReleaseSpot();FinishAction(ChaoActionOutcome.ExecutionFailed,"Island approach blocked or timed out");
+            approach=0; cooldown=55; ReleaseSpot();FinishAction(TamagochiActionOutcome.ExecutionFailed,"Island approach blocked or timed out");
             return false;
         }
         bool water=motion.IsSwimmingAt(actor);
@@ -170,14 +170,14 @@ internal sealed class IslandNap
         var route=motion.RouteOffUpperPlatform(actor.Position,goal)-actor.Position;
         route.Y=0;
         if (!water && !motion.Airborne) route=walker.Steer(actor,route,dt);
-        bool moving=motion.Step(actor,route,chao,false,water,dt,true,out _,directIsland:!useStones);
-        if (moving || water) phase+=dt*(water && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,water,ChaoTraversalProfile.CanSwim(chao),false,motion.Airborne,motion.GuidedFlight);
+        bool moving=motion.Step(actor,route,tamagochi,false,water,dt,true,out _,directIsland:!useStones);
+        if (moving || water) phase+=dt*(water && !TamagochiTraversalProfile.CanSwim(tamagochi) ? 5.2f : 9);
+        ImportedTamagochi.MovePose(art,phase,moving,water,TamagochiTraversalProfile.CanSwim(tamagochi),false,motion.Airborne,motion.GuidedFlight);
         return true;
     }
     private bool Cross(CharacterBody3D actor,Node3D art,float dt)
     {
-        individual?.Progress(action,returning!=ReturnMode.None ? ChaoActionPhase.Recovering : ChaoActionPhase.Approaching,
+        individual?.Progress(action,returning!=ReturnMode.None ? TamagochiActionPhase.Recovering : TamagochiActionPhase.Approaching,
             returning!=ReturnMode.None ? "Returning over stones" : "Crossing to island",ActivityInterruptibility.Atomic);
         var steps=GardenLandscape.IslandSteps;
         bool reverse=returning==ReturnMode.Stones;
@@ -189,7 +189,7 @@ internal sealed class IslandNap
         var heading=target-hopFrom;
         actor.Rotation=new(0,Mathf.Atan2(heading.X,heading.Z),0);
         actor.Position=hopFrom.Lerp(target,t)+Vector3.Up*(Mathf.Sin(t*Mathf.Pi)*.62f);
-        ImportedChao.MovePose(art,0,false,false,false,false,true,false);
+        ImportedTamagochi.MovePose(art,0,false,false,false,false,true,false);
         if (t>=1)
         {
             hopFrom=target; hopTime=0;
@@ -205,13 +205,13 @@ internal sealed class IslandNap
 
     internal void BeginReturn(bool viaStones)
     {
-        individual?.Progress(action,ChaoActionPhase.Recovering,"Returning to shore",ActivityInterruptibility.Atomic);
+        individual?.Progress(action,TamagochiActionPhase.Recovering,"Returning to shore",ActivityInterruptibility.Atomic);
         returning=viaStones ? ReturnMode.Stones : ReturnMode.WaterEntry;
         stone=-1;
         hopTime=0;
     }
 
-    private bool Return(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,float dt)
+    private bool Return(CharacterBody3D actor,Node3D art,PetState tamagochi,TamagochiMotion motion,float dt)
     {
         if (returning==ReturnMode.Stones)
         {
@@ -223,7 +223,7 @@ internal sealed class IslandNap
                 motion.Reset();
                 return Cross(actor,art,dt);
             }
-            Walk(actor,art,chao,motion,GardenLandscape.IslandLanding,dt);
+            Walk(actor,art,tamagochi,motion,GardenLandscape.IslandLanding,dt);
             return true;
         }
         bool wet=motion.IsSwimmingAt(actor);
@@ -234,18 +234,18 @@ internal sealed class IslandNap
             FinishReturn();
             return false;
         }
-        Walk(actor,art,chao,motion,returning==ReturnMode.WaterEntry ? WaterEntry : GardenArt.SwimExit,dt);
+        Walk(actor,art,tamagochi,motion,returning==ReturnMode.WaterEntry ? WaterEntry : GardenArt.SwimExit,dt);
         return true;
     }
 
-    private void Walk(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,Vector3 at,float dt)
+    private void Walk(CharacterBody3D actor,Node3D art,PetState tamagochi,TamagochiMotion motion,Vector3 at,float dt)
     {
         var direction=Flat(at-actor.Position);
         bool wet=motion.IsSwimmingAt(actor);
-        bool moving=motion.Step(actor,direction,chao,false,wet,dt,true,out _,
+        bool moving=motion.Step(actor,direction,tamagochi,false,wet,dt,true,out _,
             leavingIsland:returning==ReturnMode.Swimming);
-        phase+=dt*(wet && !ChaoTraversalProfile.CanSwim(chao) ? 5.2f : 9);
-        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),ChaoTraversalProfile.CanSwim(chao),
+        phase+=dt*(wet && !TamagochiTraversalProfile.CanSwim(tamagochi) ? 5.2f : 9);
+        ImportedTamagochi.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),TamagochiTraversalProfile.CanSwim(tamagochi),
             false,motion.Airborne,motion.GuidedFlight);
     }
 
@@ -254,7 +254,7 @@ internal sealed class IslandNap
         returning=ReturnMode.None;
         stone=-1;
         cooldown=62;
-        FinishAction(ChaoActionOutcome.Success,"Island nap and return completed");
+        FinishAction(TamagochiActionOutcome.Success,"Island nap and return completed");
     }
 
     private bool ReserveSpot(CharacterBody3D actor,Node3D art)
@@ -265,7 +265,7 @@ internal sealed class IslandNap
         {
             if (Spaces.Find(NapKey(i))!=null) continue;
             bool occupied=false;
-            foreach(var node in actor.GetTree().GetNodesInGroup("GardenChao"))
+            foreach(var node in actor.GetTree().GetNodesInGroup("GardenTamagochi"))
                 if (node is Node3D other && other!=actor && other.Visible && Flat(other.GlobalPosition-NapPlaces[i]).Length()<.56f &&
                     Mathf.Abs(other.GlobalPosition.Y-NapPlaces[i].Y)<.35f) { occupied=true; break; }
             float distance=actor.Position.DistanceSquaredTo(NapPlaces[i]);
@@ -276,7 +276,7 @@ internal sealed class IslandNap
         individual=GardenGame.ActionSlotOf(actor);
         if(individual?.Lifecycle.SessionId==Spaces.SessionId)
         {
-            action=individual.Plan(nameof(IslandNap),"Island nap","Island slot "+slot,ChaoActivity.Leisure,
+            action=individual.Plan(nameof(IslandNap),"Island nap","Island slot "+slot,TamagochiActivity.Leisure,
                 ActivityInterruptibility.Atomic,"Selected an open spot on the island",(outcome,reason)=>Cancel(art,outcome,reason));
             if(action==null){slot=-1;return false;}
         }
@@ -284,8 +284,8 @@ internal sealed class IslandNap
             !actor.IsQueuedForDeletion());
         spotReservation=action==null ? Spaces.Acquire(request,Spaces.Begin(GardenActivityClaims.ActorId(actor),nameof(IslandNap))) :
             Spaces.AcquireForAction(request,individual!.Lifecycle,action);
-        if(spotReservation==null){slot=-1;FinishAction(ChaoActionOutcome.StartFailed,"Island spot was taken");return false;}
-        if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
+        if(spotReservation==null){slot=-1;FinishAction(TamagochiActionOutcome.StartFailed,"Island spot was taken");return false;}
+        if(action!=null)individual!.Confirm(action,TamagochiActionPhase.Approaching);
         return true;
     }
     private void ReleaseSpot()

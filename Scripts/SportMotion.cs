@@ -61,7 +61,7 @@ public static class SportMotions
     private static SportPose Strike(float turn,float arm,float step,float dip)=>new(new(arm< -80 ? 18 : 5,turn,0),new(0,dip,0),new(-3,-turn*.3f,0),Joint(-25,roll:-12),Joint(arm,roll:12),Joint(-4,z:step),Joint(7,z:-.10f));
     public static readonly SportMotion[] All={
         new("race_run_normal",.70f,true,778.50,779.20,Primary,RunKeys(false),Notes:"Blue NPC cycle; hands alternate below the head. Back-side depth partly occluded; timing estimate ±0.08 s."),
-        new("race_run_fast",.48f,true,779.80,780.28,Primary,RunKeys(true),Notes:"Selected Dark Chao, alternate feet and arms; animal parts excluded from retarget. Timing estimate ±0.05 s."),
+        new("race_run_fast",.48f,true,779.80,780.28,Primary,RunKeys(true),Notes:"Selected Dark Tamagochi, alternate feet and arms; animal parts excluded from retarget. Timing estimate ±0.05 s."),
         new("karate_idle",1.0f,true,968.50,969.50,Primary,new[]{new SportKey(0,Stance(-4,0)),new SportKey(.25f,Stance(0,-.018f)),new SportKey(.5f,Stance(4,0)),new SportKey(.75f,Stance(0,-.018f)),new SportKey(1,Stance(-4,0))},Notes:"Low paws, staggered feet; body/head depth estimated. Native facial design and animal parts are not copied."),
         new("karate_approach",.80f,true,971.0,971.80,Primary,new[]{new SportKey(0,Stance(-4,0)),new SportKey(.2f,Stance(-4,.04f) with{LeftFoot=Joint(-22,.16f,.22f),RightFoot=Joint(12,0,-.12f)}),new SportKey(.45f,Stance(2,.015f) with{LeftFoot=Joint(0,0,.14f),RightFoot=Joint(-16,.09f,-.02f)}),new SportKey(.7f,Stance(4,.03f) with{LeftFoot=Joint(8,0,-.06f),RightFoot=Joint(-18,.13f,.16f)}),new SportKey(1,Stance(-4,0))},Notes:"Short two-foot advance; displacement remains owned by combat simulation."),
         new("karate_punch",1.20f,false,972.55,973.75,Primary,new[]{new SportKey(0,Stance(0,0)),new SportKey(.18f,Strike(-14,-5,-.02f,-.02f)),new SportKey(.33f,Strike(-25,15,-.04f,-.045f)),new SportKey(KarateContact.ImpactSwing,Strike(18,-94,.16f,-.015f)),new SportKey(.57f,Strike(14,-82,.14f,0)),new SportKey(.72f,Strike(6,-42,.10f,0)),new SportKey(.9f,Stance(0,0)),new SportKey(1,Stance(0,0))},Notes:"Observed forward paw strike; contact is phase-aligned to the existing rule. Hidden elbow/depth unresolved; not claimed as exact 3D capture.")
@@ -114,7 +114,7 @@ public static class SportMotions
             At(.62f,K(-12,-360,lunge:.32f,head:-6,la:J(-72,roll:-46),ra:J(-28,roll:50),lf:J(-2,z:-.04f),rf:J(-28,x:-.20f,y:.20f,z:.62f))),At(.72f,K(-10,-362,lunge:.28f,la:J(-66,roll:-40),ra:J(-30,roll:44),lf:J(-2,z:-.04f),rf:J(-24,x:-.18f,y:.18f,z:.52f))),
             At(.84f,K(-4,-360,lunge:.08f,la:J(-45,roll:-24),ra:J(-34,roll:26),rf:J(-20,y:.22f,z:.10f))),At(.94f,K(3,-360,rf:J(4,z:-.06f))),At(1,K(3,-360))),
         // Guard over GuardRaise seconds; the hold and the block shove are added in KaratePose.
-        Move("karate_guard",ChaoKarate.GuardRaise,false,"Guard: crouch, both paws up in front of the face.",At(0,K()),At(1,GuardHigh)),
+        Move("karate_guard",TamagochiKarate.GuardRaise,false,"Guard: crouch, both paws up in front of the face.",At(0,K()),At(1,GuardHigh)),
         Move("karate_guard_shock",.30f,false,"Blocked blow: paws and torso pushed back, then the guard settles.",At(0,GuardHigh),
             At(.25f,K(-6,dip:-.06f,lunge:-.06f,head:-4,la:J(-112,z:.02f,roll:32),ra:J(-112,z:.02f,roll:-32),lf:J(-4,z:.13f),rf:J(8,y:.05f,z:-.18f))),At(1,GuardHigh)),
         // Authored towards the actor's +X side; mirrored for a sidestep to the left.

@@ -1,6 +1,6 @@
 # Mori Garden — Visual Refinement 1.1 (simpler lawn, ferns, plain bark)
 
-Refinement 1.1 moves the main 3D Mori Garden closer to the Neutral Chao Garden of Sonic Adventure 2 Battle.
+Refinement 1.1 moves the main 3D Mori Garden closer to the Neutral Tamagochi Garden of Sonic Adventure 2 Battle.
 It follows [Visual Overhaul 1.0](mori-garden-visual-overhaul.md) and fixes three problems:
 
 1. **The grass was too busy.** It had painted blades, dark clumps, earth spots and coloured patches. It is now one
@@ -13,7 +13,7 @@ It follows [Visual Overhaul 1.0](mori-garden-visual-overhaul.md) and fixes three
 Nothing from Sega is copied. The new textures come from our own generator, and the plant meshes are built in code.
 
 The garden's layout and gameplay are unchanged. Colliders, paths, the pond, the mountain room carving and the
-ledges are all as before. Other zones, `PetState`, genetics, Chao AI, Race and Karate are not touched.
+ledges are all as before. Other zones, `PetState`, genetics, Tamagochi AI, Race and Karate are not touched.
 
 ![Overview, before and after](images/mori-garden-visual-1.1/01-overview.jpg)
 
@@ -109,7 +109,7 @@ There is one `ShaderMaterial` (`GardenSurfaceMaterials.Fern`) for every plant:
 ### Drawing
 
 Each kind is one `MultiMeshInstance3D`: `FernSmall` has 27 plants and `FernBroad` has 12. In total that is 2 new
-meshes, 1 new material, 2 extra draw calls (plus their shadow passes) and no collider of any kind. Chao, the
+meshes, 1 new material, 2 extra draw calls (plus their shadow passes) and no collider of any kind. Tamagochi, the
 player and fruit pass through the plants exactly as through open grass.
 
 ### Placement (39 plants, 17 groups)
@@ -126,7 +126,7 @@ scattered around it with a fixed seed per group (`4271 + 97·group`).
 | Not in the mountain room or its passage | `MountainInterior.Contains` |
 | Not on a trail: the ground shader's own trail formulas are checked at the spot and 1.1–1.6 m around it, so leaves don't hang over a path | `GardenFern.Trail` (a C# copy of the shader formulas) |
 | At least 2 m from each actual tree trunk, so trunks, roots and the shake approach stay clear | the tree positions passed to `BuildGarden` |
-| Kept free: the swim exit shore, the Plaza gate and its steps, the Chao Machine and its step, the island bank and landing, the feeder, the bed, signs and the training animals' homes | positions from `GardenArt`, `ZoneArt` and `GardenLandscape` |
+| Kept free: the swim exit shore, the Plaza gate and its steps, the Tamagochi Machine and its step, the island bank and landing, the feeder, the bed, signs and the training animals' homes | positions from `GardenArt`, `ZoneArt` and `GardenLandscape` |
 | Not on the south pillars or the terrace slabs; not inside the mountain rock or on the courtyard paving | `GardenLandscape.SouthPillars`, slab and courtyard positions |
 | At least 1.0 m between small plants and 1.5 m around broad ones | — |
 
@@ -145,7 +145,7 @@ mountain, so the checks above already keep every climbing and jumping route clea
 | waterfall-east, waterfall-east-wall | FernCluster / FernBroad | 5, at the foot of the mountain east of the fall |
 | pond-island | FernSmall | 1, a small one beside the palm |
 | pond-east-shore | FernBroad | 3, at the sand edge east of the pond (not in water, away from the swim exit) |
-| mountain-foot, mountain-foot-east, mountain-foot-west | FernCluster / FernBroad / FernSmall | 10, along the northern rock wall and west of the Chao Machine |
+| mountain-foot, mountain-foot-east, mountain-foot-west | FernCluster / FernBroad / FernSmall | 10, along the northern rock wall and west of the Tamagochi Machine |
 | tree-north, tree-east, tree-west, tree-south-west, tree-orchard | FernSmall / FernCluster / FernBroad | 10, at 2–3 m from five trees |
 | pond-south-west | FernSmall | 1 |
 | path-edge-south, path-edge-terrace | FernSmall / FernBroad | 4, at trail edges |
@@ -198,7 +198,7 @@ back faces of the leaves stay readable.
 **Setup.** `--garden-visual-review` on a copied save, 1280×800, GL Compatibility, MSAA 2×, vsync off. There are 18
 fixed shots, each averaged over 119 frames.
 
-**Load.** The machine was also running the regular game window and the Chao Editor during all measurements. FPS
+**Load.** The machine was also running the regular game window and the Tamagochi Editor during all measurements. FPS
 between runs made at different moments varied a lot: whole runs ranged from a mean of 83 to 271 FPS. The plants
 were therefore priced by **alternating runs of the same build, with and without the ferns**. In the review mode
 only, `MORI_REVIEW_NO_FERNS=1` leaves them out; normal play cannot.

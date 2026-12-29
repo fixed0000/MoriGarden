@@ -5,7 +5,7 @@ using Godot;
 
 namespace Mori;
 
-// G.5: every Chao's own drawing album, opened from the Chao info panel beside Memories. Thumbnails are
+// G.5: every Tamagochi's own drawing album, opened from the Tamagochi info panel beside Memories. Thumbnails are
 // rendered lazily from each record (seed + algorithm version), cached by id while the album is open and
 // released when it closes; the records themselves are never touched here.
 public partial class GardenGame
@@ -21,7 +21,7 @@ public partial class GardenGame
     private readonly List<ExpeditionPet> albumRoster=new();
     private readonly Dictionary<string,ImageTexture> albumThumbCache=new(StringComparer.Ordinal);
     private ImageTexture? albumPreviewTexture;
-    private List<ChaoDrawingRecord> albumShown=new();
+    private List<TamagochiDrawingRecord> albumShown=new();
     private int albumPageIndex;
     private string? albumSelected;
     private bool albumOpen;
@@ -54,13 +54,13 @@ public partial class GardenGame
         albumInfo.AddThemeColorOverride("default_color",GardenArt.Ink);albumInfo.AddThemeFontSizeOverride("normal_font_size",15);albumPanel.AddChild(albumInfo);
         var hint=Text(albumPanel,"Drawings made in the garden are kept here.",13,new(22,400,300,48),GardenArt.Ink);hint.AutowrapMode=TextServer.AutowrapMode.WordSmart;
     }
-    internal void OpenAlbum(string? chaoId=null)
+    internal void OpenAlbum(string? tamagochiId=null)
     {
         if(memoriesOpen){memoriesOpen=false;memoriesPanel.Hide();}
         albumRoster.Clear();albumRoster.AddRange(ExpeditionRoster.Available(pet));albumPetPicker.Clear();
         foreach(var member in albumRoster)albumPetPicker.AddItem(member.State.Name);
-        int selected=chaoId!=null ? albumRoster.FindIndex(m=>m.Id==chaoId)
-            : heldEgg?.Chao is {} held ? albumRoster.FindIndex(m=>ReferenceEquals(m.State,held)) : 0;
+        int selected=tamagochiId!=null ? albumRoster.FindIndex(m=>m.Id==tamagochiId)
+            : heldEgg?.Tamagochi is {} held ? albumRoster.FindIndex(m=>ReferenceEquals(m.State,held)) : 0;
         if(albumRoster.Count>0)albumPetPicker.Select(Math.Max(0,selected));
         albumPageIndex=0;albumSelected=null;albumOpen=true;albumPanel.Show();RefreshAlbum();albumPetPicker.GrabFocus();
     }
@@ -88,7 +88,7 @@ public partial class GardenGame
         var member=AlbumMember;
         albumShown=member?.State.Drawings.OrderByDescending(r=>r.CreatedAt).ThenByDescending(r=>r.Id,StringComparer.Ordinal).ToList() ?? new();
         int pages=Math.Max(1,(albumShown.Count+AlbumPage-1)/AlbumPage);albumPageIndex=Math.Clamp(albumPageIndex,0,pages-1);
-        albumCount.Text=member==null ? "" : $"{albumShown.Count} / {ChaoAlbum.Capacity} drawings";
+        albumCount.Text=member==null ? "" : $"{albumShown.Count} / {TamagochiAlbum.Capacity} drawings";
         albumPageLabel.Text=$"Page {albumPageIndex+1} / {pages}";
         // Only this page's pictures are made; pictures of other pages are dropped from the cache.
         var visible=albumShown.Skip(albumPageIndex*AlbumPage).Take(AlbumPage).ToList();
@@ -102,15 +102,15 @@ public partial class GardenGame
         if(albumSelected==null || albumShown.All(r=>r.Id!=albumSelected))albumSelected=visible.FirstOrDefault()?.Id;
         RefreshAlbumPreview();
     }
-    private ImageTexture AlbumThumbnail(ChaoDrawingRecord record)
+    private ImageTexture AlbumThumbnail(TamagochiDrawingRecord record)
     {
         if(!albumThumbCache.TryGetValue(record.Id,out var texture))
             albumThumbCache[record.Id]=texture=DrawingTexture(record,ThumbWidth*2,ThumbHeight*2);
         return texture;
     }
-    internal static ImageTexture DrawingTexture(ChaoDrawingRecord record,int width,int height)
+    internal static ImageTexture DrawingTexture(TamagochiDrawingRecord record,int width,int height)
     {
-        var canvas=DrawingCanvas.Render(ChaoDrawingComposer.Compose(record),width,height);
+        var canvas=DrawingCanvas.Render(TamagochiDrawingComposer.Compose(record),width,height);
         return ImageTexture.CreateFromImage(Image.CreateFromData(canvas.Width,canvas.Height,false,Image.Format.Rgba8,canvas.Pixels));
     }
     private void RefreshAlbumPreview()
@@ -130,14 +130,14 @@ public partial class GardenGame
         albumPreviewTexture=DrawingTexture(record,PreviewWidth*2,PreviewHeight*2);albumPreview.Texture=albumPreviewTexture;
         var time=TimeSpan.FromSeconds(Math.Max(0,record.CreatedAt));
         var lines=new List<string>{record.Title,$"By {record.AuthorName}",
-            $"Theme: {ChaoDrawingThemes.ThemeLabel(record.Theme)}",$"Drawing level {record.Level}",
+            $"Theme: {TamagochiDrawingThemes.ThemeLabel(record.Theme)}",$"Drawing level {record.Level}",
             $"Drawn at garden time {(int)time.TotalHours:00}:{time:mm\\:ss}"};
-        if(ChaoDrawingComposer.Story(record) is {Length:>0} story)lines.Insert(1,story);
+        if(TamagochiDrawingComposer.Story(record) is {Length:>0} story)lines.Insert(1,story);
         if(!string.IsNullOrEmpty(record.MemoryText))lines.Add("Remembering: "+record.MemoryText);
         albumInfo.Text=string.Join("\n",lines);
     }
     private static string AlbumEmptyText(ExpeditionPet member)=>
-        ChaoCreativeSkills.Level(member.State,ChaoCreativeSkills.Drawing)<=0
+        TamagochiCreativeSkills.Level(member.State,TamagochiCreativeSkills.Drawing)<=0
             ? $"{member.State.Name} has not learned to draw yet. Drawing lessons are held at the Academy."
             : $"{member.State.Name} has not finished a drawing yet.";
 }

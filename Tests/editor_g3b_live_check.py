@@ -1,6 +1,6 @@
-"""G.3B: the Chao Editor's Health tab against the real running game on an isolated COPIED profile.
+"""G.3B: the Tamagochi Editor's Health tab against the real running game on an isolated COPIED profile.
 Usage: python Tests/editor_g3b_live_check.py <repo> <source-pet.json> <profile-dir-in-artifacts> [<screenshot-dir>]
-Checks: the health of every Chao is published and shown live; a change is sent only after the user's
+Checks: the health of every Tamagochi is published and shown live; a change is sent only after the user's
 confirmation (a declined confirmation sends nothing); an illness with a duration is applied by the game
 through the bridge; an out-of-range duration is refused before sending; "Healthy" clears the illness.
 Never touches the personal garden."""
@@ -18,12 +18,12 @@ if shots:
 data = json.loads(source.read_text(encoding="utf-8-sig"))
 patient = sorted(e["Id"] for e in data["GardenEggs"] if e.get("Hatched"))[0]
 (profile / "pet.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-for extra in ("pet.json.bak", "chao-editor-state.json", "chao-editor-request.json"):
+for extra in ("pet.json.bak", "tamagochi-editor-state.json", "tamagochi-editor-request.json"):
     (profile / extra).unlink(missing_ok=True)
 
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
-spec = importlib.util.spec_from_file_location("chao_editor_g3b_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_g3b_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 g2b = (repo / "Tests/editor_g2b_live_check.py").read_text(encoding="utf-8")
 import tkinter as tk
@@ -53,20 +53,20 @@ exec(g2b[g2b.index("def start_game"):g2b.index("def state")], {**globals(), "eng
 def state():
     for _ in range(20):
         try:
-            return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+            return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             time.sleep(.05)
     raise RuntimeError("no snapshot")
 
 
 def row(ident):
-    return next((c for c in state()["chao"] if c["id"] == ident), None)
+    return next((c for c in state()["tamagochi"] if c["id"] == ident), None)
 
 
 def select(ident):
     editor.list.selection_clear(0, "end")
     editor.list.selection_set(editor.list_ids.index(ident))
-    editor.select_chao(None)
+    editor.select_tamagochi(None)
     pump(.5)
 
 
@@ -93,11 +93,11 @@ def stop_game():
 
 
 atexit.register(stop_game)
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(pump(90, lambda: editor.connection_state == "Connected" and editor.snapshot is not None), "editor connects to the running game")
 snap = state()
-log(all(c.get("health") is not None for c in snap["chao"]) and len((snap.get("healthCatalog") or {}).get("illnesses", [])) == 6,
-    "the game publishes the health of every Chao and the six illnesses")
+log(all(c.get("health") is not None for c in snap["tamagochi"]) and len((snap.get("healthCatalog") or {}).get("illnesses", [])) == 6,
+    "the game publishes the health of every Tamagochi and the six illnesses")
 log((row(patient)["health"] or {}).get("illness") == "none", "the copied old save loads healthy")
 select(patient)
 editor.show_tab("Health")

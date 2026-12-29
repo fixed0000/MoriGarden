@@ -5,14 +5,14 @@ using System.Linq;
 namespace Mori;
 
 public enum JournalPage { Unknown, Noticed, Studied }
-public sealed record JournalTaste(string Id,ChaoFindFeeling Feeling,float Liking);
+public sealed record JournalTaste(string Id,TamagochiFindFeeling Feeling,float Liking);
 // One Pet as an explorer: how much it has found, what it loves and what it keeps away from.
 public sealed record JournalProfile(int Found,string Rank,IReadOnlyList<JournalTaste> Loves,IReadOnlyList<JournalTaste> Avoids,IReadOnlyList<(DiscoveryKind Kind,float Level)> Interests);
 // A walk is only a moment to look back to: when it began and which pages were filled by then.
 public sealed record JournalWalk(double Began,IReadOnlySet<string> Known,IReadOnlySet<string> Stamps,IReadOnlySet<string> Gifts);
 public sealed record JournalStory(double Seconds,IReadOnlyList<string> Fresh,IReadOnlyList<(string PetId,string Name,JournalTaste Taste)> Moments,int Visits,IReadOnlyList<string> Stamps,IReadOnlyList<string> Gifts)
 { public bool Empty=>Visits==0 && Stamps.Count==0 && Gifts.Count==0; }
-public sealed record JournalOpinion(string PetId,string Name,ChaoFindFeeling? Feeling,float Liking,int Visits,double At);
+public sealed record JournalOpinion(string PetId,string Name,TamagochiFindFeeling? Feeling,float Liking,int Visits,double At);
 
 // What the expedition journal knows about a find. It is read from the memories of the Pets and stores nothing itself.
 public static class ExpeditionJournal
@@ -41,8 +41,8 @@ public static class ExpeditionJournal
         var tastes=memory.Objects.Where(r=>r.Visits>0 && r.Feeling!=null && ids.Contains(r.Id)).Select(r=>new JournalTaste(r.Id,r.Feeling!.Value,r.Liking ?? 0)).ToArray();
         float most=Math.Max(.15f,memory.Affinity.Values.DefaultIfEmpty(0).Max());
         return new(found,Rank(found,ids.Count),
-            tastes.Where(t=>t.Feeling is ChaoFindFeeling.Loves or ChaoFindFeeling.Likes or ChaoFindFeeling.Amazed or ChaoFindFeeling.Proud && t.Liking>0).OrderByDescending(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
-            tastes.Where(t=>t.Feeling is ChaoFindFeeling.Dislikes or ChaoFindFeeling.Scared).OrderBy(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
+            tastes.Where(t=>t.Feeling is TamagochiFindFeeling.Loves or TamagochiFindFeeling.Likes or TamagochiFindFeeling.Amazed or TamagochiFindFeeling.Proud && t.Liking>0).OrderByDescending(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
+            tastes.Where(t=>t.Feeling is TamagochiFindFeeling.Dislikes or TamagochiFindFeeling.Scared).OrderBy(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
             memory.Affinity.Where(a=>a.Value>.001f).OrderByDescending(a=>a.Value).ThenBy(a=>a.Key).Take(4).Select(a=>(a.Key,Math.Clamp(a.Value/most,0,1))).ToArray());
     }
     public static JournalWalk Begin(ExpeditionProgress progress,IEnumerable<string> ids)=>
@@ -56,7 +56,7 @@ public static class ExpeditionJournal
         {
             if(!progress.Discoveries.TryGetValue(id,out var memory))continue;
             var seen=memory.Objects.Where(r=>r.Visits>0 && r.StudiedAt>=walk.Began && ids.Contains(r.Id)).ToArray();visits+=seen.Length;
-            if(seen.Where(r=>r.Feeling!=null).OrderByDescending(r=>r.Feeling switch{ChaoFindFeeling.Bored or ChaoFindFeeling.Unsure=>0,ChaoFindFeeling.Loves or ChaoFindFeeling.Scared=>.5f,_=>.25f}+Math.Abs(r.Liking ?? 0)).ThenBy(r=>r.StudiedAt).FirstOrDefault() is {} top)
+            if(seen.Where(r=>r.Feeling!=null).OrderByDescending(r=>r.Feeling switch{TamagochiFindFeeling.Bored or TamagochiFindFeeling.Unsure=>0,TamagochiFindFeeling.Loves or TamagochiFindFeeling.Scared=>.5f,_=>.25f}+Math.Abs(r.Liking ?? 0)).ThenBy(r=>r.StudiedAt).FirstOrDefault() is {} top)
                 moments.Add((id,name,new(top.Id,top.Feeling!.Value,top.Liking ?? 0)));
         }
         return new(Math.Max(0,progress.ExplorationSeconds-walk.Began),ids.Where(id=>!walk.Known.Contains(id) && Page(progress,id)==JournalPage.Studied).ToArray(),moments,visits,
@@ -66,9 +66,9 @@ public static class ExpeditionJournal
     {
         string what=opinion.Feeling switch
         {
-            ChaoFindFeeling.Loves=>"loves it",ChaoFindFeeling.Likes=>"likes it",ChaoFindFeeling.Amazed=>"cannot stop wondering",
-            ChaoFindFeeling.Unsure=>"has not decided yet",ChaoFindFeeling.Dislikes=>"wants nothing to do with it",ChaoFindFeeling.Scared=>"is afraid of it",
-            ChaoFindFeeling.Bored=>"finds it boring",ChaoFindFeeling.Proud=>"is proud of it",ChaoFindFeeling.Puzzled=>"is still puzzled",_=>"took a look"
+            TamagochiFindFeeling.Loves=>"loves it",TamagochiFindFeeling.Likes=>"likes it",TamagochiFindFeeling.Amazed=>"cannot stop wondering",
+            TamagochiFindFeeling.Unsure=>"has not decided yet",TamagochiFindFeeling.Dislikes=>"wants nothing to do with it",TamagochiFindFeeling.Scared=>"is afraid of it",
+            TamagochiFindFeeling.Bored=>"finds it boring",TamagochiFindFeeling.Proud=>"is proud of it",TamagochiFindFeeling.Puzzled=>"is still puzzled",_=>"took a look"
         };
         return what+(opinion.Visits>1 ? $" · {opinion.Visits} visits" : "");
     }
@@ -79,7 +79,7 @@ public static class ExpeditionJournal
         ("puddle-jump","Jumps in puddles"),("birds-rush","Runs at birds"),("birds-watch","Watches birds"),("birds-friend","Birds trust it"),("fish-leap","Leaps like a fish"),("fish-wave","Waves to fish"),("fish-watch","Looks for fish"),("star-wish","Wishes on falling stars"),("star-catch","Jumps after falling stars"),("chase-butterfly","Chases butterflies"),
         ("chase-firefly","Chases fireflies"),("hid-too-well","Hides very well"),("gift","Brings presents")
     };
-    public static IReadOnlyList<string> Ways(ChaoMemory memory,int most=2)=>memory.Events.OrderByDescending(e=>e.LastAt).ThenByDescending(e=>e.Importance)
+    public static IReadOnlyList<string> Ways(TamagochiMemory memory,int most=2)=>memory.Events.OrderByDescending(e=>e.LastAt).ThenByDescending(e=>e.Importance)
         .Select(e=>ways.FirstOrDefault(w=>w.Source==e.Source).Says).Where(s=>s!=null).Distinct().Take(most).ToArray()!;
     public static string Kind(DiscoveryKind kind)=>kind switch
     {

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Pet=Mori.ChaoIntroductions.Candidate;
+using Pet=Mori.TamagochiIntroductions.Candidate;
 
 namespace Mori;
 
@@ -11,7 +11,7 @@ namespace Mori;
 // them pass without a word. Nothing here moves, chooses an activity or owns an item.
 public partial class GardenGame
 {
-    private readonly ChaoConflicts conflicts=new();
+    private readonly TamagochiConflicts conflicts=new();
     private float conflictScan;
     private Random? conflictRandom;
     private readonly Dictionary<string,float> crowding=new(StringComparer.Ordinal);
@@ -33,7 +33,7 @@ public partial class GardenGame
     }
     private void ConflictTouched(CharacterBody3D a,CharacterBody3D b)=>touches.Add((a,b));
     private bool ConflictReady(Pet c)=>CasualReady(c,continuing:true);
-    private ChaoMotion ConflictMotion(Pet c)=>LayerOf(c.Actor)!.Motion;
+    private TamagochiMotion ConflictMotion(Pet c)=>LayerOf(c.Actor)!.Motion;
 
     private void AdvanceConflicts(float dt)
     {
@@ -41,8 +41,8 @@ public partial class GardenGame
         socialReactions.Declined ??=conflicts.Memory.Refused;
         conflicts.Advance(dt,pet,ConflictReady,(a,b,plan)=>
         {
-            if(plan is ChaoReconciliationPlan){Save();return;}
-            socialReactions.Policy.KeepApart(pet.GardenSeconds,a.Id,b.Id,plan.Mutual ? ChaoConflictPolicy.MutualCoolness : ChaoConflictPolicy.SpatCoolness);
+            if(plan is TamagochiReconciliationPlan){Save();return;}
+            socialReactions.Policy.KeepApart(pet.GardenSeconds,a.Id,b.Id,plan.Mutual ? TamagochiConflictPolicy.MutualCoolness : TamagochiConflictPolicy.SpatCoolness);
             Save();
         });
         AdvanceReconciliation(dt);
@@ -54,9 +54,9 @@ public partial class GardenGame
         // Physically able Pets outside shared activities; the free ones are only roaming.
         var able=SocialCandidates(true,false).Where(c=>!conflicts.Involves(c.Actor)).ToArray();
         // Watching a dance or a drawing is a shared moment too, and nobody picks a quarrel beside a performance.
-        var stages=GardenChao().Where(c=>c.Autonomy.Leisure is {} l && (l.Dancing.Active || l.Singing.Active || l.Drawing.Active)).Select(c=>c.Body.Position).ToArray();
+        var stages=GardenTamagochi().Where(c=>c.Autonomy.Leisure is {} l && (l.Dancing.Active || l.Singing.Active || l.Drawing.Active)).Select(c=>c.Body.Position).ToArray();
         var free=able.Where(c=>AdapterFor(c.Actor).Coordinator.CanJoinSocial && LayerOf(c.Actor)!.Autonomy is {DanceWatcher.Watching:false,DrawingWatcher.Watching:false} &&
-            !stages.Any(at=>at.DistanceTo(c.Actor.Position)<ChaoConflictPolicy.PerformancePeace)).ToArray();
+            !stages.Any(at=>at.DistanceTo(c.Actor.Position)<TamagochiConflictPolicy.PerformancePeace)).ToArray();
         NoticeBumps(free);
         if(!full)return;
         NoticeToys(able,free);
@@ -71,9 +71,9 @@ public partial class GardenGame
             if(a==null || b==null)continue;
             float speedA=ConflictMotion(a).GroundSpeed,speedB=ConflictMotion(b).GroundSpeed;
             // One collision is one occasion, however many frames the bodies stay together.
-            if(!conflicts.Memory.FirstTime("bump|"+ChaoConflictMemory.Pair(a.Id,b.Id),3) || Math.Max(speedA,speedB)<.2f)continue;
+            if(!conflicts.Memory.FirstTime("bump|"+TamagochiConflictMemory.Pair(a.Id,b.Id),3) || Math.Max(speedA,speedB)<.2f)continue;
             var (offended,offender)=speedA<speedB ? (a,b) : (b,a);
-            TryConflict(ChaoConflictCause.Bump,offended,offender);
+            TryConflict(TamagochiConflictCause.Bump,offended,offender);
         }
         touches.Clear();
     }
@@ -93,16 +93,16 @@ public partial class GardenGame
             bool playing=toy.PlayedBy(owner.Actor);
             foreach(var c in free)
             {
-                if(c.Actor==owner.Actor || !toy.UsableBy(c.Pet) || !Near(c.Actor.Position,toy.Position,ChaoConflictPolicy.WishRange))continue;
+                if(c.Actor==owner.Actor || !toy.UsableBy(c.Pet) || !Near(c.Actor.Position,toy.Position,TamagochiConflictPolicy.WishRange))continue;
                 if(!conflicts.Memory.FirstTime($"toy|{c.Id}|{owner.Id}|{toy.GetInstanceId()}",45))continue;
-                if(ConflictRandom.NextDouble()>=ChaoConflictPolicy.WantsItem(c.Pet)){CountOccasion("Left the toy alone");continue;}
-                var cause=playing ? ChaoConflictCause.TakingItem : ChaoConflictCause.SameToy;
+                if(ConflictRandom.NextDouble()>=TamagochiConflictPolicy.WantsItem(c.Pet)){CountOccasion("Left the toy alone");continue;}
+                var cause=playing ? TamagochiConflictCause.TakingItem : TamagochiConflictCause.SameToy;
                 if(conflicts.GoAfter(pet,cause,c,owner,ConflictMotion(c),ReleaseForConflict,
                     ()=>IsInstanceValid(toy) && (toy.PlayedBy(owner.Actor) || Heading(owner,toy)),(who,with)=>
                 {
                     // Judged as it is on arrival: by now the other one may have begun to play.
-                    if(toy.PlayedBy(with.Actor))TryConflict(ChaoConflictCause.TakingItem,with,who,toy);
-                    else TryConflict(ChaoConflictCause.SameToy,who,with);
+                    if(toy.PlayedBy(with.Actor))TryConflict(TamagochiConflictCause.TakingItem,with,who,toy);
+                    else TryConflict(TamagochiConflictCause.SameToy,who,with);
                 }))return;
             }
         }
@@ -113,47 +113,47 @@ public partial class GardenGame
     {
         for(int i=0;i<free.Length;i++)for(int j=i+1;j<free.Length;j++)
         {
-            var a=free[i];var b=free[j];string pair=ChaoConflictMemory.Pair(a.Id,b.Id);
+            var a=free[i];var b=free[j];string pair=TamagochiConflictMemory.Pair(a.Id,b.Id);
             float gap=a.Actor.Position.DistanceTo(b.Actor.Position);
-            if(gap>ChaoConflictPolicy.ApartRange){close.Remove(pair);crowding.Remove(pair);continue;}
+            if(gap>TamagochiConflictPolicy.ApartRange){close.Remove(pair);crowding.Remove(pair);continue;}
             foreach(var (self,peer) in new[]{(a,b),(b,a)})
             {
                 // Asking again and again after a refusal, or standing at the side of somebody who wants to be alone.
-                if(conflicts.Memory.Refusals(peer.Id,self.Id)>=ChaoConflictPolicy.PesterRefusals &&
-                    conflicts.Memory.FirstTime($"ask|{peer.Id}|{self.Id}",ChaoConflictPolicy.PesterWindow) &&
-                    TryConflict(ChaoConflictCause.Pestering,self,peer))return;
+                if(conflicts.Memory.Refusals(peer.Id,self.Id)>=TamagochiConflictPolicy.PesterRefusals &&
+                    conflicts.Memory.FirstTime($"ask|{peer.Id}|{self.Id}",TamagochiConflictPolicy.PesterWindow) &&
+                    TryConflict(TamagochiConflictCause.Pestering,self,peer))return;
                 string key=self.Id+"|"+peer.Id;
-                if(!ChaoConflictPolicy.WantsPeace(self.Pet) || gap>ChaoConflictPolicy.CrowdingRange){crowding.Remove(key);continue;}
+                if(!TamagochiConflictPolicy.WantsPeace(self.Pet) || gap>TamagochiConflictPolicy.CrowdingRange){crowding.Remove(key);continue;}
                 crowding[key]=crowding.GetValueOrDefault(key)+dt;
-                if(crowding[key]<ChaoConflictPolicy.CrowdingSeconds)continue;
+                if(crowding[key]<TamagochiConflictPolicy.CrowdingSeconds)continue;
                 crowding.Remove(key);
-                if(conflicts.Memory.FirstTime("crowd|"+key,120) && TryConflict(ChaoConflictCause.Pestering,self,peer))return;
+                if(conflicts.Memory.FirstTime("crowd|"+key,120) && TryConflict(TamagochiConflictCause.Pestering,self,peer))return;
             }
-            if(gap>ChaoConflictPolicy.NoticeRange || !close.Add(pair))continue;
+            if(gap>TamagochiConflictPolicy.NoticeRange || !close.Add(pair))continue;
             // They have just come close to each other: one look per meeting, whoever is in the worse temper first.
-            foreach(var (self,peer) in ChaoConflictPolicy.Temper(a.Pet).Irritable>=ChaoConflictPolicy.Temper(b.Pet).Irritable ? new[]{(a,b),(b,a)} : new[]{(b,a),(a,b)})
+            foreach(var (self,peer) in TamagochiConflictPolicy.Temper(a.Pet).Irritable>=TamagochiConflictPolicy.Temper(b.Pet).Irritable ? new[]{(a,b),(b,a)} : new[]{(b,a),(a,b)})
             {
-                if(pet.SocialLink(self.Id,peer.Id,false)?.ScoreFrom(self.Id)<=-10 && TryConflict(ChaoConflictCause.OldGrudge,self,peer))return;
-                if(ChaoConflictPolicy.InBadMood(self.Pet) && TryConflict(ChaoConflictCause.BadMood,self,peer))return;
+                if(pet.SocialLink(self.Id,peer.Id,false)?.ScoreFrom(self.Id)<=-10 && TryConflict(TamagochiConflictCause.OldGrudge,self,peer))return;
+                if(TamagochiConflictPolicy.InBadMood(self.Pet) && TryConflict(TamagochiConflictCause.BadMood,self,peer))return;
             }
         }
     }
     private static bool Near(Vector3 a,Vector3 b,float range)=>Mathf.Abs(a.Y-b.Y)<.5f && new Vector2(a.X-b.X,a.Z-b.Z).Length()<range;
 
     // One occasion, one judgement: a single draw decides whether anything is said, a single plan decides all of it.
-    private bool TryConflict(ChaoConflictCause cause,Pet offended,Pet offender,ToyCar? toy=null)
+    private bool TryConflict(TamagochiConflictCause cause,Pet offended,Pet offender,ToyCar? toy=null)
     {
         string refusal=conflicts.Unavailable(pet,offended,offender);
         CountOccasion(cause+(refusal=="" ? "" : ": "+refusal.Split('(')[0].Trim()));
-        float chance=refusal=="" ? ChaoConflictPolicy.Chance(pet,cause,offended.Id,offended.Pet,offender.Id) : 0;
+        float chance=refusal=="" ? TamagochiConflictPolicy.Chance(pet,cause,offended.Id,offended.Pet,offender.Id) : 0;
         bool upset=refusal=="" && ConflictRandom.NextDouble()<chance;
         conflicts.Occasion(offended.Id,$"{cause} with {offender.Id}: {(refusal!="" ? refusal : upset ? $"upset (chance {chance:P0})" : $"let it go (chance {chance:P0})")}");
         if(!upset)return false;
-        if(BeginConflict(ChaoConflictPolicy.Plan(pet,cause,offended.Id,offended.Pet,offender.Id,offender.Pet,ConflictRandom),offended,offender,toy))return true;
+        if(BeginConflict(TamagochiConflictPolicy.Plan(pet,cause,offended.Id,offended.Pet,offender.Id,offender.Pet,ConflictRandom),offended,offender,toy))return true;
         CountOccasion(cause+": could not begin");conflicts.Occasion(offended.Id,$"{cause} with {offender.Id}: could not begin ({SharedSessions.LastRefusal})");
         return false;
     }
-    private bool BeginConflict(ChaoConflictPlan plan,Pet offended,Pet offender,ToyCar? toy=null)
+    private bool BeginConflict(TamagochiConflictPlan plan,Pet offended,Pet offender,ToyCar? toy=null)
     {
         bool plays=toy!=null && toy.PlayedBy(offended.Actor);
         return conflicts.Start(pet,plan,offended,offender,ConflictMotion(offended),ConflictMotion(offender),plays,ReleaseForConflict,

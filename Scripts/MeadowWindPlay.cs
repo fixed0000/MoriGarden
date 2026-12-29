@@ -22,8 +22,8 @@ internal sealed class MeadowWindPlay : MeadowPlay
     // -1 (would rather be indoors) .. 1 (wants to fly)
     internal static float Liking(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.10f+.46f*(ChaoCreativeSkills.Individual(id,"taste/wind")*2-1)+.24f*pet.FlyAbility/990f+.20f*t.Carefree+.16f*t.Energetic-.34f*ChaoFindReactions.Temper(pet).Timid,-1,1);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.10f+.46f*(TamagochiCreativeSkills.Individual(id,"taste/wind")*2-1)+.24f*pet.FlyAbility/990f+.20f*t.Carefree+.16f*t.Energetic-.34f*TamagochiFindReactions.Temper(pet).Timid,-1,1);
     }
     internal void Step(float dt,Vector3 middle,bool waiting,bool calm)
     {
@@ -52,29 +52,29 @@ internal sealed class MeadowWindPlay : MeadowPlay
         {
             case Stage.Ride:
                 pet.Face(into,dt*3);if(t is >.5f and <.6f)Idea(runner,"♪",true);
-                Show(runner,ChaoFindGesture.Soar,t,4.4f,dt);if(t<4.4f)break;
+                Show(runner,TamagochiFindGesture.Soar,t,4.4f,dt);if(t<4.4f)break;
                 if(Downwind(pet) is {} spot){Runs++;runner.Spot=spot;Enter(runner,Stage.Run,false);pet.UpdateGoal(spot);}else Enter(runner,Stage.Leap);
                 break;
             case Stage.Run: // with the leaves
                 if(ExpeditionCompanion.Flat(body,runner.Spot)<.5f || t>5 || pet.NavigationFailure>4)Enter(runner,Stage.Leap);
                 break;
             case Stage.Leap:
-                Show(runner,ChaoFindGesture.Leap,t,1.0f,dt);if(t<1.0f)break;
-                Idea(runner,null);Remember(pet,"wind-ride","Rode on the wind.",.65f,10,"Rode on the wind!",ChaoFindFeeling.Loves);readyAt[id]=clock+45+40*(float)random.NextDouble();Finish(runner,"Rode on the wind",1);break;
+                Show(runner,TamagochiFindGesture.Leap,t,1.0f,dt);if(t<1.0f)break;
+                Idea(runner,null);Remember(pet,"wind-ride","Rode on the wind.",.65f,10,"Rode on the wind!",TamagochiFindFeeling.Loves);readyAt[id]=clock+45+40*(float)random.NextDouble();Finish(runner,"Rode on the wind",1);break;
             case Stage.Smell:
-                pet.Face(into,dt*3);Show(runner,t<2.6f ? ChaoFindGesture.Sniff : ChaoFindGesture.Gaze,t<2.6f ? t : t-2.6f,t<2.6f ? 2.6f : 2.2f,dt);if(t<4.8f)break;
-                Remember(pet,"wind-smell","Wondered what the wind had brought.",.3f,3,"What does the wind bring?",ChaoFindFeeling.Likes);readyAt[id]=clock+60+40*(float)random.NextDouble();Finish(runner,"Smelled the wind",1);break;
+                pet.Face(into,dt*3);Show(runner,t<2.6f ? TamagochiFindGesture.Sniff : TamagochiFindGesture.Gaze,t<2.6f ? t : t-2.6f,t<2.6f ? 2.6f : 2.2f,dt);if(t<4.8f)break;
+                Remember(pet,"wind-smell","Wondered what the wind had brought.",.3f,3,"What does the wind bring?",TamagochiFindFeeling.Likes);readyAt[id]=clock+60+40*(float)random.NextDouble();Finish(runner,"Smelled the wind",1);break;
             case Stage.Brace:
             {
                 // Holds on until it has gone over; then puts itself in order again.
                 if(runner.Turn==0)
                 {
-                    pet.Face(into,dt*3);Show(runner,ChaoFindGesture.Brace,Mathf.Min(t,1.2f)+.0001f*t,6,dt);
+                    pet.Face(into,dt*3);Show(runner,TamagochiFindGesture.Brace,Mathf.Min(t,1.2f)+.0001f*t,6,dt);
                     if(MeadowWind.GustAt(body)<.22f && t>1.6f || t>9){runner.Turn=1;Enter(runner,Stage.Brace);}
                     break;
                 }
-                Show(runner,ChaoFindGesture.ShakeOff,t,1.3f,dt);if(t<1.3f)break;
-                Remember(pet,"wind-brace","Held on until the gust was over.",.1f,0,"Did not like that gust",ChaoFindFeeling.Unsure);readyAt[id]=clock+30;Finish(runner,"The gust is over",1);break;
+                Show(runner,TamagochiFindGesture.ShakeOff,t,1.3f,dt);if(t<1.3f)break;
+                Remember(pet,"wind-brace","Held on until the gust was over.",.1f,0,"Did not like that gust",TamagochiFindFeeling.Unsure);readyAt[id]=clock+30;Finish(runner,"The gust is over",1);break;
             }
         }
     }
@@ -89,10 +89,10 @@ internal sealed class MeadowWindPlay : MeadowPlay
         }
         return null;
     }
-    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,ChaoFindFeeling feeling)
+    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,TamagochiFindFeeling feeling)
     {
         if(source=="wind-ride")finds.Mark(pet,"wind");var state=pet.Pet.State;string e=EventId(source,pet);if(fun>0)state.EnjoyPlay(fun,"wind",e);
-        state.History.Record(ChaoMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
+        state.History.Record(TamagochiMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
         if(told.Add(pet.Pet.Id+"/"+source))finds.Tell(state.Name+" · "+says,feeling);
     }
 }

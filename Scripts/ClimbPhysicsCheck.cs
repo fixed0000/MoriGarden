@@ -39,12 +39,12 @@ public sealed partial class ClimbPhysicsCheck : Node3D
         var body = new CharacterBody3D { CollisionLayer = 0, CollisionMask = 1, Position = new(0, floorY, .85f) };
         body.AddChild(new CollisionShape3D { Position = Vector3.Up * .18f, Shape = new SphereShape3D { Radius = .17f } });
         fixture.AddChild(body);
-        body.Position += Vector3.Up * ChaoMotion.StandOffset(body);
+        body.Position += Vector3.Up * TamagochiMotion.StandOffset(body);
         var start = body.Position;
         float top = floorY + height;
-        var stand = new Vector3(0, top + ChaoMotion.StandOffset(body), .18f);
+        var stand = new Vector3(0, top + TamagochiMotion.StandOffset(body), .18f);
         var pet = new PetState { Power = power, Energy = 100 };
-        var motion = new ChaoMotion { GardenPond = false };
+        var motion = new TamagochiMotion { GardenPond = false };
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
 
         bool began = motion.BeginWallClimb(body, Vector3.Back, top, stand, pet);
@@ -78,7 +78,7 @@ public sealed partial class ClimbPhysicsCheck : Node3D
             {
                 Require(mounted && !motion.WallClimbing && body.Position.DistanceTo(stand) < .006f,
                     $"Mount reaches supported top at dt {dt}: {body.Position}, {motion.WallFailure}");
-                Require(Math.Abs(time - ChaoTraversalProfile.ClimbSeconds(pet, height)) < .13f, "Estimated ascent and mount time agrees with the executor");
+                Require(Math.Abs(time - TamagochiTraversalProfile.ClimbSeconds(pet, height)) < .13f, "Estimated ascent and mount time agrees with the executor");
                 motion.BeginWallDescent(body, Vector3.Back, top, start, floorY, pet);
                 for (int i = 0; i < 12 / dt && motion.WallClimbing; i++)
                     motion.Step(body, Vector3.Zero, pet, false, false, dt, false, out _);

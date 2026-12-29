@@ -114,7 +114,7 @@ internal partial class BerryBush : Node3D,IDiscoveryInteraction
     private sealed class Meal { internal int Planned,Eaten;internal float Seen,Time;internal MeshInstance3D? InPaws; }
     private readonly Dictionary<PetState,Meal> meals=new();
     internal static float Liking(string id,PetState pet,BerryKind kind)=>
-        ChaoFindReactions.Liking(id,pet,new("berry-taste/"+kind.Id,DiscoveryKind.Plant,new(0,0,0),1,1,DiscoveryReaction.Touch));
+        TamagochiFindReactions.Liking(id,pet,new("berry-taste/"+kind.Id,DiscoveryKind.Plant,new(0,0,0),1,1,DiscoveryReaction.Touch));
     internal static int Appetite(PetState pet)=>pet.Fullness>=95 ? 0 : Math.Clamp((int)Math.Ceiling((88-pet.Fullness)/Fills),1,6);
     private Meal For(PetState pet)
     {
@@ -125,7 +125,7 @@ internal partial class BerryBush : Node3D,IDiscoveryInteraction
     public float Difficulty=>.12f;
     public float Risk=>.03f;
     public Vector3? ApproachPoint=>null;
-    public bool Eases(ChaoNeed need)=>need==ChaoNeed.Hunger && Berries>0;
+    public bool Eases(TamagochiNeed need)=>need==TamagochiNeed.Hunger && Berries>0;
     public float InspectSeconds(PetState state)=>1.5f+For(state).Planned*Bite;
     public void Work(ExpeditionCompanion pet,float time,float dt)
     {
@@ -135,13 +135,13 @@ internal partial class BerryBush : Node3D,IDiscoveryInteraction
         if(Take(pet.Body.GlobalPosition+Vector3.Up*.3f)==0){meal.Planned=bite;return;}
         Eaten++;state.FeedBite(false,FruitKinds.Garden);
     }
-    public (ChaoFindGesture Gesture,float Time,float Seconds)? Gesture(ExpeditionCompanion pet,float time)
+    public (TamagochiFindGesture Gesture,float Time,float Seconds)? Gesture(ExpeditionCompanion pet,float time)
     {
         var meal=For(pet.Pet.State);
-        if(time<1.5f || meal.Planned==0){Show(pet,meal,0);return (ChaoFindGesture.Sniff,time,1.5f);}
+        if(time<1.5f || meal.Planned==0){Show(pet,meal,0);return (TamagochiFindGesture.Sniff,time,1.5f);}
         float t=(time-1.5f)%Bite;bool eating=t>=.75f && meal.Eaten>0;
         Show(pet,meal,eating ? 1-Mathf.SmoothStep(.95f,1.95f,t) : 0);
-        return eating ? (ChaoFindGesture.Munch,t-.75f,Bite-.75f) : (ChaoFindGesture.Pick,t,.75f);
+        return eating ? (TamagochiFindGesture.Munch,t-.75f,Bite-.75f) : (TamagochiFindGesture.Pick,t,.75f);
     }
     private void Show(ExpeditionCompanion pet,Meal meal,float size)
     {
@@ -149,29 +149,29 @@ internal partial class BerryBush : Node3D,IDiscoveryInteraction
         if(meal.InPaws==null){meal.InPaws=new MeshInstance3D { Name="BerryInPaws",Mesh=Cluster(Kind),MaterialOverride=Skin };pet.Body.AddChild(meal.InPaws);}
         meal.InPaws.Show();meal.InPaws.Position=new(0,.188f,.138f);meal.InPaws.Scale=Vector3.One*Mathf.Lerp(.45f,1,size);
     }
-    public ChaoFindPlan? Opinion(ExpeditionCompanion pet,Random random)
+    public TamagochiFindPlan? Opinion(ExpeditionCompanion pet,Random random)
     {
         float liking=Liking(pet.Pet.Id,pet.Pet.State,Kind);int planned=For(pet.Pet.State).Planned;
-        var feeling=planned==0 ? ChaoFindFeeling.Bored : liking>.42f ? ChaoFindFeeling.Loves : liking>-.05f ? ChaoFindFeeling.Likes : liking>-.28f ? ChaoFindFeeling.Unsure : ChaoFindFeeling.Dislikes;
-        ChaoFindBeat[] verdict=feeling switch
+        var feeling=planned==0 ? TamagochiFindFeeling.Bored : liking>.42f ? TamagochiFindFeeling.Loves : liking>-.05f ? TamagochiFindFeeling.Likes : liking>-.28f ? TamagochiFindFeeling.Unsure : TamagochiFindFeeling.Dislikes;
+        TamagochiFindBeat[] verdict=feeling switch
         {
-            ChaoFindFeeling.Loves=>new ChaoFindBeat[]{new(ChaoFindGesture.Smile,1.4f),new(random.NextDouble()<.5 ? ChaoFindGesture.Twirl : ChaoFindGesture.Cheer,1.7f)},
-            ChaoFindFeeling.Likes=>new ChaoFindBeat[]{new(ChaoFindGesture.Smile,2.4f)},ChaoFindFeeling.Unsure=>new ChaoFindBeat[]{new(ChaoFindGesture.Puzzle,2.2f)},
-            ChaoFindFeeling.Dislikes=>new ChaoFindBeat[]{new(ChaoFindGesture.ShakeOff,2.4f)},_=>new ChaoFindBeat[]{new(ChaoFindGesture.Shrug,1.8f)}
+            TamagochiFindFeeling.Loves=>new TamagochiFindBeat[]{new(TamagochiFindGesture.Smile,1.4f),new(random.NextDouble()<.5 ? TamagochiFindGesture.Twirl : TamagochiFindGesture.Cheer,1.7f)},
+            TamagochiFindFeeling.Likes=>new TamagochiFindBeat[]{new(TamagochiFindGesture.Smile,2.4f)},TamagochiFindFeeling.Unsure=>new TamagochiFindBeat[]{new(TamagochiFindGesture.Puzzle,2.2f)},
+            TamagochiFindFeeling.Dislikes=>new TamagochiFindBeat[]{new(TamagochiFindGesture.ShakeOff,2.4f)},_=>new TamagochiFindBeat[]{new(TamagochiFindGesture.Shrug,1.8f)}
         };
-        return new(feeling,liking,new ChaoFindBeat[]{new(ChaoFindGesture.Sniff,1.5f)},verdict);
+        return new(feeling,liking,new TamagochiFindBeat[]{new(TamagochiFindGesture.Sniff,1.5f)},verdict);
     }
-    public string? Says(PetState pet,ChaoFindPlan find)=>find.Feeling switch
+    public string? Says(PetState pet,TamagochiFindPlan find)=>find.Feeling switch
     {
-        ChaoFindFeeling.Loves=>$"Yum! Loves {Kind.Name}!",ChaoFindFeeling.Likes=>$"Tasty {Kind.Name}",ChaoFindFeeling.Unsure=>"Hm, a strange taste",
-        ChaoFindFeeling.Dislikes=>"Too sour!",_=>"Not hungry now"
+        TamagochiFindFeeling.Loves=>$"Yum! Loves {Kind.Name}!",TamagochiFindFeeling.Likes=>$"Tasty {Kind.Name}",TamagochiFindFeeling.Unsure=>"Hm, a strange taste",
+        TamagochiFindFeeling.Dislikes=>"Too sour!",_=>"Not hungry now"
     };
     public string? Doing(PetState pet)=>"Eats "+Kind.Name;
     public bool Inspected(ExpeditionCompanion pet,bool requested)
     {
         var state=pet.Pet.State;bool ate=meals.TryGetValue(state,out var meal) && meal.Eaten>0;Drop(state);if(!ate)return false;
         // The end of a meal is felt once, like the last bite of a fruit in the garden.
-        state.ObserveEvent(ChaoStateEvent.MealFinished,"food-berries");
+        state.ObserveEvent(TamagochiStateEvent.MealFinished,"food-berries");
         float liking=Liking(pet.Pet.Id,state,Kind);if(liking>-.05f)state.Delight(liking>.42f ? 5 : 2,Kind.Name);
         return true;
     }

@@ -35,9 +35,9 @@ KARATE = ("karate", 132, 4, (86, 27, 39, 90, 62), "half",
     ["Cm Af Fm Gd Cm Bd Df Gd", "Fm Df Cm Gd Bf Fm Af Gd",
      "Cm Bf Af Fm Cm Fs Df Gd", "Af Gd Cm Bd Df Fm Fs Gd"],
     [[12,15,13,10,7], [10,12,17,15], [15,22,18,15,12], [18,15,13,7,6]])
-# G.3A: Chao Academy, a calm classroom stroll in C major: a flute lead (the first lesson), celesta
+# G.3A: Tamagochi Academy, a calm classroom stroll in C major: a flute lead (the first lesson), celesta
 # arpeggios, a walking upright bass, a choir pad in the middle sections and a clarinet answer.
-ACADEMY = ("chao-academy", 100, 4, (73, 8, 32, 52, 71), "lesson",
+ACADEMY = ("tamagochi-academy", 100, 4, (73, 8, 32, 52, 71), "lesson",
     ["Cj Am Dm Gd Cj Em Fj Gd", "Fj Gd Em Am Dm Gd Cj Cj",
      "Am Em Fj Cj Dm Gs Em Gd", "Fj Em Dm Gd Cj Am Gs Gd"],
     [[12,14,16,19,16], [16,14,12,9], [7,9,12,14,12], [19,16,14,12,7]])

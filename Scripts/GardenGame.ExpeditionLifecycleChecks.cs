@@ -27,7 +27,7 @@ public partial class GardenGame
         {
             var owner=new PetState { Curiosity=100,Initiative=900,Run=200,Bond=100,Sociability=100,Energy=90 };
             for(int i=1;i<=2;i++)owner.GardenEggs.Add(new() { Id="lifecycle-peer-"+i,Hatched=true,Color=i==1 ? "Black" : "Yellow",
-                Chao=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
+                Tamagochi=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
             owner.Expedition.LastTeamIds=ExpeditionRoster.Available(owner).Select(p=>p.Id).ToList();
             foreach(var a in owner.Expedition.LastTeamIds)foreach(var b in owner.Expedition.LastTeamIds.Where(b=>string.CompareOrdinal(a,b)<0))
             {var link=owner.SocialLink(a,b,true)!;link.Met=true;link.Score=60;}
@@ -42,7 +42,7 @@ public partial class GardenGame
             // Follow: the formation goal moves with the player; the action keeps its id.
             team.Command("Follow",observer);
             var follow=first.Action;
-            Require(follow is {Type:"Follow",Phase:ChaoActionPhase.Executing,Owner:ExpeditionCompanion.Executor},"Follow command starts a confirmed Follow action");
+            Require(follow is {Type:"Follow",Phase:TamagochiActionPhase.Executing,Owner:ExpeditionCompanion.Executor},"Follow command starts a confirmed Follow action");
             int updates=first.GoalUpdates;
             for(int i=0;i<300;i++){var at=observer+new Vector3(-i*.02f,0,-i*.01f);team.Step(1f/60,at,camera);}
             Require(first.Intent==ExpeditionIntent.Follow && ReferenceEquals(first.Action,follow) && first.GoalUpdates>updates &&
@@ -50,7 +50,7 @@ public partial class GardenGame
 
             // Pickup during an individual action: interrupted once, slot free while held, new action on release.
             team.Hold(first);
-            Require(follow!.Outcome==ChaoActionOutcome.Interrupted && follow.EndReason=="picked up" && first.Lifecycle.Current==null && first.Action==null,
+            Require(follow!.Outcome==TamagochiActionOutcome.Interrupted && follow.EndReason=="picked up" && first.Lifecycle.Current==null && first.Action==null,
                 "pickup interrupts the Follow action through the unified cancel");
             first.EndHeld(first.Body.Position);
             Require(first.Action is {Type:"Observe"} && first.Action.Id!=follow.Id,"release starts a fresh action");
@@ -86,7 +86,7 @@ public partial class GardenGame
             // Command during a study: one cancel, lease released, no reward, a new Observe action.
             int studies=team.Discoveries.StudiesGranted;
             team.Command("Wait",observer);
-            Require(studyAction.Outcome==ChaoActionOutcome.Interrupted && team.Discoveries.Reservations.Count==0 &&
+            Require(studyAction.Outcome==TamagochiActionOutcome.Interrupted && team.Discoveries.Reservations.Count==0 &&
                 !team.Discoveries.HasSession(first) && first.Action is {Type:"Observe"} && first.Action.Id!=oldId,
                 "a command cancels the study once and releases its slot");
             Require(!team.Discoveries.Complete(study) && team.Discoveries.StudiesGranted==studies && team.Discoveries.StaleCompletions>0 &&
@@ -98,7 +98,7 @@ public partial class GardenGame
             Advance(30);
             flower.Available=false;
             Advance(2);
-            Require(studyAction.Outcome==ChaoActionOutcome.ExecutionFailed && team.Discoveries.Reservations.Count==0,"losing the object fails the study and releases the slot");
+            Require(studyAction.Outcome==TamagochiActionOutcome.ExecutionFailed && team.Discoveries.Reservations.Count==0,"losing the object fails the study and releases the slot");
             flower.Available=true;
 
             // Pickup during thinking: the thought belongs to the session and ends with it.
@@ -107,16 +107,16 @@ public partial class GardenGame
             for(int i=0;i<600 && study.Phase!=DiscoveryPhase.Think && team.Discoveries.HasSession(first);i++)Advance(1);
             if(study.Phase==DiscoveryPhase.Think)
             {
-                Require(ChaoDecisionEngine.OwnsThought(first.Pet.State,study),"the study session owns the thought");
+                Require(TamagochiDecisionEngine.OwnsThought(first.Pet.State,study),"the study session owns the thought");
                 // Rebind while thinking: the same action, lease and thought owner on the new state.
                 var oldState=first.Pet.State;var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);
                 var lease=study.Reservation;
                 ReplaceRoot(team,ref owner,copy);
                 Require(ReferenceEquals(first.Action,studyAction) && first.Lifecycle.Owns(studyAction) && ReferenceEquals(study.Reservation,lease) &&
-                    team.Discoveries.Reservations.HeldBy(lease!,studyAction) && ChaoDecisionEngine.OwnsThought(first.Pet.State,study) &&
+                    team.Discoveries.Reservations.HeldBy(lease!,studyAction) && TamagochiDecisionEngine.OwnsThought(first.Pet.State,study) &&
                     ReferenceEquals(first.Pet.State,owner),"rebind while thinking keeps the action, lease and thought owner");
                 team.Hold(first);
-                Require(studyAction.Outcome==ChaoActionOutcome.Interrupted && !ChaoDecisionEngine.OwnsThought(first.Pet.State,study) &&
+                Require(studyAction.Outcome==TamagochiActionOutcome.Interrupted && !TamagochiDecisionEngine.OwnsThought(first.Pet.State,study) &&
                     team.Discoveries.Reservations.Count==0,"pickup while thinking cancels thought, action and lease together");
                 first.EndHeld(first.Body.Position);
             }
@@ -143,7 +143,7 @@ public partial class GardenGame
                 }
             }
             Require(reboundTravel,"the study travelled to its spot");
-            Require(studyAction.Outcome==ChaoActionOutcome.Success && team.Discoveries.StudiesGranted==studies+1 &&
+            Require(studyAction.Outcome==TamagochiActionOutcome.Success && team.Discoveries.StudiesGranted==studies+1 &&
                 study.Completed,$"a finished study succeeds exactly once (outcome {studyAction.Outcome})");
             Require(replaced!=null && replaced.History.Events.Count==replacedEvents && !ReferenceEquals(replaced,first.Pet.State),"no reward reaches the replaced state");
             Require(team.Discoveries.Reservations.Count==0,"no slot lease survives the study");
@@ -157,21 +157,21 @@ public partial class GardenGame
             var a1=first.Action!;var a2=second.Action!;
             team.StartPairForCheck(first,second);
             var pair=team.Shared.For(first.Pet.Id);
-            Require(pair!=null && pair.Phase==ChaoSharedPhase.Active && a1.SharedSessionId==pair.Id && a2.SharedSessionId==pair.Id &&
+            Require(pair!=null && pair.Phase==TamagochiSharedPhase.Active && a1.SharedSessionId==pair.Id && a2.SharedSessionId==pair.Id &&
                 ReferenceEquals(first.Action,a1) && ReferenceEquals(second.Action,a2),
                 $"a social pair hands both actions into one shared session (pair {pair?.Phase}, refusal '{team.Shared.LastRefusal}', ids {a1.SharedSessionId}/{a2.SharedSessionId}, "+
                 $"actions {first.Action?.Type}/{second.Action?.Type}, intents {first.Intent}/{second.Intent})");
             // Rebind during the shared session.
             {
                 var entry=owner.GardenEggs.First(e=>e.Id==second.Pet.Id);
-                var oldState=entry.Chao!;var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);entry.Chao=copy;
+                var oldState=entry.Tamagochi!;var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);entry.Tamagochi=copy;
                 team.RefreshStates(owner);
                 Require(ReferenceEquals(second.Pet.State,copy) && ReferenceEquals(second.Action,a2) && a2.SharedSessionId==pair!.Id &&
-                    pair.Phase==ChaoSharedPhase.Active,"rebind during a shared session keeps the participant");
+                    pair.Phase==TamagochiSharedPhase.Active,"rebind during a shared session keeps the participant");
             }
             team.Hold(second);
             team.Step(1f/60,observer,camera);
-            Require(a2.Outcome==ChaoActionOutcome.Interrupted && pair!.MemberFor(first.Pet.Id)!=null && first.Lifecycle.Owns(a1),
+            Require(a2.Outcome==TamagochiActionOutcome.Interrupted && pair!.MemberFor(first.Pet.Id)!=null && first.Lifecycle.Owns(a1),
                 "removing one participant leaves the partner's own action running");
             second.EndHeld(second.Body.Position);
 
@@ -182,8 +182,8 @@ public partial class GardenGame
             Advance(200);
             {
                 var entry=owner.GardenEggs.First(e=>e.Id==third.Pet.Id);
-                var oldState=entry.Chao!;var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);
-                entry.Chao=copy;entry.Color=entry.Color=="Yellow" ? "Black" : "Yellow";
+                var oldState=entry.Tamagochi!;var copy=SaveStore.Snapshot(oldState);copy.KeepCurrentRuntimeFrom(oldState);
+                entry.Tamagochi=copy;entry.Color=entry.Color=="Yellow" ? "Black" : "Yellow";
                 var art=third.Art;var phase=rest.Phase;
                 team.RefreshStates(owner);
                 Require(!ReferenceEquals(third.Art,art) && ReferenceEquals(third.Action,rest) && rest.Phase==phase && third.Intent==ExpeditionIntent.Rest,
@@ -193,10 +193,10 @@ public partial class GardenGame
             // Relocation, then the end of the trip: every action ends once, nothing stays reserved.
             var beforeMove=team.Members.Where(m=>!m.Held).Select(m=>m.Action).ToArray();
             team.Reposition(observer);
-            Require(beforeMove.All(a=>a==null || a.Outcome==ChaoActionOutcome.Cancelled && a.EndReason=="relocated"),"relocation cancels every action with the location reason");
+            Require(beforeMove.All(a=>a==null || a.Outcome==TamagochiActionOutcome.Cancelled && a.EndReason=="relocated"),"relocation cancels every action with the location reason");
             var last=team.Members.Select(m=>m.Action).ToArray();
             team.End("Lifecycle fixture ended");
-            Require(last.All(a=>a==null || a.Outcome==ChaoActionOutcome.Cancelled) && team.Members.All(m=>m.Lifecycle.Current==null) &&
+            Require(last.All(a=>a==null || a.Outcome==TamagochiActionOutcome.Cancelled) && team.Members.All(m=>m.Lifecycle.Current==null) &&
                 team.Shared.Active.Count==0 && team.Discoveries.Reservations.Count==0,"ending the trip ends all actions and sessions without orphan leases");
             Require(team.Members.All(m=>m.CancelConflicts==0),"no executor kept an action after a mandatory cancel");
             GD.Print("EXPEDITION_LIFECYCLE_OK: "+ExpeditionLifecycleReport.Count+" contracts");

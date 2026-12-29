@@ -6,7 +6,7 @@ public partial class EmotionOrb : Node3D
 {
     public static readonly Color OrbColor=new("f3cd59");
     // Height over the head pivot (Pelmeshek's head ends lower than the pointed one of the first model).
-    internal static readonly float OverHead=ImportedChao.FirstModel ? .273f : .262f;
+    internal static readonly float OverHead=ImportedTamagochi.FirstModel ? .273f : .262f;
     private Vector3 rest;
     private Vector3 velocity;
     private Vector3 previousTarget;
@@ -36,8 +36,8 @@ public partial class EmotionOrb : Node3D
     private bool upset, distressed;
     private bool mealUpset, mealHappy, ideaJoy;
     private string? ideaSymbol;
-    private ChaoAttentionOwner? ideaOwner;
-    private ChaoAction? ideaAction;
+    private TamagochiAttentionOwner? ideaOwner;
+    private TamagochiAction? ideaAction;
     private float heartTime, reactionTime;
     private string symbol="?";
     private string displayed="";
@@ -71,12 +71,12 @@ public partial class EmotionOrb : Node3D
     // (U.5) Every symbol has an owner: an executor object (one stable token per object) or, with an
     // action, that action's instance. Null withdraws only the caller's own symbol. A symbol lapses
     // when its action ends or its owning node is freed; there is no ownerless set or clear.
-    internal void SetIdea(object owner,string? glyph,bool happy,ChaoAction? action=null)
+    internal void SetIdea(object owner,string? glyph,bool happy,TamagochiAction? action=null)
     {
-        if(owner is ChaoAttentionOwner key)SetIdea(key,glyph,happy,action);
-        else SetIdea(ImportedChao.AttentionOwnerFor(owner,action),glyph,happy,action,owner as GodotObject);
+        if(owner is TamagochiAttentionOwner key)SetIdea(key,glyph,happy,action);
+        else SetIdea(ImportedTamagochi.AttentionOwnerFor(owner,action),glyph,happy,action,owner as GodotObject);
     }
-    internal void SetIdea(ChaoAttentionOwner owner,string? glyph,bool happy,ChaoAction? action=null,GodotObject? node=null)
+    internal void SetIdea(TamagochiAttentionOwner owner,string? glyph,bool happy,TamagochiAction? action=null,GodotObject? node=null)
     {
         if(glyph==null && ideaOwner!=owner)return;
         if(glyph!=null && action!=null && (owner.Lifetime!=action.Id || action.Lifecycle?.Owns(action)!=true))return;
@@ -121,10 +121,10 @@ public partial class EmotionOrb : Node3D
         if(IdeaLapsed)
         {ideaOwner=null;ideaAction=null;ideaNode=null;ideaSymbol=null;ideaJoy=false;}
         string next=distressed || reactionTime>0 ? "spring" : ideaSymbol ?? (thinking ? symbol : mealUpset ? "spring" : heartTime>0 ? "♥" : upset ? "spring" : "");
-        if (GetParent() is Node3D chao)
+        if (GetParent() is Node3D tamagochi)
         {
-            ImportedChao.SmileEyes(chao,((ideaJoy || mealHappy) && !distressed && reactionTime<=0) || next=="♥");
-            ImportedChao.HalfEyes(chao,next=="spring" && (!ideaJoy || distressed || reactionTime>0),
+            ImportedTamagochi.SmileEyes(tamagochi,((ideaJoy || mealHappy) && !distressed && reactionTime<=0) || next=="♥");
+            ImportedTamagochi.HalfEyes(tamagochi,next=="spring" && (!ideaJoy || distressed || reactionTime>0),
                 distressed ? distressWhy : reactionTime>0 ? "Unpleasant surprise" : mealUpset ? "Full: refuses the food" : "Hard landing or a disliked fruit");
         }
         if (next==displayed) return;
@@ -139,7 +139,7 @@ public partial class EmotionOrb : Node3D
                     mesh==mark ? punctuation : next.Length==0 || punctuation;
         if (punctuation)
             ((ShaderMaterial)mark!.MaterialOverride).SetShaderParameter("question",next=="?");
-        if (playSound && next.Length>0) ChaoSounds.Play(this,"mood");
+        if (playSound && next.Length>0) TamagochiSounds.Play(this,"mood");
     }
     private string distressWhy="Distress";
     public void SetDistressed(bool value,string why="Distress")

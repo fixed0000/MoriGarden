@@ -30,7 +30,7 @@ internal sealed partial class ExpeditionJournalUi
 
     // Everybody hatched, also a Pet that sleeps or stays at school.
     internal static IReadOnlyList<ExpeditionPet> Household(PetState owner)=>
-        new[]{new ExpeditionPet("main","Default",owner)}.Concat(owner.GardenEggs.Where(e=>e.Hatched && e.Chao!=null).Select(e=>new ExpeditionPet(e.Id,e.Color,e.Chao!))).ToArray();
+        new[]{new ExpeditionPet("main","Default",owner)}.Concat(owner.GardenEggs.Where(e=>e.Hatched && e.Tamagochi!=null).Select(e=>new ExpeditionPet(e.Id,e.Color,e.Tamagochi!))).ToArray();
 
     private void BuildPets()
     {
@@ -100,7 +100,7 @@ internal sealed partial class ExpeditionJournalUi
         }
         Tiles("FAVOURITES",profile.Loves,4,3,profile.Found>0 ? "Nothing has won its heart yet." : "Take it along to Windfall Meadow.");
         Tiles("KEEPS AWAY FROM",profile.Avoids,292,2,profile.Found>0 ? "Nothing so far." : "");
-        var memories=pet.State.History.Events.Where(e=>e.Area==WorldCatalog.Meadow && e.Kind!=ChaoMemoryKind.ReturnVisit).OrderByDescending(e=>e.LastAt).Take(5).ToArray();
+        var memories=pet.State.History.Events.Where(e=>e.Area==WorldCatalog.Meadow && e.Kind!=TamagochiMemoryKind.ReturnVisit).OrderByDescending(e=>e.LastAt).Take(5).ToArray();
         foreach(string text in memories.Length>0 ? memories.Select(e=>"·  "+e.Description) : new[]{"·  Nothing about the meadow yet."})
         {
             var label=new Label { Text=text,ClipText=true,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis,CustomMinimumSize=new(456,0) };label.AddThemeFontSizeOverride("font_size",15);label.AddThemeColorOverride("font_color",Ink);diary.AddChild(label);
@@ -123,7 +123,7 @@ internal sealed partial class ExpeditionJournalUi
         private float time;
         internal Portrait(SubViewport port,ExpeditionPet pet)
         {
-            this.port=port;root=new Node3D();port.AddChild(root);art=GardenEgg.BuildChaoArt(root,pet.State,pet.Color);ImportedChao.BindPresentation(art,pet.State,false,pet.Id);
+            this.port=port;root=new Node3D();port.AddChild(root);art=GardenEgg.BuildTamagochiArt(root,pet.State,pet.Color);ImportedTamagochi.BindPresentation(art,pet.State,false,pet.Id);
             port.GetNode<Camera3D>("Eye").LookAtFromPosition(new(.54f,.44f,1.26f),new(0,.232f,0));
         }
         internal void Move(float dt){time+=dt;root.Rotation=new(0,.18f*Mathf.Sin(time*.6f),0);}
@@ -171,7 +171,7 @@ internal sealed partial class ExpeditionJournalUi
         foreach(var (_,name,taste) in story.Moments)
         {
             Add(card,new FeelingDot { Feeling=taste.Feeling,MouseFilter=Control.MouseFilterEnum.Ignore },new(18,y+2,20,20));
-            string text=ChaoFindReactions.Remembers(taste.Feeling,MeadowDiscoveries.Find(taste.Id)!.Title.ToLowerInvariant());
+            string text=TamagochiFindReactions.Remembers(taste.Feeling,MeadowDiscoveries.Find(taste.Id)!.Title.ToLowerInvariant());
             var line=Wrapped(card,name+" "+char.ToLowerInvariant(text[0])+text[1..],15,new(46,y,312,42),Ink);y+=line.GetLineCount()>1 ? 46 : 27;
         }
         Say(card,"N · Journal",13,new(18,y+4,200,20),Faint);y+=32;

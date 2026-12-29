@@ -12,7 +12,7 @@ internal sealed partial class ExpeditionRouteGraph : AStar3D
     public override bool _FilterNeighbor(long fromId,long neighborId) => Blocked?.Invoke(fromId,neighborId)==true;
 }
 
-internal sealed class ExpeditionNavigation : IChaoRoutePlanner
+internal sealed class ExpeditionNavigation : ITamagochiRoutePlanner
 {
     private readonly ExpeditionRouteGraph graph=new();
     private readonly Dictionary<Vector2I,long> cells=new();
@@ -31,7 +31,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
     internal Func<CharacterBody3D,ExpeditionCrossing,float?>? CrossingCost;
     internal Vector2[] Landmarks=>ExpeditionArt.Landmarks(Area);
     internal NaturalWaterBody Water=>water;
-    internal ChaoFlightSurface FlightSurface { get; }
+    internal TamagochiFlightSurface FlightSurface { get; }
     internal bool ClearWaterLine(Vector3 at)
     {
         probe.Transform=new(Basis.Identity,at+Vector3.Up*.32f);
@@ -165,7 +165,7 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
     public Vector3[] Plan(CharacterBody3D actor,Vector3 goal,Func<long,long,bool>? blocked,out string reason)
     {
         var from=actor.Position;
-        var target=ChaoGroundNavigation.CheckPoint(actor,goal,Ground,goal.Y,.6f);
+        var target=TamagochiGroundNavigation.CheckPoint(actor,goal,Ground,goal.Y,.6f);
         if(!target.Ok)
         {
             reason="unsafe goal: "+target.Reason;
@@ -179,14 +179,14 @@ internal sealed class ExpeditionNavigation : IChaoRoutePlanner
             return Array.Empty<Vector3>();
         }
 
-        bool Clear(Vector3 a,Vector3 b) => ChaoGroundNavigation.CheckSegment(actor,a,b,Ground)==GroundRejection.None;
+        bool Clear(Vector3 a,Vector3 b) => TamagochiGroundNavigation.CheckSegment(actor,a,b,Ground)==GroundRejection.None;
         if(blocked==null && from.DistanceSquaredTo(goal)<4 && Clear(from,target.Floor))
         {reason="";return new[]{target.Floor};}
         bool Joined(Vector3 a,Vector3 b) => CrossingBetween(a,b,.1f)!=null || Clear(a,b);
         var starts=Connectors(from).Where(id=>Clear(from,graph.GetPointPosition(id))).Take(3).ToArray();
         if(starts.Length==0)
         {
-            reason="no safe connector from Chao to graph";
+            reason="no safe connector from Tamagochi to graph";
             return Array.Empty<Vector3>();
         }
         var ends=Connectors(target.Floor).Where(id=>Clear(graph.GetPointPosition(id),target.Floor)).Take(3).ToArray();

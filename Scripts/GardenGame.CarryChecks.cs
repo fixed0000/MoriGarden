@@ -8,10 +8,10 @@ using Godot;
 
 namespace Mori;
 
-// --carry-check: picking Chao up and setting them down outside the garden with the real game frame.
+// --carry-check: picking Tamagochi up and setting them down outside the garden with the real game frame.
 // Windfall Meadow with three companions (pick up while thinking and while following, the others carry
 // on, set down by water, on a slope and against a rock, autonomy resumes), carrying on to the Forgotten
-// Greenhouse (same Chao, no copy), leaving the expedition blocked, and Mori in the Plaza, Coastal Cove and
+// Greenhouse (same Tamagochi, no copy), leaving the expedition blocked, and Mori in the Plaza, Coastal Cove and
 // the garden (never set down inside a tree). A synthetic profile in MORI_TEST_DIRECTORY only.
 public partial class GardenGame
 {
@@ -33,7 +33,7 @@ public partial class GardenGame
             // A profile with Mori and three hatched residents.
             pet=new PetState{Name="Mori",Bond=60,Run=160,Energy=95,Fullness=90,Joy=70};
             string[] colors={"Black","Yellow","Blue"};
-            for(int i=0;i<3;i++)pet.GardenEggs.Add(new(){Id="carry-"+i,Hatched=true,Color=colors[i],X=4+i,Z=4,Chao=new PetState{Name="Pal "+i,Bond=40+i*15,Run=140,Energy=90,Fullness=85,Joy=65,Curiosity=60}});
+            for(int i=0;i<3;i++)pet.GardenEggs.Add(new(){Id="carry-"+i,Hatched=true,Color=colors[i],X=4+i,Z=4,Tamagochi=new PetState{Name="Pal "+i,Bond=40+i*15,Run=140,Energy=90,Fullness=85,Joy=65,Curiosity=60}});
 
             pet.Expedition.LastTeamIds=new(){"carry-0","carry-1","carry-2"};
             travel.ExpeditionArea=WorldCatalog.Meadow;petZone=GardenZone.Garden;carrying=false;
@@ -53,12 +53,12 @@ public partial class GardenGame
             Interact();await Frames((int)(PickupDuration/dt)+10);
             Check(pal.Held && heldCompanion==pal,"a thinking companion is picked up (its thought ends)");
             Check(pal.Body.Position.DistanceTo(HandPosition())<.6f,$"it is in the player's hands ({pal.Body.Position.DistanceTo(HandPosition()):0.00} m)");
-            Check(pal.Art is ImportedChao held && held.PoseKind==ChaoPoseKind.Held,"held pose with the garden's held reaction");
-            Check(!team.Discoveries.HasSession(pal),"no discovery runs for the carried Chao");
+            Check(pal.Art is ImportedTamagochi held && held.PoseKind==TamagochiPoseKind.Held,"held pose with the garden's held reaction");
+            Check(!team.Discoveries.HasSession(pal),"no discovery runs for the carried Tamagochi");
             await Frames(300);
             Check(others.Select((o,i)=>o.Body.Position.DistanceTo(before[i])>.3f || o.Intent!=ExpeditionIntent.Observe).Any(x=>x),"the other companions carry on with their own behaviour");
             Check(team.Members.Count==3 && team.Members.Select(m=>m.Pet.Id).Distinct().Count()==3 && ReferenceEquals(pal.Pet.State,palState) &&
-                ReferenceEquals(palState,pet.GardenEggs.Single(e=>e.Id==pal.Pet.Id).Chao),"same team, same Chao state (no copy)");
+                ReferenceEquals(palState,pet.GardenEggs.Single(e=>e.Id==pal.Pet.Id).Tamagochi),"same team, same Tamagochi state (no copy)");
             float energy=palState.Energy;await Frames(120);Check(palState.Energy!=energy || palState.Fullness<=85,"needs keep running while held");
 
             // ---- Set down by the water: never into deep water.
@@ -106,10 +106,10 @@ public partial class GardenGame
             // ---- A spot taken by a rock or log is never used.
             Vector3? solid=null;
             for(float x=-60;x<70 && solid==null;x+=.7f)for(float z=-60;z<60 && solid==null;z+=.7f){var p=new Vector3(x,nav.Height(x,z),z);if(Overlaps(p+Vector3.Up*.2f,.15f))solid=p;}
-            if(solid is Vector3 rock){var safe=SafeChaoSetDown(pal.Body,pal.Pet.State,rock);Check(!Overlaps(safe+Vector3.Up*.2f,.15f) && nav.Safe(safe),$"a spot inside a rock or log is replaced by clear ground ({rock} -> {safe})");}
+            if(solid is Vector3 rock){var safe=SafeTamagochiSetDown(pal.Body,pal.Pet.State,rock);Check(!Overlaps(safe+Vector3.Up*.2f,.15f) && nav.Safe(safe),$"a spot inside a rock or log is replaced by clear ground ({rock} -> {safe})");}
             else Check(false,"found an obstacle collider to test against");
 
-            // ---- Carrying on into the Forgotten Greenhouse: the same Chao stays in the arms.
+            // ---- Carrying on into the Forgotten Greenhouse: the same Tamagochi stays in the arms.
             player.Position=pal.Body.Position+Vector3.Forward*1.0f;player.ResetPhysicsInterpolation();Face(pal.Body.Position);await Frames(5);
             Interact();await Frames((int)(PickupDuration/dt)+10);
             Check(pal.Held,"picked up again before travelling");
@@ -117,7 +117,7 @@ public partial class GardenGame
             string id=pal.Pet.Id;
             travel.ExpeditionArea=WorldCatalog.Greenhouse;SwitchZone(GardenZone.Expedition);await Frames(30);
             team=expeditionTeam!;
-            Check(heldCompanion?.Pet.Id==id && heldCompanion.Held && team.Members.Count(m=>m.Held)==1,"in the Greenhouse the same Chao is still carried");
+            Check(heldCompanion?.Pet.Id==id && heldCompanion.Held && team.Members.Count(m=>m.Held)==1,"in the Greenhouse the same Tamagochi is still carried");
             Check(team.Members.Count==3 && team.Members.Select(m=>m.Pet.Id).Distinct().Count()==3 && ReferenceEquals(heldCompanion!.Pet.State,palState),"no duplicate, state kept across the move");
             Interact();await Frames((int)(SetDownDuration/dt)+20);
             Check(!team.Members.Any(m=>m.Held) && team.Navigation.Safe(team.Members.Single(m=>m.Pet.Id==id).Body.Position),"set down on the Greenhouse floor");
@@ -133,7 +133,7 @@ public partial class GardenGame
             foreach(var place in new[]{GardenZone.Lobby,GardenZone.CoastalCove,GardenZone.Garden})
             {
                 petZone=place;SwitchZone(place,restoring:true);await Frames(10);
-                friend.Visible=true;chaoMotion.Reset();
+                friend.Visible=true;tamagochiMotion.Reset();
                 var spot=place==GardenZone.CoastalCove ? CoastalCove.LandPoint(new(2,0,-8)) : place==GardenZone.Lobby ? new Vector3(3,0,-4) : new Vector3(20,0,14);
                 friend.Position=spot;player.Position=spot+Vector3.Back*1.1f;player.ResetPhysicsInterpolation();Face(spot);await Frames(5);
                 Interact();await Frames((int)(PickupDuration/dt)+10);
@@ -146,7 +146,7 @@ public partial class GardenGame
                 Interact();await Frames((int)(SetDownDuration/dt)+30);
                 Check(!carrying && !Overlaps(friend.Position+Vector3.Up*.21f,.15f),$"{place}: Mori is set down on clear ground ({friend.Position})");
                 var from=friend.Position;await Frames(420);
-                Check(friend.Position.DistanceTo(from)>.2f || ImportedChao.Pausing(friendArt) || sleeping,$"{place}: Mori goes on by himself afterwards");
+                Check(friend.Position.DistanceTo(from)>.2f || ImportedTamagochi.Pausing(friendArt) || sleeping,$"{place}: Mori goes on by himself afterwards");
             }
 
             // U.6 FIX: in every frame above (pickups, the Greenhouse move, set-downs) the adapters' held flags were the contract's.

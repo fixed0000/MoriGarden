@@ -41,7 +41,7 @@ public partial class GardenGame
             throw new Exception($"Player cannot enter, cross and leave the forest pond safely: {player.Position}, floor={WindfallMeadow.Height(player.Position.X,player.Position.Z)}");
         carrying=true;SwitchZone(GardenZone.CoastalCove);carrying=false;CheckSurface(CoastalCove.Water);
         if(WaterArt.PlayerWet(zone,new(0,0,-18)))throw new Exception("Sea floods the isolated plaza gate depression");
-        if(WorldCatalog.Default.Areas["coastal-cove"].Kind!=WorldAreaKind.Garden || chaoMotion.GardenPond || moriWander.GardenLandmarks || chaoMotion.IsSwimmingAt(GardenArt.Pond))
+        if(WorldCatalog.Default.Areas["coastal-cove"].Kind!=WorldAreaKind.Garden || tamagochiMotion.GardenPond || moriWander.GardenLandmarks || tamagochiMotion.IsSwimmingAt(GardenArt.Pond))
             throw new Exception("The coastal garden uses old garden pond coordinates or became an expedition");
         float shore=CoastalCove.Shore(0);
         player.Position=new(shore+3,CoastalCove.Height(shore+3,0)+.03f,0);verticalSpeed=0;cameraRig.Yaw=0;
@@ -63,7 +63,7 @@ public partial class GardenGame
         if(FlatDistance(start,friend.Position)<2 || stalls>75)throw new Exception($"Mori cannot wander in Coastal Cove: {start}/{friend.Position}, stalls={stalls}");
         float edge=CoastalCove.Shore(5);
         friend.Position=new(edge-2,CoastalCove.Water.Bed(edge-2,5)-.025f,5);friend.Rotation=new(0,Mathf.Pi/2,0);
-        chaoMotion.Reset();wanderTarget=CoastalCove.LandPoint(new(edge+1,0,5));wanderTime=20;
+        tamagochiMotion.Reset();wanderTarget=CoastalCove.LandPoint(new(edge+1,0,5));wanderTime=20;
         for(int i=0;i<300;i++)MoveFriend(1f/60);
         if(friend.Position.X<edge+.25f || friend.Position.Y<-.08f)throw new Exception($"Mori is stuck at the lagoon shore: {friend.Position}");
         friend.Position=CoastalCove.LandPoint(new(2,0,6));var bumpStart=friend.Position;
@@ -75,6 +75,6 @@ public partial class GardenGame
         if(camera.GlobalPosition.X>29.8f)throw new Exception("Coastal camera passes through the inland rocks or boundary");
         if(world.GetChildren().OfType<MultiMeshInstance3D>().Count()>45 || world.GetChildCount()>180)throw new Exception("Coastal scenery exceeds its object budget");
         carrying=true;SwitchZone(GardenZone.Garden);carrying=false;
-        GD.Print("COASTAL_WATER_OK: clipped shores, depth/physics agreement, pond crossing, lagoon limits, Chao wandering and shore exit, camera, budget");
+        GD.Print("COASTAL_WATER_OK: clipped shores, depth/physics agreement, pond crossing, lagoon limits, Tamagochi wandering and shore exit, camera, budget");
     }
 }

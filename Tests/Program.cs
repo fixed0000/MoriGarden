@@ -11,28 +11,28 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
-if(Array.IndexOf(args,"--singing-check")>=0){ChaoSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
-if(Array.IndexOf(args,"--drawing-check")>=0){ChaoDrawingChecks.Run(Check);Console.WriteLine($"DRAWING_UNIT_OK {checks}");return;}
-if(Array.IndexOf(args,"--dancing-check")>=0){ChaoDancingChecks.Run(Check);Console.WriteLine($"DANCING_UNIT_OK {checks}");return;}
+if(Array.IndexOf(args,"--singing-check")>=0){TamagochiSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
+if(Array.IndexOf(args,"--drawing-check")>=0){TamagochiDrawingChecks.Run(Check);Console.WriteLine($"DRAWING_UNIT_OK {checks}");return;}
+if(Array.IndexOf(args,"--dancing-check")>=0){TamagochiDancingChecks.Run(Check);Console.WriteLine($"DANCING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--decision-integration-check")>=0)
 {
-    ChaoDecisionIntegrationChecks.Run(Check);
-    ChaoDeliberationChecks.Run(Check);ExpeditionCoreChecks.Run(Check);GardenDecisionChecks.Run(Check);
+    TamagochiDecisionIntegrationChecks.Run(Check);
+    TamagochiDeliberationChecks.Run(Check);ExpeditionCoreChecks.Run(Check);GardenDecisionChecks.Run(Check);
     Console.WriteLine($"DECISION_INTEGRATION_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--action-lifecycle-check")>=0)
 {
-    ChaoActionLifecycleChecks.Run(Check);
+    TamagochiActionLifecycleChecks.Run(Check);
     Console.WriteLine($"ACTION_LIFECYCLE_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--shared-action-check")>=0)
 {
-    ChaoSharedActionChecks.Run(Check);
+    TamagochiSharedActionChecks.Run(Check);
     Console.WriteLine($"SHARED_ACTION_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--reservation-check")>=0)
 {
-    ChaoReservationChecks.Run(Check);
+    TamagochiReservationChecks.Run(Check);
     Console.WriteLine($"RESERVATION_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--garden-core-check")>=0)
@@ -49,21 +49,21 @@ if(Array.IndexOf(args,"--expedition-core-check")>=0)
 }
 if(Array.IndexOf(args,"--deliberation-check")>=0)
 {
-    ChaoDeliberationChecks.Run(Check);
+    TamagochiDeliberationChecks.Run(Check);
     DiscoveryChecks.Run(Check); GreenhouseChecks.Run(Check);
     Console.WriteLine($"DELIBERATION_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--decision-engine-check")>=0)
 {
-    ChaoDecisionChecks.Run(Check);
+    TamagochiDecisionChecks.Run(Check);
     PersonalityModelChecks.Run(Check); PersonalityDecisionChecks.Run(Check);
     ActivitySelectionChecks.Run(Check); ActivityHabitChecks.Run(Check); DailyRhythmChecks.Run(Check);
-    SocialReactionChecks.Run(Check); ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check); ReconciliationChecks.Run(Check); FindReactionChecks.Run(Check); JournalChecks.Run(Check); ToyAutonomyChecks.Run(Check);
-    ChaoGroundNavigationChecks.Run(Check); PersonalityEditorChecks.Run(Check); EditorFixChecks.Run(Check);
+    SocialReactionChecks.Run(Check); TamagochiCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check); ReconciliationChecks.Run(Check); FindReactionChecks.Run(Check); JournalChecks.Run(Check); ToyAutonomyChecks.Run(Check);
+    TamagochiGroundNavigationChecks.Run(Check); PersonalityEditorChecks.Run(Check); EditorFixChecks.Run(Check);
     Console.WriteLine($"DECISION_ENGINE_OK {checks}");return;
 }
 if(Array.IndexOf(args,"--garden-decision-baseline")>=0){Console.WriteLine(GardenDecisionBaseline.Run());return;}
-if(Array.IndexOf(args,"--navigation-check")>=0){ChaoGroundNavigationChecks.Run(Check);Console.WriteLine($"NAVIGATION_OK {checks}");return;}
+if(Array.IndexOf(args,"--navigation-check")>=0){TamagochiGroundNavigationChecks.Run(Check);Console.WriteLine($"NAVIGATION_OK {checks}");return;}
 if(Array.IndexOf(args,"--jump-profile-check")>=0){JumpProfileChecks.Run(Check);Console.WriteLine($"JUMP_PROFILE_OK {checks}");return;}
 if(Array.IndexOf(args,"--ground-movement-check")>=0){GroundMovementChecks.Run(Check);Console.WriteLine($"GROUND_MOVEMENT_OK {checks}");return;}
 if(Array.IndexOf(args,"--stat-normalization-check")>=0){StatNormalizationChecks.Run(Check);Console.WriteLine($"STAT_NORMALIZATION_OK {checks}");return;}
@@ -116,26 +116,26 @@ PlacePreferenceChecks.Run(Check);
 SocialPartnerPreferenceChecks.Run(Check);
 ActivityHabitChecks.Run(Check);
 DailyRhythmChecks.Run(Check);
-ChaoExpressionIntegrationChecks.Run(Check);
-ChaoIdleGestureChecks.Run(Check);
-ChaoVocalChecks.Run(Check);
+TamagochiExpressionIntegrationChecks.Run(Check);
+TamagochiIdleGestureChecks.Run(Check);
+TamagochiVocalChecks.Run(Check);
 NeedsMoodChecks.Run(Check);
-ChaoPhysiologyChecks.Run(Check);
-ChaoPhysiologyFixChecks.Run(Check);
-ChaoAcademyChecks.Run(Check);
-ChaoHealthChecks.Run(Check);
-ChaoSingingChecks.Run(Check);
-ChaoDrawingChecks.Run(Check);
-ChaoDancingChecks.Run(Check);
-ChaoSocialMemoryChecks.Run(Check);
-ChaoPlayerActionsChecks.Run(Check);
+TamagochiPhysiologyChecks.Run(Check);
+TamagochiPhysiologyFixChecks.Run(Check);
+TamagochiAcademyChecks.Run(Check);
+TamagochiHealthChecks.Run(Check);
+TamagochiSingingChecks.Run(Check);
+TamagochiDrawingChecks.Run(Check);
+TamagochiDancingChecks.Run(Check);
+TamagochiSocialMemoryChecks.Run(Check);
+TamagochiPlayerActionsChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
 PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);
-ChaoMemoryDiagnosticChecks.Run(Check);
-ChaoCasualSocialChecks.Run(Check);
-ChaoCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check); ReconciliationChecks.Run(Check); FindReactionChecks.Run(Check); JournalChecks.Run(Check);
-ChaoGroundNavigationChecks.Run(Check);
+TamagochiMemoryDiagnosticChecks.Run(Check);
+TamagochiCasualSocialChecks.Run(Check);
+TamagochiCompanionWalkChecks.Run(Check); TagChecks.Run(Check); ConflictChecks.Run(Check); ReconciliationChecks.Run(Check); FindReactionChecks.Run(Check); JournalChecks.Run(Check);
+TamagochiGroundNavigationChecks.Run(Check);
 StatDevelopmentChecks.Run(Check);
 SaveRecoveryChecks.Run(Check);
 var pet = new PetState { Fullness = 90, Energy = 90 };
@@ -189,9 +189,9 @@ Check(child.AdvanceLife(9) && child.LifeStage == "Adult" && child.Form == "tide"
 Check(!child.AdvanceLife(PetState.SecondEvolutionSeconds-1), "Second evolution is gradual before twelve adult hours");
 Check(child.AdvanceLife(1) && child.LifeStage=="Second evolution", "Second evolution matures after twelve adult hours without a cocoon");
 Check(PetState.BallMissChance(new() { Clumsy=true })>PetState.BallMissChance(new() { Dexterous=true,ActivityPreference=5 }), "Personality affects missed catches");
-var relation=new ChaoRelationship { First="a",Second="b",Score=10 };
+var relation=new TamagochiRelationship { First="a",Second="b",Score=10 };
 relation.SetScoreFrom("b",-40);
-Check(relation.ScoreFrom("a")==10 && relation.ScoreFrom("b")==-40,"Chao can have different attitudes toward each other");
+Check(relation.ScoreFrom("a")==10 && relation.ScoreFrom("b")==-40,"Tamagochi can have different attitudes toward each other");
 var natural=new PetState();
 Check(natural.AdvanceLife(PetState.FirstEvolutionSeconds) && natural.AdvanceLife(9) && natural.LifeStage=="Adult", "Natural growth does not require care points");
 var fed=new PetState();
@@ -228,15 +228,15 @@ try { _=new WorldCatalog(new[]{new WorldArea("bad","Bad",WorldAreaKind.Expeditio
 catch(ArgumentException) { invalid=true; }
 Check(invalid,"Catalog rejects orphan expedition sites");
 var rosterOwner=new PetState();
-rosterOwner.GardenEggs.Add(new() { Id="black",Hatched=true,Color="Black",Chao=new PetState { Name="Mori" } });
-rosterOwner.GardenEggs.Add(new() { Id="shell",Hatched=false,Chao=new PetState() });
-rosterOwner.GardenEggs.Add(new() { Id="cocoon",Hatched=true,Chao=new PetState { CocoonSeconds=10 } });
-Check(ExpeditionRoster.Available(rosterOwner).Count==2,"Only active hatched Chao enter a team, regardless of matching names");
+rosterOwner.GardenEggs.Add(new() { Id="black",Hatched=true,Color="Black",Tamagochi=new PetState { Name="Mori" } });
+rosterOwner.GardenEggs.Add(new() { Id="shell",Hatched=false,Tamagochi=new PetState() });
+rosterOwner.GardenEggs.Add(new() { Id="cocoon",Hatched=true,Tamagochi=new PetState { CocoonSeconds=10 } });
+Check(ExpeditionRoster.Available(rosterOwner).Count==2,"Only active hatched Tamagochi enter a team, regardless of matching names");
 var chosen=ExpeditionRoster.Resolve(rosterOwner,new[]{"black","black","missing","main"});
 Check(chosen.Count==2 && chosen[0]=="black" && chosen[1]=="main","Team IDs exclude duplicates and missing pets");
 var real=ExpeditionRoster.Available(rosterOwner)[1].State;real.Energy=23;
-Check(ReferenceEquals(real,rosterOwner.GardenEggs.Find(e=>e.Id=="black")!.Chao) && rosterOwner.GardenEggs.Find(e=>e.Id=="black")!.Chao!.Energy==23,"Team modifies live pet state without copies");
-for(int i=0;i<3;i++)rosterOwner.GardenEggs.Add(new() { Id="extra-"+i,Hatched=true,Chao=new PetState() });
+Check(ReferenceEquals(real,rosterOwner.GardenEggs.Find(e=>e.Id=="black")!.Tamagochi) && rosterOwner.GardenEggs.Find(e=>e.Id=="black")!.Tamagochi!.Energy==23,"Team modifies live pet state without copies");
+for(int i=0;i<3;i++)rosterOwner.GardenEggs.Add(new() { Id="extra-"+i,Hatched=true,Tamagochi=new PetState() });
 Check(ExpeditionRoster.Resolve(rosterOwner,new[]{"main","black","extra-0","extra-1","extra-2"}).Count==3,"A party never exceeds three eligible identities");
 var outgoing=new PetState { Curiosity=100,Initiative=990,Sociability=100,Kindness=100,Aggressiveness=-100,Energy=90 };
 var cautious=new PetState { Curiosity=-100,Initiative=0,Sociability=0,Kindness=-100,Aggressiveness=100,Energy=90 };
@@ -249,9 +249,10 @@ var teamDir=Path.Combine(Path.GetTempPath(),"MoriTeamTests-"+Guid.NewGuid());
 try {
     var file=Path.Combine(teamDir,"team.json");SaveStore.Save(file,rosterOwner);var read=SaveStore.Load(file,out var note);
     Check(note=="" && read.Expedition.LastTeamIds.Count==2 && read.Expedition.LastTeamIds[0]=="black" &&
-        ReferenceEquals(ExpeditionRoster.Available(read)[1].State,read.GardenEggs.Find(e=>e.Id=="black")!.Chao),"Team survives save/load and rebinds existing identities");
+        ReferenceEquals(ExpeditionRoster.Available(read)[1].State,read.GardenEggs.Find(e=>e.Id=="black")!.Tamagochi),"Team survives save/load and rebinds existing identities");
 } finally { if(Directory.Exists(teamDir))Directory.Delete(teamDir,true); }
 Check(ExpeditionRoster.Resolve(new PetState(),null).Count==0,"Old saves require no new party fields");
+FormerNameChecks.Run(Check);
 ExpeditionCoreChecks.Run(Check);
 DiscoveryChecks.Run(Check);
 GreenhouseChecks.Run(Check);

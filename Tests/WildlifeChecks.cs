@@ -30,7 +30,7 @@ internal static class WildlifeChecks
         }
         check(AnimalEncounterRules.CalmRate(AnimalCatalog.All[0],3.7f)>0 && AnimalEncounterRules.CalmRate(AnimalCatalog.All[0],5.5f)<0,"Ordinary walking is calm and sprinting is startling");
         var kindPet=new PetState { Intelligence=990,Kindness=100,Sociability=100 };
-        check(AnimalEncounterRules.ChaoHelp(kindPet)>AnimalEncounterRules.ChaoHelp(new PetState{Intelligence=0,Kindness=-100,Sociability=0}) && AnimalEncounterRules.ChaoHelp(new PetState())>0,"A Chao helps even without high intelligence; traits affect the help");
+        check(AnimalEncounterRules.TamagochiHelp(kindPet)>AnimalEncounterRules.TamagochiHelp(new PetState{Intelligence=0,Kindness=-100,Sociability=0}) && AnimalEncounterRules.TamagochiHelp(new PetState())>0,"A Tamagochi helps even without high intelligence; traits affect the help");
         var directory=Path.Combine(Path.GetTempPath(),"MoriWildlife-"+Guid.NewGuid());
         try
         {

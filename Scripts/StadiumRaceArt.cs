@@ -248,7 +248,7 @@ internal static class StadiumRaceArt
     {
         var gate=new Node3D{Position=at};root.AddChild(gate);
         foreach(int side in new[]{-1,1})GardenArt.Cylinder(gate,new(side*3.2f,1.1f,0),.12f,2.2f,new("b5b5a2"));
-        GardenArt.Shape(gate,new BoxMesh(),new(0,2.2f,0),new(6.7f,.28f,.15f),new(finish ? "cfad65" : "94b9c0"));Lettering(gate,finish ? "FINISH" : "CHAO RACE",new(0,2.2f,finish ? -.10f : .10f),GardenArt.Ink,finish);
+        GardenArt.Shape(gate,new BoxMesh(),new(0,2.2f,0),new(6.7f,.28f,.15f),new(finish ? "cfad65" : "94b9c0"));Lettering(gate,finish ? "FINISH" : "TAMAGOCHI RACE",new(0,2.2f,finish ? -.10f : .10f),GardenArt.Ink,finish);
         var colors=new[]{"e78785","ecb477","dfce78","9ebd7f","7fbfc1","83a8d4","b093c9","dba3c2"};
         if(!finish)for(int i=0;i<8;i++)
         {

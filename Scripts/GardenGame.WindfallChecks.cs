@@ -23,7 +23,7 @@ public partial class GardenGame
                 new PetState { Name="Mori",Run=35,Energy=100,Fullness=100,Bond=90,FavoriteFruit=FruitKinds.NewFavorite(new Random(71217)) };
             if(auditTwin)pet.FavoriteFruit=FruitKinds.Blue;
             for(int i=1;i<=2;i++)pet.GardenEggs.Add(new() { Id=$"meadow-test-{i}",Hatched=true,Color=i==1 ? "Black" : "Yellow",
-                Chao=new() { Run=35,Energy=100,Fullness=100,Bond=90,FavoriteFruit=FruitKinds.NewFavorite(new Random(71217+i)) } });
+                Tamagochi=new() { Run=35,Energy=100,Fullness=100,Bond=90,FavoriteFruit=FruitKinds.NewFavorite(new Random(71217+i)) } });
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
 
             void Enter(Vector3 entrance)

@@ -112,11 +112,11 @@ public partial class GardenGame
             Check(jumps>=route.Length-2 && jumps<=3*route.Length,$"player climb uses the ordinary jump for each rock step ({jumps} jumps)");
         }
         player.Position=new(40,0,30);
-        var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao?.CanAct==true).ToArray();
-        Check(residents.Length>=2,"safe copied garden has multiple real Chao models");
-        async Task ChaoPath(string id,CharacterBody3D actor,Node3D art,PetState state,float lane)
+        var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi?.CanAct==true).ToArray();
+        Check(residents.Length>=2,"safe copied garden has multiple real Tamagochi models");
+        async Task TamagochiPath(string id,CharacterBody3D actor,Node3D art,PetState state,float lane)
         {
-            var motion=new ChaoMotion();var walk=new ChaoWander();state=SaveStore.Snapshot(state);state.Run=300;
+            var motion=new TamagochiMotion();var walk=new TamagochiWander();state=SaveStore.Snapshot(state);state.Run=300;
             actor.Position=GardenArt.BalconyRampStart+new Vector3(0,.015f,lane);await frame();
             foreach(var goal in up)
             {
@@ -124,9 +124,9 @@ public partial class GardenGame
                 while(FlatDistance(actor.Position,aim)>.22f && f++<2400)
                 {
                     var next=walk.Next(actor,aim);var delta=next-actor.Position;delta.Y=0;
-                    delta=walk.Steer(actor,delta,dt);delta=ChaoMotion.AvoidNeighbors(actor,delta);
+                    delta=walk.Steer(actor,delta,dt);delta=TamagochiMotion.AvoidNeighbors(actor,delta);
                     motion.Step(actor,delta,state,false,false,dt,true,out _);
-                    ImportedChao.Gait(art,f*dt*8,true,false);
+                    ImportedTamagochi.Gait(art,f*dt*8,true,false);
                     if(actor.Position.Y<5.25f)throw new Exception(id+" fell from the stair approach");
                     if(f%90==0)await frame();
                 }
@@ -138,20 +138,20 @@ public partial class GardenGame
             {
                 var goal=motion.RouteOffUpperPlatform(actor.Position,lower);
                 var delta=walk.Next(actor,goal,authoredLeg:true)-actor.Position;delta.Y=0;delta=walk.Steer(actor,delta,dt);
-                var before=actor.Position;motion.Step(actor,ChaoMotion.AvoidNeighbors(actor,delta),state,false,false,dt,true,out _);
-                ImportedChao.Gait(art,descent*dt*8,true,false);
+                var before=actor.Position;motion.Step(actor,TamagochiMotion.AvoidNeighbors(actor,delta),state,false,false,dt,true,out _);
+                ImportedTamagochi.Gait(art,descent*dt*8,true,false);
                 if(actor.Position.DistanceTo(before)>.18f || actor.Position.Y<5.25f)throw new Exception(id+" left stair surface during descent: "+actor.Position);
                 if(descent%90==0)await frame();
             }
             Check(FlatDistance(actor.Position,GardenArt.WaterfallExit)<.48f && actor.Position.Y<5.65f,id+" autonomously returns through the landing and down the ramp ("+actor.Position+")");
             actor.Position=new(43,0,30);await frame();
         }
-        await ChaoPath("Mori",friend,friendArt,pet,-.25f);
-        await ChaoPath(residents[0].Data.Id,residents[0],residents[0].GetChildren().OfType<ImportedChao>().First(),residents[0].Chao!,+.25f);
+        await TamagochiPath("Mori",friend,friendArt,pet,-.25f);
+        await TamagochiPath(residents[0].Data.Id,residents[0],residents[0].GetChildren().OfType<ImportedTamagochi>().First(),residents[0].Tamagochi!,+.25f);
         // Opposing autonomous goals, with each walker retaining its own navigation state.
         var bodies=new CharacterBody3D[]{friend,residents[0]};
-        var states=new[]{SaveStore.Snapshot(pet),SaveStore.Snapshot(residents[0].Chao!)};
-        var motions=new[]{new ChaoMotion(),new ChaoMotion()};var walks=new[]{new ChaoWander(),new ChaoWander()};
+        var states=new[]{SaveStore.Snapshot(pet),SaveStore.Snapshot(residents[0].Tamagochi!)};
+        var motions=new[]{new TamagochiMotion(),new TamagochiMotion()};var walks=new[]{new TamagochiWander(),new TamagochiWander()};
         foreach(var state in states)state.Run=300;
         bodies[0].Position=GardenArt.BalconyRampStart+new Vector3(0,.015f,-.30f);
         bodies[1].Position=GardenArt.BalconyEntry+new Vector3(0,.015f,.30f);await frame();
@@ -165,16 +165,16 @@ public partial class GardenGame
                 if(legs[i]>=3)continue;var body=bodies[i];var goal=paths[i][legs[i]];
                 if(FlatDistance(body.Position,goal)<.23f){legs[i]++;walks[i].ClearRoute();continue;}
                 var delta=walks[i].Next(body,goal,authoredLeg:true)-body.Position;delta.Y=0;
-                delta=ChaoMotion.AvoidNeighbors(body,walks[i].Steer(body,delta,dt));
+                delta=TamagochiMotion.AvoidNeighbors(body,walks[i].Steer(body,delta,dt));
                 motions[i].Step(body,delta,states[i],false,false,dt,false,out _);
             }
             if(Math.Abs(bodies[0].Position.Y-bodies[1].Position.Y)<.35f)closest=Math.Min(closest,FlatDistance(bodies[0].Position,bodies[1].Position));
             if(f%90==0)await frame();
         }
-        Check(legs.All(l=>l==3),"two Chao with opposing goals pass the ramp and landing without waiting forever: "+string.Join(",",legs));
-        Check(closest>=.26f,"existing neighbor avoidance keeps opposing Chao apart (minimum "+closest.ToString("0.000")+" m)");
+        Check(legs.All(l=>l==3),"two Tamagochi with opposing goals pass the ramp and landing without waiting forever: "+string.Join(",",legs));
+        Check(closest>=.26f,"existing neighbor avoidance keeps opposing Tamagochi apart (minimum "+closest.ToString("0.000")+" m)");
         residents[0].Position=new(45,0,30);friend.Position=new(1.6f,0,-9.4f);await frame();
-        var summitMotion=new ChaoMotion();var climber=new PetState {Run=120,Fly=20,Power=130};
+        var summitMotion=new TamagochiMotion();var climber=new PetState {Run=120,Fly=20,Power=130};
         bool rail=false,jumped=false;float peak=0;
         for(int f=0;f<4800 && !jumped;f++)
         {
@@ -190,7 +190,7 @@ public partial class GardenGame
         friend.Position=new(-12.89f,7.50f,-19.7f);residents[0].Position=new(-12.89f,7.50f,-18.75f);
         await frame();
         foreach(var actor in new[]{(CharacterBody3D)player,friend,residents[0]})
-            Check(ChaoGroundNavigation.CheckPoint(actor,actor.Position,NavigationContext.Garden,7.49f).Ok,"player and two Chao fit on the landing: "+actor.Position);
+            Check(TamagochiGroundNavigation.CheckPoint(actor,actor.Position,NavigationContext.Garden,7.49f).Ok,"player and two Tamagochi fit on the landing: "+actor.Position);
         camera.GlobalPosition=new(-9.0f,10.6f,-15.6f);camera.LookAt(GardenArt.BalconyLanding);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir,"shared-landing.png"));

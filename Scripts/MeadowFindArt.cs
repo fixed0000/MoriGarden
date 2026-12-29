@@ -38,7 +38,7 @@ internal static class MeadowFindArt
     private static Dictionary<string,Mesh> Meshes()
     {
         if(meshes!=null)return meshes;
-        // Read like the heroes and the Chao: straight from the file, so nothing has to be imported first.
+        // Read like the heroes and the Tamagochi: straight from the file, so nothing has to be imported first.
         var all=new Dictionary<string,Mesh>();
         void Visit(Node node){if(node is MeshInstance3D {Mesh:{} mesh})all[node.Name.ToString()]=mesh;foreach(var child in node.GetChildren())Visit(child);}
         foreach(string file in Files)

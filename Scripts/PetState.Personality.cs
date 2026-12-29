@@ -6,7 +6,7 @@ namespace Mori;
 public sealed partial class PetState : IJsonOnDeserialized, IJsonOnSerializing
 {
     public int PersonalitySchemaVersion { get; set; }
-    public ChaoPersonality? Personality { get; set; }
+    public TamagochiPersonality? Personality { get; set; }
     private int legacyCuriosity, legacyKindness;
     private bool legacyGlutton, legacyCrybaby;
 
@@ -41,7 +41,7 @@ public sealed partial class PetState : IJsonOnDeserialized, IJsonOnSerializing
         if (Personality==null)
         {
             if (PersonalitySchemaVersion!=0) throw new ArgumentException("Missing personality records. The save was kept.");
-            Personality=new ChaoPersonality { Curious=legacyCuriosity,Kindness=legacyKindness,
+            Personality=new TamagochiPersonality { Curious=legacyCuriosity,Kindness=legacyKindness,
                 BigEater=legacyGlutton ? 75 : 0,Energetic=legacyCrybaby ? -75 : 0 };
         }
         Personality.Validate(); PersonalitySchemaVersion=1;
@@ -49,12 +49,12 @@ public sealed partial class PetState : IJsonOnDeserialized, IJsonOnSerializing
     }
     public void EnsurePersonalityTree()
     {
-        EnsurePersonality(); if(GardenEggs!=null) foreach(var egg in GardenEggs) egg?.Chao?.EnsurePersonalityTree();
+        EnsurePersonality(); if(GardenEggs!=null) foreach(var egg in GardenEggs) egg?.Tamagochi?.EnsurePersonalityTree();
     }
     public void InitializeFreshPersonality(Random? random=null)
     {
-        if(Personality!=null || PersonalitySchemaVersion!=0)throw new ArgumentException("This Chao already has a personality.");
-        Personality=ChaoPersonality.CreateInitial(random ?? Random.Shared);PersonalitySchemaVersion=1;
+        if(Personality!=null || PersonalitySchemaVersion!=0)throw new ArgumentException("This Tamagochi already has a personality.");
+        Personality=TamagochiPersonality.CreateInitial(random ?? Random.Shared);PersonalitySchemaVersion=1;
         legacyCuriosity=legacyKindness=0;legacyGlutton=legacyCrybaby=false;
     }
     void IJsonOnDeserialized.OnDeserialized() { EnsurePersonality();ValidateLearnedPreferences(); }

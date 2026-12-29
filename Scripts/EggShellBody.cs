@@ -6,7 +6,7 @@ namespace Mori;
 
 internal partial class EggShellBody : RigidBody3D
 {
-    internal const uint ShellLayer=16,ChaoContactLayer=32;
+    internal const uint ShellLayer=16,TamagochiContactLayer=32;
     internal GardenEggShell Pair=null!;
     internal bool Top;
     internal bool Held {get;private set;}
@@ -45,7 +45,7 @@ internal partial class EggShellBody : RigidBody3D
     }
     private void SetFree(bool free)
     {
-        Freeze=!free;CollisionLayer=free ? ShellLayer : 0;CollisionMask=free ? 1u|2u|ShellLayer|ChaoContactLayer : 0;
+        Freeze=!free;CollisionLayer=free ? ShellLayer : 0;CollisionMask=free ? 1u|2u|ShellLayer|TamagochiContactLayer : 0;
         LinearVelocity=AngularVelocity=Vector3.Zero;Sleeping=false;
     }
     internal void Hold(Vector3 point)
@@ -73,7 +73,7 @@ internal partial class EggShellBody : RigidBody3D
     internal void DressPose(Transform3D from,Transform3D to,float blend)
     {
         mesh.Mesh=GardenEggShell.Mesh(Top,true);
-        mesh.Scale=homeScale.Lerp(ChaoShellAttachment.Size(Top)*to.Basis.Scale,blend);
+        mesh.Scale=homeScale.Lerp(TamagochiShellAttachment.Size(Top)*to.Basis.Scale,blend);
         GlobalTransform=new(new Basis(from.Basis.Orthonormalized().GetRotationQuaternion().Slerp(to.Basis.Orthonormalized().GetRotationQuaternion(),blend)),from.Origin.Lerp(to.Origin,blend));
     }
     internal void Worn(string owner,double now,string area)

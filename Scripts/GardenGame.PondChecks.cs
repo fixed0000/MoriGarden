@@ -8,7 +8,7 @@ using Godot;
 
 namespace Mori;
 
-// --pond-check: fish and dragonflies of the Mori Garden pond and the Chao watching them, on a copied profile.
+// --pond-check: fish and dragonflies of the Mori Garden pond and the Tamagochi watching them, on a copied profile.
 // Screenshots from the ordinary game camera are written next to the report.
 public partial class GardenGame
 {
@@ -36,11 +36,11 @@ public partial class GardenGame
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
                 GD.Seed(47190);
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))Rested(st);
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))Rested(st);
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
                 Life().ManualClock=true;
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
                 foreach(var e in world.GetChildren().OfType<GardenEgg>())e.Position=new(60,0,40);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
@@ -60,7 +60,7 @@ public partial class GardenGame
                 life.Dragonflies.Count==GardenPondLife.DragonflyCount && life.Perches.Count>=3,
                 $"Mori Garden has {life.Schools.Count} fish schools of {GardenPondLife.FishPerSchool}, {life.Dragonflies.Count} dragonflies and {life.Perches.Count} reed perches");
             Check(life.GetChildren().OfType<Node>().SelectMany(n=>n.FindChildren("*","CollisionObject3D",true,false)).Count()==0,
-                "the animals have no colliders: they cannot block Chao or the swimming physics");
+                "the animals have no colliders: they cannot block Tamagochi or the swimming physics");
 
             // ---- 2. Fish swim on their own, inside the real water ----
             life.ManualClock=true;
@@ -148,17 +148,17 @@ public partial class GardenGame
             string Rewards()=>JsonSerializer.Serialize(new{pet.History.Events.Count,stats=pet.Statistics,pet.ActivityHabits,pet.LearnedPreferences,pet.Personality});
             async Task<(bool began,bool done,float watching,float facing,bool wet,float moved,string reason,float turned)> Watch(GardenObservationKind kind,Vector3 at)
             {
-                friend.Position=at;friend.Rotation=Vector3.Zero;chaoMotion.Reset();ImportedChao.ClearActionPause(friendArt);
+                friend.Position=at;friend.Rotation=Vector3.Zero;tamagochiMotion.Reset();ImportedTamagochi.ClearActionPause(friendArt);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 pet.GardenSeconds+=400;MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
-                MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
+                MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);
                 int before=moriLeisure.Observation.Completed;bool began=moriLeisure.Observation.TryBegin(friend,friendArt,pet,kind);
                 float watching=0,facing=1;bool wet=false;var start=friend.Position;float yaw0=friend.Rotation.Y,turned=0;
                 for(int f=0;f<40/dt && moriLeisure.Active;f++)
                 {
                     pet.GardenSeconds+=dt;life.Advance(dt);
-                    if(!MainActivity.Allows(ChaoActivity.Leisure))MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
-                    MoveFriend(dt);wet|=GardenArt.IsPondWater(friend.Position) || chaoMotion.IsSwimmingAt(friend);
+                    if(!MainActivity.Allows(TamagochiActivity.Leisure))MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);
+                    MoveFriend(dt);wet|=GardenArt.IsPondWater(friend.Position) || tamagochiMotion.IsSwimmingAt(friend);
                     if(moriLeisure.Observation.Watching)
                     {
                         watching+=dt;
@@ -182,7 +182,7 @@ public partial class GardenGame
                 Check(fish.began && fish.done && fish.watching>=3.9f && fish.facing>.5f,$"Mori walks to the bank, turns to the fish and follows them ({fish.watching:0.0} s, facing {fish.facing:0.00}, {fish.reason})");
                 Check(!fish.wet,"watching the fish, Mori stays on dry land");
                 Check(!moriLeisure.Observation.TryBegin(friend,friendArt,pet,GardenObservationKind.Fish) && moriLeisure.Observation.CooldownRemaining>=60,
-                    "no endless repeats: the same Chao does not start another watch right away");
+                    "no endless repeats: the same Tamagochi does not start another watch right away");
             }
             // ---- 6. Mori watches a dragonfly ----
             {
@@ -196,11 +196,11 @@ public partial class GardenGame
             }
             Check(Rewards()==rewards,"watching gives no statistics, memory, habit or preference reward");
 
-            // ---- 7. Several Chao at once ----
+            // ---- 7. Several Tamagochi at once ----
             {
                 await Fixture();life=Life();life.ManualClock=true;for(int f=0;f<30;f++)life.Advance(dt);
-                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
-                var watchers=new List<(CharacterBody3D actor,ChaoGardenObservation obs)>();
+                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+                var watchers=new List<(CharacterBody3D actor,TamagochiGardenObservation obs)>();
                 for(int i=0;i<residents.Length;i++)
                 {
                     var e=residents[i];var school=life.Schools[i%life.Schools.Count];var toward=school.Center-GardenArt.Pond;toward.Y=0;
@@ -211,16 +211,16 @@ public partial class GardenGame
                 foreach(var e in residents)
                 {
                     // The first bind of an observation starts its initial 10–30 s pause; bind again once it is over.
-                    e.ActivityAdapter.Reset();e.ActivityAdapter.Begin(0,e.Chao!,ActivityContext,false,false,false,false);
-                    pet.GardenSeconds+=60;e.ActivityAdapter.Begin(0,e.Chao!,ActivityContext,false,false,false,false);
-                    e.ActivityAdapter.Coordinator.Adopt(ChaoActivity.Leisure,"pond check",ActivityInterruptibility.LongOptional);
-                    if(e.LeisureExecutor.Observation.TryBegin(e,e.Art,e.Chao!,GardenObservationKind.Fish) || e.LeisureExecutor.Observation.TryBegin(e,e.Art,e.Chao!,GardenObservationKind.Dragonfly))begun++;
+                    e.ActivityAdapter.Reset();e.ActivityAdapter.Begin(0,e.Tamagochi!,ActivityContext,false,false,false,false);
+                    pet.GardenSeconds+=60;e.ActivityAdapter.Begin(0,e.Tamagochi!,ActivityContext,false,false,false,false);
+                    e.ActivityAdapter.Coordinator.Adopt(TamagochiActivity.Leisure,"pond check",ActivityInterruptibility.LongOptional);
+                    if(e.LeisureExecutor.Observation.TryBegin(e,e.Art,e.Tamagochi!,GardenObservationKind.Fish) || e.LeisureExecutor.Observation.TryBegin(e,e.Art,e.Tamagochi!,GardenObservationKind.Dragonfly))begun++;
                 }
                 var done=residents.Select(e=>e.LeisureExecutor.Observation.Completed).ToArray();int wet=0;
                 for(int f=0;f<35/dt;f++)
                 {
                     pet.GardenSeconds+=dt;life.Advance(dt);
-                    foreach(var e in residents)if(!e.ActivityAdapter.Allows(ChaoActivity.Leisure) && e.LeisureExecutor.Observation.Active)e.ActivityAdapter.Coordinator.Adopt(ChaoActivity.Leisure,"pond check",ActivityInterruptibility.LongOptional);
+                    foreach(var e in residents)if(!e.ActivityAdapter.Allows(TamagochiActivity.Leisure) && e.LeisureExecutor.Observation.Active)e.ActivityAdapter.Coordinator.Adopt(TamagochiActivity.Leisure,"pond check",ActivityInterruptibility.LongOptional);
                     UpdateEggs(dt);MoveFriend(dt);
                     wet+=residents.Count(e=>GardenArt.IsPondWater(e.Position) && !e.SwimOuting.Active);
                     if(f%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

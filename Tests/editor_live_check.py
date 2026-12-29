@@ -1,4 +1,4 @@
-"""Real two-application check: a running Mori game and the real Chao Editor on an isolated
+"""Real two-application check: a running Mori game and the real Tamagochi Editor on an isolated
 copied profile. Usage: python Tests/editor_live_check.py <repo> <profile-dir>
 The profile directory must hold a COPY of pet.json (never the personal garden). It starts
 the real game twice, a duplicate game once, and drives the real Tk editor."""
@@ -9,7 +9,7 @@ repo, profile = Path(sys.argv[1]), Path(sys.argv[2])
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
 
-spec = importlib.util.spec_from_file_location("chao_editor_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 import tkinter as tk
 root = tk.Tk(); root.withdraw()
@@ -30,10 +30,10 @@ def start_game():
     return subprocess.Popen([str(engine), "--path", str(repo)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def state():
-    return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+    return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
 
 game = start_game()
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(editor.connection_state in ("Connecting", "Disconnected"), f"editor starts as {editor.connection_state} before the game publishes")
 connected = pump(60, lambda: editor.connection_state == "Connected" and editor.snapshot is not None)
 log(connected, "editor detects the running game on the copied profile: Connected")
@@ -45,7 +45,7 @@ def edit_joy(value):
     editor.variables["Joy"].set(str(value)); editor.apply()
     applied = pump(15, lambda: editor.pending is None)
     snap = state()
-    main = next(c for c in snap["chao"] if c["id"] == "main")
+    main = next(c for c in snap["tamagochi"] if c["id"] == "main")
     return applied and snap["status"] == "Applied" and abs(float(main["parameters"]["Joy"]) - value) < 1.0
 
 log(edit_joy(41), "edit sent from the editor is applied by the game and confirmed back (Joy=41)")

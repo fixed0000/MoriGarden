@@ -11,29 +11,29 @@ internal sealed class FruitReaction
     public bool Busy => stage!=Stage.Idle;
     public bool IsConfused => stage==Stage.Confused;
     public bool AnticipatesFruit => stage is Stage.Alert or Stage.Chase or Stage.Beg or Stage.Waiting;
-    public bool CanAcceptFruit(PetState chao) =>
-        stage!=Stage.Alert && (stage!=Stage.Idle || cooldown>0 || !WantsFruit(chao));
+    public bool CanAcceptFruit(PetState tamagochi) =>
+        stage!=Stage.Alert && (stage!=Stage.Idle || cooldown>0 || !WantsFruit(tamagochi));
 
-    private static bool WantsFruit(PetState chao) =>
-        chao.Fullness<=32 || (chao.Glutton && chao.Fullness<97);
+    private static bool WantsFruit(PetState tamagochi) =>
+        tamagochi.Fullness<=32 || (tamagochi.Glutton && tamagochi.Fullness<97);
 
     public void Confuse()
     {
         bool eager=AnticipatesFruit;
         stage=eager ? Stage.Waiting : Stage.Confused;
-        remaining=eager ? 5 : ChaoThought.Minimum;
+        remaining=eager ? 5 : TamagochiThought.Minimum;
     }
 
     public void Interrupt(Node3D art)
     {
-        if (stage!=Stage.Idle) ImportedChao.EndThink(art);
+        if (stage!=Stage.Idle) ImportedTamagochi.EndThink(art);
         if (stage==Stage.Upset && art.FindChild("MoodOrb",true,false) is EmotionOrb orb) orb.SetUpset(false);
-        ImportedChao.StopCrying(art);
+        ImportedTamagochi.StopCrying(art);
         stage=Stage.Idle;
         cooldown=0;
     }
 
-    public bool Step(CharacterBody3D actor,Node3D art,PetState chao,ChaoMotion motion,
+    public bool Step(CharacterBody3D actor,Node3D art,PetState tamagochi,TamagochiMotion motion,
         Vector3? fruitCarrier,float dt)
     {
         var orb=art.FindChild("MoodOrb",true,false) as EmotionOrb;
@@ -43,9 +43,9 @@ internal sealed class FruitReaction
         if (stage==Stage.Idle)
         {
             if (cooldown>0 || fruitCarrier is not Vector3 carrier || actor.Position.DistanceTo(carrier)>6 ||
-                !WantsFruit(chao)) return false;
-            // (U.5) The same physical sight as every other Chao: from this model's eyes to the fruit held up.
-            if (!ChaoPerception.Check(actor,carrier+Vector3.Up*.8f).Visible) return false;
+                !WantsFruit(tamagochi)) return false;
+            // (U.5) The same physical sight as every other Tamagochi: from this model's eyes to the fruit held up.
+            if (!TamagochiPerception.Check(actor,carrier+Vector3.Up*.8f).Visible) return false;
             stage=Stage.Alert;
             remaining=.65f;
             lastCarrier=carrier;
@@ -53,25 +53,25 @@ internal sealed class FruitReaction
         remaining-=dt;
         if (stage==Stage.Confused)
         {
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
             if (remaining<=0) Interrupt(art);
             return true;
         }
         if (stage==Stage.Waiting)
         {
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
-            if (remaining<=0) Disappoint(chao,art);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
+            if (remaining<=0) Disappoint(tamagochi,art);
             return true;
         }
         if (stage==Stage.Upset)
         {
             orb?.SetUpset(true);
-            if (chao.Crybaby)
+            if (tamagochi.Crybaby)
             {
-                using var pose=ImportedChao.Authorize(art,this,ChaoPoseKind.Distress,()=>stage==Stage.Upset,"Fruit disappointment");
-                if(pose.Granted)ImportedChao.CryPose(art,remaining);
+                using var pose=ImportedTamagochi.Authorize(art,this,TamagochiPoseKind.Distress,()=>stage==Stage.Upset,"Fruit disappointment");
+                if(pose.Granted)ImportedTamagochi.CryPose(art,remaining);
             }
-            if (remaining<=0) { stage=Stage.Idle; cooldown=20; ImportedChao.StopCrying(art); }
+            if (remaining<=0) { stage=Stage.Idle; cooldown=20; ImportedTamagochi.StopCrying(art); }
             return true;
         }
         if (fruitCarrier is not Vector3 target)
@@ -92,7 +92,7 @@ internal sealed class FruitReaction
         {
             if (direction.LengthSquared()>.01f) actor.Rotation=new(0,Mathf.Atan2(direction.X,direction.Z),0);
             orb?.SetAlert(true);
-            ImportedChao.ReceivePose(art,.45f);
+            ImportedTamagochi.ReceivePose(art,.45f);
             if (remaining<=0) { orb?.SetAlert(false); stage=Stage.Chase; remaining=8; }
         }
         else if (stage==Stage.Chase)
@@ -104,26 +104,26 @@ internal sealed class FruitReaction
                 bool water=motion.IsSwimmingAt(actor);
                 var route=motion.RouteOffUpperPlatform(actor.Position,target)-actor.Position;
                 route.Y=0;
-                bool moving=motion.Step(actor,route,chao,true,water,dt,true,out _);
+                bool moving=motion.Step(actor,route,tamagochi,true,water,dt,true,out _);
                 water=motion.IsSwimmingAt(actor);
                 gait+=dt*(water ? 7 : 15);
-                ImportedChao.MovePose(art,gait,moving,water,ChaoTraversalProfile.CanSwim(chao),motion.Sprinting,motion.Airborne,motion.GuidedFlight);
+                ImportedTamagochi.MovePose(art,gait,moving,water,TamagochiTraversalProfile.CanSwim(tamagochi),motion.Sprinting,motion.Airborne,motion.GuidedFlight);
             }
         }
         else if (stage==Stage.Beg)
         {
             if (direction.LengthSquared()>.01f) actor.Rotation=new(0,Mathf.Atan2(direction.X,direction.Z),0);
-            ImportedChao.ReceivePose(art,.68f+.24f*Mathf.Sin(remaining*11));
+            ImportedTamagochi.ReceivePose(art,.68f+.24f*Mathf.Sin(remaining*11));
             if (direction.Length()>2.2f) Confuse();
-            else if (remaining<=0) Disappoint(chao,art);
+            else if (remaining<=0) Disappoint(tamagochi,art);
         }
         return true;
     }
 
-    private void Disappoint(PetState chao,Node3D art)
+    private void Disappoint(PetState tamagochi,Node3D art)
     {
-        ImportedChao.EndThink(art);
+        ImportedTamagochi.EndThink(art);
         stage=Stage.Upset; remaining=4.5f;
-        chao.Upset(ChaoUpset.FruitDisappointment);
+        tamagochi.Upset(TamagochiUpset.FruitDisappointment);
     }
 }

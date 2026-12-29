@@ -38,7 +38,7 @@ public partial class GardenGame
         photoClick=new AudioStreamPlayer { VolumeDb=-12 };photoUi.AddChild(photoClick);photoCount.Hide();photoHint.Hide();
     }
     private bool PhotoAllowed=>zone==GardenZone.Expedition && expeditionTeam!=null && !paused && transition<0 && !teamUi.Choosing && !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0 &&
-        !HandsHoldChao && !pickingItem && verticalSpeed==0 && !WaterArt.PlayerWet(zone,player.Position);
+        !HandsHoldTamagochi && !pickingItem && verticalSpeed==0 && !WaterArt.PlayerWet(zone,player.Position);
     internal bool TakeTeamPhoto()
     {
         if(!PhotoAllowed || PhotoActive || photoTaking)return false;

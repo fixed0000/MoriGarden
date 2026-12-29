@@ -12,17 +12,17 @@ public sealed partial class FlightPhysicsCheck : Node3D
         {
             var pet = new PetState();
             float previousRange = 0, previousRacePace = 0;
-            ChaoFlight capped = default;
+            TamagochiFlight capped = default;
             for (int points = 0; points <= 3266; points++)
             {
                 pet.Fly = points;
-                var flight = ChaoTraversalProfile.Flight(pet);
+                var flight = TamagochiTraversalProfile.Flight(pet);
                 float range = flight.Landing(-2, 1f / 60).Range;
-                float racePace = ChaoTraversalProfile.RaceFlightPace(pet);
+                float racePace = TamagochiTraversalProfile.RaceFlightPace(pet);
                 Require(range >= previousRange - .0001f && racePace >= previousRacePace, $"Fly progression at {points}");
-                Require(ChaoTraversalProfile.CanConsiderCrossingFlight(pet) == (points >= 329), $"Crossing gate at {points}");
-                Require(ChaoTraversalProfile.CanGlideFromGardenEdge(pet) == (points >= 395), $"Garden gate at {points}");
-                Require(ChaoTraversalProfile.CompletesRaceFlight(pet) == (points >= 1483), $"Race gate at {points}");
+                Require(TamagochiTraversalProfile.CanConsiderCrossingFlight(pet) == (points >= 329), $"Crossing gate at {points}");
+                Require(TamagochiTraversalProfile.CanGlideFromGardenEdge(pet) == (points >= 395), $"Garden gate at {points}");
+                Require(TamagochiTraversalProfile.CompletesRaceFlight(pet) == (points >= 1483), $"Race gate at {points}");
                 if (points == 1483) capped = flight;
                 if (points > 1483) Require(capped == flight, "Free-flight coefficients plateau at Ability 450");
                 previousRange = range;
@@ -53,13 +53,13 @@ public sealed partial class FlightPhysicsCheck : Node3D
         fixture.AddChild(body);
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         var pet = new PetState { Fly = points };
-        var flight = ChaoTraversalProfile.Flight(pet);
+        var flight = TamagochiTraversalProfile.Flight(pet);
         bool InWater(Vector3 at) => water && at.X > .22f && at.Y <= 2.08f;
-        bool predicted = ChaoMotion.TryFlightLanding(body, flight, Vector3.Right, dt, out var landing, InWater);
+        bool predicted = TamagochiMotion.TryFlightLanding(body, flight, Vector3.Right, dt, out var landing, InWater);
         string scenario = $"{points} Points, rise {height}, dt {dt}";
         Require(predicted == (!wall && !water), "Sweep prediction: " + scenario);
         var start = body.Position;
-        var motion = new ChaoMotion { GardenPond = false };
+        var motion = new TamagochiMotion { GardenPond = false };
         Require(motion.LaunchWaterJump(body, Vector3.Right, pet, true) && motion.Flying, "Supported launch");
         float elapsed = 0;
         while (motion.Airborne && elapsed < 5)

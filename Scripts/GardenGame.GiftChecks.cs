@@ -19,8 +19,8 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated gift check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("GIFT: "+description);}
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-            ChaoPersonality Someone(int kind){var p=new ChaoPersonality();p.Validate();p.Kindness=kind;return p;}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="gift-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern",Energy=95,Fullness=90,Personality=Someone(95)}});pet.GardenEggs.Add(new(){Id="gift-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip",Energy=95,Fullness=90,Personality=Someone(5)}});
+            TamagochiPersonality Someone(int kind){var p=new TamagochiPersonality();p.Validate();p.Kindness=kind;return p;}
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="gift-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern",Energy=95,Fullness=90,Personality=Someone(95)}});pet.GardenEggs.Add(new(){Id="gift-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip",Energy=95,Fullness=90,Personality=Someone(5)}});
             pet.Energy=95;pet.Fullness=90;pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;var gifts=team.Gifts;team.Discoveries.AutoScan=false;team.Plays=false;MeadowWeather.Clear();MeadowWind.Still();

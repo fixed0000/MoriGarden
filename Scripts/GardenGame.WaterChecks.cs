@@ -8,7 +8,7 @@ using Godot;
 
 namespace Mori;
 
-// --water-check: Chao of different Swim levels in the garden pond on a copied profile.
+// --water-check: Tamagochi of different Swim levels in the garden pond on a copied profile.
 public partial class GardenGame
 {
     private bool waterStarted;
@@ -31,17 +31,17 @@ public partial class GardenGame
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))
                 {st.Energy=90;st.Fullness=90;st.Fun=60;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
                 navigationWanderOnly=wanderOnly;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            GardenEgg[] Residents()=>world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+            GardenEgg[] Residents()=>world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
 
-            // Follow a Chao that starts in the pond: when does it reach land, does it stall, sink or loop?
-            async Task<(float exit,float stillMax,float minY,float meanSpeed,bool dryAfter)> Drop(string name,CharacterBody3D body,ChaoMotion motion,Action step,Vector3 at,float seconds)
+            // Follow a Tamagochi that starts in the pond: when does it reach land, does it stall, sink or loop?
+            async Task<(float exit,float stillMax,float minY,float meanSpeed,bool dryAfter)> Drop(string name,CharacterBody3D body,TamagochiMotion motion,Action step,Vector3 at,float seconds)
             {
                 body.Position=at;await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 float exit=-1,still=0,stillMax=0,minY=float.MaxValue,speedSum=0;int speedFrames=0;var previous=body.Position;bool dryAfter=true;
@@ -64,21 +64,21 @@ public partial class GardenGame
 
             await Fixture();foreach(var e in Residents())e.Position=new(60,0,40);
             pet.Swim=0;wanderTarget=new(12,0,8);wanderTime=60;
-            var weak=await Drop("mori-swim-0",friend,chaoMotion,()=>MoveFriend(dt),middle,45);
+            var weak=await Drop("mori-swim-0",friend,tamagochiMotion,()=>MoveFriend(dt),middle,45);
             Check(weak.exit>0 && weak.exit<25,$"a non-swimmer reaches the shore by itself ({weak.exit:0.0} s)");
             Check(weak.stillMax<4 && weak.minY>-.6f,"the non-swimmer neither freezes in the water nor sinks through the ground");
             Check(weak.dryAfter,"after leaving, the non-swimmer stays on land");
 
             await Fixture();foreach(var e in Residents())e.Position=new(60,0,40);
             pet.Swim=600;wanderTarget=new(12,0,8);wanderTime=60;
-            var strong=await Drop("mori-swim-600",friend,chaoMotion,()=>MoveFriend(dt),middle,45);
+            var strong=await Drop("mori-swim-600",friend,tamagochiMotion,()=>MoveFriend(dt),middle,45);
             Check(strong.exit>0 && strong.stillMax<4 && strong.minY>-.6f,$"an experienced swimmer leaves the pond cleanly ({strong.exit:0.0} s)");
             Check(strong.meanSpeed>weak.meanSpeed*1.4f,$"experienced swimmers are clearly faster in the water ({strong.meanSpeed:0.00} vs {weak.meanSpeed:0.00} m/s)");
 
             // Speed continuity around Swim 100.
             float SpeedAt(int swim)
             {
-                var m=new ChaoMotion();var body=new CharacterBody3D{CollisionLayer=0};body.AddChild(new CollisionShape3D{Shape=new SphereShape3D{Radius=.17f},Position=new(0,.18f,0)});
+                var m=new TamagochiMotion();var body=new CharacterBody3D{CollisionLayer=0};body.AddChild(new CollisionShape3D{Shape=new SphereShape3D{Radius=.17f},Position=new(0,.18f,0)});
                 world.AddChild(body);body.Position=middle;var s=new PetState{Energy=90};s.EnsureStatistics();s.Swim=swim;
                 float sum=0;int n=0;var prev=body.Position;
                 for(int f=0;f<120;f++){m.Step(body,Vector3.Right*2,s,false,true,dt,false,out _,directIsland:true);var p=body.Position;if(f>40){sum+=new Vector2(p.X-prev.X,p.Z-prev.Z).Length()/dt;n++;}prev=p;}
@@ -92,48 +92,48 @@ public partial class GardenGame
             await Fixture();
             {
                 var residents=Residents();var egg=residents[0];foreach(var o in residents.Skip(1))o.Position=new(60,0,40);friend.Position=new(30,0,25);
-                egg.Chao!.Swim=0;egg.SetWanderGoal(new(12,0,8),60);
+                egg.Tamagochi!.Swim=0;egg.SetWanderGoal(new(12,0,8),60);
                 var res=await Drop("resident-swim-0",egg,egg.Motion,()=>egg.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>()),middle,45);
                 Check(res.exit>0 && res.exit<25 && res.stillMax<4,$"a resident non-swimmer also reaches the shore ({res.exit:0.0} s)");
             }
 
             await Fixture();
             var resident=Residents()[0];
-            var raceArt=ImportedChao.Build(world,pet.Form);
+            var raceArt=ImportedTamagochi.Build(world,pet.Form);
             foreach(int points in new[]{0,50,99,100,101,200,250,400,600,666,667,668,3266})
             {
                 bool expected=points>=100;
-                pet.Swim=resident.Chao!.Swim=points;
+                pet.Swim=resident.Tamagochi!.Swim=points;
                 friend.Position=middle;
                 resident.Position=middle+Vector3.Right;
-                chaoMotion.Reset();
+                tamagochiMotion.Reset();
                 resident.Motion.Reset();
                 wanderTarget=middle+Vector3.Right*2;
                 wanderTime=60;
                 resident.SetWanderGoal(wanderTarget,60);
                 MoveFriend(dt);
                 resident.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());
-                Check(chaoMotion.IsSwimmingAt(friend) && (friendArt.Position.Y>0)==expected,
+                Check(tamagochiMotion.IsSwimmingAt(friend) && (friendArt.Position.Y>0)==expected,
                     $"Mori water pose at Swim {points}");
                 Check(resident.Motion.IsSwimmingAt(resident) && (resident.Visual.Position.Y>0)==expected,
                     $"resident water pose at Swim {points}");
                 var racer=new RaceEntrant("swim-boundary","Blue",pet,42) { Action=RaceAction.Move };
-                for(int i=0;i<20;i++)ImportedChao.RacingPose(raceArt,racer,RaceSurface.Swim,i*dt,dt);
+                for(int i=0;i<20;i++)ImportedTamagochi.RacingPose(raceArt,racer,RaceSurface.Swim,i*dt,dt);
                 Check((raceArt.Position.Y>0)==expected,$"race water pose at Swim {points}");
-                var outing=new ChaoSwimOuting();
+                var outing=new TamagochiSwimOuting();
                 var dice=new Random(11);
                 Check(outing.TryStart(pet,()=> (float)dice.NextDouble(),force:true)==expected,
                     $"leisure swim eligibility at Swim {points}");
             }
             raceArt.Free();
 
-            // ---- Leisure swims (ChaoSwimOuting) ----
+            // ---- Leisure swims (TamagochiSwimOuting) ----
             var rng=new Random(11);Func<float> rnd=()=>(float)rng.NextDouble();
             async Task<(float entered,float exit,float finished,float duration,float speed,float stillMax,bool resumed)> MoriSwim(string name,int swim,float energy,Action<float>? during=null,float seconds=90,bool rebind=false,bool managed=false)
             {
                 await Fixture(wanderOnly:!managed);foreach(var e in Residents())e.Position=new(60,0,40);
                 pet.Swim=swim;pet.Energy=energy;friend.Position=GardenArt.SwimExit+new Vector3(1.5f,0,1.5f);wanderTarget=friend.Position;wanderTime=200;
-                ChaoAction? swimAction=null;
+                TamagochiAction? swimAction=null;
                 if(managed)
                 {
                     MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
@@ -165,7 +165,7 @@ public partial class GardenGame
                             "Mori's live swim retains the active route and timer after state replacement");
                     }
                     if(wet){if(entered<0)entered=t;sum+=moved/dt;n++;still=moved<.0008f ? still+dt : 0;stillMax=Math.Max(stillMax,still);}
-                    if(entered>=0 && exit<0 && !wet && !chaoMotion.Airborne)exit=t;
+                    if(entered>=0 && exit<0 && !wet && !tamagochiMotion.Airborne)exit=t;
                     if(finished<0 && !swimmingTrip){finished=t;at0=p;wanderTime=0;}
                     if(finished>=0 && t>finished+6){resumed=p.DistanceTo(at0)>.5f && !GardenArt.IsPondWater(p);break;}
                     if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -173,7 +173,7 @@ public partial class GardenGame
                 var r=new{name,swim,entered=Math.Round(entered,1),exit=Math.Round(exit,1),finished=Math.Round(finished,1),planned=Math.Round(moriSwim.Duration,1),waypoints=moriSwim.Waypoints,
                     speed=Math.Round(n>0 ? sum/n : 0,2),stillMax=Math.Round(stillMax,1),resumed,end=moriSwim.LastEnd};
                 GD.Print("WATER_SWIM: "+JsonSerializer.Serialize(r));reports.Add(r);
-                if(managed)Check(swimAction is {Outcome:ChaoActionOutcome.Success} && exit>0,
+                if(managed)Check(swimAction is {Outcome:TamagochiActionOutcome.Success} && exit>0,
                     "voluntary swim reports success only after reaching shore");
                 return (entered,exit,finished,(float)moriSwim.Duration,n>0 ? sum/n : 0,stillMax,resumed);
             }
@@ -204,14 +204,14 @@ public partial class GardenGame
             await Fixture(wanderOnly:false);
             {
                 var residents=Residents();var egg=residents[0];foreach(var o in residents.Skip(1))o.Position=new(60,0,40);friend.Position=new(30,0,25);
-                var st=egg.Chao!;st.Swim=300;egg.Position=GardenArt.SwimExit+new Vector3(1.5f,0,1.5f);
+                var st=egg.Tamagochi!;st.Swim=300;egg.Position=GardenArt.SwimExit+new Vector3(1.5f,0,1.5f);
                 egg.ActivityAdapter.Reset();egg.ActivityAdapter.Begin(0,st,ActivityContext,false,false,false,false);
-                egg.ActivityAdapter.Coordinator.Adopt(ChaoActivity.Leisure,"water check",ActivityInterruptibility.LongOptional);
+                egg.ActivityAdapter.Coordinator.Adopt(TamagochiActivity.Leisure,"water check",ActivityInterruptibility.LongOptional);
                 egg.SwimOuting.TryStart(st,rnd,force:true);
                 float entered=-1,exit=-1;bool finished=false;
                 for(int f=0;f<90/dt;f++)
                 {
-                    if(!egg.ActivityAdapter.Allows(ChaoActivity.Leisure))egg.ActivityAdapter.Coordinator.Adopt(ChaoActivity.Leisure,"water check",ActivityInterruptibility.LongOptional);
+                    if(!egg.ActivityAdapter.Allows(TamagochiActivity.Leisure))egg.ActivityAdapter.Coordinator.Adopt(TamagochiActivity.Leisure,"water check",ActivityInterruptibility.LongOptional);
                     egg.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());
                     bool wet=GardenArt.IsPondWater(egg.Position);if(wet && entered<0)entered=f*dt;if(entered>=0 && !wet && exit<0)exit=f*dt;
                     if(!egg.SwimOuting.Active){finished=true;break;}
@@ -220,10 +220,10 @@ public partial class GardenGame
                 reports.Add(new{name="resident-outing",entered,exit,finished,end=egg.SwimOuting.LastEnd});
                 Check(entered>=0 && exit>entered && finished && !GardenArt.IsPondWater(egg.Position),$"a resident swims and comes back on land by itself (in {entered:0.0} s, out {exit:0.0} s)");
             }
-            // Not every Chao swims equally often.
+            // Not every Tamagochi swims equally often.
             {
                 PetState Who(int swim,int energetic,int solitude){var s=new PetState{Energy=90,Fullness=90,Joy=70,Personality=new(){Energetic=energetic,Solitude=solitude},PersonalitySchemaVersion=1};s.EnsureStatistics();s.Swim=swim;return s;}
-                float none=ChaoSwimOuting.Chance(Who(40,80,0)),shy=ChaoSwimOuting.Chance(Who(120,-60,80)),keen=ChaoSwimOuting.Chance(Who(600,80,-40));
+                float none=TamagochiSwimOuting.Chance(Who(40,80,0)),shy=TamagochiSwimOuting.Chance(Who(120,-60,80)),keen=TamagochiSwimOuting.Chance(Who(600,80,-40));
                 reports.Add(new{name="chance",none,shy,keen});
                 Check(none==0 && shy>0 && keen>shy*2,$"swim frequency depends on skill and character (non-swimmer {none:0.00}, shy beginner {shy:0.00}, keen expert {keen:0.00})");
             }
@@ -233,7 +233,7 @@ public partial class GardenGame
                 pet.Swim=600;carrying=true;SwitchZone(GardenZone.CoastalCove);carrying=false;friend.Position=CoastalCove.LandPoint(new(-4,0,2));wanderTime=0;
                 int deep=0;bool started=false;
                 for(int f=0;f<1200;f++){MoveFriend(dt);if(CoastalCove.Water.Depth(new(friend.Position.X,friend.Position.Z))>CoastalCove.MaxWadingDepth)deep++;started|=moriSwim.Active;}
-                Check(!chaoMotion.GardenPond && !started && deep==0,"Coastal Cove: no pond rules or pond swims, no deep sea water");
+                Check(!tamagochiMotion.GardenPond && !started && deep==0,"Coastal Cove: no pond rules or pond swims, no deep sea water");
                 carrying=true;SwitchZone(GardenZone.Garden);carrying=false;
             }
             File.WriteAllText(Path.Combine(directory,"water-check.json"),JsonSerializer.Serialize(new{failures,reports},new JsonSerializerOptions{WriteIndented=true}));

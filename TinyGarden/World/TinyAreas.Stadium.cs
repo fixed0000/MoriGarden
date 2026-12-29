@@ -5,15 +5,15 @@ namespace Mori.Tiny;
 
 public static partial class TinyAreas
 {
-    // STAR STADIUM — the forecourt and grounds of the Chao Stadium (3D: entrance block with the
-    // CHAO STADIUM / RACE · KARATE signs, long stands on both sides, light poles, the plaza gate south).
+    // STAR STADIUM — the forecourt and grounds of the Tamagochi Stadium (3D: entrance block with the
+    // TAMAGOCHI STADIUM / RACE · KARATE signs, long stands on both sides, light poles, the plaza gate south).
     // Race and Karate are not moved to 2D in this stage: the entrance is a landmark only.
     public static TinyAreaDefinition Stadium()
     {
         var walk=new TinyRect(V(250,300),V(1550,1340));
         var props=new List<TinyProp>
         {
-            new("areas/stadium/entrance",V(900,290),1,null,Label:"CHAO STADIUM"),
+            new("areas/stadium/entrance",V(900,290),1,null,Label:"TAMAGOCHI STADIUM"),
             new("areas/stadium/notice_board",V(1130,360),1,new TinyEllipse(V(1130,354),V(40,14)),Label:"RACE · KARATE\nin the 3D stadium"),
             new("areas/stadium/stands",V(140,1180),1,null),
             new("areas/stadium/stands",V(1660,1180),1,null,true),
@@ -41,7 +41,7 @@ public static partial class TinyAreas
             Gates=new[]{new TinyGate("stadium-plaza",V(900,1300),46,V(0,1))},
             Arrivals=new[]{new TinyArrival("plaza-stadium",V(900,1140),V(0,-1))},
             RestSpots=new[]{V(600,1230),V(1200,1230)},
-            ChaoSlots=new[]{V(700,1100),V(1100,1100),V(900,1000),V(600,720),V(1200,720),V(900,560),V(760,880),V(1040,880)},
+            TamagochiSlots=new[]{V(700,1100),V(1100,1100),V(900,1000),V(600,720),V(1200,720),V(900,560),V(760,880),V(1040,880)},
             CameraZoom=1,EdgeColour="4f8a52"
         };
     }

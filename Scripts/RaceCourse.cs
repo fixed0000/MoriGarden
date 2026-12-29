@@ -81,8 +81,8 @@ public sealed class RaceCourse
         if(delta.LengthSquared()<.00001f)delta=Vector3.UnitZ;return Vector3.Normalize(delta);
     }
     // Weak fliers come down at this share of the flight section (Fly ability scale, full flight at 450).
-    public float FlightLanding(PetState pet)=>ChaoTraversalProfile.RaceFlightLanding(pet);
-    // A flight section starts on top of a platform (the stump): the Chao runs across it and leaves the
+    public float FlightLanding(PetState pet)=>TamagochiTraversalProfile.RaceFlightLanding(pet);
+    // A flight section starts on top of a platform (the stump): the Tamagochi runs across it and leaves the
     // ground at its rim in its own lane, not at the platform's middle. Lane offset is sideways from the line.
     public const float TakeoffMargin=.3f;
     public float TakeoffFraction(int section,float lane)
@@ -108,9 +108,9 @@ public sealed class RaceCourse
     public RaceSurface TravelSurface(float distance,PetState pet,float lane=0)
     {
         var point=Sample(distance);if(point.Surface!=RaceSurface.Fly)return point.Surface;
-        // Still on the platform top before the rim: a run-up at the Chao's Run pace.
+        // Still on the platform top before the rim: a run-up at the Tamagochi's Run pace.
         if(point.Fraction<TakeoffFraction(point.Section,lane))return RaceSurface.Run;
-        if(ChaoTraversalProfile.CompletesRaceFlight(pet) || point.Fraction<FlightLanding(pet,point.Section,lane))return RaceSurface.Fly;
+        if(TamagochiTraversalProfile.CompletesRaceFlight(pet) || point.Fraction<FlightLanding(pet,point.Section,lane))return RaceSurface.Fly;
         return point.Fraction is >=.78f and <.95f ? RaceSurface.Power : point.Fraction>=.95f ? RaceSurface.Run : RaceSurface.Swim;
     }
     private Vector3 Side(int section){var d=Flat(section);return d==Vector3.Zero ? Vector3.UnitX : new(d.Z,0,-d.X);}
@@ -128,7 +128,7 @@ public sealed class RaceCourse
         else if(p.Surface==RaceSurface.Fly && pet!=null)
         {
             float u=(p.Fraction-takeoff)/MathF.Max(.01f,1-takeoff);
-            if(ChaoTraversalProfile.CompletesRaceFlight(pet))at.Y=ChaoTraversalProfile.RaceFlightHeight(Anchors[p.Section].Y,Anchors[p.Section+1].Y,u);
+            if(TamagochiTraversalProfile.CompletesRaceFlight(pet))at.Y=TamagochiTraversalProfile.RaceFlightHeight(Anchors[p.Section].Y,Anchors[p.Section+1].Y,u);
             else
             {
                 float landing=FlightLanding(pet,p.Section,lane);float landingHeight=-.30f;var side=Side(p.Section);
@@ -137,7 +137,7 @@ public sealed class RaceCourse
                 float rimHeight=Anchors[p.Section].Y;
                 // The leap carries it over the rim with a small lift (never down into the platform), then it drops.
                 float clear=RimClearFraction(p.Section,lane);
-                if(p.Fraction<landing)at.Y=ChaoTraversalProfile.RaceShortFlightHeight(rimHeight,landingHeight,p.Fraction,takeoff,clear,landing);
+                if(p.Fraction<landing)at.Y=TamagochiTraversalProfile.RaceShortFlightHeight(rimHeight,landingHeight,p.Fraction,takeoff,clear,landing);
                 else if(p.Fraction<.78f){float t=(p.Fraction-landing)/(.78f-landing);var from=Vector3.Lerp(Anchors[p.Section],Anchors[p.Section+1],landing)+side*lane;var ground=Vector3.Lerp(from,FallbackWall(p.Section,lane),t);at.X=ground.X;at.Z=ground.Z;at.Y=landingHeight;}
                 else if(p.Fraction<.95f){var wall=FallbackWall(p.Section,lane);at.X=wall.X;at.Z=wall.Z;at.Y=float.Lerp(landingHeight,Anchors[p.Section+1].Y,(p.Fraction-.78f)/.17f);}
                 else {var wall=FallbackWall(p.Section,lane);var end=Anchors[p.Section+1]+side*lane;var surface=Vector3.Lerp(wall,end,(p.Fraction-.95f)/.05f);at.X=surface.X;at.Z=surface.Z;at.Y=end.Y;}

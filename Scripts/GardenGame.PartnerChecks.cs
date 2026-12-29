@@ -19,33 +19,33 @@ public partial class GardenGame
         {
             SetPhysicsProcess(false);GD.Seed(1522);Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
             GetWindow().Title=OS.GetCmdlineUserArgs().Contains("--activity-habits-check") ? "MoriGarden — GENERATED ACTIVITY HABITS TEST" : "MoriGarden — GENERATED SOCIAL PARTNER TEST";
-            ChaoIntroductions.Candidate[] actors=Array.Empty<ChaoIntroductions.Candidate>();
+            TamagochiIntroductions.Candidate[] actors=Array.Empty<TamagochiIntroductions.Candidate>();
             var completed=new System.Collections.Generic.List<object>();
-            int HabitCredits(PetState state,ChaoActivity activity)=>state.ActivityHabits.Entries.TryGetValue(activity.ToString(),out var entry) ? entry.ExperienceCount : 0;
+            int HabitCredits(PetState state,TamagochiActivity activity)=>state.ActivityHabits.Entries.TryGetValue(activity.ToString(),out var entry) ? entry.ExperienceCount : 0;
             PetState State(string name)=>new(){Name=name,Fullness=80,Energy=80,Fun=40,Joy=70,SocialNeed=90,Run=180,Sociability=90,Dexterous=true,ActivityPreference=5,Personality=new(),PersonalitySchemaVersion=1};
             void ClearLeases()
             {
-                foreach(var c in actors){AdapterFor(c.Actor).Coordinator.Suspend("");ImportedChao.ClearActionPause(c.Art);ImportedChao.ClearBallReaction(c.Art);}
+                foreach(var c in actors){AdapterFor(c.Actor).Coordinator.Suspend("");ImportedTamagochi.ClearActionPause(c.Art);ImportedTamagochi.ClearBallReaction(c.Art);}
             }
             async Task Fixture(bool met=false)
             {
                 pet=State("Same name");pet.GardenEggs.Clear();
-                pet.GardenEggs.Add(new(){Id="partner-b",Hatched=true,Color="White",X=21.2f,Z=14,Chao=State("Same name")});
-                pet.GardenEggs.Add(new(){Id="partner-c",Hatched=true,Color="Black",X=20,Z=15.2f,Chao=State("Same name")});
+                pet.GardenEggs.Add(new(){Id="partner-b",Hatched=true,Color="White",X=21.2f,Z=14,Tamagochi=State("Same name")});
+                pet.GardenEggs.Add(new(){Id="partner-c",Hatched=true,Color="Black",X=20,Z=15.2f,Tamagochi=State("Same name")});
                 petZone=GardenZone.Garden;carrying=false;callTime=0;mainActivity=null;SwitchZone(GardenZone.Garden,restoring:true);
-                friend.Position=new(20,0,14);friend.Visible=true;player.Position=new(40,0,30);wanderTarget=friend.Position;wanderTime=0;chaoMotion.Reset();
+                friend.Position=new(20,0,14);friend.Visible=true;player.Position=new(40,0,30);wanderTarget=friend.Position;wanderTime=0;tamagochiMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 actors=BallParticipants().OrderBy(c=>c.Id=="main" ? 0 : c.Id=="partner-b" ? 1 : 2).ToArray();
-                if(actors.Length!=3)throw new Exception("Fixture did not bind three actual Chao");
+                if(actors.Length!=3)throw new Exception("Fixture did not bind three actual Tamagochi");
                 foreach(var c in actors)AdapterFor(c.Actor).Begin(0,c.Pet,ActivityContext,false,false,false,false);
                 ClearLeases();
                 for(int i=0;i<3;i++)for(int j=i+1;j<3;j++)
                 {var l=pet.SocialLink(actors[i].Id,actors[j].Id,true)!;l.Met=l.Introduced=met;l.SetScoreFrom(actors[i].Id,0);l.SetScoreFrom(actors[j].Id,0);}
             }
-            void Prefer(ChaoIntroductions.Candidate from,ChaoIntroductions.Candidate to)
+            void Prefer(TamagochiIntroductions.Candidate from,TamagochiIntroductions.Candidate to)
             {
                 pet.SocialLink(from.Id,to.Id,true)!.SetScoreFrom(from.Id,100);
-                for(int n=0;n<6;n++)from.Pet.History.Record(ChaoMemoryKind.Pleasant,"prior-"+n,"garden","Prior personal experience.",1,1,new[]{to.Id});
+                for(int n=0;n<6;n++)from.Pet.History.Record(TamagochiMemoryKind.Pleasant,"prior-"+n,"garden","Prior personal experience.",1,1,new[]{to.Id});
             }
             ToyCar Instrument(CharacterBody3D actor,PetState state,bool flute)
             {var t=flute ? new ToyCar{IsFlute=true} : new ToyCar{IsDrums=true};world.AddChild(t);t.Position=actor.Position;if(!t.BeginPlay(actor,state))throw new Exception("Instrument could not begin");return t;}
@@ -82,8 +82,8 @@ public partial class GardenGame
             completed.Add(new{activity="Introduction",initiator="main",partner=introduced,scoreBefore=introScoreBefore,
                 scoreAfter=pet.SocialLink("main",introduced)!.ScoreFrom("main"),weights=pet.SocialSelection.LastCandidates,
                 mainMemories=pet.History.Events.Where(e=>e.Source=="introduction").ToArray(),peerMemories=peer.Pet.History.Events.Where(e=>e.Source=="introduction").ToArray()});
-            GD.Print("PARTNER_INTRO_OK: real Game acquisition, all original phases and one original Together record per Chao");
-            if(actors.Any(c=>HabitCredits(c.Pet,ChaoActivity.Socialize)!=0))throw new Exception("One-time introductions taught a repeatable social habit");
+            GD.Print("PARTNER_INTRO_OK: real Game acquisition, all original phases and one original Together record per Tamagochi");
+            if(actors.Any(c=>HabitCredits(c.Pet,TamagochiActivity.Socialize)!=0))throw new Exception("One-time introductions taught a repeatable social habit");
 
             await Fixture(true);Prefer(actors[0],actors[1]);
             var leadB=Instrument(actors[1].Actor,actors[1].Pet,true);var leadC=Instrument(actors[2].Actor,actors[2].Pet,true);
@@ -104,9 +104,9 @@ public partial class GardenGame
             for(int n=0;n<2400 && musicGroup.Active;n++){AdvanceShared(.02f,false);if(n%180==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
             if(drums.PlayActor!=friend || musicGroup.Active)throw new Exception("Real thinking/approach/play handoff failed");
             var originalPet=pet;var roster=BallParticipants().ToDictionary(c=>c.Id,c=>c.Pet);
-            string directory=Path.GetDirectoryName(savePath)!;var bridge=new ChaoEditorBridge(Path.Combine(directory,"editor"));bridge.Poll(roster,true);
-            var snapshot=JsonDocument.Parse(File.ReadAllText(Path.Combine(directory,"editor/chao-editor-state.json")));
-            File.WriteAllText(Path.Combine(directory,"editor/chao-editor-request.json"),JsonSerializer.Serialize(new{session=snapshot.RootElement.GetProperty("session").GetString(),id="ensemble-edit",target="main",patch=new{Fullness=75}}));
+            string directory=Path.GetDirectoryName(savePath)!;var bridge=new TamagochiEditorBridge(Path.Combine(directory,"editor"));bridge.Poll(roster,true);
+            var snapshot=JsonDocument.Parse(File.ReadAllText(Path.Combine(directory,"editor/tamagochi-editor-state.json")));
+            File.WriteAllText(Path.Combine(directory,"editor/tamagochi-editor-request.json"),JsonSerializer.Serialize(new{session=snapshot.RootElement.GetProperty("session").GetString(),id="ensemble-edit",target="main",patch=new{Fullness=75}}));
             pet=bridge.Poll(roster,true) ?? throw new Exception("Live ensemble editor rebind failed");RebindGardenExecutors("main",pet);
             if(!ReferenceEquals(drums.PlayState,pet))throw new Exception("Instrument retained stale PetState");
             bool naturalNeedChecked=false;
@@ -122,8 +122,8 @@ public partial class GardenGame
                 musicPeer.History.Events.Single(e=>e.Source=="music-ensemble").Participants.Single()!="main" ||
                 originalPet.History.Events.Any(e=>e.Source=="music-ensemble"))throw new Exception("Natural ensemble memory or rebind/need isolation failed");
             if(musicRelationships!=JsonSerializer.Serialize(pet.SocialLinks))throw new Exception("Music added relationship rewards");
-            if(HabitCredits(pet,ChaoActivity.Socialize)!=1 || HabitCredits(musicPeer,ChaoActivity.Socialize)!=1 ||
-                HabitCredits(pet,ChaoActivity.Play)!=0 || HabitCredits(musicPeer,ChaoActivity.Play)!=0)throw new Exception("Ensemble must teach only one Socialize habit per participant");
+            if(HabitCredits(pet,TamagochiActivity.Socialize)!=1 || HabitCredits(musicPeer,TamagochiActivity.Socialize)!=1 ||
+                HabitCredits(pet,TamagochiActivity.Play)!=0 || HabitCredits(musicPeer,TamagochiActivity.Play)!=0)throw new Exception("Ensemble must teach only one Socialize habit per participant");
             completed.Add(new{activity="Music",initiator="main",partner=musician,weights=pet.SocialSelection.LastCandidates,
                 mainMemories=pet.History.Events.Where(e=>e.Source=="music-ensemble").ToArray(),peerMemories=musicPeer.History.Events.Where(e=>e.Source=="music-ensemble").ToArray(),
                 relationshipsBefore=musicRelationships,relationshipsAfter=JsonSerializer.Serialize(pet.SocialLinks),completionNeedDelta=0});
@@ -135,7 +135,7 @@ public partial class GardenGame
             if(actors.Any(c=>c.Pet.ActivityHabits.Entries.Count!=0))throw new Exception("Cancelled ensemble taught a habit");
             await Fixture(true);first=Instrument(actors[1].Actor,actors[1].Pet,true);drums=new(){IsDrums=true};world.AddChild(drums);drums.Position=friend.Position+Vector3.Forward*.4f;
             if(!musicGroup.TryJoin(pet,actors,new[]{actors[0]},new[]{first,drums}))throw new Exception("Missing-actor fixture could not start");
-            musicGroup.Advance(.1f,pet,new[]{actors[0]},Array.Empty<ChaoIntroductions.Candidate>(),new[]{first,drums},allowStart:false);
+            musicGroup.Advance(.1f,pet,new[]{actors[0]},Array.Empty<TamagochiIntroductions.Candidate>(),new[]{first,drums},allowStart:false);
             if(musicGroup.Active || pet.History.Events.Any(e=>e.Source=="music-ensemble"))throw new Exception("Missing performer did not cancel cleanly");
 
             await Fixture(true);for(int i=0;i<3;i++)Prefer(actors[i],actors[(i+1)%3]);
@@ -143,7 +143,7 @@ public partial class GardenGame
             for(int seed=0;seed<500;seed++)for(int i=0;i<3;i++)
             {
                 ClearLeases();actors[i].Pet.Fun=5;actors[i].Pet.SocialSelection=new(new Random(seed+2011));
-                var picker=new ChaoBallGame(_=>true,BallVariant.Ground);beach.BeginPlay(actors[i].Actor,actors[i].Pet);picker.Advance(ChaoThought.Minimum,pet,actors,actors,new[]{beach});
+                var picker=new TamagochiBallGame(_=>true,BallVariant.Ground);beach.BeginPlay(actors[i].Actor,actors[i].Pet);picker.Advance(TamagochiThought.Minimum,pet,actors,actors,new[]{beach});
                 int selected=Array.FindIndex(actors,c=>c.Id==picker.PartnerId);if(selected<0 || selected==i)throw new Exception("Ball partner identity/eligibility failed");
                 ballCounts[i][selected]++;picker.Cancel();
             }
@@ -160,8 +160,8 @@ public partial class GardenGame
                 // Otherwise their independent coordinator may legitimately begin an atomic
                 // activity during consideration, leaving no eligible receiver.
                 beach.Position=inviter.Actor.Position+inviter.Actor.Basis.Z*.38f;
-                ballGame=new ChaoBallGame(_=>true,BallVariant.Ground);var groundGame=ballGame;
-                groundGame.Advance(ChaoThought.Minimum,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
+                ballGame=new TamagochiBallGame(_=>true,BallVariant.Ground);var groundGame=ballGame;
+                groundGame.Advance(TamagochiThought.Minimum,pet,BallParticipants(),SocialCandidates(true),new[]{beach},PauseForSocial);
                 if(groundGame.PartnerId!=invited.Id)throw new Exception("Idle ball receiver was not eligible");
                 bool finalNeed=false;float reliefA=0,reliefB=0;string favorites=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument;var innate=inviter.Pet.Personality!.Copy();
                 string ballRelationships=JsonSerializer.Serialize(pet.SocialLinks);float[] finalNeedDelta=new float[2];
@@ -182,23 +182,23 @@ public partial class GardenGame
                     !inviter.Pet.Personality.Equals(innate) || favorites!=inviter.Pet.FavoriteFruit+inviter.Pet.FavoriteToy+inviter.Pet.FavoriteInstrument)
                     throw new Exception("Actual alternating ground game failed: inviter="+inviter.Id+", stage="+groundGame.Stage+", passes="+groundGame.CompletedPasses+", need="+finalNeed);
                 if(ballRelationships!=JsonSerializer.Serialize(pet.SocialLinks))throw new Exception("Ball added relationship rewards");
-                if(HabitCredits(inviter.Pet,ChaoActivity.Socialize)!=1 || HabitCredits(invited.Pet,ChaoActivity.Socialize)!=1 ||
-                    HabitCredits(inviter.Pet,ChaoActivity.Play)!=0 || HabitCredits(invited.Pet,ChaoActivity.Play)!=0)throw new Exception("Shared ball must teach Socialize, never Play or one credit per contact");
+                if(HabitCredits(inviter.Pet,TamagochiActivity.Socialize)!=1 || HabitCredits(invited.Pet,TamagochiActivity.Socialize)!=1 ||
+                    HabitCredits(inviter.Pet,TamagochiActivity.Play)!=0 || HabitCredits(invited.Pet,TamagochiActivity.Play)!=0)throw new Exception("Shared ball must teach Socialize, never Play or one credit per contact");
                 completed.Add(new{activity="Ball",initiator=inviter.Id,partner=invited.Id,passes=groundGame.CompletedPasses,weights=inviter.Pet.SocialSelection.LastCandidates,
                     inviterMemories=inviter.Pet.History.Events.Where(e=>e.Source=="shared-ball").ToArray(),peerMemories=invited.Pet.History.Events.Where(e=>e.Source=="shared-ball").ToArray(),
                     relationshipsBefore=ballRelationships,relationshipsAfter=JsonSerializer.Serialize(pet.SocialLinks),finalNeedDelta});
             }
             Save();var loaded=SaveStore.Load(savePath,out _);
-            if(loaded.GardenEggs.Count!=2 || !loaded.GardenEggs[0].Chao!.History.Events.Any(e=>e.Source=="shared-ball") || loaded.GardenEggs[0].Id!="partner-b")throw new Exception("Partner memory save/load lost identity or experience");
+            if(loaded.GardenEggs.Count!=2 || !loaded.GardenEggs[0].Tamagochi!.History.Events.Any(e=>e.Source=="shared-ball") || loaded.GardenEggs[0].Id!="partner-b")throw new Exception("Partner memory save/load lost identity or experience");
             var restored=ExpeditionRoster.Available(loaded).ToDictionary(c=>c.Id,c=>c.State);
-            if(ChaoSocialPartnerScorer.Evaluate(loaded,"partner-b",restored["partner-b"],"partner-c").MemoryContribution<=0)throw new Exception("Restored experience did not affect subsequent selection");
+            if(TamagochiSocialPartnerScorer.Evaluate(loaded,"partner-b",restored["partner-b"],"partner-c").MemoryContribution<=0)throw new Exception("Restored experience did not affect subsequent selection");
             GD.Print("PARTNER_BALL_OK: real main/resident alternating ground games, stable reciprocal memory, exactly existing pass rewards, save/load");
             await Fixture(true);ClearLeases();actors[1].Pet.Energy=30;
             beach=new(){IsBeachBall=true};world.AddChild(beach);beach.BeginPlay(friend,pet);
-            ballGame.Advance(ChaoThought.Minimum,pet,actors,new[]{actors[1]},new[]{beach});
+            ballGame.Advance(TamagochiThought.Minimum,pet,actors,new[]{actors[1]},new[]{beach});
             for(int n=0;n<1500 && ballGame.Active;n++){beach.Advance(.05f);ballGame.Advance(.05f,pet,actors,new[]{actors[1]},new[]{beach});}
             if(ballGame.Active || actors.Any(c=>c.Pet.History.Events.Any(e=>e.Source=="shared-ball" || e.Source=="ball-invitation")))throw new Exception("Tired refusal created false shared/negative partner memory");
-            beach.BeginPlay(friend,pet);ballGame.Advance(ChaoThought.Minimum,pet,actors,new[]{actors[2]},new[]{beach});ballGame.Advance(101,pet,actors,actors,new[]{beach});
+            beach.BeginPlay(friend,pet);ballGame.Advance(TamagochiThought.Minimum,pet,actors,new[]{actors[2]},new[]{beach});ballGame.Advance(101,pet,actors,actors,new[]{beach});
             if(ballGame.Active || actors.Any(c=>c.Pet.History.Events.Any(e=>e.Source=="shared-ball")))throw new Exception("Timed-out ball game credited shared completion");
             await Fixture(true);ClearLeases();AdapterFor(actors[1].Actor).ReserveSocial();Prefer(actors[0],actors[1]);
             // Reset introductions only; the favored atomic participant must remain protected.
@@ -212,7 +212,7 @@ public partial class GardenGame
             // Keep the original no-eligible-action assertion using genuinely satisfied social needs.
             foreach(var c in actors)c.Pet.SocialNeed=0;
             if(SocialActivityTargets(friend)!=0)throw new Exception("No-repeatable-activity fixture invented social availability");
-            MainActivity.Select(true);if(MainActivity.Coordinator.SelectedActivity==ChaoActivity.Socialize)throw new Exception("No eligible social activity did not fall back");
+            MainActivity.Select(true);if(MainActivity.Coordinator.SelectedActivity==TamagochiActivity.Socialize)throw new Exception("No eligible social activity did not fall back");
             GD.Print("PARTNER_SAFETY_OK: reserved actor protected, no repeatable social activity remains unavailable");
             if(OS.GetCmdlineUserArgs().Contains("--activity-habits-check"))await CheckHabitExecutors(restored["partner-b"]);
             File.WriteAllText(Path.Combine(directory,"partner-check.json"),JsonSerializer.Serialize(new{passed=true,introCounts,musicCounts,ballCounts,completed,

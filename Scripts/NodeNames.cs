@@ -8,8 +8,8 @@ namespace Mori;
 internal static class NodeNames
 {
     internal static readonly NodePath MoodOrb=new("MoodOrb");
-    internal static readonly NodePath ChaoCollider=new("ChaoCollider");
-    internal static readonly NodePath ChaoCue=new("ChaoCue");
+    internal static readonly NodePath TamagochiCollider=new("TamagochiCollider");
+    internal static readonly NodePath TamagochiCue=new("TamagochiCue");
     internal static readonly NodePath Tears=new("Tears");
     internal static readonly NodePath WateringCan=new("WateringCan");
     internal static readonly NodePath ShellContact=new("ShellContact");

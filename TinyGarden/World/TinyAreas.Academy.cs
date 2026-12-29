@@ -5,7 +5,7 @@ namespace Mori.Tiny;
 
 public static partial class TinyAreas
 {
-    // CHAO ACADEMY — the school off Garden Plaza (3D: entrance hall with benches and the lesson
+    // TAMAGOCHI ACADEMY — the school off Garden Plaza (3D: entrance hall with benches and the lesson
     // board, the class desk, four pupil seats facing the teacher, a closed door reserved for the
     // doctor's office). Lessons stay in the 3D game: in 2D the school is a place to walk through.
     public static TinyAreaDefinition Academy()
@@ -13,7 +13,7 @@ public static partial class TinyAreas
         var walk=new TinyRect(V(180,170),V(1220,900));
         var props=new List<TinyProp>
         {
-            new("areas/academy/entrance",V(700,160),1,null,Label:"CHAO ACADEMY"),
+            new("areas/academy/entrance",V(700,160),1,null,Label:"TAMAGOCHI ACADEMY"),
             new("areas/academy/shop_stall",V(470,560),1,new TinyRect(V(380,510),V(560,572)),Label:"CLASS DESK"),
             new("areas/academy/notice_board",V(940,560),1,new TinyEllipse(V(940,554),V(40,14)),Label:"LESSON BOARD"),
             Flat("areas/academy/doorway",230,640),
@@ -28,7 +28,7 @@ public static partial class TinyAreas
         props.AddRange(Arch("shared/props/arch_wood",700,915,58));
         return new TinyAreaDefinition
         {
-            Id="chao-academy",Title="CHAO ACADEMY",Size=V(1400,1000),DefaultSpawn=V(700,700),Base=TinySurface.Floor,Walkable=walk,
+            Id="tamagochi-academy",Title="TAMAGOCHI ACADEMY",Size=V(1400,1000),DefaultSpawn=V(700,700),Base=TinySurface.Floor,Walkable=walk,
             Patches=new[]{
                 new TinyPatch(TinySurface.Wood,TinyRect.At(200,190,1000,700),6),
                 new TinyPatch(TinySurface.Moss,new TinyEllipse(V(700,420),V(330,120)),10),
@@ -37,7 +37,7 @@ public static partial class TinyAreas
             Gates=new[]{new TinyGate("academy-plaza",V(700,880),46,V(0,1))},
             Arrivals=new[]{new TinyArrival("plaza-academy",V(700,760),V(0,-1))},
             RestSpots=new[]{V(420,820),V(980,820)},
-            ChaoSlots=new[]{V(460,460),V(620,460),V(780,460),V(940,460),V(700,620),V(380,700),V(1020,700)},
+            TamagochiSlots=new[]{V(460,460),V(620,460),V(780,460),V(940,460),V(700,620),V(380,700),V(1020,700)},
             CameraZoom=1,EdgeColour="8a6a4c"
         };
     }

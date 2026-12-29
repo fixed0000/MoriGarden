@@ -9,7 +9,7 @@ using Godot;
 namespace Mori;
 
 // --garden-navigation-check: reproducible garden navigation scenarios plus a long
-// four-Chao autonomy run. The observer below only reads runtime state, so the same
+// four-Tamagochi autonomy run. The observer below only reads runtime state, so the same
 // harness measures the navigation before and after a change under equal conditions.
 public partial class GardenGame
 {
@@ -21,14 +21,14 @@ public partial class GardenGame
     {
         public string Id="";
         public CharacterBody3D Body=null!;
-        public Func<ChaoMotion> Motion=null!;
+        public Func<TamagochiMotion> Motion=null!;
         public Func<Vector3> Goal=null!;
         public Func<string> Activity=null!;
         public Func<string> Perch=()=>"";
         public Func<string> Executor=()=>"";
         public Func<int> Replans=()=>0;
         public Func<bool> IntendedWater=null!;
-        public Func<ChaoLeisure> Leisure=null!;
+        public Func<TamagochiLeisure> Leisure=null!;
         public int LastSteps=-1, Episodes, Goals, Reached, WaterEntries, InvalidWater, UnsupportedFrames, Frames, LeisureStartOk, LeisureStartFail;
         public float Intent, Stalled, Current, Longest, Travelled, Slow, SlowCurrent, SlowLongest;
         public int SlowEpisodes;
@@ -58,10 +58,10 @@ public partial class GardenGame
 
     private NavTrack TrackMori() => new()
     {
-        Id="main", Body=friend, Motion=()=>chaoMotion, Goal=()=>wanderTarget, Leisure=()=>moriLeisure,
+        Id="main", Body=friend, Motion=()=>tamagochiMotion, Goal=()=>wanderTarget, Leisure=()=>moriLeisure,
         Activity=()=>MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None", Executor=()=>MainActivity.Coordinator.CurrentExecutor, Replans=()=>moriWander.ReplanTotal+moriLeisure.ReplanTotal,
-        Perch=()=>moriPillar.Active ? " perch "+moriPillar.StageName : chaoMotion.OnCliffRoute ? " rock route" : "",
-        IntendedWater=()=>swimmingTrip || chaoMotion.LeavingPond || moriIslandNap.IsVisiting || chaoMotion.OnCliffRoute || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Wander,
+        Perch=()=>moriPillar.Active ? " perch "+moriPillar.StageName : tamagochiMotion.OnCliffRoute ? " rock route" : "",
+        IntendedWater=()=>swimmingTrip || tamagochiMotion.LeavingPond || moriIslandNap.IsVisiting || tamagochiMotion.OnCliffRoute || MainActivity.Coordinator.SelectedActivity!=TamagochiActivity.Wander,
     };
 
     private NavTrack TrackResident(GardenEgg egg) => new()
@@ -69,7 +69,7 @@ public partial class GardenGame
         Id=egg.Data.Id, Body=egg, Motion=()=>egg.Motion, Goal=()=>egg.WanderGoal, Leisure=()=>egg.LeisureExecutor,
         Activity=()=>egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None", Executor=()=>egg.ActivityAdapter.Coordinator.CurrentExecutor, Replans=()=>egg.Wander.ReplanTotal+egg.LeisureExecutor.ReplanTotal,
         Perch=()=>egg.Perch.Active ? " perch "+egg.Perch.StageName : egg.Motion.OnCliffRoute ? " rock route" : "",
-        IntendedWater=()=>egg.CalledByPlayer || egg.Motion.OnCliffRoute || egg.ActivityAdapter.Coordinator.SelectedActivity!=ChaoActivity.Wander,
+        IntendedWater=()=>egg.CalledByPlayer || egg.Motion.OnCliffRoute || egg.ActivityAdapter.Coordinator.SelectedActivity!=TamagochiActivity.Wander,
     };
 
     // A true stall: the executor keeps asking for movement for 2.5 s, yet the body neither
@@ -150,7 +150,7 @@ public partial class GardenGame
     {
         try
         {
-            SetPhysicsProcess(false);ChaoMotion.TraceClimb=true; // route detail in the stall log
+            SetPhysicsProcess(false);TamagochiMotion.TraceClimb=true; // route detail in the stall log
             string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
             string input=OS.GetEnvironment("MORI_NAV_INPUT");
             if(!File.Exists(input))throw new Exception("An isolated copied save is required in MORI_NAV_INPUT.");
@@ -169,15 +169,15 @@ public partial class GardenGame
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
                 pet=SaveStore.Load(input,out _);clock+=600;pet.GardenSeconds=clock;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))
                 {st.Energy=85;st.Fullness=85;st.Fun=70;st.SocialNeed=40;st.Joy=65;st.CourtshipReadiness=0;}
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
                 GD.Seed(seed);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            GardenEgg[] Residents()=>world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+            GardenEgg[] Residents()=>world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
             StaticBody3D Wall(Vector3 center,Vector3 size)
             {
                 var wall=new StaticBody3D{Name="NavigationCheckWall",Position=center,CollisionLayer=1};
@@ -187,7 +187,7 @@ public partial class GardenGame
             void HoldWander(GardenActivityAdapter adapter,PetState st)
             {
                 adapter.Reset();adapter.Begin(0,st,ActivityContext,false,false,false,false);
-                adapter.Coordinator.Adopt(ChaoActivity.Wander,"navigation check",ActivityInterruptibility.LongOptional);
+                adapter.Coordinator.Adopt(TamagochiActivity.Wander,"navigation check",ActivityInterruptibility.LongOptional);
                 adapter.Begin(0,st,ActivityContext,false,false,false,false);
             }
 
@@ -209,7 +209,7 @@ public partial class GardenGame
                     for(int i=0;i<routes.Length && i<residents.Length;i++)
                     {
                         var egg=residents[i];egg.Position=routes[i].Start;egg.Rotation=new(0,Mathf.Atan2(routes[i].Goal.X-routes[i].Start.X,routes[i].Goal.Z-routes[i].Start.Z),0);
-                        Calm(egg.Chao!);HoldWander(egg.ActivityAdapter,egg.Chao!);egg.SetWanderGoal(routes[i].Goal,seconds+10);
+                        Calm(egg.Tamagochi!);HoldWander(egg.ActivityAdapter,egg.Tamagochi!);egg.SetWanderGoal(routes[i].Goal,seconds+10);
                         moving.Add(egg);tracks.Add(TrackResident(egg));
                     }
                 }
@@ -220,7 +220,7 @@ public partial class GardenGame
                     pet.GardenSeconds+=dt;
                     MoveFriend(dt);
                     foreach(var egg in moving)egg.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());
-                    ResolveChaoContacts();
+                    ResolveTamagochiContacts();
                     foreach(var tr in tracks)ObserveNavigation(tr,t,dt,true);
                     activities.Add(tracks[0].Activity());
                     if(wanderTarget.DistanceTo(current)>.05f){replans++;current=wanderTarget;if(firstReplan<0)firstReplan=t;}
@@ -240,29 +240,29 @@ public partial class GardenGame
                 await Fixture();
                 var residents=Residents();for(int i=0;i<residents.Length;i++)residents[i].Position=new(60+i*3,0,40);
                 setup?.Invoke();await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                var first=ChaoLeisure.Routes[routeIndex][0];
+                var first=TamagochiLeisure.Routes[routeIndex][0];
                 friend.Position=first+new Vector3(-2.5f,0,1.5f);friend.Rotation=Vector3.Zero;Calm(pet);pet.Fun=20;
                 MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
-                MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
+                MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);
                 moriLeisure.BindContext(pet,LeisureDestinationCatalog.Area,"main");
                 var track=TrackMori();int okBefore=moriLeisure.Completions,failBefore=moriLeisure.Failures;
                 string history=JsonSerializer.Serialize(new{pet.History,pet.ActivityHabits});
                 moriLeisure.BeginRoute(routeIndex);
                 var routeAction=MainActivity.Coordinator.Lifecycle!.Current;
-                if(routeAction is not {Type:"Leisure route",Phase:ChaoActionPhase.Approaching})
+                if(routeAction is not {Type:"Leisure route",Phase:TamagochiActionPhase.Approaching})
                     throw new InvalidOperationException("Leisure itinerary did not acquire its runtime action");
                 float t=0;int maxWaypoint=0;Vector3? lastAim=null;
                 for(int f=0;t<seconds && moriLeisure.Active;f++,t+=dt)
                 {
                     pet.GardenSeconds+=dt;
-                    if(!MainActivity.Allows(ChaoActivity.Leisure))MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
+                    if(!MainActivity.Allows(TamagochiActivity.Leisure))MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);
                     lastAim=moriLeisure.CurrentWaypointForReport ?? lastAim;
                     MoveFriend(dt);ObserveNavigation(track,t,dt,true);maxWaypoint=Math.Max(maxWaypoint,moriLeisure.WaypointIndex);
                     if(f%400==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 }
                 bool succeeded=moriLeisure.Completions>okBefore,failed=moriLeisure.Failures>failBefore;
-                if(succeeded && (routeAction.Outcome!=ChaoActionOutcome.Success || moriLeisure.Completions!=okBefore+1) ||
-                    failed && routeAction.Outcome!=ChaoActionOutcome.ExecutionFailed)
+                if(succeeded && (routeAction.Outcome!=TamagochiActionOutcome.Success || moriLeisure.Completions!=okBefore+1) ||
+                    failed && routeAction.Outcome!=TamagochiActionOutcome.ExecutionFailed)
                     throw new InvalidOperationException("Leisure executor and runtime history disagree");
                 bool learned=history!=JsonSerializer.Serialize(new{pet.History,pet.ActivityHabits});
                 var endAt=friend.Position;var endAim=lastAim;string blocker="none";
@@ -299,21 +299,21 @@ public partial class GardenGame
                 Tilted(new(44,.35f,25),20);Tilted(new(52,.9f,25),55);Wall(new(44,0,33),new(2,2,2));
                 Wall(new(22,.6f,20),new(.3f,1.2f,3));
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                ulong q0=ChaoGroundNavigation.Queries;
-                var a=ChaoGroundNavigation.CheckPoint(friend,new(20,0,16),garden,0);Probe("A safe point",a.Ok,a.Reason);
-                var b=ChaoGroundNavigation.CheckPoint(friend,new(300,0,300),NavigationContext.Open,0);Probe("B missing support",!b.Ok && b.Reason==GroundRejection.NoSupport,b.Reason);
-                var c=ChaoGroundNavigation.CheckPoint(friend,new(22,0,30),garden,0);Probe("C obstacle",!c.Ok,c.Reason);
-                var d=ChaoGroundNavigation.CheckSegment(friend,new(28,0,14),new(32,0,14),garden);Probe("D narrow passage (0.2 m < body)",d!=GroundRejection.None,d);
-                var e=ChaoGroundNavigation.CheckSegment(friend,new(34,0,14),new(38,0,14),garden);Probe("E safe passage (1.2 m)",e==GroundRejection.None,e);
-                var f=ChaoGroundNavigation.CheckSegment(friend,new(-23.8f,0,-9),new(3.8f,0,-9),garden);Probe("F pond is not dry land",f==GroundRejection.Water,f);
+                ulong q0=TamagochiGroundNavigation.Queries;
+                var a=TamagochiGroundNavigation.CheckPoint(friend,new(20,0,16),garden,0);Probe("A safe point",a.Ok,a.Reason);
+                var b=TamagochiGroundNavigation.CheckPoint(friend,new(300,0,300),NavigationContext.Open,0);Probe("B missing support",!b.Ok && b.Reason==GroundRejection.NoSupport,b.Reason);
+                var c=TamagochiGroundNavigation.CheckPoint(friend,new(22,0,30),garden,0);Probe("C obstacle",!c.Ok,c.Reason);
+                var d=TamagochiGroundNavigation.CheckSegment(friend,new(28,0,14),new(32,0,14),garden);Probe("D narrow passage (0.2 m < body)",d!=GroundRejection.None,d);
+                var e=TamagochiGroundNavigation.CheckSegment(friend,new(34,0,14),new(38,0,14),garden);Probe("E safe passage (1.2 m)",e==GroundRejection.None,e);
+                var f=TamagochiGroundNavigation.CheckSegment(friend,new(-23.8f,0,-9),new(3.8f,0,-9),garden);Probe("F pond is not dry land",f==GroundRejection.Water,f);
                 float rampY(float degrees,Vector3 at)=>at.Y+.1f/Mathf.Cos(Mathf.DegToRad(degrees));
-                var g=ChaoGroundNavigation.CheckPoint(friend,new(44,0,25),garden,rampY(20,new(44,.35f,25)),.3f,checkBody:false);Probe("G supported slope",g.Ok,g.Reason);
-                var h=ChaoGroundNavigation.CheckPoint(friend,new(52,0,25),garden,rampY(55,new(52,.9f,25)),.3f,checkBody:false);Probe("H steep slope",!h.Ok && h.Reason==GroundRejection.SteepSlope,h.Reason);
-                var i=ChaoGroundNavigation.CheckPoint(friend,new(44,0,33),garden,0);Probe("I height difference",!i.Ok && i.Reason==GroundRejection.HeightStep,i.Reason);
-                var m=ChaoGroundNavigation.FindDetour(friend,new(19,0,20),new(25,0,20),garden);
-                Probe("M detour uses checked points",m is Vector3 via && ChaoGroundNavigation.CheckSegment(friend,new(19,0,20),via,garden)==GroundRejection.None &&
-                    ChaoGroundNavigation.CheckSegment(friend,via,new(25,0,20),garden)==GroundRejection.None,m?.ToString() ?? "none");
-                Probe("Physics query budget for A–M",ChaoGroundNavigation.Queries-q0<400,ChaoGroundNavigation.Queries-q0);
+                var g=TamagochiGroundNavigation.CheckPoint(friend,new(44,0,25),garden,rampY(20,new(44,.35f,25)),.3f,checkBody:false);Probe("G supported slope",g.Ok,g.Reason);
+                var h=TamagochiGroundNavigation.CheckPoint(friend,new(52,0,25),garden,rampY(55,new(52,.9f,25)),.3f,checkBody:false);Probe("H steep slope",!h.Ok && h.Reason==GroundRejection.SteepSlope,h.Reason);
+                var i=TamagochiGroundNavigation.CheckPoint(friend,new(44,0,33),garden,0);Probe("I height difference",!i.Ok && i.Reason==GroundRejection.HeightStep,i.Reason);
+                var m=TamagochiGroundNavigation.FindDetour(friend,new(19,0,20),new(25,0,20),garden);
+                Probe("M detour uses checked points",m is Vector3 via && TamagochiGroundNavigation.CheckSegment(friend,new(19,0,20),via,garden)==GroundRejection.None &&
+                    TamagochiGroundNavigation.CheckSegment(friend,via,new(25,0,20),garden)==GroundRejection.None,m?.ToString() ?? "none");
+                Probe("Physics query budget for A–M",TamagochiGroundNavigation.Queries-q0<400,TamagochiGroundNavigation.Queries-q0);
             }
 
             await Fixture();
@@ -328,9 +328,9 @@ public partial class GardenGame
             await Scenario("short-wall-detour",new(18,0,14),new(26,0,14),25,()=>Wall(new(22,.6f,14),new(.3f,1.2f,3)));
             await Scenario("enclosed-goal",new(18,0,14),new(26,0,14),25,()=>
             {Wall(new(24.5f,.6f,14),new(.3f,1.2f,3.3f));Wall(new(27.5f,.6f,14),new(.3f,1.2f,3.3f));Wall(new(26,.6f,12.5f),new(3.3f,1.2f,.3f));Wall(new(26,.6f,15.5f),new(3.3f,1.2f,.3f));});
-            await Scenario("two-chao-head-on",new(18,0,14),new(25,0,14),25,residentRoutes:r=>new[]{(new Vector3(25,0,14),new Vector3(18,0,14))});
-            await Scenario("three-chao-crossing",new(18,0,14),new(25,0,14),25,residentRoutes:r=>new[]{(new Vector3(21.5f,0,10.5f),new Vector3(21.5f,0,17.5f)),(new Vector3(25,0,14.2f),new Vector3(18,0,14.2f))});
-            await Scenario("standing-chao-ahead",new(18,0,14),new(25,0,14),25,setup:()=>{var r=Residents();if(r.Length>0){r[0].Position=new(21.5f,0,14);r[0].Rotation=Vector3.Zero;}});
+            await Scenario("two-tamagochi-head-on",new(18,0,14),new(25,0,14),25,residentRoutes:r=>new[]{(new Vector3(25,0,14),new Vector3(18,0,14))});
+            await Scenario("three-tamagochi-crossing",new(18,0,14),new(25,0,14),25,residentRoutes:r=>new[]{(new Vector3(21.5f,0,10.5f),new Vector3(21.5f,0,17.5f)),(new Vector3(25,0,14.2f),new Vector3(18,0,14.2f))});
+            await Scenario("standing-tamagochi-ahead",new(18,0,14),new(25,0,14),25,setup:()=>{var r=Residents();if(r.Length>0){r[0].Position=new(21.5f,0,14);r[0].Rotation=Vector3.Zero;}});
             await LeisureScenario("leisure-route-0",0,240);
             await LeisureScenario("leisure-route-2",2,240);
             await LeisureScenario("leisure-detour",0,240,()=>Wall(new(20.5f,.6f,12),new(.4f,1.2f,6)));
@@ -360,28 +360,28 @@ public partial class GardenGame
             await Fixture();
             {
                 var resident=Residents()[0];
-                var state=resident.Chao!;
+                var state=resident.Tamagochi!;
                 var adapter=resident.ActivityAdapter;
                 Calm(state);
                 adapter.Begin(0,state,ActivityContext,false,false,false,false);
-                adapter.Coordinator.Adopt(ChaoActivity.Wander,"ChaoWander",ActivityInterruptibility.LongOptional);
+                adapter.Coordinator.Adopt(TamagochiActivity.Wander,"TamagochiWander",ActivityInterruptibility.LongOptional);
                 adapter.Begin(0,state,ActivityContext,false,false,false,false);
                 var wanderAction=adapter.Coordinator.Lifecycle!.Current;
                 adapter.Begin(5.1f,state,ActivityContext,false,false,false,false);
                 adapter.Select(true);
                 Integration("Resident can finish a Wander period without arriving",
-                    wanderAction?.Outcome==ChaoActionOutcome.PeriodElapsed && wanderAction.Navigation!="Arrived",
+                    wanderAction?.Outcome==TamagochiActionOutcome.PeriodElapsed && wanderAction.Navigation!="Arrived",
                     wanderAction?.Outcome.ToString() ?? "No runtime action");
 
                 adapter.Reset();
                 adapter.Begin(0,state,ActivityContext,false,false,false,false);
-                adapter.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);
+                adapter.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);
                 resident.LeisureExecutor.BeginRoute(0);
                 var routeAction=adapter.Coordinator.Lifecycle.Current;
                 string before=JsonSerializer.Serialize(new{state.History,state.ActivityHabits});
                 resident.Hold(resident.Position+Vector3.Up,false,0);
                 Integration("Resident pickup cancels the itinerary without visit credit",
-                    routeAction is {Outcome:ChaoActionOutcome.Cancelled,Cleanup:"Released"} &&
+                    routeAction is {Outcome:TamagochiActionOutcome.Cancelled,Cleanup:"Released"} &&
                     before==JsonSerializer.Serialize(new{state.History,state.ActivityHabits}),
                     routeAction?.EndReason ?? "No runtime action");
                 resident.Release(Vector3.Zero,false);
@@ -392,12 +392,12 @@ public partial class GardenGame
                 friend.Position=new(20,0,14);
                 var box=new[]{Wall(new(20,.6f,13.4f),new(1.5f,1.2f,.2f)),Wall(new(20,.6f,14.6f),new(1.5f,1.2f,.2f)),Wall(new(19.4f,.6f,14),new(.2f,1.2f,1.5f)),Wall(new(20.6f,.6f,14),new(.2f,1.2f,1.5f))};
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                ChaoLeisure.ForgetReachability();moriLeisure.BindContext(pet,LeisureDestinationCatalog.Area,"main");
+                TamagochiLeisure.ForgetReachability();moriLeisure.BindContext(pet,LeisureDestinationCatalog.Area,"main");
                 int enclosed=moriLeisure.InspectTargets(friend);
                 Integration("Route C unreachable first waypoint is not offered although waypoints have floor",enclosed==0,$"{enclosed} available");
                 foreach(var w in box)w.Free();temporary.RemoveAll(n=>!IsInstanceValid(n));
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                ChaoLeisure.ForgetReachability();int open=moriLeisure.InspectTargets(friend);
+                TamagochiLeisure.ForgetReachability();int open=moriLeisure.InspectTargets(friend);
                 Integration("Route F availability returns after the obstruction is removed",open>0,$"{open} available");
             }
             async Task<float> Walk(float seconds){float moved=0;for(float t=0;t<seconds;t+=dt){var b=friend.Position;pet.GardenSeconds+=dt;MoveFriend(dt);moved+=FlatDistance(b,friend.Position);}await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);return moved;}
@@ -429,14 +429,14 @@ public partial class GardenGame
                 var old=pet;
                 var roster=new Dictionary<string,PetState>{{"main",old}};
                 var editorDirectory=Path.Combine(directory,"navigation-editor-rebind");
-                var bridge=new ChaoEditorBridge(editorDirectory);
+                var bridge=new TamagochiEditorBridge(editorDirectory);
                 bridge.Poll(roster,true);
                 var snapshot=System.Text.Json.Nodes.JsonNode.Parse(
-                    File.ReadAllText(Path.Combine(editorDirectory,"chao-editor-state.json")))!;
+                    File.ReadAllText(Path.Combine(editorDirectory,"tamagochi-editor-state.json")))!;
                 var request=new System.Text.Json.Nodes.JsonObject{
                     ["session"]=snapshot["session"]!.DeepClone(),["id"]="navigation-name-edit",["target"]="main",
                     ["patch"]=new System.Text.Json.Nodes.JsonObject{["Name"]="Navigation rebind"}};
-                File.WriteAllText(Path.Combine(editorDirectory,"chao-editor-request.json"),request.ToJsonString());
+                File.WriteAllText(Path.Combine(editorDirectory,"tamagochi-editor-request.json"),request.ToJsonString());
                 pet=bridge.Poll(roster,true) ?? throw new Exception("Editor did not apply navigation fixture edit");
                 navigationWanderOnly=false;
                 RebindGardenExecutors("main",pet);
@@ -450,7 +450,7 @@ public partial class GardenGame
             }
             navigationWanderOnly=false;
 
-            // ---- Long four-Chao autonomy through the normal _PhysicsProcess. ----
+            // ---- Long four-Tamagochi autonomy through the normal _PhysicsProcess. ----
             int autoStalls=0,autoInvalidWater=0,autoUnsupported=0,autoLeisureOk=0;
             await Fixture();
             {
@@ -483,18 +483,18 @@ public partial class GardenGame
                     repeatedStallGoals=tracks.Sum(t=>t.RepeatedStallGoals), seed,
                 };
                 autoStalls=totals.trueStalls;autoInvalidWater=totals.invalidWaterEntries;autoUnsupported=totals.unsupportedFrames;autoLeisureOk=totals.leisureSucceeded;
-                var report=new{name="four-chao-autonomy",totals,actors=tracks.Select(t=>t.Report()).ToArray()};
+                var report=new{name="four-tamagochi-autonomy",totals,actors=tracks.Select(t=>t.Report()).ToArray()};
                 scenarios.Add(report);GD.Print("NAV_AUTONOMY: "+JsonSerializer.Serialize(report));
             }
             foreach(var n in temporary)if(IsInstanceValid(n))n.Free();
             // ---- Acceptance criteria for stage 3.1 (reported always; enforced with MORI_NAV_ASSERT=1). ----
             var assertions=new List<object>();
             void Criterion(string name,bool ok){assertions.Add(new{name,ok});if(!ok)probeFailures.Add(name);GD.Print($"NAV_CRITERION: {(ok ? "PASS" : "FAIL")} {name}");}
-            foreach(var n in new[]{"open-ground","tree","feeding-area","bed","wide-gap","short-wall-detour","standing-chao-ahead"})
+            foreach(var n in new[]{"open-ground","tree","feeding-area","bed","wide-gap","short-wall-detour","standing-tamagochi-ahead"})
                 Criterion($"{n}: reachable goal is reached",results[n].Outcome=="Reached");
             foreach(var n in new[]{"narrow-gap","enclosed-goal"})
                 Criterion($"{n}: unreachable goal is replaced quickly, no long pressing",results[n].Outcome!="Timed out" && results[n].LongestSlow<8);
-            foreach(var n in new[]{"two-chao-head-on","three-chao-crossing","standing-chao-ahead"})
+            foreach(var n in new[]{"two-tamagochi-head-on","three-tamagochi-crossing","standing-tamagochi-ahead"})
                 Criterion($"{n}: no long mutual blocking (stall < 4 s)",longestStalls[n]<4);
             Criterion("pond-boundary: dry Wander never enters the pond",results["pond-boundary"].InvalidWater==0);
             Criterion("leisure-route-0: full four-point route completes and records experience",results["leisure-route-0"].Outcome=="Reached" && results["leisure-route-0"].Learned);

@@ -22,7 +22,7 @@ public sealed class DiscoveryRecord
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public float? Liking { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public ChaoFindFeeling? Feeling { get; set; }
+    public TamagochiFindFeeling? Feeling { get; set; }
 }
 public sealed class DiscoveryMemory
 {
@@ -61,19 +61,19 @@ public sealed class DiscoveryMemory
         }
         record.NoticedAt=now;record.ObservedRevision=Math.Max(record.ObservedRevision,revision);return record;
     }
-    public bool Complete(DiscoveryDefinition item,PetState state,double now,ChaoFindPlan? find=null)
+    public bool Complete(DiscoveryDefinition item,PetState state,double now,TamagochiFindPlan? find=null)
     {
         var old=Find(item.Id);
         if(old?.Visits>0 && old.StudiedRevision>=item.Revision && (!item.Repeatable || now-old.StudiedAt<Math.Max(600,item.RepeatSeconds)))return false;
         var record=Notice(item.Id,now,item.Revision);record.Visits=Math.Min(15,record.Visits+1);record.StudiedAt=now;record.StudiedRevision=item.Revision;LastFinished=now;
         if(Rewarded.Count<64 && Rewarded.Add(item.Id))
         {
-            Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .035f : ChaoFindReactions.Interest(find.Feeling,true)),0,1);
+            Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .035f : TamagochiFindReactions.Interest(find.Feeling,true)),0,1);
             InitiativeCredit+=.2f;
             if(InitiativeCredit>=.999f && InitiativeGained<8)
             { state.Initiative=Math.Min(990,state.Initiative+1);InitiativeGained++;InitiativeCredit=0; }
         }
-        else Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .003f : ChaoFindReactions.Interest(find.Feeling,false)),0,1);
+        else Affinity[item.Kind]=Math.Clamp(Affinity.GetValueOrDefault(item.Kind)+(find==null ? .003f : TamagochiFindReactions.Interest(find.Feeling,false)),0,1);
         if(find!=null){record.Liking=find.Liking;record.Feeling=find.Feeling;}
         return true;
     }

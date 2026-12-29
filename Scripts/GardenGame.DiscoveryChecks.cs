@@ -36,7 +36,7 @@ public partial class GardenGame
                 }
                 owner=new PetState { Curiosity=100,Initiative=900,Run=200,Bond=100,Sociability=100 };owner.GardenEggs.Clear();
                 for(int i=1;i<count;i++)owner.GardenEggs.Add(new() { Id="discovery-peer-"+i,Hatched=true,Color=i==1 ? "Black" : "Yellow",
-                    Chao=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
+                    Tamagochi=new() { Run=180,Curiosity=90,Initiative=850,Sociability=100,Energy=90,Bond=90 } });
                 owner.Expedition.LastTeamIds=ExpeditionRoster.Available(owner).Select(p=>p.Id).ToList();
                 foreach(var entry in owner.GardenEggs){var relation=owner.SocialLink("main",entry.Id,true)!;relation.Met=true;relation.Score=50;}
                 team=new(world,owner,observer);team.Discoveries.AutoScan=false;team.Plays=false;
@@ -56,7 +56,7 @@ public partial class GardenGame
                 for(int step=0;step<3000;step++)
                 {
                     var first=team.Discoveries.Sessions.FirstOrDefault(s=>s.Pet==team.Members[0]);
-                    if(count==1 && !rebound && first!=null && ChaoDecisionEngine.OwnsThought(owner,first))
+                    if(count==1 && !rebound && first!=null && TamagochiDecisionEngine.OwnsThought(owner,first))
                     {
                         var thought=owner.Deliberation;
                         var reservation=first.Reservation;
@@ -67,7 +67,7 @@ public partial class GardenGame
                         team.RefreshStates(edited);
                         owner=edited;
                         rebound=ReferenceEquals(team.Discoveries.Sessions.Single(),first) &&
-                            ReferenceEquals(edited.Deliberation,thought) && ChaoDecisionEngine.OwnsThought(edited,first) &&
+                            ReferenceEquals(edited.Deliberation,thought) && TamagochiDecisionEngine.OwnsThought(edited,first) &&
                             ReferenceEquals(team.Members[0].Pet.State,edited) && team.Members[0].Pet.Id=="main" &&
                             first.Spot==spot && reservation!=null && ReferenceEquals(first.Reservation,reservation) &&
                             team.Discoveries.Reservations.Owns(reservation) && team.Discoveries.Reservations.Count==1;
@@ -81,11 +81,11 @@ public partial class GardenGame
                 if(!called || !acknowledged || team.Members.Any(m=>owner.Expedition.Memory(m.Pet.Id).Find(flower.Definition.Id)?.Visits!=1 || m.Recoveries!=0))
                     throw new Exception($"Discovery sequence / attention / identity failed for {count}: {string.Join(';',team.Discoveries.Events)}");
                 if(team.Discoveries.Reservations.Count!=0)throw new Exception("Finished discoveries retained interaction slots");
-                if(team.Members.Any(m=>!m.Pet.State.History.Events.Any(e=>e.Source==flower.Definition.Id && e.Kind==ChaoMemoryKind.IndependentStudy)) ||
-                    !team.Members[0].Pet.State.History.Events.Any(e=>e.Source==flower.Definition.Id && e.Kind==ChaoMemoryKind.PlayerDiscovery))
+                if(team.Members.Any(m=>!m.Pet.State.History.Events.Any(e=>e.Source==flower.Definition.Id && e.Kind==TamagochiMemoryKind.IndependentStudy)) ||
+                    !team.Members[0].Pet.State.History.Events.Any(e=>e.Source==flower.Definition.Id && e.Kind==TamagochiMemoryKind.PlayerDiscovery))
                     throw new Exception("Actual research or player acknowledgement did not enter long-term memory");
                 var historyCopy=SaveStore.Snapshot(owner);
-                if(historyCopy.History.Events.Count!=owner.History.Events.Count || historyCopy.GardenEggs.Any(e=>e.Chao!.History.Events.Count==0))throw new Exception("Expedition memories did not survive a save snapshot");
+                if(historyCopy.History.Events.Count!=owner.History.Events.Count || historyCopy.GardenEggs.Any(e=>e.Tamagochi!.History.Events.Count==0))throw new Exception("Expedition memories did not survive a save snapshot");
                 if(count>1 && !owner.Expedition.Discoveries.Values.Any(m=>m.SharedRewards.Count>0))throw new Exception("Shared experience did not use existing directed relationships");
                 var subject=team.Members[0];
                 if(team.Discoveries.Start(subject,flower,new(DiscoveryChoice.Approach,4,false,false),false))throw new Exception("Recent study restarted immediately");
@@ -101,7 +101,7 @@ public partial class GardenGame
                 }
                 team.Discoveries.Start(subject,flower,new(DiscoveryChoice.Approach,4,false,false),true);
                 Advance(1,observer+Vector3.Right*30);
-                if(team.Discoveries.Sessions.Count!=0)throw new Exception("An exploring Chao did not return when the player left");
+                if(team.Discoveries.Sessions.Count!=0)throw new Exception("An exploring Tamagochi did not return when the player left");
                 Prepare();team.Discoveries.Start(subject,flower,new(DiscoveryChoice.Approach,4,false,false),true);
                 subject.Pet.State.Energy=5;Advance(1);
                 if(team.Discoveries.Sessions.Count!=0 || subject.Intent!=ExpeditionIntent.Sleep)throw new Exception("Fatigue failed to preempt study");
@@ -124,8 +124,8 @@ public partial class GardenGame
                 subject.Pet.State.Bond=0;team.Command("Call",observer);
                 if(subject.Intent==ExpeditionIntent.Follow || team.Discoveries.Sessions.Count!=0)throw new Exception("Cancelling research bypassed a low-bond response");
                 subject.Pet.State.Bond=100;
-                Prepare();subject.Pet.State.Run=0;ImportedChao.ApplyDevelopment(subject.Art,subject.Pet.State);
-                ImportedChao.MovePose(subject.Art,.5f,true,false,false,false,false,false);
+                Prepare();subject.Pet.State.Run=0;ImportedTamagochi.ApplyDevelopment(subject.Art,subject.Pet.State);
+                ImportedTamagochi.MovePose(subject.Art,.5f,true,false,false,false,false,false);
                 team.Discoveries.Start(subject,flower,new(DiscoveryChoice.Approach,4,false,false),true);Advance(10);
                 if(!subject.Transitioning || team.Discoveries.Sessions.First().PhaseTime>.05f)throw new Exception("A crawling researcher skipped its existing get-up animation");
                 subject.Pet.State.Run=200;
@@ -147,7 +147,7 @@ public partial class GardenGame
                 wall.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(3,2,.45f) } });world.AddChild(wall);
                 team.Discoveries.Scan(subject);
                 if(owner.Expedition.Memory(subject.Pet.Id).Find(flower.Definition.Id)!=null || team.Discoveries.Perception.Visible(subject,flower))
-                    throw new Exception("An occluded object leaked into Chao knowledge");
+                    throw new Exception("An occluded object leaked into Tamagochi knowledge");
                 world.RemoveChild(wall);wall.QueueFree();
                 int rays=team.Discoveries.Perception.VisibilityQueries;team.Discoveries.AutoScan=true;Advance(1200);
                 if(team.Discoveries.Perception.VisibilityQueries-rays>70)throw new Exception("Perception exceeded its periodic visibility budget");

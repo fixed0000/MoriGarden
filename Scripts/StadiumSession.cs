@@ -12,8 +12,8 @@ internal sealed class StadiumSession
     private readonly Action<string> message;
     private readonly Action<bool> showResident;
     internal StadiumUi Ui {get;}
-    internal ChaoRace? Race {get;private set;}
-    internal ChaoKarate? Fight {get;private set;}
+    internal TamagochiRace? Race {get;private set;}
+    internal TamagochiKarate? Fight {get;private set;}
     internal StadiumView? View {get;private set;}
     internal ExpeditionPet? Entrant {get;private set;}
     internal SportsEvent? Event {get;private set;}
@@ -21,7 +21,7 @@ internal sealed class StadiumSession
     internal int BoutWins {get;private set;}
     internal int Bout {get;private set;}
     internal bool InCompetition=>Race!=null || Fight!=null;
-    internal readonly ChaoSimulationContext Physiology=new("stadium",ChaoRestContext.None,illnessOnset:false);
+    internal readonly TamagochiSimulationContext Physiology=new("stadium",TamagochiRestContext.None,illnessOnset:false);
     internal bool Blocking=>InCompetition || Ui.MenuVisible;
     internal bool BetweenBouts {get;private set;}
     internal bool ResultsReady {get;private set;}
@@ -45,12 +45,12 @@ internal sealed class StadiumSession
     internal void Start(string petId,string eventId)
     {
         var entrant=ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petId);var competition=SportsCatalog.Find(eventId);
-        if(entrant==null || competition==null || !SportsCatalog.Open(competition,entrant.State) || entrant.State.Energy<15){message("Choose an eligible Chao and an unlocked competition.");return;}
+        if(entrant==null || competition==null || !SportsCatalog.Open(competition,entrant.State) || entrant.State.Energy<15){message("Choose an eligible Tamagochi and an unlocked competition.");return;}
         ClearView();Entrant=entrant;Event=competition;
         // The competition owns the entrant's physiological updates while it lasts (no garden update).
         var competitor=entrant.State;entrant.State.Physiology.Enter(Physiology,()=>InCompetition && ReferenceEquals(Entrant?.State,competitor));owner().Stadium.LastPet=petId;ticket=owner().Stadium.Begin(petId,eventId);seed=Random.Shared.Next();
         Bout=BoutWins=0;ResultsReady=BetweenBouts=false;Prize=null;elapsed=0;WatchIndex=0;showResident(false);
-        entrant.State.History.Visit("stadium","Chao Stadium");
+        entrant.State.History.Visit("stadium","Tamagochi Stadium");
         if(competition.Mode==SportMode.Race)
         {
             var entrants=new System.Collections.Generic.List<RaceEntrant>{new(petId,entrant.Color,entrant.State,seed)};
@@ -83,7 +83,7 @@ internal sealed class StadiumSession
             {
                 var result=Race.Entrants[0];Prize=SportsRewards.Apply(owner(),new(ticket,Entrant!.Id,Event!.Id,result.Place,result.FinishedAt<0 ? elapsed : result.FinishedAt,Cleared:result.FinishedAt>=0));ResultsReady=true;
                 Ui.Results(board+$"\n\n{Entrant.State.Name}: place {result.Place}\n"+(Prize?.Message ?? "Entry closed.")+(Prize?.NewRecord==true ? "\nNew personal record!" : ""),false);save();
-                ChaoSounds.Play(View.Bodies[0],"mood");
+                TamagochiSounds.Play(View.Bodies[0],"mood");
             }
         }
         else if(Fight is {} fight)
@@ -100,14 +100,14 @@ internal sealed class StadiumSession
                     Prize=SportsRewards.Apply(owner(),new(ticket,Entrant!.Id,Event!.Id,won ? 1 : 2,elapsed,BoutWins,won));ResultsReady=true;save();
                 }
                 Ui.Results($"Tournament victories: {BoutWins}/{Event!.Bouts}\n"+(BetweenBouts ? "Next bout is ready. You may continue or leave." : Prize?.Message ?? "Entry closed."),BetweenBouts,draw ? "Retry bout" : "Next bout");
-                ChaoSounds.Play(View.Bodies[0],"mood");
+                TamagochiSounds.Play(View.Bodies[0],"mood");
             }
         }
     }
     internal void Cheer()
     {
         bool heard=Race?.Cheer(Entrant!.Id) ?? Fight?.Cheer(Entrant!.Id) ?? false;
-        if(heard && View!=null){View.Celebrate();if(voiceWait<=0){ChaoSounds.Play(View.Bodies[0],"voice");voiceWait=.3f;}}
+        if(heard && View!=null){View.Celebrate();if(voiceWait<=0){TamagochiSounds.Play(View.Bodies[0],"voice");voiceWait=.3f;}}
     }
     internal void Next()
     {

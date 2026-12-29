@@ -11,7 +11,7 @@ public partial class GardenGame
         if(MountainInterior.Room.Size.X<5.7f || MountainInterior.Room.Size.Z<3.7f) throw new Exception("The cave was not enlarged");
         var lawn=world.GetChildren().OfType<MeshInstance3D>().Select(m=>m.MaterialOverride).OfType<ShaderMaterial>().First(m=>m.Shader.Code.Contains("vec3 grass"));
         if(!lawn.Shader.Code.Contains(MountainInterior.VoidDiscard)) throw new Exception("Grass shader does not clear the enlarged cave floor");
-        var furniture=world.GetNode<Node3D>("ChaoWoodenFurniture");
+        var furniture=world.GetNode<Node3D>("TamagochiWoodenFurniture");
         if(furniture.Position.X>MountainInterior.Room.Position.X+.8f || furniture.Position.Z>MountainInterior.Room.Position.Z+.8f)
             throw new Exception("Cave furniture was not placed in a corner");
         foreach(float x in new[]{MountainInterior.Room.Position.X+.35f,MountainInterior.Room.End.X-.35f})
@@ -22,16 +22,16 @@ public partial class GardenGame
                     throw new Exception($"Expanded cave corner is exposed outside the mountain: {x}/{z}");
             }
         friend.Position=new(21,0,15); friend.Rotation=Vector3.Zero;
-        ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=0 });
-        ImportedChao.MovePose(friendArt,.8f,true,false,false,false,false,false);
-        var rise=new ChaoRising(); rise.Begin(friendArt); rise.Step(friendArt,.05f);
+        ImportedTamagochi.ApplyDevelopment(friendArt,new PetState { Run=0 });
+        ImportedTamagochi.MovePose(friendArt,.8f,true,false,false,false,false,false);
+        var rise=new TamagochiRising(); rise.Begin(friendArt); rise.Step(friendArt,.05f);
         var paw=(MeshInstance3D)friendArt.FindChild("PaddleLMesh",true,false); var bounds=paw.GetAabb(); float bottom=float.MaxValue;
         for(int i=0;i<8;i++) bottom=Mathf.Min(bottom,(paw.GlobalTransform*bounds.GetEndpoint(i)).Y);
-        if(bottom<.012f) throw new Exception($"Crawling Chao drags its paw when rising: {bottom}");
+        if(bottom<.012f) throw new Exception($"Crawling Tamagochi drags its paw when rising: {bottom}");
         for(int i=0;i<100;i++)rise.Step(friendArt,1f/60);
-        ImportedChao.ClearActionPause(friendArt); ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=80 });
+        ImportedTamagochi.ClearActionPause(friendArt); ImportedTamagochi.ApplyDevelopment(friendArt,new PetState { Run=80 });
         var body=friendArt.GetChildren().OfType<Node3D>().First(n=>n is not EmotionOrb);
-        var model=(ImportedChao)friendArt;
+        var model=(ImportedTamagochi)friendArt;
         float movement=0;
         for(int i=0;i<50;i++)
         {
@@ -40,7 +40,7 @@ public partial class GardenGame
         }
         for(int i=0;i<120;i++)model._PhysicsProcess(1f/60);
         if(movement<.003f || movement>.18f || body.Rotation.Length()>.005f)
-            throw new Exception("Chao body softness is rigid, excessive, or does not settle");
+            throw new Exception("Tamagochi body softness is rigid, excessive, or does not settle");
         carrying=false; SwitchZone(GardenZone.CoastalCove);
         var coastal=world.GetNode<MeshInstance3D>("CoastalWater").MaterialOverride as ShaderMaterial;
         if(coastal==null || !coastal.GetShaderParameter("transparent_pond").AsBool()) throw new Exception("Coastal water differs from garden water");

@@ -38,19 +38,19 @@ internal static class ExpeditionCoreChecks
         check(planned.Thought.Context.PerceivedRisk==row.Assessment!.Risk &&
             planned.Thought.Context.Difficulty==row.Assessment.Difficulty,"Thought consumes the selected estimate");
         var owner=new object();
-        ChaoDecisionEngine.BeginThought(curious,owner,planned.Thought);
+        TamagochiDecisionEngine.BeginThought(curious,owner,planned.Thought);
         var diagnostic=JsonSerializer.Serialize(planned.Decision);
-        ChaoDecisionEngine.AdvanceThought(curious,owner,10);
+        TamagochiDecisionEngine.AdvanceThought(curious,owner,10);
         check(planned.Choice==DiscoveryChoice.Approach && curious.Deliberation?.State=="Resolved" &&
             diagnostic==JsonSerializer.Serialize(planned.Decision),"Resolution and diagnostics keep the committed action and assessment");
 
-        var unavailable=ChaoDecisionEngine.Evaluate(new("blocked",null,ChaoFeasibility.Unavailable,"No landing",0),new(10,10,10));
-        var zero=ChaoDecisionEngine.Evaluate(new("zero",null,ChaoFeasibility.Routine,"Allowed",0),new(0,0,0));
-        var positive=ChaoDecisionEngine.Evaluate(new("positive",null,ChaoFeasibility.Routine,"Allowed",0),new(.5f,0,0));
-        check(ChaoDecisionEngine.PickWeighted(Array.Empty<ChaoOptionScore>(),new EdgeRandom(0))==null &&
-            ChaoDecisionEngine.PickWeighted(new[]{unavailable,zero},new EdgeRandom(.5))==null &&
-            ChaoDecisionEngine.PickWeighted(new[]{zero,positive,unavailable},new EdgeRandom(0))==positive &&
-            ChaoDecisionEngine.PickWeighted(new[]{zero,positive,unavailable},new EdgeRandom(Math.BitDecrement(1d)))==positive,
+        var unavailable=TamagochiDecisionEngine.Evaluate(new("blocked",null,TamagochiFeasibility.Unavailable,"No landing",0),new(10,10,10));
+        var zero=TamagochiDecisionEngine.Evaluate(new("zero",null,TamagochiFeasibility.Routine,"Allowed",0),new(0,0,0));
+        var positive=TamagochiDecisionEngine.Evaluate(new("positive",null,TamagochiFeasibility.Routine,"Allowed",0),new(.5f,0,0));
+        check(TamagochiDecisionEngine.PickWeighted(Array.Empty<TamagochiOptionScore>(),new EdgeRandom(0))==null &&
+            TamagochiDecisionEngine.PickWeighted(new[]{unavailable,zero},new EdgeRandom(.5))==null &&
+            TamagochiDecisionEngine.PickWeighted(new[]{zero,positive,unavailable},new EdgeRandom(0))==positive &&
+            TamagochiDecisionEngine.PickWeighted(new[]{zero,positive,unavailable},new EdgeRandom(Math.BitDecrement(1d)))==positive,
             "Empty, zero and endpoint draws cannot choose a zero-weight or unavailable row");
     }
 }

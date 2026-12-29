@@ -37,10 +37,10 @@ public partial class GardenGame
             {
                 Quiet();
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))Rested(st);
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))Rested(st);
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
             // Carry Mori through a portal exactly as the player does (SwitchZone with Mori in arms).
@@ -51,10 +51,10 @@ public partial class GardenGame
             }
             async Task Put(Vector3 at)
             {
-                carrying=false;friend.Position=at;friend.Rotation=Vector3.Zero;chaoMotion.Reset();ImportedChao.ClearActionPause(friendArt);
+                carrying=false;friend.Position=at;friend.Rotation=Vector3.Zero;tamagochiMotion.Reset();ImportedTamagochi.ClearActionPause(friendArt);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             }
-            void HoldLeisure(){if(!MainActivity.Allows(ChaoActivity.Leisure))MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",ActivityInterruptibility.LongOptional);}
+            void HoldLeisure(){if(!MainActivity.Allows(TamagochiActivity.Leisure))MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",ActivityInterruptibility.LongOptional);}
             float Depth(Vector3 p)=>CoastalCove.Water.Depth(new(p.X,p.Z));
 
             // Walk/rest one destination through the real Mori update; measure water, terrain and jumps.
@@ -91,8 +91,8 @@ public partial class GardenGame
             int residentsBefore=world.GetChildren().OfType<GardenEgg>().Count();
             string personality=JsonSerializer.Serialize(pet.Personality),learned=JsonSerializer.Serialize(pet.LearnedPreferences);
             var oldEvents=pet.History.Events.Select(e=>(e.Kind,e.Source,e.Area)).ToArray();
-            var gardenBias=LeisureDestinationCatalog.All.Select(d=>ChaoLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).TotalBias).ToArray();
-            friend.Position=ChaoLeisure.Routes[1][0]+new Vector3(0,0,-1);
+            var gardenBias=LeisureDestinationCatalog.All.Select(d=>TamagochiLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).TotalBias).ToArray();
+            friend.Position=TamagochiLeisure.Routes[1][0]+new Vector3(0,0,-1);
             MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);HoldLeisure();moriLeisure.BeginRoute(1);
             for(int f=0;f<60;f++){HoldLeisure();MoveFriend(dt);}
             bool wasActive=moriLeisure.Active;
@@ -122,7 +122,7 @@ public partial class GardenGame
                 int memories=pet.History.Events.Count(e=>e.Source==d.Id);
                 var walk=await Outing(d,150);
                 var memory=pet.History.Events.FirstOrDefault(e=>e.Source==d.Id);
-                Check(walk.done && memory!=null && memory.Area==coast && memory.Kind==ChaoMemoryKind.Pleasant && pet.History.Events.Count(e=>e.Source==d.Id)>=Math.Max(1,memories),
+                Check(walk.done && memory!=null && memory.Area==coast && memory.Kind==TamagochiMemoryKind.Pleasant && pet.History.Events.Count(e=>e.Source==d.Id)>=Math.Max(1,memories),
                     $"{d.Id}: Mori walks the whole shore route and remembers it as a pleasant coastal place ({walk.seconds:0.0} s)");
                 Check(walk.maxDepth<.02f && walk.minAbove>-.12f && walk.maxJump<.2f,
                     $"{d.Id}: never in the water (max depth {walk.maxDepth:0.000}), never below the terrain ({walk.minAbove:+0.00;-0.00}), no teleport (max step {walk.maxJump:0.000} m)");
@@ -172,8 +172,8 @@ public partial class GardenGame
             {
                 await Put(CoastalCove.LandPoint(new(CoastalCove.Shore(0)+3,0,0)));
                 var sea=new Vector3(CoastalCove.Shore(0)-4,0,0);sea.Y=CoastalCove.Water.Bed(sea.X,sea.Z);
-                var probe=ChaoGroundNavigation.CheckPoint(friend,sea,NavigationContext.Coast,friend.Position.Y,3,drop:3);
-                var segment=ChaoGroundNavigation.CheckSegment(friend,friend.Position,sea,NavigationContext.Coast);
+                var probe=TamagochiGroundNavigation.CheckPoint(friend,sea,NavigationContext.Coast,friend.Position.Y,3,drop:3);
+                var segment=TamagochiGroundNavigation.CheckSegment(friend,friend.Position,sea,NavigationContext.Coast);
                 Check(probe.Reason==GroundRejection.Water && segment!=GroundRejection.None,$"coastal Leisure ground rejects sea water ({probe.Reason}, {segment})");
                 // A route whose path is walled off is not offered at all.
                 var d=LeisureDestinationCatalog.Coastal.First(x=>x.Type==LeisureDestinationType.Route);var at=LeisureAreas.Ground(coast,d.Points[0]);
@@ -181,19 +181,19 @@ public partial class GardenGame
                 foreach(var (offset,size) in new[]{(new Vector3(0,0,1.6f),new Vector3(3.6f,2,.3f)),(new Vector3(0,0,-1.6f),new Vector3(3.6f,2,.3f)),(new Vector3(1.6f,0,0),new Vector3(.3f,2,3.6f)),(new Vector3(-1.6f,0,0),new Vector3(.3f,2,3.6f))})
                 {var wall=new StaticBody3D{Position=at+offset+Vector3.Up};wall.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=size}});world.AddChild(wall);walls.Add(wall);}
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                await Put(CoastalCove.LandPoint(at+new Vector3(4,0,0)));ChaoLeisure.ForgetReachability();
+                await Put(CoastalCove.LandPoint(at+new Vector3(4,0,0)));TamagochiLeisure.ForgetReachability();
                 moriLeisure.InspectTargets(friend);
                 bool offered=pet.LeisureSelection?.Destinations.Any(x=>x.Id==d.Id && x.Available)==true;
                 foreach(var w in walls)w.Free();
                 Check(!offered,"a shore route whose waypoint is walled off is not offered (checked before it starts)");
                 // Stuck on the way: cancelled, no pleasant memory, normal behaviour again.
-                await Put(CoastalCove.LandPoint(at+new Vector3(1.5f,0,-1)));ChaoLeisure.ForgetReachability();
+                await Put(CoastalCove.LandPoint(at+new Vector3(1.5f,0,-1)));TamagochiLeisure.ForgetReachability();
                 MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);HoldLeisure();
                 var stuckRoute=LeisureDestinationCatalog.Coastal[1];
                 int Remembered()=>pet.History.Events.Where(e=>e.Source==stuckRoute.Id).Sum(e=>e.Occurrences);
                 int memories=Remembered();string habits=JsonSerializer.Serialize(pet.ActivityHabits);
                 moriLeisure.Begin(stuckRoute);var frozen=friend.Position;
-                for(int n=0;n<160 && moriLeisure.Active;n++){friend.Position=frozen;moriLeisure.Step(friend,friendArt,pet,chaoMotion,.1f,true);}
+                for(int n=0;n<160 && moriLeisure.Active;n++){friend.Position=frozen;moriLeisure.Step(friend,friendArt,pet,tamagochiMotion,.1f,true);}
                 reports.Add(new{name="stuck",active=moriLeisure.Active,reason=moriLeisure.LastFailureReason,outcome=pet.LeisureSelection?.Outcome,memories,after=Remembered()});
                 Check(!moriLeisure.Active && moriLeisure.LastFailureReason=="Leisure route blocked" && Remembered()==memories && JsonSerializer.Serialize(pet.ActivityHabits)==habits,
                     $"a walk that gets stuck is cancelled safely and is not remembered as a good experience ({moriLeisure.LastFailureReason})");
@@ -212,11 +212,11 @@ public partial class GardenGame
             }
 
             // ---- 8. Separate preferences ----
-            var gardenAfter=LeisureDestinationCatalog.All.Select(d=>ChaoLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).TotalBias).ToArray();
-            var coastalLearned=LeisureDestinationCatalog.Coastal.Select(d=>ChaoLeisurePreferenceScorer.Evaluate(pet.History,coast,d.Id).LearnedBias).ToArray();
+            var gardenAfter=LeisureDestinationCatalog.All.Select(d=>TamagochiLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).TotalBias).ToArray();
+            var coastalLearned=LeisureDestinationCatalog.Coastal.Select(d=>TamagochiLeisurePreferenceScorer.Evaluate(pet.History,coast,d.Id).LearnedBias).ToArray();
             reports.Add(new{name="preferences",gardenBefore=gardenBias,gardenAfter,coastalLearned});
             Check(gardenAfter.SequenceEqual(gardenBias) && coastalLearned.Count(b=>b>0)>=2 &&
-                LeisureDestinationCatalog.Coastal.All(d=>ChaoLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).SelectionWeight==0),
+                LeisureDestinationCatalog.Coastal.All(d=>TamagochiLeisurePreferenceScorer.Evaluate(pet.History,"garden",d.Id).SelectionWeight==0),
                 "coastal outings raise interest in coastal places only; Mori Garden preferences are unchanged");
 
             // ---- 9. Coastal Cove → Plaza → Mori Garden ----
@@ -235,9 +235,9 @@ public partial class GardenGame
                 FinishSetDownForCheck();friend.Position=setDownTo;await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame); // U.8.5в: the shared set-down
                 // The plaza gate stands at the pond's edge: set down right there, Mori may land in the shallows and paddles out (3.3).
                 bool wetAtSetDown=GardenArt.IsPondWater(setDown);float outAt=-1;
-                for(int f=0;f<60/dt;f++){pet.GardenSeconds+=dt;MoveFriend(dt);if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!chaoMotion.IsSwimmingAt(friend) && !chaoMotion.Airborne){outAt=f*dt;if(f*dt>2)break;}}
-                reports.Add(new{name="back-in-garden",carried,setDown=setDown.ToString(),at=friend.Position.ToString(),swimming=chaoMotion.IsSwimmingAt(friend),wetAtSetDown,outAt});
-                Check(active && cleared && carried && zone==GardenZone.Garden && !chaoMotion.IsSwimmingAt(friend) && friend.Position.Y<.6f && friend.Position.Y>-.1f,
+                for(int f=0;f<60/dt;f++){pet.GardenSeconds+=dt;MoveFriend(dt);if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!tamagochiMotion.IsSwimmingAt(friend) && !tamagochiMotion.Airborne){outAt=f*dt;if(f*dt>2)break;}}
+                reports.Add(new{name="back-in-garden",carried,setDown=setDown.ToString(),at=friend.Position.ToString(),swimming=tamagochiMotion.IsSwimmingAt(friend),wetAtSetDown,outAt});
+                Check(active && cleared && carried && zone==GardenZone.Garden && !tamagochiMotion.IsSwimmingAt(friend) && friend.Position.Y<.6f && friend.Position.Y>-.1f,
                     $"leaving the cove cancels its outing; Mori comes back to Mori Garden in arms and ends up on firm ground (set down {(wetAtSetDown ? "in the gate shallows" : "on land")}, dry after {outAt:0.0} s)");
                 bool kept=oldEvents.All(o=>pet.History.Events.Any(e=>e.Kind==o.Kind && e.Source==o.Source && e.Area==o.Area));
                 Check(JsonSerializer.Serialize(pet.Personality)==personality && JsonSerializer.Serialize(pet.LearnedPreferences)==learned && kept &&
@@ -249,16 +249,16 @@ public partial class GardenGame
             // ---- 10. Mori Garden as before: an existing route, then the residents ----
             {
                 await Fixture();
-                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).ToArray();
+                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).ToArray();
                 foreach(var e in residents)e.Position=new(60,0,40);
-                friend.Position=ChaoLeisure.Routes[1][0]+new Vector3(-2.5f,0,1.5f);
+                friend.Position=TamagochiLeisure.Routes[1][0]+new Vector3(-2.5f,0,1.5f);
                 var route=await Outing(LeisureDestinationCatalog.All.First(x=>x.Id=="garden/leisure/route-1"),150);
                 Check(route.done && pet.History.Events.Any(e=>e.Source=="garden/leisure/route-1" && e.Area=="garden"),$"Mori Garden route-1 completes as before and is remembered for the garden ({route.seconds:0.0} s)");
-                friend.Position=ChaoLeisure.SkySpots[0]+new Vector3(2.5f,0,1.5f);chaoMotion.Reset();ImportedChao.ClearActionPause(friendArt);
+                friend.Position=TamagochiLeisure.SkySpots[0]+new Vector3(2.5f,0,1.5f);tamagochiMotion.Reset();ImportedTamagochi.ClearActionPause(friendArt);
                 var sky=await Outing(LeisureDestinationCatalog.All.First(x=>x.Id=="garden/leisure/sky-0"),90);
                 Check(sky.done,"Mori Garden sky watching completes as before");
                 await Fixture();
-                residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+                residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
                 // The copied save has one resident stored inside a mountain ledge collider (a save-position problem
                 // outside 3.4); start everyone on open grass so the check measures behaviour, not that spot.
                 var embedded=residents.Where(e=>GardenArt.Ledges.Any(l=>Math.Abs(e.Position.X-l.Center.X)<l.Size.X*.5f && Math.Abs(e.Position.Z-l.Center.Z)<l.Size.Z*.5f && e.Position.Y<l.Center.Y+l.Size.Y*.5f-.2f)).Select(e=>e.Data.Id).ToArray();
@@ -275,7 +275,7 @@ public partial class GardenGame
                 }
                 int moved=residents.Where((e,i)=>e.Position.DistanceTo(starts[i])>.5f).Count();
                 var doing=residents.Select((e,i)=>new{id=e.Data.Id,moved=Math.Round(e.Position.DistanceTo(starts[i]),2),busy=busy[i],at=e.Position.ToString(),
-                    airborne=e.Motion.Airborne,recovering=e.Motion.Recovering,pausing=ImportedChao.Pausing(e.Art),pose=(e.Art as ImportedChao)?.PoseKind.ToString(),canAct=e.Chao!.CanAct,energy=Math.Round(e.Chao.Energy),activity=e.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "none",leisure=e.LeisureExecutor.CurrentDestinationId}).ToArray();
+                    airborne=e.Motion.Airborne,recovering=e.Motion.Recovering,pausing=ImportedTamagochi.Pausing(e.Art),pose=(e.Art as ImportedTamagochi)?.PoseKind.ToString(),canAct=e.Tamagochi!.CanAct,energy=Math.Round(e.Tamagochi.Energy),activity=e.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "none",leisure=e.LeisureExecutor.CurrentDestinationId}).ToArray();
                 reports.Add(new{name="residents",count=residents.Length,moved,doing});GD.Print("GARDENS_RESIDENTS: "+JsonSerializer.Serialize(doing));
                 Check(residents.Length>0 && busy.All(b=>b) && moved>=1 &&
                     residents.All(e=>!GardenArt.IsPondWater(e.Position) || e.SwimOuting.Active) && residents.All(e=>e.LeisureExecutor.AreaId=="garden"),

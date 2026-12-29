@@ -20,8 +20,8 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated chase check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("CHASE: "+description);}
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="run-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="run-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
-            var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)).ToArray();
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="run-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="run-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
+            var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)).ToArray();
             void Fresh(){foreach(var p in pets){p.Run=600;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=40;p.Curiosity=70;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -29,7 +29,7 @@ public partial class GardenGame
             void Clock(double seconds){pet.GardenSeconds=seconds;gardenSky.Advance(seconds,false);}
             void Gather(){player.Position=nav.Nearest(new(-3,0,11));team.Reposition(player.Position);}
             var fern=team.Members[1];
-            GD.Print("CHASE_MOUTHS "+string.Join(", ",team.Members.Select(m=>$"{m.Pet.State.Name} born {ImportedChao.MouthOf(m.Pet.Id,m.Pet.State)} has {((ImportedChao)m.Art).Mouth} shown {((ImportedChao)m.Art).MouthShown}")));
+            GD.Print("CHASE_MOUTHS "+string.Join(", ",team.Members.Select(m=>$"{m.Pet.State.Name} born {ImportedTamagochi.MouthOf(m.Pet.Id,m.Pet.State)} has {((ImportedTamagochi)m.Art).Mouth} shown {((ImportedTamagochi)m.Art).MouthShown}")));
             async System.Threading.Tasks.Task<bool> Until(Func<bool> done,float seconds,Action? each=null)
             {for(int i=0;i<seconds*60;i++){team.Step(dt,player.Position,camera);each?.Invoke();if(done())return true;if(i%(drawn ? 1 : 90)==0)await Frames(1);}return false;}
 
@@ -55,7 +55,7 @@ public partial class GardenGame
             Check(chase.Caught>0 && chase.Missed>0 && watched>0,$"Sometimes it sits down on the head and a friend watches ({chase.Caught}), sometimes it flies off ({chase.Missed})");
             Check(pets.Any(p=>p.History.Events.Count(e=>e.Source=="chase-butterfly")==1) && pets.All(p=>p.History.Events.Count(e=>e.Source=="chase-butterfly")<=1),"It is remembered, once for each Pet");
             Check(pets.Any(p=>p.Fun>42),"It was fun: "+string.Join(", ",pets.Select(p=>$"{p.Name} {p.Fun:0}")));
-            Check(team.Members.All(m=>m.CancelConflicts==0 && m.PlanRefusals==0 && !ImportedChao.ShowsFind(m.Art,m)),"No action is left behind");
+            Check(team.Members.All(m=>m.CancelConflicts==0 && m.PlanRefusals==0 && !ImportedTamagochi.ShowsFind(m.Art,m)),"No action is left behind");
 
             // Every way out in the middle of it.
             async System.Threading.Tasks.Task Start(){chase.End();Fresh();Gather();await Until(()=>team.Members.All(m=>m.ReadyForDiscovery && !m.Busy),6);for(int i=0;i<20 && chase.Flyer==null;i++)chase.AppearForCheck(player.Position);chase.Join(fern);await Until(()=>chase.Runners.Any(r=>r.Stage==MeadowChase.Stage.Run),4);}

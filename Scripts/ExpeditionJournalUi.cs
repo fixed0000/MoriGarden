@@ -199,21 +199,21 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
     // A tiny drawn sign for a feeling: no font has to know it.
     private partial class FeelingDot : Control
     {
-        internal ChaoFindFeeling? Feeling;
+        internal TamagochiFindFeeling? Feeling;
         public override void _Draw()
         {
             var c=Size/2;
-            Color color=Feeling switch{ChaoFindFeeling.Loves=>new("e0567a"),ChaoFindFeeling.Likes or ChaoFindFeeling.Proud=>new("7fae4e"),ChaoFindFeeling.Amazed=>new("eab23c"),
-                ChaoFindFeeling.Dislikes=>new("8a6fb0"),ChaoFindFeeling.Scared=>new("5a7fb5"),_=>new("b3a78f")};
-            if(Feeling==ChaoFindFeeling.Loves)
+            Color color=Feeling switch{TamagochiFindFeeling.Loves=>new("e0567a"),TamagochiFindFeeling.Likes or TamagochiFindFeeling.Proud=>new("7fae4e"),TamagochiFindFeeling.Amazed=>new("eab23c"),
+                TamagochiFindFeeling.Dislikes=>new("8a6fb0"),TamagochiFindFeeling.Scared=>new("5a7fb5"),_=>new("b3a78f")};
+            if(Feeling==TamagochiFindFeeling.Loves)
             {
                 DrawCircle(c+new Vector2(-3.6f,-2),4.4f,color);DrawCircle(c+new Vector2(3.6f,-2),4.4f,color);DrawColoredPolygon(new[]{c+new Vector2(-7.6f,.2f),c+new Vector2(7.6f,.2f),c+new Vector2(0,8.5f)},color);return;
             }
             DrawCircle(c,8,color);var face=new Color("fffaf0");
             foreach(int side in new[]{-1,1})DrawCircle(c+new Vector2(side*2.8f,-1.8f),1.3f,face);
-            if(Feeling is ChaoFindFeeling.Likes or ChaoFindFeeling.Proud)DrawArc(c+new Vector2(0,.6f),3.6f,.35f,Mathf.Pi-.35f,10,face,1.5f,true);
-            else if(Feeling==ChaoFindFeeling.Amazed)DrawCircle(c+new Vector2(0,3.2f),1.8f,face);
-            else if(Feeling is ChaoFindFeeling.Dislikes or ChaoFindFeeling.Scared)DrawArc(c+new Vector2(0,6),3.6f,Mathf.Pi+.45f,Mathf.Tau-.45f,10,face,1.5f,true);
+            if(Feeling is TamagochiFindFeeling.Likes or TamagochiFindFeeling.Proud)DrawArc(c+new Vector2(0,.6f),3.6f,.35f,Mathf.Pi-.35f,10,face,1.5f,true);
+            else if(Feeling==TamagochiFindFeeling.Amazed)DrawCircle(c+new Vector2(0,3.2f),1.8f,face);
+            else if(Feeling is TamagochiFindFeeling.Dislikes or TamagochiFindFeeling.Scared)DrawArc(c+new Vector2(0,6),3.6f,Mathf.Pi+.45f,Mathf.Tau-.45f,10,face,1.5f,true);
             else DrawLine(c+new Vector2(-3,3),c+new Vector2(3,3),face,1.5f,true);
         }
     }

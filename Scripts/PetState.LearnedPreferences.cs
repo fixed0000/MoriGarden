@@ -6,7 +6,7 @@ namespace Mori;
 public sealed partial class PetState
 {
     // Missing in old JSON -> independent empty model. Explicit null is corrupt.
-    public ChaoLearnedPreferences LearnedPreferences { get; set; }=new();
+    public TamagochiLearnedPreferences LearnedPreferences { get; set; }=new();
     internal void ValidateLearnedPreferences()
     {if(LearnedPreferences==null)throw new ArgumentException("Missing learned preferences model");LearnedPreferences.Validate();}
     public object LearnedPreferenceDiagnostics()=>new

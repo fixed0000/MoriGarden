@@ -16,7 +16,7 @@ internal static class LifeCycleChecks
         check(rejected && JsonSerializer.Serialize(p)==before && !p.AdvanceLife(0),"invalid time is rejected and zero time cannot trigger a transition");
         for(int i=0;i<4;i++)p.FeedBite(i==3);check(p.EvolutionFoodSeconds==210,"existing four-bite fruit acceleration remains 210 child seconds");
         identity=Identity();int points=p.Stat("Power").Points,level=p.Stat("Power").Level,grade=p.Stat("Power").Grade;
-        var allStats=ChaoStatistics.Names.ToDictionary(n=>n,n=>(p.Stat(n).Grade,p.Stat(n).Level,p.Stat(n).Points,p.Stat(n).Progress));
+        var allStats=TamagochiStatistics.Names.ToDictionary(n=>n,n=>(p.Stat(n).Grade,p.Stat(n).Level,p.Stat(n).Points,p.Stat(n).Progress));
         check(p.AdvanceLife(PetState.FirstEvolutionSeconds-210) && p.InCocoon && !p.CanAct,"food-adjusted child threshold starts the existing nine-second cocoon");
         float food=p.EvolutionFoodSeconds;p.FeedBite(true);
         check(!p.Evolve() && p.EvolutionFoodSeconds==food && !p.Feed(),"cocoon cannot eat or prematurely bypass its remaining duration");
@@ -28,7 +28,7 @@ internal static class LifeCycleChecks
         check(Identity()==identity,"name, personality, memory, preferences, habits, relationships, fixed favorites and prizes survive evolution");
         check(!p.AdvanceLife(PetState.SecondEvolutionSeconds-1) && p.SecondEvolutionProgress<1 && p.AdvanceLife(1) && p.LifeStage=="Second evolution","second evolution crosses its existing threshold once without a new cocoon");
         check(!p.AdvanceLife(1) && !p.InCocoon && p.SecondEvolutionProgress>=1,"subsequent adult ticks do not repeat the second threshold");
-        p.AgeSeconds=PetState.SecondsPerChaoYear*20d+123;
+        p.AgeSeconds=PetState.SecondsPerTamagochiYear*20d+123;
         check(p.AgeYears==20 && p.CanAct && p.Form=="stone","large age has no death, deletion or reincarnation path");
         string dir=Path.Combine(Path.GetTempPath(),"MoriLifeCycle-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
         try

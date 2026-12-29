@@ -12,7 +12,7 @@ public partial class GardenGame
     private void UpdateOffering(float dt)
     {
         if ((offerTime>0 || thinkTime>0 || eatTime>0) &&
-            offeredChao is { InWaterForOffer:true })
+            offeredTamagochi is { InWaterForOffer:true })
         {
             FinishOffer();
             heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
@@ -27,7 +27,7 @@ public partial class GardenGame
             return player.Position.DistanceTo(at)<range && delta.LengthSquared()>.04f &&
                 forward.Dot(delta.Normalized())>.76f;
         }
-        if (offerTime>0 && offeredChao is {} turned && (walking || !Faces(turned.Body.Position,1.4f)))
+        if (offerTime>0 && offeredTamagochi is {} turned && (walking || !Faces(turned.Body.Position,1.4f)))
         {
             if (heldFruit!=null)
             {
@@ -44,35 +44,35 @@ public partial class GardenGame
             return;
         }
         if (offerTime<=0 && eatTime<=0 && thinkTime<=0 && (heldFruit!=null || heldAnimal!=null || heldToy!=null || heldShell!=null) &&
-            !racing && !HandsHoldChao && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
+            !racing && !HandsHoldTamagochi && !pickingItem && releasePose<=0 && machineLoad<=0 && !walking)
         {
-            // U.8.5г: one rule for every Chao: the nearest one that can receive and faces the player
-            // (on a tie the first listed, the main Chao). A temporarily unwilling nearest receiver
+            // U.8.5г: one rule for every Tamagochi: the nearest one that can receive and faces the player
+            // (on a tie the first listed, the main Tamagochi). A temporarily unwilling nearest receiver
             // does not send the gift past it.
-            var candidate=(heldFruit!=null ? PlayerCareChao() : GardenChao())
-                .Where(chao=>chao.State is { CanAct:true } && chao.CanReceive && !introductions.Uses(chao.Body) &&
-                    Faces(chao.Body.Position,1.25f))
-                .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
+            var candidate=(heldFruit!=null ? PlayerCareTamagochi() : GardenTamagochi())
+                .Where(tamagochi=>tamagochi.State is { CanAct:true } && tamagochi.CanReceive && !introductions.Uses(tamagochi.Body) &&
+                    Faces(tamagochi.Body.Position,1.25f))
+                .OrderBy(tamagochi=>player.Position.DistanceSquaredTo(tamagochi.Body.Position)).FirstOrDefault();
             if (heldFruit is { IsHeartFruit:false } && candidate!=null && zone==GardenZone.Garden &&
                 !UsingItem(candidate.Body) && !candidate.CanAcceptFruit) candidate=null;
             if (heldShell!=null && candidate!=null && (UsingItem(candidate.Body) || GardenSocialUses(candidate.Body) ||
                 candidate.Autonomy.Perch.Active || candidate.Autonomy.Leisure.Active || candidate.Motion.OnCliffRoute)) candidate=null;
             if (candidate!=null)
             {
-                offeredChao=candidate;
+                offeredTamagochi=candidate;
                 offerTime=HandoffDuration;
                 welcomeFruit=heldFruit!=null && candidate.AnticipatesFruit;
                 if (welcomeFruit) candidate.Upset=0;
                 rejectFruit=heldFruit!=null && candidate.State!.Fullness>=99.9f;
                 rejectToy=heldToy!=null && candidate.State!.Fun>=99.9f;
                 CharacterBody3D receiver=candidate.Body;
-                chaoGreeting.Begin(candidate.Art); preparingGift=true; offerLean=0;
+                tamagochiGreeting.Begin(candidate.Art); preparingGift=true; offerLean=0;
                 foreach(var item in GardenToys) item.CancelPlay(receiver);
                 CancelSharedFor(receiver,"Player offered an item"); CanInGarden?.Cancel(receiver);
                 candidate.ReserveForOffer();
             }
         }
-        if (offeredChao is not { State:{} recipient } target)
+        if (offeredTamagochi is not { State:{} recipient } target)
         {
             // No receiver: nothing is handed over; the hands keep what they carry.
             offerTime=thinkTime=eatTime=0;
@@ -87,7 +87,7 @@ public partial class GardenGame
         {
             if (preparingGift)
             {
-                if (!chaoGreeting.Step(subject,art,player.Position,dt))
+                if (!tamagochiGreeting.Step(subject,art,player.Position,dt))
                 {
                     heldFruit?.Hold(HandPosition()); heldToy?.Hold(HandPosition()); heldShell?.Hold(HandPosition());
                     if (heldAnimal!=null) heldAnimal.Position=HandPosition();
@@ -113,7 +113,7 @@ public partial class GardenGame
             avatarWalk?.Crouch(-playerArt.Position.Y);
             var receiverFront=Vector3.Back.Rotated(Vector3.Up,subject.Rotation.Y);
             var pawGrip=subject.Position+Vector3.Up*.16f+receiverFront*.19f;
-            ImportedChao.ReceivePose(art,Mathf.SmoothStep(0,1,Mathf.Clamp((progress-.50f)/.46f,0,1)));
+            ImportedTamagochi.ReceivePose(art,Mathf.SmoothStep(0,1,Mathf.Clamp((progress-.50f)/.46f,0,1)));
             avatarWalk?.Arms(true,0,0);
             avatarWalk?.ReachWithHands(pawGrip,Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y),offerLean,.065f);
             var handoff=HandPosition();
@@ -123,7 +123,7 @@ public partial class GardenGame
             if (offerTime==0)
             {
                 heldFruit?.Hold(pawGrip);
-                if (heldToy!=null) heldToy.HoldByChao(subject,art);
+                if (heldToy!=null) heldToy.HoldByTamagochi(subject,art);
                 if (heldAnimal!=null) heldAnimal.Position=pawGrip;
                 if(heldShell!=null)BeginShellThought(recipient);
                 else if (heldAnimal!=null || heldToy!=null)
@@ -131,7 +131,7 @@ public partial class GardenGame
                     if (heldAnimal!=null)
                     {
                         thinkTime=2; // Petting animation after the handoff.
-                        ImportedChao.PetAnimalPose(art,thinkTime);
+                        ImportedTamagochi.PetAnimalPose(art,thinkTime);
                     }
                     else
                     {
@@ -140,9 +140,9 @@ public partial class GardenGame
                             ? Mathf.Clamp(.55f+.13f*learned.ExperienceCount,0,1) : .4f;
                         float experience=recipient.LearnedPreferences.EffectiveBias(LearnedItemGroup.Toy,
                             itemId,recipient.History.Seconds);
-                        var profile=ChaoDecisionEngine.Deliberate(recipient,new(itemId,
+                        var profile=TamagochiDecisionEngine.Deliberate(recipient,new(itemId,
                             "Consider offered toy",1-familiarity,familiarity,experience,.15f,.08f,rejectToy ? 2 : 1));
-                        ChaoDecisionEngine.BeginThought(recipient,offeringThought,profile);
+                        TamagochiDecisionEngine.BeginThought(recipient,offeringThought,profile);
                         thinkTime=Math.Max(float.Epsilon,profile.Seconds);
                         if(profile.Seconds>0)art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                     }
@@ -159,7 +159,7 @@ public partial class GardenGame
         {
             thinkTime=Math.Max(0,thinkTime-dt);
             if(heldToy!=null || heldShell!=null)
-                ChaoDecisionEngine.AdvanceThought(recipient,offeringThought,dt);
+                TamagochiDecisionEngine.AdvanceThought(recipient,offeringThought,dt);
             Vector3 item=subject.Position+new Vector3(-.085f,.16f,.14f).Rotated(Vector3.Up,subject.Rotation.Y);
             heldToy?.Hold(item);
             if (heldAnimal!=null)
@@ -167,17 +167,17 @@ public partial class GardenGame
             if (thinkTime>0)
             {
                 if(heldShell!=null)ShellThoughtPose(art,subject);
-                else if (heldAnimal!=null) ImportedChao.PetAnimalPose(art,thinkTime);
+                else if (heldAnimal!=null) ImportedTamagochi.PetAnimalPose(art,thinkTime);
                 else
                 {
-                    heldToy?.HoldByChao(subject,art);
-                    if(ChaoDecisionEngine.OwnsThought(recipient,offeringThought))
+                    heldToy?.HoldByTamagochi(subject,art);
+                    if(TamagochiDecisionEngine.OwnsThought(recipient,offeringThought))
                         art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                 }
             }
             else
             {
-                ChaoThought.Clear(art,recipient,offeringThought);
+                TamagochiThought.Clear(art,recipient,offeringThought);
                 CompleteShellOffer(subject,recipient,art);
                 if (heldToy!=null)
                 {
@@ -187,7 +187,7 @@ public partial class GardenGame
                     {
                         heldToy.ReleaseCarryGrip();
                         heldToy.Hold(subject.Position-subject.GlobalBasis.Z*.25f+Vector3.Up*.38f);
-                        ImportedChao.DiscardPose(art);
+                        ImportedTamagochi.DiscardPose(art);
                         heldToy.Toss(RejectImpulse(subject));
                         Notify($"{recipient.Name} threw the {heldToy.ItemName} away.");
                     }
@@ -197,7 +197,7 @@ public partial class GardenGame
                 {
                     ConsumeBagAnimal(heldAnimal);
                     recipient.TrainWithSpecies(heldAnimal.SpeciesId);
-                    recipient.History.Record(ChaoMemoryKind.AnimalSeen,"animal-"+heldAnimal.SpeciesId,recipient.History.LastArea,$"Became acquainted with a {heldAnimal.AnimalName.ToLowerInvariant()}.",.7f,.75f);
+                    recipient.History.Record(TamagochiMemoryKind.AnimalSeen,"animal-"+heldAnimal.SpeciesId,recipient.History.LastArea,$"Became acquainted with a {heldAnimal.AnimalName.ToLowerInvariant()}.",.7f,.75f);
                     GardenEgg.ShellBurst(subject,Colors.White,sparkles:true);
                     heldAnimal.ReturnToHabitat(); heldAnimal=null;
                     Notify($"{recipient.Name} learned from the animal.");
@@ -230,7 +230,7 @@ public partial class GardenGame
                 eatTime=0;
                 if (welcomeFruit)
                 {
-                    ImportedChao.SetHappy(art,false);
+                    ImportedTamagochi.SetHappy(art,false);
                     recipient.Delight(6,"welcome fruit");
                 }
                 Notify(heldFruit.Berry is {} berry ? $"{recipient.Name} ate the {berry.Name}." : $"{recipient.Name} ate the fruit. Stamina progress increased.");
@@ -260,20 +260,20 @@ public partial class GardenGame
         heldToy?.ReleaseCarryGrip();
         if(!completed){heldShell?.ResetHeldMesh();shellAccepted=false;}
         preparingGift=false;
-        if (offeredChao is {} target)
+        if (offeredTamagochi is {} target)
         {
             var art=target.Art;
             if(!completed && target.State is {} receiver &&
                 receiver.Deliberation?.Profile.Context.Reason is "Consider offered toy" or "Consider offered shell")
             {
-                ChaoDecisionEngine.CancelThought(receiver,offeringThought,"Handoff interrupted");
-                ChaoThought.Clear(art,receiver,offeringThought);
+                TamagochiDecisionEngine.CancelThought(receiver,offeringThought,"Handoff interrupted");
+                TamagochiThought.Clear(art,receiver,offeringThought);
             }
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
-            if (completed) ImportedChao.PauseAfterAction(art);
-            target.FinishOffer(); // U.8.5г: the receiver's wander restarts (every Chao)
+            if (completed) ImportedTamagochi.PauseAfterAction(art);
+            target.FinishOffer(); // U.8.5г: the receiver's wander restarts (every Tamagochi)
         }
-        offeredChao=null;
+        offeredTamagochi=null;
     }
 
     private bool UsingItem(CharacterBody3D actor) =>
@@ -281,8 +281,8 @@ public partial class GardenGame
         CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) ||
         LayerOf(actor)?.Autonomy.Interests.HasMeal==true;
 
-    private static Vector3 RejectImpulse(CharacterBody3D chao) =>
-        -chao.GlobalBasis.Z.Normalized()*2.8f+Vector3.Up*2.4f;
+    private static Vector3 RejectImpulse(CharacterBody3D tamagochi) =>
+        -tamagochi.GlobalBasis.Z.Normalized()*2.8f+Vector3.Up*2.4f;
 
     private ToyCar? NearbyToy() => GardenToys
         .Where(toy=>toy.PlayerCanTake && toy.Position.DistanceTo(player.Position)<1.55f)
@@ -291,11 +291,11 @@ public partial class GardenGame
     private bool CanStoreFruit() => !racing && !pickingItem && releasePose<=0 && offerTime<=0 &&
         eatTime<=0 && heldFruit is { Bites:0,Berry:null } && pet.FruitCount(heldFruit.Kind)<12;
     private bool CanOfferBagFruit(bool heart=false) => !racing && (heart ? pet.BagHeartFruit : pet.BagFruit)>0 && heldFruit==null &&
-        heldAnimal==null && heldShell==null && !HandsHoldChao && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
-        ChaoReadyNearby(2.1f);
-    // U.8.5г: a Chao that can act and receive is within range (the same rule for every Chao).
-    private bool ChaoReadyNearby(float range) => PlayerCareChao().Any(chao=>chao.CanReceive && chao.State is { CanAct:true } &&
-        player.Position.DistanceTo(chao.Body.Position)<range);
+        heldAnimal==null && heldShell==null && !HandsHoldTamagochi && heldToy==null && offerTime<=0 && thinkTime<=0 && eatTime<=0 &&
+        TamagochiReadyNearby(2.1f);
+    // U.8.5г: a Tamagochi that can act and receive is within range (the same rule for every Tamagochi).
+    private bool TamagochiReadyNearby(float range) => PlayerCareTamagochi().Any(tamagochi=>tamagochi.CanReceive && tamagochi.State is { CanAct:true } &&
+        player.Position.DistanceTo(tamagochi.Body.Position)<range);
     internal void SaveExpeditionCare()=>Save();
 
     private void Face(Vector3 target)

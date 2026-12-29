@@ -5,16 +5,16 @@ namespace Mori;
 
 // Unpleasant interactions with one shared rule each (previously copied into Mori's and the
 // residents' executors). The amounts are the published values.
-public enum ChaoUpset { Thrown, RockBump, HardLanding, MealInterrupted, FruitDisappointment }
+public enum TamagochiUpset { Thrown, RockBump, HardLanding, MealInterrupted, FruitDisappointment }
 
 public sealed partial class PetState
 {
-    private ChaoPhysiology? physiology;
-    private ChaoRestCycle? restCycle;
-    private ChaoCarryState? carry;
-    [JsonIgnore] public ChaoPhysiology Physiology=>physiology??=new(this);
-    [JsonIgnore] public ChaoRestCycle RestCycle=>restCycle??=new(this);
-    [JsonIgnore] public ChaoCarryState Carry=>carry??=new(this);
+    private TamagochiPhysiology? physiology;
+    private TamagochiRestCycle? restCycle;
+    private TamagochiCarryState? carry;
+    [JsonIgnore] public TamagochiPhysiology Physiology=>physiology??=new(this);
+    [JsonIgnore] public TamagochiRestCycle RestCycle=>restCycle??=new(this);
+    [JsonIgnore] public TamagochiCarryState Carry=>carry??=new(this);
 
     // Editor rebind / reload: the successor continues the same physiological runtime (context,
     // step, sleep phase, carry) while the meters are the successor's own. The source is retired.
@@ -43,7 +43,7 @@ public sealed partial class PetState
         float before=Joy;Joy=Math.Min(100,Joy+joy);
         Physical($"Delight {source}: Joy {before:0.0}→{Joy:0.0}");
     }
-    // The first bite of a favourite fruit given by another Chao or the player.
+    // The first bite of a favourite fruit given by another Tamagochi or the player.
     public void ReceiveFavoriteGift(string giver,string? eventId=null)
     {
         if(!Physiology.Accept("gift:"+giver,eventId))return;
@@ -67,25 +67,25 @@ public sealed partial class PetState
         if(!CourtshipBlooming)return;
         CourtshipBlooming=false;CourtshipReadiness=0;Physical($"Courtship bloom ended: {reason}");
     }
-    // G.2A: the lifecycle phase as the Chao Editor and the checks see it (the garden adds Courting/Waiting).
+    // G.2A: the lifecycle phase as the Tamagochi Editor and the checks see it (the garden adds Courting/Waiting).
     [System.Text.Json.Serialization.JsonIgnore] public string CourtshipPhase=>!CanAct ? "Not eligible" : CourtshipBlooming ? "Blooming" : CourtshipReadiness>=100 ? "Ready" : "Accumulating";
 
     // ---- Unpleasant interactions ----
-    public void Upset(ChaoUpset kind,string? eventId=null)
+    public void Upset(TamagochiUpset kind,string? eventId=null)
     {
         if(!Physiology.Accept("upset:"+kind,eventId))return;
         switch(kind)
         {
-            case ChaoUpset.Thrown:
+            case TamagochiUpset.Thrown:
                 if(CanAct)ChangeRelationship(-1.25f);
                 Joy=Math.Max(0,Joy-4);Bond=Math.Max(0,Bond-1);break;
-            case ChaoUpset.RockBump:
-                Joy=Math.Max(0,Joy-8);ObserveEvent(ChaoStateEvent.UnpleasantContact,"rock-bump");break;
-            case ChaoUpset.HardLanding:
-                Joy=Math.Max(0,Joy-5);ObserveEvent(ChaoStateEvent.UnpleasantContact,"hard-landing");break;
-            case ChaoUpset.MealInterrupted:
+            case TamagochiUpset.RockBump:
+                Joy=Math.Max(0,Joy-8);ObserveEvent(TamagochiStateEvent.UnpleasantContact,"rock-bump");break;
+            case TamagochiUpset.HardLanding:
+                Joy=Math.Max(0,Joy-5);ObserveEvent(TamagochiStateEvent.UnpleasantContact,"hard-landing");break;
+            case TamagochiUpset.MealInterrupted:
                 Joy=Math.Max(0,Joy-4);ChangeRelationship(-.25f);Bond=Math.Max(0,Bond-1);break;
-            case ChaoUpset.FruitDisappointment:
+            case TamagochiUpset.FruitDisappointment:
                 Joy=Math.Max(0,Joy-4);ChangeRelationship(-.35f);Bond=Math.Max(0,Bond-1);break;
             default:throw new ArgumentException("Unknown upset");
         }

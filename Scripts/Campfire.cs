@@ -54,7 +54,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         if(DisplayServer.GetName()=="headless"){SetProcess(false);return;}
         flame=new MeshInstance3D { Name="Flame",Mesh=new QuadMesh{Size=new(.86f,1.02f),CenterOffset=new(0,.47f,0)},MaterialOverride=FlameSkin,Position=Vector3.Up*.07f,Visible=false,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
         glow=new OmniLight3D { LightColor=new("ff9d4d"),OmniRange=5.5f,OmniAttenuation=1.3f,LightEnergy=0,Position=Vector3.Up*.5f,Visible=false,ShadowEnabled=false };
-        crackle=new AudioStreamPlayer3D { Stream=ChaoSounds.FireLoop,VolumeDb=-14,MaxDistance=14,UnitSize=4 };
+        crackle=new AudioStreamPlayer3D { Stream=TamagochiSounds.FireLoop,VolumeDb=-14,MaxDistance=14,UnitSize=4 };
         CpuParticles3D Specks(int amount,float life,float rise,Vector2 wide,Color from,Color to,float grow,bool shine)
         {
             var fade=new Gradient { Offsets=new[]{0,.25f,1},Colors=new[]{new Color(from,0),from,new Color(to,0)} };
@@ -136,7 +136,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     private sealed class Seat
     {
         internal ExpeditionCompanion Pet=null!;internal double Since,Seen;internal int Turn;internal float Length;
-        internal (ChaoFindFeeling? Feeling,double Until) Answer;internal bool Dozes;
+        internal (TamagochiFindFeeling? Feeling,double Until) Answer;internal bool Dozes;
     }
     private readonly Dictionary<string,Seat> seats=new(StringComparer.Ordinal);
     private readonly HashSet<string> told=new(StringComparer.Ordinal),together=new(StringComparer.Ordinal);
@@ -155,7 +155,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         _=>seats.Values.FirstOrDefault(s=>s.Dozes) is {} sleepy ? sleepy.Pet.Pet.State.Name+" nods off" : seats.Count>1 ? "Warm and cosy together" : "Warm and cosy"
     };
     // One physics step of the evening: who sits here, what happens now, what the company leaves behind.
-    internal void Tend(float dt,PetState owner,Func<string,DiscoveryMemory> memory,Action<string,ChaoFindFeeling> tell)
+    internal void Tend(float dt,PetState owner,Func<string,DiscoveryMemory> memory,Action<string,TamagochiFindFeeling> tell)
     {
         clock+=dt;
         if(Left>-60)Left-=dt;
@@ -167,7 +167,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         {
             string pair=pets[i].Pet.Pet.Id+"/"+pets[j].Pet.Pet.Id;
             if(clock-Math.Max(pets[i].Since,pets[j].Since)<22 || !together.Add(pair))continue;
-            ChaoSocial.SpentTimeTogether(owner,ChaoSocialActivity.SharedRest,new[]{(pets[i].Pet.Pet.Id,pets[i].Pet.Pet.State),(pets[j].Pet.Pet.Id,pets[j].Pet.Pet.State)},
+            TamagochiSocial.SpentTimeTogether(owner,TamagochiSocialActivity.SharedRest,new[]{(pets[i].Pet.Pet.Id,pets[i].Pet.Pet.State),(pets[j].Pet.Pet.Id,pets[j].Pet.Pet.State)},
                 Interest.Definition.Id,Interest.Definition.AreaId,$"campfire-{Interest.Definition.Id}-{pair}-{clock:0}");
         }
         if(moment.What!=Happening.None)
@@ -181,12 +181,12 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
                 foreach(var other in pets.Where(s=>s!=moment.Who && !s.Dozes))
                 {
                     var mine=memory(other.Pet.Pet.Id).Find(moment.Find.Id);string name=other.Pet.Pet.State.Name;
-                    var feeling=mine is {Visits:>0,Feeling:{} known} ? known : (ChaoFindFeeling?)null;other.Answer=(feeling,clock+3.6);
+                    var feeling=mine is {Visits:>0,Feeling:{} known} ? known : (TamagochiFindFeeling?)null;other.Answer=(feeling,clock+3.6);
                     bool same=feeling!=null && teller?.Feeling!=null && Good(feeling.Value)==Good(teller.Feeling.Value);
                     words.Add(feeling==null ? name+" wants to see it too" : same ? name+" agrees" : name+" thinks otherwise");
                     if(feeling==null && owner.SocialLink(moment.Who.Pet.Pet.Id,other.Pet.Pet.Id,create:false)?.Met==true){var m=memory(other.Pet.Pet.Id);m.Affinity[moment.Find.Kind]=Math.Clamp(m.Affinity.GetValueOrDefault(moment.Find.Kind)+.015f,0,1);}
                 }
-                tell($"{moment.Who.Pet.Pet.State.Name} told about the {moment.Find.Title.ToLowerInvariant()}"+(words.Count>0 ? ". "+string.Join(", ",words) : ""),teller?.Feeling ?? ChaoFindFeeling.Likes);
+                tell($"{moment.Who.Pet.Pet.State.Name} told about the {moment.Find.Title.ToLowerInvariant()}"+(words.Count>0 ? ". "+string.Join(", ",words) : ""),teller?.Feeling ?? TamagochiFindFeeling.Likes);
             }
             return;
         }
@@ -194,28 +194,28 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         nextMoment=clock+5;count++;
         // The talkative ones tell stories, those who have learned to sing sing; two different things in a row.
         var awake=pets.Where(s=>!s.Dozes && clock-s.Since>3).ToArray();
-        (Seat Seat,MeadowFind Find)? story=awake.Select(s=>(Seat:s,Find:Tale(s,memory(s.Pet.Pet.Id)))).Where(x=>x.Find!=null).OrderByDescending(x=>ChaoPersonalityActivityWeights.Normalize(x.Seat.Pet.Pet.State.Personality).Chatty+x.Seat.Pet.Random.NextDouble()*1.4)
+        (Seat Seat,MeadowFind Find)? story=awake.Select(s=>(Seat:s,Find:Tale(s,memory(s.Pet.Pet.Id)))).Where(x=>x.Find!=null).OrderByDescending(x=>TamagochiPersonalityActivityWeights.Normalize(x.Seat.Pet.Pet.State.Personality).Chatty+x.Seat.Pet.Random.NextDouble()*1.4)
             .Select(x=>((Seat,MeadowFind)?)(x.Seat,x.Find!)).FirstOrDefault();
-        var singer=awake.Where(s=>ChaoCreativeSkills.Level(s.Pet.Pet.State,ChaoCreativeSkills.Singing)>0 && !told.Contains("song/"+s.Pet.Pet.Id)).OrderByDescending(s=>s.Pet.Random.NextDouble()).FirstOrDefault();
+        var singer=awake.Where(s=>TamagochiCreativeSkills.Level(s.Pet.Pet.State,TamagochiCreativeSkills.Singing)>0 && !told.Contains("song/"+s.Pet.Pet.Id)).OrderByDescending(s=>s.Pet.Random.NextDouble()).FirstOrDefault();
         if(singer!=null && (story==null || count%2==0))
         {
-            var state=singer.Pet.Pet.State;var voice=SongVoice.For(singer.Pet.Pet.Id,state.Personality);int level=ChaoCreativeSkills.Level(state,ChaoCreativeSkills.Singing);
-            var audio=ChaoSongbook.Render(ChaoSongbook.Perform(ChaoSongbook.ThemeFor(singer.Pet.Pet.Id,count),level,voice,singer.Pet.Pet.Id,count),voice);
+            var state=singer.Pet.Pet.State;var voice=SongVoice.For(singer.Pet.Pet.Id,state.Personality);int level=TamagochiCreativeSkills.Level(state,TamagochiCreativeSkills.Singing);
+            var audio=TamagochiSongbook.Render(TamagochiSongbook.Perform(TamagochiSongbook.ThemeFor(singer.Pet.Pet.Id,count),level,voice,singer.Pet.Pet.Id,count),voice);
             told.Add("song/"+singer.Pet.Pet.Id);moment=new(Happening.Song,singer,clock,audio.Seconds+1.4f,null,audio);Songs++;ExpeditionMoments.Mark(owner.Expedition,singer.Pet.Pet.Id,"song");
-            if(DisplayServer.GetName()!="headless")ImportedChao.PlaySong(singer.Pet.Art,this,audio);
+            if(DisplayServer.GetName()!="headless")ImportedTamagochi.PlaySong(singer.Pet.Art,this,audio);
         }
         else if(story is {} s)
         {
             told.Add(s.Seat.Pet.Pet.Id+"/"+s.Find.Id);moment=new(Happening.Story,s.Seat,clock,8.4f,s.Find,null);Stories++;ExpeditionMoments.Mark(owner.Expedition,s.Seat.Pet.Pet.Id,"story");ShowBubble(s.Seat.Pet,s.Find);
         }
     }
-    private static bool Good(ChaoFindFeeling f)=>f is ChaoFindFeeling.Loves or ChaoFindFeeling.Likes or ChaoFindFeeling.Amazed or ChaoFindFeeling.Proud;
+    private static bool Good(TamagochiFindFeeling f)=>f is TamagochiFindFeeling.Loves or TamagochiFindFeeling.Likes or TamagochiFindFeeling.Amazed or TamagochiFindFeeling.Proud;
     // The strongest impression it has not told tonight.
     private MeadowFind? Tale(Seat seat,DiscoveryMemory memory)=>memory.Objects.Where(r=>r.Visits>0 && r.Feeling!=null && !told.Contains(seat.Pet.Pet.Id+"/"+r.Id))
         .OrderByDescending(r=>Math.Abs(r.Liking ?? 0)).Select(r=>MeadowDiscoveries.Find(r.Id)).FirstOrDefault(f=>f!=null);
     private void EndMoment()
     {
-        if(moment.What==Happening.Song && GodotObject.IsInstanceValid(moment.Who!.Pet.Art)){ImportedChao.StopSong(moment.Who.Pet.Art,this);ImportedChao.ReleaseMouth(moment.Who.Pet.Art,this);}
+        if(moment.What==Happening.Song && GodotObject.IsInstanceValid(moment.Who!.Pet.Art)){ImportedTamagochi.StopSong(moment.Who.Pet.Art,this);ImportedTamagochi.ReleaseMouth(moment.Who.Pet.Art,this);}
         if(bubble!=null && IsInstanceValid(bubble))bubble.QueueFree();
         bubble=null;moment=default;
     }
@@ -243,11 +243,11 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     public float Risk=>.02f;
     public Vector3? ApproachPoint=>null;
     public bool Study=>false;
-    public bool Eases(ChaoNeed need)=>need==ChaoNeed.Fatigue;
+    public bool Eases(TamagochiNeed need)=>need==TamagochiNeed.Fatigue;
     // Calm and tired Pets stay long, lively ones get up sooner.
     internal static float Stay(PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
         return Math.Clamp(58+10*t.Carefree-16*t.Energetic+.3f*(60-pet.Energy),36,78);
     }
     public float InspectSeconds(PetState state)
@@ -259,12 +259,12 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     {
         if(!seats.TryGetValue(pet.Pet.Id,out var seat))seats[pet.Pet.Id]=seat=new(){Pet=pet,Since=clock,Length=Stay(pet.Pet.State),Turn=seats.Count};
         seat.Seen=clock;var state=pet.Pet.State;
-        state.RestCycle.Enter(pet,ChaoRestKind.CalmRest,ChaoRestPhase.Resting,"campfire");
+        state.RestCycle.Enter(pet,TamagochiRestKind.CalmRest,TamagochiRestPhase.Resting,"campfire");
         state.EnjoyPlay(.16f*dt,"campfire");
         seat.Dozes=time>16 && state.Energy<45 && moment.Who!=seat && time<seat.Length-4;
     }
-    public ChaoFindPlan? Opinion(ExpeditionCompanion pet,Random random)=>new(ChaoFindFeeling.Likes,.4f,new ChaoFindBeat[]{new(ChaoFindGesture.Gaze,3)},new ChaoFindBeat[]{new(ChaoFindGesture.Smile,1.8f)});
-    public string? Says(PetState pet,ChaoFindPlan find)=>"Rested by the fire";
+    public TamagochiFindPlan? Opinion(ExpeditionCompanion pet,Random random)=>new(TamagochiFindFeeling.Likes,.4f,new TamagochiFindBeat[]{new(TamagochiFindGesture.Gaze,3)},new TamagochiFindBeat[]{new(TamagochiFindGesture.Smile,1.8f)});
+    public string? Says(PetState pet,TamagochiFindPlan find)=>"Rested by the fire";
     public string? Doing(PetState pet)=>Headline;
     public bool Inspected(ExpeditionCompanion pet,bool requested){pet.Pet.State.Delight(3,"campfire");Leave(pet.Pet.Id);return true;}
     public void Pose(ExpeditionCompanion pet,float time){}
@@ -273,35 +273,35 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     {
         var pet=session.Pet;if(!seats.TryGetValue(pet.Pet.Id,out var seat))return false;
         float time=session.PhaseTime,t=(float)(clock-moment.At);bool mine=moment.Who==seat;var orb=pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
-        CampPose pose;ChaoExpression face;float level=0;Vector3 look=Interest.LookPoint;
-        if(time<1.1f)(pose,face)=(CampPose.Settle,ChaoExpression.Neutral);
+        CampPose pose;TamagochiExpression face;float level=0;Vector3 look=Interest.LookPoint;
+        if(time<1.1f)(pose,face)=(CampPose.Settle,TamagochiExpression.Neutral);
         else if(mine && moment.What==Happening.Song)
         {
-            var song=moment.Song!;(pose,face)=(CampPose.Sing,ChaoExpression.Happy);level=t<song.Seconds ? song.MouthAt(Math.Max(0,t)) : 0;
-            ImportedChao.SetMouth(pet.Art,this,level);
+            var song=moment.Song!;(pose,face)=(CampPose.Sing,TamagochiExpression.Happy);level=t<song.Seconds ? song.MouthAt(Math.Max(0,t)) : 0;
+            ImportedTamagochi.SetMouth(pet.Art,this,level);
         }
-        else if(mine){(pose,face)=(CampPose.Tell,t<4.4f ? ChaoExpression.Curious : ChaoExpression.Delighted);if(moment.Find is {} find && bubble?.GetNodeOrNull<Node3D>("Model") is {} model){model.RotateY(dt*.9f);bubble.Scale=Vector3.One*Mathf.SmoothStep(0,.45f,t)*(1-Mathf.SmoothStep(moment.Length-.4f,moment.Length,t));}
-            if(Passed(t,dt,.2f,2.1f,3.7f,5.6f))ChaoSounds.Play(pet.Art,"voice");}
-        else if(seat.Dozes)(pose,face)=(CampPose.Doze,ChaoExpression.Sleepy);
+        else if(mine){(pose,face)=(CampPose.Tell,t<4.4f ? TamagochiExpression.Curious : TamagochiExpression.Delighted);if(moment.Find is {} find && bubble?.GetNodeOrNull<Node3D>("Model") is {} model){model.RotateY(dt*.9f);bubble.Scale=Vector3.One*Mathf.SmoothStep(0,.45f,t)*(1-Mathf.SmoothStep(moment.Length-.4f,moment.Length,t));}
+            if(Passed(t,dt,.2f,2.1f,3.7f,5.6f))TamagochiSounds.Play(pet.Art,"voice");}
+        else if(seat.Dozes)(pose,face)=(CampPose.Doze,TamagochiExpression.Sleepy);
         else if(clock<seat.Answer.Until)
         {
             var feeling=seat.Answer.Feeling;look=moment.Who is {} who ? who.Pet.Body.GlobalPosition+Vector3.Up*.35f : look;
-            (pose,face)=feeling==null ? (CampPose.Long,ChaoExpression.Surprised) : Good(feeling.Value) ? (CampPose.Laugh,ChaoExpression.Delighted) : (CampPose.Ew,ChaoExpression.Annoyed);
+            (pose,face)=feeling==null ? (CampPose.Long,TamagochiExpression.Surprised) : Good(feeling.Value) ? (CampPose.Laugh,TamagochiExpression.Delighted) : (CampPose.Ew,TamagochiExpression.Annoyed);
             orb?.SetIdea(session.AttentionOwner,feeling==null ? "!" : Good(feeling.Value) ? "♥" : "spring",feeling==null || Good(feeling.Value),session.Action);
-            if(Passed((float)(3.6-(seat.Answer.Until-clock)),dt,.3f+.2f*seat.Turn))ChaoSounds.Play(pet.Art,feeling==null ? "voice" : Good(feeling.Value) ? "cheer" : "huff");
+            if(Passed((float)(3.6-(seat.Answer.Until-clock)),dt,.3f+.2f*seat.Turn))TamagochiSounds.Play(pet.Art,feeling==null ? "voice" : Good(feeling.Value) ? "cheer" : "huff");
         }
-        else if(moment.What!=Happening.None){look=moment.Who!.Pet.Body.GlobalPosition+Vector3.Up*.38f;(pose,face)=moment.What==Happening.Song ? (CampPose.Hum,ChaoExpression.Happy) : (CampPose.Listen,ChaoExpression.Curious);}
+        else if(moment.What!=Happening.None){look=moment.Who!.Pet.Body.GlobalPosition+Vector3.Up*.38f;(pose,face)=moment.What==Happening.Song ? (CampPose.Hum,TamagochiExpression.Happy) : (CampPose.Listen,TamagochiExpression.Curious);}
         else
         {
             // Between the events everybody has its own habits.
-            int beat=(int)(time/5.5f)+seat.Turn;pose=(beat%3) switch{0=>CampPose.Warm,1=>CampPose.Rub,_=>CampPose.Hum};face=pose==CampPose.Rub ? ChaoExpression.Neutral : ChaoExpression.Happy;
-            if(pose==CampPose.Hum && Passed(time%5.5f,dt,1.2f))ChaoSounds.Play(pet.Art,"coo");
+            int beat=(int)(time/5.5f)+seat.Turn;pose=(beat%3) switch{0=>CampPose.Warm,1=>CampPose.Rub,_=>CampPose.Hum};face=pose==CampPose.Rub ? TamagochiExpression.Neutral : TamagochiExpression.Happy;
+            if(pose==CampPose.Hum && Passed(time%5.5f,dt,1.2f))TamagochiSounds.Play(pet.Art,"coo");
         }
         if(clock>=seat.Answer.Until && !mine)orb?.SetIdea(session.AttentionOwner,null,false,session.Action);
         float weight=Mathf.SmoothStep(0,1.1f,time)*(1-Mathf.SmoothStep(seat.Length-.6f,seat.Length,time));
-        ImportedChao.CampfirePose(pet.Art,session,pose,(float)clock+seat.Turn*1.7f,weight);
-        ImportedChao.Express(pet.Art,session,face,.3f,action:session.Action);
-        if(pose==CampPose.Doze)ImportedChao.ReleaseAttention(pet.Art,session.AttentionOwner);else ImportedChao.Attend(pet.Art,session.AttentionOwner,look,80,action:session.Action);
+        ImportedTamagochi.CampfirePose(pet.Art,session,pose,(float)clock+seat.Turn*1.7f,weight);
+        ImportedTamagochi.Express(pet.Art,session,face,.3f,action:session.Action);
+        if(pose==CampPose.Doze)ImportedTamagochi.ReleaseAttention(pet.Art,session.AttentionOwner);else ImportedTamagochi.Attend(pet.Art,session.AttentionOwner,look,80,action:session.Action);
         return true;
     }
     private static bool Passed(float t,float dt,params float[] moments)=>moments.Any(m=>t-dt<m && t>=m);

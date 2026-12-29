@@ -37,10 +37,10 @@ public partial class GardenGame
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();companionWalk.Cancel();sharedRest.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
                 pet=SaveStore.Load(input,out _);pet.GardenSeconds+=9000;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!))){st.Energy=95;st.Fullness=95;st.Fun=fun;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!))){st.Energy=95;st.Fullness=95;st.Fun=fun;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
                 foreach(var e in world.GetChildren().OfType<GardenEgg>())e.Position=new(60,0,40);
                 // Only the blocks are within reach, so the ordinary Play choice can only mean them.
                 foreach(var t in world.GetChildren().OfType<ToyCar>().Where(t=>t is not BuildingBlocks))t.Position=new(-40,0,30);
@@ -63,8 +63,8 @@ public partial class GardenGame
                 float bias=old.LearnedPreferences.EffectiveBias(LearnedItemGroup.Toy,BuildingBlocks.Id,old.History.Seconds);
                 Check(!hadEntry && bias==0 && old.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,BuildingBlocks.Id,old.History.Seconds)==1,
                     "an old save without building blocks loads and means a neutral preference");
-                Check(LearnedPreferenceIds.Known(LearnedItemGroup.Toy,"building-blocks") && ChaoLearnedEditor.Keys.Contains(("toys","building-blocks")),
-                    "building-blocks is a registered toy ID shown among the learned toy preferences of the Chao Editor");
+                Check(LearnedPreferenceIds.Known(LearnedItemGroup.Toy,"building-blocks") && TamagochiLearnedEditor.Keys.Contains(("toys","building-blocks")),
+                    "building-blocks is a registered toy ID shown among the learned toy preferences of the Tamagochi Editor");
             }
 
             // ---- 2. The set in the garden ----
@@ -102,8 +102,8 @@ public partial class GardenGame
                 reports.Add(new{name="preference",prefBefore,prefAfter});
                 Check(kit.Successes>0 ? prefAfter!=prefBefore && pet.LearnedPreferences.EffectiveBias(LearnedItemGroup.Toy,BuildingBlocks.Id,pet.History.Seconds)>0 : prefAfter==prefBefore,
                     $"a finished tower strengthens the learned interest in building-blocks ({pet.LearnedPreferences.EffectiveBias(LearnedItemGroup.Toy,BuildingBlocks.Id,pet.History.Seconds):+0.000})");
-                var editorRow=ChaoLearnedEditor.Keys.Contains(("toys",BuildingBlocks.Id));
-                Check(editorRow && pet.LearnedPreferences.ToyPreferences.ContainsKey(BuildingBlocks.Id)==(kit.Successes>0),"the Chao Editor learned page reads the new entry from the same preferences");
+                var editorRow=TamagochiLearnedEditor.Keys.Contains(("toys",BuildingBlocks.Id));
+                Check(editorRow && pet.LearnedPreferences.ToyPreferences.ContainsKey(BuildingBlocks.Id)==(kit.Successes>0),"the Tamagochi Editor learned page reads the new entry from the same preferences");
             }
 
             // ---- 4. Success and falls depend on the hands, but nothing is fixed ----
@@ -127,7 +127,7 @@ public partial class GardenGame
                 var careful=Trials(false,true,70,10);var clumsy=Trials(true,false,-40,10);
                 reports.Add(new{name="hands",careful,clumsy});GD.Print("BLOCKS_HANDS: "+JsonSerializer.Serialize(new{careful=new{careful.ok,careful.fell},clumsy=new{clumsy.ok,clumsy.fell}}));
                 Check(clumsy.fell>careful.fell && clumsy.ok>=1 && careful.ok>clumsy.ok-1,
-                    $"clumsy Chao knock the tower over more often ({clumsy.fell}/10 vs {careful.fell}/10) yet still build one sometimes ({clumsy.ok}/10 sessions with a tower)");
+                    $"clumsy Tamagochi knock the tower over more often ({clumsy.fell}/10 vs {careful.fell}/10) yet still build one sometimes ({clumsy.ok}/10 sessions with a tower)");
                 reports.Add(new{name="after-falls",blocks=kit.BlockPositions.Select(p=>new{p=p.ToString(),ground=Ground(p)})});
                 Check(OnGroundOrStack(kit),"fallen blocks land on the real ground (simple fall physics), never below it");
             }
@@ -137,37 +137,37 @@ public partial class GardenGame
                 for(int w=0;w<30;w++)kit.Advance(.5f);
                 friend.Position=kit.Position+new Vector3(0,0,.35f);friend.Rotation=new(0,Mathf.Pi,0);pet.Fun=20;
                 MainActivity.Reset();moriInterests.Cancel(friend,friendArt);
-                // Started the way the game starts it: ChaoInterests in its Play stage holds the set.
-                pet.Fun=20;bool began=moriInterests.BeginSelected(ChaoActivity.Play,friend,pet,Array.Empty<FruitTree>(),world.GetChildren().OfType<ToyCar>(),_=>true);
-                for(int f=0;f<20/dt && !kit.PlayedBy(friend);f++){moriInterests.Step(friend,friendArt,pet,chaoMotion,dt,true,Array.Empty<FruitTree>(),world.GetChildren().OfType<ToyCar>(),out _);kit.Advance(dt);}
+                // Started the way the game starts it: TamagochiInterests in its Play stage holds the set.
+                pet.Fun=20;bool began=moriInterests.BeginSelected(TamagochiActivity.Play,friend,pet,Array.Empty<FruitTree>(),world.GetChildren().OfType<ToyCar>(),_=>true);
+                for(int f=0;f<20/dt && !kit.PlayedBy(friend);f++){moriInterests.Step(friend,friendArt,pet,tamagochiMotion,dt,true,Array.Empty<FruitTree>(),world.GetChildren().OfType<ToyCar>(),out _);kit.Advance(dt);}
                 began&=kit.PlayedBy(friend);string pref=JsonSerializer.Serialize(pet.LearnedPreferences);
                 for(int f=0;f<150;f++){kit.Advance(dt);kit.PlayPose(friend,friendArt);}
                 player.Position=friend.Position+Vector3.Back*.6f;player.Rotation=Vector3.Zero;Interact();
                 bool released=!kit.Building && carrying && !moriInterests.Busy;
                 for(int f=0;f<120;f++){kit.Advance(dt);MoveFriend(dt);}
-                carrying=false;friend.Position=kit.Position+new Vector3(2,0,2);chaoMotion.Reset();
+                carrying=false;friend.Position=kit.Position+new Vector3(2,0,2);tamagochiMotion.Reset();
                 for(int f=0;f<240;f++){pet.GardenSeconds+=dt;MoveFriend(dt);kit.Advance(dt);}
-                // No lean left over from building, and the ordinary walk/crawl pose again (a crawling Chao may tilt as usual).
-                var pose=(friendArt as ImportedChao)?.PoseKind;
-                bool upright=pose is not (ChaoPoseKind.Interaction or ChaoPoseKind.Grip) && !kit.PlayedBy(friend) && friend.Position.DistanceTo(kit.Position+new Vector3(2,0,2))>.3f;
-                reports.Add(new{name="cancel",began,released,upright,pose=(friendArt as ImportedChao)?.PoseKind.ToString(),outcome=kit.LastOutcome});
+                // No lean left over from building, and the ordinary walk/crawl pose again (a crawling Tamagochi may tilt as usual).
+                var pose=(friendArt as ImportedTamagochi)?.PoseKind;
+                bool upright=pose is not (TamagochiPoseKind.Interaction or TamagochiPoseKind.Grip) && !kit.PlayedBy(friend) && friend.Position.DistanceTo(kit.Position+new Vector3(2,0,2))>.3f;
+                reports.Add(new{name="cancel",began,released,upright,pose=(friendArt as ImportedTamagochi)?.PoseKind.ToString(),outcome=kit.LastOutcome});
                 Check(began && released && kit.LastOutcome=="cancelled" && JsonSerializer.Serialize(pet.LearnedPreferences)==pref,
                     "picking Mori up cancels the build: the set is released and nothing is credited");
                 Check(upright && OnGroundOrStack(kit),"after the cancel Mori is not stuck in the play pose and the blocks lie on the ground");
             }
 
-            // ---- 6. A resident uses the freed set; no two Chao at once ----
+            // ---- 6. A resident uses the freed set; no two Tamagochi at once ----
             {
                 await Fixture();kit=Kit();
-                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
                 var egg=residents[0];foreach(var o in residents.Skip(1))o.Position=new(60,0,40);
-                egg.Position=BuildingBlocks.KitHome+new Vector3(-1.4f,0,1.2f);egg.Chao!.Fun=20;
+                egg.Position=BuildingBlocks.KitHome+new Vector3(-1.4f,0,1.2f);egg.Tamagochi!.Fun=20;
                 friend.Position=BuildingBlocks.KitHome+new Vector3(.4f,0,.3f);friend.Rotation=new(0,-2.3f,0);pet.Fun=20;
                 bool moriBegan=kit.BeginPlay(friend,pet);
                 MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
                 // While Mori builds, the resident cannot take the same set.
-                egg.ActivityAdapter.Reset();egg.ActivityAdapter.Begin(0,egg.Chao!,ActivityContext,false,false,false,false);
-                bool residentBlocked=!kit.Available(egg,egg.Chao!);
+                egg.ActivityAdapter.Reset();egg.ActivityAdapter.Begin(0,egg.Tamagochi!,ActivityContext,false,false,false,false);
+                bool residentBlocked=!kit.Available(egg,egg.Tamagochi!);
                 int both=0;bool residentPlayed=false,switched=false;
                 for(int f=0;f<240/dt;f++)
                 {
@@ -179,9 +179,9 @@ public partial class GardenGame
                     // Mori is done: the resident is bored now, and its coordinator chooses again as usual.
                     if(!kit.Building && !residentPlayed && !switched)
                     {
-                        egg.Chao!.Fun=5;friend.Position=new(30,0,20);
+                        egg.Tamagochi!.Fun=5;friend.Position=new(30,0,20);
                         // Once the set is free again (after its short rest), the resident's coordinator chooses anew.
-                        if(kit.Available(egg,egg.Chao)){switched=true;egg.LeisureExecutor.Cancel(egg.Art);egg.ActivityAdapter.Coordinator.Suspend("");}
+                        if(kit.Available(egg,egg.Tamagochi)){switched=true;egg.LeisureExecutor.Cancel(egg.Art);egg.ActivityAdapter.Coordinator.Suspend("");}
                     }
                     if(residentPlayed && !kit.Building)break;
                     if(f%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

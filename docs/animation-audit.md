@@ -1,6 +1,6 @@
 # Stage 6: animation ownership and validation
 
-The supplied GLB is still rendered by ImportedChao. Existing procedural poses remain authoritative. The presentation partial resolves the final head, eye surfaces and compatible upright limb transitions; it is not a second behaviour controller.
+The supplied GLB is still rendered by ImportedTamagochi. Existing procedural poses remain authoritative. The presentation partial resolves the final head, eye surfaces and compatible upright limb transitions; it is not a second behaviour controller.
 
 ## Findings and changes
 

@@ -10,20 +10,20 @@ public partial class GardenGame
     private int personalityReviewShot=-1;
     private bool personalityReviewReady,personalityInspectReady;
     private int personalityReviewFrame;
-    private ImportedChao[] personalityModels=Array.Empty<ImportedChao>();
-    private readonly ChaoMotion[] reviewMotions={new(),new(),new()};
+    private ImportedTamagochi[] personalityModels=Array.Empty<ImportedTamagochi>();
+    private readonly TamagochiMotion[] reviewMotions={new(),new(),new()};
     private readonly float[] reviewGaits=new float[3];
     private readonly System.Collections.Generic.HashSet<string> personalityFrames=new();
     private int blinkReviewStage;
     private void SetupPersonalityGarden()
     {
         SetupGreenhouseDemo(true);SwitchZone(GardenZone.Garden,restoring:true);
-        if(pet.GardenEggs.FirstOrDefault()?.Chao is {} shy){shy.Sociability=15;shy.Initiative=80;}
+        if(pet.GardenEggs.FirstOrDefault()?.Tamagochi is {} shy){shy.Sociability=15;shy.Initiative=80;}
         friend.Position=new(1,0,10);player.Position=new(5,0,13);petZone=GardenZone.Garden;friend.Visible=true;pet.Energy=90;
-        int index=0;foreach(var resident in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null))
+        int index=0;foreach(var resident in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi!=null))
         {resident.Position=new(2.3f+index*1.3f,0,10);index++;}
-        personalityModels=new[]{(ImportedChao)friendArt}.Concat(world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).Select(e=>(ImportedChao)e.Art)).ToArray();
-        AdvanceChaoMemories(.02f);paused=pausedByFocus=false;portalCooldown=4;
+        personalityModels=new[]{(ImportedTamagochi)friendArt}.Concat(world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi!=null).Select(e=>(ImportedTamagochi)e.Art)).ToArray();
+        AdvanceTamagochiMemories(.02f);paused=pausedByFocus=false;portalCooldown=4;
     }
     private void InspectPersonality()
     {
@@ -33,12 +33,12 @@ public partial class GardenGame
         {
             pet=observed;petZone=GardenZone.Garden;carrying=false;SwitchZone(GardenZone.Garden,restoring:true);
             friend.Position=new(1,0,10);player.Position=new(5,0,13);friend.Visible=true;
-            int index=0;foreach(var resident in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null)){resident.Position=new(2.3f+index*1.3f,0,10);index++;}
-            AdvanceChaoMemories(.02f);paused=pausedByFocus=false;portalCooldown=4;
+            int index=0;foreach(var resident in world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi!=null)){resident.Position=new(2.3f+index*1.3f,0,10);index++;}
+            AdvanceTamagochiMemories(.02f);paused=pausedByFocus=false;portalCooldown=4;
         }
         else SetupPersonalityGarden();
         testMode=false;
-        Notify("Personality demo · Tab: Chao card · Memories · Three different personalities",12);
+        Notify("Personality demo · Tab: Tamagochi card · Memories · Three different personalities",12);
         cameraRig.Yaw=0;cameraRig.Pitch=.30f;cameraRig.Distance=6;cameraRig.Follow(player.Position,0,true);
     }
     private void ReviewPersonality(float delta)
@@ -55,7 +55,7 @@ public partial class GardenGame
         {
             camera.GlobalPosition=friend.Position+new Vector3(.45f,.34f,.78f);camera.LookAt(friend.Position+Vector3.Up*.25f);
             if(personalityReviewTime%2.4f>2 && personalityReviewShot!=expressionIndex)
-            {personalityReviewShot=expressionIndex;PersonalityShot("face-"+((ChaoExpression)expressionIndex).ToString().ToLowerInvariant());}
+            {personalityReviewShot=expressionIndex;PersonalityShot("face-"+((TamagochiExpression)expressionIndex).ToString().ToLowerInvariant());}
         }
         else
         {
@@ -86,13 +86,13 @@ public partial class GardenGame
         personalityReviewFrame++;float time=personalityReviewTime;
         foreach(var model in personalityModels)
         {
-            model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedChao.CloseEyes(model,false);ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);
-            ImportedChao.MovePose(model,0,false,false,false,false,false,false);
+            model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedTamagochi.CloseEyes(model,false);ImportedTamagochi.SmileEyes(model,false);ImportedTamagochi.HalfEyes(model,false);
+            ImportedTamagochi.MovePose(model,0,false,false,false,false,false,false);
         }
         if(time<24)
         {
-            var expression=(ChaoExpression)Math.Min(9,(int)(time/2.4f));
-            foreach(var model in personalityModels){ImportedChao.Express(model,this,expression);ImportedChao.Attend(model,this,((Node3D)model.GetParent()).Position+new Vector3(.25f,.35f,2),80);}
+            var expression=(TamagochiExpression)Math.Min(9,(int)(time/2.4f));
+            foreach(var model in personalityModels){ImportedTamagochi.Express(model,this,expression);ImportedTamagochi.Attend(model,this,((Node3D)model.GetParent()).Position+new Vector3(.25f,.35f,2),80);}
         }
         else
         {
@@ -102,25 +102,25 @@ public partial class GardenGame
                 var body=(Node3D)model.GetParent();int index=Array.IndexOf(personalityModels,model);
                 if(clip==0)
                 {
-                    var state=index==0 ? pet : pet.GardenEggs[index-1].Chao!;
+                    var state=index==0 ? pet : pet.GardenEggs[index-1].Tamagochi!;
                     var direction=phase<3 ? Vector3.Back.Rotated(Vector3.Up,Mathf.SmoothStep(1.5f,2.5f,phase)*.8f)*4 : Vector3.Zero;
                     bool walking=reviewMotions[index].Step((CharacterBody3D)body,direction,state,false,false,dt,false,out _);
                     reviewGaits[index]+=reviewMotions[index].GroundSpeed*dt*9;
-                    ImportedChao.MovePose(model,reviewGaits[index],walking,false,false,false,false,false);
+                    ImportedTamagochi.MovePose(model,reviewGaits[index],walking,false,false,false,false,false);
                 }
                 else if(clip==1)
                 {
                     var runner=new PetState{Run=850};
                     bool running=reviewMotions[index].Step((CharacterBody3D)body,Vector3.Back*8,runner,true,false,dt,false,out _);
                     reviewGaits[index]+=reviewMotions[index].GroundSpeed*dt*9;
-                    ImportedChao.MovePose(model,reviewGaits[index],running,false,false,reviewMotions[index].Sprinting,false,false);
+                    ImportedTamagochi.MovePose(model,reviewGaits[index],running,false,false,reviewMotions[index].Sprinting,false,false);
                 }
-                else if(clip==2){if(phase<1.5f)ImportedChao.LieDown(model,phase/1.5f,50);else ImportedChao.SleepPose(model,phase-1.5f,50);}
-                else if(clip==3)ImportedChao.StandUpPose(model,Quaternion.FromEuler(new(-Mathf.Pi/2,0,0)),Vector3.Up*.1f,Mathf.Min(phase/1.5f,1));
+                else if(clip==2){if(phase<1.5f)ImportedTamagochi.LieDown(model,phase/1.5f,50);else ImportedTamagochi.SleepPose(model,phase-1.5f,50);}
+                else if(clip==3)ImportedTamagochi.StandUpPose(model,Quaternion.FromEuler(new(-Mathf.Pi/2,0,0)),Vector3.Up*.1f,Mathf.Min(phase/1.5f,1));
                 else if(clip==4)
                 {
                     body.Position=GardenArt.Pond+new Vector3(2+index*.8f,-.04f,0);
-                    ImportedChao.MovePose(model,t*10,true,true,index!=1,false,false,false);
+                    ImportedTamagochi.MovePose(model,t*10,true,true,index!=1,false,false,false);
                 }
             }
         }

@@ -2,17 +2,17 @@
 
 ## Storage and data flow
 
-Normal Play.cmd loads `user://pet.json` under Godot's `Mori · маленький сад` user-data folder. The primary Chao is the root `PetState`, with the stable logical identity `main`; it is not a member of `GardenEggs`. Other pets are `GardenEggs[].Chao`, identified by the enclosing egg's `Id`. A name or list position is never an identity.
+Normal Play.cmd loads `user://pet.json` under Godot's `Mori · маленький сад` user-data folder. The primary Tamagochi is the root `PetState`, with the stable logical identity `main`; it is not a member of `GardenEggs`. Other pets are `GardenEggs[].Tamagochi`, identified by the enclosing egg's `Id`. A name or list position is never an identity.
 
 Manual slots are `slots/slot-01.json` through `slot-20.json` in the same profile. There is no persistent selected-slot pointer: a chosen slot is loaded into memory, and later ordinary autosaves use the profile's `pet.json`. `.bak` is the previous readable file, `.tmp` is a pending write. Editor JSON is an IPC snapshot/request, not the authoritative save.
 
 ```mermaid
 flowchart TD
-    A[Selected profile / pet.json] --> B[Validate every saved Chao and ID]
+    A[Selected profile / pet.json] --> B[Validate every saved Tamagochi and ID]
     B --> C[Deserialize and migrate missing stat schema]
     C --> D[Root PetState / identity main]
     C --> E[GardenEggs / existing IDs]
-    D --> F[Main Chao scene model]
+    D --> F[Main Tamagochi scene model]
     E --> G[Resident scene models in the garden]
     D --> H[Editor and expedition roster]
     E --> H

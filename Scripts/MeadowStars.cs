@@ -25,7 +25,7 @@ internal sealed class MeadowStars : MeadowPlay
     internal static bool Clear=>MeadowNight.Dark>.8f && MeadowWeather.Rain<.05f && MeadowWeather.Cloud<.55f;
     // A quiet dreamer wishes, a lively one jumps.
     internal static bool Dreams(string id,PetState pet)
-    { var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);return .5f*(ChaoCreativeSkills.Individual(id,"taste/stars")*2-1)-.8f*t.Energetic>-.05f; }
+    { var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);return .5f*(TamagochiCreativeSkills.Individual(id,"taste/stars")*2-1)-.8f*t.Energetic>-.05f; }
 
     // Falls in front of the camera, so that the player can see it as well.
     internal bool Fall(Vector3 middle,Vector3 looking)
@@ -64,22 +64,22 @@ internal sealed class MeadowStars : MeadowPlay
         switch(runner.Stage)
         {
             case Stage.LookUp:
-                pet.Face(star!=null ? Head : runner.Spot,dt*3.4f);Show(runner,ChaoFindGesture.Gaze,t,2.7f,dt);if(t is >.3f and <.4f)Idea(runner,"!",true);
+                pet.Face(star!=null ? Head : runner.Spot,dt*3.4f);Show(runner,TamagochiFindGesture.Gaze,t,2.7f,dt);if(t is >.3f and <.4f)Idea(runner,"!",true);
                 if(t<2.7f)break;
                 Idea(runner,null);Enter(runner,runner.Lucky ? Stage.Tell : Stage.Leap);break;
             case Stage.Tell: // Shuts its eyes. What does it wish for? It does not say.
-                Show(runner,ChaoFindGesture.Hug,t,3.0f,dt);if(t<3.0f)break;
-                Wishes++;Remember(pet,"star-wish","Made a wish on a falling star.",.75f,.55f,6,"Made a wish",ChaoFindFeeling.Loves);Finish(runner,"Made a wish",1);break;
+                Show(runner,TamagochiFindGesture.Hug,t,3.0f,dt);if(t<3.0f)break;
+                Wishes++;Remember(pet,"star-wish","Made a wish on a falling star.",.75f,.55f,6,"Made a wish",TamagochiFindFeeling.Loves);Finish(runner,"Made a wish",1);break;
             case Stage.Leap: // It fell just over there!
                 pet.Face(runner.Spot,dt*2);
-                if(runner.Turn<2){Show(runner,ChaoFindGesture.Leap,t,1.0f,dt);if(t>=1.0f){runner.Turn++;Enter(runner,Stage.Leap);}break;}
-                Show(runner,ChaoFindGesture.Puzzle,t,1.8f,dt);if(t<1.8f)break;
-                Jumps++;Remember(pet,"star-catch","Tried to catch a falling star.",.6f,.5f,7,"Nearly had it!",ChaoFindFeeling.Amazed);Finish(runner,"Nearly had it",1);break;
+                if(runner.Turn<2){Show(runner,TamagochiFindGesture.Leap,t,1.0f,dt);if(t>=1.0f){runner.Turn++;Enter(runner,Stage.Leap);}break;}
+                Show(runner,TamagochiFindGesture.Puzzle,t,1.8f,dt);if(t<1.8f)break;
+                Jumps++;Remember(pet,"star-catch","Tried to catch a falling star.",.6f,.5f,7,"Nearly had it!",TamagochiFindFeeling.Amazed);Finish(runner,"Nearly had it",1);break;
         }
     }
-    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float importance,float fun,string says,ChaoFindFeeling feeling)
+    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float importance,float fun,string says,TamagochiFindFeeling feeling)
     {
-        var state=pet.Pet.State;state.EnjoyPlay(fun,"stars",EventId(source,pet));state.History.Record(ChaoMemoryKind.Pleasant,source,nav.Area,text,valence,importance);
+        var state=pet.Pet.State;state.EnjoyPlay(fun,"stars",EventId(source,pet));state.History.Record(TamagochiMemoryKind.Pleasant,source,nav.Area,text,valence,importance);
         if(told.Add(pet.Pet.Id+"/"+source))finds.Tell(state.Name+" · "+says,feeling);
     }
     internal override void End(){base.End();if(GodotObject.IsInstanceValid(star))star!.QueueFree();star=null;}

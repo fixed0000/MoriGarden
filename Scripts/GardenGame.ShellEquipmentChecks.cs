@@ -44,7 +44,7 @@ public partial class GardenGame
             shell.Push(before-Vector3.Right*.25f,new Vector3(.03f,0,0),.30f,.016f);await Frames(20);
             Check(shell.GlobalPosition.DistanceTo(before)>.01f,"real shell moves and rolls from player contact impulse");
             before=shell.GlobalPosition;shell.Push(before-Vector3.Right*.2f,new Vector3(.03f,0,0),.14f,.016f);await Frames(20);
-            Check(shell.GlobalPosition.DistanceTo(before)>.01f,"Chao contact also moves the independent shell");
+            Check(shell.GlobalPosition.DistanceTo(before)>.01f,"Tamagochi contact also moves the independent shell");
             var wall=new StaticBody3D{Position=new(23,1,14),CollisionLayer=1};world.AddChild(wall);
             wall.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(.12f,2,3)}});await Frames(2);
             shell.Hold(new(21.8f,.7f,14));shell.Release(shell.GlobalPosition,Vector3.Right*7,"garden");await Frames(45);
@@ -66,43 +66,43 @@ public partial class GardenGame
                 for(int i=0;i<600 && heldShell!=null;i++)UpdateOffering(1f/60);
             }
             Offer(shell);
-            Check(shell.State.OwnerId==null && heldShell==null && !shell.Freeze,"actual handoff refuses an insufficiently intelligent Chao and restores a physical half");
+            Check(shell.State.OwnerId==null && heldShell==null && !shell.Freeze,"actual handoff refuses an insufficiently intelligent Tamagochi and restores a physical half");
             pet.Intelligence=120;pet.Personality!.Curious=100;pet.Personality.Carefree=100;
             for(int i=0;i<20 && shell.State.OwnerId==null;i++)Offer(shell);
             Check(shell.State.OwnerId=="main" && shell.State.WornAtSeconds==16000 && !shell.Visible && shell.CollisionLayer==0,"actual receive-think-dress sequence transfers one upper half into equipment");
             pet.GardenSeconds+=60;for(int i=0;i<20 && halves[0].State.OwnerId==null;i++)Offer(halves[0]);SyncEggShells();
             Check(halves[0].State.OwnerId=="main" && halves[0].State.WornAtSeconds==16060,"lower shell can be worn independently at a separate time");
-            var head=ChaoShellAttachment.Anchor(friendArt,true)!;var body=ChaoShellAttachment.Anchor(friendArt,false)!;
+            var head=TamagochiShellAttachment.Anchor(friendArt,true)!;var body=TamagochiShellAttachment.Anchor(friendArt,false)!;
             Check(head.GetNode<Node3D>("WornUpperShell").HasNode("EyeLining") && body.HasNode("WornLowerShell"),"two black recessed eye apertures and lower-body attachment are present together");
             await Shot("shells-standing");
-            pet.Run=300;ImportedChao.ApplyDevelopment(friendArt,pet);
+            pet.Run=300;ImportedTamagochi.ApplyDevelopment(friendArt,pet);
             var poses=new (string Name,Action Pose)[]{
-                ("walk",()=>ImportedChao.MovePose(friendArt,1,true,false,false,false,false,false,true)),
-                ("run",()=>ImportedChao.MovePose(friendArt,2,true,false,false,true,false,false,true)),
-                ("crawl",()=>{pet.Run=0;ImportedChao.ApplyDevelopment(friendArt,pet);ImportedChao.MovePose(friendArt,1,true,false,false,false,false,false,true);}),
-                ("sleep",()=>ImportedChao.SleepPose(friendArt,2)),
-                ("swim",()=>ImportedChao.MovePose(friendArt,1,true,true,true,false,false,false,true)),
-                ("climb",()=>ImportedChao.ClimbPose(friendArt,1)),
-                ("fly",()=>ImportedChao.MovePose(friendArt,1,true,false,false,false,true,true,true)),
-                ("held",()=>ImportedChao.HeldPose(friendArt,1))};
+                ("walk",()=>ImportedTamagochi.MovePose(friendArt,1,true,false,false,false,false,false,true)),
+                ("run",()=>ImportedTamagochi.MovePose(friendArt,2,true,false,false,true,false,false,true)),
+                ("crawl",()=>{pet.Run=0;ImportedTamagochi.ApplyDevelopment(friendArt,pet);ImportedTamagochi.MovePose(friendArt,1,true,false,false,false,false,false,true);}),
+                ("sleep",()=>ImportedTamagochi.SleepPose(friendArt,2)),
+                ("swim",()=>ImportedTamagochi.MovePose(friendArt,1,true,true,true,false,false,false,true)),
+                ("climb",()=>ImportedTamagochi.ClimbPose(friendArt,1)),
+                ("fly",()=>ImportedTamagochi.MovePose(friendArt,1,true,false,false,false,true,true,true)),
+                ("held",()=>ImportedTamagochi.HeldPose(friendArt,1))};
             foreach(var pose in poses)
             {
-                for(int i=0;i<24;i++){pose.Pose();((ImportedChao)friendArt)._PhysicsProcess(1f/60);SyncEggShells();}
+                for(int i=0;i<24;i++){pose.Pose();((ImportedTamagochi)friendArt)._PhysicsProcess(1f/60);SyncEggShells();}
                 foreach(bool top in new[]{false,true})
                 {
-                    var anchor=ChaoShellAttachment.Anchor(friendArt,top)!;var node=anchor.GetNode<Node3D>(top ? "WornUpperShell" : "WornLowerShell");
-                    Check(node.Transform.IsEqualApprox(ChaoShellAttachment.Local(top)) && node.GetParent()==anchor,"attachment remains on its authored joint during "+pose.Name+(top ? " (head)" : " (body)"));
+                    var anchor=TamagochiShellAttachment.Anchor(friendArt,top)!;var node=anchor.GetNode<Node3D>(top ? "WornUpperShell" : "WornLowerShell");
+                    Check(node.Transform.IsEqualApprox(TamagochiShellAttachment.Local(top)) && node.GetParent()==anchor,"attachment remains on its authored joint during "+pose.Name+(top ? " (head)" : " (body)"));
                 }
                 await Shot("shells-"+pose.Name);
             }
-            ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false,true);pet.Run=100;ImportedChao.ApplyDevelopment(friendArt,pet);
+            ImportedTamagochi.MovePose(friendArt,0,false,false,false,false,false,false,true);pet.Run=100;ImportedTamagochi.ApplyDevelopment(friendArt,pet);
             // Keep unrelated development edits out of the persistence identity comparison.
             string BeforeIdentity()=>JsonSerializer.Serialize(new{pet.Name,pet.Personality,pet.History,pet.ActivityHabits,pet.LearnedPreferences,pet.SocialLinks,ids=pet.GardenEggs.Select(e=>e.Id)});
             string identity=BeforeIdentity();CaptureGardenState();string shells=JsonSerializer.Serialize(pet.GardenEggShells);Save();
             var loaded=SaveStore.Load(savePath,out _);Check(JsonSerializer.Serialize(loaded.GardenEggShells)==shells,"world poses, owners and independent equipped times round-trip exactly");
             pet=loaded;CaptureEggShells();SyncEggShells();Check(BeforeIdentity()==identity,"editor-style root rebind preserves IDs, personality, habits, preferences, relationships and memory");
             friendArt.QueueFree();friendArt=BuildLifeArt();friendArt.SetPhysicsProcess(false);SyncEggShells();
-            Check(ChaoShellAttachment.Anchor(friendArt,true)!.HasNode("WornUpperShell") && ChaoShellAttachment.Anchor(friendArt,false)!.HasNode("WornLowerShell") && ShellBodies.Count(s=>s.Pair.Data.Id==pair.Id)==2,"life-model rebuild restores both attachments without new physical halves");
+            Check(TamagochiShellAttachment.Anchor(friendArt,true)!.HasNode("WornUpperShell") && TamagochiShellAttachment.Anchor(friendArt,false)!.HasNode("WornLowerShell") && ShellBodies.Count(s=>s.Pair.Data.Id==pair.Id)==2,"life-model rebuild restores both attachments without new physical halves");
             pet.GardenSeconds=27000;player.Position=friend.Position+Vector3.Back*1.05f;player.Rotation=new(0,Mathf.Pi,0);
             RemoveShell(true);Check(heldShell==null && pair.Half(true).OwnerId=="main","expired upper half cannot be removed normally");
             pet.GardenSeconds=16080;RemoveShell(false);
@@ -111,8 +111,8 @@ public partial class GardenGame
             Check(heldShell!=null && heldShell.State.Area==travel.AreaId(zone) && heldShell.Held,"a carried half crosses a garden gate in the same hands with its unique identity");
             SwitchZone(GardenZone.Garden,restoring:true);friend.Visible=true;friend.Position=new(20,0,14);
             var removed=heldShell!;removed.Release(friend.Position+Vector3.Right*.6f+Vector3.Up*.4f,Vector3.Zero,"garden");heldShell=null;pickingItem=false;
-            var resident=world.GetChildren().OfType<GardenEgg>().First(e=>e.Chao?.CanAct==true);resident.Position=friend.Position+Vector3.Right*3;
-            resident.Chao!.Intelligence=120;resident.Chao.Personality!.Curious=100;resident.Chao.Personality.Carefree=100;
+            var resident=world.GetChildren().OfType<GardenEgg>().First(e=>e.Tamagochi?.CanAct==true);resident.Position=friend.Position+Vector3.Right*3;
+            resident.Tamagochi!.Intelligence=120;resident.Tamagochi.Personality!.Curious=100;resident.Tamagochi.Personality.Carefree=100;
             friend.Visible=false;
             for(int tries=0;tries<20 && removed.State.OwnerId==null;tries++)
             {
@@ -122,7 +122,7 @@ public partial class GardenGame
             Check(removed.State.OwnerId==resident.Data.Id,"removed half can be given to another real resident using its stable ID");
             friend.Visible=true;Save();var currentIds=pet.GardenEggs.Select(e=>e.Id).ToArray();
             SwitchZone(GardenZone.CoastalCove,restoring:true);SyncEggShells();
-            Check(ChaoShellAttachment.Anchor(friendArt,true)!.HasNode("WornUpperShell"),"worn head shell follows the existing model across garden transitions");
+            Check(TamagochiShellAttachment.Anchor(friendArt,true)!.HasNode("WornUpperShell"),"worn head shell follows the existing model across garden transitions");
             SwitchZone(GardenZone.Garden,restoring:true);RestoreEggShells();RestoreEggShells();SyncEggShells();
             Check(ShellBodies.Count(s=>s.Pair.Data.Id==pair.Id)==2 && pet.GardenEggs.Select(e=>e.Id).SequenceEqual(currentIds),"return and repeated restoration create neither duplicate halves nor duplicate pets");
             File.WriteAllText(Path.Combine(dir,"shell-equipment-check.json"),JsonSerializer.Serialize(new{passed=true,checks,pair.Id,originalIds=ids}));

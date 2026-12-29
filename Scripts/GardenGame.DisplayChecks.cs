@@ -56,13 +56,13 @@ public partial class GardenGame
                 player.Position=new(x-outward.X*.75f,.02f,8);
                 player.ResetPhysicsInterpolation();
                 var playerHit=player.MoveAndCollide(outward,testOnly:true);
-                var chaoBefore=friend.Position;
+                var tamagochiBefore=friend.Position;
                 friend.Position=new(x-outward.X*.50f,.02f,8);
                 friend.ResetPhysicsInterpolation();
-                var chaoHit=friend.MoveAndCollide(outward,testOnly:true);
-                friend.Position=chaoBefore;
+                var tamagochiHit=friend.MoveAndCollide(outward,testOnly:true);
+                friend.Position=tamagochiBefore;
                 friend.ResetPhysicsInterpolation();
-                if(playerHit?.GetCollider() is not StaticBody3D a || chaoHit?.GetCollider() is not StaticBody3D b ||
+                if(playerHit?.GetCollider() is not StaticBody3D a || tamagochiHit?.GetCollider() is not StaticBody3D b ||
                     !fences.Contains(a) || !fences.Contains(b))throw new Exception($"Fence at {x} did not stop both bodies");
                 ViewAt(player.Position-outward*2.9f+Vector3.Up*2.2f-Vector3.Back*5,outward+Vector3.Back*.8f-Vector3.Up*.20f);
                 await Shot(x<0 ? "garden-west-fence" : "garden-east-fence");

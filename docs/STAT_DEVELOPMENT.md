@@ -7,14 +7,14 @@
 | PetState | Seven integers, capped at 990; animal +12, food +2; evolution chooses existing form | Canonical grade/level/points/progress; versioned migration; same forms |
 | TrainingAnimal, AnimalCatalog, GardenGame gift handling | Species ID exists, gift passes only skill | Pass species; multiple signed progress effects; preserve capture/spawning |
 | FruitMeal, FruitTree | Four bites; FeedBite on consumed bite | Stamina progress per bite, preserve fullness, rejection and development time |
-| ChaoRace, RaceCourse, RaceTraversal | Raw skill slopes, thresholds, 990 divisors | A shared points-to-ability adapter; level never substitutes for points |
-| ChaoKarate | Raw Power, Run etc.; 990 divisors in probabilities and timing | Bounded normalized points, positive durations, no animation edits |
+| TamagochiRace, RaceCourse, RaceTraversal | Raw skill slopes, thresholds, 990 divisors | A shared points-to-ability adapter; level never substitutes for points |
+| TamagochiKarate | Raw Power, Run etc.; 990 divisors in probabilities and timing | Bounded normalized points, positive durations, no animation edits |
 | SportsRivals, StadiumSession | Opponent profiles use old ratings | Convert profiles once, preserve relative difficulty |
-| ChaoMotion, GardenEgg, main garden behavior | Speeds, stamina drain, crawl/swim thresholds | Preserve proportional performance; use actual points at documented locomotion thresholds |
+| TamagochiMotion, GardenEgg, main garden behavior | Speeds, stamina drain, crawl/swim thresholds | Preserve proportional performance; use actual points at documented locomotion thresholds |
 | Expedition team, discovery, wildlife, greenhouse, watering can | Intelligence ratios and thresholds | Hidden-stat points mapped independently; personality remains unchanged |
 | PetState evolution/courtship | First and gradual second evolution; no automatic reincarnation/death | One grade promotion at first evolution; testable reincarnation transform only |
-| SaveStore, nested GardenEggState.Chao | JSON + backup, snapshots, twenty slots | Additive stat schema; migrate every resident once, preserve identities and achievements |
-| ChaoEditorBridge, Tools/chao_editor.py | Flat reflective scalar fields | Dedicated validated stat patch; numeric bounds and reproducible presets |
+| SaveStore, nested GardenEggState.Tamagochi | JSON + backup, snapshots, twenty slots | Additive stat schema; migrate every resident once, preserve identities and achievements |
+| TamagochiEditorBridge, Tools/tamagochi_editor.py | Flat reflective scalar fields | Dedicated validated stat patch; numeric bounds and reproducible presets |
 | Main card, team selection, StadiumUi | Fake level via points/10 | Real level, points and progress |
 | Tests and in-engine checks | Many fixtures/assertions assume fixed +12/+2 | Update training expectations to progress; add seeded numerical and migration tests |
 
@@ -41,7 +41,7 @@ Luck in races is disputed: the older info-center page assigns it race effects; t
 
 ## Migration decision
 
-The canonical new data stores seven independent records. Legacy main points are mapped deterministically with round(old*3266/990); hidden points use round(old*4000/990). All migrated main grades are C, hidden grades 0: no random reassignment of existing pets. Levels preserve the former displayed old/10 value (minimum 1 for nonzero imported points), and progress preserves the former remainder as (old%10)*10. Historical random gains cannot be reconstructed. Imported point baselines are compatibility values and may not match the hypothetical history of a naturally raised C-grade Chao; they are not evidence of original-game reincarnations.
+The canonical new data stores seven independent records. Legacy main points are mapped deterministically with round(old*3266/990); hidden points use round(old*4000/990). All migrated main grades are C, hidden grades 0: no random reassignment of existing pets. Levels preserve the former displayed old/10 value (minimum 1 for nonzero imported points), and progress preserves the former remainder as (old%10)*10. Historical random gains cannot be reconstructed. Imported point baselines are compatibility values and may not match the hypothetical history of a naturally raised C-grade Tamagochi; they are not evidence of original-game reincarnations.
 
 A shared adapter maps actual points back to the old bounded ability range for existing spatial/gameplay coefficients. This preserves relative legacy performance and prevents 3000 points from tripling old 990-based speeds or making probabilities negative. Actual points, never level or grade alone, feed this adapter. Locomotion milestones with documented SA2B point thresholds are treated explicitly. Personality fields retain their existing scales.
 
@@ -62,23 +62,23 @@ Build: zero errors and warnings. 263 C# checks, including the real editor bridge
 
 A seeded full Mushroom Forest race gives level-99 E (1280 points) 26.76 s, and level-99 S (2765 points) 14.46 s. These are MoriGarden simulation measurements, not claimed SA2B lap times. Existing swim/flight/climb timing checks retain the previous calibrated relative abilities.
 
-The graphical SMOKE_OK run covers gardens, collisions/interactions, the editor protocol, sports, all 20 slots, expeditions, research, greenhouse, wildlife and memory on isolated saves. No original-game training experiments or user-save migration was run. The editor's final visual inspection uses an explicitly separate `stats-preview` garden with three test Chao.
+The graphical SMOKE_OK run covers gardens, collisions/interactions, the editor protocol, sports, all 20 slots, expeditions, research, greenhouse, wildlife and memory on isolated saves. No original-game training experiments or user-save migration was run. The editor's final visual inspection uses an explicitly separate `stats-preview` garden with three test Tamagochi.
 
-The live Tk frontend integration check created an auxiliary test window, verified all seven stat rows and three pets, checked control bounds, and applied S → E → C presets through the running game (2772 → 1287 → 1881 points). The auxiliary test window closed itself; the Chao Editor launched through ChaoEditor.cmd remains open. The Windows screenshot helper timed out twice, so direct visual screenshot inspection is not claimed.
+The live Tk frontend integration check created an auxiliary test window, verified all seven stat rows and three pets, checked control bounds, and applied S → E → C presets through the running game (2772 → 1287 → 1881 points). The auxiliary test window closed itself; the Tamagochi Editor launched through TamagochiEditor.cmd remains open. The Windows screenshot helper timed out twice, so direct visual screenshot inspection is not claimed.
 
 ## Changed files
 
 - README.md
 - Scripts/AnimalCatalog.cs
-- Scripts/ChaoBallGame.cs
-- Scripts/ChaoEditorBridge.cs
-- Scripts/ChaoInterests.cs
-- Scripts/ChaoKarate.cs
-- Scripts/ChaoMotion.cs
-- Scripts/ChaoPillarVisit.cs
-- Scripts/ChaoRace.cs
-- Scripts/ChaoSettling.cs
-- Scripts/ChaoStatistics.cs
+- Scripts/TamagochiBallGame.cs
+- Scripts/TamagochiEditorBridge.cs
+- Scripts/TamagochiInterests.cs
+- Scripts/TamagochiKarate.cs
+- Scripts/TamagochiMotion.cs
+- Scripts/TamagochiPillarVisit.cs
+- Scripts/TamagochiRace.cs
+- Scripts/TamagochiSettling.cs
+- Scripts/TamagochiStatistics.cs
 - Scripts/CompactMissionState.cs
 - Scripts/ExpeditionTeam.cs
 - Scripts/ExpeditionTeamUi.cs
@@ -87,8 +87,8 @@ The live Tk frontend integration check created an auxiliary test window, verifie
 - Scripts/GardenGame.StatisticsPreview.cs
 - Scripts/GardenGame.WildlifeChecks.cs
 - Scripts/GardenGame.cs
-- Scripts/ImportedChao.Racing.cs
-- Scripts/ImportedChao.cs
+- Scripts/ImportedTamagochi.Racing.cs
+- Scripts/ImportedTamagochi.cs
 - Scripts/PetState.Statistics.cs
 - Scripts/PetState.cs
 - Scripts/PuzzleElement.cs
@@ -106,6 +106,6 @@ The live Tk frontend integration check created an auxiliary test window, verifie
 - Tests/StatDevelopmentChecks.cs
 - Tests/WildlifeChecks.cs
 - Tests/check_editor_live.py
-- Tests/test_chao_editor_stats.py
-- Tools/chao_editor.py
+- Tests/test_tamagochi_editor_stats.py
+- Tools/tamagochi_editor.py
 - docs/STAT_DEVELOPMENT.md

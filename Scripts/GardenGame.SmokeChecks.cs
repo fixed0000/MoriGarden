@@ -7,8 +7,8 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    // A hatch leaves its two shell halves beside the new Chao, and E takes the nearest object (that rule
-    // has its own check). Stand on the Chao's side away from any shells so the Chao is the nearest pickup.
+    // A hatch leaves its two shell halves beside the new Tamagochi, and E takes the nearest object (that rule
+    // has its own check). Stand on the Tamagochi's side away from any shells so the Tamagochi is the nearest pickup.
     private void StandBesideForPickup(GodotObject target,Vector3 at)
     {
         var shells=ShellBodies.Where(b=>b.GlobalPosition.DistanceTo(at)<3).Select(b=>b.GlobalPosition).ToArray();
@@ -23,7 +23,7 @@ public partial class GardenGame
         var start=friend.Position; float firstWalk=0; var last=start;
         for (int i=0;i<240;i++) { MoveFriend(1f/60); firstWalk+=FlatDistance(last,friend.Position); last=friend.Position; }
         if (firstWalk<.4f)
-            throw new Exception($"Mori first walk: {start}/{friend.Position}, target={wanderTarget}, speed={chaoMotion.GroundSpeed}, blocked={chaoMotion.BlockedTime}, air={chaoMotion.Airborne}, yaw={friend.Rotation.Y}, time={wanderTime}, hit={friend.MoveAndCollide(Vector3.Left*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Left*.1f,testOnly:true)?.GetNormal()}");
+            throw new Exception($"Mori first walk: {start}/{friend.Position}, target={wanderTarget}, speed={tamagochiMotion.GroundSpeed}, blocked={tamagochiMotion.BlockedTime}, air={tamagochiMotion.Airborne}, yaw={friend.Rotation.Y}, time={wanderTime}, hit={friend.MoveAndCollide(Vector3.Left*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Left*.1f,testOnly:true)?.GetNormal()}");
         var fruit=world.GetChildren().OfType<FruitTree>().First(tree=>tree.IsFeeder);
         var hungryTaster=new PetState { Fullness=18,Glutton=true };
         var tasterMeal=new FruitMeal();
@@ -40,12 +40,12 @@ public partial class GardenGame
         if (fruit.Bites!=4 || hungryTaster.Care!=1)
             throw new Exception("The fourth bite did not finish the meal");
         fruit.Regrow();
-        var swimCheck=new ChaoMotion();
+        var swimCheck=new TamagochiMotion();
         var shoreSwimmer=new PetState { Swim=250 };
         friend.Position=new(-2,0,-8.05f);
         for (int i=0;i<80;i++) swimCheck.Step(friend,Vector3.Forward*3,shoreSwimmer,false,true,1f/60,true,out _);
         if (Mathf.Abs(friend.Position.X+2)<.30f)
-            throw new Exception("Swimming Chao got stuck against the ledge");
+            throw new Exception("Swimming Tamagochi got stuck against the ledge");
         foreach (var radial in new[]{Vector3.Back,Vector3.Left,Vector3.Right})
         {
             swimCheck.Reset();
@@ -61,7 +61,7 @@ public partial class GardenGame
                 wet=nextWet;
             }
             if (transitions!=1 || wet || FlatDistance(friend.Position,GardenArt.SwimExit)>.25f)
-                throw new Exception($"Chao could not leave the pond smoothly from {radial}: {friend.Position} ({transitions} transitions)");
+                throw new Exception($"Tamagochi could not leave the pond smoothly from {radial}: {friend.Position} ({transitions} transitions)");
         }
         var novice=new PetState();
         foreach (var entry in new[]{GardenArt.Pond+Vector3.Left*10,new Vector3(-1.55f,-.15f,-2.79f),
@@ -81,7 +81,7 @@ public partial class GardenGame
             // Stage 3.3: a non-swimmer flails briefly and makes for the safe outlet instead of exploring deep water
             // (crossing the whole pond at paddling speed takes about 70 s; the old limit was 120 s).
             if (struggleFrames>100*60 || FlatDistance(friend.Position,GardenArt.SwimExit)>.40f)
-                throw new Exception($"Novice Chao did not reach the dry shore promptly from {entry}: {friend.Position}, deepest radius {deepest}, {struggleFrames/60}s");
+                throw new Exception($"Novice Tamagochi did not reach the dry shore promptly from {entry}: {friend.Position}, deepest radius {deepest}, {struggleFrames/60}s");
         }
         player.Position=new(8,0,6);
         friend.Position=new(9,0,6);
@@ -97,17 +97,17 @@ public partial class GardenGame
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode=Key.W,Keycode=Key.W,Pressed=false });
         Input.FlushBufferedEvents();
         if (offerTime>0 || heldFruit!=fruit || !moriFruitReaction.IsConfused || FlatDistance(before,player.Position)<.03f)
-            throw new Exception("Walking away did not keep the fruit and confuse the Chao");
+            throw new Exception("Walking away did not keep the fruit and confuse the Tamagochi");
         Face(friend.Position);
         UpdateOffering(1f/60);
-        if (offerTime<=0) throw new Exception("Chao did not resume the handoff when the player turned back");
+        if (offerTime<=0) throw new Exception("Tamagochi did not resume the handoff when the player turned back");
         offerTime=0;
         FinishOffer();
         moriFruitReaction.Interrupt(friendArt);
         heldFruit=null; fruit.Regrow();
         var reaction=new FruitReaction();
         var hungry=new PetState { Fullness=20,Crybaby=true,Bond=2 };
-        var run=new ChaoMotion();
+        var run=new TamagochiMotion();
         friend.Position=new(8,0,6);
         var carrier=new Vector3(12,0,6);
         bool noticed=false;
@@ -119,7 +119,7 @@ public partial class GardenGame
         reaction.Step(friend,friendArt,hungry,run,carrier,1f/60);
         if (!noticed || hungry.Bond!=1 || FlatDistance(friend.Position,carrier)>1.35f ||
             friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears) is not { Visible:true })
-            throw new Exception($"Hungry Chao reaction: noticed={noticed}, bond={hungry.Bond}, at={friend.Position}, tears={friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears)?.Visible}, airborne={run.Airborne}, hit={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetNormal()}");
+            throw new Exception($"Hungry Tamagochi reaction: noticed={noticed}, bond={hungry.Bond}, at={friend.Position}, tears={friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears)?.Visible}, airborne={run.Airborne}, hit={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetCollider()}, normal={friend.MoveAndCollide(Vector3.Right*.1f,testOnly:true)?.GetNormal()}");
         reaction.Interrupt(friendArt);
         friend.Position=new(9,0,6);
         player.Position=new(8,0,6);
@@ -127,23 +127,23 @@ public partial class GardenGame
         float originalJoy=pet.Joy, originalFullness=pet.Fullness;
         pet.Fullness=20;
         heldFruit=fruit;
-        moriFruitReaction.Step(friend,friendArt,pet,chaoMotion,player.Position,1f/60);
-        moriFruitReaction.Step(friend,friendArt,pet,chaoMotion,player.Position+Vector3.Left*2,1f/60);
+        moriFruitReaction.Step(friend,friendArt,pet,tamagochiMotion,player.Position,1f/60);
+        moriFruitReaction.Step(friend,friendArt,pet,tamagochiMotion,player.Position+Vector3.Left*2,1f/60);
         for (int i=0;i<280;i++)
-            moriFruitReaction.Step(friend,friendArt,pet,chaoMotion,player.Position+Vector3.Left*2,1f/60);
+            moriFruitReaction.Step(friend,friendArt,pet,tamagochiMotion,player.Position+Vector3.Left*2,1f/60);
         if (pet.Joy!=originalJoy || !moriFruitReaction.AnticipatesFruit)
-            throw new Exception("Chao reacted negatively before five seconds");
+            throw new Exception("Tamagochi reacted negatively before five seconds");
         for (int i=0;i<190;i++) UpdateOffering(1f/60);
         if (eatTime<=0 || friendArt.FindChild("Heart",true,false) is not MeshInstance3D { Visible:true })
-            throw new Exception("Chao did not welcome the returning fruit");
+            throw new Exception("Tamagochi did not welcome the returning fruit");
         RunOfferCheck();
         pet.Joy=originalJoy; pet.Fullness=originalFullness;
         pet.Bond--; pet.Care--; pet.Stamina-=2;
-        var secondRest=new ChaoRest { Spaces=bedSpaces };
-        moriRest.Request(ChaoRest.Bed+Vector3.Back*1.9f);
-        secondRest.Request(ChaoRest.Bed+Vector3.Back*1.9f);
+        var secondRest=new TamagochiRest { Spaces=bedSpaces };
+        moriRest.Request(TamagochiRest.Bed+Vector3.Back*1.9f);
+        secondRest.Request(TamagochiRest.Bed+Vector3.Back*1.9f);
         if (bedSpaces.Entries.Count(row=>row.Request.Key.Kind=="Bed slot")!=2)
-            throw new Exception("Two Chao reserved the same bed space");
+            throw new Exception("Two Tamagochi reserved the same bed space");
         moriRest.Cancel(); moriLeisure.Cancel(friendArt);
         secondRest.Cancel();
         foreach (float height in new[]{.9f,2.4f,3.3f})
@@ -154,7 +154,7 @@ public partial class GardenGame
                 if (GetWorld3D().DirectSpaceState.IntersectRay(probe).Count>0)
                     throw new Exception("Something blocks the front of the garden gate");
             }
-        var balconyMotion=new ChaoMotion();
+        var balconyMotion=new TamagochiMotion();
         var climber=new PetState { Run=120,Fly=20,Power=130 };
         friend.Position=new(1.6f,0,-9.4f);
         bool reachedRail=false, jumpedRail=false;
@@ -169,13 +169,13 @@ public partial class GardenGame
             if (friend.Position.Y is >5.85f and <7.36f &&
                 FlatDistance(friend.Position,(GardenArt.BalconyRampStart+GardenArt.BalconyRampEnd)*.5f)<.62f &&
                 balconyMotion.Airborne)
-                throw new Exception($"Chao jumped while walking up the balcony ramp at {friend.Position}, toward {goal}");
+                throw new Exception($"Tamagochi jumped while walking up the balcony ramp at {friend.Position}, toward {goal}");
             if (friend.Position.Y>=GardenArt.BalconyRail.Y-.12f &&
                 FlatDistance(friend.Position,GardenArt.BalconyRail)<.40f) reachedRail=true;
             if (reachedRail && friend.Position.Z>GardenArt.BalconyRail.Z+.45f &&
                 balconyMotion.Airborne) jumpedRail=true;
         }
-        if (!jumpedRail) throw new Exception($"Chao did not climb and jump from the balcony rail: {friend.Position}, peak {balconyPeak}");
+        if (!jumpedRail) throw new Exception($"Tamagochi did not climb and jump from the balcony rail: {friend.Position}, peak {balconyPeak}");
         player.Position=ZoneArt.MachineStep;
         Interact();
         if (machinePanel.Visible || !machineOpening)
@@ -188,14 +188,14 @@ public partial class GardenGame
         friend.Position=toy.Position-Vector3.Back*.40f;
         var preference=new PetState { LikesToyCars=false };
         if (toy.Use(friend,friendArt,preference,out _))
-            throw new Exception("Chao played with a toy it does not like");
+            throw new Exception("Tamagochi played with a toy it does not like");
         preference.LikesToyCars=true;
         if (!toy.Use(friend,friendArt,preference,out _))
-            throw new Exception("Chao could not play with a toy it likes");
+            throw new Exception("Tamagochi could not play with a toy it likes");
         toy.Advance(5);
         if (toy.PlayPose(friend,friendArt) || (toy.Position-friend.Position).Dot(Vector3.Back)<.45f ||
             Mathf.Abs(toy.Position.Y-friend.Position.Y)>.07f)
-            throw new Exception("Chao did not leave the toy on the ground in front");
+            throw new Exception("Tamagochi did not leave the toy on the ground in front");
         player.Position=new(7,0,6);
         friend.Position=new(8,0,6);
         Face(friend.Position);
@@ -213,10 +213,10 @@ public partial class GardenGame
         for (int i=0;i<37;i++) UpdateOffering(1f/60);
         if (offerLean<.7f || offerTime<=0 || heldToy.Position.DistanceTo(HandPosition())>.015f ||
             heldToy.Position.DistanceTo(friend.Position+Vector3.Up*.16f)>.60f)
-            throw new Exception($"The item did not follow the avatar's hands to the Chao: {heldToy.Position} / {friend.Position}");
+            throw new Exception($"The item did not follow the avatar's hands to the Tamagochi: {heldToy.Position} / {friend.Position}");
         for (int i=0;i<25;i++) UpdateOffering(1f/60);
         if (thinkTime<=0 || heldToy!=toy || friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="?")
-            throw new Exception("Chao did not think about the toy before rejecting it");
+            throw new Exception("Tamagochi did not think about the toy before rejecting it");
         RunOfferCheck();
         if (heldToy!=null || toy.CanPickUp) throw new Exception("Rejected toy was not thrown");
         for (int i=0;i<150;i++) toy.Advance(1f/60);
@@ -224,21 +224,21 @@ public partial class GardenGame
         pet.LikesToyCars=true; pet.Fun=30;
         heldToy=toy; RunOfferCheck();
         if (heldToy!=null || pet.Fun<=30 || !toy.PlayPose(friend,friendArt))
-            throw new Exception("Chao did not play with the offered toy");
+            throw new Exception("Tamagochi did not play with the offered toy");
         toy.Advance(5);
         var rejectedFruit=world.GetChildren().OfType<FruitTree>().First(tree=>tree.IsFeeder);
         heldFruit=rejectedFruit; pet.Fullness=100;
         for (int i=0;i<170;i++) UpdateOffering(1f/60);
         if (heldFruit!=rejectedFruit || rejectedFruit.Bites!=0 || eatTime<=0)
-            throw new Exception("A full Chao skipped the slow chewing animation");
+            throw new Exception("A full Tamagochi skipped the slow chewing animation");
         RunOfferCheck();
         if (heldFruit!=null || upsetTime<=0 || rejectedFruit.HasFruitOnGround ||
             rejectedFruit.Bites>1 || (rejectedFruit.FruitPosition-friend.Position).Dot(friend.GlobalBasis.Z)>=0)
-            throw new Exception("Full Chao did not throw away the fruit with an upset reaction");
+            throw new Exception("Full Tamagochi did not throw away the fruit with an upset reaction");
         rejectedFruit.Regrow();
         pet.Fullness=72; upsetTime=0;
-        var age=new PetState { AgeSeconds=2*PetState.SecondsPerChaoYear+1 };
-        if (age.AgeYears!=2) throw new Exception("Chao age conversion failed");
+        var age=new PetState { AgeSeconds=2*PetState.SecondsPerTamagochiYear+1 };
+        if (age.AgeYears!=2) throw new Exception("Tamagochi age conversion failed");
         float splashBeat=0;
         SwimAudio.Paddle(mainSwimSound,1f/60,true,ref splashBeat);
         if (!mainSwimSound.Playing || splashBeat<=0)
@@ -248,7 +248,7 @@ public partial class GardenGame
         bonusEgg.Release(Vector3.Zero,false);
         for(int i=0;i<180 && bonusEgg.InFlight;i++) UpdateEggs(1f/60);
         UpdateUi();
-        if (!details.Visible || bonusEgg.Chao==null || !formLabel.Text.Contains(bonusEgg.Chao.Name))
+        if (!details.Visible || bonusEgg.Tamagochi==null || !formLabel.Text.Contains(bonusEgg.Tamagochi.Name))
             throw new Exception("Hatchling did not get its card");
         StandBesideForPickup(bonusEgg,bonusEgg.Position);
         Interact();
@@ -256,15 +256,15 @@ public partial class GardenGame
         UpdatePickupPose(PickupDuration);
         player.Position=ZoneArt.MachineStep+Vector3.Up*.13f;
         for(int i=0;i<90 && !machineOpen;i++) UpdateMachineLoad(1f/60);
-        if (!machineOpen || machinePet!=bonusEgg.Chao) throw new Exception("Machine did not accept the hatchling");
-        RenameChao("Pebble");
-        if (bonusEgg.Chao.Name!="Pebble" || machineOpen) throw new Exception("Machine did not rename the hatchling");
-        bonusEgg.Park(ChaoRest.Bed+Vector3.Up*.85f);
+        if (!machineOpen || machinePet!=bonusEgg.Tamagochi) throw new Exception("Machine did not accept the hatchling");
+        RenameTamagochi("Pebble");
+        if (bonusEgg.Tamagochi.Name!="Pebble" || machineOpen) throw new Exception("Machine did not rename the hatchling");
+        bonusEgg.Park(TamagochiRest.Bed+Vector3.Up*.85f);
         bonusEgg.Release(Vector3.Zero,false);
         for (int i=0;i<120 && bonusEgg.InFlight;i++) bonusEgg.Advance(1f/60);
         if (bonusEgg.InFlight || bonusEgg.Position.Y<.39f)
-            throw new Exception("Placed Chao clipped through the cushion");
-        bonusEgg.Park(ZoneArt.ChaoMachine+Vector3.Back*2.5f);
+            throw new Exception("Placed Tamagochi clipped through the cushion");
+        bonusEgg.Park(ZoneArt.TamagochiMachine+Vector3.Back*2.5f);
         foreach (string color in new[]{"Black","Yellow"})
         {
             var sample=new GardenEgg { Data=new GardenEggState { Color=color,Hatched=true } };
@@ -272,20 +272,20 @@ public partial class GardenGame
             foreach (string part in new[]{"Body_1","Head_1","FootLMesh","PaddleRMesh"})
                 if (sample.FindChild(part,true,false) is not MeshInstance3D mesh ||
                     mesh.MaterialOverride is not StandardMaterial3D paint || paint.AlbedoColor!=GardenEgg.Pigment(color))
-                    throw new Exception($"{color} Chao did not color {part}");
+                    throw new Exception($"{color} Tamagochi did not color {part}");
             if (sample.FindChild("Left_Eye",true,false) is not MeshInstance3D eye ||
-                eye.MaterialOverride!=null || (color=="Black" && !ImportedChao.EyesStandOut(sample.Art,GardenEgg.Pigment(color))))
-                throw new Exception($"{color} Chao did not preserve its eye material and contrast");
+                eye.MaterialOverride!=null || (color=="Black" && !ImportedTamagochi.EyesStandOut(sample.Art,GardenEgg.Pigment(color))))
+                throw new Exception($"{color} Tamagochi did not preserve its eye material and contrast");
             foreach (string wingName in new[]{"WingsL","WingsR"})
                 if (sample.FindChild(wingName,true,false) is not MeshInstance3D wings ||
-                    (ImportedChao.FirstModel ? wings.MaterialOverride!=null : (wings.MaterialOverride as StandardMaterial3D)?.AlbedoColor!=GardenEgg.Pigment(color)))
-                    throw new Exception($"{color} Chao wings are not in their colour");
+                    (ImportedTamagochi.FirstModel ? wings.MaterialOverride!=null : (wings.MaterialOverride as StandardMaterial3D)?.AlbedoColor!=GardenEgg.Pigment(color)))
+                    throw new Exception($"{color} Tamagochi wings are not in their colour");
             if (color=="Black" && sample.FindChild("FootL",true,false) is Node3D foot)
             {
                 var rest=foot.Position;
-                ImportedChao.Gait(sample.Art,Mathf.Pi*.5f,true,false);
+                ImportedTamagochi.Gait(sample.Art,Mathf.Pi*.5f,true,false);
                 if (foot.Position.DistanceTo(rest)<.02f)
-                    throw new Exception("Black Chao foot did not stride");
+                    throw new Exception("Black Tamagochi foot did not stride");
             }
             world.RemoveChild(sample);
             sample.QueueFree();
@@ -316,28 +316,28 @@ public partial class GardenGame
         moriInFlight=true;
         for(int i=0;i<180 && moriInFlight;i++) MoveFriend(1f/60);
         if (upsetTime<=0 || friend.Position.Z < -18.1f)
-            throw new Exception($"Waterfall solid wall did not stop a thrown Chao: {friend.Position}, upset={upsetTime}");
+            throw new Exception($"Waterfall solid wall did not stop a thrown Tamagochi: {friend.Position}, upset={upsetTime}");
         upsetTime=0;
         string editorDirectory=System.IO.Path.GetDirectoryName(savePath)!;
-        var bridge=new ChaoEditorBridge(editorDirectory);
-        bridge.Poll(new Dictionary<string,PetState> { ["main"]=pet,[bonusEgg.Data.Id]=bonusEgg.Chao },true);
+        var bridge=new TamagochiEditorBridge(editorDirectory);
+        bridge.Poll(new Dictionary<string,PetState> { ["main"]=pet,[bonusEgg.Data.Id]=bonusEgg.Tamagochi },true);
         using (var json=System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(
-            System.IO.Path.Combine(editorDirectory,"chao-editor-state.json"))))
+            System.IO.Path.Combine(editorDirectory,"tamagochi-editor-state.json"))))
         {
             var session=json.RootElement.GetProperty("session").GetString();
-            if (json.RootElement.GetProperty("chao").GetArrayLength()!=2)
+            if (json.RootElement.GetProperty("tamagochi").GetArrayLength()!=2)
                 throw new Exception("Editor roster omitted the hatchling");
-            System.IO.File.WriteAllText(System.IO.Path.Combine(editorDirectory,"chao-editor-request.json"),
+            System.IO.File.WriteAllText(System.IO.Path.Combine(editorDirectory,"tamagochi-editor-request.json"),
                 System.Text.Json.JsonSerializer.Serialize(new { session,id="smoke",target=bonusEgg.Data.Id,patch=new { Joy=77.5f },statistics=new { Swim=new { Grade=2,Level=12,Points=345,Progress=25 } } }));
-            var edited=bridge.Poll(new Dictionary<string,PetState> { ["main"]=pet,[bonusEgg.Data.Id]=bonusEgg.Chao },true);
+            var edited=bridge.Poll(new Dictionary<string,PetState> { ["main"]=pet,[bonusEgg.Data.Id]=bonusEgg.Tamagochi },true);
             if (edited==null || edited.Swim!=345 || edited.Joy!=77.5f || pet.Swim==345 || bridge.EditedTarget!=bonusEgg.Data.Id)
                 throw new Exception("Live editor patch failed");
         }
-        var motionCheck=new ChaoMotion();
+        var motionCheck=new TamagochiMotion();
         var gaitCheck=new PetState { Run=750 };
         friend.Position=new(8,.01f,0); friend.Rotation=new(0,Mathf.Pi/2,0);
         for (int i=0;i<75;i++) motionCheck.Step(friend,Vector3.Right*12,gaitCheck,true,false,1f/60,true,out _);
-        if (!motionCheck.Sprinting) throw new Exception("High Run Chao did not accelerate into a sprint");
+        if (!motionCheck.Sprinting) throw new Exception("High Run Tamagochi did not accelerate into a sprint");
         motionCheck.Reset();
         friend.Position=new(-2,.82f,-10); friend.Rotation=new(0,Mathf.Pi,0);
         for (int i=0;i<600;i++)
@@ -345,7 +345,7 @@ public partial class GardenGame
             var goal=new Vector3(-2,0,-12.7f)-friend.Position; goal.Y=0;
             motionCheck.Step(friend,goal,new PetState(),false,false,1f/60,true,out _);
         }
-        if (friend.Position.Y<1.54f) throw new Exception($"Chao did not jump onto the cliff ledge: {friend.Position}");
+        if (friend.Position.Y<1.54f) throw new Exception($"Tamagochi did not jump onto the cliff ledge: {friend.Position}");
         motionCheck.Reset();
         friend.Position=new(8,2.5f,0);
         bool hardLanding=false;
@@ -358,19 +358,19 @@ public partial class GardenGame
         gaitCheck.Fly=300;
         motionCheck.Step(friend,Vector3.Right*3,gaitCheck,false,false,1f/60,true,out _);
         if (motionCheck.Flying || friend.Position.Y>=2.5f)
-            throw new Exception("Falling Chao floated instead of descending");
+            throw new Exception("Falling Tamagochi floated instead of descending");
         motionCheck.Reset();
         // Start at the same physical height over the ledge with either profile.
-        friend.Position=new(-2,ChaoBody.RootAtFeetY(friend,.80f),-8.50f); friend.Rotation=Vector3.Zero;
+        friend.Position=new(-2,TamagochiBody.RootAtFeetY(friend,.80f),-8.50f); friend.Rotation=Vector3.Zero;
         for (int i=0;i<25 && !motionCheck.Airborne;i++)
             motionCheck.Step(friend,Vector3.Back*2,new PetState(),false,false,1f/60,true,out _);
-        if (!motionCheck.Airborne || ChaoBody.FeetY(friend)<=.80f)
-            throw new Exception($"Chao stepped off a high ledge without jumping: {friend.Position}");
+        if (!motionCheck.Airborne || TamagochiBody.FeetY(friend)<=.80f)
+            throw new Exception($"Tamagochi stepped off a high ledge without jumping: {friend.Position}");
         float headingBefore=friend.Rotation.Y;
         for (int i=0;i<10;i++)
             motionCheck.Step(friend,Vector3.Right*3,new PetState(),false,false,1f/60,true,out _);
         if (!motionCheck.Airborne || Mathf.Abs(Mathf.AngleDifference(headingBefore,friend.Rotation.Y))>.05f)
-            throw new Exception("Chao turned during a jump");
+            throw new Exception("Tamagochi turned during a jump");
         bool descended=false, bounced=false;
         Vector3 bounceAt=default;
         for (int i=0;i<150 && motionCheck.Airborne;i++)
@@ -385,7 +385,7 @@ public partial class GardenGame
             }
         }
         if (bounced || !motionCheck.IsSwimmingAt(friend))
-            throw new Exception($"Chao did not start swimming on entering the pond: root={friend.Position}, soles={ChaoBody.FeetY(friend)}, bounced={bounced}, bounce at={bounceAt}");
+            throw new Exception($"Tamagochi did not start swimming on entering the pond: root={friend.Position}, soles={TamagochiBody.FeetY(friend)}, bounced={bounced}, bounce at={bounceAt}");
         var dryLedge=new Node3D();
         world.AddChild(dryLedge);
         ZoneArt.Solid(dryLedge,new(10,.4f,0),new(1,.8f,1));
@@ -454,7 +454,7 @@ public partial class GardenGame
         carrying = true; SwitchZone(GardenZone.Garden); carrying = false;
         cameraRig.Yaw = 0;
         player.Position = bed;
-        // U.8.4ж: there is no R key (Mori sleeps like every Chao, through the coordinator): R at the bed
+        // U.8.4ж: there is no R key (Mori sleeps like every Tamagochi, through the coordinator): R at the bed
         // does nothing; the rest request itself goes to the executor directly.
         bool restBeforeR=moriRest.Requested;string noticeBeforeR=toast.Text;
         _UnhandledKeyInput(new InputEventKey { PhysicalKeycode = Key.R, Pressed = true });
@@ -468,7 +468,7 @@ public partial class GardenGame
         if (!sleeping || friend.Position.Y<.40f) throw new Exception("Mori did not walk onto the bed");
         pet.Energy=100;
         for(int i=0;i<60;i++) MoveFriend(1f/60);
-        if (!sleeping || napRemaining<ChaoRest.MinimumSleep-1.1f ||
+        if (!sleeping || napRemaining<TamagochiRest.MinimumSleep-1.1f ||
             SleepTiltError(friendArt)>.02f)
             throw new Exception("Mori did not settle into a full nap on the bed");
         _UnhandledKeyInput(new InputEventKey { PhysicalKeycode = Key.Q, Pressed = true });
@@ -525,18 +525,18 @@ public partial class GardenGame
             foreach (var slot in tree.Slots) slot.UpdateFruit(1f/60);
         if (tree.Slots.Count(slot=>slot.HasFruitOnGround)!=3)
             throw new Exception("Three mature fruits did not fall");
-        var smartChao=world.GetChildren().OfType<GardenEgg>().First(egg=>egg.Chao!=null);
-        var smartStart=smartChao.Position;
-        smartChao.Chao!.Stat("Intelligence").Points=324;
-        smartChao.Chao.Initiative=65;
-        smartChao.Chao.Fullness=50;
-        smartChao.Park(tree.FruitPosition+Vector3.Right*.35f);
-        int priorCare=smartChao.Chao.Care;
-        for (int i=0;i<1750 && smartChao.Chao.Care==priorCare;i++)
-            smartChao.Advance(1f/60,FruitSlots());
-        if (smartChao.Chao.Fullness<=50 || tree.Slots.Count(slot=>slot.HasFruitOnGround)==3)
-            throw new Exception("A hungry Chao with high intelligence and initiative did not eat a fallen fruit");
-        smartChao.Park(smartStart);
+        var smartTamagochi=world.GetChildren().OfType<GardenEgg>().First(egg=>egg.Tamagochi!=null);
+        var smartStart=smartTamagochi.Position;
+        smartTamagochi.Tamagochi!.Stat("Intelligence").Points=324;
+        smartTamagochi.Tamagochi.Initiative=65;
+        smartTamagochi.Tamagochi.Fullness=50;
+        smartTamagochi.Park(tree.FruitPosition+Vector3.Right*.35f);
+        int priorCare=smartTamagochi.Tamagochi.Care;
+        for (int i=0;i<1750 && smartTamagochi.Tamagochi.Care==priorCare;i++)
+            smartTamagochi.Advance(1f/60,FruitSlots());
+        if (smartTamagochi.Tamagochi.Fullness<=50 || tree.Slots.Count(slot=>slot.HasFruitOnGround)==3)
+            throw new Exception("A hungry Tamagochi with high intelligence and initiative did not eat a fallen fruit");
+        smartTamagochi.Park(smartStart);
         foreach (var slot in tree.Slots) slot.Regrow();
         var bagFruit=world.GetChildren().OfType<FruitTree>().First(t=>t.IsFeeder);
         heldFruit=bagFruit;
@@ -629,14 +629,14 @@ public partial class GardenGame
             throw new Exception($"Could not walk onto the island without jumping: {player.Position}");
         var islandNap=new IslandNap();
         var swimmer=new PetState { Swim=120,Energy=60 };
-        var islandMotion=new ChaoMotion();
+        var islandMotion=new TamagochiMotion();
         friend.Position=new(-8.7f,0,-10.39f);
         for (int i=0;i<5500 && !islandNap.IsNapping;i++)
             islandNap.Step(friend,friendArt,swimmer,islandMotion,1f/60);
         // Sleeping eyes now crossfade; let the visual transition complete after the nap starts.
-        for(int i=0;i<45 && islandNap.IsNapping;i++){ImportedChao.SleepPose(friendArt,i/60f);friendArt._PhysicsProcess(1f/60);}
+        for(int i=0;i<45 && islandNap.IsNapping;i++){ImportedTamagochi.SleepPose(friendArt,i/60f);friendArt._PhysicsProcess(1f/60);}
         if (!islandNap.IsNapping || friendArt.FindChild("Left_Eye",true,false) is not MeshInstance3D { Visible:false })
-            throw new Exception($"Chao did not reach the island and close its eyes: {friend.Position}");
+            throw new Exception($"Tamagochi did not reach the island and close its eyes: {friend.Position}");
         islandNap.Cancel(friendArt);
         if (importedAvatar == null || avatarWalk == null) throw new Exception("The supplied avatar and leg rig did not load");
 
@@ -690,7 +690,7 @@ public partial class GardenGame
         float carriedHeight = friend.Position.Y;
         Interact();
         UpdatePickupPose(.14f);
-        MoveFriend(.02f); // U.8.5в: the shared hands lower the Chao in the Chao's own step
+        MoveFriend(.02f); // U.8.5в: the shared hands lower the Tamagochi in the Tamagochi's own step
         if (releasePose<=0 || friend.Position.Y>=carriedHeight || friend.Position.Y<=.04f)
             throw new Exception("Mori did not lower gradually");
         UpdatePickupPose(.34f);
@@ -714,21 +714,21 @@ public partial class GardenGame
         var landing=friend.Position;
         MoveFriend(2.9f);
         if (friend.Position!=landing || friendArt.RotationDegrees.X<85)
-            throw new Exception("Thrown Chao got up too early");
+            throw new Exception("Thrown Tamagochi got up too early");
         MoveFriend(.2f);
         MoveFriend(.02f);
         MoveFriend(.42f);
         MoveFriend(.02f);
         if (friendArt.GetNodeOrNull<Node3D>(NodeNames.Tears) is not { Visible:true })
-            throw new Exception("Thrown Chao did not cry after lying still");
+            throw new Exception("Thrown Tamagochi did not cry after lying still");
         moriDistress.PickUp(friendArt,true);
         moriDistress.PutDown();
         MoveFriend(29f);
         if (friend.Position!=landing || !moriDistress.Upset || !moriDistress.Busy)
-            throw new Exception("Woken Chao did not stay upset and stand still");
+            throw new Exception("Woken Tamagochi did not stay upset and stand still");
         MoveFriend(32f);
         if (moriDistress.Upset || moriDistress.Busy)
-            throw new Exception("Woken Chao did not finish sulking");
+            throw new Exception("Woken Tamagochi did not finish sulking");
         MoveFriend(.02f);
         if (music == null || music.ActiveStream is not AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward })
             throw new Exception("Music loop did not load");
@@ -745,7 +745,7 @@ public partial class GardenGame
             throw new Exception("Waterfall spatial audio did not load");
         CheckHeartFruitAndCourtship();
         CheckWaterInteractions();
-        CheckChaoInterests();
+        CheckTamagochiInterests();
         CheckIslandAndGlide();
         CheckSleepAndWandering();
         CheckIntroductions();
@@ -778,24 +778,24 @@ public partial class GardenGame
             var instrument=world.GetNode<ToyCar>(name);
             // Past the short lift from the ground, every paw that holds the item touches its grip
             // (the rattle is held in one paw).
-            var model=(ImportedChao)friendArt;
+            var model=(ImportedTamagochi)friendArt;
             instrument.BeginPlay(friend,new PetState { Fun=20 });
             for(int f=0;f<30;f++){model.LastReach.Clear();instrument.Advance(1f/60);instrument.PlayPose(friend,friendArt);}
             if (model.LastReach.Count<(name=="Rattle" ? 1 : 2)) throw new Exception($"{name} is not held by the paws");
             foreach (var (paw,reach) in model.LastReach)
                 if (reach.Gap>.025f) throw new Exception($"{name} {paw} missed its grip by {reach.Gap}");
             instrument.CancelPlay(friend);
-            ImportedChao.ThinkPose(friendArt,4); instrument.HoldByChao(friend,friendArt);
-            if (name=="Synthesizer" && ChaoBodyGeometry.Capture(model).CountInside(ChaoBodyGeometry.SurfacePoints(instrument))>0)
-                throw new Exception("Held keyboard intersects the Chao torso");
+            ImportedTamagochi.ThinkPose(friendArt,4); instrument.HoldByTamagochi(friend,friendArt);
+            if (name=="Synthesizer" && TamagochiBodyGeometry.Capture(model).CountInside(TamagochiBodyGeometry.SurfacePoints(instrument))>0)
+                throw new Exception("Held keyboard intersects the Tamagochi torso");
             instrument.Toss(Vector3.Up*.1f);
         }
-        ImportedChao.ClearActionPause(friendArt);
-        // Exercise the actual input path while fruit is in the Chao's hands.
+        ImportedTamagochi.ClearActionPause(friendArt);
+        // Exercise the actual input path while fruit is in the Tamagochi's hands.
         player.Position=friend.Position+Vector3.Back;
         var interruptedFruit=new FruitTree { IsFeeder=true,Position=friend.Position };
         world.AddChild(interruptedFruit); interruptedFruit.Hold(friend.Position+Vector3.Up*.2f);
-        heldFruit=interruptedFruit; eatTime=10; offeredChao=MainLayer; petCooldown=0;
+        heldFruit=interruptedFruit; eatTime=10; offeredTamagochi=MainLayer; petCooldown=0;
         float mealJoy=pet.Joy,mealRelation=pet.RelationshipWith(); int mealCare=pet.Care;
         PetFriend();
         if (heldFruit!=null || eatTime!=0 || !moriTouch.Active || pet.Joy>=mealJoy ||
@@ -804,7 +804,7 @@ public partial class GardenGame
         moriTouch.Cancel(); petSession=false; pettingTime=0;
         world.RemoveChild(interruptedFruit); interruptedFruit.QueueFree();
         var touched=new PetState { Joy=60,Fullness=50 };
-        var touch=new ChaoTouch { Held=true };
+        var touch=new TamagochiTouch { Held=true };
         touch.Begin(touched,friendArt,false);
         int care=touched.Care;
         touch.Step(friendArt,1.99f);
@@ -814,21 +814,21 @@ public partial class GardenGame
         for(int i=0;i<178;i++) touch.Step(friendArt,1f/60);
         if (!touch.Active || touched.Care!=care) throw new Exception("Held petting ended early or repeated its bonus");
         for(int i=0;i<3;i++) touch.Step(friendArt,1f/60);
-        if (touch.Active || !ImportedChao.Pausing(friendArt)) throw new Exception("Held petting did not end after five seconds");
+        if (touch.Active || !ImportedTamagochi.Pausing(friendArt)) throw new Exception("Held petting did not end after five seconds");
         float joy=touched.Joy,relation=touched.RelationshipWith();
         touch.Begin(touched,friendArt,true);
         if (touched.Joy>=joy || touched.RelationshipWith()>=relation || friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb).CurrentGlyph!="spring")
-            throw new Exception("Interrupting a meal did not upset the Chao");
-        touch.Cancel(); ImportedChao.ClearActionPause(friendArt);
-        ImportedChao.SleepPose(friendArt,12,60);
-        var rising=new ChaoRising(); rising.Begin(friendArt);
+            throw new Exception("Interrupting a meal did not upset the Tamagochi");
+        touch.Cancel(); ImportedTamagochi.ClearActionPause(friendArt);
+        ImportedTamagochi.SleepPose(friendArt,12,60);
+        var rising=new TamagochiRising(); rising.Begin(friendArt);
         rising.Step(friendArt,.3f);
         var hand=(Node3D)friendArt.FindChild("PaddleL",true,false);
         if (Mathf.Abs(friendArt.Basis.Y.Normalized().Y)>.1f || hand.GlobalPosition.Y>friend.Position.Y+.13f)
             throw new Exception("Getting up did not begin by bracing a paw on the ground");
         rising.Step(friendArt,1.3f);
         if (rising.Active || friendArt.Basis.Y.Normalized().Y<.99f) throw new Exception("Getting up did not finish upright");
-        float Look(float t) { ImportedChao.CloudPose(friendArt,t,1); return ((Node3D)friendArt.FindChild("HeadPivot",true,false)).Rotation.Y; }
+        float Look(float t) { ImportedTamagochi.CloudPose(friendArt,t,1); return ((Node3D)friendArt.FindChild("HeadPivot",true,false)).Rotation.Y; }
         if (Look(1)!=Look(3) || Look(6)!=Look(8) || Look(12)!=0 || Look(4)==Look(4.4f))
             throw new Exception("Cloud watching has no pauses or changes of direction");
         player.Position=new(-11,0,-15.7f); verticalSpeed=0; cameraRig.Yaw=0;
@@ -854,49 +854,49 @@ public partial class GardenGame
         }
         Input.ParseInputEvent(new InputEventKey { PhysicalKeycode=Key.W,Keycode=Key.W,Pressed=false }); Input.FlushBufferedEvents();
         if (player.Position.Z<GardenArt.RearBoundary+.28f) throw new Exception("Player crossed the unclimbable ridge");
-        ImportedChao.ClearActionPause(friendArt);
+        ImportedTamagochi.ClearActionPause(friendArt);
     }
 
     private void CheckCrawlingTurnsAndNewItems()
     {
         friend.Position=new(20,0,18); friend.Rotation=Vector3.Zero;
-        // Since 5.3B the step phase follows the distance actually travelled, so the pose checks move the Chao.
+        // Since 5.3B the step phase follows the distance actually travelled, so the pose checks move the Tamagochi.
         void Travel(float metres,int frames)
         {
             for(int i=0;i<frames;i++)
             {
                 AdvanceVisualCheck(friendArt,1f/60);
                 friend.Position+=Vector3.Back*(metres/frames);
-                ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);
+                ImportedTamagochi.MovePose(friendArt,0,true,false,false,false,false,false);
             }
         }
-        ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=49 });
+        ImportedTamagochi.ApplyDevelopment(friendArt,new PetState { Run=49 });
         Travel(.08f,40);
         var paw=(Node3D)friendArt.FindChild("PaddleL",true,false);
         float firstPaw=paw.Rotation.X;
         // SA2-matched crawl (5.3B): on hands and knees, body pitched well forward (62°), low to the ground.
-        if (friendArt.Basis.Y.Normalized().Y>.6f || friendArt.Position.Y>.05f) throw new Exception("A Chao below Run Lv. 5 does not crawl on all fours");
+        if (friendArt.Basis.Y.Normalized().Y>.6f || friendArt.Position.Y>.05f) throw new Exception("A Tamagochi below Run Lv. 5 does not crawl on all fours");
         Travel(.17f,10);
         if (Mathf.Abs(paw.Rotation.X-firstPaw)<.1f) throw new Exception("Crawling does not alternate the paws");
-        var greeting=new ChaoGreeting(); greeting.Begin(friendArt);
+        var greeting=new TamagochiGreeting(); greeting.Begin(friendArt);
         for(int i=0;i<120;i++) greeting.Step(friend,friendArt,friend.Position+Vector3.Right,1f/60);
         if (friendArt.Basis.Y.Normalized().Y<.99f || Mathf.Abs(Mathf.AngleDifference(friend.Rotation.Y,Mathf.Pi/2))>.07f)
-            throw new Exception("A crawling Chao did not rise and turn before receiving an item");
-        ImportedChao.ApplyDevelopment(friendArt,new PetState { Run=50 });
+            throw new Exception("A crawling Tamagochi did not rise and turn before receiving an item");
+        ImportedTamagochi.ApplyDevelopment(friendArt,new PetState { Run=50 });
         Travel(.03f,3);
         float sway=paw.Rotation.Y;
         Travel(.045f,3);
         if (friendArt.Basis.Y.Normalized().Y<.99f || Mathf.Abs(paw.Rotation.Y-sway)<.08f)
-            throw new Exception("Walking Chao do not stand or sway their paws sideways");
-        var turn=new ChaoMotion(); friend.Rotation=Vector3.Zero;
+            throw new Exception("Walking Tamagochi do not stand or sway their paws sideways");
+        var turn=new TamagochiMotion(); friend.Rotation=Vector3.Zero;
         float oldYaw=0;
         for(int i=0;i<120;i++)
         {
             turn.Step(friend,Vector3.Forward*5,new PetState { Run=80 },false,false,1f/60,false,out _);
-            if (Mathf.Abs(Mathf.AngleDifference(oldYaw,friend.Rotation.Y))>.03f) throw new Exception("A walking Chao turned abruptly");
+            if (Mathf.Abs(Mathf.AngleDifference(oldYaw,friend.Rotation.Y))>.03f) throw new Exception("A walking Tamagochi turned abruptly");
             oldYaw=friend.Rotation.Y;
         }
-        var stroll=new ChaoMotion(); friend.Position=new(19,0,18); friend.Rotation=Vector3.Zero;
+        var stroll=new TamagochiMotion(); friend.Position=new(19,0,18); friend.Rotation=Vector3.Zero;
         int stalled=0;
         for(int i=0;i<720;i++)
         {
@@ -905,9 +905,9 @@ public partial class GardenGame
             if (i>20 && FlatDistance(before,friend.Position)<.002f) stalled++;
             if (Mathf.Abs(friend.Position.Y)>.04f) throw new Exception("The South Terrace lawn is not level");
         }
-        // Expected stroll length follows ChaoWalkingPace (early walkers blend from the crawl pace since d49890f).
-        var strollPet=new PetState { Run=80 };float expected=12*ChaoWalkingPace.Evaluate(strollPet.Run,strollPet.RunAbility,false);
-        if (stalled>3 || friend.Position.Z-18<expected*.85f) throw new Exception($"Chao repeatedly stalls near South Terrace: {stalled} frames, {friend.Position}, expected {expected:0.0} m");
+        // Expected stroll length follows TamagochiWalkingPace (early walkers blend from the crawl pace since d49890f).
+        var strollPet=new PetState { Run=80 };float expected=12*TamagochiWalkingPace.Evaluate(strollPet.Run,strollPet.RunAbility,false);
+        if (stalled>3 || friend.Position.Z-18<expected*.85f) throw new Exception($"Tamagochi repeatedly stalls near South Terrace: {stalled} frames, {friend.Position}, expected {expected:0.0} m");
         foreach(string name in new[]{"ToyCar","Rattle","Flute","Drums"})
         {
             var item=world.GetNode<ToyCar>(name); item.CancelPlay(friend); item.Position=new(26,.05f,16); item.Rotation=Vector3.Zero;
@@ -940,22 +940,22 @@ public partial class GardenGame
         if (musician.FavoriteInstrument!="Drums" || !drums.IsFavorite(musician) || !drums.BeginPlay(friend,musician))
             throw new Exception("Drums are unavailable or cannot be a favorite instrument");
         drums.PlayPose(friend,friendArt);
-        if (drums.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stream is not AudioStreamWav || drums.PlayDuration!=60)
+        if (drums.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.TamagochiCue)?.Stream is not AudioStreamWav || drums.PlayDuration!=60)
             throw new Exception("Drums do not play sound for the normal music duration");
-        drums.CancelPlay(friend); ImportedChao.ClearActionPause(friendArt);
+        drums.CancelPlay(friend); ImportedTamagochi.ClearActionPause(friendArt);
     }
 
     private void CheckCaveFurnishingAndWaterContacts()
     {
         if (!MountainInterior.Room.HasPoint(GardenArt.RelocateFromRear(new(-20,0,-23))))
             throw new Exception("A save inside the old cave room would restore inside solid rock");
-        var table=world.GetNode<Node3D>("ChaoWoodenFurniture");
+        var table=world.GetNode<Node3D>("TamagochiWoodenFurniture");
         var space=GetWorld3D().DirectSpaceState;
         var top=space.IntersectRay(PhysicsRayQueryParameters3D.Create(table.Position+Vector3.Up*.6f,table.Position,1));
         var seat=space.IntersectRay(PhysicsRayQueryParameters3D.Create(table.Position+new Vector3(0,.25f,.68f),table.Position+new Vector3(0,.05f,.68f),1));
         if (top.Count==0 || Mathf.Abs(((Vector3)top["position"]).Y-.3375f)>.01f ||
             seat.Count==0 || Mathf.Abs(((Vector3)seat["position"]).Y-.19f)>.01f)
-            throw new Exception("Chao-sized table or chair has no solid surface");
+            throw new Exception("Tamagochi-sized table or chair has no solid surface");
         foreach(string name in new[]{"CaveLeftWall","CaveRightWall","CaveBackWall","CaveCarpet"})
         {
             var panel=world.GetNode<MeshInstance3D>(name);
@@ -984,10 +984,10 @@ public partial class GardenGame
             var start=swimmer.Position; var playerStart=player.Position;
             DriveShoreCheck(28,Key.W);
             if (FlatDistance(start,swimmer.Position)<.4f || FlatDistance(playerStart,player.Position)<.6f || !GardenArt.IsPondWater(swimmer.Position))
-                throw new Exception($"A swimming Chao cannot be pushed aside: {start}/{swimmer.Position}");
+                throw new Exception($"A swimming Tamagochi cannot be pushed aside: {start}/{swimmer.Position}");
         }
         Bump(friend); friend.Position=new(30,0,15);
-        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState { Swim=200 } } };
+        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState { Swim=200 } } };
         world.AddChild(guest); Bump(guest); world.RemoveChild(guest); guest.QueueFree();
     }
 
@@ -1009,7 +1009,7 @@ public partial class GardenGame
         if (wet-dry<.20f) throw new Exception($"Water steps do not lift the feet above the water: {dry}/{wet}");
         pet=new PetState { Fullness=50,Fun=20 }; sleeping=false; following=false;
         moriInterests.Cancel(friend,friendArt); moriLeisure.Cancel(friendArt); moriTouch.Cancel();
-        moriRising.Cancel(); chaoMotion.Reset();
+        moriRising.Cancel(); tamagochiMotion.Reset();
         var car=world.GetNode<ToyCar>("ToyCar");
         friend.Position=new(30,0,15); friend.Rotation=Vector3.Zero;
         car.BeginPlay(friend,pet); car.PlayPose(friend,friendArt);
@@ -1027,20 +1027,20 @@ public partial class GardenGame
         for(int i=0;i<160;i++) UpdateOffering(1f/60);
         if (eatTime<=0) throw new Exception("The replacement fruit was not accepted");
         player.Position=friend.Position+Vector3.Right*3; UpdateOffering(.016f);
-        if (heldFruit!=null || eatTime>0 || !moriInterests.HasMeal) throw new Exception("The player did not get free hands while the Chao kept eating");
+        if (heldFruit!=null || eatTime>0 || !moriInterests.HasMeal) throw new Exception("The player did not get free hands while the Tamagochi kept eating");
         var flute=world.GetNode<ToyCar>("Flute");
         player.Position=friend.Position+Vector3.Back; Face(friend.Position);
         heldToy=flute; flute.Hold(HandPosition()); UpdateOffering(.016f);
         if (offerTime<=0 || moriInterests.HasMeal) throw new Exception("A new instrument did not interrupt the existing meal");
         offerTime=thinkTime=0; heldToy=null; flute.Toss(Vector3.Zero); FinishOffer();
         world.RemoveChild(food); food.QueueFree();
-        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState { Fullness=20,Fun=20 } },Position=new(40,0,15) };
+        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState { Fullness=20,Fun=20 } },Position=new(40,0,15) };
         world.AddChild(guest);
-        var rattle=world.GetNode<ToyCar>("Rattle"); rattle.BeginPlay(guest,guest.Chao!); rattle.PlayPose(guest,guest.Art);
+        var rattle=world.GetNode<ToyCar>("Rattle"); rattle.BeginPlay(guest,guest.Tamagochi!); rattle.PlayPose(guest,guest.Art);
         player.Position=guest.Position+Vector3.Back; Face(guest.Position);
         heldToy=flute; flute.Hold(HandPosition()); UpdateOffering(.016f);
         if (offeredResident!=guest || offerTime<=0 || rattle.PlayActor!=null)
-            throw new Exception("A resident Chao did not switch from the rattle to a new gift");
+            throw new Exception("A resident Tamagochi did not switch from the rattle to a new gift");
         offerTime=thinkTime=0; heldToy=null; flute.Toss(Vector3.Zero); FinishOffer();
         world.RemoveChild(guest); guest.QueueFree();
         var parrot=world.GetNode<TrainingAnimal>("Parrot");
@@ -1048,12 +1048,12 @@ public partial class GardenGame
         player.Position=friend.Position+Vector3.Back; Face(friend.Position);
         heldAnimal=parrot; int flight=pet.Stat("Fly").Level*100+pet.Stat("Fly").Progress; RunOfferCheck();
         if (heldAnimal!=null || pet.Stat("Fly").Level*100+pet.Stat("Fly").Progress!=flight+48 || parrot.Available) throw new Exception("The parrot gift did not train flight");
-        ImportedChao.ClearActionPause(friendArt);
+        ImportedTamagochi.ClearActionPause(friendArt);
     }
 
     private void CheckGardenExpansionAndRest()
     {
-        foreach(var route in ChaoLeisure.Routes)
+        foreach(var route in TamagochiLeisure.Routes)
         {
             float distance=0;
             for(int i=1;i<route.Length;i++) distance+=route[i].DistanceTo(route[i-1]);
@@ -1062,23 +1062,23 @@ public partial class GardenGame
         }
         var neighbors=new List<GardenEgg>();
         friend.Position=new(21,0,15);
-        var contacts=new List<ChaoContacts.Member> { new(friend,true) };
+        var contacts=new List<TamagochiContacts.Member> { new(friend,true) };
         for(int i=0;i<4;i++)
         {
-            var actor=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=friend.Position };
+            var actor=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState() },Position=friend.Position };
             world.AddChild(actor); neighbors.Add(actor); contacts.Add(new(actor));
         }
-        for(int i=0;i<6;i++) ChaoContacts.Resolve(contacts);
+        for(int i=0;i<6;i++) TamagochiContacts.Resolve(contacts);
         for(int i=0;i<contacts.Count;i++) for(int j=i+1;j<contacts.Count;j++)
             if (FlatDistance(contacts[i].Body.Position,contacts[j].Body.Position)<.338f)
-                throw new Exception("Chao bodies still overlap after pushing each other");
+                throw new Exception("Tamagochi bodies still overlap after pushing each other");
         foreach(var actor in neighbors) { world.RemoveChild(actor); actor.QueueFree(); }
-        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=GardenLandscape.IslandLanding+Vector3.Right*.45f };
+        var guest=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState() },Position=GardenLandscape.IslandLanding+Vector3.Right*.45f };
         world.AddChild(guest);
         MainActivity.CancelAction("Island rest fixture setup");
         var places=Reservations;
         var firstNap=new IslandNap { Spaces=places }; var secondNap=new IslandNap { Spaces=places };
-        var firstMotion=new ChaoMotion(); var secondMotion=new ChaoMotion();
+        var firstMotion=new TamagochiMotion(); var secondMotion=new TamagochiMotion();
         var sleepyA=new PetState { Energy=45 }; var sleepyB=new PetState { Energy=45 };
         friend.Position=GardenLandscape.IslandLanding;
         bool settledA=false,settledB=false;
@@ -1087,7 +1087,7 @@ public partial class GardenGame
             if (!firstNap.IsNapping) firstNap.Step(friend,friendArt,sleepyA,firstMotion,1f/60);
             if (!secondNap.IsNapping) secondNap.Step(guest,guest.Art,sleepyB,secondMotion,1f/60);
             settledA|=firstNap.IsSettling; settledB|=secondNap.IsSettling;
-            ChaoContacts.Resolve(new ChaoContacts.Member[]{new(friend),new(guest)});
+            TamagochiContacts.Resolve(new TamagochiContacts.Member[]{new(friend),new(guest)});
         }
         if (!firstNap.IsNapping || !secondNap.IsNapping || !settledA || !settledB ||
             firstNap.NapSpot==secondNap.NapSpot || FlatDistance(friend.Position,guest.Position)<.60f)
@@ -1097,22 +1097,22 @@ public partial class GardenGame
         for(int frames=0;frames<7200 && firstNap.IsVisiting;frames++)
         {
             firstNap.Step(friend,friendArt,sleepyA,firstMotion,1f/60);
-            if(islandAction is {Phase:ChaoActionPhase.Recovering,Outcome:null} &&
+            if(islandAction is {Phase:TamagochiActionPhase.Recovering,Outcome:null} &&
                 !Reservations.Entries.Any(lease=>lease.Owner.ActionId==islandAction.Id))releasedWhileReturning=true;
         }
-        if(!releasedWhileReturning || islandAction is not {Type:"Island nap",Outcome:ChaoActionOutcome.Success})
+        if(!releasedWhileReturning || islandAction is not {Type:"Island nap",Outcome:TamagochiActionOutcome.Success})
             throw new Exception("Island nap did not release its spot and retain ownership until returning");
         firstNap.Cancel(friendArt); secondNap.Cancel(guest.Art);
-        var fullNap=new IslandNap(); var fullMotion=new ChaoMotion(); var rested=new PetState { Energy=100 };
+        var fullNap=new IslandNap(); var fullMotion=new TamagochiMotion(); var rested=new PetState { Energy=100 };
         for(int i=0;i<600;i++)
         {
             fullNap.Step(friend,friendArt,rested,fullMotion,1f/60);
-            if (fullNap.IsNapping || fullNap.IsSettling) throw new Exception("Fully rested Chao began a nap");
+            if (fullNap.IsNapping || fullNap.IsSettling) throw new Exception("Fully rested Tamagochi began a nap");
         }
         fullNap.Cancel(friendArt);
-        var sky=new ChaoLeisure(); var hungryTired=new PetState { Energy=5,Fullness=5 };
+        var sky=new TamagochiLeisure(); var hungryTired=new PetState { Energy=5,Fullness=5 };
         friend.Position=new(11,0,10); sky.BeginSky(friend.Position);
-        if (!sky.Step(friend,friendArt,hungryTired,new ChaoMotion(),.02f,true) || !sky.WatchingSky)
+        if (!sky.Step(friend,friendArt,hungryTired,new TamagochiMotion(),.02f,true) || !sky.WatchingSky)
             throw new Exception("Sky watching was incorrectly gated by energy or hunger");
         sky.Cancel(friendArt);
         world.RemoveChild(guest); guest.QueueFree();
@@ -1157,10 +1157,10 @@ public partial class GardenGame
     {
         player.Position=new(13,0,13); friend.Position=new(13,0,12.5f);
         cameraRig.Yaw=0; verticalSpeed=0; carrying=false;
-        var chaoFrom=friend.Position;
+        var tamagochiFrom=friend.Position;
         DriveShoreCheck(22,Key.W);
-        if (FlatDistance(chaoFrom,friend.Position)<.35f || FlatDistance(player.Position,friend.Position)<.45f)
-            throw new Exception("Player passed through the Chao instead of pushing it");
+        if (FlatDistance(tamagochiFrom,friend.Position)<.35f || FlatDistance(player.Position,friend.Position)<.45f)
+            throw new Exception("Player passed through the Tamagochi instead of pushing it");
         friend.Position=new(20,0,14);
         var fruit=new FruitTree { IsFeeder=true,SingleUse=true,Position=new(13,0,12.5f) };
         world.AddChild(fruit);
@@ -1180,16 +1180,16 @@ public partial class GardenGame
         var full=new PetState { Fun=100,FavoriteToy="Beach Ball" };
         foreach(var item in world.GetChildren().OfType<ToyCar>())
             if (item.BeginPlay(friend,full) || item.Available(friend,full))
-                throw new Exception("A Chao without entertainment need started playing");
+                throw new Exception("A Tamagochi without entertainment need started playing");
         var nearlyFull=new PetState { Fun=98 };
-        if (!instrument.BeginPlay(friend,nearlyFull)) throw new Exception("A Chao with entertainment need could not play");
+        if (!instrument.BeginPlay(friend,nearlyFull)) throw new Exception("A Tamagochi with entertainment need could not play");
         instrument.Advance(3);
         if (nearlyFull.Fun!=100 || !instrument.PlayedBy(friend))
             throw new Exception("Instrument play should finish its minute even after entertainment filled");
         instrument.Advance(57.5f);
         if (instrument.PlayedBy(friend)) throw new Exception("Instrument play exceeded its minute");
 
-        var walk=new ChaoMotion(); var leisure=new ChaoLeisure(); var visitor=new PetState { Energy=90,Fullness=80 };
+        var walk=new TamagochiMotion(); var leisure=new TamagochiLeisure(); var visitor=new PetState { Energy=90,Fullness=80 };
         friend.Position=new(0,0,12);
         leisure.BeginSky(friend.Position);
         if (!leisure.Step(friend,friendArt,visitor,walk,.02f,true) || !leisure.WatchingSky)
@@ -1199,25 +1199,25 @@ public partial class GardenGame
             throw new Exception("Sky watcher did not recline supported by its paws");
         var eye=(MeshInstance3D)friendArt.FindChild("Left_Eye",true,false);
         // A blink in progress hides the eye for a moment too: let it finish, then the eyes must be open.
-        for(int i=0;i<12 && friendArt is ImportedChao { BlinkAmount:>0 };i++){leisure.Step(friend,friendArt,visitor,walk,1f/60,true);friendArt._PhysicsProcess(1f/60);}
-        if (!eye.Visible) throw new Exception($"Sky watcher fell asleep instead of looking at the sky (blink {(friendArt as ImportedChao)?.BlinkAmount:0.00}, pose {(friendArt as ImportedChao)?.PoseKind})");
+        for(int i=0;i<12 && friendArt is ImportedTamagochi { BlinkAmount:>0 };i++){leisure.Step(friend,friendArt,visitor,walk,1f/60,true);friendArt._PhysicsProcess(1f/60);}
+        if (!eye.Visible) throw new Exception($"Sky watcher fell asleep instead of looking at the sky (blink {(friendArt as ImportedTamagochi)?.BlinkAmount:0.00}, pose {(friendArt as ImportedTamagochi)?.PoseKind})");
         leisure.Cancel(friendArt);
-        friend.Position=ChaoRest.Bed+new Vector3(-2.1f,0,0);
-        var detour=new ChaoWander(); var goal=ChaoRest.Bed+new Vector3(2.4f,0,0);
+        friend.Position=TamagochiRest.Bed+new Vector3(-2.1f,0,0);
+        var detour=new TamagochiWander(); var goal=TamagochiRest.Bed+new Vector3(2.4f,0,0);
         for(int i=0;i<1400 && FlatDistance(friend.Position,goal)>.3f;i++)
         {
             var heading=detour.Steer(friend,goal-friend.Position,1f/60);
             walk.Step(friend,heading,visitor,false,false,1f/60,false,out _);
         }
         if (FlatDistance(friend.Position,goal)>.35f)
-            throw new Exception($"Chao did not get around the bed: {friend.Position}");
+            throw new Exception($"Tamagochi did not get around the bed: {friend.Position}");
         foreach (int route in new[]{0,1,2})
         {
-            friend.Position=ChaoLeisure.Routes[route][0];
+            friend.Position=TamagochiLeisure.Routes[route][0];
             leisure.BeginRoute(route);
             for(int i=0;i<420;i++) leisure.Step(friend,friendArt,visitor,walk,1f/60,true);
-            if (FlatDistance(friend.Position,ChaoLeisure.Routes[route][0])<.5f)
-                throw new Exception("A walking route left the Chao standing still: "+route);
+            if (FlatDistance(friend.Position,TamagochiLeisure.Routes[route][0])<.5f)
+                throw new Exception("A walking route left the Tamagochi standing still: "+route);
             leisure.Cancel(friendArt);
         }
         var treeState=new GardenTreeState { X=19,Z=13 };
@@ -1237,11 +1237,11 @@ public partial class GardenGame
 
     private void CheckMusicAndSwimmingRestrictions()
     {
-        var lead=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState { Fun=20 } },Position=new(23,0,14) };
+        var lead=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState { Fun=20 } },Position=new(23,0,14) };
         world.AddChild(lead);
         friend.Position=new(22,0,14); player.Position=new(25,0,17);
         var first=new PetState { Fun=30,Energy=90,Fullness=80 };
-        var second=lead.Chao!;
+        var second=lead.Tamagochi!;
         var root=new PetState();
         var guitar=world.GetNode<ToyCar>("ElectricGuitar");
         var piano=world.GetNode<ToyCar>("Synthesizer");
@@ -1249,18 +1249,18 @@ public partial class GardenGame
         piano.Position=new(22.3f,0,14);
         if (!guitar.BeginPlay(lead,second)) throw new Exception("Musician did not start playing");
         guitar.PlayPose(lead,lead.Art);
-        var members=new ChaoIntroductions.Candidate[]{new("main",friend,friendArt,first),new("lead",lead,lead.Art,second)};
+        var members=new TamagochiIntroductions.Candidate[]{new("main",friend,friendArt,first),new("lead",lead,lead.Art,second)};
         var link=root.SocialLink("main","lead",true)!; link.SetScoreFrom("main",-20);
-        var group=new ChaoMusicGroup();
+        var group=new TamagochiMusicGroup();
         if (group.TryJoin(root,members,new[]{members[0]},new[]{guitar,piano}))
-            throw new Exception("A Chao joined a musician it dislikes");
+            throw new Exception("A Tamagochi joined a musician it dislikes");
         link.SetScoreFrom("main",0);
         if (!group.TryJoin(root,members,new[]{members[0]},new[]{guitar,piano}))
-            throw new Exception("Neutral Chao did not spontaneously join music");
+            throw new Exception("Neutral Tamagochi did not spontaneously join music");
         for(int i=0;i<1800 && group.Active;i++)
         {
             guitar.Advance(1f/60);
-            group.Advance(1f/60,root,members,System.Array.Empty<ChaoIntroductions.Candidate>(),new[]{guitar,piano});
+            group.Advance(1f/60,root,members,System.Array.Empty<TamagochiIntroductions.Candidate>(),new[]{guitar,piano});
         }
         if (group.Active || !piano.PlayedBy(friend) || !guitar.PlayedBy(lead))
             throw new Exception("The musical duet did not begin with separate instruments");
@@ -1282,7 +1282,7 @@ public partial class GardenGame
             throw new Exception("Discarded object did not land with exactly two bounces");
         world.RemoveChild(bouncing); bouncing.QueueFree();
 
-        chaoMotion.Reset(); friend.Position=GardenArt.Pond+Vector3.Right*4;
+        tamagochiMotion.Reset(); friend.Position=GardenArt.Pond+Vector3.Right*4;
         player.Position=friend.Position+Vector3.Back*.9f; Face(friend.Position);
         sleeping=false; carrying=false; petCooldown=0; pet.Fullness=30;
         FinishOffer();
@@ -1290,30 +1290,30 @@ public partial class GardenGame
         heldFruit=food; food.Hold(HandPosition());
         UpdateOffering(.1f);
         if (offerTime>0 || thinkTime>0 || eatTime>0 || heldFruit!=food)
-            throw new Exception("A swimming Chao accepted a gift");
+            throw new Exception("A swimming Tamagochi accepted a gift");
         heldFruit=null; world.RemoveChild(food); food.QueueFree();
         int care=pet.Care; float joy=pet.Joy;
         PetFriend();
         if (pet.Care!=care || pet.Joy!=joy || pettingTime>0 || CanPetMori())
-            throw new Exception("Petting a swimming Chao produced a reaction");
-        var swimmer=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=friend.Position+Vector3.Left };
+            throw new Exception("Petting a swimming Tamagochi produced a reaction");
+        var swimmer=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState() },Position=friend.Position+Vector3.Left };
         world.AddChild(swimmer);
         if (swimmer.CanPet || swimmer.CanReceive) throw new Exception("Resident swimmer allowed petting or gifts");
-        swimmer.Pet(); if (swimmer.Chao!.Care!=0) throw new Exception("Resident swimmer reacted to petting");
+        swimmer.Pet(); if (swimmer.Tamagochi!.Care!=0) throw new Exception("Resident swimmer reacted to petting");
         world.RemoveChild(swimmer); swimmer.QueueFree();
         pet.Bond=PetState.CallBondThreshold;
         _UnhandledKeyInput(new InputEventKey { PhysicalKeycode=Key.Q,Pressed=true });
-        if (callTime<=0) throw new Exception("A swimming Chao stopped responding to calls");
+        if (callTime<=0) throw new Exception("A swimming Tamagochi stopped responding to calls");
         callTime=0; following=false; friend.Position=new(27,0,12);
-        var groundWalk=new ChaoMotion(); var walkingPet=new PetState { Run=80 };
-        ImportedChao.ApplyDevelopment(friendArt,walkingPet);
+        var groundWalk=new TamagochiMotion(); var walkingPet=new PetState { Run=80 };
+        ImportedTamagochi.ApplyDevelopment(friendArt,walkingPet);
         for(int i=0;i<180;i++)
         {
             groundWalk.Step(friend,Vector3.Back*2,walkingPet,false,false,1f/60,false,out _);
-            ImportedChao.MovePose(friendArt,i*.10f,true,false,false,false,false,false);
-            ((ImportedChao)friendArt)._PhysicsProcess(1f/60);
-            if (i>2 && (Mathf.Abs(friend.Position.Y)>.04f || Mathf.Abs(((ImportedChao)friendArt).LowestSole()-.003f)>.014f))
-                throw new Exception($"Walking Chao lost contact with flat grass: origin={friend.Position.Y}, sole={((ImportedChao)friendArt).LowestSole()}");
+            ImportedTamagochi.MovePose(friendArt,i*.10f,true,false,false,false,false,false);
+            ((ImportedTamagochi)friendArt)._PhysicsProcess(1f/60);
+            if (i>2 && (Mathf.Abs(friend.Position.Y)>.04f || Mathf.Abs(((ImportedTamagochi)friendArt).LowestSole()-.003f)>.014f))
+                throw new Exception($"Walking Tamagochi lost contact with flat grass: origin={friend.Position.Y}, sole={((ImportedTamagochi)friendArt).LowestSole()}");
         }
         if (stats.Text.Contains("readiness",StringComparison.OrdinalIgnoreCase))
             throw new Exception("Hidden courtship readiness leaked into the card");
@@ -1321,14 +1321,14 @@ public partial class GardenGame
 
     private void CheckBallAndInstruments()
     {
-        var other=new GardenEgg { Data=new GardenEggState { Hatched=true,Chao=new PetState() },Position=new(14,0,12) };
+        var other=new GardenEgg { Data=new GardenEggState { Hatched=true,Tamagochi=new PetState() },Position=new(14,0,12) };
         world.AddChild(other);
         var prop=world.GetNode<ToyCar>("BeachBall");
         var root=new PetState();
         var first=new PetState { Sociability=80,Fun=0 };
-        var second=other.Chao!;
-        var a=new ChaoIntroductions.Candidate("a",friend,friendArt,first);
-        var b=new ChaoIntroductions.Candidate("b",other,other.Art,second);
+        var second=other.Tamagochi!;
+        var a=new TamagochiIntroductions.Candidate("a",friend,friendArt,first);
+        var b=new TamagochiIntroductions.Candidate("b",other,other.Art,second);
         var both=new[]{a,b};
         var link=root.SocialLink("a","b",true)!; link.Met=link.Introduced=true;
         void Setup()
@@ -1339,9 +1339,9 @@ public partial class GardenGame
             prop.FinishBall();
             if (!prop.BeginPlay(friend,first)) throw new Exception("Beach ball could not be picked up for play");
         }
-        GD.Seed(914);ChaoToyAutonomy.For(first).Bind("ball-smoke-a");ChaoToyAutonomy.For(second).Bind("fixture-peer");
+        GD.Seed(914);TamagochiToyAutonomy.For(first).Bind("ball-smoke-a");TamagochiToyAutonomy.For(second).Bind("fixture-peer");
         Setup();prop.Position=friend.Position+Vector3.Back*.38f;second.SocialNeed=first.SocialNeed=80;first.Sociability=100;
-        var test=new ChaoBallGame(_=>true,BallVariant.Ground);
+        var test=new TamagochiBallGame(_=>true,BallVariant.Ground);
         bool thought=false,roll=false,chase=false,hit=false;
         for(int i=0;i<3000;i++)
         {
@@ -1353,7 +1353,7 @@ public partial class GardenGame
             throw new Exception($"Ground ball session failed: thought={thought}, roll={roll}, chase={chase}, hit={hit}, stage={test.Stage}, passes={test.CompletedPasses}, invites={test.Invitations}, accepted={test.Accepted}, refused={test.Refused}, free={test.FreePeersSeen}, eligible={test.EligiblePeersSeen}, reason={test.LastInvitationReason}");
         foreach(int response in new[]{0,1,2})
         {
-            Setup();prop.Position=friend.Position+Vector3.Back*.38f;test=new ChaoBallGame(_=>true,BallVariant.Ground);
+            Setup();prop.Position=friend.Position+Vector3.Back*.38f;test=new TamagochiBallGame(_=>true,BallVariant.Ground);
             if(response==0)link.SetScoreFrom("b",-30);
             else{second.Energy=35;second.Joy=20;second.Manners=response==1 ? 90 : 10;}
             bool refused=false;string relations=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks);
@@ -1365,20 +1365,20 @@ public partial class GardenGame
             if((!refused && response!=0) || test.SharedCompleted>0 || test.Active || relations!=System.Text.Json.JsonSerializer.Serialize(root.SocialLinks))
                 throw new Exception("Receiver refusal must remain visible, bounded and relationship-neutral: "+response);
         }
-        Setup();test=new ChaoBallGame(null,BallVariant.Ground);test.Advance(.1f,root,both,both,new[]{prop});
+        Setup();test=new TamagochiBallGame(null,BallVariant.Ground);test.Advance(.1f,root,both,both,new[]{prop});
         prop.TakeFromPlay();test.Advance(.1f,root,both,both,new[]{prop});
-        if(test.Active)throw new Exception("Taking the ball did not free both Chao");
+        if(test.Active)throw new Exception("Taking the ball did not free both Tamagochi");
         foreach (string name in new[]{"ElectricGuitar","Synthesizer"})
         {
             var instrument=world.GetNode<ToyCar>(name); first.Fun=0;
             if (!instrument.BeginPlay(friend,first) || !instrument.PlayPose(friend,friendArt) ||
-                instrument.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stream==null)
+                instrument.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.TamagochiCue)?.Stream==null)
                 throw new Exception("Instrument animation or sound missing: "+name);
             instrument.Advance(instrument.PlayDuration+.5f);
             if (instrument.PlayedBy(friend)) throw new Exception("Instrument was not placed after playing");
         }
         other.QueueFree();
-        ImportedChao.ClearBallReaction(friendArt);
+        ImportedTamagochi.ClearBallReaction(friendArt);
     }
 
     private void CheckFruitVarietiesAndSeeds()
@@ -1411,7 +1411,7 @@ public partial class GardenGame
                 {
                     if (!taste.Rejected || !taste.RejectedForTaste || food.Bites!=0 ||
                         taster.Fullness!=fullness || taster.Bond!=bond || taster.RelationshipWith()!=affection)
-                        throw new Exception("A Chao ate an unfavorite special fruit");
+                        throw new Exception("A Tamagochi ate an unfavorite special fruit");
                     taste.ThrowBehind(food,friend,friendArt);
                     var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
                     if (orb.CurrentGlyph!="spring") throw new Exception("Taste refusal did not show a spring");
@@ -1421,8 +1421,8 @@ public partial class GardenGame
                 food.QueueFree();
             }
         }
-        foreach (var entry in new[]{pet}.Concat(pet.GardenEggs.Where(egg=>egg.Chao!=null).Select(egg=>egg.Chao!)))
-            if (!FruitKinds.IsSpecial(entry.FavoriteFruit)) throw new Exception("A Chao has no innate special fruit preference");
+        foreach (var entry in new[]{pet}.Concat(pet.GardenEggs.Where(egg=>egg.Tamagochi!=null).Select(egg=>egg.Tamagochi!)))
+            if (!FruitKinds.IsSpecial(entry.FavoriteFruit)) throw new Exception("A Tamagochi has no innate special fruit preference");
 
         showBag=true;
         pet.Stars=100;
@@ -1475,15 +1475,15 @@ public partial class GardenGame
     private void CheckIntroductions()
     {
         var otherState=new PetState { Name="Hazel",Sociability=80 };
-        var eggState=new GardenEggState { Hatched=true,Color="Pink",Chao=otherState,X=14,Z=12 };
+        var eggState=new GardenEggState { Hatched=true,Color="Pink",Tamagochi=otherState,X=14,Z=12 };
         var other=new GardenEgg { Data=eggState,Position=new(14,0,12) };
         world.AddChild(other);
         pet.GardenEggs.Add(eggState);
         pet.Sociability=25;
         friend.Position=new(13,0,12);
-        var test=new ChaoIntroductions();
-        IReadOnlyList<ChaoIntroductions.Candidate> Eligible() =>
-            new ChaoIntroductions.Candidate[]{new("main",friend,friendArt,pet),new(eggState.Id,other,other.Art,otherState)};
+        var test=new TamagochiIntroductions();
+        IReadOnlyList<TamagochiIntroductions.Candidate> Eligible() =>
+            new TamagochiIntroductions.Candidate[]{new("main",friend,friendArt,pet),new(eggState.Id,other,other.Art,otherState)};
         int saves=0;
         bool thought=false, idea=false, smiled=false, touched=false;float nearest=9;
         var mainOrb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
@@ -1496,18 +1496,18 @@ public partial class GardenGame
             friendArt._PhysicsProcess(1f/60);other.Art._PhysicsProcess(1f/60);
             thought|=mainOrb.CurrentGlyph=="?";
             idea|=mainOrb.CurrentGlyph=="!";
-            smiled|=saves==1 && other.Art is ImportedChao { Expression:ChaoExpression.Happy };
-            if(test.Active && saves==0)nearest=Mathf.Min(nearest,firstPaw.ToGlobal(ImportedChao.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedChao.PaddleTipLocal(secondPaw))));
+            smiled|=saves==1 && other.Art is ImportedTamagochi { Expression:TamagochiExpression.Happy };
+            if(test.Active && saves==0)nearest=Mathf.Min(nearest,firstPaw.ToGlobal(ImportedTamagochi.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedTamagochi.PaddleTipLocal(secondPaw))));
             touched|=test.Active && saves==0 &&
-                firstPaw.ToGlobal(ImportedChao.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedChao.PaddleTipLocal(secondPaw)))<.045f;
+                firstPaw.ToGlobal(ImportedTamagochi.PaddleTipLocal(firstPaw)).DistanceTo(secondPaw.ToGlobal(ImportedTamagochi.PaddleTipLocal(secondPaw)))<.045f;
         }
         var link=pet.SocialLink(eggState.Id,"main");
         if (!thought || !idea || !smiled || !touched || saves!=1 || test.Active || link is not { Met:true,Introduced:true } ||
             link.Status!="Acquaintance" || FlatDistance(friend.Position,other.Position)>.375f)
-            throw new Exception($"Chao did not complete a single reciprocal introduction (thought {thought}, idea {idea}, smiled {smiled}, touched {touched}, saves {saves}, active {test.Active}, link {link?.Status}, apart {FlatDistance(friend.Position,other.Position):0.000}, nearest paws {nearest:0.000})");
+            throw new Exception($"Tamagochi did not complete a single reciprocal introduction (thought {thought}, idea {idea}, smiled {smiled}, touched {touched}, saves {saves}, active {test.Active}, link {link?.Status}, apart {FlatDistance(friend.Position,other.Position):0.000}, nearest paws {nearest:0.000})");
         OpenRelationships();
         int index=relationshipIds.IndexOf(eggState.Id);
-        if (index<0) throw new Exception("The other Chao was missing from Relationships");
+        if (index<0) throw new Exception("The other Tamagochi was missing from Relationships");
         relationshipPeers.Select(index);
         relationshipDetailsOpen=true;
         RefreshRelationshipDetail();
@@ -1518,17 +1518,17 @@ public partial class GardenGame
         if(albumOpen)CloseAlbum();
 
         string folder=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"social-editor");
-        var bridge=new ChaoEditorBridge(folder);
+        var bridge=new TamagochiEditorBridge(folder);
         var roster=new Dictionary<string,PetState> { ["main"]=pet,[eggState.Id]=otherState };
         bridge.Poll(roster,true);
         var document=System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(
-            System.IO.Path.Combine(folder,"chao-editor-state.json")))!;
+            System.IO.Path.Combine(folder,"tamagochi-editor-state.json")))!;
         string request=System.Text.Json.JsonSerializer.Serialize(new
         {
             session=document["session"]!.GetValue<string>(),id=Guid.NewGuid().ToString(),target=eggState.Id,
             patch=new Dictionary<string,int>(),relationship=new { other="main",met=false,score=-30 }
         });
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder,"chao-editor-request.json"),request);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder,"tamagochi-editor-request.json"),request);
         if (bridge.Poll(roster,true)==null || link.Met || !link.Introduced || link.StatusFrom(eggState.Id)!="Rival")
             throw new Exception("Editor could not change the reciprocal introduction checkbox and affinity");
         for (int i=0;i<240;i++) test.Advance(1f/60,pet,Eligible,()=>saves++);
@@ -1538,7 +1538,7 @@ public partial class GardenGame
             throw new Exception("A pair repeated its introduction or failed to save the editor change");
     }
 
-    // A sleeping Chao rests on its back and heels: the body leans up by .19 rad on the back and lies level on a side.
+    // A sleeping Tamagochi rests on its back and heels: the body leans up by .19 rad on the back and lies level on a side.
     private static float SleepRoll(Node3D art)=>Mathf.Asin(Mathf.Clamp(art.GlobalBasis.X.Normalized().Y,-1,1));
     private static float SleepRecline(Node3D art)=>.19f*(1-Mathf.Min(1,Mathf.Abs(SleepRoll(art))/Mathf.DegToRad(88)));
     private static float SleepTiltError(Node3D art)=>
@@ -1547,33 +1547,33 @@ public partial class GardenGame
     private void CheckSleepAndWandering()
     {
         friend.Rotation=new(0,1.1f,0);
-        ImportedChao.SleepPose(friendArt,0);
+        ImportedTamagochi.SleepPose(friendArt,0);
         Vector3 length=friendArt.GlobalBasis.Y.Normalized();length.Y=0;length=length.Normalized();
         foreach (float at in new[]{6.6f,12f,18.8f,23f,31.5f})
         {
-            ImportedChao.SleepPose(friendArt,at,15);
+            ImportedTamagochi.SleepPose(friendArt,at,15);
             var axis=friendArt.GlobalBasis.Y.Normalized();
             if (axis.Dot(length)<Mathf.Cos(SleepRecline(friendArt))-.001f || SleepTiltError(friendArt)>.01f)
-                throw new Exception("A sleeping Chao changed direction or sat up while rolling");
+                throw new Exception("A sleeping Tamagochi changed direction or sat up while rolling");
         }
         var paw=(Node3D)friendArt.FindChild("PaddleR",true,false);
-        ImportedChao.SleepPose(friendArt,23,15);
+        ImportedTamagochi.SleepPose(friendArt,23,15);
         float scratching=paw.Rotation.X;
-        ImportedChao.SleepPose(friendArt,23,90);
+        ImportedTamagochi.SleepPose(friendArt,23,90);
         if (scratching<.45f || paw.Rotation.X>0)
             throw new Exception("Manners did not control scratching in sleep");
-        ImportedChao.CloseEyes(friendArt,false);
-        var recover=new ChaoMotion();
+        ImportedTamagochi.CloseEyes(friendArt,false);
+        var recover=new TamagochiMotion();
         recover.Tumble();
         if (!recover.Recover(friendArt,2.99f) || friendArt.RotationDegrees.X<85)
-            throw new Exception("Fallen Chao did not stay prone for three seconds");
+            throw new Exception("Fallen Tamagochi did not stay prone for three seconds");
         recover.Recover(friendArt,.43f);
         if (!recover.Recover(friendArt,1.90f) || Mathf.Abs(friendArt.RotationDegrees.X)>.1f ||
             !recover.Recover(friendArt,.11f) || recover.Recover(friendArt,.02f))
-            throw new Exception("Fallen Chao did not wait upright before walking");
+            throw new Exception("Fallen Tamagochi did not wait upright before walking");
 
-        var walker=new ChaoMotion();
-        var stroll=new ChaoWander();
+        var walker=new TamagochiMotion();
+        var stroll=new TamagochiWander();
         var strollPet=new PetState { Run=180 };
         friend.Position=kitchen+Vector3.Back*2.2f;
         var goal=kitchen+Vector3.Forward*2.2f;
@@ -1582,15 +1582,15 @@ public partial class GardenGame
             var toward=goal-friend.Position; toward.Y=0;
             walker.Step(friend,stroll.Steer(friend,toward,1f/60),strollPet,false,false,1f/60,true,out _);
             if (FlatDistance(friend.Position,kitchen)<1.18f)
-                throw new Exception("Wandering Chao tried to walk through the feeder");
+                throw new Exception("Wandering Tamagochi tried to walk through the feeder");
         }
-        if (FlatDistance(friend.Position,goal)>.65f) throw new Exception($"Chao did not detour around the feeder: {friend.Position}");
+        if (FlatDistance(friend.Position,goal)>.65f) throw new Exception($"Tamagochi did not detour around the feeder: {friend.Position}");
 
         friend.Position=GardenArt.Pond+new Vector3(4,0,4);
         var from=friend.Position;
         walker.Step(friend,Vector3.Right*4,new PetState(),false,true,1f/60,true,out _);
         if (FlatDistance(from,friend.Position)>.0053f)
-            throw new Exception("A Chao carried its walking speed into struggling in water");
+            throw new Exception("A Tamagochi carried its walking speed into struggling in water");
     }
 
     private void CheckSaveSlots()
@@ -1621,7 +1621,7 @@ public partial class GardenGame
     private void CheckIslandAndGlide()
     {
         var visit=new IslandNap();
-        var walker=new ChaoMotion();
+        var walker=new TamagochiMotion();
         var athlete=new PetState { Energy=72,Run=160,Power=190,Fly=450 };
         friend.Position=new(1.8f,0,3);
         bool hopped=false;
@@ -1655,7 +1655,7 @@ public partial class GardenGame
         }
         if (!swam || visit.IsVisiting || FlatDistance(friend.Position,GardenArt.SwimExit)>.4f)
             throw new Exception($"Island return did not walk into the water and swim to the bank: {friend.Position}");
-        var pillar=new ChaoPillarVisit();
+        var pillar=new TamagochiPillarVisit();
         walker.Reset();
         var top=GardenLandscape.SouthPillars[0];
         friend.Position=new(top.X-2,0,top.Z);
@@ -1669,7 +1669,7 @@ public partial class GardenGame
             flew|=walker.Flying;
             if (started && !pillar.Active) break;
         }
-        if (!climbed || !flew) throw new Exception($"A strong Chao did not climb a southern pillar and glide: {friend.Position}");
+        if (!climbed || !flew) throw new Exception($"A strong Tamagochi did not climb a southern pillar and glide: {friend.Position}");
         float GlideDistance(int fly)
         {
             walker.Reset();
@@ -1684,13 +1684,13 @@ public partial class GardenGame
             throw new Exception("Higher flight skill did not produce a longer glide");
     }
 
-    private void CheckChaoInterests()
+    private void CheckTamagochiInterests()
     {
         // The preceding fixture authors a terminal reaction synchronously. Start this
         // independent scenario on the next presentation step, as a real choice would.
         AdvanceVisualCheck(friendArt,1f/60);
-        var choices=new ChaoInterests();
-        var walker=new ChaoMotion();
+        var choices=new TamagochiInterests();
+        var walker=new TamagochiMotion();
         var curious=new PetState { FavoriteToy="Rattle",FavoriteFruit="Heart Fruit",FavoriteInstrument="Flute",Fun=42 };
         var car=new ToyCar();
         var rattle=new ToyCar { IsRattle=true };
@@ -1716,7 +1716,7 @@ public partial class GardenGame
         int favoritePicks=0;const int draws=300;
         for(int n=0;n<draws;n++)
         {
-            var probe=new ChaoInterests();probe.Reconsider();
+            var probe=new TamagochiInterests();probe.Reconsider();
             probe.Step(friend,friendArt,curious,walker,0,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
             if(probe.Target==rattle)favoritePicks++;
             probe.Cancel(friend,friendArt);
@@ -1724,13 +1724,13 @@ public partial class GardenGame
         if(favoritePicks<draws*.65f) throw new Exception($"The favorite rattle is not the clearly preferred toy ({favoritePicks}/{draws} draws)");
         for(int attempt=0;attempt<40 && choices.Target!=rattle;attempt++)
         {
-            choices.Cancel(friend,friendArt);choices=new ChaoInterests();choices.Reconsider();
+            choices.Cancel(friend,friendArt);choices=new TamagochiInterests();choices.Reconsider();
             choices.Step(friend,friendArt,curious,walker,0,true,System.Array.Empty<FruitTree>(),new[]{car,rattle},out _);
         }
         if(choices.Target!=rattle) throw new Exception("The favorite rattle was never drawn in 40 tries");
         Advance(0);
         if (curious.Deliberation is not { State:"Thinking" } thought || !HasGlyph("?") || rattle.PlayedBy(friend))
-            throw new Exception($"An unfamiliar toy should prompt thought before play: thought={curious.Deliberation?.State}, glyph={orb.CurrentGlyph}, playing={rattle.PlayedBy(friend)}, grip={ChaoGrip.Owned(friendArt)}, visual={System.Text.Json.JsonSerializer.Serialize(ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase))}");
+            throw new Exception($"An unfamiliar toy should prompt thought before play: thought={curious.Deliberation?.State}, glyph={orb.CurrentGlyph}, playing={rattle.PlayedBy(friend)}, grip={TamagochiGrip.Owned(friendArt)}, visual={System.Text.Json.JsonSerializer.Serialize(ImportedTamagochi.VisualSnapshot(friendArt,friend,tamagochiMotion.AirPhase))}");
         Advance(thought.Profile.Seconds-.02f);
         if (!HasGlyph("?") || rattle.PlayedBy(friend))
             throw new Exception("Toy play started before the recorded deliberation ended");
@@ -1762,34 +1762,34 @@ public partial class GardenGame
         verticalSpeed=0;
         DriveShoreCheck(60,Key.W);
         if (!wadeSound.Playing) throw new Exception("Walking in the pond did not trigger a water step");
-        var bedJump=new ChaoMotion();
-        friend.Position=ChaoRest.Bed+new Vector3(.39f,.43f,.33f);
+        var bedJump=new TamagochiMotion();
+        friend.Position=TamagochiRest.Bed+new Vector3(.39f,.43f,.33f);
         var novice=new PetState();
         bedJump.LeapFromBed(friend,novice);
         for (int i=0;i<90 && bedJump.Airborne;i++)
             bedJump.Step(friend,Vector3.Zero,novice,false,false,1f/60,true,out _);
-        if (bedJump.Airborne || friend.Position.Y>.12f || FlatDistance(friend.Position,ChaoRest.Bed)<1.55f)
-            throw new Exception($"Chao did not jump clear of the bed: {friend.Position}");
+        if (bedJump.Airborne || friend.Position.Y>.12f || FlatDistance(friend.Position,TamagochiRest.Bed)<1.55f)
+            throw new Exception($"Tamagochi did not jump clear of the bed: {friend.Position}");
         var can=CanInGarden ?? throw new Exception("Watering can is missing");
         MainActivity.CancelAction("Watering fixture setup");
         friend.Position=can.Position+Vector3.Back;
-        var route=new ChaoMotion();
+        var route=new TamagochiMotion();
         can.Advance(200);
         if (can.Step(friend,friendArt,new PetState { Intelligence=240 },route,.016f,true))
-            throw new Exception("Chao without enough kindness took the watering can");
+            throw new Exception("Tamagochi without enough kindness took the watering can");
         var gardener=new PetState { Intelligence=240,Kindness=65 };
         var inside=can.GetNode<Node3D>("WaterInside");
         var drops=can.GetNode<CpuParticles3D>("WateringDrops");
         bool filled=false, poured=false, done=false;
-        ChaoGrip.Lease? canGrip=null;
+        TamagochiGrip.Lease? canGrip=null;
         int canGripFrames=0;
-        ChaoAction? wateringAction=null;
+        TamagochiAction? wateringAction=null;
         for (int i=0;i<4800;i++)
         {
             can.Advance(1f/30);
             if (!can.Step(friend,friendArt,gardener,route,1f/30,true)) { done=true; break; }
             wateringAction??=MainActivity.Coordinator.Lifecycle!.Current;
-            if(ChaoGrip.For(friendArt).Token is { Owner:WateringCan } current)
+            if(TamagochiGrip.For(friendArt).Token is { Owner:WateringCan } current)
             {
                 canGrip??=current;
                 if(!ReferenceEquals(canGrip,current))throw new Exception("Watering unexpectedly replaced its visual grip");
@@ -1798,12 +1798,12 @@ public partial class GardenGame
             filled|=inside.Visible;
             poured|=drops.Emitting;
         }
-        if(wateringAction is not {Type:"Watering",Outcome:ChaoActionOutcome.Success})
+        if(wateringAction is not {Type:"Watering",Outcome:TamagochiActionOutcome.Success})
             throw new Exception("Watering did not publish its successful runtime outcome");
-        if(canGripFrames<2 || ChaoGrip.OwnedBy(friendArt,can))
+        if(canGripFrames<2 || TamagochiGrip.OwnedBy(friendArt,can))
             throw new Exception("Watering did not retain and release one visual grip");
         if (!filled || !poured || !done || inside.Visible || can.Position.DistanceTo(friend.Position)<.43f)
-            throw new Exception($"Watering trip did not finish: filled={filled}, poured={poured}, done={done}, can={can.Position}, Chao={friend.Position}");
+            throw new Exception($"Watering trip did not finish: filled={filled}, poured={poured}, done={done}, can={can.Position}, Tamagochi={friend.Position}");
     }
 
     private void CheckHeartFruitAndCourtship()
@@ -1815,7 +1815,7 @@ public partial class GardenGame
         if (pet.BagHeartFruit!=2 || pet.Stars!=0) throw new Exception("Heart Fruit was not sold into the bag");
         var parent=new GardenEgg
         {
-            Data=new GardenEggState { Color="Pink",Hatched=true,Chao=new PetState { Fullness=100 } },
+            Data=new GardenEggState { Color="Pink",Hatched=true,Tamagochi=new PetState { Fullness=100 } },
             Position=new(13.1f,0,2),Courtship=courtship
         };
         world.AddChild(parent);
@@ -1829,10 +1829,10 @@ public partial class GardenGame
             if (heldFruit?.IsHeartFruit!=true) throw new Exception("Heart Fruit could not be taken from the bag");
             RunOfferCheck();
         }
-        if (pet.BagHeartFruit!=0 || pet.CourtshipReadiness!=100 || parent.Chao!.CourtshipReadiness!=100)
-            throw new Exception("Each Heart Fruit should prepare one Chao even if it is full");
+        if (pet.BagHeartFruit!=0 || pet.CourtshipReadiness!=100 || parent.Tamagochi!.CourtshipReadiness!=100)
+            throw new Exception("Each Heart Fruit should prepare one Tamagochi even if it is full");
         if (!courtship.Sit(friend,friendArt,pet,"White",world,.5f))
-            throw new Exception("The first ready Chao did not sit among flowers");
+            throw new Exception("The first ready Tamagochi did not sit among flowers");
         var nest=friend.Position;
         parent.Hold(parent.Position,false,.02f);
         parent.Release(Vector3.Zero,false);
@@ -1853,14 +1853,14 @@ public partial class GardenGame
             SaveStore.Load(savePath,out _).GardenEggs.Count!=eggCount+1)
             throw new Exception("Flowers did not clear or the new egg was not saved");
         pet.CourtshipReadiness=100;
-        // G.2A: the window is the readiness itself, decaying from the flowers on (ChaoPhysiology).
+        // G.2A: the window is the readiness itself, decaying from the flowers on (TamagochiPhysiology).
         if (!courtship.Sit(friend,friendArt,pet,"White",world,.5f) || !pet.CourtshipBlooming)
-            throw new Exception("A ready Chao did not bloom");
-        var window=new ChaoSimulationContext("check: bloom window",ChaoRestContext.Garden);
-        window.BeginStep();pet.Physiology.Step(window,ChaoPhysiology.BloomSeconds+.01f);
+            throw new Exception("A ready Tamagochi did not bloom");
+        var window=new TamagochiSimulationContext("check: bloom window",TamagochiRestContext.Garden);
+        window.BeginStep();pet.Physiology.Step(window,TamagochiPhysiology.BloomSeconds+.01f);
         if (courtship.Sit(friend,friendArt,pet,"White",world,.51f) ||
             courtship.IsBlooming(friend) || pet.CourtshipBlooming || pet.CourtshipReadiness!=0)
-            throw new Exception("A Chao that waited alone did not leave courtship when the window expired");
+            throw new Exception("A Tamagochi that waited alone did not leave courtship when the window expired");
         parent.QueueFree();
     }
 
@@ -1923,7 +1923,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--physiology-check")){RunPhysiologyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-memory-check")){RunSocialMemoryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-actions-check")){RunPlayerActionsChecks();return true;}
-        if(OS.GetCmdlineUserArgs().Contains("--chao-pair-matrix")){RunPairMatrix();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--tamagochi-pair-matrix")){RunPairMatrix();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-jump-check")){RunWaterJumpChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-stars-check")){RunPlayerStarsChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--water-check")){RunWaterChecks();return true;}
@@ -1939,6 +1939,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--bath-check")){RunBathCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-crossing-check")){RunCrossingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meadow-finds-check")){RunMeadowFindsCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--night-check")){RunNightCheck();return true;}
@@ -1964,7 +1965,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--memory-diagnostics-check")){RunMemoryDiagnosticChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--learned-editor-check")){RunLearnedEditorChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--personality-editor-check")){RunPersonalityEditorChecks();return true;}
-        if(OS.GetCmdlineUserArgs().Contains("--chao-vocal-check")){RunVocalChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--tamagochi-vocal-check")){RunVocalChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--idle-gesture-check")){RunIdleGestureChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--expression-integration-check")){RunExpressionIntegrationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sleep-support-check")){CheckSleepSupport();return true;}
@@ -1973,7 +1974,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--place-preferences-check")){RunPlaceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--learned-check")){RunLearnedCheckMode();return true;}
         // U.8.0 measurement probe (separate class, reads GardenGame through reflection; no new members here).
-        if(OS.GetCmdlineUserArgs().Contains("--face-audit"))return ChaoFaceAudit.Run(this);
+        if(OS.GetCmdlineUserArgs().Contains("--face-audit"))return TamagochiFaceAudit.Run(this);
         if(OS.GetCmdlineUserArgs().Contains("--autonomy-twin-probe"))return AutonomyTwinProbe.Run(this);
         if(OS.GetCmdlineUserArgs().Contains("--personality-decisions-check")){RunPersonalityDecisionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--activity-check")){RunActivityCheckMode();return true;}
@@ -2046,7 +2047,7 @@ public partial class GardenGame
                 $"res://artifacts/cave-exterior-{(frame==220 ? "left" : "right")}.png"));
         if (testMode && frame is 254 or 269 or 289)
             GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath(
-                $"res://artifacts/{(frame==254 ? "gorilla" : frame==269 ? "drums" : "crawling-chao")}.png"));
+                $"res://artifacts/{(frame==254 ? "gorilla" : frame==269 ? "drums" : "crawling-tamagochi")}.png"));
         if (testMode) PreviewExpedition();
         if (testMode && frame==311)
         {
@@ -2070,14 +2071,14 @@ public partial class GardenGame
         return true;
     }
 
-    // Scripted --smoke-test poses that override the camera and Chao placement for screenshots.
+    // Scripted --smoke-test poses that override the camera and Tamagochi placement for screenshots.
     private void PoseSmokeFrame()
     {
         if (testMode && frame is >=15 and <=44)
         {
             friend.Position=new(13,0,12); friend.Rotation=Vector3.Zero;
-            if (frame<35) ImportedChao.SleepPose(friendArt,frame<25 ? 8 : 20,90);
-            else ImportedChao.CloudPose(friendArt,frame/10f);
+            if (frame<35) ImportedTamagochi.SleepPose(friendArt,frame<25 ? 8 : 20,90);
+            else ImportedTamagochi.CloudPose(friendArt,frame/10f);
             camera.GlobalPosition=friend.Position+new Vector3(.62f,.65f,.67f);
             camera.LookAt(friend.Position+Vector3.Up*.17f);
         }
@@ -2145,7 +2146,7 @@ public partial class GardenGame
             friend.Position=new(13,0,12); friend.Rotation=Vector3.Zero;
             var orb=friendArt.GetNode<EmotionOrb>(NodeNames.MoodOrb);
             orb.SetDistressed(false); orb.WaitForPetting(); orb.SetIdea(this,"",true);
-            ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(friendArt,0,false,false,false,false,false,false);
             camera.GlobalPosition=friend.Position+new Vector3(.22f,.34f,.58f);
             camera.LookAt(friend.Position+Vector3.Up*.26f);
         }
@@ -2179,9 +2180,9 @@ public partial class GardenGame
         if (testMode && frame is >=270 and <=289)
         {
             if (frame==270) foreach(var item in world.GetChildren().OfType<ToyCar>()) item.CancelPlay(friend);
-            pet.Run=0; ImportedChao.ApplyDevelopment(friendArt,pet);
+            pet.Run=0; ImportedTamagochi.ApplyDevelopment(friendArt,pet);
             friend.Position=new(13,0,12+(frame-270)*.006f); friend.Rotation=Vector3.Zero;
-            ImportedChao.MovePose(friendArt,(frame-270)*.20f,true,false,false,false,false,false);
+            ImportedTamagochi.MovePose(friendArt,(frame-270)*.20f,true,false,false,false,false,false);
             camera.GlobalPosition=friend.Position+new Vector3(.50f,.40f,.67f);
             camera.LookAt(friend.Position+new Vector3(0,.18f,.15f));
         }

@@ -27,8 +27,8 @@ Pixel art is not required: painted, smooth or pixel pictures all work.
 Everything that stands on the ground: trees, bushes, rocks, arches, lamps, buildings, walls and so on.
 
 - **Anchor: the bottom centre, 6 px above the bottom edge** is the point that touches the ground (the base of a
-  trunk, the feet of a post). Depth sorting uses that point. A Chao standing above it (further back) is drawn
-  behind the picture, a Chao below it (closer) in front, so a crown can cover a Chao behind a tree.
+  trunk, the feet of a post). Depth sorting uses that point. A Tamagochi standing above it (further back) is drawn
+  behind the picture, a Tamagochi below it (closer) in front, so a crown can cover a Tamagochi behind a tree.
 - Keep the template's canvas size, or keep the same base point if you change the size.
 - Flat things that lie on the ground (`stepping_stone`, `lily_pad`, `rest_spot`, `stadium_pad`, `shell`,
   `bridge`) are centred on their point and are always drawn under characters.
@@ -44,7 +44,7 @@ Everything that stands on the ground: trees, bushes, rocks, arches, lamps, build
 | `areas/windfall-meadow/` | `oak_big`, `outcrop` |
 | `areas/forgotten-greenhouse/` | `glass_wall`, `glass_side`, `doorway`, `bridge`, `planter_big`, `urn`, `sundial`, `fountain`, `pot_plant`, `vine` |
 
-Glass (`glass_wall`, `glass_side`) should stay partly transparent, so plants and Chao behind it remain visible.
+Glass (`glass_wall`, `glass_side`) should stay partly transparent, so plants and Tamagochi behind it remain visible.
 
 **Old names still work.** Pictures made for the first Tiny Garden keep replacing their successors:
 `garden/tree_0.png` → `shared/plants/tree_fruit_0`, `garden/tree_1.png` → `tree_fruit_1`,
@@ -52,9 +52,9 @@ Glass (`glass_wall`, `glass_side`) should stay partly transparent, so plants and
 `garden/background.png` and `garden/pond.png` are no longer used: each map's ground is built from the tiles
 above, and water is map data.
 
-## Chao — `chao/`
+## Tamagochi — `tamagochi/`
 
-`chao/<state>_<direction>_<frame>.png`, frames numbered from 0 with no gaps.
+`tamagochi/<state>_<direction>_<frame>.png`, frames numbered from 0 with no gaps.
 
 | State | Directions | Built-in frames | Speed |
 | --- | --- | --- | --- |
@@ -68,15 +68,15 @@ above, and water is map data.
 | `blink` (optional) | front, side | 1 | shown for a moment while idle |
 
 - `side` faces **right**; the game mirrors it for walking left.
-- A missing direction uses `front`; a single picture without numbers (`chao/sit.png`) also works; up to 24
-  frames. A missing animation never makes a Chao invisible (the built-in frames are used).
+- A missing direction uses `front`; a single picture without numbers (`tamagochi/sit.png`) also works; up to 24
+  frames. A missing animation never makes a Tamagochi invisible (the built-in frames are used).
 - Recommended canvas **256 × 256** (built-in: 192 × 192). Feet at the **bottom centre** with a small margin
   (4–8 % of the height); the same canvas and foot position in every frame.
-- The game colours the built-in Chao from each Chao's saved colour and draws children a little smaller.
-  Your PNGs are used for every Chao as drawn (no recolouring). Forms that have no picture of their own yet
-  use the basic Chao; the interface names the real form ("swift form (basic picture)").
-- `chao/egg.png`, `chao/cocoon.png` (110 × 130, base at the bottom): eggs and cocoons, tinted with the
-  Chao's colour. They stand still with their status until their life is moved to 2D.
+- The game colours the built-in Tamagochi from each Tamagochi's saved colour and draws children a little smaller.
+  Your PNGs are used for every Tamagochi as drawn (no recolouring). Forms that have no picture of their own yet
+  use the basic Tamagochi; the interface names the real form ("swift form (basic picture)").
+- `tamagochi/egg.png`, `tamagochi/cocoon.png` (110 × 130, base at the bottom): eggs and cocoons, tinted with the
+  Tamagochi's colour. They stand still with their status until their life is moved to 2D.
 
 ## The player — `player/`
 

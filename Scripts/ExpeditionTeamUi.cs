@@ -55,7 +55,7 @@ internal partial class ExpeditionTeamUi : CanvasLayer
         var panel=new PanelContainer { CustomMinimumSize=new(650,450) };center.AddChild(panel);Style(panel);
         var box=new VBoxContainer();panel.AddChild(box);
         box.AddChild(new Label { Text="WINDFALL MEADOW · CHOOSE YOUR TEAM",HorizontalAlignment=HorizontalAlignment.Center });
-        box.AddChild(new Label { Text="Choose 1–3 Chao. Their home gardens stay unchanged.\nArrow keys / Tab: navigate · Enter / Space: select · Esc: cancel" });
+        box.AddChild(new Label { Text="Choose 1–3 Tamagochi. Their home gardens stay unchanged.\nArrow keys / Tab: navigate · Enter / Space: select · Esc: cancel" });
         var scroll=new ScrollContainer { CustomMinimumSize=new(610,295),SizeFlagsVertical=Control.SizeFlags.ExpandFill };box.AddChild(scroll);
         var rows=new VBoxContainer { SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };scroll.AddChild(rows);cards.Clear();
         foreach(var pet in available)
@@ -79,7 +79,7 @@ internal partial class ExpeditionTeamUi : CanvasLayer
             var s=pet.State;
             button.Text=$"{(selected.Contains(pet.Id) ? "[x]" : "[ ]")} {s.Name} · {pet.Color} · {s.LifeStage}\nSwim {s.Stat("Swim").Level} ({s.Stat("Swim").Points} pts)   Fly {s.Stat("Fly").Level} ({s.Stat("Fly").Points} pts)\nRun {s.Stat("Run").Level} ({s.Stat("Run").Points} pts)   Power {s.Stat("Power").Level} ({s.Stat("Power").Points} pts)   Stamina {s.Stat("Stamina").Level} ({s.Stat("Stamina").Points} pts)";
         }
-        count.Text=cards.Count==0 ? "No active, hatched Chao are available." : $"Selected: {selected.Count}/3";
+        count.Text=cards.Count==0 ? "No active, hatched Tamagochi are available." : $"Selected: {selected.Count}/3";
         depart.Disabled=selected.Count==0;
     }
     internal void Confirm() { if(!Choosing || selected.Count==0)return;var ids=selected.ToList();var action=accept;Close();action?.Invoke(ids); }

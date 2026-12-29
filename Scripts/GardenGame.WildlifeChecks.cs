@@ -42,7 +42,7 @@ public partial class GardenGame
             for(int count=1;count<=3;count++)
             {
                 pet=new PetState { Run=200,Curiosity=100,Initiative=950,Intelligence=900,Kindness=95,Sociability=100,Bond=90 };
-                for(int i=1;i<count;i++)pet.GardenEggs.Add(new(){Id="wildlife-test-"+i,Hatched=true,Chao=new(){Run=150,Curiosity=80,Initiative=850,Sociability=90,Bond=85}});
+                for(int i=1;i<count;i++)pet.GardenEggs.Add(new(){Id="wildlife-test-"+i,Hatched=true,Tamagochi=new(){Run=150,Curiosity=80,Initiative=850,Sociability=90,Bond=85}});
                 pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
                 petZone=GardenZone.Garden;carrying=false;paused=false;travel.ExpeditionArea=WorldCatalog.Meadow;SwitchZone(GardenZone.Expedition,restoring:true);
                 var wildlife=Wildlife!;expeditionTeam!.Discoveries.AutoScan=false;expeditionTeam.Plays=false;Step(1);
@@ -79,7 +79,7 @@ public partial class GardenGame
                 }
                 if(!rabbit.Helped || !expeditionTeam.Discoveries.Events.Any(e=>e.Object==rabbit.Interest.Definition.Id && e.Action=="mechanism action"))throw new Exception("Independent perception and greeting failed");
                 // As a player does: open the bag (its list is filled while it is shown), choose the rabbit, take it.
-                SwitchZone(GardenZone.Garden);AdvanceChaoMemories(.02f);showBag=true;UpdateUi();
+                SwitchZone(GardenZone.Garden);AdvanceTamagochiMemories(.02f);showBag=true;UpdateUi();
                 bagAnimals.Select(Array.FindIndex(AnimalCatalog.All,a=>a.Id=="rabbit"));
                 TakeSelectedAnimal();
                 if(heldAnimal?.InventorySpecies!="rabbit" || AvailableAnimal("rabbit")!=0)throw new Exception("Garden inventory did not reserve animal ownership");
@@ -98,7 +98,7 @@ public partial class GardenGame
             if(Wildlife!.Animals.Any(a=>a.Present))throw new Exception("Greenhouse wildlife unlocked before restoration");
             pet.Expedition.AreaFlags[WorldCatalog.Meadow]=new(){"greenhouse-restored"};player.Position=new(0,0,17);camera.GlobalPosition=player.Position+Vector3.Up*2;camera.LookAt(new Vector3(0,2,23));Step(150);
             if(!Wildlife.Animals.Single().Present || pet.SeedCount(FruitKinds.Moonblossom)!=0)throw new Exception("Optional encounter changed mission reward or failed to unlock");
-            GD.Print("WILDLIFE_OK: 1/2/3 pets, safe habitats, solo and Chao-assisted capture, sprint retreat, bag, live training, save/load, travel ownership, respawn generations, optional greenhouse encounter");
+            GD.Print("WILDLIFE_OK: 1/2/3 pets, safe habitats, solo and Tamagochi-assisted capture, sprint retreat, bag, live training, save/load, travel ownership, respawn generations, optional greenhouse encounter");
         }
         finally {pet=original;petZone=originalZone;petZonePosition=originalAt;SwitchZone(GardenZone.Garden,restoring:true);}
     }

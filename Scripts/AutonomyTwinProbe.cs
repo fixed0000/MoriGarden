@@ -8,9 +8,9 @@ using Godot;
 
 namespace Mori;
 
-// U.8.0 measurement (read-only for the game rules): one and the same Chao ("twin", identical PetState,
+// U.8.0 measurement (read-only for the game rules): one and the same Tamagochi ("twin", identical PetState,
 // start spot, fixture and seed) driven once by Mori's loop (GardenGame.MoveFriend) and once by a
-// resident's loop (GardenEgg.AdvanceChao), with the other Chao absent. It records what the loop
+// resident's loop (GardenEgg.AdvanceTamagochi), with the other Tamagochi absent. It records what the loop
 // does frame by frame so the two runs can be compared: the first frame where they part and the
 // distributions of the free run, plus short scenarios for the known behavioural differences.
 //
@@ -21,15 +21,15 @@ namespace Mori;
 //
 // Determinism (the reason the U.8.0 baseline uses this probe and not --personality-decisions-check):
 // the existing garden simulation steps the loop manually but yields a real engine frame every 30
-// frames, and two things then depend on wall-clock time: ChaoLeisure's reachability cache expires
+// frames, and two things then depend on wall-clock time: TamagochiLeisure's reachability cache expires
 // after 8000 ms of REAL time (Time.GetTicksMsec), and the presentation of every model
-// (ImportedChao/EmotionOrb._PhysicsProcess) and the pond life advance once per REAL tick. The harness
+// (ImportedTamagochi/EmotionOrb._PhysicsProcess) and the pond life advance once per REAL tick. The harness
 // below drives those three on simulated time instead: presentation and pond once per simulated frame,
-// the reachability cache forgotten every 240 simulated frames (8 s). A third one is ChaoMotion.Driving
+// the reachability cache forgotten every 240 simulated frames (8 s). A third one is TamagochiMotion.Driving
 // (pose authority of a body in the air, water or rising): it compares with Engine.GetPhysicsFrames(),
 // which advances by however many real ticks a yielded frame happens to contain; the harness keeps
 // each motion's "frames since driven" across the yield. Fourth: the physics server's own steps during a
-// yielded frame (broadphase upkeep) change the order of equal contacts, which moved a Chao by a
+// yielded frame (broadphase upkeep) change the order of equal contacts, which moved a Tamagochi by a
 // millimetre on a terrace step in 1 of 4 runs; the manual loops run with the physics server inactive
 // (direct space queries and MoveAndCollide still work, the game has no Area3D). Game code is not changed.
 //
@@ -86,10 +86,10 @@ internal static class AutonomyTwinProbe
         private readonly GardenGame game;
         private readonly List<Node> presentation=new();
         private GardenPondLife? pond;
-        private readonly List<(ChaoMotion Motion,ulong Since)> held=new();
-        private static readonly FieldInfo DrivenFrame=typeof(ChaoMotion).GetField("drivenFrame",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        private readonly List<(TamagochiMotion Motion,ulong Since)> held=new();
+        private static readonly FieldInfo DrivenFrame=typeof(TamagochiMotion).GetField("drivenFrame",BindingFlags.Instance|BindingFlags.NonPublic)!;
         public Harness(GardenGame g){game=g;Refresh();}
-        private IEnumerable<ChaoMotion> Motions()=>new[]{Get<ChaoMotion>(game,"chaoMotion")}.Concat(((GardenEgg[])Get(game,"GardenResidents")!).Select(e=>e.Motion));
+        private IEnumerable<TamagochiMotion> Motions()=>new[]{Get<TamagochiMotion>(game,"tamagochiMotion")}.Concat(((GardenEgg[])Get(game,"GardenResidents")!).Select(e=>e.Motion));
         // Real engine ticks during a yielded frame must not reach the simulated "frames since driven".
         public void BeforeYield()
         {
@@ -112,7 +112,7 @@ internal static class AutonomyTwinProbe
         }
         private void Collect(Node node)
         {
-            if(node is ImportedChao or EmotionOrb){node.SetPhysicsProcess(false);presentation.Add(node);}
+            if(node is ImportedTamagochi or EmotionOrb){node.SetPhysicsProcess(false);presentation.Add(node);}
             foreach(var child in node.GetChildren())Collect(child);
         }
         public void Step(int frame,float dt)
@@ -120,7 +120,7 @@ internal static class AutonomyTwinProbe
             foreach(var node in presentation)
                 if(GodotObject.IsInstanceValid(node) && node.IsInsideTree())node._PhysicsProcess(dt);
             pond?.Advance(dt);
-            if(frame%240==239)ChaoLeisure.ForgetReachability();
+            if(frame%240==239)TamagochiLeisure.ForgetReachability();
         }
     }
 
@@ -152,10 +152,10 @@ internal static class AutonomyTwinProbe
     {
         var friend=Get<CharacterBody3D>(g,"friend");
         var pillar=Get(g,"moriPillar")!;var leisure=Get(g,"moriLeisure")!;var interests=Get(g,"moriInterests")!;
-        var rest=Get(g,"moriRest")!;var nap=Get(g,"moriIslandNap")!;var motion=Get<ChaoMotion>(g,"chaoMotion");
-        var swim=Get<ChaoSwimOuting>(g,"moriSwim");var touch=Get(g,"moriTouch")!;var rising=Get(g,"moriRising")!;
+        var rest=Get(g,"moriRest")!;var nap=Get(g,"moriIslandNap")!;var motion=Get<TamagochiMotion>(g,"tamagochiMotion");
+        var swim=Get<TamagochiSwimOuting>(g,"moriSwim");var touch=Get(g,"moriTouch")!;var rising=Get(g,"moriRising")!;
         return new Subject{Variant="mori",State=s,Body=friend,Position=()=>friend.Position,WanderGoal=()=>Get<Vector3>(g,"wanderTarget"),
-            Gait=()=>Get<float>(g,"chaoGait"),Leisure=()=>((ChaoLeisure)leisure).CurrentDestinationId ?? "",
+            Gait=()=>Get<float>(g,"tamagochiGait"),Leisure=()=>((TamagochiLeisure)leisure).CurrentDestinationId ?? "",
             Flags=()=>FlagString(Get<bool>(g,"sleeping"),swim.Active,Get<bool>(pillar,"Active"),Get<bool>(leisure,"Active"),
                 Get<bool>(interests,"Busy"),Get<bool>(rest,"Requested"),Get<bool>(nap,"IsVisiting"),motion.Airborne,
                 Get<float>(g,"callTime")>0,Get<bool>(touch,"Active"),Get<bool>(g,"carrying"),motion.IsSwimmingAt(friend),
@@ -202,14 +202,14 @@ internal static class AutonomyTwinProbe
             // MORI_TWIN_ID: the resident's id. Per-actor random streams (leisure destinations, presentation,
             // idle gestures) are seeded from the id, so a second resident id is the control for "identity only".
             string residentId=OS.GetEnvironment("MORI_TWIN_ID") is {Length:>0} rid ? rid : "twin";
-            if(variant=="resident")host.GardenEggs.Add(new(){Id=residentId,Hatched=true,Color="White",X=20,Z=14,Chao=twin});
+            if(variant=="resident")host.GardenEggs.Add(new(){Id=residentId,Hatched=true,Color="White",X=20,Z=14,Tamagochi=twin});
             Set(g,"pet",host);Set(g,"petZone",GardenZone.Garden);Set(g,"carrying",false);Set(g,"callTime",0f);Set(g,"mainActivity",null);
             Call(g,"SwitchZone",GardenZone.Garden,true);
             var friend=Get<CharacterBody3D>(g,"friend");var friendArt=Get<Node3D>(g,"friendArt");var player=Get<CharacterBody3D>(g,"player");
             if(variant=="mori"){friend.Position=new(20,0,14);friend.Visible=true;}
             else{friend.Visible=false;friend.Position=new(0,-40,0);}
             player.Position=new(35,0,25);Set(g,"wanderTarget",friend.Position);Set(g,"wanderTime",0f);
-            ImportedChao.ClearActionPause(friendArt);ImportedChao.CloseEyes(friendArt,false);
+            ImportedTamagochi.ClearActionPause(friendArt);ImportedTamagochi.CloseEyes(friendArt,false);
             var world=Get<Node3D>(g,"world");
             for(int i=0;i<3;i++)
             {
@@ -219,7 +219,7 @@ internal static class AutonomyTwinProbe
             await g.ToSignal(g.GetTree(),SceneTree.SignalName.PhysicsFrame);
             await g.ToSignal(g.GetTree(),SceneTree.SignalName.PhysicsFrame);
             Subject subject=variant=="mori" ? MoriSubject(g,twin) : ResidentSubject(((GardenEgg[])Get(g,"GardenResidents")!).Single(),twin);
-            ChaoLeisure.ForgetReachability();var harness=new Harness(g);PhysicsServer3D.SetActive(false);
+            TamagochiLeisure.ForgetReachability();var harness=new Harness(g);PhysicsServer3D.SetActive(false);
 
             var events=new List<object>();var positions=new List<object>();var decisions=new List<object>();var picks=new List<object>();var marks=new List<object>();
             var activitySeconds=new Dictionary<string,double>();var flagSeconds=new Dictionary<char,double>();
@@ -273,7 +273,7 @@ internal static class AutonomyTwinProbe
     }
 
     // Short scripted situations for the behavioural (type C) differences. Each one uses only the
-    // player's own entry points (CallChao, PetFriend, Interact), as a key press would.
+    // player's own entry points (CallTamagochi, PetFriend, Interact), as a key press would.
     private static Dictionary<int,Action> Scenario(GardenGame g,string scenario,Subject s,float distance,CharacterBody3D player,List<object> marks)
     {
         var script=new Dictionary<int,Action>();
@@ -287,12 +287,12 @@ internal static class AutonomyTwinProbe
         {
             case "call":
                 // Call from a set distance on open lawn (the FIX.U7B call spot).
-                script[warm]=()=>{Place(new(14,0,16));PlacePlayer(new(14+distance,0,16));Mark("before call");Bonded(s);Call(g,"CallChao");Mark("called");};
+                script[warm]=()=>{Place(new(14,0,16));PlacePlayer(new(14+distance,0,16));Mark("before call");Bonded(s);Call(g,"CallTamagochi");Mark("called");};
                 for(int k=1;k<=30;k++){int f=warm+k*30;int sec=k;script[f]=()=>Mark($"t+{sec}s");}
                 break;
             case "call-pet":
                 // Called, then petted half-way (player steps next to it): does the call survive the petting?
-                script[warm]=()=>{Place(new(14,0,16));PlacePlayer(new(22,0,16));Bonded(s);Call(g,"CallChao");Mark("called");};
+                script[warm]=()=>{Place(new(14,0,16));PlacePlayer(new(22,0,16));Bonded(s);Call(g,"CallTamagochi");Mark("called");};
                 script[warm+45]=()=>{PlacePlayer(s.Position()+new Vector3(1.1f,0,0));Face();Call(g,"PetFriend");Mark("petted");};
                 for(int k=1;k<=20;k++){int f=warm+45+k*30;int sec=k;script[f]=()=>Mark($"pet+{sec}s");}
                 break;
@@ -308,7 +308,7 @@ internal static class AutonomyTwinProbe
                         if(!s.Flags().Contains('I'))return;
                         bool meal=s.Variant=="mori" ? Get<bool>(Get(g,"moriInterests")!,"HasMeal") : ((GardenEgg)s.Body).HasMeal;
                         if(!meal)return;
-                        fired=at;PlacePlayer(s.Position()+new Vector3(6,0,0));Mark("eating, before call");Bonded(s);Call(g,"CallChao");Mark("called while eating");
+                        fired=at;PlacePlayer(s.Position()+new Vector3(6,0,0));Mark("eating, before call");Bonded(s);Call(g,"CallTamagochi");Mark("called while eating");
                         for(int k=1;k<=15;k++){int ff=at+k*30;int sec=k;script[ff]=()=>Mark($"t+{sec}s");}
                     };
                 }
@@ -345,30 +345,30 @@ internal static class AutonomyTwinProbe
     private static async System.Threading.Tasks.Task Garden(GardenGame g,string directory,ulong seed,int seconds)
     {
         g.SetPhysicsProcess(false);GD.Seed(seed);
-        PetState Actor(string name,ChaoPersonality traits)=>new(){Name=name,Run=180,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,Personality=traits,FavoriteToy="Rattle"};
+        PetState Actor(string name,TamagochiPersonality traits)=>new(){Name=name,Run=180,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,Personality=traits,FavoriteToy="Rattle"};
         var pet=Actor("Explorer",new(){Curious=90,Energetic=65,Carefree=30,Chatty=-30,Solitude=40});
         pet.GardenEggs.Clear();
-        pet.GardenEggs.Add(new(){Id="decision-social",Hatched=true,Color="White",X=21.5f,Z=14,Chao=Actor("Social",new(){Chatty=90,Solitude=-70,Curious=20,Energetic=40})});
-        pet.GardenEggs.Add(new(){Id="decision-playful",Hatched=true,Color="Yellow",X=23,Z=14,Chao=Actor("Playful",new(){Energetic=90,Carefree=85,Curious=20})});
+        pet.GardenEggs.Add(new(){Id="decision-social",Hatched=true,Color="White",X=21.5f,Z=14,Tamagochi=Actor("Social",new(){Chatty=90,Solitude=-70,Curious=20,Energetic=40})});
+        pet.GardenEggs.Add(new(){Id="decision-playful",Hatched=true,Color="Yellow",X=23,Z=14,Tamagochi=Actor("Playful",new(){Energetic=90,Carefree=85,Curious=20})});
         Set(g,"pet",pet);Set(g,"petZone",GardenZone.Garden);Set(g,"carrying",false);Set(g,"callTime",0f);Set(g,"mainActivity",null);
         Call(g,"SwitchZone",GardenZone.Garden,true);
         var friend=Get<CharacterBody3D>(g,"friend");var friendArt=Get<Node3D>(g,"friendArt");
         friend.Position=new(20,0,14);friend.Visible=true;
         Get<CharacterBody3D>(g,"player").Position=new(35,0,25);Set(g,"wanderTarget",friend.Position);Set(g,"wanderTime",0f);
-        ImportedChao.ClearActionPause(friendArt);ImportedChao.CloseEyes(friendArt,false);
+        ImportedTamagochi.ClearActionPause(friendArt);ImportedTamagochi.CloseEyes(friendArt,false);
         var world=Get<Node3D>(g,"world");
         for(int i=0;i<3;i++)
         {
             var food=new FruitTree{IsFeeder=true,SingleUse=true};world.AddChild(food);food.Place(new(20+i*1.5f,.18f,14.8f));
             var toy=new ToyCar{IsRattle=true};world.AddChild(toy);toy.Position=new(20+i*1.5f,.02f,13.3f);
         }
-        var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)).ToArray();
+        var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)).ToArray();
         var ids=new[]{"main"}.Concat(pet.GardenEggs.Select(e=>e.Id)).ToArray();
         var socialType=typeof(GardenGame).GetNestedType("SocialSimProbe",BindingFlags.NonPublic)!;
         var social=Activator.CreateInstance(socialType,true)!;
         var sampleSocial=socialType.GetMethod("Sample",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!;
         var physiology=new PhysiologyProbe();
-        ChaoLeisure.ForgetReachability();var harness=new Harness(g);PhysicsServer3D.SetActive(false);
+        TamagochiLeisure.ForgetReachability();var harness=new Harness(g);PhysicsServer3D.SetActive(false);
         var trace=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         var activitySeconds=ids.ToDictionary(i=>i,_=>new Dictionary<string,double>());
         var decisions=ids.ToDictionary(i=>i,_=>new List<object>());var lastSel=ids.ToDictionary(i=>i,_=>-1);
@@ -384,7 +384,7 @@ internal static class AutonomyTwinProbe
             g._PhysicsProcess(dt);harness.Step(frame,dt);
             var eggs=(GardenEgg[])Get(g,"GardenResidents")!;
             physiology.Sample("main",pet,Get<bool>(g,"sleeping") || Get<bool>(Get(g,"moriIslandNap")!,"IsNapping"),false,Get<bool>(g,"carrying"),dt);
-            foreach(var egg in eggs.Where(e=>e.Chao!=null))physiology.Sample(egg.Data.Id,egg.Chao!,egg.SleepingView,false,egg.IsCarried,dt);
+            foreach(var egg in eggs.Where(e=>e.Tamagochi!=null))physiology.Sample(egg.Data.Id,egg.Tamagochi!,egg.SleepingView,false,egg.IsCarried,dt);
             sampleSocial.Invoke(social,new object[]{g});
             var sb=new System.Text.StringBuilder();sb.Append(frame);
             for(int i=0;i<ids.Length;i++)
@@ -401,7 +401,7 @@ internal static class AutonomyTwinProbe
             trace.AppendData(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
             if(frame>=windowFrom && frame<=windowTo)
             {
-                var motions=new[]{Get<ChaoMotion>(g,"chaoMotion")}.Concat(eggs.Select(e=>e.Motion)).ToArray();
+                var motions=new[]{Get<TamagochiMotion>(g,"tamagochiMotion")}.Concat(eggs.Select(e=>e.Motion)).ToArray();
                 var bodies=new CharacterBody3D[]{friend}.Concat(eggs).ToArray();
                 for(int i=0;i<bodies.Length;i++)
                     window.Add(string.Join(' ',frame,i,bodies[i].GlobalPosition.ToString("R"),bodies[i].Rotation.Y.ToString("R"),motions[i].GroundSpeed.ToString("R"),
@@ -417,7 +417,7 @@ internal static class AutonomyTwinProbe
             Actors=ids.Select((id,i)=>new{Id=id,pets[i].GardenActivity?.Selections,pets[i].GardenActivity?.Interruptions,pets[i].GardenActivity?.FailedAttempts,
                 ActivitySeconds=activitySeconds[id].OrderBy(k=>k.Key).ToDictionary(k=>k.Key,k=>Math.Round(k.Value,2)),
                 Final=new{pets[i].Energy,pets[i].Fullness,pets[i].Fun,pets[i].Joy,pets[i].SocialNeed},Decisions=decisions[id]}).ToArray(),
-            Reservations=((ChaoReservations)Get(g,"Reservations")!).Metrics(),
+            Reservations=((TamagochiReservations)Get(g,"Reservations")!).Metrics(),
             Positions=positions
         };
         if(window.Count>0)File.WriteAllLines(Path.Combine(directory,$"u8-garden-{seed}-window.txt"),window);
@@ -436,7 +436,7 @@ internal static class AutonomyTwinProbe
         bool cocoon=variant=="cocoon";
         var mori=Twin("Mori twin");var resident=Twin("Resident twin");
         if(cocoon){mori.CocoonSeconds=resident.CocoonSeconds=600;}
-        mori.GardenEggs.Clear();mori.GardenEggs.Add(new(){Id="twin",Hatched=true,Color="White",X=23,Z=14,Chao=resident});
+        mori.GardenEggs.Clear();mori.GardenEggs.Add(new(){Id="twin",Hatched=true,Color="White",X=23,Z=14,Tamagochi=resident});
         Set(g,"pet",mori);Set(g,"petZone",GardenZone.Garden);Set(g,"carrying",false);Set(g,"mainActivity",null);
         Call(g,"SwitchZone",GardenZone.Garden,true);
         var friend=Get<CharacterBody3D>(g,"friend");friend.Position=new(20,0,14);friend.Visible=true;

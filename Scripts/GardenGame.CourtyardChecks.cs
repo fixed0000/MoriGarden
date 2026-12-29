@@ -8,7 +8,7 @@ using Godot;
 
 namespace Mori;
 
-// --courtyard-check: where the Ruined Courtyard stands and how far Chao walk to reach it.
+// --courtyard-check: where the Ruined Courtyard stands and how far Tamagochi walk to reach it.
 // The complex is found from the scene (the parent of its paving), so the same check measures
 // any build. Real walks from central starts give route length and time; a top-down image and
 // a list of solid bodies around the plaza show the surroundings and any leftover colliders.
@@ -51,12 +51,12 @@ public partial class GardenGame
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();companionWalk.Cancel();sharedRest.Cancel();
                 moriLeisure.Cancel(friendArt);moriRest.Cancel();moriInterests.Cancel(friend,friendArt);CanInGarden?.Cancel(friend);
                 pet=SaveStore.Load(input,out _);clock+=600;pet.GardenSeconds=clock;
-                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
+                foreach(var st in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))
                 {st.Energy=100;st.Fullness=100;st.Fun=100;st.SocialNeed=0;st.Joy=70;st.CourtshipReadiness=0;}
                 navigationWanderOnly=false;mainActivity=null;carrying=false;callTime=0;sleeping=false;swimmingTrip=leavingWater=false;moriInFlight=false;
                 petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Visible=true;chaoMotion.Reset();
-                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
+                player.Position=new(40,0,30);friend.Visible=true;tamagochiMotion.Reset();
+                var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Data.Id,StringComparer.Ordinal).ToArray();
                 for(int i=0;i<residents.Length;i++)residents[i].Position=new(-40+i*3,0,38);
                 GD.Seed(4501);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -106,13 +106,13 @@ public partial class GardenGame
                     Mathf.Clamp(start.Z,plaza.Z-CourtyardPlazaHalf.Y+3.2f,plaza.Z+CourtyardPlazaHalf.Y-3.2f));
                 friend.Position=start;friend.Rotation=new(0,Mathf.Atan2(goal.X-start.X,goal.Z-start.Z),0);
                 MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
-                MainActivity.Coordinator.Adopt(ChaoActivity.Wander,"courtyard check",ActivityInterruptibility.LongOptional);
+                MainActivity.Coordinator.Adopt(TamagochiActivity.Wander,"courtyard check",ActivityInterruptibility.LongOptional);
                 MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
                 wanderTarget=goal;wanderTime=200;activity=0;navigationWanderOnly=true;
                 var track=TrackMori();float t=0,travelled=0;var last=friend.Position;string outcome="Timed out";
                 for(int f=0;t<180;f++,t+=dt)
                 {
-                    pet.GardenSeconds+=dt;MoveFriend(dt);ResolveChaoContacts();ObserveNavigation(track,t,dt,true);
+                    pet.GardenSeconds+=dt;MoveFriend(dt);ResolveTamagochiContacts();ObserveNavigation(track,t,dt,true);
                     var now=friend.Position;travelled+=new Vector2(now.X-last.X,now.Z-last.Z).Length();last=now;
                     if(OnPlaza(now)){outcome="Reached";break;}
                     if(wanderTarget.DistanceTo(goal)>.05f){wanderTarget=goal;wanderTime=200;}
@@ -128,13 +128,13 @@ public partial class GardenGame
 
             // Leisure route-0 ends beside the complex: every anchor keeps footing and is not inside a body.
             var routeChecks=new List<object>();
-            foreach(var point in ChaoLeisure.Routes[0])
+            foreach(var point in TamagochiLeisure.Routes[0])
             {
-                var probe=ChaoGroundNavigation.CheckPoint(friend,point,NavigationContext.Garden,0);
+                var probe=TamagochiGroundNavigation.CheckPoint(friend,point,NavigationContext.Garden,0);
                 routeChecks.Add(new{point=V(point),ok=probe.Ok,reason=probe.Reason.ToString(),toPlaza=Math.Round(Mathf.Max(0,Mathf.Max(Mathf.Abs(point.X-plaza.X)-CourtyardPlazaHalf.X,Mathf.Abs(point.Z-plaza.Z)-CourtyardPlazaHalf.Y)),1)});
                 Check(probe.Ok,$"leisure route-0 anchor {V(point)} has footing");
             }
-            var end=ChaoLeisure.Routes[0][^1];
+            var end=TamagochiLeisure.Routes[0][^1];
             Check(Mathf.Abs(end.X-plaza.X)<CourtyardPlazaHalf.X+6 && Mathf.Abs(end.Z-plaza.Z)<CourtyardPlazaHalf.Y+6,"leisure route-0 still ends beside the courtyard");
 
             File.WriteAllText(Path.Combine(directory,"courtyard-check.json"),JsonSerializer.Serialize(new{

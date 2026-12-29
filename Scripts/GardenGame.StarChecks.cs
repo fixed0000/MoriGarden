@@ -18,9 +18,9 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated star check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("STAR: "+description);}
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-            PetState Someone(string name,int lively){var p=new ChaoPersonality();p.Validate();p.Energetic=lively;return new(){Name=name,Personality=p};}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="star-a",Hatched=true,Color="Yellow",Chao=Someone("Fern",95)});pet.GardenEggs.Add(new(){Id="star-b",Hatched=true,Color="Blue",Chao=Someone("Pip",-95)});
-            void Fresh(){foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Bond=90;p.Energy=95;p.Fullness=90;p.Fun=40;}}
+            PetState Someone(string name,int lively){var p=new TamagochiPersonality();p.Validate();p.Energetic=lively;return new(){Name=name,Personality=p};}
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="star-a",Hatched=true,Color="Yellow",Tamagochi=Someone("Fern",95)});pet.GardenEggs.Add(new(){Id="star-b",Hatched=true,Color="Blue",Tamagochi=Someone("Pip",-95)});
+            void Fresh(){foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Bond=90;p.Energy=95;p.Fullness=90;p.Fun=40;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;var stars=team.Stars;team.Discoveries.AutoScan=false;team.Plays=false;MeadowWeather.Clear();MeadowWind.Still();

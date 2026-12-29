@@ -6,7 +6,7 @@ namespace Mori;
 
 internal enum ExpeditionOrder { Follow, Wait }
 internal readonly record struct ExpeditionIntentTarget(ExpeditionIntent Intent,Vector3 Goal,float Seconds,
-    ChaoDeliberationProfile? Thought=null,ExpeditionCompanion? Partner=null,Vector3 PartnerGoal=default);
+    TamagochiDeliberationProfile? Thought=null,ExpeditionCompanion? Partner=null,Vector3 PartnerGoal=default);
 internal sealed class ExpeditionTeam
 {
     internal List<ExpeditionCompanion> Members { get; }=new();
@@ -39,17 +39,17 @@ internal sealed class ExpeditionTeam
     private float playerSpeed;
     // The trip is a context: one action session (the garden's reservations) and one index of
     // shared sessions for this team. Every companion owns its own action slot.
-    internal ChaoReservations Reservations { get; }
-    internal ChaoSharedSessions Shared { get; }
+    internal TamagochiReservations Reservations { get; }
+    internal TamagochiSharedSessions Shared { get; }
     internal bool Ended { get; private set; }
     // The trip's simulation context: it owns the physiological updates of its members while the
     // trip lasts and the member is present (no garden update in between, no copy of PetState).
-    internal ChaoSimulationContext Physiology { get; }
+    internal TamagochiSimulationContext Physiology { get; }
     internal string EndReason { get; private set; }="";
     internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player,ExpeditionNavigation? navigation=null)
     {
         this.owner=owner; nav=navigation ?? new(world); lastPlayer=anchor=player;
-        Physiology=new("expedition/"+nav.Area,ChaoRestContext.Expedition);
+        Physiology=new("expedition/"+nav.Area,TamagochiRestContext.Expedition);
         Reservations=(world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new();
         Shared=new(Reservations.SessionId,Reservations){Concluded=SessionConcluded};
         var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
@@ -70,23 +70,23 @@ internal sealed class ExpeditionTeam
         int seed=17+(int)(owner.Expedition.ExplorationSeconds*10%100000);
         Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);Hide=new(world,nav,Members,Discoveries,seed+4);Wind=new(world,nav,Members,Discoveries,seed+5);Gifts=new(world,nav,Members,Discoveries,seed+6);Birds=new(world,nav,Members,Discoveries,seed+7);Stars=new(world,nav,Members,Discoveries,seed+8);Fish=new(world,nav,Members,Discoveries,seed+9);
     }
-    private ExpeditionCompanion? MemberOf(string chaoId)=>Members.FirstOrDefault(m=>m.Pet.Id==chaoId);
+    private ExpeditionCompanion? MemberOf(string tamagochiId)=>Members.FirstOrDefault(m=>m.Pet.Id==tamagochiId);
     // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
     // shared action is written once, when every participant ends it naturally (PeriodElapsed); an
     // interrupted one (pickup, regroup, sleep, end of trip) leaves no memory for anyone.
     private readonly HashSet<System.Guid> restContact=new(), walkContact=new();
-    private void SessionConcluded(ChaoSharedAction session)
+    private void SessionConcluded(TamagochiSharedAction session)
     {
-        if(ChaoSocial.ActivityOf(session.Type) is not {} activity)return;
-        var parts=session.Members.Select(m=>MemberOf(m.ChaoId)).Where(m=>m!=null).Select(m=>(m!.Pet.Id,m.Pet.State)).ToArray();
-        bool contact=activity==ChaoSocialActivity.SharedRest ? restContact.Remove(session.Id) :
-            activity==ChaoSocialActivity.CompanionWalk ? walkContact.Remove(session.Id) : true;
-        if(activity is ChaoSocialActivity.SharedRest or ChaoSocialActivity.CompanionWalk && session.CompletedTogether && contact && parts.Length==2)
-            ChaoSocial.SpentTimeTogether(owner,activity,parts,activity==ChaoSocialActivity.SharedRest ? "rest-"+nav.Area : "walk-"+nav.Area,nav.Area,
-                (activity==ChaoSocialActivity.SharedRest ? "rest-" : "walk-")+session.Id);
+        if(TamagochiSocial.ActivityOf(session.Type) is not {} activity)return;
+        var parts=session.Members.Select(m=>MemberOf(m.TamagochiId)).Where(m=>m!=null).Select(m=>(m!.Pet.Id,m.Pet.State)).ToArray();
+        bool contact=activity==TamagochiSocialActivity.SharedRest ? restContact.Remove(session.Id) :
+            activity==TamagochiSocialActivity.CompanionWalk ? walkContact.Remove(session.Id) : true;
+        if(activity is TamagochiSocialActivity.SharedRest or TamagochiSocialActivity.CompanionWalk && session.CompletedTogether && contact && parts.Length==2)
+            TamagochiSocial.SpentTimeTogether(owner,activity,parts,activity==TamagochiSocialActivity.SharedRest ? "rest-"+nav.Area : "walk-"+nav.Area,nav.Area,
+                (activity==TamagochiSocialActivity.SharedRest ? "rest-" : "walk-")+session.Id);
         else if(!session.CompletedTogether)
-        {var (outcome,reason)=ChaoSocial.EarlyEnd(session);ChaoSocial.Interrupted(parts,activity,outcome,reason);}
-        else if(!contact)ChaoSocial.Interrupted(parts,activity,"PeriodElapsed","Ended before the pair met");
+        {var (outcome,reason)=TamagochiSocial.EarlyEnd(session);TamagochiSocial.Interrupted(parts,activity,outcome,reason);}
+        else if(!contact)TamagochiSocial.Interrupted(parts,activity,"PeriodElapsed","Ended before the pair met");
     }
     // Pair activities (social walk, shared rest): both companions already chose and started
     // their own actions; those actions are handed over into one shared session.
@@ -95,10 +95,10 @@ internal sealed class ExpeditionTeam
         if(first.Action==null || second.Action==null){Shared.Refuse("Participant has no action");return;}
         Shared.Tick(); // previous pair actions that SetIntent just ended leave their sessions first
         var seats=new[]{
-            new ChaoSharedSeat(first.Pet.Id,first.Individual,ChaoSharedRole.Initiator,second.Pet.Id,ExpeditionCompanion.CategoryFor(first.Intent),first.Action),
-            new ChaoSharedSeat(second.Pet.Id,second.Individual,ChaoSharedRole.Invited,first.Pet.Id,ExpeditionCompanion.CategoryFor(second.Intent),second.Action)};
-        ChaoSharedAction.TryStart(Shared,type,"ExpeditionTeam",seats,(member,outcome,why)=>MemberOf(member.ChaoId)?.Cancel(outcome,why),
-            ActivityInterruptibility.LongOptional,"Pair accepted")?.Confirm(ChaoActionPhase.Approaching,"Meeting");
+            new TamagochiSharedSeat(first.Pet.Id,first.Individual,TamagochiSharedRole.Initiator,second.Pet.Id,ExpeditionCompanion.CategoryFor(first.Intent),first.Action),
+            new TamagochiSharedSeat(second.Pet.Id,second.Individual,TamagochiSharedRole.Invited,first.Pet.Id,ExpeditionCompanion.CategoryFor(second.Intent),second.Action)};
+        TamagochiSharedAction.TryStart(Shared,type,"ExpeditionTeam",seats,(member,outcome,why)=>MemberOf(member.TamagochiId)?.Cancel(outcome,why),
+            ActivityInterruptibility.LongOptional,"Pair accepted")?.Confirm(TamagochiActionPhase.Approaching,"Meeting");
     }
     internal void StartPairForCheck(ExpeditionCompanion first,ExpeditionCompanion second,string type="ExpeditionSocial")=>StartPair(first,second,type);
     // Team replacement and the end of the trip: every companion's action and every shared
@@ -107,18 +107,18 @@ internal sealed class ExpeditionTeam
     {
         if(Ended)return;
         Ended=true;EndReason=reason;
-        Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(ChaoActionOutcome.Cancelled,reason);});
+        Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(TamagochiActionOutcome.Cancelled,reason);});
         Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Photo.End();Hide.End();Wind.End();Gifts.End();Birds.End();Stars.End();Fish.End();
-        foreach(var session in Shared.Active.ToArray())session.Finish(ChaoActionOutcome.Cancelled,reason);
+        foreach(var session in Shared.Active.ToArray())session.Finish(TamagochiActionOutcome.Cancelled,reason);
         foreach(var member in Members)
             member.Pet.State.RestCycle.Release(member);
         Shared.Tick();
     }
-    internal object LifecycleDiagnostic(string chaoId)=>new
+    internal object LifecycleDiagnostic(string tamagochiId)=>new
     {
-        companion=MemberOf(chaoId)?.LifecycleView,
-        shared=Shared.Diagnostic(chaoId),
-        discovery=new{Discoveries.StudiesGranted,Discoveries.StaleCompletions,Discoveries.SharedStudies,active=Discoveries.Sessions.Where(s=>s.Pet.Pet.Id==chaoId)
+        companion=MemberOf(tamagochiId)?.LifecycleView,
+        shared=Shared.Diagnostic(tamagochiId),
+        discovery=new{Discoveries.StudiesGranted,Discoveries.StaleCompletions,Discoveries.SharedStudies,active=Discoveries.Sessions.Where(s=>s.Pet.Pet.Id==tamagochiId)
             .Select(s=>new{item=s.Item.Definition.Id,phase=s.Phase.ToString(),actionId=s.Action?.Id,lease=s.Reservation?.ReservationId}).FirstOrDefault()},
         team=new{Ended,EndReason,Order=Order.ToString()}
     };
@@ -140,7 +140,7 @@ internal sealed class ExpeditionTeam
         foreach(var member in Members)
         {
             if(member.Pet.Id=="main")member.Rebind(new("main","Default",current));
-            else if(current.GardenEggs.FirstOrDefault(e=>e.Id==member.Pet.Id && e.Hatched)?.Chao is {} state)
+            else if(current.GardenEggs.FirstOrDefault(e=>e.Id==member.Pet.Id && e.Hatched)?.Tamagochi is {} state)
             {
                 var egg=current.GardenEggs.First(e=>e.Id==member.Pet.Id);
                 member.Rebind(new(egg.Id,egg.Color,state));
@@ -161,15 +161,15 @@ internal sealed class ExpeditionTeam
             if(command=="Call" && !member.Layer.Call(player))continue;
             if(command=="Call")heard++;
             // Unified cancel with individual readiness: only companions that respond stop their action.
-            member.Cancel(ChaoActionOutcome.Interrupted,"command");
+            member.Cancel(TamagochiActionOutcome.Interrupted,"command");
             member.Partner=null;
-            member.CancelWaterPlanning();
+            member.CancelWaterPlanning();if(!member.Bathing)member.StopBath();
             if(command=="Call")member.NoteWaterCall();
             var intent=command=="Wait" ? ExpeditionIntent.Observe : ExpeditionIntent.Follow;
-            float seconds=command=="Wait" ? 3 : command=="Call" ? ChaoAutonomyExecutor.CallSeconds : 5;
+            float seconds=command=="Wait" ? 3 : command=="Call" ? TamagochiAutonomyExecutor.CallSeconds : 5;
             member.Pet.State.ExpeditionDecision=new("Expedition command",
-                new(new(intent.ToString(),null,ChaoFeasibility.Routine,"Accepted command",seconds),command),
-                System.Array.Empty<ChaoOptionScore>());
+                new(new(intent.ToString(),null,TamagochiFeasibility.Routine,"Accepted command",seconds),command),
+                System.Array.Empty<TamagochiOptionScore>());
             if(command=="Wait")member.SetIntent(intent,member.Body.Position,seconds);
             else
             {
@@ -177,7 +177,7 @@ internal sealed class ExpeditionTeam
                 member.SetIntent(intent,call ? CallGoal(player) : Formation(member,player),seconds,keepCall:call);
                 if(!call)member.HonorFollowOrder(seconds);
                 member.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
-                ChaoSounds.Play(member.Art,"voice");
+                TamagochiSounds.Play(member.Art,"voice");
             }
         }
         // The team's signal ends research independently of whether a Companion
@@ -223,7 +223,7 @@ internal sealed class ExpeditionTeam
         // By a burning fire everybody would rather sit down: nothing new calls them away.
         bool free=!Photo.Active && !Hide.Active && !Discoveries.Fires.Any(f=>f.Lit && ExpeditionCompanion.Flat(f.GlobalPosition,player)<6);
         Gifts.Step(dt,player,Order!=ExpeditionOrder.Wait && free);Birds.Step(dt,player,playerSpeed<=1.6f && free,playerSpeed);Stars.Step(dt,player,free);Fish.Step(dt,player,playerSpeed<=1.6f && free);
-        ChaoContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
+        TamagochiContacts.Resolve(Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new TamagochiContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList());
         foreach(var m in Members)
             if(m.Partner is {} peer && string.CompareOrdinal(m.Pet.Id,peer.Pet.Id)<0 && m.RestingHere && peer.RestingHere && ExpeditionCompanion.Flat(m.Body.Position,peer.Body.Position)<2 &&
                 Shared.For(m.Pet.Id) is {Type:"ExpeditionSharedRest"} rest && rest.MemberFor(peer.Pet.Id)!=null)
@@ -249,8 +249,8 @@ internal sealed class ExpeditionTeam
             m.WalkedTogether=other.WalkedTogether=true;
             if(Shared.For(m.Pet.Id) is {Type:"ExpeditionSocial"} walk && walk.MemberFor(other.Pet.Id)!=null)walkContact.Add(walk.Id);
             m.ReportWalkTogether();other.ReportWalkTogether();
-            m.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
-            other.Pet.State.ObserveEvent(ChaoStateEvent.PositiveSocial,"expedition-walk");
+            m.Pet.State.ObserveEvent(TamagochiStateEvent.PositiveSocial,"expedition-walk");
+            other.Pet.State.ObserveEvent(TamagochiStateEvent.PositiveSocial,"expedition-walk");
         }
     }
     internal void StepMemberDiscovery(ExpeditionCompanion member,Vector3 player,float dt,bool mayChoose)=>
@@ -268,7 +268,7 @@ internal sealed class ExpeditionTeam
     {
         if(m.Intent==ExpeditionIntent.Follow)
         {
-            m.ConsiderWater(dt,nav,player,Members,owner);
+            if(!m.ConsiderBath(dt,nav,player))m.ConsiderWater(dt,nav,player,Members,owner);
             if(!m.ControllingWaterGoal)
             {
                 if(m.AnsweringCall)m.UpdateGoal(CallGoal(player));
@@ -295,7 +295,7 @@ internal sealed class ExpeditionTeam
         }
         float firstDistance=RouteLength(first,firstGoal), secondDistance=RouteLength(second,secondGoal);
         if(!float.IsFinite(firstDistance) || !float.IsFinite(secondDistance))return float.PositiveInfinity;
-        return ChaoCompanionWalkPolicy.ExpeditionTravelSeconds(first.Pet.State,firstDistance,second.Pet.State,secondDistance);
+        return TamagochiCompanionWalkPolicy.ExpeditionTravelSeconds(first.Pet.State,firstDistance,second.Pet.State,secondDistance);
     }
 
     internal bool PlayerMovingWithFollowOrder=>Order==ExpeditionOrder.Follow && playerSpeed>1.2f;
@@ -303,15 +303,15 @@ internal sealed class ExpeditionTeam
     internal (SocialCandidateFacts[] Peers,bool AnyFriend) DecisionCompany(ExpeditionCompanion m)
     {
         // U.7: the shared eligibility filter (context values: 9 m, acquainted, no negative direction,
-        // line of sight through ChaoPerception), then the shared partner scorer. The meeting point's
+        // line of sight through TamagochiPerception), then the shared partner scorer. The meeting point's
         // reachability and safety depend on the pair and are checked once the partner is chosen.
         var facts=Members.Where(n=>n!=m).OrderBy(n=>n.Pet.Id,System.StringComparer.Ordinal).Select(n=>
         {
             float distance=ExpeditionCompanion.Flat(n.Body.Position,m.Body.Position);
             bool free=!n.Busy && n.Partner==null;
-            return new SocialCandidateFacts(n.Pet.Id,distance,free,free && distance<SocialContextRules.Expedition.Radius && ChaoPerception.SeesPeer(m.Body,n.Body));
+            return new SocialCandidateFacts(n.Pet.Id,distance,free,free && distance<SocialContextRules.Expedition.Radius && TamagochiPerception.SeesPeer(m.Body,n.Body));
         }).ToArray();
-        bool anyFriend=ChaoSocial.Eligible(owner,m.Pet.Id,facts,SocialContextRules.Expedition).Any(e=>e.Eligible);
+        bool anyFriend=TamagochiSocial.Eligible(owner,m.Pet.Id,facts,SocialContextRules.Expedition).Any(e=>e.Eligible);
         return (facts,anyFriend);
     }
 
@@ -320,11 +320,11 @@ internal sealed class ExpeditionTeam
 
     // Resolve group formation and social places for an already selected intention.
     internal ExpeditionIntentTarget PlanIntentTarget(ExpeditionCompanion m,Vector3 player,ExpeditionIntent intent,
-        ChaoDecisionSnapshot decision,SocialCandidateFacts[] facts,bool anyFriend)
+        TamagochiDecisionSnapshot decision,SocialCandidateFacts[] facts,bool anyFriend)
     {
         var center=Order==ExpeditionOrder.Wait ? anchor : player;
         if(intent==ExpeditionIntent.Social && anyFriend &&
-            MemberOf(ChaoSocial.ChoosePartner(owner,m.Pet.Id,m.Pet.State,facts,SocialContextRules.Expedition,"ExpeditionSocial") ?? "") is {} other)
+            MemberOf(TamagochiSocial.ChoosePartner(owner,m.Pet.Id,m.Pet.State,facts,SocialContextRules.Expedition,"ExpeditionSocial") ?? "") is {} other)
         {
             bool resting=m.Pet.State.Energy<50 && other.Pet.State.Energy<65;
             var point=nav.Nearest((m.Body.Position+other.Body.Position)*.5f);
@@ -365,13 +365,13 @@ internal sealed class ExpeditionTeam
         return new(intent,goal,seconds,DescribeIntent(m,intent,decision,null,seconds));
     }
 
-    private static ChaoDeliberationProfile? DescribeIntent(ExpeditionCompanion member,ExpeditionIntent intent,
-        ChaoDecisionSnapshot decision,string? target,float duration)
+    private static TamagochiDeliberationProfile? DescribeIntent(ExpeditionCompanion member,ExpeditionIntent intent,
+        TamagochiDecisionSnapshot decision,string? target,float duration)
     {
         var selected=decision.Decision.Selected;
         if(selected!=null)selected=selected with { TargetId=target,DurationSeconds=duration,ExpectedOutcome=target!=null && intent==ExpeditionIntent.Rest ? "Shared rest" : null };
         var thought=intent==ExpeditionIntent.Explore || target!=null
-            ? ChaoDecisionEngine.Deliberate(member.Pet.State,new(intent.ToString(),"Choose expedition intent",
+            ? TamagochiDecisionEngine.Deliberate(member.Pet.State,new(intent.ToString(),"Choose expedition intent",
                 selected?.Novelty ?? .45f,1-(selected?.Novelty ?? .45f),0,
                 selected?.Difficulty ?? .25f,selected?.Risk ?? .12f,decision.Options.Count(row=>row.FinalScore>0))) : null;
         member.Pet.State.ExpeditionDecision=decision with { Decision=decision.Decision with { Selected=selected },Thought=thought };
@@ -381,19 +381,19 @@ internal sealed class ExpeditionTeam
     internal void Hold(ExpeditionCompanion m)
     {
         // The study session (if any) is the action's own cancel executor: one call stops both.
-        m.Cancel(ChaoActionOutcome.Interrupted,"picked up");
+        m.Cancel(TamagochiActionOutcome.Interrupted,"picked up");
         if(m.Partner is {} partner && partner.Partner==m)partner.Partner=null;
         foreach(var other in Members)if(other.Partner==m)other.Partner=null;
         m.BeginHeld();
     }
     internal void PushPlayer(CharacterBody3D player)
     {
-        var list=Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new ChaoContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList();
-        list.Add(new(player,true,.26f));ChaoContacts.Resolve(list);
+        var list=Members.Where(m=>!m.Held && !m.InFlight).Select(m=>new TamagochiContacts.Member(m.Body,false,m.Sleeping || m.Intent==ExpeditionIntent.Rest ? .28f : .17f)).ToList();
+        list.Add(new(player,true,.26f));TamagochiContacts.Resolve(list);
     }
     internal void Reposition(Vector3 player)
     {
-        foreach(var m in Members.Where(m=>!m.Held))m.Cancel(ChaoActionOutcome.Cancelled,"relocated");
+        foreach(var m in Members.Where(m=>!m.Held))m.Cancel(TamagochiActionOutcome.Cancelled,"relocated");
         Discoveries.CancelAll("relocated");
         formation.Clear();
         lastPlayer=player;

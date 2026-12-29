@@ -1,8 +1,8 @@
-"""G.2B: the redesigned Chao Editor against the real running game on an isolated COPIED profile.
+"""G.2B: the redesigned Tamagochi Editor against the real running game on an isolated COPIED profile.
 Usage: python Tests/editor_g2b_live_check.py <repo> <profile-dir> [<screenshot-dir>]
-Covers: switching Chao, stats, mood and personality, courtship readiness, Stars, live updates after
-Chao actions, a new Chao appearing, disconnect and reconnect, persistence after a restart and the
-display of young and adult Chao. Never touches the personal garden."""
+Covers: switching Tamagochi, stats, mood and personality, courtship readiness, Stars, live updates after
+Tamagochi actions, a new Tamagochi appearing, disconnect and reconnect, persistence after a restart and the
+display of young and adult Tamagochi. Never touches the personal garden."""
 import importlib.util, json, os, subprocess, sys, time
 from pathlib import Path
 
@@ -13,7 +13,7 @@ if profile == personal or "artifacts" not in profile.parts:
     raise SystemExit("Use a copied profile inside artifacts, never the personal garden.")
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
-spec = importlib.util.spec_from_file_location("chao_editor_g2b_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_g2b_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 import tkinter as tk
 root = tk.Tk(); root.geometry("1240x760+20+20")
@@ -73,20 +73,20 @@ def focus_game():
 def state():
     for _ in range(20):
         try:
-            return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+            return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             time.sleep(.05)
     raise RuntimeError("no snapshot")
 
 
 def row(ident):
-    return next((c for c in state()["chao"] if c["id"] == ident), None)
+    return next((c for c in state()["tamagochi"] if c["id"] == ident), None)
 
 
 def select(ident):
     editor.list.selection_clear(0, "end")
     editor.list.selection_set(editor.list_ids.index(ident))
-    editor.select_chao(None)
+    editor.select_tamagochi(None)
     pump(.5)
 
 
@@ -118,20 +118,20 @@ def stop_game():
 import atexit
 game = start_game()
 atexit.register(lambda: stop_game())  # also after a failing step: never leave a game on the copied profile
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(pump(90, lambda: editor.connection_state == "Connected" and editor.snapshot is not None), "editor connects to the running game")
 first_session = state()["session"]
 ids = [i for i in editor.list_ids if i in editor.roster]
-log(len(ids) >= 3, f"roster lists every Chao ({len(ids)})")
+log(len(ids) >= 3, f"roster lists every Tamagochi ({len(ids)})")
 tree_rows = [editor.list.tree.item(item, "values") for item in editor.list.tree.get_children()]
 log(all(len(v) == 4 for v in tree_rows) and any(v[1] for v in tree_rows), "roster rows show name, colour, stage and location")
 
-# 1. Switching between several Chao: each selection shows its own values.
+# 1. Switching between several Tamagochi: each selection shows its own values.
 ok = True
 for ident in ids[:4]:
     select(ident)
     ok &= editor.snapshot["target"] == ident and editor.variables["Name"].get() == editor.roster[ident]["Name"]
-log(ok, "switching between several Chao shows each one's own values")
+log(ok, "switching between several Tamagochi shows each one's own values")
 shot("after-general", "General", "Joy")
 shot("after-personality", "Personality")
 shot("after-not-implemented", "DNA")
@@ -154,8 +154,8 @@ new_trait = 40 if old_trait != 40 else -40
 editor.personality_vars[trait].set(str(new_trait)); editor.apply(personality_only=True)
 log(confirmed() and row(resident)["personality"][trait] == new_trait, f"personality trait {trait} edit applied ({old_trait} -> {new_trait})")
 
-# 4. Courtship readiness (G.2A): 100 lets a free Chao bloom; the period then decays; 0 ends it.
-#    A sleeping Chao keeps its 100 without flowers and is not woken (G.2A rule), so the bloom runs on an awake one.
+# 4. Courtship readiness (G.2A): 100 lets a free Tamagochi bloom; the period then decays; 0 ends it.
+#    A sleeping Tamagochi keeps its 100 without flowers and is not woken (G.2A rule), so the bloom runs on an awake one.
 def activity(ident):
     return ((row(ident) or {}).get("navigation") or {}).get("activity")
 
@@ -170,14 +170,14 @@ log(focus_game(), "the game window has the focus (Mori pauses while unfocused)")
 sleeper = next((i for i in ids if activity(i) == "Sleep"), None)
 courting = next((i for i in [*ids[1:], "main"] if activity(i) != "Sleep"), None)
 if courting is None:
-    # Everyone sleeps: a rested Chao wakes up on its own (natural wake), then it may bloom.
+    # Everyone sleeps: a rested Tamagochi wakes up on its own (natural wake), then it may bloom.
     courting = next(i for i in ids[1:] if i != sleeper) if len(ids) > 2 else ids[1]
     select(courting)
     editor.variables["Energy"].set("100"); editor.apply()
     log(confirmed(), f"Energy 100 applied to the sleeping {courting}")
     focus_game()
     log(pump(120, lambda: activity(courting) != "Sleep"), f"{courting} wakes up rested")
-log(courting is not None, f"an awake Chao for the bloom ({courting}); asleep now: {sleeper}")
+log(courting is not None, f"an awake Tamagochi for the bloom ({courting}); asleep now: {sleeper}")
 for ident in filter(None, (courting, sleeper)):
     log(set_readiness(ident, 100), f"readiness 100 applied to {ident}")
 log(focus_game(), "the game window has the focus again")
@@ -189,10 +189,10 @@ if not bloomed:
 first = (row(courting) or {}).get("courtship", {}).get("readiness", 100)
 pump(6)
 later = (row(courting) or {}).get("courtship", {}).get("readiness", 100)
-log(bloomed and later < first, f"the Chao blooms and the readiness decays ({first:.2f} -> {later:.2f})")
+log(bloomed and later < first, f"the Tamagochi blooms and the readiness decays ({first:.2f} -> {later:.2f})")
 if sleeper and activity(sleeper) == "Sleep":
     c = (row(sleeper) or {}).get("courtship", {})
-    log(not c.get("blooming") and c.get("readiness") == 100, f"the sleeping Chao keeps 100 without flowers and sleeps on ({c})")
+    log(not c.get("blooming") and c.get("readiness") == 100, f"the sleeping Tamagochi keeps 100 without flowers and sleeps on ({c})")
 select(courting)
 editor.refresh_reproduction()
 shot("after-reproduction", "Reproduction", "CourtshipReadiness")
@@ -205,7 +205,7 @@ if sleeper:
 editor.stars_var.set("1234"); editor.set_stars()
 log(pump(20, lambda: editor.pending is None) and state()["player"]["stars"] == 1234, "Stars set to 1234")
 
-# 6. Live updates after Chao actions: published needs move without any edit.
+# 6. Live updates after Tamagochi actions: published needs move without any edit.
 log(focus_game(), "the game window has the focus again")
 before = float(row("main")["parameters"]["Fullness"])
 pump(20, lambda: float(row("main")["parameters"]["Fullness"]) != before)
@@ -214,22 +214,22 @@ after = float(row("main")["parameters"]["Fullness"])
 select("main")
 log(after != before and abs(float(editor.roster["main"]["Fullness"]) - after) < 1.0, f"needs update live ({before:.3f} -> {after:.3f})")
 
-# 7. A new Chao appears (an empty slot creates a newborn child) and young / adult stages display.
+# 7. A new Tamagochi appears (an empty slot creates a newborn child) and young / adult stages display.
 empty = next((i for i in editor.list_ids if i.startswith("empty:")), None)
 if empty:
     select(empty)
     count = len(editor.roster)
-    editor.create_chao("chao")
+    editor.create_tamagochi("tamagochi")
     created = pump(25, lambda: editor.pending is None and len(editor.roster) > count)
     new_id = editor.selected
-    log(created and new_id in editor.roster, f"a new Chao appears in the roster ({new_id})")
+    log(created and new_id in editor.roster, f"a new Tamagochi appears in the roster ({new_id})")
     pump(2)
     values = editor.list.tree.item(editor.list.tree.get_children()[editor.list_ids.index(new_id)], "values")
-    log(values[2] in ("Child", "Egg slot", "Egg"), f"a young Chao shows its stage: {values[2]}")
+    log(values[2] in ("Child", "Egg slot", "Egg"), f"a young Tamagochi shows its stage: {values[2]}")
 else:
-    log(False, "no empty slot for a new Chao")
+    log(False, "no empty slot for a new Tamagochi")
 adult = next((i for i in ids if editor.summary_rows.get(i, {}).get("stage") in ("Adult", "Second evolution")), None)
-log(adult is not None, f"an adult Chao shows its stage ({adult})")
+log(adult is not None, f"an adult Tamagochi shows its stage ({adult})")
 
 # 8. Disconnect, refusal, reconnect and persistence after a restart.
 select(resident)

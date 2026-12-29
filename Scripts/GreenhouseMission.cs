@@ -14,7 +14,7 @@ internal partial class GreenhouseMission : Node3D
     internal Action SaveRequested { get; set; }=()=>{};
     internal Action<string> Message { get; set; }=_=>{};
     internal int PlayerActions { get; private set; }
-    internal int ChaoActions { get; private set; }
+    internal int TamagochiActions { get; private set; }
     internal bool PlateDown=>Elements.First(e=>e.Id==GreenhouseRules.Plate).Pressed;
     private GreenhouseVisuals visual=null!;
     private float reactionDelay;
@@ -43,15 +43,15 @@ internal partial class GreenhouseMission : Node3D
         foreach(var element in Elements)element.Visual(.016f,Progress.Revision);
         visual.Update(Progress,PlateDown,0,true);
     }
-    private void OnActivated(PuzzleElement element,ExpeditionCompanion? chao)
+    private void OnActivated(PuzzleElement element,ExpeditionCompanion? tamagochi)
     {
         if(element.Kind==PuzzleElementKind.Reset)
         {
             if(!Progress.ResetUnfinished())return;
-            Counterweight.Restore();PlayerAction.Cancel();Message("Mechanisms reset. Your Chao and inventory are unchanged.");
+            Counterweight.Restore();PlayerAction.Cancel();Message("Mechanisms reset. Your Tamagochi and inventory are unchanged.");
         }
         else Progress.Revision=Math.Min(1000000,Progress.Revision+1);
-        if(chao==null)PlayerActions++;else ChaoActions++;
+        if(tamagochi==null)PlayerActions++;else TamagochiActions++;
         changed=true;SaveRequested();
     }
     internal PuzzleElement? Nearby(CharacterBody3D player)=>Elements.Where(e=>e.Accessible(player)).OrderBy(e=>e.GlobalPosition.DistanceSquaredTo(player.GlobalPosition)).FirstOrDefault();
@@ -66,13 +66,13 @@ internal partial class GreenhouseMission : Node3D
         var element=Nearby(player);if(element==null || element.Kind==PuzzleElementKind.Reset)return false;
         foreach(var pet in team.Members.Where(m=>(!m.Busy || m.Intent==ExpeditionIntent.Investigate) && ExpeditionCompanion.Flat(m.Body.Position,player.Position)<7).OrderBy(m=>m.Body.Position.DistanceSquaredTo(player.Position)))
             if(team.Discoveries.Request(pet,element.Interest))return true;
-        Message("Your Chao need time or rest. You can operate this mechanism yourself.");return true;
+        Message("Your Tamagochi need time or rest. You can operate this mechanism yourself.");return true;
     }
     internal string Hint(CharacterBody3D player,ExpeditionTeam? team)
     {
         if(PlayerAction.Target is {} active)return $"Operating {active.Title.Split('\n')[0]} · Move away to cancel";
         bool helper=team?.Members.Any(m=>(!m.Busy || m.Intent==ExpeditionIntent.Investigate) && !m.Sleeping && m.Pet.State.Energy>=15 && m.Pet.State.Joy>=10 && m.Pet.State.RelationshipWith()>=-50 && ExpeditionCompanion.Flat(m.Body.Position,player.Position)<7)==true;
-        return Nearby(player) is {} element ? "E: "+(element.Kind==PuzzleElementKind.Plate ? "Examine filter plate" : element.Kind==PuzzleElementKind.Reset ? "Reset unfinished mechanisms" : "Operate "+element.Title.Split('\n')[0])+ (element.Kind==PuzzleElementKind.Reset || !helper ? "" : "   F: Ask a Chao to help") : "";
+        return Nearby(player) is {} element ? "E: "+(element.Kind==PuzzleElementKind.Plate ? "Examine filter plate" : element.Kind==PuzzleElementKind.Reset ? "Reset unfinished mechanisms" : "Operate "+element.Title.Split('\n')[0])+ (element.Kind==PuzzleElementKind.Reset || !helper ? "" : "   F: Ask a Tamagochi to help") : "";
     }
     internal void Advance(float dt,CharacterBody3D player,ExpeditionTeam? team)
     {
@@ -93,7 +93,7 @@ internal partial class GreenhouseMission : Node3D
             var awake=team.Members.Where(m=>!m.Sleeping && ExpeditionCompanion.Flat(m.Body.Position,player.Position)<12).ToArray();
             foreach(var pet in awake)
                 pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
-            if(awake.Length>0)ChaoSounds.Play(awake[0].Art,"voice");changed=false;reactionDelay=6;
+            if(awake.Length>0)TamagochiSounds.Play(awake[0].Art,"voice");changed=false;reactionDelay=6;
         }
     }
 }

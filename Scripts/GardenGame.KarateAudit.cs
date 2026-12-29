@@ -8,7 +8,7 @@ using Godot;
 
 namespace Mori;
 
-// --karate-audit: Chao Karate in the real window on a test profile (MORI_TEST_DIRECTORY).
+// --karate-audit: Tamagochi Karate in the real window on a test profile (MORI_TEST_DIRECTORY).
 // 1. the natural reach of every authored strike, 2. staged exchanges filmed from the side
 // (five moves hitting and missing, guard, dodge, hit, knockdown/rise, meditation),
 // 3. the five bout endings, 4. one full five-bout tournament with the ordinary camera.
@@ -31,9 +31,9 @@ public partial class GardenGame
             var space=GetWorld3D().DirectSpaceState;
             string only=OS.GetEnvironment("MORI_KARATE_ONLY");
             bool Want(string part)=>only.Length==0 || only.Split(',').Contains(part);
-            StadiumSession session=null!;ChaoKarate fight=null!;
+            StadiumSession session=null!;TamagochiKarate fight=null!;
             Node3D Body(int i)=>session.View!.Bodies[i];
-            ImportedChao Art(int i)=>Body(i).GetChildren().OfType<ImportedChao>().Single();
+            ImportedTamagochi Art(int i)=>Body(i).GetChildren().OfType<ImportedTamagochi>().Single();
             float Mat(Node3D body){var hit=space.IntersectRay(PhysicsRayQueryParameters3D.Create(body.GlobalPosition+Vector3.Up*.3f,body.GlobalPosition+Vector3.Down*.8f,1));return hit.Count>0 ? ((Vector3)hit["position"]).Y : float.NaN;}
             var vertexCache=new Dictionary<MeshInstance3D,Vector3[]>();
             float Lowest(Node3D node)
@@ -67,7 +67,7 @@ public partial class GardenGame
             }
             void Stage(float distance,PetState? attacker=null)
             {
-                SetupStadiumDemo();session=stadium!;var fern=pet.GardenEggs[0].Chao!;fern.Energy=100;
+                SetupStadiumDemo();session=stadium!;var fern=pet.GardenEggs[0].Tamagochi!;fern.Energy=100;
                 session.Start("stadium-fern","karate-beginner");fight=session.Fight!;fight.Step(3.02f);
                 foreach(var f in new[]{fight.A,fight.B}){f.Action=KarateAction.Wait;f.Duration=1000;f.ActionTime=0;f.Zeal=100;f.NeedsMeditation=false;f.Push=System.Numerics.Vector2.Zero;f.Health=f.MaxHealth;}
                 fight.A.Position=new(-distance/2,0);fight.B.Position=new(distance/2,0);fight.A.Facing=System.Numerics.Vector2.UnitX;fight.B.Facing=-System.Numerics.Vector2.UnitX;
@@ -100,7 +100,7 @@ public partial class GardenGame
                 for(int kind=0;kind<KarateContact.Moves;kind++)
                 {
                     Attack(fight.A,fight.B,kind);fight.A.ActionTime=KarateContact.ImpactAt(kind)*fight.A.Duration;await Frame(0);await Frame(0);
-                    var body=Body(0);var tip=body.ToLocal(ImportedChao.SportTip(Art(0),KarateContact.Limb(kind)));var pivot=body.ToLocal(ImportedChao.SportPivot(Art(0),KarateContact.Limb(kind)));
+                    var body=Body(0);var tip=body.ToLocal(ImportedTamagochi.SportTip(Art(0),KarateContact.Limb(kind)));var pivot=body.ToLocal(ImportedTamagochi.SportPivot(Art(0),KarateContact.Limb(kind)));
                     Line($"REACH {names[kind]} limb={KarateContact.Limb(kind)} tip forward={tip.Z:0.000} side={tip.X:0.000} height={tip.Y:0.000} limb-length={tip.DistanceTo(pivot):0.000} | rules reach={KarateContact.Reach(kind):0.000} side={KarateContact.Lateral(kind):0.000} height={KarateContact.Height(kind):0.000}");
                     Check(Mathf.Abs(tip.Z-KarateContact.Reach(kind))<.02f && Mathf.Abs(tip.X-KarateContact.Lateral(kind))<.03f && Mathf.Abs(tip.Y-KarateContact.Height(kind))<.03f,$"{names[kind]}: the rules' reach is the limb's own extended pose");
                     if(kind is 2 or 4)Check(Mathf.Abs(Lowest((Node3D)Art(0).FindChild("FootL",true,false)!)-Mat(body))<.012f,$"{names[kind]}: the supporting foot stays on the mat while kicking");
@@ -112,7 +112,7 @@ public partial class GardenGame
                     foreach(float before in new[]{.04f,.01f,.001f})
                     {
                         Attack(fight.A,fight.B,kind);fight.A.ActionTime=(KarateContact.ImpactAt(kind)-before)*fight.A.Duration;await Frame(0);
-                        Line($"DEBUG kind={kind} apart={apart} phase=-{before} tip={Body(0).ToLocal(ImportedChao.SportTip(Art(0),"FootR"))} pivot={Body(0).ToLocal(ImportedChao.SportPivot(Art(0),"FootR"))} art={Art(0).Rotation}");
+                        Line($"DEBUG kind={kind} apart={apart} phase=-{before} tip={Body(0).ToLocal(ImportedTamagochi.SportTip(Art(0),"FootR"))} pivot={Body(0).ToLocal(ImportedTamagochi.SportPivot(Art(0),"FootR"))} art={Art(0).Rotation}");
                     }
                 }
                 focus=-1;
@@ -132,10 +132,10 @@ public partial class GardenGame
                     {
                         hits++;swingAtHit=before;gap=session.View!.LastHitGap;resolvedAfter=a.Swing;
                         var contactAt=session.View.Root.ToGlobal(StadiumArt.Ring+new Vector3(a.ImpactPoint.X,.03f+KarateContact.Height(kind),a.ImpactPoint.Y));var limbName=KarateContact.Limb(kind);
-                        Line($"CONTACT {names[kind]} tip={Body(0).ToLocal(ImportedChao.SportTip(Art(0),limbName))} pivot={Body(0).ToLocal(ImportedChao.SportPivot(Art(0),limbName))} target={Body(0).ToLocal(contactAt)} art-rot={Art(0).Rotation}");
+                        Line($"CONTACT {names[kind]} tip={Body(0).ToLocal(ImportedTamagochi.SportTip(Art(0),limbName))} pivot={Body(0).ToLocal(ImportedTamagochi.SportPivot(Art(0),limbName))} target={Body(0).ToLocal(contactAt)} art-rot={Art(0).Rotation}");
                     }
                     if(a.Misses!=misses){swingAtHit=before;resolvedAfter=a.Swing;}
-                    var art=Art(0);var limb=KarateContact.Limb(kind);float length=ImportedChao.SportTip(art,limb).DistanceTo(ImportedChao.SportPivot(art,limb));
+                    var art=Art(0);var limb=KarateContact.Limb(kind);float length=ImportedTamagochi.SportTip(art,limb).DistanceTo(ImportedTamagochi.SportPivot(art,limb));
                     if(a.Action==KarateAction.Attack)stretch=Mathf.Max(stretch,length);
                     string stage=a.Action!=KarateAction.Attack ? "stance" : a.Swing<contact*.4f ? "prepare" : a.Swing<contact-.03f ? "windup" : a.Swing<contact+.1f ? (inRange ? "contact" : "miss") : "return";
                     if(stages.Add(stage) && (inRange || stage=="miss"))await Shot($"move-{tag}-{stages.Count}-{stage}");
@@ -171,7 +171,7 @@ public partial class GardenGame
                 for(int f=0;f<50;f++){await Frame();if(b.Action==KarateAction.Dodge && Mathf.Abs(b.ActionTime-.22f)<.01f){lean=Art(1).Rotation.Z;await Shot("dodge-1-step");}if(b.Action==KarateAction.Dodge && Mathf.Abs(b.ActionTime-.62f)<.01f)await Shot("dodge-2-return");}
                 var moved=b.Position-start;var movedBody=Body(1).GlobalPosition-startBody;var rightOfB=Body(1).GlobalBasis.X;
                 Line($"DODGE moved={moved.Length():0.000} m along={System.Numerics.Vector2.Dot(moved,b.DodgeDirection):0.000} body={movedBody.Length():0.000} dodges={b.Dodges} damage={health-b.Health:0.00} lean={lean:0.00} side-dot={movedBody.Normalized().Dot(rightOfB):0.00}");
-                Check(b.Dodges==1 && b.Health==health && System.Numerics.Vector2.Dot(moved,b.DodgeDirection)>.10f && movedBody.Length()>.10f,"A successful dodge really moves the Chao about 12 cm across the attack line");
+                Check(b.Dodges==1 && b.Health==health && System.Numerics.Vector2.Dot(moved,b.DodgeDirection)>.10f && movedBody.Length()>.10f,"A successful dodge really moves the Tamagochi about 12 cm across the attack line");
                 Check(Mathf.Sign(lean)==-Mathf.Sign(movedBody.Dot(rightOfB)) && Mathf.Abs(lean)>.15f,"The dodge lean goes the way the rules move the body");
                 await Shot("dodge-3-stance");
 
@@ -194,7 +194,7 @@ public partial class GardenGame
                 }
                 
                 Line($"KNOCKDOWN actions={string.Join(">",downActions)} lowest-body-gap={lowest:0.000} {lowestAt}");
-                Check(downActions.Take(3).SequenceEqual(new[]{"Wait","Knockdown","Rise"}) && downActions.Count>3,"A strong blow knocks down; the Chao lies, rises and only then fights again");
+                Check(downActions.Take(3).SequenceEqual(new[]{"Wait","Knockdown","Rise"}) && downActions.Count>3,"A strong blow knocks down; the Tamagochi lies, rises and only then fights again");
                 Check(lowest>-.01f,"Lying and rising stay on top of the mat");
 
                 Stage(.6f);await Frame(0);float standHead=Art(0).FindChild("HeadPivot",true,false) is Node3D standing ? standing.GlobalPosition.Y-Mat(Body(0)) : 0;a=fight.A;b=fight.B;a.Zeal=0;a.NeedsMeditation=true;a.Action=KarateAction.Wait;a.Duration=0;float sitHeight=9;var medShots=new HashSet<string>();
@@ -210,7 +210,7 @@ public partial class GardenGame
                 Check(medShots.Contains("sit") && medShots.Contains("exit") && sitHeight<standHead-.03f,"Meditation is a seated pose, ends after Zeal returns and stands back up into the fight");
             }
 
-            // 3. Bout endings (B is the rival; A is the selected Chao).
+            // 3. Bout endings (B is the rival; A is the selected Tamagochi).
             if(Want("endings"))
             {
                 string[] endings={"win-knockout","loss-knockout","ring-out","loss-time-up","draw"};
@@ -245,9 +245,9 @@ public partial class GardenGame
                     Line($"ENDING {ending}: method={fight.Method} winner={fight.Winner ?? "none"} loser-pos={loser.Position} outside={loser.RingFalling} height={loser.OutsideHeight:0.00} body-gap={loserBody:0.000} head={loserHead:0.000} torso-gap loser={loserTorso:0.000} other={winnerTorso:0.000} max-step={maxJump:0.000}");
                     switch(ending)
                     {
-                        case "win-knockout":Check(fight.Method=="Knockout" && fight.Winner==fight.A.Id,"Selected Chao wins by knockout and celebrates");break;
+                        case "win-knockout":Check(fight.Method=="Knockout" && fight.Winner==fight.A.Id,"Selected Tamagochi wins by knockout and celebrates");break;
                         case "loss-knockout":Check(fight.Method=="Knockout" && fight.Winner==fight.B.Id && loserTorso<.015f && knockedFlat,"Knockout loser stays down, then sits up dejected (head stays low)");break;
-                        case "ring-out":Check(fight.Method=="Ring Out" && b.RingFalling && (Mathf.Abs(b.Position.X)>ChaoKarate.HalfExtent || Mathf.Abs(b.Position.Y)>ChaoKarate.HalfExtent) && maxJump<.05f,"Ring Out loser stays outside the arena without any teleport");break;
+                        case "ring-out":Check(fight.Method=="Ring Out" && b.RingFalling && (Mathf.Abs(b.Position.X)>TamagochiKarate.HalfExtent || Mathf.Abs(b.Position.Y)>TamagochiKarate.HalfExtent) && maxJump<.05f,"Ring Out loser stays outside the arena without any teleport");break;
                         case "loss-time-up":Check(fight.Method=="Time Up" && fight.Winner==fight.B.Id && loserTorso<.015f && loserBody>-.01f,"Ordinary loss: sits on the mat, head down");break;
                         case "draw":Check(fight.Method=="Draw" && fight.Winner==null && loserTorso>.02f && winnerTorso>.02f,"Draw: both stay standing, tired, without celebrating");break;
                     }
@@ -257,7 +257,7 @@ public partial class GardenGame
             // 4. One full tournament with the ordinary camera and pace.
             if(Want("tournament"))
             {
-                SetupStadiumDemo();session=stadium!;var athlete=pet.GardenEggs[0].Chao!;athlete.Energy=100;session.Start("stadium-fern","karate-beginner");
+                SetupStadiumDemo();session=stadium!;var athlete=pet.GardenEggs[0].Tamagochi!;athlete.Energy=100;session.Start("stadium-fern","karate-beginner");
                 var kinds=new int[5];var landed=new int[5];int frames=0,feetFrames=0,floating=0,sinking=0;float maxGap=0,feetLow=9,feetHigh=-9;var actions=new HashSet<string>();var methods=new List<string>();var tShots=new HashSet<string>();int bouts=0;float clock=0;
                 while(!session.ResultsReady && clock<900)
                 {
@@ -272,7 +272,7 @@ public partial class GardenGame
                             var f=fs[i];actions.Add(f.Action.ToString());
                             if(f.AttackSerial!=serial[i])kinds[f.AttackKind]++;
                             if(f.Impact!=impacts[i]){landed[f.StrikeKind]++;if(float.IsFinite(session.View!.LastHitGap))maxGap=Mathf.Max(maxGap,session.View.LastHitGap);}
-                            if(!fight.Finished && !ImportedChao.IsCrawling(Art(i)) &&
+                            if(!fight.Finished && !ImportedTamagochi.IsCrawling(Art(i)) &&
                                 f.Action is KarateAction.Wait or KarateAction.Approach or KarateAction.Attack or KarateAction.Guard or KarateAction.Dodge or KarateAction.Recover or KarateAction.Retreat)
                             {
                                 float g=FeetGap(i);feetFrames++;feetLow=Mathf.Min(feetLow,g);feetHigh=Mathf.Max(feetHigh,g);if(g>.02f)floating++;if(g<-.008f)sinking++;
@@ -303,12 +303,12 @@ public partial class GardenGame
                 Line($"TOURNAMENT wins={session.BoutWins} bouts={methods.Count} methods=[{string.Join(", ",methods)}] seconds={clock:0.0} cup={athlete.Athletics.Cups.Contains("karate-beginner")} rank={athlete.Athletics.KarateRank} entries={record?.Entries} wins-recorded={record?.Wins}");
                 Line($"TOURNAMENT attacks by move={string.Join("/",kinds)} landed={string.Join("/",landed)} max-tip-gap={maxGap:0.000} actions={string.Join(",",actions.OrderBy(x=>x))}");
                 Line($"TOURNAMENT feet-on-mat frames={feetFrames} gap {feetLow:0.000}..{feetHigh:0.000} floating={floating} sinking={sinking}");
-                Check(session.ResultsReady && session.BoutWins==5 && methods.Count==5 && athlete.Athletics.Cups.Contains("karate-beginner"),"Full five-bout tournament finished, the selected Chao's cup and record were saved");
+                Check(session.ResultsReady && session.BoutWins==5 && methods.Count==5 && athlete.Athletics.Cups.Contains("karate-beginner"),"Full five-bout tournament finished, the selected Tamagochi's cup and record were saved");
                 Check(kinds.All(k=>k>0) && landed.Count(k=>k>0)>=4 && maxGap<.02f,"All five moves were used in the tournament and every landed blow met its limb");
                 Check(floating==0 && sinking==0,"Standing fighters keep their feet on the mat");
                 session.Leave();Save();
                 var loaded=SaveStore.Load(savePath,out var warning);
-                Check(warning.Length==0 && loaded.GardenEggs.Single(e=>e.Id=="stadium-fern").Chao!.Athletics.Cups.Contains("karate-beginner"),"Tournament result reloads from the test profile");
+                Check(warning.Length==0 && loaded.GardenEggs.Single(e=>e.Id=="stadium-fern").Tamagochi!.Athletics.Cups.Contains("karate-beginner"),"Tournament result reloads from the test profile");
             }
         }
         catch(Exception ex){failures++;Line("EXCEPTION "+ex);}

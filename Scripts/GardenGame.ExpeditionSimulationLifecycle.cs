@@ -16,12 +16,12 @@ public partial class GardenGame
     {
         SampleExpeditionPhysiology(team,1f/60);
         foreach(var session in team.Shared.Active)
-            if(session.Members.Count>1 && simSeenSessions.Add(session.Id)){string key=SocialSimProbe.PairKey(session.Type,session.Members.Select(m=>m.ChaoId));simPartners[key]=simPartners.GetValueOrDefault(key)+1;}
+            if(session.Members.Count>1 && simSeenSessions.Add(session.Id)){string key=SocialSimProbe.PairKey(session.Type,session.Members.Select(m=>m.TamagochiId));simPartners[key]=simPartners.GetValueOrDefault(key)+1;}
         foreach(var m in team.Members)
         {
             var thought=m.Pet.State.Deliberation;
             var prior=simThoughts.GetValueOrDefault(m.Pet.Id);
-            if(thought is {State:"Thinking"} && !ReferenceEquals(thought.Profile,(prior.Thought as ChaoDeliberationSnapshot)?.Profile))
+            if(thought is {State:"Thinking"} && !ReferenceEquals(thought.Profile,(prior.Thought as TamagochiDeliberationSnapshot)?.Profile))
             {
                 simThinkingStarts++;
                 // A second thought inside the same action would be a repeated deliberation.
@@ -31,7 +31,7 @@ public partial class GardenGame
         }
         // More than one live discovery-slot lease for the same companion is a double reservation.
         simDoubleLeases+=team.Reservations.Entries.Where(e=>e.Request.Key.Kind=="Discovery slot")
-            .GroupBy(e=>e.Owner.ChaoId).Count(g=>g.Count()>1);
+            .GroupBy(e=>e.Owner.TamagochiId).Count(g=>g.Count()>1);
     }
     partial void ExpeditionSimulationExtra(ExpeditionTeam team,Dictionary<string,object> report)
     {

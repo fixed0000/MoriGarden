@@ -9,8 +9,8 @@ public static class ZoneArt
 {
     public static readonly Vector3 GardenLobbyGate = new(-18.45f,.43f,-16.85f);
     public static readonly Vector3 PlazaStadiumPad = new(6,0,-4);
-    public static readonly Vector3 ChaoMachine = new(-23.25f,0,-16.0f);
-    public static Vector3 MachineStep => ChaoMachine+Vector3.Back*1.42f;
+    public static readonly Vector3 TamagochiMachine = new(-23.25f,0,-16.0f);
+    public static Vector3 MachineStep => TamagochiMachine+Vector3.Back*1.42f;
     public static readonly Vector3 PlazaCoastalGate=new(8,0,6);
     public static readonly Vector3 PlazaShop = new(-5,0,-2);
     public static readonly Vector3 PlazaAcademyGate = new(-9,0,-4);
@@ -19,8 +19,8 @@ public static class ZoneArt
         GardenZone.Garden => "MORI GARDEN",
         GardenZone.Lobby => "GARDEN PLAZA",
         GardenZone.CoastalCove => "COASTAL COVE",
-        GardenZone.Academy => "CHAO ACADEMY",
-        _ => "CHAO STADIUM"
+        GardenZone.Academy => "TAMAGOCHI ACADEMY",
+        _ => "TAMAGOCHI STADIUM"
     };
 
     public static void Portal(Node3D root,Vector3 position,string title,Color color,float scale=1,
@@ -54,24 +54,24 @@ public static class ZoneArt
             root.AddChild(new ToyCar { Name="BeachBall",IsBeachBall=true });
             root.AddChild(new BuildingBlocks());
             GardenArt.Cylinder(root,MachineStep+Vector3.Up*.065f,.94f,.13f,new("91a99a")).CreateConvexCollision();
-            GardenArt.Cylinder(root,ChaoMachine+Vector3.Up*.10f,1.0f,.20f,new("586c65")).CreateConvexCollision();
+            GardenArt.Cylinder(root,TamagochiMachine+Vector3.Up*.10f,1.0f,.20f,new("586c65")).CreateConvexCollision();
             var casing=GardenArt.Shape(root,new CapsuleMesh { Radius=.31f,Height=1.79f,RadialSegments=16,Rings=6 },
-                ChaoMachine+new Vector3(0,1.10f,-.67f),new(1,1,.70f),new("647d77"));
+                TamagochiMachine+new Vector3(0,1.10f,-.67f),new(1,1,.70f),new("647d77"));
             casing.RotationDegrees=new(0,0,90);
             casing.CreateConvexCollision();
-            GardenArt.Shape(root,new BoxMesh(),ChaoMachine+new Vector3(0,.51f,-.70f),
+            GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(0,.51f,-.70f),
                 new(1.58f,.99f,.39f),new("647d77")).CreateConvexCollision();
             foreach(int side in new[]{-1,1})
-                GardenArt.Shape(root,new BoxMesh(),ChaoMachine+new Vector3(side*.71f,.46f,-.21f),
+                GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(side*.71f,.46f,-.21f),
                     new(.23f,.81f,.90f),new("647d77")).CreateConvexCollision();
-            var hatch=new Node3D { Name="MachineHatch",Position=ChaoMachine+new Vector3(0,.25f,.39f) };
+            var hatch=new Node3D { Name="MachineHatch",Position=TamagochiMachine+new Vector3(0,.25f,.39f) };
             root.AddChild(hatch);
             GardenArt.Shape(hatch,new BoxMesh(),new(0,.34f,0),new(1.20f,.68f,.10f),new("91b7a9"));
-            GardenArt.Shape(root,new BoxMesh(),ChaoMachine+new Vector3(0,1.51f,-.61f),
+            GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(0,1.51f,-.61f),
                 new(.15f,.49f,.18f),new("556357"));
-            GardenArt.Shape(root,new BoxMesh(),ChaoMachine+new Vector3(0,1.89f,-.51f),
+            GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(0,1.89f,-.51f),
                 new(1.75f,.38f,.13f),new("e4ba53"));
-            root.AddChild(new Label3D { Text="CHAO MACHINE",Position=ChaoMachine+new Vector3(0,1.89f,-.438f),
+            root.AddChild(new Label3D { Text="TAMAGOCHI MACHINE",Position=TamagochiMachine+new Vector3(0,1.89f,-.438f),
                 FontSize=48,PixelSize=.0020f,OutlineSize=0,Modulate=new Color("40372a") });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Swim, Home=new(-11,0,-2.2f), Position=new(-11,0,-2.2f) });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Fly, Home=new(5,0,-6), Position=new(5,0,-6) });

@@ -22,8 +22,8 @@ public partial class GardenGame
             pet=SaveStore.Load(input,out _);mainActivity=null;carrying=sleeping=false;callTime=releasePose=0;petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
             friend.Visible=true;friend.Position=new(20,0,14);player.Position=new(45,0,30);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var resident=world.GetChildren().OfType<GardenEgg>().First(e=>e.Data.Hatched && e.Chao!=null);resident.Position=new(20,0,15.4f);
-            var main=pet;var other=resident.Chao!;string residentId=resident.Data.Id,color=resident.Data.Color;
+            var resident=world.GetChildren().OfType<GardenEgg>().First(e=>e.Data.Hatched && e.Tamagochi!=null);resident.Position=new(20,0,15.4f);
+            var main=pet;var other=resident.Tamagochi!;string residentId=resident.Data.Id,color=resident.Data.Color;
             var originalIds=pet.GardenEggs.Select(e=>e.Id).ToArray();
             void Prepare(PetState p,string skill)
             {p.Form="seed";p.IsEgg=true;p.EggSeconds=.05f;p.CocoonSeconds=p.ChildSeconds=p.AdultSeconds=p.EvolutionFoodSeconds=0;p.AgeSeconds=0;p.RecentAnimalSkill=skill;p.Fullness=p.Energy=95;p.Fun=100;p.SocialNeed=85;p.CourtshipReadiness=0;p.BloomRemaining=0;}
@@ -33,40 +33,40 @@ public partial class GardenGame
             Save();Check(SaveStore.Load(savePath,out _).IsEgg,"actual game save/load preserves egg stage");
             carrying=true;AdvanceMoriLife(.1f);Check(pet.IsEgg && pet.EggSeconds==.05f,"natural hatching pauses while egg is held");carrying=false;
             AdvanceGardenAges(.05f);AdvanceMoriLife(.05f);
-            Check(!pet.IsEgg && resident.Data.Hatched && !other.IsEgg && ReferenceEquals(pet,main) && ReferenceEquals(other,resident.Chao),"Mori and resident timer hatching preserve their exact existing PetState objects");
-            Check(ChaoBody.Collider(friend)?.Shape is SphereShape3D youngMain &&
-                ChaoBody.Collider(resident)?.Shape is SphereShape3D youngResident &&
+            Check(!pet.IsEgg && resident.Data.Hatched && !other.IsEgg && ReferenceEquals(pet,main) && ReferenceEquals(other,resident.Tamagochi),"Mori and resident timer hatching preserve their exact existing PetState objects");
+            Check(TamagochiBody.Collider(friend)?.Shape is SphereShape3D youngMain &&
+                TamagochiBody.Collider(resident)?.Shape is SphereShape3D youngResident &&
                 youngMain.Radius==youngResident.Radius,"the two children have the same collision profile");
             Check(pet.GardenEggShells.Count==shells+2 && world.GetChildren().OfType<GardenEggShell>().Count()==shells+2,"both real hatches leave exactly two independent shell pairs");
             Check(!HatchMori() && pet.GardenEggShells.Count==shells+2,"already hatched Mori cannot hatch or leave shells twice");
-            Check(pet.AgeSeconds==0 && other.AgeSeconds==0,"egg incubation does not count as Chao age");
+            Check(pet.AgeSeconds==0 && other.AgeSeconds==0,"egg incubation does not count as Tamagochi age");
             AdvanceGardenAges(1);Check(pet.AgeSeconds==1 && other.AgeSeconds==1,"both children advance age with the same active garden interval");
             Save();Check(SaveStore.Load(savePath,out _).LifeStage=="Child","child stage round-trips through the actual game save");
             var link=pet.SocialLink("main",residentId,true)!;link.Met=link.Introduced=true;link.SetScoreFrom("main",0);link.SetScoreFrom(residentId,0);x=Identity(main);y=Identity(other);
-            var a=new ChaoIntroductions.Candidate("main",friend,friendArt,pet);var b=new ChaoIntroductions.Candidate(residentId,resident,resident.Art,other);
-            Check(sharedRest.TryStart(pet,a,b,chaoMotion,resident.Motion,true,true),"existing shared activity can run before life transition");PauseForSocial(a);PauseForSocial(b);
+            var a=new TamagochiIntroductions.Candidate("main",friend,friendArt,pet);var b=new TamagochiIntroductions.Candidate(residentId,resident,resident.Art,other);
+            Check(sharedRest.TryStart(pet,a,b,tamagochiMotion,resident.Motion,true,true),"existing shared activity can run before life transition");PauseForSocial(a);PauseForSocial(b);
             main.ChildSeconds=PetState.FirstEvolutionSeconds-.05f;other.ChildSeconds=PetState.FirstEvolutionSeconds-.05f;
             AdvanceGardenAges(.05f);AdvanceMoriLife(.05f);
-            Check(main.InCocoon && other.InCocoon && !main.CanAct && !other.CanAct && friendArt is not ImportedChao && resident.Art is not ImportedChao,"both children form actual cocoon models and cannot act");
+            Check(main.InCocoon && other.InCocoon && !main.CanAct && !other.CanAct && friendArt is not ImportedTamagochi && resident.Art is not ImportedTamagochi,"both children form actual cocoon models and cannot act");
             Check(!sharedRest.Active && !GardenSocialUses(friend) && !GardenSocialUses(resident) && !resident.LeisureExecutor.Active,"cocoon transition releases old shared and autonomous activities");
-            Save();var saved=SaveStore.Load(savePath,out _);Check(saved.InCocoon && saved.GardenEggs.Single(e=>e.Id==residentId).Chao!.InCocoon,"both cocoon timers survive actual save/load");
+            Save();var saved=SaveStore.Load(savePath,out _);Check(saved.InCocoon && saved.GardenEggs.Single(e=>e.Id==residentId).Tamagochi!.InCocoon,"both cocoon timers survive actual save/load");
             int mainPoints=main.Stat("Swim").Points,residentPoints=other.Stat("Power").Points;
             var lowCeiling=new Node3D();
             world.AddChild(lowCeiling);
             ZoneArt.Solid(lowCeiling,resident.Position+Vector3.Up*.42f,new(.75f,.08f,.75f));
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            var originalSole=ChaoBody.FeetY(resident);
+            var originalSole=TamagochiBody.FeetY(resident);
             AdvanceGardenAges(9);AdvanceMoriLife(9);
-            Check(main.Form=="tide" && other.Form=="stone" && main.CanAct && other.CanAct && friendArt is ImportedChao && resident.Art is ImportedChao,"both cocoons emerge into their existing experience-selected adult models");
-            Check(ChaoBody.Collider(resident)?.Shape is SphereShape3D &&
-                Mathf.IsEqualApprox(originalSole,ChaoBody.FeetY(resident)),
+            Check(main.Form=="tide" && other.Form=="stone" && main.CanAct && other.CanAct && friendArt is ImportedTamagochi && resident.Art is ImportedTamagochi,"both cocoons emerge into their existing experience-selected adult models");
+            Check(TamagochiBody.Collider(resident)?.Shape is SphereShape3D &&
+                Mathf.IsEqualApprox(originalSole,TamagochiBody.FeetY(resident)),
                 "evolution completes under a low ceiling while the collision keeps its safe dimensions");
             world.RemoveChild(lowCeiling);
             lowCeiling.QueueFree();
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            ImportedChao.ApplyDevelopment(resident.Art,other);
-            Check(ChaoBody.Collider(friend)?.Shape is CapsuleShape3D adultMain &&
-                ChaoBody.Collider(resident)?.Shape is CapsuleShape3D adultResident &&
+            ImportedTamagochi.ApplyDevelopment(resident.Art,other);
+            Check(TamagochiBody.Collider(friend)?.Shape is CapsuleShape3D adultMain &&
+                TamagochiBody.Collider(resident)?.Shape is CapsuleShape3D adultResident &&
                 adultMain.Height==adultResident.Height && adultMain.Radius==adultResident.Radius,
                 "new adults use the same collision profile in different evolution forms");
             Check(Identity(main)==x && Identity(other)==y && resident.Data.Id==residentId && resident.Data.Color==color && pet.GardenEggShells.Count==shells+2,"evolution preserves identity, color, traits, relationships, memory, habits and prizes without new shells");
@@ -75,21 +75,21 @@ public partial class GardenGame
             Check(MainActivity.Coordinator.SelectedActivity!=null && resident.ActivityAdapter.Coordinator.SelectedActivity!=null,"both adults return to normal autonomous choice after emergence");
             Save();Check(SaveStore.Load(savePath,out _).LifeStage=="Adult","adult stage survives game save/load");
             main.AdultSeconds=other.AdultSeconds=PetState.SecondEvolutionSeconds-.05f;
-            ImportedChao.ApplyDevelopment(friendArt,main);ImportedChao.ApplyDevelopment(resident.Art,other);
-            var field=typeof(ImportedChao).GetField("development",BindingFlags.NonPublic|BindingFlags.Instance)!;
+            ImportedTamagochi.ApplyDevelopment(friendArt,main);ImportedTamagochi.ApplyDevelopment(resident.Art,other);
+            var field=typeof(ImportedTamagochi).GetField("development",BindingFlags.NonPublic|BindingFlags.Instance)!;
             var before=(Vector3)field.GetValue(friendArt)!;var oldMain=friendArt;var oldResident=resident.Art;
             AdvanceMoriLife(.1f);resident.AdvanceGrowth(.1f);
             Check(main.LifeStage=="Second evolution" && other.LifeStage=="Second evolution" && ReferenceEquals(friendArt,oldMain) && ReferenceEquals(resident.Art,oldResident),"second-evolution threshold never rebuilds or resets either live model");
             Check(before.DistanceTo((Vector3)field.GetValue(friendArt)!)<.001f,"visual development is continuous across the second-evolution threshold");
-            main.AgeSeconds=2*PetState.SecondsPerChaoYear+12;other.AgeSeconds=3*PetState.SecondsPerChaoYear+7;Save();
-            var roster=pet.GardenEggs.Where(e=>e.Chao!=null).ToDictionary(e=>e.Id,e=>e.Chao!);roster["main"]=pet;var bridge=new ChaoEditorBridge(directory);bridge.Poll(roster,true);
-            var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"chao-editor-state.json")))!;var row=snapshot["chao"]!.AsArray().Single(r=>r!["id"]!.GetValue<string>()=="main")!["lifeCycle"]!;
-            Check(row["ageYears"]!.GetValue<int>()==2 && row["stage"]!.GetValue<string>()=="Second evolution","Chao Editor snapshot reports canonical years and stage");
+            main.AgeSeconds=2*PetState.SecondsPerTamagochiYear+12;other.AgeSeconds=3*PetState.SecondsPerTamagochiYear+7;Save();
+            var roster=pet.GardenEggs.Where(e=>e.Tamagochi!=null).ToDictionary(e=>e.Id,e=>e.Tamagochi!);roster["main"]=pet;var bridge=new TamagochiEditorBridge(directory);bridge.Poll(roster,true);
+            var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"tamagochi-editor-state.json")))!;var row=snapshot["tamagochi"]!.AsArray().Single(r=>r!["id"]!.GetValue<string>()=="main")!["lifeCycle"]!;
+            Check(row["ageYears"]!.GetValue<int>()==2 && row["stage"]!.GetValue<string>()=="Second evolution","Tamagochi Editor snapshot reports canonical years and stage");
             var previousProgress=main.SecondEvolutionProgress;pet=SaveStore.Load(savePath,out _);mainActivity=null;SwitchZone(GardenZone.Garden,restoring:true);friendArt.QueueFree();friendArt=BuildLifeArt();
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             Check(pet.SecondEvolutionProgress==previousProgress && ((Vector3)field.GetValue(friendArt)!).X>1 && pet.GardenEggs.Select(e=>e.Id).SequenceEqual(originalIds),"loaded adult retains progressive appearance and every saved resident ID");
-            Check(ChaoBody.Collider(friend)?.Shape is CapsuleShape3D loaded &&
-                loaded.Height>ChaoBodyShape.Capsule.Height,"loading reapplies the grown collision profile");
+            Check(TamagochiBody.Collider(friend)?.Shape is CapsuleShape3D loaded &&
+                loaded.Height>TamagochiBodyShape.Capsule.Height,"loading reapplies the grown collision profile");
             File.WriteAllText(Path.Combine(directory,"life-cycle-check.json"),JsonSerializer.Serialize(new{passed=true,checks}));GD.Print("LIFE_CYCLE_SCENE_OK");GetTree().Quit();
         }
         catch(Exception e){GD.PushError("LIFE_CYCLE_SCENE_FAILED: "+e);GetTree().Quit(1);}

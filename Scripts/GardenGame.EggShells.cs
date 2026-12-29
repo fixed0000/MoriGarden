@@ -18,14 +18,14 @@ public partial class GardenGame
     internal void LeaveEggShells(CharacterBody3D actor,string color,bool large)
     {
         var bottom=actor.Position;
-        var floor=ChaoGroundNavigation.CheckPoint(actor,bottom,NavigationContext.Open,bottom.Y,checkBody:false,drop:32);
+        var floor=TamagochiGroundNavigation.CheckPoint(actor,bottom,NavigationContext.Open,bottom.Y,checkBody:false,drop:32);
         if(floor.Ok)bottom=floor.Floor;
         var direction=actor.Basis.X;direction.Y=0;direction=direction.Normalized();
         var top=bottom+direction*(large ? .55f : .45f);
         foreach(float angle in new[]{0f,Mathf.Pi/2,Mathf.Pi,-Mathf.Pi/2})
         {
             var point=bottom+direction.Rotated(Vector3.Up,angle)*(large ? .55f : .45f);
-            var probe=ChaoGroundNavigation.CheckPoint(actor,point,NavigationContext.Open,bottom.Y,checkBody:true,drop:3);
+            var probe=TamagochiGroundNavigation.CheckPoint(actor,point,NavigationContext.Open,bottom.Y,checkBody:true,drop:3);
             if(probe.Ok){top=probe.Floor;break;}
         }
         var record=new GardenEggShellState{Id=Guid.NewGuid().ToString("N"),Area=travel.AreaId(zone),Color=color,Large=large,
@@ -38,17 +38,17 @@ public partial class GardenGame
         bool wasEgg=pet.IsEgg,wasCocoon=pet.InCocoon;string previousForm=pet.Form;
         if(!pet.AdvanceLife(dt))
         {
-            if(pet.CanAct && pet.Form!="seed")ImportedChao.ApplyDevelopment(friendArt,pet);
+            if(pet.CanAct && pet.Form!="seed")ImportedTamagochi.ApplyDevelopment(friendArt,pet);
             return;
         }
-        if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainChaoColor,true);
+        if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainTamagochiColor,true);
         if(!wasEgg && !wasCocoon && pet.CanAct && pet.Form!="seed" && previousForm==pet.Form)
-        {ImportedChao.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
+        {ImportedTamagochi.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
         OnLifeChanged();
     }
     private bool HatchMori()
     {
         if(!pet.Hatch())return false;
-        LeaveEggShells(friend,MainChaoColor,true);OnLifeChanged();return true;
+        LeaveEggShells(friend,MainTamagochiColor,true);OnLifeChanged();return true;
     }
 }

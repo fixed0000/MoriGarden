@@ -13,7 +13,7 @@ namespace Mori;
 // frame by frame: footprints, soles, joints, nothing inside the ground), -garden (one whole dance as one
 // action, all levels, a sitting dancer, several at once), -watchers, -places (unsuitable ground),
 // -interrupt (pick-up, sleep, hunger, zone, editor, obstacle, save and load), -lesson (the academy) and
-// -free (long reproducible garden runs, ChaoDanceAudit). Without a part name all but -free run.
+// -free (long reproducible garden runs, TamagochiDanceAudit). Without a part name all but -free run.
 public partial class GardenGame
 {
     // Frame-by-frame measurements of one danced performance (metres; joints in model units).
@@ -52,9 +52,9 @@ public partial class GardenGame
                     foreach(var v in Vertices(paw)){var p=(into*v-centre)/half;deep=Math.Max(deep,1-p.Length());}
             return deep;
         }
-        internal void Add(ImportedChao art,Node3D body,in DanceSample s,float floor,bool sitting,bool deep,Func<Vector3,float>? relief=null)
+        internal void Add(ImportedTamagochi art,Node3D body,in DanceSample s,float floor,bool sitting,bool deep,Func<Vector3,float>? relief=null)
         {
-            Frames++;float scale=ImportedChao.DanceScale(art);
+            Frames++;float scale=ImportedTamagochi.DanceScale(art);
             Rolls.Add(s.Body.Roll);Raises.Add((s.Body.Left.Raise+s.Body.Right.Raise)/2);Opens.Add(Math.Max(s.Body.Left.Open,s.Body.Right.Open));HeadYaws.Add(s.Body.HeadYaw);
             FootError=Math.Max(FootError,sitting ? 0 : art.DanceFootError);
             if(bodyWas is {} was)BodyStep=Math.Max(BodyStep,(body.GlobalPosition-was).Length());
@@ -111,11 +111,11 @@ public partial class GardenGame
             pawInHead=R(HeadDeep),pawTurnPerFrame=R(PawStep),bodyPerFrame=R(BodyStep),footPerFrame=R(FootStep),seatGap=R(SeatGap),FastMove,SlipMove,DeepMove,travel=R(Travel),
             rollRange=R(Rolls.Count==0 ? 0 : Rolls.Max()-Rolls.Min()),pawRange=R(Raises.Count==0 ? 0 : Raises.Max()-Raises.Min()),openMost=R(Opens.DefaultIfEmpty(0).Max())};
     }
-    private static ImportedChao DanceModel(Node3D parent,string form,bool crawls,string id,float evolution=0)
+    private static ImportedTamagochi DanceModel(Node3D parent,string form,bool crawls,string id,float evolution=0)
     {
-        var art=ImportedChao.Build(parent,form);art.Name="Art";
+        var art=ImportedTamagochi.Build(parent,form);art.Name="Art";
         var state=new PetState{Name=id,Form=form,Run=crawls ? 0 : 300,Energy=90,Fullness=90};
-        ImportedChao.BindPresentation(art,state,false,id);ImportedChao.ApplyDevelopment(art,state);
+        ImportedTamagochi.BindPresentation(art,state,false,id);ImportedTamagochi.ApplyDevelopment(art,state);
         return art;
     }
 
@@ -124,7 +124,7 @@ public partial class GardenGame
     {
         if(dancingCheckStarted)return;dancingCheckStarted=true;
         var arguments=OS.GetCmdlineUserArgs();
-        if(arguments.Contains("--dancing-free")){_=ChaoDanceAudit.Run(this);return;}
+        if(arguments.Contains("--dancing-free")){_=TamagochiDanceAudit.Run(this);return;}
         try
         {
             SetPhysicsProcess(false);string input=OS.GetEnvironment("MORI_DANCING_INPUT");
@@ -146,7 +146,7 @@ public partial class GardenGame
                 if(DisplayServer.GetName()=="headless")return;
                 gardenSky.Advance(60,true);GardenHorizon.Lighting(world,GardenDayCycle.Evaluate(60),camera.Far);
                 // Everybody holds still for the picture (the models would go on without their garden frame).
-                var models=GetTree().Root.FindChildren("*","Node3D",true,false).OfType<ImportedChao>().Where(m=>m.IsPhysicsProcessing()).ToArray();
+                var models=GetTree().Root.FindChildren("*","Node3D",true,false).OfType<ImportedTamagochi>().Where(m=>m.IsPhysicsProcessing()).ToArray();
                 foreach(var m in models)m.SetPhysicsProcess(false);
                 for(int i=0;i<3;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 var picture=GetViewport().GetTexture().GetImage();
@@ -162,8 +162,8 @@ public partial class GardenGame
             {
                 // ---- Every level, family, age, form and posture, measured in every frame ----
                 var centre=new Vector3(0,0,5);
-                var ground=ChaoGroundNavigation.CheckPoint(friend,centre,NavigationContext.Garden,0,.35f).Floor;
-                var hidden=GardenChao().Select(l=>l.Body).Where(n=>n.Visible).ToArray();foreach(var n in hidden)n.Visible=false;player.Position=new(12,0,12);
+                var ground=TamagochiGroundNavigation.CheckPoint(friend,centre,NavigationContext.Garden,0,.35f).Floor;
+                var hidden=GardenTamagochi().Select(l=>l.Body).Where(n=>n.Visible).ToArray();foreach(var n in hidden)n.Visible=false;player.Position=new(12,0,12);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 var measured=new Dictionary<string,object>();var failures=new List<string>();
                 // What the accepted singing and idea poses of the same model do with their paws under the head.
@@ -171,8 +171,8 @@ public partial class GardenGame
                 {
                     var stand=new Node3D{Position=ground};world.AddChild(stand);var art=DanceModel(stand,"seed",false,"pose-reference");
                     accepted=0;
-                    for(float t=0;t<4;t+=1/30f){ImportedChao.SingPose(art,this,new(t,.5f,.5f+.5f*Mathf.Sin(t*2),5,false,1,false));art._PhysicsProcess(1/30.0);accepted=Math.Max(accepted,DanceMeasure.PawInHead(art));}
-                    for(float t=0;t<1;t+=1/30f){ImportedChao.IdeaPose(art,1);art._PhysicsProcess(1/30.0);accepted=Math.Max(accepted,DanceMeasure.PawInHead(art));}
+                    for(float t=0;t<4;t+=1/30f){ImportedTamagochi.SingPose(art,this,new(t,.5f,.5f+.5f*Mathf.Sin(t*2),5,false,1,false));art._PhysicsProcess(1/30.0);accepted=Math.Max(accepted,DanceMeasure.PawInHead(art));}
+                    for(float t=0;t<1;t+=1/30f){ImportedTamagochi.IdeaPose(art,1);art._PhysicsProcess(1/30.0);accepted=Math.Max(accepted,DanceMeasure.PawInHead(art));}
                     stand.QueueFree();
                 }
                 var bodies=new (string Name,string Form,bool Crawls)[]{("child","seed",false),("adult","bloom",false),("adult stone","stone",false),("adult comet","comet",false),("child that cannot stand","seed",true),("adult that cannot stand","bloom",true)};
@@ -181,19 +181,19 @@ public partial class GardenGame
                 string only=arguments.FirstOrDefault(x=>x.StartsWith("--body="))?[7..] ?? "";
                 bool Wanted(string name)=>only.Length==0 || only.Split('+').Contains(name.Replace(' ','-'));
                 foreach(var (name,form,crawls) in bodies.Where(b=>Wanted(b.Name)))
-                    foreach(string family in ChaoDanceBook.Families)
+                    foreach(string family in TamagochiDanceBook.Families)
                         foreach(int level in form is "stone" or "comet" ? new[]{3,5} : new[]{1,2,3,4,5})
                         {
                             var stand=new Node3D{Position=ground};world.AddChild(stand);var art=DanceModel(stand,form,crawls,"pose-"+name);
-                            var dance=ChaoDanceBook.Perform(family,level,"pose-"+name,0,crawls);var m=new DanceMeasure();object owner=new();
-                            for(int i=0;i<20;i++){ImportedChao.MovePose(art,0,false,false,false,false,false,false);art._PhysicsProcess(beatStep);}
-                            for(float t=0;t<.5f;t+=beatStep){ImportedChao.DancePose(art,owner,new(dance.At(0),ground,0,crawls,Mathf.SmoothStep(0,1,t/.45f)));art._PhysicsProcess(beatStep);}
+                            var dance=TamagochiDanceBook.Perform(family,level,"pose-"+name,0,crawls);var m=new DanceMeasure();object owner=new();
+                            for(int i=0;i<20;i++){ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);art._PhysicsProcess(beatStep);}
+                            for(float t=0;t<.5f;t+=beatStep){ImportedTamagochi.DancePose(art,owner,new(dance.At(0),ground,0,crawls,Mathf.SmoothStep(0,1,t/.45f)));art._PhysicsProcess(beatStep);}
                             int frame=0;
                             for(float t=0;t<dance.Seconds;t+=beatStep,frame++)
                             {
                                 var s=dance.At(t);
-                                if(!crawls){var (at,yaw)=ImportedChao.DancePlace(art,s,ground,0);stand.Position=at;stand.Rotation=new(0,yaw,0);}
-                                bool posed=ImportedChao.DancePose(art,owner,new(s,ground,0,crawls,1));
+                                if(!crawls){var (at,yaw)=ImportedTamagochi.DancePlace(art,s,ground,0);stand.Position=at;stand.Rotation=new(0,yaw,0);}
+                                bool posed=ImportedTamagochi.DancePose(art,owner,new(s,ground,0,crawls,1));
                                 art._PhysicsProcess(beatStep);
                                 if(!posed)failures.Add($"{name} {family} {level}: pose refused");
                                 m.Add(art,stand,s,ground.Y,crawls,frame%6==0);
@@ -203,8 +203,8 @@ public partial class GardenGame
                             Need(m.Slip<=.002f && m.FootError<=.002f,$"a planted foot slides {m.Slip*1000:0.0} mm (off its print {m.FootError*1000:0.0} mm, {m.SlipMove})");
                             Need(m.SoleGap<=.008f && m.SoleDeep<=.002f,$"soles {m.SoleGap*1000:0.0} mm above, {m.SoleDeep*1000:0.0} mm in the ground");
                             Need(m.Below<=.002f,$"something is {m.Below*1000:0.0} mm in the ground");
-                            Need(m.JointGap<=ImportedChao.ArmGive+1e-3f,$"a shoulder joint is {m.JointGap:0.000} away");
-                            Need(crawls || m.Lift>=.008f*ImportedChao.DanceScale(art) && m.Lift<=.06f,$"steps lift {m.Lift*1000:0} mm");
+                            Need(m.JointGap<=ImportedTamagochi.ArmGive+1e-3f,$"a shoulder joint is {m.JointGap:0.000} away");
+                            Need(crawls || m.Lift>=.008f*ImportedTamagochi.DanceScale(art) && m.Lift<=.06f,$"steps lift {m.Lift*1000:0} mm");
                             Need(crawls || m.FeetGap>=-.004f,$"the feet cross by {-m.FeetGap*1000:0.0} mm");
                             Need(m.HeadDeep<=accepted+.02f,$"a paw goes {m.HeadDeep:0.00} into the head (accepted poses {accepted:0.00})");
                             Need(m.PawStep<=.20f && m.BodyStep<=.008f && m.FootStep<=.012f,$"jerky: paw {m.PawStep:0.00} rad, body {m.BodyStep*1000:0} mm, foot {m.FootStep*1000:0} mm in one frame ({m.FastMove})");
@@ -220,20 +220,20 @@ public partial class GardenGame
                     // Contact sheets: the whole dance of each level in eight moments, for the eye.
                     Interface(false);HideNameTags();
                     foreach(var (who,form,crawls) in new[]{("child","seed",false),("adult","bloom",false),("sitting","seed",true)}.Where(b=>Wanted(b.Item1)))
-                        foreach(string family in ChaoDanceBook.Families)
+                        foreach(string family in TamagochiDanceBook.Families)
                             foreach(int level in new[]{1,2,3,4,5})
                             {
                                 var sheet=Image.CreateEmpty(8*240,270,false,Image.Format.Rgb8);
                                 var stand=new Node3D{Position=ground};world.AddChild(stand);var art=DanceModel(stand,form,crawls,"sheet-"+who);
-                                var dance=ChaoDanceBook.Perform(family,level,"sheet-"+who,0,crawls);object owner=new();float t=0;
+                                var dance=TamagochiDanceBook.Perform(family,level,"sheet-"+who,0,crawls);object owner=new();float t=0;
                                 for(int shot=0;shot<8;shot++)
                                 {
                                     float until=dance.Seconds*(shot+.62f)/8;
                                     for(;t<until;t+=beatStep)
                                     {
-                                        var s=dance.At(t);if(!crawls){var (at,yaw)=ImportedChao.DancePlace(art,s,ground,0);stand.Position=at;stand.Rotation=new(0,yaw,0);}
-                                        ImportedChao.DancePose(art,owner,new(s,ground,0,crawls,1));
-                                        ImportedChao.Express(art,owner,level<=1 ? ChaoExpression.Focused : level==2 ? ChaoExpression.Neutral : ChaoExpression.Happy,.3f,.7f);
+                                        var s=dance.At(t);if(!crawls){var (at,yaw)=ImportedTamagochi.DancePlace(art,s,ground,0);stand.Position=at;stand.Rotation=new(0,yaw,0);}
+                                        ImportedTamagochi.DancePose(art,owner,new(s,ground,0,crawls,1));
+                                        ImportedTamagochi.Express(art,owner,level<=1 ? TamagochiExpression.Focused : level==2 ? TamagochiExpression.Neutral : TamagochiExpression.Happy,.3f,.7f);
                                         art._PhysicsProcess(beatStep);
                                     }
                                     art.SetPhysicsProcess(false);
@@ -253,26 +253,26 @@ public partial class GardenGame
                 Check(failures.Count==0,$"poses: {measured.Count} dances (levels 1–5, both families, child and adult forms, sitting): footprints hold, soles stand on the ground, joints keep, nothing sinks or crosses"+(failures.Count==0 ? "" : ": "+string.Join("; ",failures.Take(6))));
             }
             // ---- Helpers of the garden parts ----
-            var residents=pet.GardenEggs.Where(e=>e.Hatched && e.Chao is {CanAct:true}).OrderBy(e=>e.Id,StringComparer.Ordinal).ToArray();
+            var residents=pet.GardenEggs.Where(e=>e.Hatched && e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Id,StringComparer.Ordinal).ToArray();
             if(residents.Length<2 || !pet.CanAct)throw new Exception("The copied profile needs Mori and two hatched residents");
             var a=residents[0];var b=residents[1];
-            void Fresh(){foreach(var s in residents.Select(r=>r.Chao!).Append(pet)){s.Energy=90;s.Fullness=90;s.Joy=70;s.Fun=60;}}
+            void Fresh(){foreach(var s in residents.Select(r=>r.Tamagochi!).Append(pet)){s.Energy=90;s.Fullness=90;s.Joy=70;s.Fun=60;}}
             Fresh();
             GardenEgg Node(GardenEggState record)=>GardenResidents.Single(e=>e.Data.Id==record.Id);
-            ChaoDancing DanceOf(GardenEggState r)=>Node(r).Layer.Autonomy.Leisure.Dancing;
-            ChaoDanceWatcher EyeOf(ChaoInteractionLayer layer)=>layer==MainLayer ? moriAutonomy.DanceWatcher : layer.Autonomy.DanceWatcher;
-            void SetLevel(PetState s,int level)=>s.Skills[ChaoLessonCatalog.Dancing]=level;
-            int Leases(string kind)=>ChaoPerchChoice.Registry(friend).Entries.Count(e=>e.Request.Key.Kind==kind);
-            int SpotLeases()=>Leases("DanceSpot");int WatchLeases()=>Leases(ChaoDanceWatcher.PlaceKind);
-            ChaoInteractionLayer LayerOf(CharacterBody3D body)=>body==friend ? MainLayer : GardenResidents.First(e=>e==body).Layer;
+            TamagochiDancing DanceOf(GardenEggState r)=>Node(r).Layer.Autonomy.Leisure.Dancing;
+            TamagochiDanceWatcher EyeOf(TamagochiInteractionLayer layer)=>layer==MainLayer ? moriAutonomy.DanceWatcher : layer.Autonomy.DanceWatcher;
+            void SetLevel(PetState s,int level)=>s.Skills[TamagochiLessonCatalog.Dancing]=level;
+            int Leases(string kind)=>TamagochiPerchChoice.Registry(friend).Entries.Count(e=>e.Request.Key.Kind==kind);
+            int SpotLeases()=>Leases("DanceSpot");int WatchLeases()=>Leases(TamagochiDanceWatcher.PlaceKind);
+            TamagochiInteractionLayer LayerOf(CharacterBody3D body)=>body==friend ? MainLayer : GardenResidents.First(e=>e==body).Layer;
             void GardenFrame(float dt)
             {
                 foreach(var toy in GardenToys)toy.Advance(dt);
                 if(zone==GardenZone.Garden && musicGroup.Active)
-                    musicGroup.Advance(dt,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
+                    musicGroup.Advance(dt,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
                 if(zone==GardenZone.Garden && (ballGame.Active || GardenToys.Any(t=>t.IsBeachBall && t.PlayActor!=null)))
                     ballGame.Advance(dt,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
-                UpdateEggs(dt);StepMainChao(dt);AdvanceAcademyFrame(dt);ChaoGroundDrawings.Advance(dt);
+                UpdateEggs(dt);StepMainTamagochi(dt);AdvanceAcademyFrame(dt);TamagochiGroundDrawings.Advance(dt);
             }
             void Frames(float seconds,float dt=.05f){for(float t=0;t<seconds-1e-4f;t+=dt)GardenFrame(dt);}
             async System.Threading.Tasks.Task<float> Tick(){GardenFrame(1/60f);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);return 1/60f;}
@@ -284,7 +284,7 @@ public partial class GardenGame
                 AdapterFor(who).CancelAction("Dancing check: a free moment");
             }
             // Started in a free moment, as the leisure branch would.
-            bool Begin(ChaoDancing dance,Func<CharacterBody3D> body,Func<Node3D> art,PetState state,string? family=null)
+            bool Begin(TamagochiDancing dance,Func<CharacterBody3D> body,Func<Node3D> art,PetState state,string? family=null)
             {
                 for(float t=0;t<45;t+=.1f)
                 {
@@ -292,7 +292,7 @@ public partial class GardenGame
                     if(GardenSocialUses(who) && t>=8)Free(who);
                     if(layer.Motion.OnCliffRoute && t>=8){layer.Autonomy.Perch.Cancel();layer.Motion.StopCliffRoute();Put(who,who==friend ? new(1,0,4) : new(-2,0,4));}
                     if(layer.Motion.IsSwimmingAt(who) || who.Position.Y>.15f && t>=4)Put(who,who==friend ? new(1,0,4) : new(-2,0,4));
-                    if(GardenSocialUses(who) || layer.Motion.OnCliffRoute || state.Deliberation is {State:"Thinking"} || layer.Held || ImportedChao.Pausing(art())){GardenFrame(.1f);continue;}
+                    if(GardenSocialUses(who) || layer.Motion.OnCliffRoute || state.Deliberation is {State:"Thinking"} || layer.Held || ImportedTamagochi.Pausing(art())){GardenFrame(.1f);continue;}
                     if(dance.TryBegin(who,art(),state,null,layer.Motion,family))return true;
                     // Busy with one thing after another: the dance begins in the very moment the Pet becomes free.
                     if(dance.LastAdmission=="Action slot unavailable" && t>=2){Free(who);if(dance.TryBegin(who,art(),state,null,layer.Motion,family))return true;}
@@ -301,7 +301,7 @@ public partial class GardenGame
                 Info($"refused: {dance.LastAdmission}; current {IndividualActionFor(body())?.Lifecycle.Current?.Type}");
                 return false;
             }
-            bool Dancing(ChaoDancing dance,Func<CharacterBody3D> body,Func<Node3D> art,Func<PetState> state,string? family=null)
+            bool Dancing(TamagochiDancing dance,Func<CharacterBody3D> body,Func<Node3D> art,Func<PetState> state,string? family=null)
             {
                 for(int i=0;i<5;i++)
                 {
@@ -313,14 +313,14 @@ public partial class GardenGame
                 }
                 return false;
             }
-            void Nothing(string what,ChaoDancing dance,CharacterBody3D body,Node3D art,PetState state,int level,int completed)
+            void Nothing(string what,TamagochiDancing dance,CharacterBody3D body,Node3D art,PetState state,int level,int completed)
             {
-                Check(!dance.Active && ChaoDanceStage.Active.All(d=>d.Body!=body) && SpotLeases()==0 && !ImportedChao.Dances(art) && !ChaoCreativeSkills.Performing(body==friend ? "main" : ((GardenEgg)body).Data.Id,ChaoCreativeSkills.Dancing),
+                Check(!dance.Active && TamagochiDanceStage.Active.All(d=>d.Body!=body) && SpotLeases()==0 && !ImportedTamagochi.Dances(art) && !TamagochiCreativeSkills.Performing(body==friend ? "main" : ((GardenEgg)body).Data.Id,TamagochiCreativeSkills.Dancing),
                     $"{what}: the dance ends at once; no stage, dance floor, pose or editor mark is left ({dance.LastReason})");
-                Check(dance.Completed==completed && ChaoAcademy.Level(state,ChaoLessonCatalog.Dancing)==level && IndividualActionFor(body)?.Lifecycle.Current?.Type!="Dancing",
+                Check(dance.Completed==completed && TamagochiAcademy.Level(state,TamagochiLessonCatalog.Dancing)==level && IndividualActionFor(body)?.Lifecycle.Current?.Type!="Dancing",
                     $"{what}: an unfinished dance does not count, the level is unchanged, the action is over");
             }
-            var A=a.Chao!;
+            var A=a.Tamagochi!;
             // --levels=1+3: the levels can run side by side.
             int[] LevelsAsked(){string only=arguments.FirstOrDefault(x=>x.StartsWith("--levels="))?[9..] ?? "1+2+3+4+5";return only.Split('+').Select(int.Parse).ToArray();}
             // The real ground under a point (the garden is not a table: a few millimetres up and down).
@@ -329,24 +329,24 @@ public partial class GardenGame
             if(Part("garden"))
             {
                 // ---- Old save ----
-                Check(raw["Skills"]?.AsObject().ContainsKey(ChaoLessonCatalog.Dancing)!=true && residents.Select(r=>r.Chao!).Append(pet).All(s=>ChaoAcademy.Level(s,ChaoLessonCatalog.Dancing)==0),"an old save reads Dancing 0 for every Pet");
+                Check(raw["Skills"]?.AsObject().ContainsKey(TamagochiLessonCatalog.Dancing)!=true && residents.Select(r=>r.Tamagochi!).Append(pet).All(s=>TamagochiAcademy.Level(s,TamagochiLessonCatalog.Dancing)==0),"an old save reads Dancing 0 for every Pet");
                 Frames(60,.1f);
                 Check(residents.All(r=>DanceOf(r).Started==0) && moriAutonomy.Leisure.Dancing.Started==0,"without the skill nobody dances in 60 s of garden time");
                 Check(!DanceOf(a).TryBegin(Node(a),Node(a).Layer.Art,A,null,Node(a).Layer.Motion) && DanceOf(a).LastAdmission=="Dancing not learned","level 0 is refused by the executor itself");
                 // ---- One whole dance per level, by two bodies: one action, all stages, measured on the live Pets ----
                 var measured=new Dictionary<string,object>();
-                var dancers=new List<(string Name,Func<CharacterBody3D> Body,Func<Node3D> Art,PetState State,ChaoDancing Dance)>{(A.Name,()=>Node(a),()=>Node(a).Layer.Art,A,DanceOf(a)),(pet.Name+" (main)",()=>friend,()=>friendArt,pet,moriAutonomy.Leisure.Dancing)};
+                var dancers=new List<(string Name,Func<CharacterBody3D> Body,Func<Node3D> Art,PetState State,TamagochiDancing Dance)>{(A.Name,()=>Node(a),()=>Node(a).Layer.Art,A,DanceOf(a)),(pet.Name+" (main)",()=>friend,()=>friendArt,pet,moriAutonomy.Leisure.Dancing)};
                 int number=0;
                 foreach(int level in LevelsAsked())
                 {
                     var (name,body,art,state,dance)=dancers[level%2==1 ? 0 : 1];
-                    if(ImportedChao.CrawlsByNature(art()))state.Run=Math.Max(state.Run,300);
+                    if(ImportedTamagochi.CrawlsByNature(art()))state.Run=Math.Max(state.Run,300);
                     SetLevel(state,level);
                     for(int tries=0;;tries++)
                     {
                         Fresh();Put(body(),new(-2+.8f*level,0,4.6f));foreach(var r in residents)if(Node(r)!=body())Put(Node(r),new(6+residents.ToList().IndexOf(r)*1.4f,0,11));if(friend!=body())Put(friend,new(4,0,11));
                         Frames(.5f);
-                        int done=dance.Completed,starts=dance.Started;float energy=state.Energy;int gained=ChaoAcademy.Level(state,ChaoLessonCatalog.Dancing);
+                        int done=dance.Completed,starts=dance.Started;float energy=state.Energy;int gained=TamagochiAcademy.Level(state,TamagochiLessonCatalog.Dancing);
                         Check(Begin(dance,body,art,state),$"level {level}: {name} starts a dance ({dance.Current?.Title})");
                         Check(SpotLeases()==1 && dance.Level==level && IndividualActionFor(body())?.Lifecycle.Current is {Type:"Dancing"},$"level {level}: one Leisure action with one reserved dance floor");
                         var phases=new List<string>{dance.Phase};var m=new DanceMeasure();var performance=dance.Current!;Vector3 floor=default;int doubled=0,shots=0;bool performing=false;float worstBody=0;
@@ -356,11 +356,11 @@ public partial class GardenGame
                             t+=await Tick();
                             if(dance.Phase!=phases[^1])phases.Add(dance.Phase);
                             worstBody=Math.Max(worstBody,(body().Position-where).Length());where=body().Position;
-                            doubled+=ChaoSongStage.Active.Any(x=>x.Body==body()) || ChaoDrawingStage.Active.Any(x=>x.Body==body()) ? 1 : 0;
+                            doubled+=TamagochiSongStage.Active.Any(x=>x.Body==body()) || TamagochiDrawingStage.Active.Any(x=>x.Body==body()) ? 1 : 0;
                             if(dance.Phase!="Dance")continue;
-                            performing|=ChaoCreativeSkills.Performing(body()==friend ? "main" : a.Id,ChaoCreativeSkills.Dancing);
+                            performing|=TamagochiCreativeSkills.Performing(body()==friend ? "main" : a.Id,TamagochiCreativeSkills.Dancing);
                             floor=dance.Spot;
-                            m.Add((ImportedChao)art(),body(),performance.At(dance.DanceTime),floor.Y,performance.Sitting,m.Frames%8==0,UnderFoot);
+                            m.Add((ImportedTamagochi)art(),body(),performance.At(dance.DanceTime),floor.Y,performance.Sitting,m.Frames%8==0,UnderFoot);
                             float k=dance.DanceTime/performance.Seconds;
                             if(shots<4 && k>new[]{.12f,.38f,.64f,.93f}[shots])
                             {
@@ -373,10 +373,10 @@ public partial class GardenGame
                         measured[$"level {level}, {name}"]=new{performance.Family,seconds=Math.Round(performance.Seconds,1),phases,measure=m.Json()};
                         Check(dance.Completed==done+1 && phases.Where(p=>p is not "Approach").SequenceEqual(new[]{"Settle","Prepare","Dance","Finish","Inactive"}),$"level {level}: one whole dance: {string.Join(" → ",phases)}");
                         Check(performing && doubled==0,$"level {level}: the editor sees it; never dancing and singing or drawing at once");
-                        Check(m.Slip<=.003f && m.FootError<=.003f && m.SoleGap<=.010f && m.SoleDeep<=.004f && m.Below<=.004f && m.JointGap<=ImportedChao.ArmGive+1e-3f && worstBody<=.03f,
+                        Check(m.Slip<=.003f && m.FootError<=.003f && m.SoleGap<=.010f && m.SoleDeep<=.004f && m.Below<=.004f && m.JointGap<=ImportedTamagochi.ArmGive+1e-3f && worstBody<=.03f,
                             $"level {level}: on the real ground the footprints hold (slide {m.Slip*1000:0.0} mm), soles {m.SoleGap*1000:0.0} mm above / {m.SoleDeep*1000:0.0} mm in, joints in place, no teleport");
-                        Check(ChaoAcademy.Level(state,ChaoLessonCatalog.Dancing)==gained && energy-state.Energy<6,$"level {level}: dancing teaches nothing and costs only ordinary energy");
-                        Check(SpotLeases()==0 && ChaoDanceStage.Active.Count==0 && !ImportedChao.Dances(art()) && dance.ReadyIn is >178 and <241,$"level {level}: afterwards everything is released; next dance in {dance.ReadyIn:0} s at the earliest");
+                        Check(TamagochiAcademy.Level(state,TamagochiLessonCatalog.Dancing)==gained && energy-state.Energy<6,$"level {level}: dancing teaches nothing and costs only ordinary energy");
+                        Check(SpotLeases()==0 && TamagochiDanceStage.Active.Count==0 && !ImportedTamagochi.Dances(art()) && dance.ReadyIn is >178 and <241,$"level {level}: afterwards everything is released; next dance in {dance.ReadyIn:0} s at the earliest");
                         break;
                     }
                     number++;
@@ -388,14 +388,14 @@ public partial class GardenGame
             {
                 // ---- A Pet that cannot stand dances sitting, without getting up or learning to walk ----
                 {
-                    Fresh();SetLevel(A,3);var run=A.Run;A.Run=0;Frames(1);var layer=Node(a).Layer;ImportedChao.ApplyDevelopment(layer.Art,A);
-                    Check(ImportedChao.CrawlsByNature(layer.Art),$"{A.Name} cannot stand (Run 0)");
+                    Fresh();SetLevel(A,3);var run=A.Run;A.Run=0;Frames(1);var layer=Node(a).Layer;ImportedTamagochi.ApplyDevelopment(layer.Art,A);
+                    Check(ImportedTamagochi.CrawlsByNature(layer.Art),$"{A.Name} cannot stand (Run 0)");
                     Put(Node(a),new(0,0,5));Frames(.5f);
                     Check(Dancing(DanceOf(a),()=>Node(a),()=>Node(a).Layer.Art,()=>A) && DanceOf(a).Sitting,"it dances sitting");
                     var m=new DanceMeasure();var d=DanceOf(a);var p=d.Current!;var at=Node(a).Position;bool shot=false;
                     for(float t=0;d.Phase=="Dance" && t<60;)
                     {
-                        t+=await Tick();if(d.Phase!="Dance")break;m.Add((ImportedChao)Node(a).Layer.Art,Node(a),p.At(d.DanceTime),d.Spot.Y,true,m.Frames%8==0);
+                        t+=await Tick();if(d.Phase!="Dance")break;m.Add((ImportedTamagochi)Node(a).Layer.Art,Node(a),p.At(d.DanceTime),d.Spot.Y,true,m.Frames%8==0);
                         if(!shot && d.DanceTime>p.Seconds*.6f){shot=true;Interface(false);View(d.Spot+Node(a).GlobalBasis*new Vector3(.30f,.42f,1.10f),d.Spot+new Vector3(0,.16f,0));await Shot("dancing-garden-sitting");Interface(true);}
                     }
                     Check((Node(a).Position-at).Length()<.01f && m.Below<=.004f && m.SeatGap<=.012f && A.Run<1,$"it stays where it sits, its body on the ground (gap {m.SeatGap*1000:0} mm); walking is not forced or learned by it");
@@ -406,9 +406,9 @@ public partial class GardenGame
             {
                 // ---- Several at once: apart, each its own dance and phase, never more than three ----
                 {
-                    Fresh();foreach(var r in residents)SetLevel(r.Chao!,3);SetLevel(pet,4);
-                    var group=new List<(Func<CharacterBody3D> Body,Func<Node3D> Art,PetState State,ChaoDancing Dance)>{(()=>friend,()=>friendArt,pet,moriAutonomy.Leisure.Dancing)};
-                    group.AddRange(residents.Take(3).Select(r=>((Func<CharacterBody3D>)(()=>Node(r)),(Func<Node3D>)(()=>Node(r).Layer.Art),r.Chao!,DanceOf(r))));
+                    Fresh();foreach(var r in residents)SetLevel(r.Tamagochi!,3);SetLevel(pet,4);
+                    var group=new List<(Func<CharacterBody3D> Body,Func<Node3D> Art,PetState State,TamagochiDancing Dance)>{(()=>friend,()=>friendArt,pet,moriAutonomy.Leisure.Dancing)};
+                    group.AddRange(residents.Take(3).Select(r=>((Func<CharacterBody3D>)(()=>Node(r)),(Func<Node3D>)(()=>Node(r).Layer.Art),r.Tamagochi!,DanceOf(r))));
                     var spots=new[]{new Vector3(-3,0,3.5f),new Vector3(0,0,7),new Vector3(3.5f,0,3.5f),new Vector3(-1.5f,0,9.5f)};
                     for(int i=0;i<group.Count;i++)Put(group[i].Body(),spots[i]);
                     Frames(.5f);foreach(var g in group)Free(g.Body());
@@ -427,8 +427,8 @@ public partial class GardenGame
                                 g.Dance.TryBegin(g.Body(),g.Art(),g.State,null,LayerOf(g.Body()).Motion);refused|=g.Dance.LastAdmission=="Enough dancers nearby";
                             }
                         }
-                        var live=ChaoDanceStage.Active;most=Math.Max(most,live.Count);consistent&=SpotLeases()==group.Count(g=>g.Dance.Active);
-                        single&=live.All(d=>ChaoSongStage.Active.All(x=>x.Body!=d.Body) && ChaoDrawingStage.Active.All(x=>x.Body!=d.Body));
+                        var live=TamagochiDanceStage.Active;most=Math.Max(most,live.Count);consistent&=SpotLeases()==group.Count(g=>g.Dance.Active);
+                        single&=live.All(d=>TamagochiSongStage.Active.All(x=>x.Body!=d.Body) && TamagochiDrawingStage.Active.All(x=>x.Body!=d.Body));
                         for(int i=0;i<live.Count;i++)for(int j=i+1;j<live.Count;j++)
                         {
                             apart=Math.Min(apart,new Vector2(live[i].Body.Position.X-live[j].Body.Position.X,live[i].Body.Position.Z-live[j].Body.Position.Z).Length());
@@ -440,31 +440,31 @@ public partial class GardenGame
                         }
                     }
                     report["several"]=new{most,apart=Math.Round(apart,2),phaseGap=Math.Round(phaseGap,2)};
-                    Check(most>=2 && most<=ChaoDanceStage.MaximumDancers && refused,$"several Pets dance at once on their own, at most three (seen {most})");
+                    Check(most>=2 && most<=TamagochiDanceStage.MaximumDancers && refused,$"several Pets dance at once on their own, at most three (seen {most})");
                     Check(apart>=.8f && consistent && single,$"each on its own reserved floor (closest {apart:0.00} m), one action per Pet");
                     Check(phaseGap>.3f,$"each in its own time (up to {phaseGap:0.0} beats apart)");
                     foreach(var g in group)g.Dance.Cancel("check");Frames(.4f);
-                    Check(SpotLeases()==0 && ChaoDanceStage.Active.Count==0,"all floors are released");
+                    Check(SpotLeases()==0 && TamagochiDanceStage.Active.Count==0,"all floors are released");
                 }
             }
 
             if(Part("watchers"))
             {
                 // Controlled choices (separate from how often they happen by themselves).
-                var others=residents.Where(r=>r!=a).Select(r=>r.Chao!).Append(pet).ToArray();
+                var others=residents.Where(r=>r!=a).Select(r=>r.Tamagochi!).Append(pet).ToArray();
                 {
-                    PetState Of(int curious,int kindness,int solitude)=>new(){Name="W",Energy=90,Fullness=90,Joy=70,Fun=60,Personality=new ChaoPersonality{Curious=curious,Kindness=kindness,Solitude=solitude}};
-                    (int W,int G,int I) Count(PetState s,float affection,bool free=true){int w=0,g=0,n=0;for(int i=0;i<400;i++)switch(ChaoDanceWatcher.Choose(s,"w"+i%20,"d",i,3,free,affection)){case "watch":w++;break;case "glance":g++;break;default:n++;break;}return (w,g,n);}
+                    PetState Of(int curious,int kindness,int solitude)=>new(){Name="W",Energy=90,Fullness=90,Joy=70,Fun=60,Personality=new TamagochiPersonality{Curious=curious,Kindness=kindness,Solitude=solitude}};
+                    (int W,int G,int I) Count(PetState s,float affection,bool free=true){int w=0,g=0,n=0;for(int i=0;i<400;i++)switch(TamagochiDanceWatcher.Choose(s,"w"+i%20,"d",i,3,free,affection)){case "watch":w++;break;case "glance":g++;break;default:n++;break;}return (w,g,n);}
                     var curious=Count(Of(100,80,-100),0);var loner=Count(Of(-60,0,100),0);var plain=Count(Of(0,0,0),0);var fond=Count(Of(0,0,0),100);var cold=Count(Of(0,0,0),-100);var busy=Count(Of(100,80,-100),100,false);
                     report["choices"]=new{curious,loner,plain,fond,cold,busy};Info("choices "+JsonSerializer.Serialize(new{c=curious.W,l=loner.W,p=plain.W,f=fond.W,co=cold.W,b=busy.W}));
                     Check(curious.W>plain.W && plain.W>loner.W && loner.I>plain.I,$"character decides: of 400 dances a curious Pet watches {curious.W}, an ordinary one {plain.W}, a loner {loner.W}");
                     Check(fond.W>plain.W && plain.W>cold.W,$"relationship decides: a friend's dance is watched {fond.W}, a stranger's {plain.W}, an unloved one's {cold.W} times");
                     Check(busy.W==0 && plain.G>0 && plain.I>0,"a busy Pet never leaves its business; glancing and ignoring are ordinary choices");
-                    Check(Enumerable.Range(0,50).All(i=>ChaoDanceWatcher.Choose(Of(0,0,0),"x","d",i,3,true,0)==ChaoDanceWatcher.Choose(Of(0,0,0),"x","d",i,3,true,0)),"one decision per dance, not a draw per frame");
+                    Check(Enumerable.Range(0,50).All(i=>TamagochiDanceWatcher.Choose(Of(0,0,0),"x","d",i,3,true,0)==TamagochiDanceWatcher.Choose(Of(0,0,0),"x","d",i,3,true,0)),"one decision per dance, not a draw per frame");
                 }
                 foreach(var o in others){o.Personality.Curious=100;o.Personality.Kindness=80;o.Personality.Solitude=-100;}
                 Fresh();SetLevel(A,3);
-                var eyes=new List<(ChaoDanceWatcher Eye,Func<CharacterBody3D> Body)>{(EyeOf(MainLayer),()=>friend)};
+                var eyes=new List<(TamagochiDanceWatcher Eye,Func<CharacterBody3D> Body)>{(EyeOf(MainLayer),()=>friend)};
                 eyes.AddRange(residents.Where(r=>r!=a).Select(r=>(EyeOf(Node(r).Layer),(Func<CharacterBody3D>)(()=>Node(r)))));
                 int tries=0,mostWatchers=0,cancels=0;float closest=99;bool shot=false,cheered=false,leasesOk=true;var dance=DanceOf(a);
                 while(tries<8 && !(shot && cheered))
@@ -478,7 +478,7 @@ public partial class GardenGame
                     {
                         if(t<6)for(int i=0;i<eyes.Count;i++)if(eyes[i].Eye.FreeDecisions==decided[i])Free(eyes[i].Body());
                         GardenFrame(.05f);
-                        int now=ChaoDanceStage.OfId(a.Id)?.Watchers ?? 0;mostWatchers=Math.Max(mostWatchers,now);leasesOk&=WatchLeases()==eyes.Count(e=>e.Eye.Watching);
+                        int now=TamagochiDanceStage.OfId(a.Id)?.Watchers ?? 0;mostWatchers=Math.Max(mostWatchers,now);leasesOk&=WatchLeases()==eyes.Count(e=>e.Eye.Watching);
                         if(dance.Phase!="Dance")continue;
                         foreach(var (eye,body) in eyes)
                         {
@@ -491,7 +491,7 @@ public partial class GardenGame
                 }
                 report["watchers"]=new{tries,mostWatchers,closest=Math.Round(closest,2),cancels,eyes=eyes.Select(e=>e.Eye.Snapshot()).ToArray()};Info("watchers "+JsonSerializer.Serialize(report["watchers"]));
                 Check(shot && cheered,$"curious Pets come over, watch from beside the floor and are glad at the end ({tries} dance(s))");
-                Check(mostWatchers<=ChaoDanceStage.MaximumWatchers && closest>=.5f && leasesOk,$"at most two watch, each on its reserved place (closest {closest:0.00} m), no crowd");
+                Check(mostWatchers<=TamagochiDanceStage.MaximumWatchers && closest>=.5f && leasesOk,$"at most two watch, each on its reserved place (closest {closest:0.00} m), no crowd");
                 Check(eyes.All(e=>!e.Eye.Watching) && WatchLeases()==0 && SpotLeases()==0,"afterwards they go back to their own business; no place stays reserved");
                 // Uninterested ones carry on.
                 foreach(var o in others){o.Personality.Curious=-100;o.Personality.Kindness=-60;o.Personality.Solitude=100;}
@@ -509,8 +509,8 @@ public partial class GardenGame
             {
                 // ---- Where a dance may take place ----
                 SetLevel(A,5);Fresh();var d=DanceOf(a);var body=Node(a);foreach(var r in residents.Skip(1))Put(Node(r),new(9,0,11));Put(friend,new(7,0,11));Frames(.3f);
-                float r5=ChaoDancing.RadiusOf(ChaoDanceBook.Perform(ChaoDanceBook.Meadow,5,a.Id),body.Layer.Art);
-                Vector3 Ground(Vector3 p)=>ChaoGroundNavigation.CheckPoint(body,p,NavigationContext.Garden,0,.35f,false).Floor;
+                float r5=TamagochiDancing.RadiusOf(TamagochiDanceBook.Perform(TamagochiDanceBook.Meadow,5,a.Id),body.Layer.Art);
+                Vector3 Ground(Vector3 p)=>TamagochiGroundNavigation.CheckPoint(body,p,NavigationContext.Garden,0,.35f,false).Floor;
                 int good=0;var reasons=new Dictionary<string,int>();var wrong=new List<string>();
                 for(int x=0;x<26;x++)for(int z=0;z<24;z++)
                 {
@@ -550,8 +550,8 @@ public partial class GardenGame
                 Put(body,place);Frames(.2f);Free(body);
                 Check(Refused("Too tired",()=>A.Energy=30,()=>A.Energy=90) && Refused("Too hungry",()=>A.Fullness=4,()=>A.Fullness=90) && Refused("Too hungry",()=>A.Fullness=24,()=>A.Fullness=90),"not when tired, hungry or starving");
                 var n0=Node(a);heldEgg=n0;n0.Layer.PickUp();pickingItem=false;pickupTime=PickupDuration;bool heldStart=d.TryBegin(n0,n0.Layer.Art,A,null,n0.Layer.Motion);Check(!heldStart && d.LastAdmission=="Held",$"not in the player's arms ({d.LastAdmission})");heldEgg=null;n0.Layer.LeaveHands("check");Put(n0,place);n0.Layer.SetDownHere();Frames(3);Put(n0,place);Free(n0);
-                ChaoHealth.Infect(A,ChaoIllnessCatalog.All[0].Id,600);
-                Check(Refused("Showing a symptom",()=>A.Health!.ShowingSymptom="cough",()=>A.Health!.ShowingSymptom=null),"not while a symptom shows");ChaoHealth.Cure(A);
+                TamagochiHealth.Infect(A,TamagochiIllnessCatalog.All[0].Id,600);
+                Check(Refused("Showing a symptom",()=>A.Health!.ShowingSymptom="cough",()=>A.Health!.ShowingSymptom=null),"not while a symptom shows");TamagochiHealth.Cure(A);
                 if(pond is {} pool)Check(Refused("No suitable place",()=>Put(body,pool with{Y=-.1f}),()=>Put(body,place)),"not from the water");
             }
 
@@ -559,7 +559,7 @@ public partial class GardenGame
             {
                 Fresh();SetLevel(A,4);var d=DanceOf(a);var n=Node(a);Vector3 home=new(-2,0,4);
                 foreach(var r in residents.Skip(1))Put(Node(r),new(9,0,11));Put(friend,new(7,0,11));
-                bool Go(string what){Fresh();Put(Node(a),home);Frames(1);bool ok=Dancing(d,()=>Node(a),()=>Node(a).Layer.Art,()=>A);if(!(ok && ImportedChao.Dances(Node(a).Layer.Art)))Info($"no dance: begun {ok}, active {d.Active}, {d.LastReason} / {d.LastAdmission}; shared {GardenSocialUses(n)}, conflict {conflicts.Uses(n)}, {IndividualActionFor(n)?.Lifecycle.Last?.EndReason}");Check(ok && ImportedChao.Dances(Node(a).Layer.Art),$"a dance starts ({what})");return ok;}
+                bool Go(string what){Fresh();Put(Node(a),home);Frames(1);bool ok=Dancing(d,()=>Node(a),()=>Node(a).Layer.Art,()=>A);if(!(ok && ImportedTamagochi.Dances(Node(a).Layer.Art)))Info($"no dance: begun {ok}, active {d.Active}, {d.LastReason} / {d.LastAdmission}; shared {GardenSocialUses(n)}, conflict {conflicts.Uses(n)}, {IndividualActionFor(n)?.Lifecycle.Last?.EndReason}");Check(ok && ImportedTamagochi.Dances(Node(a).Layer.Art),$"a dance starts ({what})");return ok;}
                 int done=d.Completed;
                 Go("pick-up");heldEgg=n;n.Layer.PickUp();pickingItem=false;pickupTime=PickupDuration;GardenFrame(.05f);
                 Nothing("a pick-up",d,n,n.Layer.Art,A,4,done);Check(d.LastReason is "Picked up by player" or "Urgent physical state",$"a pick-up is a physical interruption ({d.LastReason})");
@@ -568,7 +568,7 @@ public partial class GardenGame
                 Go("sleep");n.Layer.Autonomy.FallAsleep(A);GardenFrame(.05f);Nothing("falling asleep",d,n,n.Layer.Art,A,4,done);Check(d.LastReason=="Fell asleep","sleep ends it in the same frame");n.Layer.Autonomy.SetAsleep(A,false);for(float t=0;t<3;)t+=await Tick(); // awake again: the model rises in its own frames
                 Go("fatigue");A.Energy=10;GardenFrame(.05f);Nothing("critical fatigue",d,n,n.Layer.Art,A,4,done);
                 Go("hunger");A.Fullness=4;GardenFrame(.05f);Nothing("critical hunger",d,n,n.Layer.Art,A,4,done);A.Fullness=90;
-                Go("symptom");ChaoHealth.Infect(A,ChaoIllnessCatalog.All[0].Id,600);A.Health!.ShowingSymptom="cough";GardenFrame(.05f);Nothing("a symptom",d,n,n.Layer.Art,A,4,done);A.Health.ShowingSymptom=null;ChaoHealth.Cure(A);
+                Go("symptom");TamagochiHealth.Infect(A,TamagochiIllnessCatalog.All[0].Id,600);A.Health!.ShowingSymptom="cough";GardenFrame(.05f);Nothing("a symptom",d,n,n.Layer.Art,A,4,done);A.Health.ShowingSymptom=null;TamagochiHealth.Cure(A);
                 Go("higher priority");AdapterFor(n).CancelAction("A higher-priority action");GardenFrame(.05f);Nothing("a higher-priority action",d,n,n.Layer.Art,A,4,done);
                 Go("obstacle");
                 var wall=new StaticBody3D{CollisionLayer=1};wall.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(.5f,.8f,3)}});world.AddChild(wall);wall.GlobalPosition=d.Spot+new Vector3(d.Radius*.8f+.2f,.35f,0);
@@ -589,76 +589,76 @@ public partial class GardenGame
                 // A shared activity (an introduction, a game) takes the watcher: its place is free at once.
                 Watched();Check(eye.Watching && WatchLeases()==1,"somebody is watching");
                 AdapterFor(friend).YieldForShared("Shared activity took over");
-                Check(!eye.Watching && WatchLeases()==0 && ChaoDanceStage.OfId(a.Id) is {Watchers:0} && d.Active,"a shared activity takes the watcher away; its place is released at once and the dance goes on");
+                Check(!eye.Watching && WatchLeases()==0 && TamagochiDanceStage.OfId(a.Id) is {Watchers:0} && d.Active,"a shared activity takes the watcher away; its place is released at once and the dance goes on");
                 d.Cancel("check");Frames(1);
                 Watched();
                 Check(eye.Watching && WatchLeases()==1,"somebody is watching");int cheers=eye.Cheered;d.Cancel("check");GardenFrame(.05f);GardenFrame(.05f);
                 Check(!eye.Watching && WatchLeases()==0 && eye.Cheered==cheers,"an interrupted dance sends the watcher home without applause");Put(friend,new(7,0,11));
                 // The editor.
-                editor=new ChaoEditorBridge(directory);
-                void Poll(){editorClock=1;PollChaoEditor(0);}
-                JsonNode State()=>JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"chao-editor-state.json")))!;
-                JsonNode Row()=>State()["chao"]!.AsArray().First(x=>x!["id"]!.GetValue<string>()==a.Id)!["lessons"]!["skills"]!.AsArray().First(x=>x!["id"]!.GetValue<string>()==ChaoLessonCatalog.Dancing)!;
+                editor=new TamagochiEditorBridge(directory);
+                void Poll(){editorClock=1;PollTamagochiEditor(0);}
+                JsonNode State()=>JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"tamagochi-editor-state.json")))!;
+                JsonNode Row()=>State()["tamagochi"]!.AsArray().First(x=>x!["id"]!.GetValue<string>()==a.Id)!["lessons"]!["skills"]!.AsArray().First(x=>x!["id"]!.GetValue<string>()==TamagochiLessonCatalog.Dancing)!;
                 int sent=0;
                 void Send(JsonNode value,string? session=null)
                 {
-                    var request=new JsonObject{["session"]=session ?? State()["session"]!.GetValue<string>(),["id"]="dancing-check-"+(++sent),["target"]=a.Id,["skills"]=new JsonObject{[ChaoLessonCatalog.Dancing]=value}};
-                    File.WriteAllText(Path.Combine(directory,"chao-editor-request.json"),request.ToJsonString());Poll();A=ChaoAcademy.Resolve(pet,a.Id)!;
+                    var request=new JsonObject{["session"]=session ?? State()["session"]!.GetValue<string>(),["id"]="dancing-check-"+(++sent),["target"]=a.Id,["skills"]=new JsonObject{[TamagochiLessonCatalog.Dancing]=value}};
+                    File.WriteAllText(Path.Combine(directory,"tamagochi-editor-request.json"),request.ToJsonString());Poll();A=TamagochiAcademy.Resolve(pet,a.Id)!;
                 }
                 Poll();var row=Row();
-                Check(row["title"]!.GetValue<string>()=="Dancing" && row["implemented"]!.GetValue<bool>() && row["level"]!.GetValue<int>()==4 && row["maxLevel"]!.GetValue<int>()==5 && row["creative"]!["dance"]!["description"]!.GetValue<string>()==ChaoDanceBook.LevelText(4) &&
-                      Mathf.Abs(row["creative"]!["accuracy"]!.GetValue<float>()-ChaoCreativeSkills.Mastery(4).Accuracy)<1e-3f,"the editor publishes Dancing: level, maximum, meaning and the six qualities");
+                Check(row["title"]!.GetValue<string>()=="Dancing" && row["implemented"]!.GetValue<bool>() && row["level"]!.GetValue<int>()==4 && row["maxLevel"]!.GetValue<int>()==5 && row["creative"]!["dance"]!["description"]!.GetValue<string>()==TamagochiDanceBook.LevelText(4) &&
+                      Mathf.Abs(row["creative"]!["accuracy"]!.GetValue<float>()-TamagochiCreativeSkills.Mastery(4).Accuracy)<1e-3f,"the editor publishes Dancing: level, maximum, meaning and the six qualities");
                 Go("editor");Poll();var active=Row()["creative"]!["dance"]!["active"];
                 Check(Row()["creative"]!["performing"]!.GetValue<bool>() && active!["title"]!.GetValue<string>()==d.Current!.Title && active["phase"]!.GetValue<string>()=="Dance","the editor sees the dance in progress");
-                var others=residents.Skip(1).Select(r=>ChaoAcademy.Level(r.Chao!,ChaoLessonCatalog.Dancing)).ToArray();
+                var others=residents.Skip(1).Select(r=>TamagochiAcademy.Level(r.Tamagochi!,TamagochiLessonCatalog.Dancing)).ToArray();
                 Send(0);n=Node(a);d=DanceOf(a);GardenFrame(.05f);
                 Check(State()["status"]!.GetValue<string>()=="Applied","the editor sets Dancing to 0");Nothing("the editor's level 0",d,n,n.Layer.Art,A,0,d.Completed);
-                Check(d.LastReason=="Dancing level set to 0" && residents.Skip(1).Select(r=>ChaoAcademy.Level(ChaoAcademy.Resolve(pet,r.Id)!,ChaoLessonCatalog.Dancing)).SequenceEqual(others),"only this Pet changes, nothing else happens");
-                Send(6);Check(ChaoAcademy.Level(A,ChaoLessonCatalog.Dancing)==0 && State()["status"]!.GetValue<string>().Contains("between 0 and 5"),"6 is refused");
-                Send(-1);Check(ChaoAcademy.Level(A,ChaoLessonCatalog.Dancing)==0,"−1 is refused");
-                Send(5,"another-session");Check(ChaoAcademy.Level(A,ChaoLessonCatalog.Dancing)==0,"a request of another session changes nothing");
-                Send(5);Check(ChaoAcademy.Level(A,ChaoLessonCatalog.Dancing)==5,"5 is accepted");
+                Check(d.LastReason=="Dancing level set to 0" && residents.Skip(1).Select(r=>TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,r.Id)!,TamagochiLessonCatalog.Dancing)).SequenceEqual(others),"only this Pet changes, nothing else happens");
+                Send(6);Check(TamagochiAcademy.Level(A,TamagochiLessonCatalog.Dancing)==0 && State()["status"]!.GetValue<string>().Contains("between 0 and 5"),"6 is refused");
+                Send(-1);Check(TamagochiAcademy.Level(A,TamagochiLessonCatalog.Dancing)==0,"−1 is refused");
+                Send(5,"another-session");Check(TamagochiAcademy.Level(A,TamagochiLessonCatalog.Dancing)==0,"a request of another session changes nothing");
+                Send(5);Check(TamagochiAcademy.Level(A,TamagochiLessonCatalog.Dancing)==5,"5 is accepted");
                 n=Node(a);d=DanceOf(a);done=d.Completed;Frames(.4f);
                 Go("level 5");Check(d.Level==5,"the next dance uses the level set in the editor");
                 // Out of the zone and back; save and load.
-                SwitchZone(GardenZone.Lobby);Check(!d.Active && ChaoDanceStage.Active.Count==0 && !ChaoCreativeSkills.Performing(a.Id,ChaoCreativeSkills.Dancing),"leaving the garden ends the dance");
+                SwitchZone(GardenZone.Lobby);Check(!d.Active && TamagochiDanceStage.Active.Count==0 && !TamagochiCreativeSkills.Performing(a.Id,TamagochiCreativeSkills.Dancing),"leaving the garden ends the dance");
                 SwitchZone(GardenZone.Garden);Frames(1);n=Node(a);d=DanceOf(a);
-                Check(SpotLeases()==0 && !d.Active && !ImportedChao.Dances(n.Layer.Art),"back in the garden nothing of it is left");
+                Check(SpotLeases()==0 && !d.Active && !ImportedTamagochi.Dances(n.Layer.Art),"back in the garden nothing of it is left");
                 Go("before saving");Save();var reload=SaveStore.Load(savePath,out _);
-                Check(ChaoAcademy.Level(reload.GardenEggs.Single(e=>e.Id==a.Id).Chao!,ChaoLessonCatalog.Dancing)==5,"the level is saved");
-                pet=reload;residents=pet.GardenEggs.Where(e=>e.Hatched && e.Chao is {CanAct:true}).OrderBy(e=>e.Id,StringComparer.Ordinal).ToArray();a=residents.Single(e=>e.Id==a.Id);A=a.Chao!;SwitchZone(GardenZone.Garden,restoring:true);Frames(1);
-                Check(ChaoDanceStage.Active.Count==0 && SpotLeases()==0 && !DanceOf(a).Active,"after loading nobody is left in the middle of a dance");
+                Check(TamagochiAcademy.Level(reload.GardenEggs.Single(e=>e.Id==a.Id).Tamagochi!,TamagochiLessonCatalog.Dancing)==5,"the level is saved");
+                pet=reload;residents=pet.GardenEggs.Where(e=>e.Hatched && e.Tamagochi is {CanAct:true}).OrderBy(e=>e.Id,StringComparer.Ordinal).ToArray();a=residents.Single(e=>e.Id==a.Id);A=a.Tamagochi!;SwitchZone(GardenZone.Garden,restoring:true);Frames(1);
+                Check(TamagochiDanceStage.Active.Count==0 && SpotLeases()==0 && !DanceOf(a).Active,"after loading nobody is left in the middle of a dance");
                 n=Node(a);d=DanceOf(a);Go("after loading");d.Cancel("check");Frames(.3f);
             }
 
             if(Part("lesson"))
             {
-                EmptyHandsOfChao();
+                EmptyHandsOfTamagochi();
                 pet.Academy.ActiveSeconds=3*AcademyConfig.Default.ScheduleSeconds+1;
-                Check(ChaoAcademy.Scheduled(pet).Id==ChaoLessonCatalog.Dancing,"dancing is on the schedule after drawing");
+                Check(TamagochiAcademy.Scheduled(pet).Id==TamagochiLessonCatalog.Dancing,"dancing is on the schedule after drawing");
                 var pupils=residents.Take(4).ToArray();var levels=new[]{0,2,4,1};
-                for(int i=0;i<pupils.Length;i++){SetLevel(pupils[i].Chao!,levels[i]);pupils[i].Chao!.Run=i==pupils.Length-1 && pupils.Length>2 ? 0 : 300;}
+                for(int i=0;i<pupils.Length;i++){SetLevel(pupils[i].Tamagochi!,levels[i]);pupils[i].Tamagochi!.Run=i==pupils.Length-1 && pupils.Length>2 ? 0 : 300;}
                 string sitterId=pupils.Length>2 ? pupils[^1].Id : "";
                 // The first one through the real desk, the others booked directly.
                 heldEgg=Node(b);heldEgg.Layer.PickUp();pickingItem=false;pickupTime=PickupDuration;SwitchZone(GardenZone.Lobby);SwitchZone(GardenZone.Academy);
-                void AcademyFrames(float seconds,float dt=.05f){for(float t=0;t<seconds-1e-4f;t+=dt){UpdateEggs(dt);StepMainChao(dt);AdvanceAcademyFrame(dt);}}
+                void AcademyFrames(float seconds,float dt=.05f){for(float t=0;t<seconds-1e-4f;t+=dt){UpdateEggs(dt);StepMainTamagochi(dt);AdvanceAcademyFrame(dt);}}
                 player.Position=AcademyArt.ClassDesk+new Vector3(.9f,0,-.6f);heldEgg=CarriedResidentNode(b.Id)!;heldEgg.Layer.PickUp();pickingItem=false;AcademyFrames(.3f);
                 OpenAcademyDesk();CheckLessonForHeld();Check(academyMessage.Text.Contains("level 3"),"Check Lesson names the dancing level the Pet would learn (3)");
                 await Shot("dancing-lesson-desk");
-                LeaveChaoAtSchool();LeaveChaoAtSchool();academyPanel.Hide();CloseAcademyDesk();Notify("",0);
-                foreach(var p in pupils.Where(p=>p.Id!=b.Id))ChaoAcademy.Enroll(pet,p.Id,"garden");
+                LeaveTamagochiAtSchool();LeaveTamagochiAtSchool();academyPanel.Hide();CloseAcademyDesk();Notify("",0);
+                foreach(var p in pupils.Where(p=>p.Id!=b.Id))TamagochiAcademy.Enroll(pet,p.Id,"garden");
                 AcademyFrames(12);
-                Check(pupils.All(p=>ChaoAcademy.Enrollment(pet,p.Id) is {LessonId:ChaoLessonCatalog.Dancing,Status:AcademyStudentStatus.Learning}) && ChaoAcademy.Enrollment(pet,b.Id)!.Level==3 && pupilArrivals.Count==0,$"{pupils.Length} pupils are in the dancing class, the target levels fixed when they were booked");
-                Check(ChaoAcademy.CollectProblem(pet,b.Id) is {} early && early.Contains("still learning"),"nobody can be taken before the end");
-                var before=pupils.ToDictionary(p=>p.Id,p=>ChaoAcademy.Level(ChaoAcademy.Resolve(pet,p.Id)!,ChaoLessonCatalog.Dancing));var progress=ChaoAcademy.Enrollment(pet,b.Id)!.ProgressSeconds;
+                Check(pupils.All(p=>TamagochiAcademy.Enrollment(pet,p.Id) is {LessonId:TamagochiLessonCatalog.Dancing,Status:AcademyStudentStatus.Learning}) && TamagochiAcademy.Enrollment(pet,b.Id)!.Level==3 && pupilArrivals.Count==0,$"{pupils.Length} pupils are in the dancing class, the target levels fixed when they were booked");
+                Check(TamagochiAcademy.CollectProblem(pet,b.Id) is {} early && early.Contains("still learning"),"nobody can be taken before the end");
+                var before=pupils.ToDictionary(p=>p.Id,p=>TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,p.Id)!,TamagochiLessonCatalog.Dancing));var progress=TamagochiAcademy.Enrollment(pet,b.Id)!.ProgressSeconds;
                 StopDancingClass();Interface(false);
                 var phases=new List<string>();var teacher=new DanceMeasure();var measures=pupils.ToDictionary(p=>p.Id,_=>new DanceMeasure());float apart=99,teacherApart=99;int shots=0;var spread=new List<float>();
-                ImportedChao Pupil(string id)=>(ImportedChao)world.GetNode<Node3D>($"AcademyClass/Pupils/Pupil_{id}/Art");
-                var teacherArt=(ImportedChao)world.GetNode<Node3D>("AcademyClass/Teacher/TeacherArt");
+                ImportedTamagochi Pupil(string id)=>(ImportedTamagochi)world.GetNode<Node3D>($"AcademyClass/Pupils/Pupil_{id}/Art");
+                var teacherArt=(ImportedTamagochi)world.GetNode<Node3D>("AcademyClass/Teacher/TeacherArt");
                 double real=0;
                 for(float t=0;t<60 && !(phases.Count(p=>p=="React")>=2);)
                 {
-                    UpdateEggs(1/60f);StepMainChao(1/60f);AdvanceAcademyFrame(1/60f);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);t+=1/60f;real=t;
+                    UpdateEggs(1/60f);StepMainTamagochi(1/60f);AdvanceAcademyFrame(1/60f);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);t+=1/60f;real=t;
                     if(phases.Count==0 || phases[^1]!=DancingClassPhase){phases.Add(DancingClassPhase);teacher.Break();foreach(var m in measures.Values)m.Break();}
                     float time=DancingClassTime;
                     if(DancingClassPhase=="Demo" && DancingClassDemo is {} demo && time<demo.Seconds)
@@ -684,28 +684,28 @@ public partial class GardenGame
                 Check(phases.Take(6).SequenceEqual(new[]{"Gather","Demo","Ready","Try","React","Gather"}),"the class: come together, the teacher shows, everybody gets ready, tries and takes a breath: "+string.Join(" → ",phases.Take(6)));
                 Check(apart>=1.1f && teacherApart>=2f,$"pupils dance well apart (closest {apart:0.00} m), away from the teacher ({teacherApart:0.0} m)");
                 Info("lesson "+JsonSerializer.Serialize(report["lesson"]));
-                foreach(var (name,m,sits) in pupils.Select(p=>(p.Chao!.Name,measures[p.Id],DancingClassTries[p.Id].Sitting)).Prepend(("the teacher",teacher,false)))
-                    Check(m.Frames>200 && m.Below<=.004f && m.JointGap<=ImportedChao.ArmGive+1e-3f && (sits ? m.SeatGap<=.012f : m.Slip<=.003f && m.SoleGap<=.010f && m.SoleDeep<=.004f) && m.PawStep<=.20f && m.BodyStep<=.008f && m.FootStep<=.012f,
+                foreach(var (name,m,sits) in pupils.Select(p=>(p.Tamagochi!.Name,measures[p.Id],DancingClassTries[p.Id].Sitting)).Prepend(("the teacher",teacher,false)))
+                    Check(m.Frames>200 && m.Below<=.004f && m.JointGap<=ImportedTamagochi.ArmGive+1e-3f && (sits ? m.SeatGap<=.012f : m.Slip<=.003f && m.SoleGap<=.010f && m.SoleDeep<=.004f) && m.PawStep<=.20f && m.BodyStep<=.008f && m.FootStep<=.012f,
                         $"{name}{(sits ? " (sitting)" : "")}: {m.Frames} frames on the rug, slide {m.Slip*1000:0.0} mm, soles {m.SoleGap*1000:0.0} mm above / {m.SoleDeep*1000:0.0} mm in, joints in place, no jerk (paw {m.PawStep:0.00} rad per frame)");
                 Check(DancingClassTries.Values.Select(x=>x.Level).Distinct().Count()>=Math.Min(3,pupils.Length) && DancingClassTries.Values.Select(x=>MathF.Round(x.Seconds,2)).Distinct().Count()==1,$"each repeats at its own level ({string.Join(", ",pupils.Select(p=>DancingClassTries[p.Id].Level))}) in one common time");
                 if(sitterId.Length>0)Check(DancingClassTries[sitterId].Sitting,"the pupil that cannot stand joins in sitting");
-                Check(pupils.All(p=>ChaoAcademy.Level(ChaoAcademy.Resolve(pet,p.Id)!,ChaoLessonCatalog.Dancing)==before[p.Id]),"trying and watching teach nothing by themselves");
-                Check(Math.Abs(ChaoAcademy.Enrollment(pet,b.Id)!.ProgressSeconds-progress-real)<1.5,"looking at the class does not speed up the lesson");
+                Check(pupils.All(p=>TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,p.Id)!,TamagochiLessonCatalog.Dancing)==before[p.Id]),"trying and watching teach nothing by themselves");
+                Check(Math.Abs(TamagochiAcademy.Enrollment(pet,b.Id)!.ProgressSeconds-progress-real)<1.5,"looking at the class does not speed up the lesson");
                 // Leave and come back: the class goes on, the lesson keeps its time.
-                double at0=ChaoAcademy.Enrollment(pet,b.Id)!.ProgressSeconds;SwitchZone(GardenZone.Lobby);Check(DancingClassPhase=="None","leaving the school stops the show");
-                Save();var mid=SaveStore.Load(savePath,out _);Check(mid.Academy.Students.Single(s=>s.ChaoId==b.Id) is {Level:3,LessonId:ChaoLessonCatalog.Dancing,Status:AcademyStudentStatus.Learning},"the unfinished lesson is saved");
-                SwitchZone(GardenZone.Academy);AcademyFrames(4);Check(DancingClassPhase!="None" && ChaoAcademy.Enrollment(pet,b.Id)!.ProgressSeconds>=at0,"coming back the class is there again");
-                pet.Academy.ActiveSeconds+=AcademyConfig.Default.ScheduleSeconds;Check(ChaoAcademy.Enrollment(pet,b.Id)!.LessonId==ChaoLessonCatalog.Dancing,"a schedule change does not alter the started lesson");
+                double at0=TamagochiAcademy.Enrollment(pet,b.Id)!.ProgressSeconds;SwitchZone(GardenZone.Lobby);Check(DancingClassPhase=="None","leaving the school stops the show");
+                Save();var mid=SaveStore.Load(savePath,out _);Check(mid.Academy.Students.Single(s=>s.TamagochiId==b.Id) is {Level:3,LessonId:TamagochiLessonCatalog.Dancing,Status:AcademyStudentStatus.Learning},"the unfinished lesson is saved");
+                SwitchZone(GardenZone.Academy);AcademyFrames(4);Check(DancingClassPhase!="None" && TamagochiAcademy.Enrollment(pet,b.Id)!.ProgressSeconds>=at0,"coming back the class is there again");
+                pet.Academy.ActiveSeconds+=AcademyConfig.Default.ScheduleSeconds;Check(TamagochiAcademy.Enrollment(pet,b.Id)!.LessonId==TamagochiLessonCatalog.Dancing,"a schedule change does not alter the started lesson");
                 for(int i=0;i<1300;i++)AdvanceAcademyFrame(.5f);
-                Check(pupils.All(p=>ChaoAcademy.Level(ChaoAcademy.Resolve(pet,p.Id)!,ChaoLessonCatalog.Dancing)==before[p.Id]+1),"the finished lesson gives every pupil exactly +1");
-                Check(DancingClassPhase=="None" && pupils.All(p=>world.GetNode<Node3D>($"AcademyClass/Pupils/Pupil_{p.Id}").Position.DistanceTo(SeatPoint(ChaoAcademy.Enrollment(pet,p.Id)!))<.02f),"after the lesson all sit on their cushions again");
-                Save();var reload=SaveStore.Load(savePath,out _);Check(ChaoAcademy.Level(ChaoAcademy.Resolve(reload,b.Id)!,ChaoLessonCatalog.Dancing)==3,"the level is saved");
-                for(int i=0;i<300;i++)AdvanceAcademyFrame(.5f);Check(ChaoAcademy.Level(ChaoAcademy.Resolve(pet,b.Id)!,ChaoLessonCatalog.Dancing)==3,"no second level later");
-                foreach(var p in pupils)ChaoAcademy.Collect(pet,p.Id);
-                Check(ChaoAcademy.Level(ChaoAcademy.Resolve(pet,b.Id)!,ChaoLessonCatalog.Dancing)==3 && pet.Academy.Students.Count==0,"collecting gives nothing more");
-                SetLevel(ChaoAcademy.Resolve(pet,b.Id)!,5);
-                var danceNow=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Dancing});var fluteNow=new AcademyConfig(600,1800,4,new[]{ChaoLessonCatalog.Flute});
-                Check(ChaoAcademy.EnrollProblem(pet,b.Id,danceNow) is {} top && top.Contains("top level (5)") && ChaoAcademy.EnrollProblem(pet,b.Id,fluteNow)==null,"a master of level 5 is refused at dancing, other lessons stay open");
+                Check(pupils.All(p=>TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,p.Id)!,TamagochiLessonCatalog.Dancing)==before[p.Id]+1),"the finished lesson gives every pupil exactly +1");
+                Check(DancingClassPhase=="None" && pupils.All(p=>world.GetNode<Node3D>($"AcademyClass/Pupils/Pupil_{p.Id}").Position.DistanceTo(SeatPoint(TamagochiAcademy.Enrollment(pet,p.Id)!))<.02f),"after the lesson all sit on their cushions again");
+                Save();var reload=SaveStore.Load(savePath,out _);Check(TamagochiAcademy.Level(TamagochiAcademy.Resolve(reload,b.Id)!,TamagochiLessonCatalog.Dancing)==3,"the level is saved");
+                for(int i=0;i<300;i++)AdvanceAcademyFrame(.5f);Check(TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,b.Id)!,TamagochiLessonCatalog.Dancing)==3,"no second level later");
+                foreach(var p in pupils)TamagochiAcademy.Collect(pet,p.Id);
+                Check(TamagochiAcademy.Level(TamagochiAcademy.Resolve(pet,b.Id)!,TamagochiLessonCatalog.Dancing)==3 && pet.Academy.Students.Count==0,"collecting gives nothing more");
+                SetLevel(TamagochiAcademy.Resolve(pet,b.Id)!,5);
+                var danceNow=new AcademyConfig(600,1800,4,new[]{TamagochiLessonCatalog.Dancing});var fluteNow=new AcademyConfig(600,1800,4,new[]{TamagochiLessonCatalog.Flute});
+                Check(TamagochiAcademy.EnrollProblem(pet,b.Id,danceNow) is {} top && top.Contains("top level (5)") && TamagochiAcademy.EnrollProblem(pet,b.Id,fluteNow)==null,"a master of level 5 is refused at dancing, other lessons stay open");
             }
             report["checks"]=checks;
             File.WriteAllText(Path.Combine(directory,"dancing-check.json"),JsonSerializer.Serialize(new{passed=true,checks,log,report},new JsonSerializerOptions{WriteIndented=true}));

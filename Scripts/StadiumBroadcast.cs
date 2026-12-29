@@ -6,12 +6,12 @@ namespace Mori;
 
 internal partial class StadiumBroadcast : Control
 {
-    private ChaoRace? race;
+    private TamagochiRace? race;
     private RaceEntrant? watching;
-    private ChaoKarate? fight;
+    private TamagochiKarate? fight;
     private int round,rounds,wins;
-    internal void Race(ChaoRace value,RaceEntrant selected){fight=null;race=value;watching=selected;Show();QueueRedraw();}
-    internal void Karate(ChaoKarate value,int bout,int count,int victories){race=null;fight=value;round=bout;rounds=count;wins=victories;Show();QueueRedraw();}
+    internal void Race(TamagochiRace value,RaceEntrant selected){fight=null;race=value;watching=selected;Show();QueueRedraw();}
+    internal void Karate(TamagochiKarate value,int bout,int count,int victories){race=null;fight=value;round=bout;rounds=count;wins=victories;Show();QueueRedraw();}
     internal bool IsKarate=>fight!=null;
     private static readonly Color Navy=new("15395a"),Gold=new("f6c445"),White=new("fff8df");
     private void Caption(string text,Vector2 at,int size,Color color,HorizontalAlignment alignment=HorizontalAlignment.Left,float width=-1)
@@ -37,7 +37,7 @@ internal partial class StadiumBroadcast : Control
         for(int i=1;i<race.Course.Samples.Count;i++)DrawLine(Map(race.Course.Samples[i-1].Point.Position),Map(race.Course.Samples[i].Point.Position),new("d6dbbe"),3);
         for(int i=0;i<race.Entrants.Count;i++){var racer=race.Entrants[i];var at=Map(race.Course.Position(racer.Distance,0,racer.Pet));DrawCircle(at,racer==watching ? 5 : 3,racer==watching ? Gold : new("a5d9e7"));}
         int row=0;foreach(var racer in race.Standings){Caption($"{racer.Place}  {racer.Pet.Name}",new(24,443+row*23),16,racer==watching ? Gold : White);row++;}
-        Caption("← / → Watch Chao",new(24,690),15,White);
+        Caption("← / → Watch Tamagochi",new(24,690),15,White);
         DrawRect(new(0,736,1280,64),new Color(.035f,.10f,.17f,1));Caption("Q / Space · Cheer",new(480,775),21,Gold);Caption("Esc · Leave",new(1090,775),17,White);
         float progress=watching.Distance/race.Course.Length;Bar(new(210,709,860,15),progress,new("8ebcbc"));
         if(race.Countdown>0)Caption(Mathf.CeilToInt(race.Countdown).ToString(),new(0,400),90,Gold,HorizontalAlignment.Center,1280);

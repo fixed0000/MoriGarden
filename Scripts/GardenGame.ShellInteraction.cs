@@ -7,12 +7,12 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    [Export] public int ShellMinimumIntelligence {get;set;}=ChaoShellPolicy.DefaultMinimumIntelligence;
-    [Export] public double ShellRemovalSeconds {get;set;}=ChaoShellPolicy.DefaultRemovalWindow;
+    [Export] public int ShellMinimumIntelligence {get;set;}=TamagochiShellPolicy.DefaultMinimumIntelligence;
+    [Export] public double ShellRemovalSeconds {get;set;}=TamagochiShellPolicy.DefaultRemovalWindow;
     private EggShellBody? heldShell;
     private bool shellAccepted;
     private Transform3D shellDressFrom;
-    private ChaoGripHolder? shellGrip;
+    private TamagochiGripHolder? shellGrip;
     private void ReleaseShellGrip(){shellGrip?.Release();shellGrip=null;}
     private Random shellRandom=new();
     private readonly Dictionary<CharacterBody3D,Vector3> shellContacts=new();
@@ -36,9 +36,9 @@ public partial class GardenGame
         foreach(var shell in ShellBodies)shell.Pause(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         void Bind(string id,PetState state,Node3D art,CharacterBody3D actor,bool held)
         {
-            ChaoShellAttachment.Sync(art,false,state.CanAct ? WornShell(id,false) : null);
-            ChaoShellAttachment.Sync(art,true,state.CanAct ? WornShell(id,true) : null);
-            // Chao deliberately use collision layer 0 for their existing navigation.
+            TamagochiShellAttachment.Sync(art,false,state.CanAct ? WornShell(id,false) : null);
+            TamagochiShellAttachment.Sync(art,true,state.CanAct ? WornShell(id,true) : null);
+            // Tamagochi deliberately use collision layer 0 for their existing navigation.
             // This shell-only contact surface leaves that navigation and player contacts intact.
             var contact=actor.GetNodeOrNull<AnimatableBody3D>(NodeNames.ShellContact);
             if(contact==null)
@@ -46,16 +46,16 @@ public partial class GardenGame
                 contact=new AnimatableBody3D{Name="ShellContact",Position=new(0,.225f,0),SyncToPhysics=false,CollisionMask=EggShellBody.ShellLayer};
                 actor.AddChild(contact);contact.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D{Radius=.14f,Height=.41f}});
             }
-            uint layer=!held && actor.Visible && state.CanAct ? EggShellBody.ChaoContactLayer : 0;
+            uint layer=!held && actor.Visible && state.CanAct ? EggShellBody.TamagochiContactLayer : 0;
             if(contact.CollisionLayer!=layer)contact.CollisionLayer=layer;
         }
         if(friendArt!=null)Bind("main",pet,friendArt,friend,MainLayer.Held || MainLayer.InFlight);
-        foreach(var egg in GardenResidents)if(egg.Chao is {} chao)Bind(egg.Data.Id,chao,egg.Art,egg,egg.IsCarried || egg.InFlight);
+        foreach(var egg in GardenResidents)if(egg.Tamagochi is {} tamagochi)Bind(egg.Data.Id,tamagochi,egg.Art,egg,egg.IsCarried || egg.InFlight);
         if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)Bind(member.Pet.Id,member.Pet.State,member.Art,member.Body,false);
     }
     private void PushEggShells(float dt)
     {
-        var actors=GardenChao().Where(c=>!c.Held).Select(c=>c.Body).ToList(); // U.8.5з: every Chao of the area
+        var actors=GardenTamagochi().Where(c=>!c.Held).Select(c=>c.Body).ToList(); // U.8.5з: every Tamagochi of the area
         actors.Add(player);
         foreach(var actor in actors)
         {
@@ -68,11 +68,11 @@ public partial class GardenGame
     private void BeginShellThought(PetState state)
     {
         ReleaseShellGrip();
-        string id=offeredChao!.Id;
-        shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<ChaoShellPolicy.WearChance(state,ShellMinimumIntelligence);
-        var profile=ChaoDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
+        string id=offeredTamagochi!.Id;
+        shellAccepted=WornShell(id,heldShell!.Top)==null && shellRandom.NextDouble()<TamagochiShellPolicy.WearChance(state,ShellMinimumIntelligence);
+        var profile=TamagochiDecisionEngine.Deliberate(state,new("shell","Consider offered shell",
             .55f,.45f,0,.3f,.12f,2));
-        ChaoDecisionEngine.BeginThought(state,offeringThought,profile);
+        TamagochiDecisionEngine.BeginThought(state,offeringThought,profile);
         thinkTime=profile.Seconds+(shellAccepted ? 1.25f : 0);
         shellDressFrom=heldShell.GlobalTransform;
     }
@@ -80,20 +80,20 @@ public partial class GardenGame
     {
         if(heldShell==null)return;
         if(!shellAccepted || thinkTime>1.25f)
-        {if(ChaoDecisionEngine.OwnsThought(offeredChao!.State!,offeringThought))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
+        {if(TamagochiDecisionEngine.OwnsThought(offeredTamagochi!.State!,offeringThought))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);heldShell.Hold(actor.Position+actor.Basis.Z*.16f+Vector3.Up*.19f);shellDressFrom=heldShell.GlobalTransform;return;}
         var grip=(shellGrip??=new(heldShell)).Hold(art);
-        ImportedChao.EndThink(art);
+        ImportedTamagochi.EndThink(art);
         float blend=Mathf.SmoothStep(0,1,Mathf.Clamp(1-thinkTime/1.25f,0,1));
-        var target=ChaoShellAttachment.Target(art,heldShell.Top);
+        var target=TamagochiShellAttachment.Target(art,heldShell.Top);
         heldShell.DressPose(shellDressFrom,target,blend);
         var contact=heldShell.GlobalPosition-heldShell.GlobalBasis.Y*(heldShell.Top ? .055f : 0);
-        if(grip!=null)ChaoGrip.TwoPaws(art,contact-heldShell.GlobalBasis.X*.065f,contact+heldShell.GlobalBasis.X*.065f,1,grip);
+        if(grip!=null)TamagochiGrip.TwoPaws(art,contact-heldShell.GlobalBasis.X*.065f,contact+heldShell.GlobalBasis.X*.065f,1,grip);
     }
     private void CompleteShellOffer(CharacterBody3D subject,PetState recipient,Node3D art)
     {
         ReleaseShellGrip();
         if(heldShell==null)return;
-        string id=offeredChao!.Id;
+        string id=offeredTamagochi!.Id;
         if(shellAccepted && WornShell(id,heldShell.Top)==null && recipient.CanAct)
         {
             heldShell.Worn(id,pet.GardenSeconds,travel.AreaId(zone));SyncEggShells();
@@ -101,7 +101,7 @@ public partial class GardenGame
         }
         else
         {
-            ImportedChao.DiscardPose(art);
+            ImportedTamagochi.DiscardPose(art);
             if(!heldShell.Release(subject.Position+subject.Basis.Z*.38f+Vector3.Up*.38f,RejectImpulse(subject)*.35f,travel.AreaId(zone)))
             {heldShell.ResetHeldMesh();shellAccepted=false;return;}
             Notify($"{recipient.Name} decided not to wear the {heldShell.ItemName}.");
@@ -112,8 +112,8 @@ public partial class GardenGame
     {
         if(!HandsAvailable || zone is not (GardenZone.Garden or GardenZone.CoastalCove))return null;
         var options=new List<(string,CharacterBody3D,Node3D)>();
-        foreach(var chao in GardenChao()) // U.8.5з: one rule for every Chao
-            if(chao.State?.CanAct==true && chao.CanReceive && !chao.Held && !UsingItem(chao.Body) && !GardenSocialUses(chao.Body))options.Add((chao.Id,chao.Body,chao.Art));
+        foreach(var tamagochi in GardenTamagochi()) // U.8.5з: one rule for every Tamagochi
+            if(tamagochi.State?.CanAct==true && tamagochi.CanReceive && !tamagochi.Held && !UsingItem(tamagochi.Body) && !GardenSocialUses(tamagochi.Body))options.Add((tamagochi.Id,tamagochi.Body,tamagochi.Art));
         return options.Where(c=>c.Item2.Position.DistanceTo(player.Position)<1.5f && (WornShell(c.Item1,true)!=null || WornShell(c.Item1,false)!=null))
             .OrderBy(c=>c.Item2.Position.DistanceSquaredTo(player.Position)).Select(c=>((string,CharacterBody3D,Node3D)?)c).FirstOrDefault();
     }
@@ -122,11 +122,11 @@ public partial class GardenGame
         var wearer=NearbyShellWearer();if(wearer==null)return;
         var data=WornShell(wearer.Value.Id,top);if(data==null){Notify("That half is not being worn.");return;}
         var state=data.Half(top);
-        if(!ChaoShellPolicy.CanRemove(state,pet.GardenSeconds,ShellRemovalSeconds)){Notify("This shell has settled in and can no longer be removed normally.");return;}
+        if(!TamagochiShellPolicy.CanRemove(state,pet.GardenSeconds,ShellRemovalSeconds)){Notify("This shell has settled in and can no longer be removed normally.");return;}
         var half=ShellBodies.Single(s=>s.Pair.Data.Id==data.Id && s.Top==top);
         var point=HandPosition();state.OwnerId=null;state.WornAtSeconds=null;data.SetHalf(top,state);
         half.ResetHeldMesh();half.Hold(point);heldShell=half;
-        SyncEggShells();BeginPickup(point);Save();Notify($"Removed the {half.ItemName}. E: set down; face another Chao to offer.");
+        SyncEggShells();BeginPickup(point);Save();Notify($"Removed the {half.ItemName}. E: set down; face another Tamagochi to offer.");
     }
     private string ShellRemovalHint()
     {
@@ -134,7 +134,7 @@ public partial class GardenGame
         var hints=new List<string>();foreach(bool top in new[]{true,false})
         {
             var pair=WornShell(wearer.Value.Id,top);if(pair==null)continue;
-            hints.Add(ChaoShellPolicy.CanRemove(pair.Half(top),pet.GardenSeconds,ShellRemovalSeconds) ? (top ? "T: Remove head shell" : "Y: Remove lower shell") : (top ? "Head shell settled" : "Lower shell settled"));
+            hints.Add(TamagochiShellPolicy.CanRemove(pair.Half(top),pet.GardenSeconds,ShellRemovalSeconds) ? (top ? "T: Remove head shell" : "Y: Remove lower shell") : (top ? "Head shell settled" : "Lower shell settled"));
         }
         return string.Join("  |  ",hints);
     }

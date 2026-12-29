@@ -19,8 +19,8 @@ public partial class GardenGame
         {
             discoveryReviewReady=true;
             pet.GardenEggs.Clear();pet.Run=200;pet.Bond=100;pet.Energy=95;pet.Curiosity=100;pet.Initiative=990;pet.Sociability=100;
-            pet.GardenEggs.Add(new() { Id="review-cautious",Hatched=true,Color="Yellow",Chao=new() { Name="Fern",Run=170,Bond=40,Energy=90,Curiosity=-70,Initiative=25,Sociability=30 } });
-            pet.GardenEggs.Add(new() { Id="review-outgoing",Hatched=true,Color="Black",Chao=new() { Name="Pip",Run=190,Bond=95,Energy=95,Curiosity=90,Initiative=900,Sociability=100,Kindness=70 } });
+            pet.GardenEggs.Add(new() { Id="review-cautious",Hatched=true,Color="Yellow",Tamagochi=new() { Name="Fern",Run=170,Bond=40,Energy=90,Curiosity=-70,Initiative=25,Sociability=30 } });
+            pet.GardenEggs.Add(new() { Id="review-outgoing",Hatched=true,Color="Black",Tamagochi=new() { Name="Pip",Run=190,Bond=95,Energy=95,Curiosity=90,Initiative=900,Sociability=100,Kindness=70 } });
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             foreach(var a in pet.Expedition.LastTeamIds)foreach(var b in pet.Expedition.LastTeamIds.Where(b=>a!=b))
             { var link=pet.SocialLink(a,b,true)!;link.Met=true;link.Score=60; }

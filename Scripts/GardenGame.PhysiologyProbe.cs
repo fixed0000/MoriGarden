@@ -57,8 +57,8 @@ public partial class GardenGame
     {
         physiologyProbe??=new();
         physiologyProbe.Sample("main",pet,sleeping || moriIslandNap.IsNapping,sharedRest.Uses(friend),carrying,dt);
-        foreach(var egg in GardenResidents.Where(e=>e.Chao!=null))
-            physiologyProbe.Sample(egg.Data.Id,egg.Chao!,egg.SleepingView,sharedRest.Uses(egg),egg.IsCarried,dt);
+        foreach(var egg in GardenResidents.Where(e=>e.Tamagochi!=null))
+            physiologyProbe.Sample(egg.Data.Id,egg.Tamagochi!,egg.SleepingView,sharedRest.Uses(egg),egg.IsCarried,dt);
     }
 
     private void SampleExpeditionPhysiology(ExpeditionTeam team,float dt)

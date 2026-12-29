@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,9 +23,9 @@ public partial class GardenGame
             int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("CROSSING: "+description);}
             pet.GardenEggs.Clear();pet.Personality=new(){Energetic=70,Carefree=50};pet.Aggressiveness=50;
-            pet.GardenEggs.Add(new(){Id="cross-timid",Hatched=true,Color="Yellow",Chao=new(){Name="Fern",Personality=new(){Energetic=-90,Kindness=20},Aggressiveness=-60}});
-            pet.GardenEggs.Add(new(){Id="cross-plain",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Swim=0;p.Fly=0;p.Power=0;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=60;p.Fun=60;}
+            pet.GardenEggs.Add(new(){Id="cross-timid",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern",Personality=new(){Energetic=-90,Kindness=20},Aggressiveness=-60}});
+            pet.GardenEggs.Add(new(){Id="cross-plain",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Swim=0;p.Fly=0;p.Power=0;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=60;p.Fun=60;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(12);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -52,7 +53,7 @@ public partial class GardenGame
                     for(int k=0;k<3;k++)
                     {
                         var m=team.Members[k];if(!seen[k] && m.Crossing){seen[k]=true;over++;}
-                        var at=m.Body.Position;if(nav.Water.Depth(new(at.X,at.Z))>.05f && ChaoBody.FeetY(m.Body)<nav.Water.LevelAt(new(at.X,at.Z))-.02f)wet++;
+                        var at=m.Body.Position;if(nav.Water.Depth(new(at.X,at.Z))>.05f && TamagochiBody.FeetY(m.Body)<nav.Water.LevelAt(new(at.X,at.Z))-.02f)wet++;
                     }
                     if(team.Members.All(m=>(m.Body.Position.X-to.X)*side>-1 && !m.Crossing))break;
                     if(i%1200==0)foreach(var m in team.Members)GD.Print($"CROSSING_TRACE {i/60}s {m.Pet.State.Name} {m.CrossingDebug} / {m.Intent} {m.RouteDebug} / {m.WaterDebug}");
@@ -78,6 +79,41 @@ public partial class GardenGame
                     if(east)Check(notes.All(n=>n.Contains(way.Name)),"They remember it: "+string.Join(" ",notes.Distinct()));
                 }
 
+            // How to get over is thought out every time. The same place, many characters:
+            var tally=new Dictionary<string,int>();var again=new Dictionary<string,int>();var spot=nav.Nearest(bridge.West.Lerp(stones.West,.5f));var beyond=nav.Nearest(bridge.East.Lerp(stones.East,.5f)+Vector3.Right*2);
+            foreach(bool known in new[]{false,true})
+                for(int i=0;i<160;i++)
+                {
+                    var r=new Random(i);int T()=>r.Next(-90,91);
+                    var state=new PetState{Personality=new(){Energetic=T(),Carefree=T(),Kindness=T(),Solitude=T(),Curious=T(),Chatty=T(),Naive=T()},Aggressiveness=T(),Run=300,Swim=i%2==0 ? 0 : r.Next(150,900),Energy=85,Fullness=85};
+                    if(known)state.History.Record(TamagochiMemoryKind.IndependentStudy,bridge.Id,nav.Area,"Was over the river.",.6f,.6f);
+                    string choice=first.PreviewCrossing(new("over-"+i,"Pink",state),nav,spot,beyond) ?? "none";var into=known ? again : tally;into[choice]=into.GetValueOrDefault(choice)+1;
+                }
+            string Text(Dictionary<string,int> t)=>string.Join(", ",t.OrderByDescending(p=>p.Value).Select(p=>p.Key+" "+p.Value));
+            GD.Print("CROSSING_FACTS: "+first.SwimBlock(nav,spot,beyond));
+            Check(new[]{"Bridge","Stones","Swim"}.All(k=>tally.GetValueOrDefault(k)>=8) && tally.Keys.Any(k=>k is "Refuse" or "Call" or "Detour" or "Wait"),"The first time everyone decides by character: "+Text(tally));
+            Check(again.Keys.All(k=>k is "Bridge" or "Stones" or "Swim" or "Jump" or "Fly" or "Wade") && again.Count>=3,"Whoever knows the river always goes over, each its own way: "+Text(again));
+
+            // Six times there and back with the same three: nobody runs round, and they do not all do the same.
+            foreach(var m in team.Members){m.Pet.State.History.Events.Clear();m.Pet.State.Swim=m==team.Members[2] ? 700 : 0;}
+            var ways=team.Members.ToDictionary(m=>m,_=>new List<string>());float longest=0;
+            for(int trip=0;trip<6;trip++)
+            {
+                bool east=trip%2==0;Place(nav.Nearest(east ? spot : beyond));observer=east ? beyond : spot;player.Position=observer;team.Command("Follow",observer);
+                var start=team.Members.ToDictionary(m=>m,m=>m.CrossingDecisions);var gone=team.Members.ToDictionary(m=>m,_=>0f);var last=team.Members.ToDictionary(m=>m,m=>m.Body.Position);int i=0;
+                for(;i<60*120;i++)
+                {
+                    Frame();foreach(var m in team.Members){gone[m]+=ExpeditionCompanion.Flat(last[m],m.Body.Position);last[m]=m.Body.Position;}
+                    if(team.Members.All(m=>ExpeditionCompanion.Flat(m.Body.Position,observer)<7 && !m.Crossing && m.WaterDebug=="none"))break;
+                    if(i%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                }
+                if(i>=60*120)throw new Exception($"Trip {trip+1}: not everybody is over: "+string.Join(" | ",team.Members.Select(m=>$"{m.Pet.State.Name} {m.Body.Position} {m.LastCrossingChoice} {m.CrossingDebug} {m.RouteDebug} {m.WaterDebug} {m.Intent}")));
+                foreach(var m in team.Members){ways[m].Add(m.CrossingDecisions>start[m] ? m.LastCrossingChoice ?? "?" : "(no thought)");longest=Mathf.Max(longest,gone[m]);}
+            }
+            string all=string.Join(" | ",ways.Select(w=>w.Key.Pet.State.Name+": "+string.Join(" ",w.Value)));
+            Check(longest<round*.8f && ways.Values.All(w=>w.Count(x=>x=="(no thought)")<=1),$"Six trips there and back, each thought out, nobody runs round the river (at most {longest:0} m of {round:0}): {all}");
+            Check(ways.Values.SelectMany(w=>w).Where(x=>x!="(no thought)").Distinct().Count()>=2,"They do not all go the same way");foreach(var m in team.Members)m.Pet.State.Swim=0;
+
             // Character: the timid one stops and looks down first; a crawler does not jump at all.
             var timid=team.Members.First(m=>m.Pet.Id=="cross-timid");foreach(var m in team.Members)m.Pet.State.History.Events.Clear();
             Check(timid.CrossingCost(bridge,nav.Area)>first.CrossingCost(bridge,nav.Area)+.3f,"To a timid Pet the bridge seems a longer way");
@@ -86,7 +122,7 @@ public partial class GardenGame
             // Set down in the middle of the deck it walks off by itself.
             Place(bridge.West+Vector3.Left*3);observer=nav.Nearest(bridge.West+Vector3.Left*3);player.Position=observer;team.Command("Wait",observer);
             var deck=bridge.Legs[1].From.Lerp(bridge.Legs[1].To,.6f);team.Hold(first);Frame();first.EndHeld(deck+Vector3.Up*.02f);
-            int left=0;for(;left<60*60 && (nav.CrossingUnder(first.Body.Position,ChaoBody.FeetY(first.Body))!=null || first.Crossing || left<60);left++)Frame();
+            int left=0;for(;left<60*60 && (nav.CrossingUnder(first.Body.Position,TamagochiBody.FeetY(first.Body))!=null || first.Crossing || left<60);left++)Frame();
             Check(left<60*60 && nav.Safe(first.Body.Position),$"Set down on the deck it finds its way to the bank ({left/60} s)");
 
             // Falling in is not the end: the ordinary rescue takes it to the bank, and it is remembered.
@@ -122,5 +158,27 @@ public partial class GardenGame
             }
             GD.Print($"FILM {way.Name} until {frame}");
         }
+    }
+}
+internal sealed partial class ExpeditionCompanion
+{
+    internal string SwimBlock(ExpeditionNavigation nav,Vector3 from,Vector3 player)
+    {
+        var at=Body.Position;int swim=Pet.State.Swim;
+        try{Body.Position=from;Pet.State.Swim=600;return FindWater(nav,player) is not {} route ? "no water between" : $"width {route.Width:0.0} depth {route.Depth:0.00} clear {route.Swimmable} detour {route.Detour:0}: "+(CrossingFacts(WaterChoice.Swim,new WaterTrip(route,player),nav,1f/60) is var f ? $"{f.Blocked ?? "can swim"} effort {f.Effort:0.00} success {f.Success:0.00}" : "");}
+        finally{Body.Position=at;Pet.State.Swim=swim;}
+    }
+    // For the check: which way another Pet would choose if it stood here.
+    internal string? PreviewCrossing(ExpeditionPet other,ExpeditionNavigation nav,Vector3 from,Vector3 player)
+    {
+        var (was,at)=(Pet,Body.Position);var (last,away)=(lastCrossing,stayAway);
+        try
+        {
+            Pet=other;Body.Position=from;lastCrossing=null;stayAway=0;
+            if(FindWater(nav,player) is not {} route)return null;
+            Body.Position=route.Near;
+            return ChooseCrossing(new WaterTrip(route,player){Structures=StructuresNear(route,nav),Known=KnowsWayOver(route,nav)},nav).ToString();
+        }
+        finally{Pet=was;Body.Position=at;lastCrossing=last;stayAway=away;}
     }
 }

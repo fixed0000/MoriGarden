@@ -9,7 +9,7 @@ namespace Mori.Tiny;
 // has a file name; a PNG with that name in an art folder replaces it (TinySprites, Art/README.md).
 //   shared/terrain/<surface>.png  128 × 128 seamless tiles
 //   shared/…, areas/<area id>/…    objects: the base (ground contact) is the bottom centre, 6 px up
-//   player/<state>_<dir>_<n>.png   the player; creatures/<kind>_<n>.png; chao/egg.png, chao/cocoon.png
+//   player/<state>_<dir>_<n>.png   the player; creatures/<kind>_<n>.png; tamagochi/egg.png, tamagochi/cocoon.png
 public static class TinyArt
 {
     public const int Tile=128,BaseMargin=6;
@@ -298,6 +298,6 @@ public static class TinyArt
         foreach(string key in propKeys){var k=key;if(Prop(k)!=null)yield return (k+".png",()=>Prop(k)!);}
         foreach(string kind in CreatureKinds)for(int f=0;f<2;f++){var k=kind;int n=f;yield return ($"creatures/{k}_{n}.png",()=>Creature(k,n));}
         foreach(string state in PlayerStates)foreach(string dir in TinySprites.Directions)for(int f=0;f<PlayerFrames(state);f++){var (s,d,n)=(state,dir,f);yield return ($"player/{s}_{d}_{n}.png",()=>Player(s,d,n));}
-        yield return ("chao/egg.png",()=>Egg(C("f0ead8"),false));yield return ("chao/cocoon.png",()=>Egg(C("f0ead8"),true));
+        yield return ("tamagochi/egg.png",()=>Egg(C("f0ead8"),false));yield return ("tamagochi/cocoon.png",()=>Egg(C("f0ead8"),true));
     }
 }

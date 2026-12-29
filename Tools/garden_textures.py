@@ -4,7 +4,7 @@ Run:  python Tools/garden_textures.py
 Writes PNGs into Assets/Textures/Garden/. Every texture tiles seamlessly (all noise is periodic and every painted
 shape is repeated across the edges), so the game can repeat them at 1:1 in world space.
 
-Art direction: Sonic Adventure 2 Battle's Neutral Chao Garden as a mood reference only (bright saturated grass,
+Art direction: Sonic Adventure 2 Battle's Neutral Tamagochi Garden as a mood reference only (bright saturated grass,
 warm light-grey layered stone, packed light-tan paths, clear shallow water). Nothing is traced or copied: all
 pictures are built here from noise, cells and painted strokes with fixed seeds.
 

@@ -60,7 +60,7 @@ internal partial class WildlifeWorld : Node3D
     {
         var animal=Nearby(player);if(animal==null)return "";
         return animal.Fleeing ? "Let the animal settle" : animal.ReadyToJoin ? $"E: Befriend {animal.Species.Name} · Animal bag {SaveData.Wildlife.Total}/{WildlifeProgress.Capacity}" :
-            $"E: Greet {animal.Species.Name} · Approach slowly and stay nearby   F: Ask a Chao";
+            $"E: Greet {animal.Species.Name} · Approach slowly and stay nearby   F: Ask a Tamagochi";
     }
     internal bool Interact(CharacterBody3D player)
     {
@@ -68,22 +68,22 @@ internal partial class WildlifeWorld : Node3D
         SaveData.Wildlife.Meet(animal.Species.Id);
         if(animal.Fleeing){Message("Give the animal a little space to settle.");return true;}
         if(new Vector2(player.Velocity.X,player.Velocity.Z).Length()>4.3f){Message("Slow down and let the animal get to know you.");return true;}
-        if(!animal.ReadyToJoin){Message($"{animal.Species.Name} is watching you. Stay calm nearby, or let a Chao say hello.");return true;}
+        if(!animal.ReadyToJoin){Message($"{animal.Species.Name} is watching you. Stay calm nearby, or let a Tamagochi say hello.");return true;}
         if(animal.Species.RequiresFamiliarity && SaveData.Wildlife.Discoveries.GetValueOrDefault(animal.Species.Id)?.Met!=true || animal.Species.RequiredFood!=null)
         {Message("This animal needs a different introduction.");return true;}
         if(!SaveData.Wildlife.Obtain(animal.Habitat.Id,animal.Species.Id,animal.Generation))
         {Message("Your animal bag is full. Bring some animals to the garden first.");return true;}
         var effect=new Node3D { Position=animal.Position };GetParent().AddChild(effect);
-        GardenEgg.ShellBurst(effect,Colors.White,sparkles:true);ChaoSounds.Play(effect,"mood");
+        GardenEgg.ShellBurst(effect,Colors.White,sparkles:true);TamagochiSounds.Play(effect,"mood");
         var fade=effect.CreateTween();fade.TweenInterval(1.2);fade.TweenCallback(Callable.From(effect.QueueFree));
-        animal.SetPresent(false);SaveRequested();Message($"{animal.Species.Name} joined you! B: Inventory · Bring it to a Chao in the garden.");return true;
+        animal.SetPresent(false);SaveRequested();Message($"{animal.Species.Name} joined you! B: Inventory · Bring it to a Tamagochi in the garden.");return true;
     }
     internal bool Ask(CharacterBody3D player,ExpeditionTeam team)
     {
         var animal=Nearby(player);if(animal==null)return false;
         foreach(var pet in team.Members.OrderBy(m=>m.Body.Position.DistanceSquaredTo(animal.Position)))
             if(team.Discoveries.Request(pet,animal.Interest)){Message($"{pet.Pet.State.Name} is going to greet the {animal.Species.Name}.");return true;}
-        Message("Your Chao need time or rest. You can make friends on your own.");return true;
+        Message("Your Tamagochi need time or rest. You can make friends on your own.");return true;
     }
     internal void Step(float dt,CharacterBody3D player,Camera3D camera,ExpeditionTeam team)
     {

@@ -14,13 +14,13 @@ internal static class RaceStaminaChecks
         int points=ability;
         return new PetState{Run=points,Swim=points,Fly=points,Power=points,Stamina=points,Energy=energy,Joy=50};
     }
-    internal static ChaoRace Field(string eventId,PetState chosen,int seed=1)
+    internal static TamagochiRace Field(string eventId,PetState chosen,int seed=1)
     {
         var e=SportsCatalog.Find(eventId)!;
         return new(e,new[]{new RaceEntrant("chosen","White",chosen,seed)}.Concat(SportsRivals.All.Take(7).Select((r,i)=>new RaceEntrant(r.Id,r.Color,r.Create(e.Rating),seed+i+20))));
     }
     internal sealed record Outcome(float Finish,float WindedAt,float WindedFraction,float Winded,float Spent,bool Monotonic,bool Refilled);
-    internal static Outcome Measure(ChaoRace race,float dt=.05f,Func<ChaoRace,bool>? cheer=null)
+    internal static Outcome Measure(TamagochiRace race,float dt=.05f,Func<TamagochiRace,bool>? cheer=null)
     {
         var me=race.Entrants[0];float last=me.Fatigue,windedAt=-1,fraction=-1,winded=0;bool monotonic=true,refilled=false,wasEmpty=false;
         while(!race.Finished)
@@ -52,14 +52,14 @@ internal static class RaceStaminaChecks
         while(!strong.Finished)strong.Step(.05f);
         check(finished.Select(e=>e.Fatigue).SequenceEqual(left) && strong.Entrants[0].Fatigue==kept,"No Stamina changes after an entrant finishes");
 
-        // 4-5. Cheer: immediate cost and short boost; refused when it cannot be paid or the Chao is down.
+        // 4-5. Cheer: immediate cost and short boost; refused when it cannot be paid or the Tamagochi is down.
         var race=Field("race-crab-pool-1",Athlete(400));race.Step(4);var me=race.Entrants[0];
-        float before=me.Fatigue;check(race.Cheer("chosen") && Math.Abs(me.Fatigue-(before-ChaoRace.CheerCost))<1e-4f && me.BoostRemaining==ChaoRace.BoostSeconds,"Cheer spends Stamina immediately and starts a short boost");
+        float before=me.Fatigue;check(race.Cheer("chosen") && Math.Abs(me.Fatigue-(before-TamagochiRace.CheerCost))<1e-4f && me.BoostRemaining==TamagochiRace.BoostSeconds,"Cheer spends Stamina immediately and starts a short boost");
         check(!race.Cheer("chosen"),"A second press inside the cooldown is ignored");
-        race.Step(.8f);me.Fatigue=ChaoRace.CheerCost-.01f;float low=me.Fatigue;
+        race.Step(.8f);me.Fatigue=TamagochiRace.CheerCost-.01f;float low=me.Fatigue;
         check(!race.CanCheer("chosen") && !race.Cheer("chosen") && me.Fatigue==low && me.BoostRemaining<=0,"Cheer is refused without enough Stamina and costs nothing");
-        me.Fatigue=ChaoRace.CheerCost;
-        check(!race.CanCheer("chosen") && !race.Cheer("chosen") && me.Fatigue==ChaoRace.CheerCost,
+        me.Fatigue=TamagochiRace.CheerCost;
+        check(!race.CanCheer("chosen") && !race.Cheer("chosen") && me.Fatigue==TamagochiRace.CheerCost,
             "Race cheer cannot charge its fee when no Stamina would remain for even one boosted step");
         var atGate=Field("race-crab-pool-1",Athlete(650));
         var approaching=atGate.Entrants[0];
@@ -69,18 +69,18 @@ internal static class RaceStaminaChecks
         bool rejected=!atGate.CanCheer(approaching.Id) && !atGate.Cheer(approaching.Id);
         check(!approaching.Traversal.OwnsMovement && approaching.Distance>=entry-.0001f && rejected && approaching.Fatigue==gateBar,
             "A race cheer cannot charge Stamina on the frame before a water entrance takes ownership");
-        me.Fatigue=0;check(!race.Cheer("chosen") && me.Winded,"An exhausted Chao cannot be boosted");
+        me.Fatigue=0;check(!race.Cheer("chosen") && me.Winded,"An exhausted Tamagochi cannot be boosted");
         var fallen=Field("race-crab-pool-1",Athlete(400));fallen.Step(4);fallen.Trip(fallen.Entrants[0]);float spare=fallen.Entrants[0].Fatigue;
-        check(!fallen.Cheer("chosen") && fallen.Entrants[0].BoostRemaining==0 && fallen.Entrants[0].Fatigue==spare,"A fallen Chao is not boosted and is not charged");
+        check(!fallen.Cheer("chosen") && fallen.Entrants[0].BoostRemaining==0 && fallen.Entrants[0].Fatigue==spare,"A fallen Tamagochi is not boosted and is not charged");
         int presses=0;var mash=Field("race-crab-pool-1",Athlete(400));var masher=mash.Entrants[0];
         for(int i=0;i<600 && !mash.Finished;i++){if(mash.Cheer("chosen"))presses++;mash.Step(1f/60);}
         check(presses>0 && masher.Fatigue>=0 && (masher.Winded ? masher.BoostRemaining==0 : true),"Mashing cheer cannot boost past an empty bar");
         // The boost multiplies the pace of the current section: a strong swimmer gains more in water.
         var swimmer=new PetState{Swim=700,Energy=100};var runner=new PetState{Energy=100};
-        check(ChaoRace.Pace(swimmer,RaceSurface.Swim,1)*ChaoRace.CheerBoost>ChaoRace.Pace(runner,RaceSurface.Swim,1)*ChaoRace.CheerBoost*3,"A cheer boosts the actual section pace, so strong Swim stays useful in water");
+        check(TamagochiRace.Pace(swimmer,RaceSurface.Swim,1)*TamagochiRace.CheerBoost>TamagochiRace.Pace(runner,RaceSurface.Swim,1)*TamagochiRace.CheerBoost*3,"A cheer boosts the actual section pace, so strong Swim stays useful in water");
 
         // 6. Exhaustion: at least 80% slower, never stopped, and it does not wear off.
-        var pet=Athlete(300);check(ChaoRace.Pace(pet,RaceSurface.Run,0)<=ChaoRace.Pace(pet,RaceSurface.Run,1)*.2f+1e-5f && ChaoRace.Pace(pet,RaceSurface.Run,0)>0,"An empty bar removes at least 80% of the pace but the Chao keeps moving");
+        var pet=Athlete(300);check(TamagochiRace.Pace(pet,RaceSurface.Run,0)<=TamagochiRace.Pace(pet,RaceSurface.Run,1)*.2f+1e-5f && TamagochiRace.Pace(pet,RaceSurface.Run,0)>0,"An empty bar removes at least 80% of the pace but the Tamagochi keeps moving");
         var slow=Field("race-crab-pool-1",new PetState{Energy=100});var crawler=slow.Entrants[0];while(!crawler.Winded)slow.Step(.05f);
         slow.Step(3);float early=crawler.Speed;slow.Step(20);
         check(crawler.Winded && crawler.FinishedAt<0 ? crawler.Speed<=early*1.05f && crawler.Speed>0 : crawler.FinishedAt>0,"Speed stays at the exhausted pace for the rest of the race");
@@ -94,26 +94,26 @@ internal static class RaceStaminaChecks
         bool ordered=true,crawledHome=true;foreach(string course in Courses)
         {
             var trial=Field("race-"+course+"-1",new PetState{Energy=100});var weakRun=Measure(trial);
-            // The untrained Chao empties its bar, stays exhausted to the line and still gets a real finish time.
+            // The untrained Tamagochi empties its bar, stays exhausted to the line and still gets a real finish time.
             crawledHome&=weakRun.WindedAt>0 && !weakRun.Refilled && weakRun.Finish>0 && weakRun.Finish<trial.TimeLimit && trial.Entrants[0].Winded && trial.Entrants[0].Place==8;
             var board=trial.Standings;ordered&=board.Select(e=>e.Place).SequenceEqual(Enumerable.Range(1,8));
             var done=board.Where(e=>e.FinishedAt>=0).ToArray();ordered&=done.Zip(done.Skip(1),(x,y)=>x.FinishedAt<=y.FinishedAt).All(v=>v) && board.Take(done.Length).SequenceEqual(done);
         }
         check(ordered,"Places follow finish times; any unfinished entrant ranks after every finisher");
-        check(crawledHome,"An untrained Chao runs out, crawls the rest without any refill and finishes inside the course limit");
+        check(crawledHome,"An untrained Tamagochi runs out, crawls the rest without any refill and finishes inside the course limit");
         var cut=Field("race-crab-pool-1",new PetState{Energy=100});cut.Step(3+cut.TimeLimit*.1f);var cutoff=cut.Entrants[0];
-        cut.Entrants.ForEach(e=>{if(e.FinishedAt<0 && e!=cutoff)e.FinishedAt=1;});typeof(ChaoRace).GetProperty("Time")!.SetValue(cut,3+cut.TimeLimit-.001f);cut.Step(1f/60);
-        check(cut.Finished && cutoff.FinishedAt<0 && cutoff.Place==8,"A Chao still on the course at the time limit is not given a finish");
+        cut.Entrants.ForEach(e=>{if(e.FinishedAt<0 && e!=cutoff)e.FinishedAt=1;});typeof(TamagochiRace).GetProperty("Time")!.SetValue(cut,3+cut.TimeLimit-.001f);cut.Step(1f/60);
+        check(cut.Finished && cutoff.FinishedAt<0 && cutoff.Place==8,"A Tamagochi still on the course at the time limit is not given a finish");
 
         // HUD values: the real share of the bar, never above full, empty at zero, no exhaustion banner after the line.
         var hud=new RaceEntrant("h","White",Athlete(300),1);bool shown=hud.StaminaFraction==1;hud.Fatigue=hud.Capacity*.4f;shown&=Math.Abs(hud.StaminaFraction-.4f)<1e-5f;
         hud.Fatigue=hud.Capacity*3;shown&=hud.StaminaFraction==1;hud.Fatigue=0;shown&=hud.StaminaFraction==0 && hud.OutOfEnergy;hud.FinishedAt=40;shown&=!hud.OutOfEnergy && hud.StaminaFraction==0;
         check(shown,"The Stamina bar shows the real share (0..100%) and OUT OF ENERGY only while still racing");
 
-        // 10. The race never writes the Chao's permanent stats or saved meters.
+        // 10. The race never writes the Tamagochi's permanent stats or saved meters.
         var own=Athlete(250);string snapshot=System.Text.Json.JsonSerializer.Serialize(SaveStore.Snapshot(own));
         var real=Field("race-block-canyon-1",own);Measure(real,.05f,r=>r.Time>5);
-        check(System.Text.Json.JsonSerializer.Serialize(SaveStore.Snapshot(own))==snapshot,"A race (with cheering) leaves the Chao's stats and saved state unchanged");
+        check(System.Text.Json.JsonSerializer.Serialize(SaveStore.Snapshot(own))==snapshot,"A race (with cheering) leaves the Tamagochi's stats and saved state unchanged");
     }
 
     // Balance table: weak / medium / strong on the four courses, each against the seven level rivals.

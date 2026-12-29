@@ -18,7 +18,7 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated grass check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("GRASS: "+description);}
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="grass-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="grass-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="grass-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="grass-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;team.Discoveries.AutoScan=false;team.Plays=false;MeadowWeather.Clear();MeadowWind.Still();

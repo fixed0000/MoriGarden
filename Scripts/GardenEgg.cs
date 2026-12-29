@@ -4,57 +4,57 @@ using Godot;
 
 namespace Mori;
 
-public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
+public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
 {
     public static readonly string[] Colors = { "White","Red","Orange","Yellow","Green","Cyan","Blue","Purple","Pink","Brown","Gray","Black" };
     public GardenEggState Data { get; init; } = null!;
     // U.8.5б: the player's hands, flight, offers, petting, call, voice and the autonomy loop live in the
-    // shared interaction layer (one per Chao); the names below are the owner's views of it.
-    private readonly ChaoInteractionLayer layer;
-    internal ChaoInteractionLayer Layer=>layer;
-    public GardenEgg(){ layer=new ChaoInteractionLayer(this); }
+    // shared interaction layer (one per Tamagochi); the names below are the owner's views of it.
+    private readonly TamagochiInteractionLayer layer;
+    internal TamagochiInteractionLayer Layer=>layer;
+    public GardenEgg(){ layer=new TamagochiInteractionLayer(this); }
     public bool InFlight => layer.InFlight;
     public bool Cracked => layer.Cracked;
-    public PetState? Chao => Data.Chao;
+    public PetState? Tamagochi => Data.Tamagochi;
     public Node3D Art => visual;
     // U.6 FIX: the shared impact contract decides rock bumps, hard landings and throws; upset is its display timer only.
-    internal ChaoImpact Impact=>layer.Impact;
+    internal TamagochiImpact Impact=>layer.Impact;
     public void ShowUpset(float duration=5) => layer.ShowUpset(duration);
     public float ShakeTime => layer.ShakeTime;
     private Node3D visual = null!;
     private Label3D? nameLabel;
-    // G.3B: the name sign is hidden while the exam camera looks at the Chao in the arms.
+    // G.3B: the name sign is hidden while the exam camera looks at the Tamagochi in the arms.
     internal void ShowNameSign(bool visible){if(nameLabel?.GetParent() is ProximitySign sign){sign.Suppressed=!visible;if(!visible)sign.Visible=false;}}
-    // U.8.1: the autonomy loop and its executors live in ChaoAutonomyExecutor; the names below are the
+    // U.8.1: the autonomy loop and its executors live in TamagochiAutonomyExecutor; the names below are the
     // owner's views of them (player interaction and checks still use them as before).
-    private ChaoAutonomyExecutor autonomy=>layer.Autonomy;
+    private TamagochiAutonomyExecutor autonomy=>layer.Autonomy;
     private float gait=>autonomy.GaitPhase; // read-only view (diagnostic probes read it by name)
-    private ChaoInterests interests=>autonomy.Interests;
-    private ChaoPillarVisit pillar=>autonomy.Perch;
-    private ChaoWander wander=>autonomy.Wander;
-    private ChaoSwimOuting swimOuting=>autonomy.SwimOuting;
-    internal ChaoSwimOuting SwimOuting=>swimOuting;
-    private ChaoWanderPause wanderPause=>autonomy.WanderPause;
-    private ChaoLeisure leisure=>autonomy.Leisure;
-    internal ChaoLeisure LeisureExecutor=>leisure;
+    private TamagochiInterests interests=>autonomy.Interests;
+    private TamagochiPillarVisit pillar=>autonomy.Perch;
+    private TamagochiWander wander=>autonomy.Wander;
+    private TamagochiSwimOuting swimOuting=>autonomy.SwimOuting;
+    internal TamagochiSwimOuting SwimOuting=>swimOuting;
+    private TamagochiWanderPause wanderPause=>autonomy.WanderPause;
+    private TamagochiLeisure leisure=>autonomy.Leisure;
+    internal TamagochiLeisure LeisureExecutor=>leisure;
     internal Vector3 WanderGoal=>autonomy.WanderGoal;
-    internal ChaoMotion Motion=>layer.Motion;
+    internal TamagochiMotion Motion=>layer.Motion;
     internal Node3D Visual=>visual;
     internal bool CalledByPlayer=>autonomy.Called;
     // Test hook: hand ordinary Wander a specific goal, as the regular goal picker would.
     internal void SetWanderGoal(Vector3 goal,float seconds)=>autonomy.SetWanderGoal(goal,seconds);
-    internal ChaoWander Wander=>wander;
+    internal TamagochiWander Wander=>wander;
     private bool reserved=>layer.Reserved;
-    private ChaoRest rest=>autonomy.Rest;
+    private TamagochiRest rest=>autonomy.Rest;
     private IslandNap islandNap=>autonomy.IslandNap;
     private FruitReaction fruitReaction=>autonomy.FruitReaction;
-    internal ChaoReservations BedSpaces { set=>rest.Spaces=value; }
-    internal ChaoReservations IslandSpaces { set => islandNap.Spaces=value; }
+    internal TamagochiReservations BedSpaces { set=>rest.Spaces=value; }
+    internal TamagochiReservations IslandSpaces { set => islandNap.Spaces=value; }
     internal void ConfuseOverOffer() => fruitReaction.Confuse();
-    internal bool CanAcceptFruit => Chao!=null && fruitReaction.CanAcceptFruit(Chao);
+    internal bool CanAcceptFruit => Tamagochi!=null && fruitReaction.CanAcceptFruit(Tamagochi);
     internal bool AnticipatesFruit => fruitReaction.AnticipatesFruit;
     internal void ClearUpset() => layer.Upset=0;
-    private ChaoMotion motion=>layer.Motion;
+    private TamagochiMotion motion=>layer.Motion;
     internal bool Distressed=>layer.Distress.Busy;
     private GardenActivityAdapter? activityAdapter;
     internal GardenActivityAdapter ActivityAdapter=>activityAdapter ??=new(this,()=>visual,interests,rest,leisure,motion,Data.Id,
@@ -68,13 +68,13 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     private bool held => layer.Held;
     internal bool IsCarried => held;
     internal GardenCourtship? Courtship { get; set; }
-    internal ChaoPillarVisit Perch => pillar; // test hook: start a chosen perch directly
-    private ChaoRising rising=>autonomy.Rising; // view (the twin probe reads it by name)
-    private ChaoTouch touch=>autonomy.Touch;
+    internal TamagochiPillarVisit Perch => pillar; // test hook: start a chosen perch directly
+    private TamagochiRising rising=>autonomy.Rising; // view (the twin probe reads it by name)
+    private TamagochiTouch touch=>autonomy.Touch;
     internal bool BeingPetted=>touch.Active;
     internal void ContinuePetting(bool held) => touch.Held=held;
     private AudioStreamPlayer3D swimSound = null!;
-    // U.6: the resident's sleep is a view of the shared rest cycle (owner: its ChaoRest executor).
+    // U.6: the resident's sleep is a view of the shared rest cycle (owner: its TamagochiRest executor).
     public bool Asleep
     {
         get=>layer.Asleep;
@@ -83,11 +83,11 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     internal bool SleepingView => Asleep || islandNap.IsNapping;
     // The garden loop sets its context for the duration of one garden step; a direct call outside
     // that loop (a check driving one resident) is a standalone step of its own.
-    internal ChaoSimulationContext? GardenPhysiology { get; set; }
-    private readonly ChaoSimulationContext standalonePhysiology=new("resident (direct)",ChaoRestContext.Garden);
+    internal TamagochiSimulationContext? GardenPhysiology { get; set; }
+    private readonly TamagochiSimulationContext standalonePhysiology=new("resident (direct)",TamagochiRestContext.Garden);
     private void StepPhysiology(float dt)
     {
-        if(Data.Chao is not {} state)return;
+        if(Data.Tamagochi is not {} state)return;
         var context=GardenPhysiology;
         if(context==null){context=standalonePhysiology;context.BeginStep();}
         state.Physiology.Step(context,dt);
@@ -99,25 +99,25 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     public bool CanPet => layer.CanPet;
 
     // U.8.5б: what this owner gives the interaction layer (its node, model, state and neighbours).
-    CharacterBody3D IChaoLayerOwner.Body=>this;
-    Node3D IChaoLayerOwner.Art=>visual;
-    PetState? IChaoLayerOwner.State=>Data.Chao;
-    bool IChaoLayerOwner.Hatched=>Data.Hatched;
-    string IChaoLayerOwner.Id=>Data.Id;
-    string IChaoLayerOwner.Color=>Data.Color;
+    CharacterBody3D ITamagochiLayerOwner.Body=>this;
+    Node3D ITamagochiLayerOwner.Art=>visual;
+    PetState? ITamagochiLayerOwner.State=>Data.Tamagochi;
+    bool ITamagochiLayerOwner.Hatched=>Data.Hatched;
+    string ITamagochiLayerOwner.Id=>Data.Id;
+    string ITamagochiLayerOwner.Color=>Data.Color;
     private GardenGame? SceneGarden=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
-    IChaoAutonomyLocation? IChaoLayerOwner.Location=>SceneGarden;
-    GardenActivityContext? IChaoLayerOwner.ActivityContext=>SceneGarden?.ActivityContext;
-    bool IChaoLayerOwner.WateringUsesBody=>SceneGarden?.GardenWateringUses(this)==true;
-    Node3D IChaoLayerOwner.World=>GetParent() as Node3D ?? this;
-    GardenActivityAdapter IChaoLayerOwner.Adapter=>ActivityAdapter;
-    GardenActivityAdapter? IChaoLayerOwner.AdapterIfCreated=>activityAdapter;
-    GardenCourtship? IChaoLayerOwner.Courtship=>Courtship;
-    AudioStreamPlayer3D IChaoLayerOwner.SwimSound=>swimSound;
-    ChaoAutonomyEnvironment IChaoLayerOwner.Environment=>SceneGarden?.ChaoEnvironment ?? ChaoAutonomyEnvironment.Garden;
-    void IChaoLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
-    void IChaoLayerOwner.Place(Vector3 at){ Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z; }
-    void IChaoLayerOwner.Hatch()
+    ITamagochiAutonomyLocation? ITamagochiLayerOwner.Location=>SceneGarden;
+    GardenActivityContext? ITamagochiLayerOwner.ActivityContext=>SceneGarden?.ActivityContext;
+    bool ITamagochiLayerOwner.WateringUsesBody=>SceneGarden?.GardenWateringUses(this)==true;
+    Node3D ITamagochiLayerOwner.World=>GetParent() as Node3D ?? this;
+    GardenActivityAdapter ITamagochiLayerOwner.Adapter=>ActivityAdapter;
+    GardenActivityAdapter? ITamagochiLayerOwner.AdapterIfCreated=>activityAdapter;
+    GardenCourtship? ITamagochiLayerOwner.Courtship=>Courtship;
+    AudioStreamPlayer3D ITamagochiLayerOwner.SwimSound=>swimSound;
+    TamagochiAutonomyEnvironment ITamagochiLayerOwner.Environment=>SceneGarden?.TamagochiEnvironment ?? TamagochiAutonomyEnvironment.Garden;
+    void ITamagochiLayerOwner.StepPhysiology(float dt)=>StepPhysiology(dt);
+    void ITamagochiLayerOwner.Place(Vector3 at){ Position=at; Data.X=at.X; Data.Y=at.Y; Data.Z=at.Z; }
+    void ITamagochiLayerOwner.Hatch()
     {
         bool was=Data.Hatched;
         Hatch();
@@ -134,10 +134,10 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     public override void _Ready()
     {
         rest.Actor=this;
-        rest.ChaoId=Data.Id;
+        rest.TamagochiId=Data.Id;
         CollisionLayer=0;
-        AddToGroup("GardenChao");
-        AddChild(ChaoBodyShape.For(Data.Chao,Vector3.One).Collider());
+        AddToGroup("GardenTamagochi");
+        AddChild(TamagochiBodyShape.For(Data.Tamagochi,Vector3.One).Collider());
         swimSound=SwimAudio.Attach(this);
         if (Data.Hatched) MakeHatchling();
         else
@@ -159,10 +159,10 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
 
     public void ReserveForOffer()=>layer.ReserveForOffer();
     public void FinishOffer()=>layer.FinishOffer();
-    public void EatPose(float remaining) => ImportedChao.EatPose(visual,remaining);
+    public void EatPose(float remaining) => ImportedTamagochi.EatPose(visual,remaining);
 
-    // The last step of the layer (the garden tells a hard bump of any Chao).
-    internal ChaoLayerStep LastStep { get; private set; }
+    // The last step of the layer (the garden tells a hard bump of any Tamagochi).
+    internal TamagochiLayerStep LastStep { get; private set; }
     public bool Advance(float dt,IEnumerable<FruitTree>? fruitSlots=null,ToyCar? toy=null,Vector3? fruitCarrier=null,
         ToyCar? rattle=null,ToyCar? flute=null,WateringCan? wateringCan=null,IEnumerable<ToyCar>? extraToys=null)
     {
@@ -180,15 +180,15 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         if(!Data.Hatched)
         {
             if(held || InFlight)return;
-            Data.Chao ??= CreateNewborn(true);
-            if(Data.Chao.AdvanceLife(dt))Hatch();
+            Data.Tamagochi ??= CreateNewborn(true);
+            if(Data.Tamagochi.AdvanceLife(dt))Hatch();
             return;
         }
-        if(Data.Chao is not {} state)return;
-        ImportedChao.ApplyDevelopment(visual,state);
+        if(Data.Tamagochi is not {} state)return;
+        ImportedTamagochi.ApplyDevelopment(visual,state);
         bool wasEgg=state.IsEgg,wasCocoon=state.InCocoon;string form=state.Form;
         if(!state.AdvanceLife(dt))return;
-        if(!wasEgg && !wasCocoon && state.CanAct && state.Form!="seed" && form==state.Form){ImportedChao.ApplyDevelopment(visual,state);return;}
+        if(!wasEgg && !wasCocoon && state.CanAct && state.Form!="seed" && form==state.Form){ImportedTamagochi.ApplyDevelopment(visual,state);return;}
         if(wasEgg && !state.IsEgg && GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
         RefreshArt();
     }
@@ -197,7 +197,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
     {
         if(Data.Hatched)return;
         Data.Hatched=true;
-        Data.Chao?.Hatch();
+        Data.Tamagochi?.Hatch();
         if(GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
         visual.QueueFree();
         MakeHatchling();
@@ -244,7 +244,7 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
         shell.Emitting=true;
     }
 
-    // preserve: an acting Chao stays an acting Chao (form or stage edited). Its executors, actions,
+    // preserve: an acting Tamagochi stays an acting Tamagochi (form or stage edited). Its executors, actions,
     // pose authority and paw contacts carry on with the new model; only a change of what the
     // body is (egg, hatching, death) ends what it was doing.
     public void RefreshArt(bool preserve=false)
@@ -264,14 +264,14 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
             label.QueueFree();
         }
         MakeHatchling();
-        ImportedChao.RebindPresentation(previousArt,visual,preserveInteraction:preserve);
-        if(Data.Chao is {} state)ImportedChao.BindPresentation(visual,state,id:Data.Id);
+        ImportedTamagochi.RebindPresentation(previousArt,visual,preserveInteraction:preserve);
+        if(Data.Tamagochi is {} state)ImportedTamagochi.BindPresentation(visual,state,id:Data.Id);
         previousArt.QueueFree();
     }
 
     private PetState CreateNewborn(bool egg)
     {
-        var state=new PetState { Name=Data.Color+" Chao",GardenEggs=new(),IsEgg=egg,EggSeconds=egg ? 28 : 0,
+        var state=new PetState { Name=Data.Color+" Tamagochi",GardenEggs=new(),IsEgg=egg,EggSeconds=egg ? 28 : 0,
             LikesToyCars=Data.Color is "Red" or "Yellow" or "White" or "Black",
             Sociability=(int)GD.RandRange(15,90),ActivityPreference=(int)GD.RandRange(1,5),
             Clumsy=GD.Randf()<.2f,Dexterous=GD.Randf()<.2f };
@@ -280,37 +280,37 @@ public partial class GardenEgg : CharacterBody3D, IChaoLayerOwner
 
     private void MakeHatchling()
     {
-        Data.Chao ??= CreateNewborn(false);
-        visual=BuildChaoArt(this,Data.Chao,Data.Color);
-        nameLabel=GardenArt.Sign(this,Data.Chao.Name,new(0,.63f,0),GardenArt.Cream);
+        Data.Tamagochi ??= CreateNewborn(false);
+        visual=BuildTamagochiArt(this,Data.Tamagochi,Data.Color);
+        nameLabel=GardenArt.Sign(this,Data.Tamagochi.Name,new(0,.63f,0),GardenArt.Cream);
     }
 
-    internal static Node3D BuildChaoArt(Node3D parent,PetState state,string color)
+    internal static Node3D BuildTamagochiArt(Node3D parent,PetState state,string color)
     {
         if(state.IsEgg)
         {var eggArt=new Node3D();parent.AddChild(eggArt);DrawShell(eggArt,Pigment(color),new(.31f,.43f,.31f),.215f);return eggArt;}
-        var art=state.CanAct ? ImportedChao.Build(parent,state.Form) : GardenArt.LifeShell(parent,state.IsEgg);
-        if(color=="Default"){ImportedChao.ApplyDevelopment(art,state);return art;}
-        ImportedChao.ApplyDevelopment(art,state);ImportedChao.SetIris(art,ImportedChao.IrisFor(color));
+        var art=state.CanAct ? ImportedTamagochi.Build(parent,state.Form) : GardenArt.LifeShell(parent,state.IsEgg);
+        if(color=="Default"){ImportedTamagochi.ApplyDevelopment(art,state);return art;}
+        ImportedTamagochi.ApplyDevelopment(art,state);ImportedTamagochi.SetIris(art,ImportedTamagochi.IrisFor(color));
         var bodyPaint=GardenArt.Material(Pigment(color));
         if (color=="Black")
         {
             bodyPaint.EmissionEnabled=true;
             bodyPaint.Emission=new Color("343743");
-            bodyPaint.EmissionEnergyMultiplier=ImportedChao.FirstModel ? .19f : .6f; // enough to see the round shapes
+            bodyPaint.EmissionEnergyMultiplier=ImportedTamagochi.FirstModel ? .19f : .6f; // enough to see the round shapes
         }
         foreach (var mesh in art.FindChildren("*","MeshInstance3D",true,false))
         {
             if (mesh is not MeshInstance3D part || part.GetParent() is EmotionOrb) continue;
             string name=part.Name;
-            if (ImportedChao.IsFacePart(name))
+            if (ImportedTamagochi.IsFacePart(name))
             {
                 // The eyes of the first model are dark to the edge; those of Pelmeshek have white around them.
-                if (color=="Black" && ImportedChao.FirstModel) AddEyeRim(part);
+                if (color=="Black" && ImportedTamagochi.FirstModel) AddEyeRim(part);
                 continue;
             }
             // "Entirely one colour": the wings too. The first model keeps its own wing picture.
-            if (!ImportedChao.IsWingMesh(name) || !ImportedChao.FirstModel) part.MaterialOverride=bodyPaint;
+            if (!ImportedTamagochi.IsWingMesh(name) || !ImportedTamagochi.FirstModel) part.MaterialOverride=bodyPaint;
         }
         return art;
     }

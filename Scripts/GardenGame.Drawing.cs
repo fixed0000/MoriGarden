@@ -5,8 +5,8 @@ using System.Linq;
 
 namespace Mori;
 
-// G.5: what the garden tells the drawing Chao (the Chao each one knows, through the owner's single
-// relationship record; each Chao's own colour; the garden's clock) and the notice when an album is full.
+// G.5: what the garden tells the drawing Tamagochi (the Tamagochi each one knows, through the owner's single
+// relationship record; each Tamagochi's own colour; the garden's clock) and the notice when an album is full.
 public partial class GardenGame
 {
     private bool drawingWorldBound;
@@ -14,18 +14,18 @@ public partial class GardenGame
     {
         if(drawingWorldBound)return;
         drawingWorldBound=true;
-        ChaoDrawing.PeersOf=DrawingPeers;
-        ChaoDrawing.TintOf=id=>DrawingTint(id);
-        ChaoDrawing.LookOf=DrawingLook;
-        ChaoDrawing.GardenClock=()=>pet.GardenSeconds;
-        ChaoDrawing.Finished=(chao,record,kept)=>
+        TamagochiDrawing.PeersOf=DrawingPeers;
+        TamagochiDrawing.TintOf=id=>DrawingTint(id);
+        TamagochiDrawing.LookOf=DrawingLook;
+        TamagochiDrawing.GardenClock=()=>pet.GardenSeconds;
+        TamagochiDrawing.Finished=(tamagochi,record,kept)=>
         {
-            if(!kept && ChaoAlbum.Full(chao))Notify($"{chao.Name}'s album is full ({ChaoAlbum.Capacity} drawings). The new drawing was not kept.",6);
+            if(!kept && TamagochiAlbum.Full(tamagochi))Notify($"{tamagochi.Name}'s album is full ({TamagochiAlbum.Capacity} drawings). The new drawing was not kept.",6);
         };
-        ChaoAlbum.InProgress=id=>ChaoDrawingStage.OfId(id) is {} d ? new(d.Title,d.Theme,d.Phase,d.Progress,d.Level) : null;
-        ChaoDanceBook.InProgress=id=>ChaoDanceStage.OfId(id) is {} n ? new(n.Performance.Title,n.Phase,n.Progress,n.Performance.Level,n.Performance.Sitting,n.Watchers) : null;
-        ChaoDanceWatcher.Affection=(watcher,dancer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,dancer))?.ScoreFrom(watcher) ?? 0;
-        ChaoDrawingWatcher.Affection=(watcher,drawer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,drawer))?.ScoreFrom(watcher) ?? 0;
+        TamagochiAlbum.InProgress=id=>TamagochiDrawingStage.OfId(id) is {} d ? new(d.Title,d.Theme,d.Phase,d.Progress,d.Level) : null;
+        TamagochiDanceBook.InProgress=id=>TamagochiDanceStage.OfId(id) is {} n ? new(n.Performance.Title,n.Phase,n.Progress,n.Performance.Level,n.Performance.Sitting,n.Watchers) : null;
+        TamagochiDanceWatcher.Affection=(watcher,dancer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,dancer))?.ScoreFrom(watcher) ?? 0;
+        TamagochiDrawingWatcher.Affection=(watcher,drawer)=>pet.SocialLinks.FirstOrDefault(l=>l.Matches(watcher,drawer))?.ScoreFrom(watcher) ?? 0;
     }
     private IReadOnlyList<DrawingPeer> DrawingPeers(string id)
     {
@@ -42,17 +42,17 @@ public partial class GardenGame
     // How one of the garden's pets looks right now, read from its model: colours, eyes, mouth, age and growth.
     internal PetLook? DrawingLook(string id)
     {
-        var state=id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Chao;
+        var state=id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Tamagochi;
         if(state==null)return null;
         var art=id=="main" ? friendArt : GardenResidents.FirstOrDefault(e=>e.Data.Id==id)?.Art;
         var look=PetLook.Plain(DrawingTint(id));look.Child=state.Form=="seed";look.Size=look.Child ? .91f : 1.06f;
-        if(id!="main")look.Iris=ImportedChao.IrisFor(pet.GardenEggs.First(e=>e.Id==id).Color).ToHtml(false);
-        if(id=="main" && MainChaoColor=="White" && !ImportedChao.FirstModel){look.Body=ImportedChao.DefaultSkin.ToHtml(false);look.Paws=ImportedChao.DefaultPaws.ToHtml(false);}
-        ImportedChao.ReadLook(art is {} shown && GodotObject.IsInstanceValid(shown) ? shown : null,look);
-        look.Mouth=(int)ImportedChao.MouthOf(id,state);
+        if(id!="main")look.Iris=ImportedTamagochi.IrisFor(pet.GardenEggs.First(e=>e.Id==id).Color).ToHtml(false);
+        if(id=="main" && MainTamagochiColor=="White" && !ImportedTamagochi.FirstModel){look.Body=ImportedTamagochi.DefaultSkin.ToHtml(false);look.Paws=ImportedTamagochi.DefaultPaws.ToHtml(false);}
+        ImportedTamagochi.ReadLook(art is {} shown && GodotObject.IsInstanceValid(shown) ? shown : null,look);
+        look.Mouth=(int)ImportedTamagochi.MouthOf(id,state);
         return look;
     }
-    // A Chao's own colour for a drawing of it: its body material if it has a plain colour, otherwise the
+    // A Tamagochi's own colour for a drawing of it: its body material if it has a plain colour, otherwise the
     // colour of the egg it hatched from.
     private string DrawingTint(string id)
     {
@@ -61,8 +61,8 @@ public partial class GardenGame
             foreach(var mesh in art.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>().Where(m=>m.Name.ToString().Contains("Body") || m.Name.ToString().StartsWith("Head_")))
                 if(mesh.GetActiveMaterial(0) is BaseMaterial3D {AlbedoTexture:null} material && material.AlbedoColor.V<.97f && material.AlbedoColor.S>.12f)
                     return material.AlbedoColor.ToHtml(false);
-        if(id=="main" && !ImportedChao.FirstModel)return ImportedChao.DefaultSkin.ToHtml(false);
-        string color=id=="main" ? MainChaoColor : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
+        if(id=="main" && !ImportedTamagochi.FirstModel)return ImportedTamagochi.DefaultSkin.ToHtml(false);
+        string color=id=="main" ? MainTamagochiColor : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
         return GardenEgg.Pigment(color).ToHtml(false);
     }
 }

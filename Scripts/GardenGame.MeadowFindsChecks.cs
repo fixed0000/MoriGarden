@@ -21,9 +21,9 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated finds check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("MEADOW_FINDS: "+description);}
             pet.GardenEggs.Clear();
-            pet.GardenEggs.Add(new(){Id="finds-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern",Personality=new(){Energetic=-40,Kindness=40}}});
-            pet.GardenEggs.Add(new(){Id="finds-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip",Personality=new(){Curious=60}}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=p.Fun=60;p.Curiosity=80;p.Initiative=500;}
+            pet.GardenEggs.Add(new(){Id="finds-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern",Personality=new(){Energetic=-40,Kindness=40}}});
+            pet.GardenEggs.Add(new(){Id="finds-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip",Personality=new(){Curious=60}}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=p.Fun=60;p.Curiosity=80;p.Initiative=500;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(5);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -59,7 +59,7 @@ public partial class GardenGame
                 }
                 GD.Print("MEADOW_FINDS_REVIEW_OK");GetTree().Quit();return;
             }
-            var plan=new DiscoveryPlan(DiscoveryChoice.Approach,0,false,false);var feelings=new HashSet<ChaoFindFeeling>();int turn=0;
+            var plan=new DiscoveryPlan(DiscoveryChoice.Approach,0,false,false);var feelings=new HashSet<TamagochiFindFeeling>();int turn=0;
             foreach(var (find,item) in items)
             {
                 finds.CancelAll("Fixture");var at=item.GlobalPosition;var observer=nav.Nearest(at+new Vector3(-1,0,3.6f));player.Position=observer;

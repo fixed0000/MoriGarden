@@ -6,9 +6,9 @@ namespace Mori;
 
 internal sealed class DiscoveryReservations
 {
-    private readonly ChaoReservations registry;
+    private readonly TamagochiReservations registry;
     private readonly string area;
-    internal DiscoveryReservations(ChaoReservations registry,string area){this.registry=registry;this.area=area;}
+    internal DiscoveryReservations(TamagochiReservations registry,string area){this.registry=registry;this.area=area;}
     internal int Count=>registry.Entries.Count(row=>row.Request.Key.Area==area && row.Request.Key.Kind=="Discovery slot");
     internal Vector3? Reserve(DiscoveryInterest item,ExpeditionCompanion pet,ExpeditionNavigation nav,IEnumerable<ExpeditionCompanion> team,bool commit=true)
         =>Reserve(item,pet,nav,team,out _,commit);
@@ -54,13 +54,13 @@ internal sealed class DiscoveryReservations
     internal bool Owns(ResourceReservation lease)=>registry.Owns(lease);
     // A shared handover rebinds the lease (new reservation id, same key and action).
     internal ResourceReservation? Current(ResourceReservation? lease)=>lease==null ? null : registry.Find(lease.Request.Key);
-    internal bool HeldBy(ResourceReservation lease,ChaoAction? action)=>
+    internal bool HeldBy(ResourceReservation lease,TamagochiAction? action)=>
         action!=null && registry.Find(lease.Request.Key) is {} current && current.Owner.ActionId==action.Id;
     // The slot reserved during the choice becomes the study action's lease, released by its cleanup.
-    internal ResourceReservation? Adopt(ResourceReservation lease,ExpeditionCompanion pet,ChaoAction action)=>
+    internal ResourceReservation? Adopt(ResourceReservation lease,ExpeditionCompanion pet,TamagochiAction action)=>
         registry.AdoptForAction(lease,pet.Lifecycle,action,nameof(DiscoverySession));
     internal void Release(ResourceReservation? lease)
     {
-        if(Current(lease) is {} current && current.Owner.ChaoId==lease!.Owner.ChaoId)registry.Release(current);
+        if(Current(lease) is {} current && current.Owner.TamagochiId==lease!.Owner.TamagochiId)registry.Release(current);
     }
 }

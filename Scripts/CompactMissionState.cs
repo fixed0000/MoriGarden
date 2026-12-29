@@ -64,8 +64,8 @@ public static class GreenhouseRules
 }
 public static class PuzzleReasoning
 {
-    public static ChaoDeliberationProfile Deliberation(PetState state,string action="mechanism",float familiarity=0,float experience=0) =>
-        ChaoDecisionEngine.Deliberate(state,new(action,"Evaluate mechanism",1-familiarity,
+    public static TamagochiDeliberationProfile Deliberation(PetState state,string action="mechanism",float familiarity=0,float experience=0) =>
+        TamagochiDecisionEngine.Deliberate(state,new(action,"Evaluate mechanism",1-familiarity,
             familiarity,experience,.85f,.25f,3));
     public static float ActionChance(PetState state)=>Math.Clamp((.12f+.35f*state.Initiative/990f+.32f*state.IntelligenceAbility/990f+
         .13f*DiscoveryDecisions.Curiosity(state))*(.5f+.5f*state.Energy/100),.05f,.94f);

@@ -21,7 +21,7 @@ public partial class GardenGame
             pet=new PetState { Name="Mori",Run=180,Curiosity=95,Initiative=950,Intelligence=950,Sociability=100,Bond=90 };
             pet.GardenEggs.Clear();
             for(int i=1;i<count;i++)pet.GardenEggs.Add(new() { Id="greenhouse-test-"+i,Hatched=true,Color=i==1 ? "Black" : "Yellow",X=i+3,Z=5,
-                Chao=new() { Run=160,Curiosity=95,Initiative=900,Intelligence=900,Sociability=100,Bond=85 } });
+                Tamagochi=new() { Run=160,Curiosity=95,Initiative=900,Intelligence=900,Sociability=100,Bond=85 } });
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             foreach(var id in pet.Expedition.LastTeamIds.Skip(1)){var link=pet.SocialLink("main",id,true)!;link.Met=true;link.Score=70;}
             carrying=false;paused=false;slotMode=SlotMode.Closed;travel.ExpeditionArea=area;SwitchZone(GardenZone.Expedition,restoring:true);
@@ -80,10 +80,10 @@ public partial class GardenGame
                 var intake=SiteMission!.Elements.First(e=>e.Id==GreenhouseRules.Intake);
                 helper.Body.Position=intake.Position+Vector3.Back*2.6f;helper.SetIntent(ExpeditionIntent.Observe,helper.Body.Position,100);
                 Stand(GreenhouseRules.Intake);_UnhandledKeyInput(new InputEventKey { PhysicalKeycode=Key.F,Pressed=true });
-                if(!expeditionTeam.Discoveries.Sessions.Any(s=>s.Requested))throw new Exception("An inexperienced Chao could not accept a useful request");
+                if(!expeditionTeam.Discoveries.Sessions.Any(s=>s.Requested))throw new Exception("An inexperienced Tamagochi could not accept a useful request");
                 Step(1800,true);
-                if(SiteMission.Progress.Element(GreenhouseRules.Intake).Value!=1 || SiteMission.ChaoActions<1 || helper.Recoveries!=0)
-                    throw new Exception($"Requested Chao action failed for {count}: {helper.RouteDebug}, {string.Join(';',expeditionTeam.Discoveries.Events)}");
+                if(SiteMission.Progress.Element(GreenhouseRules.Intake).Value!=1 || SiteMission.TamagochiActions<1 || helper.Recoveries!=0)
+                    throw new Exception($"Requested Tamagochi action failed for {count}: {helper.RouteDebug}, {string.Join(';',expeditionTeam.Discoveries.Events)}");
                 // Natural initiative uses ordinary perception and weighted decisions, not a forced-use command.
                 Fixture(count);var actor=expeditionTeam!.Members[0];intake=SiteMission!.Elements.First(e=>e.Id==GreenhouseRules.Intake);
                 actor.Body.Position=intake.Position+Vector3.Back*2;actor.Body.Rotation=new(0,Mathf.Pi,0);actor.SetIntent(ExpeditionIntent.Observe,actor.Body.Position,100);
@@ -93,9 +93,9 @@ public partial class GardenGame
                 {
                     pet.Expedition.ExplorationSeconds+=130;
                     expeditionTeam!.Discoveries.Scan(actor);
-                    Step(2100,true);tried=SiteMission!.ChaoActions>0;
+                    Step(2100,true);tried=SiteMission!.TamagochiActions>0;
                 }
-                if(!tried || SiteMission!.Progress.Element(GreenhouseRules.Intake).Value!=1)throw new Exception("Independent Chao never attempted a useful mechanism");
+                if(!tried || SiteMission!.Progress.Element(GreenhouseRules.Intake).Value!=1)throw new Exception("Independent Tamagochi never attempted a useful mechanism");
                 if(count>1)
                 {
                     Fixture(count);var dial=SiteMission!.Elements.First(e=>e.Id==GreenhouseRules.Diverter);
@@ -117,13 +117,13 @@ public partial class GardenGame
                         Step(2400,true);
                         shared=expeditionTeam.Discoveries.Events.Any(e=>e.Action=="invited peer");
                     }
-                    if(!shared || pet.Expedition.Memory(buddy.Pet.Id).Find(dial.Interest.Definition.Id)==null || SiteMission.ChaoActions<1)
-                        throw new Exception("Friendly Chao did not jointly inspect and operate a mission mechanism");
+                    if(!shared || pet.Expedition.Memory(buddy.Pet.Id).Find(dial.Interest.Definition.Id)==null || SiteMission.TamagochiActions<1)
+                        throw new Exception("Friendly Tamagochi did not jointly inspect and operate a mission mechanism");
                     var record=pet.Expedition.Memory(buddy.Pet.Id);var prior=dial.Interest.Definition;
                     record.Notice(prior.Id,pet.Expedition.ExplorationSeconds,prior.Revision);
                     Operate(GreenhouseRules.Intake);
                     if(dial.Interest.Definition.Revision<=prior.Revision || !record.CanConsider(dial.Interest.Definition,pet.Expedition.ExplorationSeconds))
-                        throw new Exception("Chao could not notice a changed irrigation system");
+                        throw new Exception("Tamagochi could not notice a changed irrigation system");
                 }
                 // The movable body must move through collision tests, not snap to a destination.
                 var crate=SiteMission.Counterweight;var plate=SiteMission.Elements.First(e=>e.Id==GreenhouseRules.Plate);
@@ -136,9 +136,9 @@ public partial class GardenGame
                 crate.Position=plate.Position+Vector3.Up*.01f;crate.Capture();AdvanceSiteMission(1f/60);
                 if(!SiteMission.PlateDown)throw new Exception("The positioned counterweight did not hold its pressure plate");
                 var m=expeditionTeam!.Members[0];m.Body.Position=new(14.2f,0,10);m.Body.Rotation=new(0,Mathf.Pi/2,0);
-                var motion=new ChaoMotion { GardenPond=false };
+                var motion=new TamagochiMotion { GardenPond=false };
                 for(int i=0;i<240;i++)motion.Step(m.Body,Vector3.Right*5,m.Pet.State,false,false,1f/60,false,out _);
-                if(m.Body.Position.X>14.9f || m.Body.Position.X<14.3f)throw new Exception("A Chao crossed the greenhouse wall or never approached it");
+                if(m.Body.Position.X>14.9f || m.Body.Position.X<14.3f)throw new Exception("A Tamagochi crossed the greenhouse wall or never approached it");
                 player.Position=new(14,0,10);cameraRig.Yaw=Mathf.Pi/2;cameraRig.Distance=6;cameraRig.Follow(player.Position,0,true);
                 if(camera.GlobalPosition.X>14.9f || !camera.GlobalPosition.IsFinite())throw new Exception("The greenhouse wall did not protect the camera");
             }

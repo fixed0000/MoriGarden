@@ -23,7 +23,7 @@ public static partial class TinyAreas
         props.AddRange(Arch("shared/props/arch_wood",1350,1010,58));
         props.AddRange(Arch("shared/props/arch_wood",450,1010,58));
         props.Add(Flat("areas/plaza/stadium_pad",1335,430));
-        props.Add(Flat("shared/props/stepping_stone",395,490)); // G.3A: the way west to the Chao Academy
+        props.Add(Flat("shared/props/stepping_stone",395,490)); // G.3A: the way west to the Tamagochi Academy
         props.Add(new TinyProp("areas/plaza/monument",V(900,640),1,new TinyEllipse(V(900,632),V(70,32)),Label:"MORI WORLD"));
         props.Add(new TinyProp("areas/plaza/shop_stall",V(470,640),1,new TinyRect(V(380,590),V(560,652)),Label:"EGG SHOP"));
         for(int i=0;i<8;i++)props.Add(Flat("shared/props/stepping_stone",900+(i%2==0 ? -14 : 14),330+i*38));
@@ -57,7 +57,7 @@ public static partial class TinyAreas
                 new TinyArrival("meadow-plaza",V(570,880),V(1,-1)),
                 new TinyArrival("academy-plaza",V(500,470),V(1,0))},
             RestSpots=new[]{V(720,860),V(1080,860)},
-            ChaoSlots=new[]{V(780,760),V(1020,760),V(900,880),V(700,700),V(1100,700),V(820,960),V(980,960),V(620,760),V(1180,760),V(900,470)},
+            TamagochiSlots=new[]{V(780,760),V(1020,760),V(900,880),V(700,700),V(1100,700),V(820,960),V(980,960),V(620,760),V(1180,760),V(900,470)},
             CameraZoom=1,EdgeColour="4d8648"
         };
     }

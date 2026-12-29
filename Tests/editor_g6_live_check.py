@@ -1,4 +1,4 @@
-"""G.6: the Chao Editor's Lessons tab (Dancing) against the real running game on an isolated COPIED profile.
+"""G.6: the Tamagochi Editor's Lessons tab (Dancing) against the real running game on an isolated COPIED profile.
 Usage: python Tests/editor_g6_live_check.py <repo> <source-pet.json> <profile-dir-in-artifacts> [<screenshot-dir>]
 Checks: Dancing is published as an implemented skill (0..5) with the meaning of the level and the six qualities;
 a Pet in the dancing class shows its lesson; a dance that begins by itself is seen while it goes on; 0 stops it
@@ -17,22 +17,22 @@ profile.mkdir(parents=True, exist_ok=True)
 if shots:
     shots.mkdir(parents=True, exist_ok=True)
 data = json.loads(source.read_text(encoding="utf-8-sig"))
-hatched = sorted((e for e in data["GardenEggs"] if e.get("Hatched") and e.get("Chao")), key=lambda e: e["Id"])
+hatched = sorted((e for e in data["GardenEggs"] if e.get("Hatched") and e.get("Tamagochi")), key=lambda e: e["Id"])
 pupil = hatched[0]["Id"]
 dancers = [e["Id"] for e in hatched[1:]]
 for egg in hatched[1:]:  # masters in good spirits, so that a dance begins by itself soon
-    egg["Chao"].setdefault("Skills", {})["dancing"] = 5
-    egg["Chao"].update(Energy=95, Fullness=95, Joy=75, Fun=35)
-hatched[0]["Chao"].setdefault("Skills", {})["dancing"] = 1
-data["Academy"] = {"ActiveSeconds": 5500, "Receipts": [], "Students": [{"Id": "g6-live-pupil", "ChaoId": pupil, "LessonId": "dancing",
+    egg["Tamagochi"].setdefault("Skills", {})["dancing"] = 5
+    egg["Tamagochi"].update(Energy=95, Fullness=95, Joy=75, Fun=35)
+hatched[0]["Tamagochi"].setdefault("Skills", {})["dancing"] = 1
+data["Academy"] = {"ActiveSeconds": 5500, "Receipts": [], "Students": [{"Id": "g6-live-pupil", "TamagochiId": pupil, "LessonId": "dancing",
     "Level": 2, "Seat": 0, "ProgressSeconds": 90, "Status": "Learning", "Granted": False, "HomeArea": "garden", "EnrolledAt": 5410}]}
 (profile / "pet.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-for extra in ("pet.json.bak", "chao-editor-state.json", "chao-editor-request.json"):
+for extra in ("pet.json.bak", "tamagochi-editor-state.json", "tamagochi-editor-request.json"):
     (profile / extra).unlink(missing_ok=True)
 
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
-spec = importlib.util.spec_from_file_location("chao_editor_g6_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_g6_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 g2b = (repo / "Tests/editor_g2b_live_check.py").read_text(encoding="utf-8")
 import tkinter as tk
@@ -61,14 +61,14 @@ exec(g2b[g2b.index("def start_game"):g2b.index("def state")], {**globals(), "eng
 def state():
     for _ in range(20):
         try:
-            return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+            return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             time.sleep(.05)
     raise RuntimeError("no snapshot")
 
 
 def row(ident):
-    return next((c for c in state()["chao"] if c["id"] == ident), None)
+    return next((c for c in state()["tamagochi"] if c["id"] == ident), None)
 
 
 def dancing(ident):
@@ -88,7 +88,7 @@ def set_level(ident, value):
 def select(ident):
     editor.list.selection_clear(0, "end")
     editor.list.selection_set(editor.list_ids.index(ident))
-    editor.select_chao(None)
+    editor.select_tamagochi(None)
     pump(.5)
 
 
@@ -120,7 +120,7 @@ def stop_game():
 
 start()
 atexit.register(stop_game)
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(pump(90, lambda: editor.connection_state == "Connected" and editor.snapshot is not None), "editor connects to the running game")
 first = dancing(dancers[0])
 details = (first.get("creative") or {}).get("dance") or {}
@@ -166,7 +166,7 @@ if seen:
     select(who)
     log("performing now" in editor.lesson_text.get() and "Dancing now:" in editor.lesson_text.get(), "the editor shows the dance in progress")
     shot("editor-lessons-dancing-now")
-    before = {c["id"]: dancing(c["id"])["level"] for c in state()["chao"]}
+    before = {c["id"]: dancing(c["id"])["level"] for c in state()["tamagochi"]}
     pending = active(who) is not None
     set_level(who, 0)
     log(pump(20, lambda: editor.pending is None) and state()["status"] == "Applied", "Dancing 0 is applied by the game" + ("" if pending else " (the dance had just ended)"))
@@ -189,11 +189,11 @@ shot("editor-lessons-dancing-level4")
 # Closed: nothing is written. Started again: the level is still there.
 stop_game()
 log(pump(40, lambda: editor.connection_state != "Connected"), "the editor notices that the game is closed")
-files = {f: (profile / f).read_bytes() for f in ("pet.json", "chao-editor-request.json") if (profile / f).exists()}
+files = {f: (profile / f).read_bytes() for f in ("pet.json", "tamagochi-editor-request.json") if (profile / f).exists()}
 editor.skill_variables["dancing"][0].set("1"); editor.apply(); pump(1)
 log(all((profile / f).read_bytes() == b for f, b in files.items()), "without a connection nothing is written")
 saved = json.loads((profile / "pet.json").read_text(encoding="utf-8-sig"))
-log(next(e for e in saved["GardenEggs"] if e["Id"] == who)["Chao"]["Skills"].get("dancing") == 4, "the level is in the save")
+log(next(e for e in saved["GardenEggs"] if e["Id"] == who)["Tamagochi"]["Skills"].get("dancing") == 4, "the level is in the save")
 start()
 log(pump(90, lambda: editor.connection_state == "Connected" and row(who) is not None) and dancing(who)["level"] == 4, "after a restart the game still has level 4")
 stop_game()

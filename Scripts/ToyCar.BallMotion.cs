@@ -6,11 +6,11 @@ using Godot;
 
 namespace Mori;
 
-// Beach-ball physics. One motion owner at a time: the player's hands (Hold), a Chao's paws
+// Beach-ball physics. One motion owner at a time: the player's hands (Hold), a Tamagochi's paws
 // (GrabBall/CarryBall) or the ball's own integration (AdvanceBall). The generic ThrowMotion
 // item arc is never used for the ball: a player throw also becomes ball physics.
 //   Free    - resting on the ground;
-//   Held    - in the player's hands or a Chao's paws, no integration;
+//   Held    - in the player's hands or a Tamagochi's paws, no integration;
 //   Rolling - moving along the ground (kicks), floor contacts slide;
 //   Tossed  - released into the air from paws or hands; floor impacts bounce until it settles.
 public partial class ToyCar
@@ -23,13 +23,13 @@ public partial class ToyCar
         Vector3 Contact(float side)=>centre+(right*side-up*drop-forward*back).Normalized()*BallRadius;
         return (Contact(-1),Contact(1));
     }
-    // Two-paw hold of the ball, found with ChaoArmReview --prop-search (MORI_SEARCH=ball) against
+    // Two-paw hold of the ball, found with TamagochiArmReview --prop-search (MORI_SEARCH=ball) against
     // the real body, head and feet surfaces and natural arm reach of all five test forms: centre
-    // in body units in front of the Chao, paws on the rear half of the ball's sides.
+    // in body units in front of the Tamagochi, paws on the rear half of the ball's sides.
     internal static readonly Vector3 BallCarry=new(0,.13f,.22f), BallRaised=new(0,.17f,.24f);
     internal const float BallContactBack=2f, BallContactDrop=-.25f;
     // Picking up from / putting down on the ground (MORI_SEARCH=ballpick, 8% clearance margin):
-    // the ball lies this far in front (body units). The ball reaches the middle of a Chao's body,
+    // the ball lies this far in front (body units). The ball reaches the middle of a Tamagochi's body,
     // so leaning the body forward would put the chin into it: only the head looks down.
     internal const float BallGroundReach=.235f, BallPickLean=0f;
     private Node3D? ballSpin;
@@ -56,36 +56,36 @@ public partial class ToyCar
     internal void StopRolling(){ballVelocity=Vector3.Zero;ballTossed=false;}
     private void StartBallPlay()
     {
-        if(ballStarted || playChao==null)return;
-        ballStarted=true;playChao.EnjoyPlay(.5f,ItemName);playChao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
+        if(ballStarted || playTamagochi==null)return;
+        ballStarted=true;playTamagochi.EnjoyPlay(.5f,ItemName);playTamagochi.ObserveEvent(TamagochiStateEvent.PlayStarted,ItemName);
     }
     internal bool PushBall(CharacterBody3D actor,Vector3 direction,float speed)
     {
         var gap=Position-actor.Position;gap.Y=0;direction.Y=0;
         if(!IsBeachBall || held || inFlight || ballHolder!=null || ballTossed || Mathf.Abs(Position.Y-actor.Position.Y)>.18f || gap.Length()>.46f || gap.Length()<.20f || direction.LengthSquared()<.01f || gap.Normalized().Dot(direction.Normalized())<.15f)return false;
         StartBallPlay();
-        ballVelocity=direction.Normalized()*Mathf.Clamp(speed,.45f,1.8f);BallContacts++;ChaoSounds.Play(this,"ball");return true;
+        ballVelocity=direction.Normalized()*Mathf.Clamp(speed,.45f,1.8f);BallContacts++;TamagochiSounds.Play(this,"ball");return true;
     }
     // Paw contacts for a holder facing along its own basis, assigned to the paw on each side.
     internal static (Vector3 Left,Vector3 Right) HoldContacts(CharacterBody3D holder,Node3D art,Vector3 centre)
     {
         var basis=holder.GlobalBasis.Orthonormalized();
         var (minus,plus)=PawContacts(centre,basis.X,Vector3.Up,basis.Z,BallContactDrop,BallContactBack);
-        bool leftMinus=!ChaoGrip.Shoulder(art,false,out var l,out _) || !ChaoGrip.Shoulder(art,true,out var r,out _) || (l-r).Dot(basis.X)<0;
+        bool leftMinus=!TamagochiGrip.Shoulder(art,false,out var l,out _) || !TamagochiGrip.Shoulder(art,true,out var r,out _) || (l-r).Dot(basis.X)<0;
         return leftMinus ? (minus,plus) : (plus,minus);
     }
     // Hold point (ball centre) for this holder; `raised` is the top of the arm swing.
     internal static Vector3 HoldCentre(CharacterBody3D holder,Node3D art,bool raised)=>
         holder.GlobalPosition+holder.GlobalBasis.Orthonormalized()*((raised ? BallRaised : BallCarry)*BodySize(art));
-    // Where the ball rests on the ground when this Chao picks it up or puts it down.
+    // Where the ball rests on the ground when this Tamagochi picks it up or puts it down.
     internal static Vector3 GroundCentre(CharacterBody3D holder,Node3D art,float floor,float further=0)
     {
         float stand=GroundStand(holder,art);if(float.IsNaN(stand))stand=BallGroundReach;
         var at=holder.GlobalPosition+holder.GlobalBasis.Orthonormalized().Z*((stand+further)*BodySize(art).Z);at.Y=floor+BallRadius;return at;
     }
-    // The closest ground distance (body units, from the feet) at which this Chao can take the
+    // The closest ground distance (body units, from the feet) at which this Tamagochi can take the
     // ball in both paws without the ball touching its real body or head surfaces (12% clearance: about 1.4 cm, covering the soft-body sway after a stop),
-    // measured once on the Chao's own meshes and cached until its size changes. NaN: this body
+    // measured once on the Tamagochi's own meshes and cached until its size changes. NaN: this body
     // cannot hold the beach ball with two paws (the toss variant is then not chosen for it).
     private sealed class GroundFit {public Vector3 Size=-Vector3.One;public float Stand=float.NaN;}
     private static readonly ConditionalWeakTable<Node3D,GroundFit> groundFits=new();
@@ -97,10 +97,10 @@ public partial class ToyCar
         var size=BodySize(art);var fit=groundFits.GetValue(art,_=>new());
         if((fit.Size-size).Abs().MaxAxisIndex() is var axis && Mathf.Abs((fit.Size-size)[(int)axis])<.03f)return fit.Stand;
         fit.Size=size;fit.Stand=float.NaN;
-        if(art is not ImportedChao model){fit.Stand=BallGroundReach;return fit.Stand;}
+        if(art is not ImportedTamagochi model){fit.Stand=BallGroundReach;return fit.Stand;}
         // Measured on the ordinary standing pose (its executor re-poses it within the same frame).
-        ImportedChao.MovePose(art,0,false,false,false,false,false,false);
-        var solid=ChaoBodyGeometry.Capture(model);var forward=holder.GlobalBasis.Orthonormalized().Z;forward.Y=0;forward=forward.Normalized();
+        ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
+        var solid=TamagochiBodyGeometry.Capture(model);var forward=holder.GlobalBasis.Orthonormalized().Z;forward.Y=0;forward=forward.Normalized();
         for(float d=.20f;d<=.34f;d+=.005f)
         {
             var centre=holder.GlobalPosition+forward*(d*size.Z);centre.Y=holder.GlobalPosition.Y+BallRadius;
@@ -111,7 +111,7 @@ public partial class ToyCar
         return fit.Stand;
     }
     internal static bool PawsReach(CharacterBody3D holder,Node3D art,Vector3 centre)
-    {var (l,r)=HoldContacts(holder,art,centre);return ChaoGrip.Reachable(art,l,r);}
+    {var (l,r)=HoldContacts(holder,art,centre);return TamagochiGrip.Reachable(art,l,r);}
     internal bool CanGrabBall(CharacterBody3D holder,Node3D art)=>IsBeachBall && !held && !inFlight && ballHolder==null && PawsReach(holder,art,BallCentre);
     // Contact: both paws touch the ball where it is; from now on the paws own its motion.
     internal bool GrabBall(CharacterBody3D holder,Node3D art)
@@ -130,7 +130,7 @@ public partial class ToyCar
     {
         if(ballHolder!=holder || !velocity.IsFinite())return false;
         ballHolder=null;ballVelocity=velocity;ballTossed=velocity.Y>.25f;BallOnGround=false;BallReleases++;
-        if(contact){StartBallPlay();BallContacts++;ChaoSounds.Play(this,"ball");}
+        if(contact){StartBallPlay();BallContacts++;TamagochiSounds.Play(this,"ball");}
         return true;
     }
     // Interruption: the ball leaves the paws with no push and falls under its own physics.
@@ -139,14 +139,14 @@ public partial class ToyCar
         if(ballHolder==null || holder!=null && ballHolder!=holder)return;
         ballHolder=null;ballVelocity=Vector3.Zero;ballTossed=false;BallOnGround=false;catcher=null;catchWindow=null;
     }
-    // While the ball falls, the waiting Chao's paws close on it at the first moment it is within
+    // While the ball falls, the waiting Tamagochi's paws close on it at the first moment it is within
     // their reach (tested at every physics substep, so a fast ball is not skipped over).
     internal void AwaitCatch(CharacterBody3D? who,Func<Vector3,bool>? window){catcher=who;catchWindow=window;}
     internal bool AwaitingCatch=>catcher!=null && catchWindow!=null;
     internal bool AwaitingCatchBy(CharacterBody3D who)=>catcher==who;
-    // Chao bodies are not physics colliders for the ball (collision layer 0), so a ball session
+    // Tamagochi bodies are not physics colliders for the ball (collision layer 0), so a ball session
     // lists its players here: a free ball moving into one of them bounces off a body cylinder
-    // instead of passing through the Chao.
+    // instead of passing through the Tamagochi.
     private readonly List<(CharacterBody3D Actor,Node3D Art)> ballBodies=new();
     internal void SetBallBodies(IEnumerable<(CharacterBody3D Actor,Node3D Art)> bodies){ballBodies.Clear();ballBodies.AddRange(bodies);}
     internal const float BodyBlockRadius=.10f,BodyBlockTop=.95f;
@@ -189,7 +189,7 @@ public partial class ToyCar
                 {
                     // A dropped or tossed ball bounces: restitution on the normal, a little scrub along the ground.
                     var along=ballVelocity-normal*ballVelocity.Dot(normal);
-                    ballVelocity=along*.82f+normal*impact*.52f;BallBounces++;ChaoSounds.Play(this,"ball");
+                    ballVelocity=along*.82f+normal*impact*.52f;BallBounces++;TamagochiSounds.Play(this,"ball");
                 }
                 else if(ground)
                 {

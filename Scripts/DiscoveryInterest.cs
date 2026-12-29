@@ -24,14 +24,14 @@ internal partial class DiscoveryInterest : Node3D
     // The object answers: it bends under a paw or a nose and swings back, and gives off a few petals, drops or crumbs.
     private Vector2 lean,leanSpeed;
     private readonly System.Collections.Generic.Dictionary<Node3D,Quaternion> upright=new();
-    internal void Answer(ChaoFindGesture gesture,float time,float dt)
+    internal void Answer(TamagochiFindGesture gesture,float time,float dt)
     {
         bool Passed(params float[] moments){foreach(float m in moments)if(time-dt<m && time>=m)return true;return false;}
         float push=gesture switch
         {
-            ChaoFindGesture.Sniff when Passed(.45f,1.75f)=>.5f,ChaoFindGesture.Poke when Passed(.60f,1.52f)=>1,ChaoFindGesture.Knock when Passed(.40f,.72f,1.04f)=>.25f,
-            ChaoFindGesture.Pat when Passed(.40f,1.24f,2.08f)=>.6f,ChaoFindGesture.Nuzzle when Passed(.40f,1.03f,1.66f)=>.7f,ChaoFindGesture.Sneeze when Passed(.80f)=>1.6f,
-            ChaoFindGesture.DipPaw when Passed(.70f,1.75f)=>.6f,ChaoFindGesture.Pick when Passed(.50f)=>.7f,ChaoFindGesture.Splash when Passed(.15f,.72f,1.29f,1.86f)=>1,ChaoFindGesture.Hug when Passed(.55f)=>.3f,_=>0
+            TamagochiFindGesture.Sniff when Passed(.45f,1.75f)=>.5f,TamagochiFindGesture.Poke when Passed(.60f,1.52f)=>1,TamagochiFindGesture.Knock when Passed(.40f,.72f,1.04f)=>.25f,
+            TamagochiFindGesture.Pat when Passed(.40f,1.24f,2.08f)=>.6f,TamagochiFindGesture.Nuzzle when Passed(.40f,1.03f,1.66f)=>.7f,TamagochiFindGesture.Sneeze when Passed(.80f)=>1.6f,
+            TamagochiFindGesture.DipPaw when Passed(.70f,1.75f)=>.6f,TamagochiFindGesture.Pick when Passed(.50f)=>.7f,TamagochiFindGesture.Splash when Passed(.15f,.72f,1.29f,1.86f)=>1,TamagochiFindGesture.Hug when Passed(.55f)=>.3f,_=>0
         };
         if(push<=0)return;
         Nudge(push);

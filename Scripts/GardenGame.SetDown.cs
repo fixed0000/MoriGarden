@@ -4,16 +4,16 @@ using Godot;
 
 namespace Mori;
 
-// The garden and expedition areas of the shared set-down contract (ChaoSetDown). They only state
+// The garden and expedition areas of the shared set-down contract (TamagochiSetDown). They only state
 // their bounds/water/walkability rule; the body check is common.
 public partial class GardenGame
 {
-    private sealed class GardenSetDownArea : IChaoSetDownArea
+    private sealed class GardenSetDownArea : ITamagochiSetDownArea
     {
         private readonly GardenGame game;
         public GardenSetDownArea(GardenGame game)=>this.game=game;
         public string Name=>"garden area "+game.zone;
-        // Garden Chao may be set down at the pond edge or in it (they swim): only the area bounds.
+        // Garden Tamagochi may be set down at the pond edge or in it (they swim): only the area bounds.
         public bool Allowed(Vector3 floor,out string reason)
         {
             var inside=game.KeepInGarden(floor,allowWater:true);
@@ -22,7 +22,7 @@ public partial class GardenGame
         }
         public Vector3 Nearest(Vector3 point){var p=game.KeepInGarden(point,allowWater:true);p.Y=point.Y;return p;}
     }
-    private sealed class ExpeditionSetDownArea : IChaoSetDownArea
+    private sealed class ExpeditionSetDownArea : ITamagochiSetDownArea
     {
         private readonly ExpeditionNavigation nav;
         public ExpeditionSetDownArea(ExpeditionNavigation nav)=>this.nav=nav;
@@ -32,29 +32,29 @@ public partial class GardenGame
         public Vector3 Nearest(Vector3 point)=>nav.Nearest(point);
     }
 
-    private IChaoSetDownArea SetDownArea()=>zone==GardenZone.Expedition && expeditionTeam?.Navigation is {} nav
+    private ITamagochiSetDownArea SetDownArea()=>zone==GardenZone.Expedition && expeditionTeam?.Navigation is {} nav
         ? new ExpeditionSetDownArea(nav) : new GardenSetDownArea(this);
 
-    private IReadOnlyList<ChaoSetDown.Other> OtherChao(Node3D except)
+    private IReadOnlyList<TamagochiSetDown.Other> OtherTamagochi(Node3D except)
     {
-        var others=new List<ChaoSetDown.Other>();
-        foreach(var chao in GardenChao().Where(c=>c.Body!=except && !c.Held && c.Hatched)) // U.8.5з: every Chao of the area
-            others.Add(new(chao.Body.Position,ChaoBodySize.Of(chao.Body).Radius));
+        var others=new List<TamagochiSetDown.Other>();
+        foreach(var tamagochi in GardenTamagochi().Where(c=>c.Body!=except && !c.Held && c.Hatched)) // U.8.5з: every Tamagochi of the area
+            others.Add(new(tamagochi.Body.Position,TamagochiBodySize.Of(tamagochi.Body).Radius));
         if(expeditionTeam!=null)
-            foreach(var m in expeditionTeam.Members.Where(m=>m.Body!=except && !m.Held && IsInstanceValid(m.Body)))others.Add(new(m.Body.Position,ChaoBodySize.Of(m.Body).Radius));
+            foreach(var m in expeditionTeam.Members.Where(m=>m.Body!=except && !m.Held && IsInstanceValid(m.Body)))others.Add(new(m.Body.Position,TamagochiBodySize.Of(m.Body).Radius));
         return others;
     }
 
-    // The set-down point for a carried Chao. Called when the set-down starts and again right before
+    // The set-down point for a carried Tamagochi. Called when the set-down starts and again right before
     // the release (the place may have been taken during the lowering animation).
-    private Vector3 SafeChaoSetDown(Node3D body,PetState? state,Vector3 wanted)
+    private Vector3 SafeTamagochiSetDown(Node3D body,PetState? state,Vector3 wanted)
     {
         var exclude=new Godot.Collections.Array<Rid>{player.GetRid()};
         if(body is CollisionObject3D collider)exclude.Add(collider.GetRid());
-        var result=ChaoSetDown.Choose(GetWorld3D().DirectSpaceState,ChaoBodySize.Of(body),wanted,SetDownArea(),exclude,OtherChao(body),player.Position);
+        var result=TamagochiSetDown.Choose(GetWorld3D().DirectSpaceState,TamagochiBodySize.Of(body),wanted,SetDownArea(),exclude,OtherTamagochi(body),player.Position);
         LastSetDown=result;
         if(!result.AsWanted)state?.Carry.Refused(result.Reason);
         return result.Point;
     }
-    internal ChaoSetDownResult? LastSetDown { get; private set; }
+    internal TamagochiSetDownResult? LastSetDown { get; private set; }
 }

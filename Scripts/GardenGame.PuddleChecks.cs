@@ -22,7 +22,7 @@ public partial class GardenGame
             PetState Make(string name,int energetic,int swim)=>new(){Name=name,Personality=new(){Energetic=energetic},Swim=swim};
             string Id(PetState state,Func<float,bool> wanted){for(int i=0;;i++)if(wanted(MeadowRain.Liking("pool-"+state.Name+i,state)))return "pool-"+state.Name+i;}
             var lover=Make("Fern",40,500);var hater=Make("Pip",-20,0);string loverId=Id(lover,l=>l>.45f),haterId=Id(hater,l=>l<-.5f);
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id=loverId,Hatched=true,Color="Yellow",Chao=lover});pet.GardenEggs.Add(new(){Id=haterId,Hatched=true,Color="Blue",Chao=hater});
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id=loverId,Hatched=true,Color="Yellow",Tamagochi=lover});pet.GardenEggs.Add(new(){Id=haterId,Hatched=true,Color="Blue",Tamagochi=hater});
             var pets=new[]{pet,lover,hater};void Fresh(){foreach(var p in pets){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=45;p.Curiosity=60;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

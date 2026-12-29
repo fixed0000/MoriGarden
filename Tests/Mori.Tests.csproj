@@ -1,46 +1,46 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Scripts/ChaoPhysiology.cs" Link="ChaoPhysiology.cs" />
-    <Compile Include="../Scripts/ChaoImpact.cs" Link="ChaoImpact.cs" />
+    <Compile Include="../Scripts/TamagochiPhysiology.cs" Link="TamagochiPhysiology.cs" />
+    <Compile Include="../Scripts/TamagochiImpact.cs" Link="TamagochiImpact.cs" />
     <Compile Include="../Scripts/PetState.Physiology.cs" Link="PetState.Physiology.cs" />
-    <Compile Include="../Scripts/ChaoTraversalProfile.cs" Link="ChaoTraversalProfile.cs" />
-    <Compile Include="../Scripts/ChaoToyAutonomy.cs" Link="ChaoToyAutonomy.cs" />
-    <Compile Include="../Scripts/ChaoShellPolicy.cs" Link="ChaoShellPolicy.cs" />
-    <Compile Include="../Scripts/ChaoNavigationRuntime.cs" Link="ChaoNavigationRuntime.cs" />
-    <Compile Include="../Scripts/ChaoGenetics.cs" Link="ChaoGenetics.cs" />
-    <Compile Include="../Scripts/ChaoSocialActivityChoice.cs" Link="ChaoSocialActivityChoice.cs" />
-    <Compile Include="../Scripts/ChaoWanderPause.cs" Link="ChaoWanderPause.cs" />
-    <Compile Include="../Scripts/ChaoObservationPolicy.cs" Link="ChaoObservationPolicy.cs" />
-    <Compile Include="../Scripts/ChaoSocialReactions.cs" Link="ChaoSocialReactions.cs" />
-    <Compile Include="../Scripts/ChaoCasualSocialRuntime.cs" Link="ChaoCasualSocialRuntime.cs" />
-    <Compile Include="../Scripts/ChaoMemoryDiagnostics.cs" Link="ChaoMemoryDiagnostics.cs" />
-    <Compile Include="../Scripts/ChaoObjectBiasScorer.cs" Link="ChaoObjectBiasScorer.cs" />
-    <Compile Include="../Scripts/ChaoLearnedEditor.cs" Link="ChaoLearnedEditor.cs" />
-    <Compile Include="../Scripts/ChaoPersonalityEditor.cs" Link="ChaoPersonalityEditor.cs" />
-    <Compile Include="../Scripts/ChaoVoicePolicy.cs" Link="ChaoVoicePolicy.cs" />
-    <Compile Include="../Scripts/ChaoIdleGestureController.cs" Link="ChaoIdleGestureController.cs" />
+    <Compile Include="../Scripts/TamagochiTraversalProfile.cs" Link="TamagochiTraversalProfile.cs" />
+    <Compile Include="../Scripts/TamagochiToyAutonomy.cs" Link="TamagochiToyAutonomy.cs" />
+    <Compile Include="../Scripts/TamagochiShellPolicy.cs" Link="TamagochiShellPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiNavigationRuntime.cs" Link="TamagochiNavigationRuntime.cs" />
+    <Compile Include="../Scripts/TamagochiGenetics.cs" Link="TamagochiGenetics.cs" />
+    <Compile Include="../Scripts/TamagochiSocialActivityChoice.cs" Link="TamagochiSocialActivityChoice.cs" />
+    <Compile Include="../Scripts/TamagochiWanderPause.cs" Link="TamagochiWanderPause.cs" />
+    <Compile Include="../Scripts/TamagochiObservationPolicy.cs" Link="TamagochiObservationPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiSocialReactions.cs" Link="TamagochiSocialReactions.cs" />
+    <Compile Include="../Scripts/TamagochiCasualSocialRuntime.cs" Link="TamagochiCasualSocialRuntime.cs" />
+    <Compile Include="../Scripts/TamagochiMemoryDiagnostics.cs" Link="TamagochiMemoryDiagnostics.cs" />
+    <Compile Include="../Scripts/TamagochiObjectBiasScorer.cs" Link="TamagochiObjectBiasScorer.cs" />
+    <Compile Include="../Scripts/TamagochiLearnedEditor.cs" Link="TamagochiLearnedEditor.cs" />
+    <Compile Include="../Scripts/TamagochiPersonalityEditor.cs" Link="TamagochiPersonalityEditor.cs" />
+    <Compile Include="../Scripts/TamagochiVoicePolicy.cs" Link="TamagochiVoicePolicy.cs" />
+    <Compile Include="../Scripts/TamagochiIdleGestureController.cs" Link="TamagochiIdleGestureController.cs" />
     <Compile Include="../Scripts/GardenDayCycle.cs" Link="GardenDayCycle.cs" />
-    <Compile Include="../Scripts/ChaoDailyRhythmScorer.cs" Link="ChaoDailyRhythmScorer.cs" />
+    <Compile Include="../Scripts/TamagochiDailyRhythmScorer.cs" Link="TamagochiDailyRhythmScorer.cs" />
     <Compile Include="../Scripts/LeisureDestinationCatalog.cs" Link="LeisureDestinationCatalog.cs" />
-    <Compile Include="../Scripts/ChaoLeisurePreferenceScorer.cs" Link="ChaoLeisurePreferenceScorer.cs" />
-    <Compile Include="../Scripts/ChaoLearnedPreferences.cs" Link="ChaoLearnedPreferences.cs" />
+    <Compile Include="../Scripts/TamagochiLeisurePreferenceScorer.cs" Link="TamagochiLeisurePreferenceScorer.cs" />
+    <Compile Include="../Scripts/TamagochiLearnedPreferences.cs" Link="TamagochiLearnedPreferences.cs" />
     <Compile Include="../Scripts/PetState.LearnedPreferences.cs" Link="PetState.LearnedPreferences.cs" />
-    <Compile Include="../Scripts/ChaoPersonalityActivityWeights.cs" Link="ChaoPersonalityActivityWeights.cs" />
-    <Compile Include="../Scripts/ChaoDecisionEngine.cs" Link="ChaoDecisionEngine.cs" />
-    <Compile Include="../Scripts/ChaoActivityCoordinator.cs" Link="ChaoActivityCoordinator.cs" />
-    <Compile Include="../Scripts/ChaoActionLifecycle.cs" Link="ChaoActionLifecycle.cs" />
-    <Compile Include="../Scripts/ChaoReservations.cs" Link="ChaoReservations.cs" />
-    <Compile Include="../Scripts/ChaoIndividualAction.cs" Link="ChaoIndividualAction.cs" />
-    <Compile Include="../Scripts/ChaoSharedAction.cs" Link="ChaoSharedAction.cs" />
-    <Compile Include="../Scripts/ChaoStateDiagnostics.cs" Link="ChaoStateDiagnostics.cs" />
-    <Compile Include="../Scripts/ChaoNeeds.cs" Link="ChaoNeeds.cs" />
-    <Compile Include="../Scripts/ChaoMood.cs" Link="ChaoMood.cs" />
+    <Compile Include="../Scripts/TamagochiPersonalityActivityWeights.cs" Link="TamagochiPersonalityActivityWeights.cs" />
+    <Compile Include="../Scripts/TamagochiDecisionEngine.cs" Link="TamagochiDecisionEngine.cs" />
+    <Compile Include="../Scripts/TamagochiActivityCoordinator.cs" Link="TamagochiActivityCoordinator.cs" />
+    <Compile Include="../Scripts/TamagochiActionLifecycle.cs" Link="TamagochiActionLifecycle.cs" />
+    <Compile Include="../Scripts/TamagochiReservations.cs" Link="TamagochiReservations.cs" />
+    <Compile Include="../Scripts/TamagochiIndividualAction.cs" Link="TamagochiIndividualAction.cs" />
+    <Compile Include="../Scripts/TamagochiSharedAction.cs" Link="TamagochiSharedAction.cs" />
+    <Compile Include="../Scripts/TamagochiStateDiagnostics.cs" Link="TamagochiStateDiagnostics.cs" />
+    <Compile Include="../Scripts/TamagochiNeeds.cs" Link="TamagochiNeeds.cs" />
+    <Compile Include="../Scripts/TamagochiMood.cs" Link="TamagochiMood.cs" />
     <Compile Include="../Scripts/PetState.CurrentState.cs" Link="PetState.CurrentState.cs" />
-    <Compile Include="../Scripts/ChaoPersonality.cs" Link="ChaoPersonality.cs" />
+    <Compile Include="../Scripts/TamagochiPersonality.cs" Link="TamagochiPersonality.cs" />
     <Compile Include="../Scripts/PetState.Personality.cs" Link="PetState.Personality.cs" />
-    <Compile Include="../Scripts/ChaoStatistics.cs" Link="ChaoStatistics.cs" />
-    <Compile Include="../Scripts/ChaoEditorBridge.cs" Link="ChaoEditorBridge.cs" />
+    <Compile Include="../Scripts/TamagochiStatistics.cs" Link="TamagochiStatistics.cs" />
+    <Compile Include="../Scripts/TamagochiEditorBridge.cs" Link="TamagochiEditorBridge.cs" />
     <Compile Include="../Scripts/PetState.Statistics.cs" Link="PetState.Statistics.cs" />
     <Compile Include="../Scripts/PetState.cs" Link="PetState.cs" />
     <Compile Include="../Scripts/SaveIntegrity.cs" Link="SaveIntegrity.cs" />
@@ -55,42 +55,42 @@
     <Compile Include="../Scripts/CompactMissionState.cs" Link="CompactMissionState.cs" />
     <Compile Include="../Scripts/AnimalCatalog.cs" Link="AnimalCatalog.cs" />
     <Compile Include="../Scripts/AnimalInventory.cs" Link="AnimalInventory.cs" />
-    <Compile Include="../Scripts/ChaoMemory.cs" Link="ChaoMemory.cs" />
-    <Compile Include="../Scripts/ChaoActivityHabits.cs" Link="ChaoActivityHabits.cs" />
-    <Compile Include="../Scripts/ChaoSocialPartnerScorer.cs" Link="ChaoSocialPartnerScorer.cs" />
-    <Compile Include="../Scripts/ChaoSocial.cs" Link="ChaoSocial.cs" />
-    <Compile Include="../Scripts/ChaoExpression.cs" Link="ChaoExpression.cs" />
-    <Compile Include="../Scripts/ChaoExperience.cs" Link="ChaoExperience.cs" />
-    <Compile Include="../Scripts/ChaoAcademy.cs" Link="ChaoAcademy.cs" />
-    <Compile Include="../Scripts/ChaoHealth.cs" Link="ChaoHealth.cs" />
-    <Compile Include="../Scripts/ChaoCreativeSkills.cs" Link="ChaoCreativeSkills.cs" />
-    <Compile Include="../Scripts/ChaoSongbook.cs" Link="ChaoSongbook.cs" />
-    <Compile Include="../Scripts/ChaoDanceBook.cs" Link="ChaoDanceBook.cs" />
-    <Compile Include="../Scripts/ChaoDrawingArt.cs" Link="ChaoDrawingArt.cs" />
-    <Compile Include="../Scripts/ChaoDrawingStories.cs" Link="ChaoDrawingStories.cs" />
-    <Compile Include="../Scripts/ChaoDrawingLooks.cs" Link="ChaoDrawingLooks.cs" />
-    <Compile Include="../Scripts/ChaoDrawingModels.cs" Link="ChaoDrawingModels.cs" />
-    <Compile Include="../Scripts/ChaoDrawingPortraits.cs" Link="ChaoDrawingPortraits.cs" />
-    <Compile Include="../Scripts/ChaoDrawingIdeas.cs" Link="ChaoDrawingIdeas.cs" />
-    <Compile Include="../Scripts/ChaoMedicalChart.cs" Link="ChaoMedicalChart.cs" />
+    <Compile Include="../Scripts/TamagochiMemory.cs" Link="TamagochiMemory.cs" />
+    <Compile Include="../Scripts/TamagochiActivityHabits.cs" Link="TamagochiActivityHabits.cs" />
+    <Compile Include="../Scripts/TamagochiSocialPartnerScorer.cs" Link="TamagochiSocialPartnerScorer.cs" />
+    <Compile Include="../Scripts/TamagochiSocial.cs" Link="TamagochiSocial.cs" />
+    <Compile Include="../Scripts/TamagochiExpression.cs" Link="TamagochiExpression.cs" />
+    <Compile Include="../Scripts/TamagochiExperience.cs" Link="TamagochiExperience.cs" />
+    <Compile Include="../Scripts/TamagochiAcademy.cs" Link="TamagochiAcademy.cs" />
+    <Compile Include="../Scripts/TamagochiHealth.cs" Link="TamagochiHealth.cs" />
+    <Compile Include="../Scripts/TamagochiCreativeSkills.cs" Link="TamagochiCreativeSkills.cs" />
+    <Compile Include="../Scripts/TamagochiSongbook.cs" Link="TamagochiSongbook.cs" />
+    <Compile Include="../Scripts/TamagochiDanceBook.cs" Link="TamagochiDanceBook.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingArt.cs" Link="TamagochiDrawingArt.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingStories.cs" Link="TamagochiDrawingStories.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingLooks.cs" Link="TamagochiDrawingLooks.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingModels.cs" Link="TamagochiDrawingModels.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingPortraits.cs" Link="TamagochiDrawingPortraits.cs" />
+    <Compile Include="../Scripts/TamagochiDrawingIdeas.cs" Link="TamagochiDrawingIdeas.cs" />
+    <Compile Include="../Scripts/TamagochiMedicalChart.cs" Link="TamagochiMedicalChart.cs" />
     <Compile Include="../Scripts/SportsCatalog.cs" Link="SportsCatalog.cs" />
     <Compile Include="../Scripts/SportsProgress.cs" Link="SportsProgress.cs" />
     <Compile Include="../Scripts/RaceCourse.cs" Link="RaceCourse.cs" />
     <Compile Include="../Scripts/RaceTraversal.cs" Link="RaceTraversal.cs" />
-    <Compile Include="../Scripts/ChaoRace.cs" Link="ChaoRace.cs" />
+    <Compile Include="../Scripts/TamagochiRace.cs" Link="TamagochiRace.cs" />
     <Compile Include="../Scripts/SportMotion.cs" Link="SportMotion.cs" />
     <Compile Include="../Scripts/KarateContact.cs" Link="KarateContact.cs" />
-    <Compile Include="../Scripts/ChaoKarate.cs" Link="ChaoKarate.cs" />
-    <Compile Include="../Scripts/ChaoTagPolicy.cs" Link="ChaoTagPolicy.cs" />
-    <Compile Include="../Scripts/ChaoConflictPolicy.cs" Link="ChaoConflictPolicy.cs" />
-    <Compile Include="../Scripts/ChaoReconciliationPolicy.cs" Link="ChaoReconciliationPolicy.cs" />
-    <Compile Include="../Scripts/ChaoFindReaction.cs" Link="ChaoFindReaction.cs" />
-    <Compile Include="../Scripts/ChaoCompanionWalkPolicy.cs" Link="ChaoCompanionWalkPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiKarate.cs" Link="TamagochiKarate.cs" />
+    <Compile Include="../Scripts/TamagochiTagPolicy.cs" Link="TamagochiTagPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiConflictPolicy.cs" Link="TamagochiConflictPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiReconciliationPolicy.cs" Link="TamagochiReconciliationPolicy.cs" />
+    <Compile Include="../Scripts/TamagochiFindReaction.cs" Link="TamagochiFindReaction.cs" />
+    <Compile Include="../Scripts/TamagochiCompanionWalkPolicy.cs" Link="TamagochiCompanionWalkPolicy.cs" />
     <Compile Include="../Scripts/GardenEggShellState.cs" Link="GardenEggShellState.cs" />
-    <Compile Include="../Scripts/GardenChaoSlots.cs" Link="GardenChaoSlots.cs" />
-    <Compile Include="../Scripts/ChaoWalkingPace.cs" Link="ChaoWalkingPace.cs" />
-    <Compile Include="../Scripts/ChaoPlayerCall.cs" Link="ChaoPlayerCall.cs" />
-    <Compile Include="../TinyGarden/TinyChaoBrain.cs" Link="TinyChaoBrain.cs" />
+    <Compile Include="../Scripts/GardenTamagochiSlots.cs" Link="GardenTamagochiSlots.cs" />
+    <Compile Include="../Scripts/TamagochiWalkingPace.cs" Link="TamagochiWalkingPace.cs" />
+    <Compile Include="../Scripts/TamagochiPlayerCall.cs" Link="TamagochiPlayerCall.cs" />
+    <Compile Include="../TinyGarden/TinyTamagochiBrain.cs" Link="TinyTamagochiBrain.cs" />
     <Compile Include="../TinyGarden/TinySaveSession.cs" Link="TinySaveSession.cs" />
     <Compile Include="../TinyGarden/TinyTransfer.cs" Link="TinyTransfer.cs" />
     <Compile Include="../TinyGarden/TinyGardenSimulation.cs" Link="TinyGardenSimulation.cs" />

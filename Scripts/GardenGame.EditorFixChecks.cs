@@ -23,35 +23,35 @@ public partial class GardenGame
             friend.Visible=true;friendArt.QueueFree();friendArt=BuildLifeArt();player.Position=new(40,0,30);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var originalIds=pet.GardenEggs.Select(e=>e.Id).Prepend("main").ToArray();int count=pet.GardenEggs.Count;
-            string Traits()=>JsonSerializer.Serialize(new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null && originalIds.Contains(e.Id)).Select(e=>e.Chao!)).Select(p=>p.Personality));string traits=Traits();
-            editor=new ChaoEditorBridge(dir);
-            void Poll(){editorClock=1;PollChaoEditor(0);}
-            JsonNode Snapshot()=>JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"chao-editor-state.json")))!;
+            string Traits()=>JsonSerializer.Serialize(new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null && originalIds.Contains(e.Id)).Select(e=>e.Tamagochi!)).Select(p=>p.Personality));string traits=Traits();
+            editor=new TamagochiEditorBridge(dir);
+            void Poll(){editorClock=1;PollTamagochiEditor(0);}
+            JsonNode Snapshot()=>JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"tamagochi-editor-state.json")))!;
             void Send(string id,JsonObject request)
-            {request["session"]=Snapshot()["session"]!.DeepClone();request["id"]=id;File.WriteAllText(Path.Combine(dir,"chao-editor-request.json"),request.ToJsonString());Poll();}
+            {request["session"]=Snapshot()["session"]!.DeepClone();request["id"]=id;File.WriteAllText(Path.Combine(dir,"tamagochi-editor-request.json"),request.ToJsonString());Poll();}
             Poll();
-            int slot=GardenChaoSlots.Capture(pet).Last(s=>s.Id==null).Index;
-            Send("create-test-chao",new(){["create"]=new JsonObject{["slot"]=slot,["kind"]="chao"}});
+            int slot=GardenTamagochiSlots.Capture(pet).Last(s=>s.Id==null).Index;
+            Send("create-test-tamagochi",new(){["create"]=new JsonObject{["slot"]=slot,["kind"]="tamagochi"}});
             string created=editor.CreatedId!;
-            Check(pet.GardenEggs.Count==count+1 && GardenChaoSlots.Capture(pet)[slot].Id==created && world.GetChildren().OfType<GardenEgg>().Count(e=>e.Data.Id==created)==1,"real editor creation spawns exactly one Chao in the selected free slot");
-            Send("edit-created-chao",new(){["target"]=created,["patch"]=new JsonObject{["Fullness"]=79}});
-            Check(pet.GardenEggs.Single(e=>e.Id==created).Chao!.Fullness==79,"created Chao is editable through the real bridge");
-            int eggSlot=GardenChaoSlots.Capture(pet).Last(s=>s.Id==null).Index;
+            Check(pet.GardenEggs.Count==count+1 && GardenTamagochiSlots.Capture(pet)[slot].Id==created && world.GetChildren().OfType<GardenEgg>().Count(e=>e.Data.Id==created)==1,"real editor creation spawns exactly one Tamagochi in the selected free slot");
+            Send("edit-created-tamagochi",new(){["target"]=created,["patch"]=new JsonObject{["Fullness"]=79}});
+            Check(pet.GardenEggs.Single(e=>e.Id==created).Tamagochi!.Fullness==79,"created Tamagochi is editable through the real bridge");
+            int eggSlot=GardenTamagochiSlots.Capture(pet).Last(s=>s.Id==null).Index;
             Send("create-test-egg",new(){["create"]=new JsonObject{["slot"]=eggSlot,["kind"]="egg"}});
             string eggId=editor.CreatedId!;
             Save();var saved=SaveStore.Load(savePath,out _);
-            Check(GardenChaoSlots.Capture(saved)[slot].Id==created && GardenChaoSlots.Capture(saved)[eggSlot].Id==eggId && saved.GardenEggs.Single(e=>e.Id==created).Chao!.Fullness==79,"actual save/load preserves chosen slots, new pet, egg and edited value");
+            Check(GardenTamagochiSlots.Capture(saved)[slot].Id==created && GardenTamagochiSlots.Capture(saved)[eggSlot].Id==eggId && saved.GardenEggs.Single(e=>e.Id==created).Tamagochi!.Fullness==79,"actual save/load preserves chosen slots, new pet, egg and edited value");
             var distances=new System.Collections.Generic.Dictionary<int,float>();
             var phases=new System.Collections.Generic.Dictionary<int,float>();
-            var phaseField=typeof(ImportedChao).GetField("stridePhase",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+            var phaseField=typeof(ImportedTamagochi).GetField("stridePhase",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
             foreach(int points in new[]{49,50,51,100,200,400})
             {
                 var state=new PetState{GardenEggs=new()};state.InitializeFreshStatistics();state.Stat("Run").Level=1;state.Stat("Run").Points=points;
-                var motion=new ChaoMotion();friend.Position=new(20,0,14);friend.Rotation=new(0,Mathf.Pi/2,0);
-                ImportedChao.ApplyDevelopment(friendArt,state);ImportedChao.MovePose(friendArt,0,false,false,false,false,false,false);
+                var motion=new TamagochiMotion();friend.Position=new(20,0,14);friend.Rotation=new(0,Mathf.Pi/2,0);
+                ImportedTamagochi.ApplyDevelopment(friendArt,state);ImportedTamagochi.MovePose(friendArt,0,false,false,false,false,false,false);
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);var start=friend.Position;
                 float beforePhase=(float)phaseField.GetValue(friendArt)!;
-                for(int f=0;f<60;f++){bool moved=motion.Step(friend,Vector3.Right*3,state,false,false,1f/60,false,out _);ImportedChao.MovePose(friendArt,0,moved,false,false,false,false,false);}
+                for(int f=0;f<60;f++){bool moved=motion.Step(friend,Vector3.Right*3,state,false,false,1f/60,false,out _);ImportedTamagochi.MovePose(friendArt,0,moved,false,false,false,false,false);}
                 distances[points]=FlatDistance(start,friend.Position);
                 phases[points]=(float)phaseField.GetValue(friendArt)!-beforePhase;
             }
@@ -67,7 +67,7 @@ public partial class GardenGame
                 egg.Release(atTree ? Vector3.Right*6 : Vector3.Down*3,true);
                 for(int f=0;f<100 && !egg.Data.Hatched;f++)egg.Advance(.02f);
                 float impactY=egg.Position.Y;egg.Advance(.05f);
-                Check(egg.Data.Hatched && egg.Chao!.CanAct && egg.InFlight && egg.Position.Y>impactY+.01f,"resident egg cracks and emerges on "+(atTree ? "actual tree trunk" : "ground"));
+                Check(egg.Data.Hatched && egg.Tamagochi!.CanAct && egg.InFlight && egg.Position.Y>impactY+.01f,"resident egg cracks and emerges on "+(atTree ? "actual tree trunk" : "ground"));
                 if(!atTree)egg.Free();
             }
             foreach(bool atTree in new[]{false,true})
@@ -86,7 +86,7 @@ public partial class GardenGame
                 Poll();File.WriteAllText(Path.Combine(dir,"live-ready.json"),"{}");
                 for(int n=0;n<150 && !File.Exists(Path.Combine(dir,"live-done.json"));n++)
                 {await ToSignal(GetTree().CreateTimer(.1),SceneTreeTimer.SignalName.Timeout);Poll();}
-                Check(File.Exists(Path.Combine(dir,"live-done.json")) && JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"live-done.json")))!["passed"]!.GetValue<bool>(),"actual Tk Create Chao button, subsequent edit and game save succeed together");
+                Check(File.Exists(Path.Combine(dir,"live-done.json")) && JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"live-done.json")))!["passed"]!.GetValue<bool>(),"actual Tk Create Tamagochi button, subsequent edit and game save succeed together");
             }
             File.WriteAllText(Path.Combine(dir,"editor-fixes-check.json"),JsonSerializer.Serialize(new{passed=true,checks,created,slot,eggId,eggSlot,distances}));
             GD.Print("EDITOR_FIXES_SCENE_OK");GetTree().Quit();

@@ -1,4 +1,4 @@
-"""G.4: the Chao Editor's Lessons tab (Singing) against the real running game on an isolated COPIED profile.
+"""G.4: the Tamagochi Editor's Lessons tab (Singing) against the real running game on an isolated COPIED profile.
 Usage: python Tests/editor_g4_live_check.py <repo> <source-pet.json> <profile-dir-in-artifacts> [<screenshot-dir>]
 Checks: Singing is published as an implemented skill (level 0..5, the maximum shown) with its creative
 details; a level is set through the game (validated there); a level above 5 is refused before sending;
@@ -18,12 +18,12 @@ if shots:
 data = json.loads(source.read_text(encoding="utf-8-sig"))
 singer = sorted(e["Id"] for e in data["GardenEggs"] if e.get("Hatched"))[0]
 (profile / "pet.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-for extra in ("pet.json.bak", "chao-editor-state.json", "chao-editor-request.json"):
+for extra in ("pet.json.bak", "tamagochi-editor-state.json", "tamagochi-editor-request.json"):
     (profile / extra).unlink(missing_ok=True)
 
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
-spec = importlib.util.spec_from_file_location("chao_editor_g4_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_g4_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 g2b = (repo / "Tests/editor_g2b_live_check.py").read_text(encoding="utf-8")
 import tkinter as tk
@@ -52,14 +52,14 @@ exec(g2b[g2b.index("def start_game"):g2b.index("def state")], {**globals(), "eng
 def state():
     for _ in range(20):
         try:
-            return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+            return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             time.sleep(.05)
     raise RuntimeError("no snapshot")
 
 
 def row(ident):
-    return next((c for c in state()["chao"] if c["id"] == ident), None)
+    return next((c for c in state()["tamagochi"] if c["id"] == ident), None)
 
 
 def singing(ident):
@@ -69,7 +69,7 @@ def singing(ident):
 def select(ident):
     editor.list.selection_clear(0, "end")
     editor.list.selection_set(editor.list_ids.index(ident))
-    editor.select_chao(None)
+    editor.select_tamagochi(None)
     pump(.5)
 
 
@@ -96,7 +96,7 @@ def stop_game():
 
 
 atexit.register(stop_game)
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(pump(90, lambda: editor.connection_state == "Connected" and editor.snapshot is not None), "editor connects to the running game")
 sing = singing(singer)
 log(sing["implemented"] and sing["maxLevel"] == 5 and sing["level"] == 0 and (sing.get("creative") or {}).get("action") == "sing",
@@ -125,7 +125,7 @@ text = editor.lesson_text.get()
 log("Singing: level 3 of 5" in text and "accuracy" in text and "confidence" in text, "the Lessons tab shows level 3 of 5 and the performance qualities")
 shot("editor-lessons-singing")
 
-# Back to 0 (the Chao can no longer sing; a song in progress would end).
+# Back to 0 (the Tamagochi can no longer sing; a song in progress would end).
 select(singer)
 editor.skill_variables["singing"][0].set("0")
 editor.apply()

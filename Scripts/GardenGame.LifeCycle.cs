@@ -10,13 +10,13 @@ public partial class GardenGame
         pet.GardenSeconds+=dt;
         if(friend.Visible && !pet.IsEgg)pet.AgeSeconds+=dt;
         foreach(var egg in pet.GardenEggs)
-            if(zone==GardenZone.Garden && egg.Hatched && egg.Chao is {IsEgg:false} chao && !ChaoAcademy.AtSchool(pet,egg.Id))chao.AgeSeconds+=dt;
+            if(zone==GardenZone.Garden && egg.Hatched && egg.Tamagochi is {IsEgg:false} tamagochi && !TamagochiAcademy.AtSchool(pet,egg.Id))tamagochi.AgeSeconds+=dt;
         foreach(var resident in GardenResidents)resident.AdvanceGrowth(dt);
     }
     // Release the existing owners before replacing a life-stage model; preserve the PetState itself.
     internal void CancelLifeActivities(CharacterBody3D actor)
     {
-        if(offeredChao?.Body==actor && (offerTime>0 || thinkTime>0 || eatTime>0))
+        if(offeredTamagochi?.Body==actor && (offerTime>0 || thinkTime>0 || eatTime>0))
         {FinishOffer();offerTime=thinkTime=eatTime=0;}
         CancelSharedFor(actor,"Life model replaced");
         CanInGarden?.Cancel(actor);courtship.Suspend(actor);AdapterFor(actor).Reset();

@@ -22,15 +22,15 @@
 - Все движения общие: ноги, руки и камера считают размеры по скелету выбранной модели.
 - Оба персонажа нейтральны: ни один не склоняет питомцев ни к добру, ни к злу. Сейчас такого влияния в игре нет, и при его появлении оно не должно зависеть от выбора садовника.
 - Рот пока закрыт. Когда он начнёт открываться, исходным положением будет нынешнее.
-- Чао рисуют того, кто сейчас в саду. Готовые рисунки не меняются.
+- Тамагочи рисуют того, кто сейчас в саду. Готовые рисунки не меняются.
 - Если файл модели не загрузился, остаётся прежний персонаж.
 
 ![Камера вблизи и меню](images/heroine/in-the-game.jpg)
 ![Позы](images/heroine/poses.jpg)
-![Рисунки чао, уровни 2–5](images/heroine/drawings.jpg)
+![Рисунки тамагочи, уровни 2–5](images/heroine/drawings.jpg)
 
 ## Проверка
 
 `--hero-model-check` переключает обоих через меню, сверяет сохранённый выбор, рост и все движения. С `MORI_HERO=heroine` и `MORI_TEST_DIRECTORY` любая проверка игры идёт за героиню.
 
-Код: [HeroModels.cs](../Scripts/HeroModels.cs), [GardenGame.HeroChoice.cs](../Scripts/GardenGame.HeroChoice.cs), вид для рисунков — [ChaoDrawingLooks.cs](../Scripts/ChaoDrawingLooks.cs).
+Код: [HeroModels.cs](../Scripts/HeroModels.cs), [GardenGame.HeroChoice.cs](../Scripts/GardenGame.HeroChoice.cs), вид для рисунков — [TamagochiDrawingLooks.cs](../Scripts/TamagochiDrawingLooks.cs).

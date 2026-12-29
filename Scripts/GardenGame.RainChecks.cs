@@ -24,7 +24,7 @@ public partial class GardenGame
             PetState Make(string name,int energetic,int swim)=>new(){Name=name,Personality=new(){Energetic=energetic},Swim=swim};
             string Id(PetState state,Func<float,bool> wanted){for(int i=0;;i++)if(wanted(MeadowRain.Liking("rain-"+state.Name+i,state)))return "rain-"+state.Name+i;}
             var lover=Make("Fern",40,500);var hater=Make("Pip",-20,0);string loverId=Id(lover,l=>l>.45f),haterId=Id(hater,l=>l<-.35f);
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id=loverId,Hatched=true,Color="Yellow",Chao=lover});pet.GardenEggs.Add(new(){Id=haterId,Hatched=true,Color="Blue",Chao=hater});
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id=loverId,Hatched=true,Color="Yellow",Tamagochi=lover});pet.GardenEggs.Add(new(){Id=haterId,Hatched=true,Color="Blue",Tamagochi=hater});
             var pets=new[]{pet,lover,hater};void Fresh(){foreach(var p in pets){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=45;p.Curiosity=60;p.Initiative=500;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -59,7 +59,7 @@ public partial class GardenGame
             Check(dry && trunk<1.6f,$"Pip waits {trunk:0.0} m from a trunk");await Close("4-shelter",pip.Art,1.5f);
             await Shot("5-rain",player.Position+new Vector3(2.5f,2.2f,6),player.Position+new Vector3(-1,.4f,-2));await Shot("6-puddles",new(-2,1.7f,16),new(-6,0,8));
             Check(team.Chase.Flyer==null,"No butterfly flies in the rain");
-            pet.Personality=new(){Energetic=-60};pet.Bond=20;pet.Aggressiveness=-80;bool scared=ChaoFindReactions.Temper(pet).Timid>.30f;await Until(()=>team.Members[0].Play==null,20);
+            pet.Personality=new(){Energetic=-60};pet.Bond=20;pet.Aggressiveness=-80;bool scared=TamagochiFindReactions.Temper(pet).Timid>.30f;await Until(()=>team.Members[0].Play==null,20);
             for(int i=0;i<4 && !rain.Runners.Any(r=>r.Stage==MeadowPlay.Stage.Fright);i++){MeadowWeather.Thunder();await Until(()=>rain.Runners.Any(r=>r.Stage==MeadowPlay.Stage.Fright && r.Time>1.4f),2);}
             Check(!scared || rain.Runners.Any(r=>r.Stage==MeadowPlay.Stage.Fright),$"Thunder frightens the timid: {string.Join(", ",rain.Runners.Where(r=>r.Stage==MeadowPlay.Stage.Fright).Select(r=>r.Pet.Pet.State.Name))}");
             if(rain.Runners.FirstOrDefault(r=>r.Stage==MeadowPlay.Stage.Fright) is {} fright)await Close("7-thunder",fright.Pet.Art);

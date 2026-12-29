@@ -27,7 +27,7 @@ public static class SaveStore
             { throw new SaveLoadException(schemaError.Message,schemaError); }
             catch
             {
-                throw new SaveLoadException("The garden could not be loaded. Original files were kept; no replacement Chao was created. Recover a verified copy before saving.",ex);
+                throw new SaveLoadException("The garden could not be loaded. Original files were kept; no replacement Tamagochi was created. Recover a verified copy before saving.",ex);
             }
         }
     }
@@ -35,7 +35,7 @@ public static class SaveStore
     private static bool HasExistingData(string path)
     {
         string folder=Path.GetDirectoryName(Path.GetFullPath(path))!;
-        return File.Exists(path+".tmp") || File.Exists(path+".damaged") || File.Exists(Path.Combine(folder,"chao-editor-state.json")) ||
+        return File.Exists(path+".tmp") || File.Exists(path+".damaged") || Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*-editor-state.json").Any() ||
             Directory.Exists(Path.Combine(folder,"slots")) && Directory.EnumerateFiles(Path.Combine(folder,"slots"),"slot-*.json*").Any();
     }
 
@@ -53,9 +53,13 @@ public static class SaveStore
 
     public static PetState Snapshot(PetState pet) { pet.EnsureStatisticsTree();pet.EnsurePersonalityTree();return JsonSerializer.Deserialize<PetState>(JsonSerializer.SerializeToUtf8Bytes(pet))!; }
 
+    // Gardens saved before the Pets were called Tamagochi have the former word in keys, places and names. Only reading
+    // knows it; the file itself changes with the next ordinary save, and its .bak keeps the old one.
+    private static readonly System.Text.RegularExpressions.Regex former=new("([Cc])h\u0061o(?![a-z])");
+    internal static string PresentNames(string json)=>former.Replace(json,m=>m.Groups[1].Value=="C" ? "Tamagochi" : "tamagochi");
     private static PetState Read(string path)
     {
-        string json=File.ReadAllText(path);
+        string json=PresentNames(File.ReadAllText(path));
         var root=JsonNode.Parse(json) as JsonObject ?? throw new ArgumentException("Invalid garden record");
         SaveIntegrity.Prepare(root);
         var pet = root.Deserialize<PetState>()
@@ -68,8 +72,8 @@ public static class SaveStore
             {
                 int index=0;foreach(var egg in eggs.EnumerateArray())
                 {
-                    if(index<pet.GardenEggs.Count && pet.GardenEggs[index].Chao is {} chao && egg.TryGetProperty("Chao",out var child) && child.ValueKind==JsonValueKind.Object &&
-                        (!child.TryGetProperty("History",out var childHistory) || childHistory.ValueKind!=JsonValueKind.Object))chao.History.PastUnknown=true;
+                    if(index<pet.GardenEggs.Count && pet.GardenEggs[index].Tamagochi is {} tamagochi && egg.TryGetProperty("Tamagochi",out var child) && child.ValueKind==JsonValueKind.Object &&
+                        (!child.TryGetProperty("History",out var childHistory) || childHistory.ValueKind!=JsonValueKind.Object))tamagochi.History.PastUnknown=true;
                     index++;
                 }
             }

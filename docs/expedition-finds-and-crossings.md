@@ -277,4 +277,4 @@
 
 `--find-reactions-review` и `--meadow-crossing-review` после соответствующего флага снимают кадры видео. Для обеих проверок нужен отдельный `MORI_TEST_DIRECTORY`.
 
-Код: [чувства и жесты](../Scripts/ChaoFindReaction.cs), [позы](../Scripts/ImportedChao.Finds.cs), [переправы](../Scripts/ExpeditionCrossing.cs), [переход](../Scripts/ExpeditionCompanion.Crossing.cs), [карта маршрутов](../Scripts/ExpeditionNavigation.cs), [список находок](../Scripts/MeadowDiscoveries.cs), [ягодные кусты](../Scripts/BerryBush.cs), [костёр](../Scripts/Campfire.cs), [модели находок](../Tools/meadow_finds.py).
+Код: [чувства и жесты](../Scripts/TamagochiFindReaction.cs), [позы](../Scripts/ImportedTamagochi.Finds.cs), [переправы](../Scripts/ExpeditionCrossing.cs), [переход](../Scripts/ExpeditionCompanion.Crossing.cs), [карта маршрутов](../Scripts/ExpeditionNavigation.cs), [список находок](../Scripts/MeadowDiscoveries.cs), [ягодные кусты](../Scripts/BerryBush.cs), [костёр](../Scripts/Campfire.cs), [модели находок](../Tools/meadow_finds.py).

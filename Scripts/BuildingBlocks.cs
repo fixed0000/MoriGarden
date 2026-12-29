@@ -5,8 +5,8 @@ using Godot;
 
 namespace Mori;
 
-// A set of six building blocks in Mori Garden: an ordinary Play toy (ChaoInterests picks it,
-// GardenActivityClaims reserves it). The Chao picks the blocks up one at a time with its hands
+// A set of six building blocks in Mori Garden: an ordinary Play toy (TamagochiInterests picks it,
+// GardenActivityClaims reserves it). The Tamagochi picks the blocks up one at a time with its hands
 // and really stacks them; the tower can wobble over. Block positions are runtime only: on a new
 // visit the set is laid out again.
 public partial class BuildingBlocks : ToyCar
@@ -46,7 +46,7 @@ public partial class BuildingBlocks : ToyCar
     // The set stays where it is: the hero does not carry it off and nobody pushes it around.
     public override bool CanPickUp=>false;
     internal override float ApproachReach=>.30f;
-    internal override bool IsFavorite(PetState chao)=>chao.PreferredToy=="Building Blocks";
+    internal override bool IsFavorite(PetState tamagochi)=>tamagochi.PreferredToy=="Building Blocks";
 
     public override void _Ready()
     {
@@ -72,29 +72,29 @@ public partial class BuildingBlocks : ToyCar
         settle=true;Position=KitHome;
     }
 
-    public override bool Available(CharacterBody3D actor,PetState chao)=>
-        !GardenArt.IsPondWater(actor.Position) && chao.CanAct && chao.Fun<(IsFavorite(chao) ? 92 : 72) && cooldown<=0 && player==null &&
-        !falling.Any(f=>f) && actor.Position.DistanceTo(Position)<(IsFavorite(chao) ? 12 : 8);
+    public override bool Available(CharacterBody3D actor,PetState tamagochi)=>
+        !GardenArt.IsPondWater(actor.Position) && tamagochi.CanAct && tamagochi.Fun<(IsFavorite(tamagochi) ? 92 : 72) && cooldown<=0 && player==null &&
+        !falling.Any(f=>f) && actor.Position.DistanceTo(Position)<(IsFavorite(tamagochi) ? 12 : 8);
 
-    public override bool BeginPlay(CharacterBody3D actor,PetState chao)
+    public override bool BeginPlay(CharacterBody3D actor,PetState tamagochi)
     {
-        if(GardenArt.IsPondWater(actor.Position) || chao.Fun>=100 || player!=null || !IsInsideTree())return false;
+        if(GardenArt.IsPondWater(actor.Position) || tamagochi.Fun>=100 || player!=null || !IsInsideTree())return false;
         if(!ReservePlayback(actor))return false;
-        player=actor;playChao=chao;playing=0;
+        player=actor;playTamagochi=tamagochi;playing=0;
         preferenceSession=Guid.NewGuid().ToString("N");habitSession=preferenceSession;
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);playOrigin=actor.Position;
         // U.9.2: the building draws come from the play itself (these blocks, the play count and the
-        // Chao's simulated time), not from the session's Guid: the same garden and seed build the
+        // Tamagochi's simulated time), not from the session's Guid: the same garden and seed build the
         // same tower (the Guid made seed-31 garden traces differ between identical runs).
         plays++;
         int seed=17;foreach(char c in Id)seed=unchecked(seed*31+c);
-        seed=unchecked(seed*31+plays);seed=unchecked(seed*31+(int)Math.Round(chao.History.Seconds*1000%int.MaxValue));random=new Random(seed);
-        // Character: energetic Chao work faster and stop sooner; curious ones try again more often.
-        var p=ChaoPersonalityActivityWeights.Normalize(chao.Personality);float energetic=p.Energetic,curious=p.Curious;
+        seed=unchecked(seed*31+plays);seed=unchecked(seed*31+(int)Math.Round(tamagochi.History.Seconds*1000%int.MaxValue));random=new Random(seed);
+        // Character: energetic Tamagochi work faster and stop sooner; curious ones try again more often.
+        var p=TamagochiPersonalityActivityWeights.Normalize(tamagochi.Personality);float energetic=p.Energetic,curious=p.Curious;
         tempo=Mathf.Clamp(1-.28f*energetic,.7f,1.3f);
-        maxBuilds=1+(ChaoDecisionEngine.PassesProbability(random.NextDouble(),.30+.35*curious-.15*energetic) ? 1 : 0);
+        maxBuilds=1+(TamagochiDecisionEngine.PassesProbability(random.NextDouble(),.30+.35*curious-.15*energetic) ? 1 : 0);
         builds=successes=falls=0;LastOutcome="";
-        chao.EnjoyPlay(.5f,ItemName);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);
+        tamagochi.EnjoyPlay(.5f,ItemName);tamagochi.ObserveEvent(TamagochiStateEvent.PlayStarted,ItemName);
         StartBuild(actor);
         return true;
     }
@@ -102,9 +102,9 @@ public partial class BuildingBlocks : ToyCar
     {
         builds++;tower.Clear();
         // How tall this time: a little random for everyone, a bit taller for skilful hands.
-        float skill=(playChao!.Personality?.Skillful ?? 0)/100f;
-        target=Math.Clamp(3+random.Next(0,3)+(skill>.35f ? 1 : 0)+(playChao.Dexterous ? 1 : 0),3,Count);
-        // The tower stands just in front of the Chao on real, block-free ground.
+        float skill=(playTamagochi!.Personality?.Skillful ?? 0)/100f;
+        target=Math.Clamp(3+random.Next(0,3)+(skill>.35f ? 1 : 0)+(playTamagochi.Dexterous ? 1 : 0),3,Count);
+        // The tower stands just in front of the Tamagochi on real, block-free ground.
         towerBase=actor.Position+playForward*.24f;
         foreach(float angle in new[]{0f,.55f,-.55f,1.1f,-1.1f})
         {
@@ -132,7 +132,7 @@ public partial class BuildingBlocks : ToyCar
         if(player==null)return;
         if(!IsInstanceValid(player) || !player.IsInsideTree() || player.Position.DistanceTo(playOrigin)>1){CancelSession();return;}
         playing+=dt;
-        playChao?.EnjoyPlay(1.4f*dt,ItemName);
+        playTamagochi?.EnjoyPlay(1.4f*dt,ItemName);
         stepTime+=dt;float t=Mathf.Clamp(stepTime/Mathf.Max(.01f,stepLength),0,1);
         var top=towerBase+Vector3.Up*(Size*(tower.Count+.5f));
         switch(step)
@@ -174,14 +174,14 @@ public partial class BuildingBlocks : ToyCar
     // Where this block lands: accuracy from Skillful/Dexterous, Clumsy adds error and the odd fumble.
     private void PlanPlacement(Vector3 top)
     {
-        var chao=playChao!;float skill=(chao.Personality?.Skillful ?? 0)/100f;
-        float sigma=.010f*(1-.35f*skill)*(chao.Dexterous ? .55f : 1)*(chao.Clumsy ? 1.5f : 1);
+        var tamagochi=playTamagochi!;float skill=(tamagochi.Personality?.Skillful ?? 0)/100f;
+        float sigma=.010f*(1-.35f*skill)*(tamagochi.Dexterous ? .55f : 1)*(tamagochi.Clumsy ? 1.5f : 1);
         float ex=Gauss()*sigma,ez=Gauss()*sigma;
         placeError=new(ex,Gauss()*sigma*6,ez);
         var below=tower.Count>0 ? blocks[tower[^1]].GlobalPosition : towerBase+Vector3.Up*(Size*.5f);
         placeAt=new Vector3(below.X+ex,top.Y,below.Z+ez);
         if(tower.Count==0)placeAt=new Vector3(towerBase.X+ex,towerBase.Y+Size*.5f,towerBase.Z+ez);
-        float fumbleChance=(chao.Clumsy ? .10f : .03f)*(chao.Dexterous ? .4f : 1)*(1-.3f*Mathf.Max(0,skill));
+        float fumbleChance=(tamagochi.Clumsy ? .10f : .03f)*(tamagochi.Dexterous ? .4f : 1)*(1-.3f*Mathf.Max(0,skill));
         fumble=random.NextDouble()<fumbleChance;
     }
     // A pile holds while each block sits mostly on the one below and the whole stack is not leaning too far.
@@ -209,40 +209,40 @@ public partial class BuildingBlocks : ToyCar
         tower.Clear();Reaction(false);Begin(Step.Tumble,1.8f);
     }
     private void Fall(int i,Vector3 v){falling[i]=true;velocity[i]=v;spin[i]=new(Gauss()*6,Gauss()*4,Gauss()*6);}
-    // How the Chao takes it: mood and character colour the reaction; nothing is learned from a fall.
+    // How the Tamagochi takes it: mood and character colour the reaction; nothing is learned from a fall.
     private void Reaction(bool success)
     {
-        if(playChao==null)return;
-        var art=playArt;float carefree=(playChao.Personality?.Carefree ?? 0)/100f;float valence=playChao.Mood.Snapshot.Valence;
+        if(playTamagochi==null)return;
+        var art=playArt;float carefree=(playTamagochi.Personality?.Carefree ?? 0)/100f;float valence=playTamagochi.Mood.Snapshot.Valence;
         if(success)
         {
-            playChao.Mood.React(ChaoEmotion.Happy,.35f+.15f*Math.Max(0,valence),6,"building-blocks",22);
-            if(art!=null)ImportedChao.Express(art,this,valence>.2f ? ChaoExpression.Delighted : ChaoExpression.Happy,1.4f);
+            playTamagochi.Mood.React(TamagochiEmotion.Happy,.35f+.15f*Math.Max(0,valence),6,"building-blocks",22);
+            if(art!=null)ImportedTamagochi.Express(art,this,valence>.2f ? TamagochiExpression.Delighted : TamagochiExpression.Happy,1.4f);
             LastOutcome="tower of "+tower.Count;
         }
         else
         {
             bool shrug=carefree>.25f || valence>.45f && random.NextDouble()<.5;
-            playChao.Mood.React(shrug ? ChaoEmotion.Excited : ChaoEmotion.Frustrated,shrug ? .2f : .18f+.1f*Math.Max(0,-valence),4,"building-blocks",18);
-            if(art!=null)ImportedChao.Express(art,this,ChaoExpression.Surprised,.8f);
+            playTamagochi.Mood.React(shrug ? TamagochiEmotion.Excited : TamagochiEmotion.Frustrated,shrug ? .2f : .18f+.1f*Math.Max(0,-valence),4,"building-blocks",18);
+            if(art!=null)ImportedTamagochi.Express(art,this,TamagochiExpression.Surprised,.8f);
         }
     }
     private void FinishBuild(bool success)
     {
         if(success)successes++;
-        // Try again? Curious Chao more often, energetic ones lose interest sooner (maxBuilds), and a
-        // fall makes most Chao want one more go once.
+        // Try again? Curious Tamagochi more often, energetic ones lose interest sooner (maxBuilds), and a
+        // fall makes most Tamagochi want one more go once.
         bool again=builds<maxBuilds || !success && builds<maxBuilds+1 && random.NextDouble()<.5;
         if(again && player!=null){StartBuild(player);return;}
         Complete();
     }
     private void Complete()
     {
-        playChao?.ObserveEvent(ChaoStateEvent.PlayFinished,ItemName);
+        playTamagochi?.ObserveEvent(TamagochiStateEvent.PlayFinished,ItemName);
         // Only a standing tower counts as an enjoyable success; a fall is never a negative credit.
         if(successes>0)CompleteLearnedPlay();
         CompleteSoloHabit();
-        SetPlayResult(successes>0 ? ChaoActionOutcome.Success : ChaoActionOutcome.PeriodElapsed,
+        SetPlayResult(successes>0 ? TamagochiActionOutcome.Success : TamagochiActionOutcome.PeriodElapsed,
             successes>0 ? "Finished a standing tower" : "Finished playing without a standing tower");
         step=Step.Done;EndPlay();
     }
@@ -254,7 +254,7 @@ public partial class BuildingBlocks : ToyCar
     internal override void CancelPlay(CharacterBody3D actor)
     {
         if(!PlayedBy(actor))return;
-        if(IsInstanceValid(playArt)){ImportedChao.MovePose(playArt!,0,false,false,false,false,false,false);playArt!.Rotation=Vector3.Zero;}
+        if(IsInstanceValid(playArt)){ImportedTamagochi.MovePose(playArt!,0,false,false,false,false,false,false);playArt!.Rotation=Vector3.Zero;}
         CancelSession();
     }
     private protected override void EndPlay()
@@ -262,7 +262,7 @@ public partial class BuildingBlocks : ToyCar
         if(IsInstanceValid(playArt))playArt!.Rotation=Vector3.Zero;
         base.EndPlay();
         cooldown=8;tower.Clear();carried=-1;step=Step.Done;
-        // The set is left where it lies; its centre is where the next Chao heads for. Blocks that
+        // The set is left where it lies; its centre is where the next Tamagochi heads for. Blocks that
         // flew too far are put back beside it so the set stays usable.
         var center=blocks.Aggregate(Vector3.Zero,(a,b)=>a+b.GlobalPosition)/Count;center.Y=Floor(center,center.Y+.3f);
         for(int i=0;i<Count;i++)
@@ -279,9 +279,9 @@ public partial class BuildingBlocks : ToyCar
         // Admiring the tower claps the paws together: the same play grip covers it.
         bool paws=contact || step==Step.Admire;
         if(!paws)ReleasePlayGrip();
-        if(!ImportedChao.CanResetGripPose(art) || paws && !EnsurePlayGrip(art))return false;
-        ImportedChao.StandForAction(art);playArt=art;
-        ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+        if(!ImportedTamagochi.CanResetGripPose(art) || paws && !EnsurePlayGrip(art))return false;
+        ImportedTamagochi.StandForAction(art);playArt=art;
+        ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
         // Look at the block in hand (or the one to pick), turn the body a little toward it, and lean down for low blocks.
         Vector3 focus=carried>=0 ? blocks[carried].GlobalPosition : tower.Count>0 ? blocks[tower[^1]].GlobalPosition : towerBase;
         var toward=focus-actor.Position;toward.Y=0;
@@ -300,7 +300,7 @@ public partial class BuildingBlocks : ToyCar
             float clap=Mathf.Abs(Mathf.Sin(stepTime*9))*.035f;var c=actor.Position+actor.GlobalBasis.Z*.14f+Vector3.Up*.22f;
             PlayHands(art,c-actor.GlobalBasis.X*(.02f+clap),c+actor.GlobalBasis.X*(.02f+clap));
         }
-        ImportedChao.Attend(art,this,focus,60);
+        ImportedTamagochi.Attend(art,this,focus,60);
         return true;
     }
 

@@ -42,9 +42,9 @@ internal sealed class DiscoveryPerception
     internal bool Visible(ExpeditionCompanion pet,DiscoveryInterest item,bool fieldOfView=true)
     {
         if(!GodotObject.IsInstanceValid(item) || !item.IsInsideTree() || item.IsQueuedForDeletion())return false;
-        var sight=ChaoPerception.Check(pet.Body,item.LookPoint,item.VisibilityRoot ?? item,
+        var sight=TamagochiPerception.Check(pet.Body,item.LookPoint,item.VisibilityRoot ?? item,
             minimumDot:fieldOfView ? -.15f : null,nearOmnidirectional:1.3f);
-        if(sight.Status is ChaoVisibility.Visible or ChaoVisibility.Occluded)VisibilityQueries++;
+        if(sight.Status is TamagochiVisibility.Visible or TamagochiVisibility.Occluded)VisibilityQueries++;
         return sight.Visible;
     }
 }

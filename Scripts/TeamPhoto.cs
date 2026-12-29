@@ -26,14 +26,14 @@ internal sealed class TeamPhoto : MeadowPlay
     private Vector3 hero;
     internal TeamPhoto(Node3D world,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,DiscoverySystem finds,int seed):base(world,nav,team,finds,seed){room=10;}
 
-    internal static ChaoFindGesture PoseOf(string id,PetState pet)
+    internal static TamagochiFindGesture PoseOf(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);var temper=ChaoFindReactions.Temper(pet);
-        if(pet.Joy<18 || temper.Irritable>.55f)return ChaoFindGesture.Shrug;
-        if(temper.Timid>.45f)return ChaoFindGesture.Wonder;
-        if(t.Energetic>.25f)return ChaoFindGesture.Leap;
-        if(t.Kindness>.35f)return ChaoFindGesture.Hug;
-        return ChaoCreativeSkills.Individual(id,"photo") switch{<.25f=>ChaoFindGesture.Cheer,<.5f=>ChaoFindGesture.Wave,<.75f=>ChaoFindGesture.Twirl,_=>ChaoFindGesture.Smile};
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);var temper=TamagochiFindReactions.Temper(pet);
+        if(pet.Joy<18 || temper.Irritable>.55f)return TamagochiFindGesture.Shrug;
+        if(temper.Timid>.45f)return TamagochiFindGesture.Wonder;
+        if(t.Energetic>.25f)return TamagochiFindGesture.Leap;
+        if(t.Kindness>.35f)return TamagochiFindGesture.Hug;
+        return TamagochiCreativeSkills.Individual(id,"photo") switch{<.25f=>TamagochiFindGesture.Cheer,<.5f=>TamagochiFindGesture.Wave,<.75f=>TamagochiFindGesture.Twirl,_=>TamagochiFindGesture.Smile};
     }
     // towards = where the player's view is now: the camera only comes down in front of the hero.
     internal bool Begin(Vector3 player,Vector3 towards)
@@ -92,14 +92,14 @@ internal sealed class TeamPhoto : MeadowPlay
                 if(ExpeditionCompanion.Flat(pet.Body.Position,runner.Spot)<.48f || runner.Time>6)Enter(runner,Stage.Watch);
                 break;
             case Stage.Watch:
-                pet.Face(Eye,dt*2);Show(runner,ChaoFindGesture.Spot,runner.Time%2.4f,2.4f,dt);
+                pet.Face(Eye,dt*2);Show(runner,TamagochiFindGesture.Spot,runner.Time%2.4f,2.4f,dt);
                 if(Now==Phase.Count && Time>=CountSeconds-ShutterAt)Enter(runner,Stage.Dance);
                 break;
             case Stage.Dance:
             {
                 pet.Face(Eye,dt*2);Show(runner,PoseOf(pet.Pet.Id,pet.Pet.State),runner.Time,PoseSeconds,dt);
                 if(runner.Time<PoseSeconds)break;
-                var state=pet.Pet.State;finds.Mark(pet,"photo");state.EnjoyPlay(4,"photo",EventId("photo",pet));state.History.Record(ChaoMemoryKind.Pleasant,"team-photo",nav.Area,"Was in a picture with the whole team.",.5f,.4f);
+                var state=pet.Pet.State;finds.Mark(pet,"photo");state.EnjoyPlay(4,"photo",EventId("photo",pet));state.History.Record(TamagochiMemoryKind.Pleasant,"team-photo",nav.Area,"Was in a picture with the whole team.",.5f,.4f);
                 Finish(runner,"Was in the picture",1);break;
             }
         }

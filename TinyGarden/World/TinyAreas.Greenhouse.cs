@@ -61,7 +61,7 @@ public static partial class TinyAreas
             Gates=new[]{new TinyGate("greenhouse-meadow",V(900,1400),44,V(0,1))},
             Arrivals=new[]{new TinyArrival("meadow-greenhouse",V(900,1270),V(0,-1))},
             RestSpots=new[]{V(700,1060),V(1150,880)},
-            ChaoSlots=new[]{V(880,1300),V(960,1300),V(900,1080)},
+            TamagochiSlots=new[]{V(880,1300),V(960,1300),V(900,1080)},
             Creatures=new[]{new TinyCreatureSpawn("songbird","greenhouse-songbird",G(-9,-10)+V(60,60),110,TinyCreatureMotion.Hover,"greenhouse-restored",true)},
             CameraZoom=1,EdgeColour="31593b",Tint="f4fff4"
         };

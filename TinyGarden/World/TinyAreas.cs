@@ -63,7 +63,7 @@ public static partial class TinyAreas
         return new TinyAreaDefinition
         {
             Id=area.Id,Title=area.Title,Size=area.Size,DefaultSpawn=area.DefaultSpawn,Base=area.Base,Walkable=area.Walkable,Patches=area.Patches,Water=area.Water,Blockers=area.Blockers,
-            Props=kept,Gates=area.Gates,Arrivals=area.Arrivals,RestSpots=area.RestSpots,ChaoSlots=area.ChaoSlots,Creatures=area.Creatures,CameraZoom=area.CameraZoom,Tint=area.Tint,
+            Props=kept,Gates=area.Gates,Arrivals=area.Arrivals,RestSpots=area.RestSpots,TamagochiSlots=area.TamagochiSlots,Creatures=area.Creatures,CameraZoom=area.CameraZoom,Tint=area.Tint,
             EdgeColour=area.EdgeColour,LegacyOrigin=area.LegacyOrigin,LegacyScale=area.LegacyScale
         };
     }

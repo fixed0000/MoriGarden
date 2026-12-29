@@ -5,12 +5,12 @@ using System.Linq;
 namespace Mori;
 
 public enum DiscoveryChoice { Ignore, Observe, Approach }
-public readonly record struct DiscoveryPlan(DiscoveryChoice Choice,ChaoDeliberationProfile Thought,bool SharePlayer,bool InvitePeer)
+public readonly record struct DiscoveryPlan(DiscoveryChoice Choice,TamagochiDeliberationProfile Thought,bool SharePlayer,bool InvitePeer)
 {
     public float ThoughtSeconds => Thought.Seconds;
-    public ChaoDecisionSnapshot? Decision { get; init; }
+    public TamagochiDecisionSnapshot? Decision { get; init; }
     internal DiscoveryPlan(DiscoveryChoice choice,float fixtureSeconds,bool sharePlayer,bool invitePeer)
-        : this(choice,new ChaoDeliberationProfile(new("fixture","Scripted check",0,0,0,0,0,1),fixtureSeconds,0,0,0,""),sharePlayer,invitePeer) {}
+        : this(choice,new TamagochiDeliberationProfile(new("fixture","Scripted check",0,0,0,0,0,1),fixtureSeconds,0,0,0,""),sharePlayer,invitePeer) {}
 
 }
 public static class DiscoveryDecisions
@@ -30,7 +30,7 @@ public static class DiscoveryDecisions
         float difficulty=.35f,float risk=.12f,float? familiarityOverride=null,bool requested=false,bool ranked=false)
     {
         float c=Curiosity(pet),i=pet.Initiative/990f,e=pet.Energy/100,s=pet.Sociability/100f;
-        var traits=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
+        var traits=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
         var entry=memory.Find(item.Id);
         bool firstStudyInvitation=invited && entry?.Visits==0;
         bool changed=entry!=null && item.Revision>entry.ObservedRevision;
@@ -39,21 +39,21 @@ public static class DiscoveryDecisions
         if(familiarityOverride.HasValue)novelty=1-familiarity;
         float experience=pet.History.ObjectBias(item.Id,item.AreaId);
         float appeal=(.1f+c*i*3+i*.4f+familiarity*.18f+Math.Max(0,pet.Aggressiveness)/100f*c*i*.2f)*e;
-        bool consider=requested || pet.Energy>=20 && !ChaoDecisionEngine.CriticalNeed(pet) &&
+        bool consider=requested || pet.Energy>=20 && !TamagochiDecisionEngine.CriticalNeed(pet) &&
             (firstStudyInvitation || memory.CanConsider(item,now) && item.Appeal>0);
         const float scale=1f/6;
-        var rows=new List<ChaoOptionScore>(3);
+        var rows=new List<TamagochiOptionScore>(3);
         var estimates=assessmentRandom ?? new Random(391);
-        void Add(DiscoveryChoice choice,ChaoDecisionFactors factors,bool available,string reason)
+        void Add(DiscoveryChoice choice,TamagochiDecisionFactors factors,bool available,string reason)
         {
             bool approach=choice==DiscoveryChoice.Approach;
-            var option=new ChaoOption(choice.ToString(),item.Id,
-                !available ? ChaoFeasibility.Unavailable : approach ? ChaoFeasibility.Attemptable : ChaoFeasibility.Routine,
+            var option=new TamagochiOption(choice.ToString(),item.Id,
+                !available ? TamagochiFeasibility.Unavailable : approach ? TamagochiFeasibility.Attemptable : TamagochiFeasibility.Routine,
                 reason,0,approach ? difficulty : null,Risk:approach ? risk : null,Novelty:novelty,
                 EstimatedSuccess:approach ? 1-difficulty : null);
-            var assessment=ChaoDecisionEngine.Assess(option,pet.IntelligenceAbility,traits,pet.History.Confidence,
+            var assessment=TamagochiDecisionEngine.Assess(option,pet.IntelligenceAbility,traits,pet.History.Confidence,
                 estimates);
-            rows.Add(ChaoDecisionEngine.Evaluate(option,ChaoDecisionEngine.Scale(factors,scale),
+            rows.Add(TamagochiDecisionEngine.Evaluate(option,TamagochiDecisionEngine.Scale(factors,scale),
                 assessment:assessment,weights:new(.08f*appeal*scale,.08f*appeal*scale,
                     .05f*appeal*scale,.02f*appeal*scale)));
         }
@@ -64,13 +64,13 @@ public static class DiscoveryDecisions
             Preference:experience==0 ? appeal*.35f*memory.Affinity.GetValueOrDefault(item.Kind) : 0,
             Experience:(ranked ? 0 : appeal*Math.Clamp(experience,-.35f,.4f))+familiarity*.18f*e,Initiative:i*.4f*e),
             consider && safeApproach,!consider ? "Needs or discovery cooldown" : !safeApproach ? "No reachable study position" : "Reachable study position");
-        var selected=requested ? rows[safeApproach ? 2 : 0] : ChaoDecisionEngine.PickWeighted(rows,random);
+        var selected=requested ? rows[safeApproach ? 2 : 0] : TamagochiDecisionEngine.PickWeighted(rows,random);
         var choice=selected==null ? DiscoveryChoice.Ignore : Enum.Parse<DiscoveryChoice>(selected.Option.ActionId);
         bool novel=entry==null;
         bool share=!requested && novel && pet.Bond>=PetState.CallBondThreshold && (item.Reactions & DiscoveryReaction.Share)!=0 &&
             random.NextDouble()<Math.Clamp(pet.Bond/100f,0,1)*.7f+s*.12f;
         bool invite=requested || random.NextDouble()<s*(.25f+.55f*c)*(1-Math.Max(0,pet.Aggressiveness)/200f);
-        var thought=ChaoDecisionEngine.Deliberate(pet,new(item.Id,"Discovery",novelty,familiarity,experience,
+        var thought=TamagochiDecisionEngine.Deliberate(pet,new(item.Id,"Discovery",novelty,familiarity,experience,
             selected?.Assessment?.Difficulty ?? (choice==DiscoveryChoice.Observe ? .22f : difficulty),
             selected?.Assessment?.Risk ?? (choice==DiscoveryChoice.Observe ? .04f : risk),
             rows.Count(row=>row.FinalScore>0),changed));

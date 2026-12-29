@@ -8,7 +8,7 @@ namespace Mori.Tiny;
 // exists. They are original soft shapes; every one can be replaced by a PNG of the same name.
 public static class TinyPlaceholders
 {
-    public const int ChaoCanvas=192;
+    public const int TamagochiCanvas=192;
     internal sealed class Canvas
     {
         // Pixels are kept in managed memory and handed to Godot once (no per-pixel engine calls).
@@ -66,10 +66,10 @@ public static class TinyPlaceholders
     public static int FrameCount(string state)=>state switch{"walk"=>4,"eat"=>2,"happy"=>2,"sleep"=>2,"idle"=>2,"sad"=>2,_=>2};
     private static readonly Color Orb=new("f3d35a"),Cheek=new("f2a3b5"),Ink=new("2c2b3a"),Shine=new(1,1,1,.92f);
 
-    // One frame of the placeholder Chao, feet at the bottom centre of a 192 × 192 canvas.
-    public static Image Chao(string state,string direction,int frame,Color body)
+    // One frame of the placeholder Tamagochi, feet at the bottom centre of a 192 × 192 canvas.
+    public static Image Tamagochi(string state,string direction,int frame,Color body)
     {
-        var c=new Canvas(ChaoCanvas,ChaoCanvas);float cx=96,ground=184;
+        var c=new Canvas(TamagochiCanvas,TamagochiCanvas);float cx=96,ground=184;
         bool side=direction=="side",back=direction=="back";
         float bob=state switch{"idle"=>frame==1 ? 2 : 0,"walk"=>frame%2==1 ? -5 : 0,"happy"=>frame==1 ? -16 : -4,"eat"=>frame==1 ? 1 : 0,_=>0};
         float lower=state switch{"sit"=>16,"eat"=>16,"sleep"=>34,"sad"=>6,_=>0};
@@ -176,9 +176,9 @@ public static class TinyPlaceholders
         foreach(string state in TinySprites.States)foreach(string dir in new[]{"front","back","side"})
         {
             if(state is not ("idle" or "walk") && dir!="front")continue;
-            for(int i=0;i<FrameCount(state);i++)Save(Chao(state,dir,i,new Color("8fc4ef")),$"chao/{state}_{dir}_{i}.png");
+            for(int i=0;i<FrameCount(state);i++)Save(Tamagochi(state,dir,i,new Color("8fc4ef")),$"tamagochi/{state}_{dir}_{i}.png");
         }
-        foreach(string dir in new[]{"front","side"})Save(Chao("blink",dir,0,new Color("8fc4ef")),$"chao/blink_{dir}_0.png");
+        foreach(string dir in new[]{"front","side"})Save(Tamagochi("blink",dir,0,new Color("8fc4ef")),$"tamagochi/blink_{dir}_0.png");
         // Every picture the six maps use (tiles, objects, creatures, player, egg, cocoon).
         var keys=new System.Collections.Generic.SortedSet<string>();foreach(var area in world.Areas)foreach(var prop in area.Props)keys.Add(prop.Art);
         foreach(var (name,draw) in TinyArt.Catalog(keys))Save(draw(),name);

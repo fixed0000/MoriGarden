@@ -20,13 +20,13 @@ internal static class StadiumKarateArt
         }
         foreach(int side in new[]{-1,1})
         {
-            GardenArt.Shape(root,new BoxMesh(),new(side*ChaoKarate.HalfExtent,.28f,0),new(.045f,.015f,2.45f),new("424b4c"));
-            GardenArt.Shape(root,new BoxMesh(),new(0,.28f,side*ChaoKarate.HalfExtent),new(2.45f,.015f,.045f),new("424b4c"));
+            GardenArt.Shape(root,new BoxMesh(),new(side*TamagochiKarate.HalfExtent,.28f,0),new(.045f,.015f,2.45f),new("424b4c"));
+            GardenArt.Shape(root,new BoxMesh(),new(0,.28f,side*TamagochiKarate.HalfExtent),new(2.45f,.015f,.045f),new("424b4c"));
             Bridge(root,side*2.65f);Lantern(root,new(side*2.5f,.0f,.9f));Guardian(root,new(side*2.15f,.25f,-2.7f));
         }
         Temple(root);Sakura(root);Referee(root);Spectators(root);
         root.AddChild(new OmniLight3D{Position=new(0,2.0f,2.4f),OmniRange=9,LightEnergy=1.5f,ShadowEnabled=false});
-        foreach(var mesh in root.FindChildren("*","MeshInstance3D",true,false))if(mesh is MeshInstance3D decoration && !decoration.IsInGroup("GardenChao"))decoration.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+        foreach(var mesh in root.FindChildren("*","MeshInstance3D",true,false))if(mesh is MeshInstance3D decoration && !decoration.IsInGroup("GardenTamagochi"))decoration.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         if(root.GetNodeOrNull<MultiMeshInstance3D>("SakuraBlossoms") is {} blossoms)blossoms.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         for(int i=0;i<18;i++){float a=i*Mathf.Tau/18;GardenArt.Shape(root,NatureModels.Rock(101+i),new(Mathf.Cos(a)*4,-.05f,Mathf.Sin(a)*4-1),new(.35f,.22f,.4f),new("89917f"));}
     }
@@ -42,7 +42,7 @@ internal static class StadiumKarateArt
         }
         foreach(float x in new[]{-1.8f,1.8f})for(int line=0;line<7;line++)GardenArt.Shape(building,new BoxMesh(),new(x,.45f+line*.23f,.87f),new(.6f,.025f,.04f),new("6e5942"));
         GardenArt.Shape(building,new BoxMesh(),new(0,1.95f,.95f),new(4.65f,.15f,.18f),new("9f4941"));
-        GardenArt.Shape(building,new BoxMesh(),new(0,1.35f,1.05f),new(1.65f,.43f,.07f),new("e3d6b8"));StadiumRaceArt.Lettering(building,"CHAO KARATE",new(0,1.35f,1.10f),new("293d40"));
+        GardenArt.Shape(building,new BoxMesh(),new(0,1.35f,1.05f),new(1.65f,.43f,.07f),new("e3d6b8"));StadiumRaceArt.Lettering(building,"TAMAGOCHI KARATE",new(0,1.35f,1.10f),new("293d40"));
         var roof=new SurfaceTool();roof.Begin(Mesh.PrimitiveType.Triangles);float[] z={-1.25f,-.9f,0,.9f,1.25f},y={2.24f,2.16f,2.74f,2.16f,2.24f};
         for(int i=1;i<z.Length;i++)foreach(var p in new[]{new Vector3(-2.55f,y[i-1],z[i-1]),new Vector3(2.55f,y[i-1],z[i-1]),new Vector3(-2.55f,y[i],z[i]),new Vector3(2.55f,y[i-1],z[i-1]),new Vector3(2.55f,y[i],z[i]),new Vector3(-2.55f,y[i],z[i])})roof.AddVertex(p);
         StadiumRaceArt.Surface(building,roof,new("577774"));
@@ -50,7 +50,7 @@ internal static class StadiumKarateArt
         for(float x=-2.5f;x<=2.51f;x+=.19f)for(int i=1;i<z.Length;i++)NatureModels.Tube(tiles,new(x,y[i-1]+.02f,z[i-1]),new(x,y[i]+.02f,z[i]),.018f,.018f,5);
         tiles.GenerateNormals();GardenArt.Shape(building,tiles.Commit(),Vector3.Zero,Vector3.One,new("74918a"));
         foreach(float x in new[]{-1.95f,-.85f,.85f,1.95f})Lantern(building,new(x,1.3f,1.2f),.45f);
-        GoldenChao(building,new(0,.25f,-.2f),1.6f);
+        GoldenTamagochi(building,new(0,.25f,-.2f),1.6f);
     }
     private static void Bridge(Node3D root,float x)
     {
@@ -78,17 +78,17 @@ internal static class StadiumKarateArt
         for(int i=0;i<6;i++){var at=new Vector3(i%2==0 ? -3.4f : 3.4f,-.05f,-4.3f+i/2*2.5f);var pose=new Transform3D(Basis.FromEuler(new(0,i*.8f,0)).Scaled(Vector3.One*.72f),at);batch.Instance("SakuraTrunks",mesh.Trunk,bark,pose);batch.Instance("SakuraBlossoms",mesh.Crown,flowers,pose);}batch.Flush();
         for(int i=0;i<55;i++){float x=Mathf.Sin(i*2.4f)*3.5f,z=Mathf.Cos(i*1.7f)*3-1;GardenArt.Shape(root,new QuadMesh{Size=new(.04f,.03f)},new(x,-.075f,z),Vector3.One,new("dbb1c1")).Rotation=new(-Mathf.Pi/2,0,0);}
     }
-    private static void GoldenChao(Node3D root,Vector3 at,float scale)
+    private static void GoldenTamagochi(Node3D root,Vector3 at,float scale)
     {
         var statue=new Node3D{Position=at,Scale=Vector3.One*scale};root.AddChild(statue);Color gold=new("cbb471");
         GardenArt.Shape(statue,new SphereMesh{Radius=.24f,Height=.48f},new(0,.52f,0),new(1,.9f,.8f),gold);GardenArt.Shape(statue,new SphereMesh{Radius=.15f,Height=.30f},new(0,.23f,0),new(1,1.2f,.8f),gold);
         foreach(int side in new[]{-1,1}){GardenArt.Shape(statue,new SphereMesh{Radius=.08f,Height=.16f},new(side*.15f,.07f,.06f),new(1,.6f,1.2f),gold);GardenArt.Shape(statue,new SphereMesh{Radius=.05f,Height=.1f},new(side*.23f,.27f,.06f),new(1,1.5f,1),gold);GardenArt.Shape(statue,new SphereMesh{Radius=.035f,Height=.07f},new(side*.08f,.54f,.17f),new(.5f,1,.3f),new("665c43"));}
         GardenArt.Shape(statue,new SphereMesh{Radius=.055f,Height=.11f},new(0,.89f,0),Vector3.One,gold);
     }
-    private static void Guardian(Node3D root,Vector3 at){GardenArt.Shape(root,new BoxMesh(),at+Vector3.Up*.08f,new(.72f,.16f,.72f),new("868a79"));GoldenChao(root,at+Vector3.Up*.16f,1.25f);}
+    private static void Guardian(Node3D root,Vector3 at){GardenArt.Shape(root,new BoxMesh(),at+Vector3.Up*.08f,new(.72f,.16f,.72f),new("868a79"));GoldenTamagochi(root,at+Vector3.Up*.16f,1.25f);}
     private static void Referee(Node3D root)
     {
-        var actor=new Node3D{Name="Referee",Position=new(0,.18f,-1.7f)};root.AddChild(actor);var state=new PetState{Name="Referee",Run=100};var art=(ImportedChao)GardenEgg.BuildChaoArt(actor,state,"Blue");ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+        var actor=new Node3D{Name="Referee",Position=new(0,.18f,-1.7f)};root.AddChild(actor);var state=new PetState{Name="Referee",Run=100};var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,"Blue");ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
         foreach(int side in new[]{-1,1})
         {
             var flag=new Node3D{Name=side<0 ? "RefereeFlagL" : "RefereeFlagR",Position=new(side*.21f,.17f,.03f),Rotation=new(0,0,side*.6f)};actor.AddChild(flag);GardenArt.Cylinder(flag,new(0,.08f,0),.009f,.2f,new("a49065"));GardenArt.Shape(flag,new BoxMesh(),new(side*.055f,.15f,0),new(.12f,.10f,.009f),new(side<0 ? "d87c7f" : "78b7d8"));
@@ -96,6 +96,6 @@ internal static class StadiumKarateArt
     }
     private static void Spectators(Node3D root)
     {
-        for(int i=0;i<4;i++){var actor=new Node3D{Position=new(i%2==0 ? -2.0f : 2.0f,.05f,1.6f+i/2*.5f),Rotation=new(0,i%2==0 ? 1.1f : -1.1f,0)};root.AddChild(actor);var state=new PetState{Run=100};var art=(ImportedChao)GardenEgg.BuildChaoArt(actor,state,i%2==0 ? "White" : "Yellow");ImportedChao.MeditationPose(art,0,false);}
+        for(int i=0;i<4;i++){var actor=new Node3D{Position=new(i%2==0 ? -2.0f : 2.0f,.05f,1.6f+i/2*.5f),Rotation=new(0,i%2==0 ? 1.1f : -1.1f,0)};root.AddChild(actor);var state=new PetState{Run=100};var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,i%2==0 ? "White" : "Yellow");ImportedTamagochi.MeditationPose(art,0,false);}
     }
 }

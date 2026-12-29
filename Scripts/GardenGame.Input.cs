@@ -95,7 +95,7 @@ public partial class GardenGame
             fruit.Hold(HandPosition());
             if (heart) pet.BagHeartFruit--;
             else pet.BagFruit--;
-            Notify(heart ? "Face a Chao to offer the Heart Fruit." : "Face a Chao to offer the bag fruit.");
+            Notify(heart ? "Face a Tamagochi to offer the Heart Fruit." : "Face a Tamagochi to offer the bag fruit.");
             Save();
         }
         if (code == Key.Tab) showStats = !showStats;
@@ -116,7 +116,7 @@ public partial class GardenGame
         if (code == Key.Q)
         {
             if (racing) { Cheer(); return; }
-            CallChao();
+            CallTamagochi();
         }
         GetViewport().SetInputAsHandled();
     }
@@ -135,19 +135,19 @@ public partial class GardenGame
 
     // Q in the garden or the coastal cove: the residents and Mori answer the player's call (the
     // expedition calls its team through ExpeditionTeam.Command("Call")).
-    // U.8.5г: every Chao of the area answers through its own layer (one rule); the notice names who came
+    // U.8.5г: every Tamagochi of the area answers through its own layer (one rule); the notice names who came
     // or who is not ready yet.
-    private void CallChao()
+    private void CallTamagochi()
     {
-        if (zone==GardenZone.Garden) CancelSharedSessions("Player called the Chao",performers:false);
-        ChaoInteractionLayer? heard=null, unwilling=null; int answered=0;
-        foreach (var chao in GardenChao())
+        if (zone==GardenZone.Garden) CancelSharedSessions("Player called the Tamagochi",performers:false);
+        TamagochiInteractionLayer? heard=null, unwilling=null; int answered=0;
+        foreach (var tamagochi in GardenTamagochi())
         {
-            if (chao.Call(player.Position)) { heard??=chao; answered++; }
-            else if (chao.State is { CanAct:true, RespondsToCall:false } && !chao.Held &&
-                ChaoAutonomyExecutor.InCallRange(chao.Body.Position,player.Position)) unwilling??=chao;
+            if (tamagochi.Call(player.Position)) { heard??=tamagochi; answered++; }
+            else if (tamagochi.State is { CanAct:true, RespondsToCall:false } && !tamagochi.Held &&
+                TamagochiAutonomyExecutor.InCallRange(tamagochi.Body.Position,player.Position)) unwilling??=tamagochi;
         }
-        if (heard!=null) Notify(answered==1 ? $"{NameOf(heard)} heard your call." : "The Chao heard your call.");
+        if (heard!=null) Notify(answered==1 ? $"{NameOf(heard)} heard your call." : "The Tamagochi heard your call.");
         else if (unwilling!=null) Notify($"{NameOf(unwilling)} is not ready to come when called. Try feeding or hugging it.");
     }
 }

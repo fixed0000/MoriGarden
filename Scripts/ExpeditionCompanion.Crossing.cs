@@ -18,7 +18,7 @@ internal sealed partial class ExpeditionCompanion
         internal int Leg;
         internal float Lane,Time,Total,Stall,Best=float.MaxValue;
         internal CrossingStage Stage=CrossingStage.Go;
-        internal (ChaoFindGesture Gesture,float Seconds)[] Show=Array.Empty<(ChaoFindGesture,float)>();
+        internal (TamagochiFindGesture Gesture,float Seconds)[] Show=Array.Empty<(TamagochiFindGesture,float)>();
         internal readonly HashSet<int> Pondered=new();
     }
     private CrossingTrip? crossing;
@@ -30,8 +30,10 @@ internal sealed partial class ExpeditionCompanion
     // How a companion feels about using a structure: null when it cannot, otherwise how much longer the way seems to it.
     internal float? CrossingCost(ExpeditionCrossing way,string area)
     {
-        if(ChaoWalkingPace.Crawls(Pet.State.Run) || Pet.State.Energy<8)return null;
-        var temper=ChaoConflictPolicy.Temper(Pet.State);
+        if(dryOnly || stayAway>0 && !AnsweringCall || TamagochiWalkingPace.Crawls(Pet.State.Run) || Pet.State.Energy<8)return null;
+        var temper=TamagochiConflictPolicy.Temper(Pet.State);
+        // Who has been over it before does not run round the river the next time.
+        if(KnowsCrossing(way) && Pet.State.History.ObjectBias(way.Id,area)>=0)return .9f;
         float cost=1+1.1f*temper.Timid-1.6f*Mathf.Min(0,Pet.State.History.ObjectBias(way.Id,area));
         return Mathf.Clamp(cost*(way.HopImpulse<5 ? 1.25f : 1),.9f,4);
     }
@@ -40,22 +42,22 @@ internal sealed partial class ExpeditionCompanion
     private bool BeginCrossing(ExpeditionCrossing way,bool eastward,int leg=0)
     {
         if(crossing!=null || Held || InFlight || motion.Airborne)return false;
-        var temper=ChaoConflictPolicy.Temper(Pet.State);
+        var temper=TamagochiConflictPolicy.Temper(Pet.State);
         crossing=new(){Way=way,Eastward=eastward,Legs=way.Way(eastward),Leg=leg,First=!KnowsCrossing(way),Timid=temper.Timid>.45f,
             // Side by side on the wide deck, in single file over the stones.
-            Lane=way.HalfWidth>1 ? (ChaoCreativeSkills.Individual(Pet.Id,"lane")-.5f)*1.1f : 0};
+            Lane=way.HalfWidth>1 ? (TamagochiCreativeSkills.Individual(Pet.Id,"lane")-.5f)*1.1f : 0};
         ResetGroundRoute("on the "+way.Name);
         return true;
     }
     private void StopCrossing()
     {
         if(crossing is not {} c)return;
-        crossing=null;ImportedChao.EndFindPose(Art,c);Orb?.SetIdea(this,null,false);
+        crossing=null;ImportedTamagochi.EndFindPose(Art,c);Orb?.SetIdea(this,null,false);
     }
     // Set down or left standing on the structure: walk off it, towards the goal if there is one.
     private void LeaveStructure(ExpeditionNavigation nav)
     {
-        if(crossing!=null || motion.Airborne || nav.CrossingUnder(Body.Position,ChaoBody.FeetY(Body)) is not {} way)return;
+        if(crossing!=null || motion.Airborne || nav.CrossingUnder(Body.Position,TamagochiBody.FeetY(Body)) is not {} way)return;
         int leg=way.LegUnder(Body.Position);if(leg<0)return;
         var target=Flat(Goal,Body.Position)>1.2f ? Goal : Body.Position;
         bool east=Flat(way.East,target)<Flat(way.West,target);
@@ -76,12 +78,12 @@ internal sealed partial class ExpeditionCompanion
             var (gesture,seconds)=trip.Show[0];
             Move(Vector3.Zero,state,false,false,dt);
             Face(trip.Legs[Math.Min(trip.Leg,trip.Legs.Count-1)].To,dt*2.4f);
-            ImportedChao.FindPose(Art,trip,gesture,trip.Time,seconds,Action);
-            if(ImportedChao.FindSound(gesture,trip.Time-dt,trip.Time) is {} cue)ChaoSounds.Play(Art,cue);
+            ImportedTamagochi.FindPose(Art,trip,gesture,trip.Time,seconds,Action);
+            if(ImportedTamagochi.FindSound(gesture,trip.Time-dt,trip.Time) is {} cue)TamagochiSounds.Play(Art,cue);
             if(trip.Time<seconds)return true;
             trip.Time=0;trip.Show=trip.Show[1..];
             if(trip.Show.Length>0)return true;
-            ImportedChao.EndFindPose(Art,trip);
+            ImportedTamagochi.EndFindPose(Art,trip);
             if(trip.Stage==CrossingStage.Rejoice){StopCrossing();return true;}
             trip.Stage=CrossingStage.Go;return true;
         }
@@ -90,9 +92,9 @@ internal sealed partial class ExpeditionCompanion
         if(trip.Stage==CrossingStage.Air)
         {
             Move(Vector3.Zero,state,false,false,dt);
-            ImportedChao.MovePose(Art,phase,false,false,false,false,motion.Airborne,false);
+            ImportedTamagochi.MovePose(Art,phase,false,false,false,false,motion.Airborne,false);
             if(motion.Airborne)return true;
-            ChaoSounds.Play(Art,"stomp");
+            TamagochiSounds.Play(Art,"stomp");
             // Down again: on the far side, or it has to try once more from where it stands.
             trip.Jumped=true;trip.Stage=CrossingStage.Go;trip.Time=trip.Stall=0;trip.Best=float.MaxValue;
             trip.Leg=Flat(Body.Position,leg.To)<Flat(Body.Position,leg.From) ? trip.Leg+1 : trip.Leg;
@@ -133,14 +135,14 @@ internal sealed partial class ExpeditionCompanion
         var toward=to-Body.Position;toward.Y=0;
         bool moving=Move(toward,Pet.State,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
-        ImportedChao.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,false);
+        ImportedTamagochi.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,false);
     }
     // Before the first jump a Pet looks down; how long it takes to dare depends on its character and on what it knows.
-    private static (ChaoFindGesture,float)[] Thoughts(CrossingTrip trip)
+    private static (TamagochiFindGesture,float)[] Thoughts(CrossingTrip trip)
     {
-        if(trip.Jumped)return Array.Empty<(ChaoFindGesture,float)>();
-        if(trip.Timid)return trip.First ? new[]{(ChaoFindGesture.Peek,1.8f),(ChaoFindGesture.Cower,2.3f),(ChaoFindGesture.Peek,1f)} : new[]{(ChaoFindGesture.Peek,1.5f)};
-        return trip.First ? new[]{(ChaoFindGesture.Peek,1.3f)} : Array.Empty<(ChaoFindGesture,float)>();
+        if(trip.Jumped)return Array.Empty<(TamagochiFindGesture,float)>();
+        if(trip.Timid)return trip.First ? new[]{(TamagochiFindGesture.Peek,1.8f),(TamagochiFindGesture.Cower,2.3f),(TamagochiFindGesture.Peek,1f)} : new[]{(TamagochiFindGesture.Peek,1.5f)};
+        return trip.First ? new[]{(TamagochiFindGesture.Peek,1.3f)} : Array.Empty<(TamagochiFindGesture,float)>();
     }
     private void Arrive(CrossingTrip trip,ExpeditionNavigation nav,ExpeditionTeam? team)
     {
@@ -149,18 +151,18 @@ internal sealed partial class ExpeditionCompanion
         CrossingsMade++;Pet.State.EnjoyPlay(8,"crossing");
         if(team!=null){team.Discoveries.Mark(this,trip.Way.HopImpulse<5 ? "stones" : "bridge");if(trip.Timid && trip.First)team.Discoveries.Mark(this,"dared");}
         string how=trip.Way.HopImpulse<5 ? $"Hopped across the river on the {trip.Way.Name}." : trip.Timid ? $"Was scared, but jumped over the gap in the {trip.Way.Name}." : $"Jumped over the gap in the {trip.Way.Name}.";
-        if(Pet.State.History.Record(ChaoMemoryKind.IndependentStudy,trip.Way.Id,nav.Area,how,trip.Timid ? .75f : .6f,.6f,place:new(Body.Position.X,Body.Position.Y,Body.Position.Z)))
-            Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryFinished,trip.Way.Id);
-        team?.Discoveries.Tell(Pet.State.Name+" · "+char.ToUpperInvariant(trip.Way.Name[0])+trip.Way.Name[1..]+": "+(trip.First ? trip.Timid ? "Dared to jump!" : "Made it across!" : "Across again"),trip.First ? ChaoFindFeeling.Proud : ChaoFindFeeling.Likes);
+        if(Pet.State.History.Record(TamagochiMemoryKind.IndependentStudy,trip.Way.Id,nav.Area,how,trip.Timid ? .75f : .6f,.6f,place:new(Body.Position.X,Body.Position.Y,Body.Position.Z)))
+            Pet.State.ObserveEvent(TamagochiStateEvent.DiscoveryFinished,trip.Way.Id);
+        team?.Discoveries.Tell(Pet.State.Name+" · "+char.ToUpperInvariant(trip.Way.Name[0])+trip.Way.Name[1..]+": "+(trip.First ? trip.Timid ? "Dared to jump!" : "Made it across!" : "Across again"),trip.First ? TamagochiFindFeeling.Proud : TamagochiFindFeeling.Likes);
         if(!trip.First && !trip.Timid){StopCrossing();return;}
         Orb?.SetIdea(this,"!",true);
-        trip.Show=new[]{(trip.First ? ChaoFindGesture.Cheer : ChaoFindGesture.Smile,1.7f)};trip.Stage=CrossingStage.Rejoice;trip.Time=0;
+        trip.Show=new[]{(trip.First ? TamagochiFindGesture.Cheer : TamagochiFindGesture.Smile,1.7f)};trip.Stage=CrossingStage.Rejoice;trip.Time=0;
     }
     private void FellIn(CrossingTrip trip,ExpeditionNavigation nav)
     {
         CrossingFalls++;StopCrossing();
-        Pet.State.ObserveEvent(ChaoStateEvent.Frightened,trip.Way.Id);
-        Pet.State.History.Record(ChaoMemoryKind.Unpleasant,trip.Way.Id,nav.Area,$"Fell into the river from the {trip.Way.Name}.",-.5f,.55f,place:new(Body.Position.X,Body.Position.Y,Body.Position.Z));
+        Pet.State.ObserveEvent(TamagochiStateEvent.Frightened,trip.Way.Id);
+        Pet.State.History.Record(TamagochiMemoryKind.Unpleasant,trip.Way.Id,nav.Area,$"Fell into the river from the {trip.Way.Name}.",-.5f,.55f,place:new(Body.Position.X,Body.Position.Y,Body.Position.Z));
     }
     private void GiveUp(CrossingTrip trip,ExpeditionNavigation nav)
     {

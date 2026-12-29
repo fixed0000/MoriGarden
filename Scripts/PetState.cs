@@ -22,23 +22,23 @@ public sealed partial class PetState
     public void ChangeRelationship(float amount,string character = CurrentHero)
     {
         CharacterRelationships[character]=Math.Clamp(RelationshipWith(character)+amount,-100,100);
-        if(amount!=0)ObserveEvent(amount>0 ? ChaoStateEvent.PlayerContact : ChaoStateEvent.UnpleasantContact,"player-"+character,amount>0 ? NewContactId("player-care") : null);
+        if(amount!=0)ObserveEvent(amount>0 ? TamagochiStateEvent.PlayerContact : TamagochiStateEvent.UnpleasantContact,"player-"+character,amount>0 ? NewContactId("player-care") : null);
         if(Math.Abs(amount)<.2f || History.LastArea.Length==0)return;
-        History.Record(amount>0 ? ChaoMemoryKind.Pleasant : ChaoMemoryKind.Unpleasant,"player-care",History.LastArea,
+        History.Record(amount>0 ? TamagochiMemoryKind.Pleasant : TamagochiMemoryKind.Unpleasant,"player-care",History.LastArea,
             amount>0 ? "Enjoyed spending time with you." : "Had an upsetting moment with you.",amount>0 ? .6f : -.6f,.45f,new[]{character});
     }
 
     public const int CallBondThreshold = 6;
     public bool RespondsToCall => Bond >= CallBondThreshold;
-    public System.Collections.Generic.List<ChaoRelationship> SocialLinks { get; set; } = new();
+    public System.Collections.Generic.List<TamagochiRelationship> SocialLinks { get; set; } = new();
 
-    public ChaoRelationship? SocialLink(string first,string second,bool create=false)
+    public TamagochiRelationship? SocialLink(string first,string second,bool create=false)
     {
         if (first==second) return null;
         var link=SocialLinks.Find(entry=>entry.Matches(first,second));
         if (link==null && create)
         {
-            link=new ChaoRelationship { First=first, Second=second };
+            link=new TamagochiRelationship { First=first, Second=second };
             SocialLinks.Add(link);
         }
         return link;
@@ -48,20 +48,20 @@ public sealed partial class PetState
     public int Agility { get; set; }
     // The player's star balance (shop and stadium). It lives on the profile's root state only.
     public int Stars { get; set; }
-    // Highest balance the Chao Editor may set: far below int.MaxValue, so stadium rewards never overflow.
+    // Highest balance the Tamagochi Editor may set: far below int.MaxValue, so stadium rewards never overflow.
     public const int MaxStars=999_999_999;
-    public ChaoMemory History { get; set; }=new();
-    public ChaoAthletics Athletics { get; set; }=new();
+    public TamagochiMemory History { get; set; }=new();
+    public TamagochiAthletics Athletics { get; set; }=new();
     public StadiumProgress Stadium { get; set; }=new();
     public WildlifeProgress Wildlife { get; set; }=new();
-    // G.3A: what this Chao learned at the Chao Academy (lesson id -> level, see ChaoLessonCatalog).
+    // G.3A: what this Tamagochi learned at the Tamagochi Academy (lesson id -> level, see TamagochiLessonCatalog).
     public System.Collections.Generic.Dictionary<string,int> Skills { get; set; }=new();
     // G.3A: the school itself (lessons in progress, its active clock); used on the profile owner only.
     public AcademyState Academy { get; set; }=new();
-    // G.3B: the one saved health record of this Chao (illness, its timing, the last treatment).
-    public ChaoHealthState? Health { get; set; }
-    // G.5: this Chao's album of finished drawings (compact records; the pictures are rebuilt from them).
-    public System.Collections.Generic.List<ChaoDrawingRecord> Drawings { get; set; }=new();
+    // G.3B: the one saved health record of this Tamagochi (illness, its timing, the last treatment).
+    public TamagochiHealthState? Health { get; set; }
+    // G.5: this Tamagochi's album of finished drawings (compact records; the pictures are rebuilt from them).
+    public System.Collections.Generic.List<TamagochiDrawingRecord> Drawings { get; set; }=new();
     public int BagFruit { get; set; }
     public System.Collections.Generic.Dictionary<string,int> SpecialFruitBag { get; set; } = new();
     public System.Collections.Generic.Dictionary<string,int> SeedBag { get; set; } = new();
@@ -70,7 +70,7 @@ public sealed partial class PetState
     public int BagHeartFruit { get; set; }
     public float CourtshipReadiness { get; set; }
     // G.2A: true from the moment the flowers appear until the readiness is spent (egg) or decays to 0
-    // (ChaoPhysiology.BloomDecayPerSecond). The same CourtshipReadiness scale is the remaining period.
+    // (TamagochiPhysiology.BloomDecayPerSecond). The same CourtshipReadiness scale is the remaining period.
     public bool CourtshipBlooming { get; set; }
     // Legacy (before G.2A): seconds left of a bloom. Read once by Normalize and migrated.
     public float BloomRemaining { get; set; }
@@ -81,11 +81,11 @@ public sealed partial class PetState
     public int BestScore { get; set; }
     public double GardenSeconds { get; set; }
     public double AgeSeconds { get; set; }
-    public const int SecondsPerChaoYear = 192 * 60;
-    public int AgeYears => (int)Math.Min(int.MaxValue,AgeSeconds/SecondsPerChaoYear);
+    public const int SecondsPerTamagochiYear = 192 * 60;
+    public int AgeYears => (int)Math.Min(int.MaxValue,AgeSeconds/SecondsPerTamagochiYear);
     public bool LikesToyCars { get; set; } = true;
     public string FavoriteToy { get; set; } = "";
-    // The first Chao only: a random mark for looks given at birth (its id is "main" in every save; the others
+    // The first Tamagochi only: a random mark for looks given at birth (its id is "main" in every save; the others
     // have ids of their own). Given once, when a save without one is opened.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? BirthMark { get; set; }
@@ -171,9 +171,9 @@ public sealed partial class PetState
     public int Growth => Math.Min(100, Care * 10 + Agility * 10);
 
     // Direct application of the shared physiology without a simulation context (unit checks and the
-    // tiny prototype). Every game context steps ChaoPhysiology.Step(context, seconds) instead.
+    // tiny prototype). Every game context steps TamagochiPhysiology.Step(context, seconds) instead.
     public void Tick(float seconds, bool sleeping)
-        => Physiology.Apply(seconds,sleeping ? ChaoPhysiologicalState.Sleeping : ChaoPhysiologicalState.Awake);
+        => Physiology.Apply(seconds,sleeping ? TamagochiPhysiologicalState.Sleeping : TamagochiPhysiologicalState.Awake);
 
     public bool Feed()
     {
@@ -182,7 +182,7 @@ public sealed partial class PetState
         Care++;
         Bond++;
         TrainProgress("Stamina",40);
-        ObserveEvent(ChaoStateEvent.MealFinished,"feeding");
+        ObserveEvent(TamagochiStateEvent.MealFinished,"feeding");
         return true;
     }
 
@@ -192,7 +192,7 @@ public sealed partial class PetState
         EvolutionFoodSeconds+=Form=="seed" ? 52.5f : 54f;
         Fullness=Math.Min(100,Fullness+6);
         TrainProgress("Stamina",FruitTraining.Progress(kind,last));
-        ObserveEvent(last ? ChaoStateEvent.MealFinished : ChaoStateEvent.FoodBite,"food-"+kind);
+        ObserveEvent(last ? TamagochiStateEvent.MealFinished : TamagochiStateEvent.FoodBite,"food-"+kind);
         if (!last) return;
         Care++;
         Bond++;
@@ -312,11 +312,11 @@ public sealed partial class PetState
         BagFruit = Math.Clamp(BagFruit,0,12);
         BagHeartFruit=Math.Clamp(BagHeartFruit,0,12);
         CourtshipReadiness=float.IsFinite(CourtshipReadiness) ? Math.Clamp(CourtshipReadiness,0,100) : 0;
-        BloomRemaining=float.IsFinite(BloomRemaining) ? Math.Clamp(BloomRemaining,0,ChaoPhysiology.BloomSeconds) : 0;
+        BloomRemaining=float.IsFinite(BloomRemaining) ? Math.Clamp(BloomRemaining,0,TamagochiPhysiology.BloomSeconds) : 0;
         // G.2A migration: an old save in the middle of a bloom keeps its remaining period on the one scale.
         if(BloomRemaining>0)
         {
-            if(CourtshipReadiness>=100){CourtshipBlooming=true;CourtshipReadiness=BloomRemaining/ChaoPhysiology.BloomSeconds*100;}
+            if(CourtshipReadiness>=100){CourtshipBlooming=true;CourtshipReadiness=BloomRemaining/TamagochiPhysiology.BloomSeconds*100;}
             BloomRemaining=0;
         }
         if(CourtshipBlooming && (CourtshipReadiness<=0 || IsEgg || InCocoon))CourtshipBlooming=false;
@@ -330,7 +330,7 @@ public sealed partial class PetState
             link.Score=Math.Clamp(link.Score,-100,100);
             if (link.ReverseScore is int reverse) link.ReverseScore=Math.Clamp(reverse,-100,100);
             link.Introduced|=link.Met;
-            link.Grievance=ChaoGrievance.Checked(link.Grievance,GardenSeconds);
+            link.Grievance=TamagochiGrievance.Checked(link.Grievance,GardenSeconds);
         }
         CharacterRelationships ??= new();
         foreach (var value in CharacterRelationships.Values)
@@ -340,12 +340,12 @@ public sealed partial class PetState
         GardenEggs ??= new();
         if (GardenEggs.Count>12 || GardenEggs.Exists(egg=>egg==null || !float.IsFinite(egg.X) || !float.IsFinite(egg.Y) || !float.IsFinite(egg.Z)))
             throw new ArgumentException("Unsupported garden egg data");
-        GardenChaoSlots.Capture(this);
+        GardenTamagochiSlots.Capture(this);
         foreach (var egg in GardenEggs)
-            if(egg.Chao is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();ChaoAcademy.ValidateSkills(resident);ChaoAlbum.Validate(resident);ChaoHealth.Validate(resident,"resident|"+egg.Id);}
-        ChaoAcademy.ValidateSkills(this);
-        ChaoAlbum.Validate(this);
-        ChaoHealth.Validate(this,"main|"+ChaoHealth.Identity(this));
+            if(egg.Tamagochi is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();TamagochiAcademy.ValidateSkills(resident);TamagochiAlbum.Validate(resident);TamagochiHealth.Validate(resident,"resident|"+egg.Id);}
+        TamagochiAcademy.ValidateSkills(this);
+        TamagochiAlbum.Validate(this);
+        TamagochiHealth.Validate(this,"main|"+TamagochiHealth.Identity(this));
         Academy ??=new();Academy.Validate(this);
         EnsureStatisticsTree();
         Sociability=Math.Clamp(Sociability,0,100);
@@ -373,7 +373,7 @@ public sealed class GardenEggState
     public float Y { get; set; }
     public float Z { get; set; }
     public bool Hatched { get; set; }
-    public PetState? Chao { get; set; }
+    public PetState? Tamagochi { get; set; }
 }
 
 
@@ -384,7 +384,7 @@ public sealed record GardenFruitSave(float X,float Z,GardenFruitSlotSave[] Slots
 public sealed record GardenFruitSlotSave(float Growth,int Bites,float? X,float? Y,float? Z);
 
 
-public sealed class ChaoRelationship
+public sealed class TamagochiRelationship
 {
     public string First { get; set; } = "";
     public string Second { get; set; } = "";
@@ -402,7 +402,7 @@ public sealed class ChaoRelationship
     public bool Partner { get; set; }
     // G.8A: a conflict these two have not made up yet. Absent from the file when there is none.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public ChaoGrievance? Grievance { get; set; }
+    public TamagochiGrievance? Grievance { get; set; }
 
     public bool Matches(string first,string second) =>
         First==first && Second==second || First==second && Second==first;

@@ -15,19 +15,19 @@ public partial class GardenGame
             Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y).Dot(toward.Normalized())>.7f;
     }
 
-    // U.8.5г: the meal the hands can take back: the first Chao within reach that has one (every Chao).
-    private ChaoInteractionLayer? ChaoMeal() => GardenChao()
-        .FirstOrDefault(chao=>chao.Autonomy.Interests.HasMeal && CanReachMeal(chao.Body.Position));
+    // U.8.5г: the meal the hands can take back: the first Tamagochi within reach that has one (every Tamagochi).
+    private TamagochiInteractionLayer? TamagochiMeal() => GardenTamagochi()
+        .FirstOrDefault(tamagochi=>tamagochi.Autonomy.Interests.HasMeal && CanReachMeal(tamagochi.Body.Position));
 
     private bool CanTakeMeal() =>
-        zone==GardenZone.Garden && heldChao==null && heldShell==null && heldToy==null && heldAnimal==null &&
+        zone==GardenZone.Garden && heldTamagochi==null && heldShell==null && heldToy==null && heldAnimal==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && !machineOpen && !machineOpening && machineLoad<=0 &&
-        (eatTime>0 && heldFruit!=null ? offeredChao!=null && CanReachMeal(offeredChao.Body.Position)
-            : heldFruit==null && ChaoMeal()!=null);
+        (eatTime>0 && heldFruit!=null ? offeredTamagochi!=null && CanReachMeal(offeredTamagochi.Body.Position)
+            : heldFruit==null && TamagochiMeal()!=null);
 
     private void TakeMeal()
     {
-        if (eatTime>0 && heldFruit!=null && offeredChao is {} eater)
+        if (eatTime>0 && heldFruit!=null && offeredTamagochi is {} eater)
         {
             eater.State?.ChangeRelationship(-.65f);
             (eater.Art.FindChild("MoodOrb",true,false) as EmotionOrb)?.SetMealUpset(false);
@@ -35,15 +35,15 @@ public partial class GardenGame
             eatTime=0;
             FinishOffer();
         }
-        else heldFruit=ChaoMeal()?.TakeMeal();
+        else heldFruit=TamagochiMeal()?.TakeMeal();
         if (heldFruit==null) return;
         BeginPickup(heldFruit.FruitPosition);
         Save();
     }
 
-    // E throws instead of setting down while the player moves, or (a Chao that can act) jumps.
+    // E throws instead of setting down while the player moves, or (a Tamagochi that can act) jumps.
     private bool? throwForCheck;
-    private bool PlayerThrows(bool chaoInArms)=>throwForCheck ?? (MovementAxes().LengthSquared()>0 || chaoInArms && IsPlayerAirborne());
+    private bool PlayerThrows(bool tamagochiInArms)=>throwForCheck ?? (MovementAxes().LengthSquared()>0 || tamagochiInArms && IsPlayerAirborne());
 
     private bool IsPlayerAirborne() => verticalSpeed>.05f ||
         player.MoveAndCollide(Vector3.Down*.10f,testOnly:true) is not { } floor || floor.GetNormal().Y<.58f;
@@ -62,10 +62,10 @@ public partial class GardenGame
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
         if (AcademyInteract()) return;
         var pickup=NearestPickup();
-        bool throwItem=PlayerThrows(heldChao is {Hatched:true,State:not null});
-        // U.8.5в: any held Chao (the main one too) is set down or thrown the same way.
+        bool throwItem=PlayerThrows(heldTamagochi is {Hatched:true,State:not null});
+        // U.8.5в: any held Tamagochi (the main one too) is set down or thrown the same way.
         if(pickup is MeadowGifts.Item present){TakeGift(present);return;}
-        if (heldChao!=null) { if(!RefuseSetDownHere())ReleaseHeldChao(throwItem); return; }
+        if (heldTamagochi!=null) { if(!RefuseSetDownHere())ReleaseHeldTamagochi(throwItem); return; }
         if (heldShell!=null)
         {
             var shell=heldShell;
@@ -83,30 +83,30 @@ public partial class GardenGame
             });
             return;
         }
-        if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !HandsHoldChao)
+        if (zone==GardenZone.Lobby && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f && !HandsHoldTamagochi)
         { shopOpen=true; return; }
         if (CanOpenEmptyMachine()) { OpenMachine(null); return; }
-        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
-        {heldShell=shellBody;BeginPickup(shellBody.GlobalPosition);shellBody.Hold(pickupStart);Notify("Face a free Chao to offer the shell. E: set down or throw.");return;}
-        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
+        if (!HandsHoldTamagochi && heldAnimal==null && heldFruit==null && pickup is EggShellBody shellBody)
+        {heldShell=shellBody;BeginPickup(shellBody.GlobalPosition);shellBody.Hold(pickupStart);Notify("Face a free Tamagochi to offer the shell. E: set down or throw.");return;}
+        if (!HandsHoldTamagochi && heldAnimal==null && heldFruit==null && pickup is ToyCar toy)
         {
             heldToy=toy;
             CancelItemApproach(toy);
             if (toy.TakeFromPlay(()=>ballGame.CancelToy(toy))) Save();
             BeginPickup(toy.Position);
             toy.Hold(pickupStart);
-            Notify($"Face a Chao to offer the {toy.ItemName}.");
+            Notify($"Face a Tamagochi to offer the {toy.ItemName}.");
             return;
         }
-        if (!HandsHoldChao && heldAnimal==null && heldFruit==null && CompanionOf(pickup) is {} companion)
+        if (!HandsHoldTamagochi && heldAnimal==null && heldFruit==null && CompanionOf(pickup) is {} companion)
         { PickUpCompanion(companion); return; }
-        if (!racing && heldAnimal==null && heldFruit==null && LayerOf(pickup) is {} chao)
+        if (!racing && heldAnimal==null && heldFruit==null && LayerOf(pickup) is {} tamagochi)
         {
-            // U.8.5в: the same pick-up for every Chao (the main one too).
-            AdapterFor(chao.Body).CancelAction("Picked up by player");
-            heldChao=chao; chao.PickUp();
-            BeginPickup(chao.Body.Position);
-            Notify(chao.Hatched ? $"You picked up {NameOf(chao)}. E: set down, or throw while moving." : "Hold X to rock the egg. E to set it down or throw while moving.");
+            // U.8.5в: the same pick-up for every Tamagochi (the main one too).
+            AdapterFor(tamagochi.Body).CancelAction("Picked up by player");
+            heldTamagochi=tamagochi; tamagochi.PickUp();
+            BeginPickup(tamagochi.Body.Position);
+            Notify(tamagochi.Hatched ? $"You picked up {NameOf(tamagochi)}. E: set down, or throw while moving." : "Hold X to rock the egg. E to set it down or throw while moving.");
             return;
         }
         if (heldAnimal != null && throwItem)
@@ -129,7 +129,7 @@ public partial class GardenGame
             return;
         }
         if (racing) { FinishRace(0,cancelled:true); Notify("Race cancelled."); return; }
-        if (zone == GardenZone.Stadium && FlatDistance(player.Position, new(0,0,5)) < 2.5f) { EmptyHandsOfChao(); StartRace(); return; }
+        if (zone == GardenZone.Stadium && FlatDistance(player.Position, new(0,0,5)) < 2.5f) { EmptyHandsOfTamagochi(); StartRace(); return; }
         if (heldAnimal != null)
         {
             ReleaseObject(heldAnimal.Position,false,_=>
@@ -141,7 +141,7 @@ public partial class GardenGame
             Notify("You set the animal down here.");
             return;
         }
-        if (!HandsHoldChao && pickup is TrainingAnimal animal)
+        if (!HandsHoldTamagochi && pickup is TrainingAnimal animal)
         {
             heldAnimal = animal;
             BeginPickup(animal.Position);
@@ -150,7 +150,7 @@ public partial class GardenGame
         }
         if(pickup is Campfire fire){TendFire(fire);return;}
         if(pickup is BerryBush bush){PickBerries(bush);return;}
-        if (zone is GardenZone.Garden or GardenZone.Expedition && !HandsHoldChao && pickup is FruitTree tree)
+        if (zone is GardenZone.Garden or GardenZone.Expedition && !HandsHoldTamagochi && pickup is FruitTree tree)
         {
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)
@@ -168,7 +168,7 @@ public partial class GardenGame
             }
             return;
         }
-        Notify("Press E near a Chao to pick it up. Walk through an arch to change areas.");
+        Notify("Press E near a Tamagochi to pick it up. Walk through an arch to change areas.");
     }
 
     private System.Collections.Generic.IEnumerable<FruitTree> FruitSlots() =>

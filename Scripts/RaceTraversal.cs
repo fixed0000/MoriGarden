@@ -41,18 +41,18 @@ public sealed class RaceTraversal
                 if(surface==RaceSurface.Fly)
                 {
                     gates.Add(new(leave-.02f,leave+.35f,RaceObstaclePhase.Takeoff,.34f));
-                    if(!ChaoTraversalProfile.CompletesRaceFlight(pet))
+                    if(!TamagochiTraversalProfile.CompletesRaceFlight(pet))
                     {
                         float landing=start+course.Lengths[i]*course.FlightLanding(pet,i,lane);
                         gates.Add(new(landing,landing,RaceObstaclePhase.Land,.42f));
                         float wall=start+course.Lengths[i]*.78f;
                         gates.Add(new(wall,wall,RaceObstaclePhase.Prepare,.36f));
                         float top=start+course.Lengths[i]*.95f;
-                        gates.Add(new(top-.08f,top+.12f,RaceObstaclePhase.Mount,ChaoTraversalProfile.MountSeconds(pet)));
+                        gates.Add(new(top-.08f,top+.12f,RaceObstaclePhase.Mount,TamagochiTraversalProfile.MountSeconds(pet)));
                     }
                     else gates.Add(new(end-.18f,end+.12f,RaceObstaclePhase.Land,.38f));
                 }
-                else gates.Add(new(end-.20f,end+.18f,RaceObstaclePhase.Mount,ChaoTraversalProfile.MountSeconds(pet)));
+                else gates.Add(new(end-.20f,end+.18f,RaceObstaclePhase.Mount,TamagochiTraversalProfile.MountSeconds(pet)));
             }
             start=end;
         }
@@ -71,7 +71,7 @@ public sealed class RaceTraversal
         {
             var here=course.Sample(racer.Distance);float takeoff=course.TakeoffFraction(here.Section,racer.Lane);
             // A weak flier's glide fails over the last third of its way down.
-            bool failing=ChaoTraversalProfile.RaceFlightIsFailing(racer.Pet,here.Fraction,takeoff,course.FlightLanding(racer.Pet,here.Section,racer.Lane));
+            bool failing=TamagochiTraversalProfile.RaceFlightIsFailing(racer.Pet,here.Fraction,takeoff,course.FlightLanding(racer.Pet,here.Section,racer.Lane));
             Phase=course.TravelSurface(racer.Distance,racer.Pet,racer.Lane) switch {RaceSurface.Swim=>RaceObstaclePhase.Swim,RaceSurface.Power=>RaceObstaclePhase.Climb,RaceSurface.Fly=>failing ? RaceObstaclePhase.FailedFlight : RaceObstaclePhase.Glide,_=>RaceObstaclePhase.Run};
             return false;
         }

@@ -43,7 +43,7 @@ internal static class GardenFern
 
 
     private static readonly Vector2 IslandCenter=new(-13.2f,-10.8f);
-    // Places a plant must leave free: (centre, radius). Swim exit shore, Plaza gate and its steps, the Chao
+    // Places a plant must leave free: (centre, radius). Swim exit shore, Plaza gate and its steps, the Tamagochi
     // Machine, the island path, feeder, bed, signs and the training animals' homes.
     private static readonly (Vector2 At,float Radius)[] Keep =
     {

@@ -72,7 +72,7 @@ public partial class GardenGame
             throw new InvalidOperationException($"Player on the route: arrived {first.AtGoal}, closest {closest:F2} m: {first.RouteDebug}");
         GD.Print($"EXPEDITION_PLAYER_BLOCK: passed the player at {closest:F2} m and arrived");
 
-        // The seed-31 route passed between the player and another Chao. Use actual
+        // The seed-31 route passed between the player and another Tamagochi. Use actual
         // team contacts, with Wait keeping the test's Follow destination fixed.
         var laneGoal=nav.Nearest(new(-1.6f,0,17.6f));
         team.Command("Wait",camp);
@@ -113,7 +113,7 @@ public partial class GardenGame
             if(i%900==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         }
         if(travel<6 || team.Members.Any(m=>m.Recoveries!=0) || team.Members.Count!=3)
-            throw new InvalidOperationException("Camp did not retain an autonomous three-Chao team");
+            throw new InvalidOperationException("Camp did not retain an autonomous three-Tamagochi team");
         GD.Print($"EXPEDITION_NAVIGATION_OK: local block, unchanged goal, retry, player on the route, pickup and 360 seconds of camp autonomy ({travel:F1} m)");
     }
 }

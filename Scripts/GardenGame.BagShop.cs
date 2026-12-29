@@ -20,11 +20,11 @@ public partial class GardenGame
     private void LayInheritedEgg(Vector3 position,CharacterBody3D first,CharacterBody3D second,string firstColor,string secondColor)
     {
         if(pet.GardenEggs.Count>=12)return;
-        ChaoParent Parent(CharacterBody3D actor,string color)=>actor==friend ? new("main",pet,color) :
-            actor is GardenEgg {Chao:{} state} egg ? new(egg.Data.Id,state,color) : throw new ArgumentException("Missing parent state");
-        var child=ChaoGenetics.Create(Parent(first,firstColor),Parent(second,secondColor),Random.Shared);
+        TamagochiParent Parent(CharacterBody3D actor,string color)=>actor==friend ? new("main",pet,color) :
+            actor is GardenEgg {Tamagochi:{} state} egg ? new(egg.Data.Id,state,color) : throw new ArgumentException("Missing parent state");
+        var child=TamagochiGenetics.Create(Parent(first,firstColor),Parent(second,secondColor),Random.Shared);
         child.X=position.X;child.Y=position.Y;child.Z=position.Z;
-        child.Slot=GardenChaoSlots.Capture(pet).First(s=>s.Id==null).Index;
+        child.Slot=GardenTamagochiSlots.Capture(pet).First(s=>s.Id==null).Index;
         while(pet.GardenEggs.Any(e=>e.Id==child.Id))child.Id=Guid.NewGuid().ToString("N");
         pet.GardenEggs.Add(child);
         AddResidentNode(child,position);
@@ -63,7 +63,7 @@ public partial class GardenGame
         }
     }
 
-    private bool HandsAvailable => heldShell==null && heldCompanion==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && heldChao==null && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
+    private bool HandsAvailable => heldShell==null && heldCompanion==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && heldTamagochi==null && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !machineOpen && !machineOpening;
 
     private void RefreshBagCatalog()

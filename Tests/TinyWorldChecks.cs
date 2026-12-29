@@ -22,7 +22,7 @@ internal static class TinyWorldChecks
     internal static void Run(Action<bool,string> check)
     {
         var watch=Stopwatch.StartNew();var world=TinyWorldRegistry.Default;
-        check(world.Problems().Count()==0 && WorldCatalog.Default.Areas.Keys.All(world.Has) && world.Areas.Count==7,"Tiny world: a 2D map for each of the seven WorldCatalog areas (G.3A: Chao Academy); every route has its entrance and arrival, no extra routes");
+        check(world.Problems().Count()==0 && WorldCatalog.Default.Areas.Keys.All(world.Has) && world.Areas.Count==7,"Tiny world: a 2D map for each of the seven WorldCatalog areas (G.3A: Tamagochi Academy); every route has its entrance and arrival, no extra routes");
         var titles=world.Areas.Select(a=>a.Title).ToArray();
         check(titles.Distinct().Count()==7 && world.Areas.All(a=>a.Title==WorldCatalog.Default.Areas[a.Id].Title),"Tiny world: map titles are the catalog titles");
         check(world.Areas.Select(a=>string.Join("|",a.Props.Select(p=>p.Art).Distinct().OrderBy(s=>s))).Distinct().Count()==7 && world.Areas.Select(a=>a.Base+"/"+string.Join(",",a.Patches.Select(p=>p.Surface))).Distinct().Count()==7,"Tiny world: each map has its own ground layout and set of pictures (no recoloured copies)");
@@ -30,17 +30,17 @@ internal static class TinyWorldChecks
         {
             var nav=world.Navigation(area.Id);string id=area.Id;
             check(area.Size.X>=1240 && area.Size.Y>=790,$"{id}: the map is at least one view large, so the camera never shows past its edges");
-            foreach(var (name,pt) in new[]{("spawn",area.DefaultSpawn)}.Concat(area.Arrivals.Select(x=>("arrival "+x.RouteId,x.Spawn))).Concat(area.Gates.Select(x=>("gate "+x.RouteId,x.At))).Concat(area.ChaoSlots.Select(x=>("slot",x))).Concat(area.RestSpots.Select(x=>("rest",x))))
+            foreach(var (name,pt) in new[]{("spawn",area.DefaultSpawn)}.Concat(area.Arrivals.Select(x=>("arrival "+x.RouteId,x.Spawn))).Concat(area.Gates.Select(x=>("gate "+x.RouteId,x.At))).Concat(area.TamagochiSlots.Select(x=>("slot",x))).Concat(area.RestSpots.Select(x=>("rest",x))))
                 if(!nav.Clear(pt))Console.WriteLine($"TINY_BLOCKED {id} {name} {pt}: walk {area.Walkable.Distance(pt):0} "+string.Join(", ",area.Water.Where(w=>w.Shape.Distance(pt)<nav.Radius).Select(w=>"water "+w.Id).Concat(area.Blockers.Where(b=>b.Shape.Distance(pt)<nav.Radius).Select(b=>"blocker "+b.Id)).Concat(area.Props.Where(q=>q.Footprint!=null && q.Footprint.Distance(pt)<nav.Radius).Select(q=>q.Art+"@"+q.At))));
-            check(nav.Clear(area.DefaultSpawn) && area.Arrivals.All(a=>nav.Clear(a.Spawn)) && area.ChaoSlots.All(s=>nav.Clear(s)) && area.RestSpots.All(s=>nav.Clear(s)),$"{id}: player spawn, arrivals, Chao slots and rest spots stand on open ground");
+            check(nav.Clear(area.DefaultSpawn) && area.Arrivals.All(a=>nav.Clear(a.Spawn)) && area.TamagochiSlots.All(s=>nav.Clear(s)) && area.RestSpots.All(s=>nav.Clear(s)),$"{id}: player spawn, arrivals, Tamagochi slots and rest spots stand on open ground");
             bool gates=true,paths=true;string detail="";
             foreach(var arrival in area.Arrivals)foreach(var gate in area.Gates)
             {
                 var path=nav.Find(arrival.Spawn,gate.At);gates&=path.Ok;paths&=!path.Ok || PathClear(nav,path);
                 if(!path.Ok)detail+=$" {arrival.RouteId}->{gate.RouteId}:{path.Status}";
             }
-            foreach(var slot in area.ChaoSlots.Concat(area.RestSpots)){var path=nav.Find(area.DefaultSpawn,slot);gates&=path.Ok;paths&=!path.Ok || PathClear(nav,path);if(!path.Ok)detail+=$" slot {slot}:{path.Status}";}
-            check(gates,$"{id}: from every arrival every exit, every Chao slot and rest spot can be walked to"+detail);
+            foreach(var slot in area.TamagochiSlots.Concat(area.RestSpots)){var path=nav.Find(area.DefaultSpawn,slot);gates&=path.Ok;paths&=!path.Ok || PathClear(nav,path);if(!path.Ok)detail+=$" slot {slot}:{path.Status}";}
+            check(gates,$"{id}: from every arrival every exit, every Tamagochi slot and rest spot can be walked to"+detail);
             check(paths,$"{id}: every computed path keeps the actor's radius clear of obstacles at every 2 px");
             // Obstacles are in the navigation: the middle of each water body, blocker and footprint is closed.
             bool closed=area.Water.All(w=>!nav.Clear((w.Shape.Min+w.Shape.Max)/2) || !w.Shape.Contains((w.Shape.Min+w.Shape.Max)/2))
@@ -85,7 +85,7 @@ internal static class TinyWorldChecks
         {
             var nav=world.Navigation("plaza");var from=new Vector2(700,780);var to=new Vector2(1100,780);var other=new TinyCircle(new Vector2(900,780),22);
             var around=nav.Find(from,to,new[]{other});
-            check(around.Ok && around.Points.All(p=>other.Distance(p)>=nav.Radius-1) && around.Length>400,"Tiny world: a Chao standing in the way is walked around (avoid list for one search)");
+            check(around.Ok && around.Points.All(p=>other.Distance(p)>=nav.Radius-1) && around.Length>400,"Tiny world: a Tamagochi standing in the way is walked around (avoid list for one search)");
         }
         var timing=Stopwatch.StartNew();int count=0;var nav0=world.Navigation("garden");var rnd=new Random(1);
         while(count<200){var a=nav0.RandomClear(rnd);var b=nav0.RandomClear(rnd);if(a==null || b==null)continue;nav0.Find(a.Value,b.Value);count++;}

@@ -14,7 +14,7 @@ internal static class StadiumArt
         GardenArt.Shape(root,new BoxMesh(),new(0,.025f,-3),new(10,.05f,20),new("c5bda4"));
         ZoneArt.Portal(root,new(0,0,-10),"GARDEN PLAZA",new("91a99f"),1.3f);
         GardenArt.Shape(root,new BoxMesh(),new(0,.45f,5),new(3.5f,.9f,1.3f),new("657c75"));ZoneArt.Solid(root,new(0,.45f,5),new(3.5f,.9f,1.3f));
-        GardenArt.Sign(root,"CHAO STADIUM",new(0,3.2f,5),GardenArt.Cream);
+        GardenArt.Sign(root,"TAMAGOCHI STADIUM",new(0,3.2f,5),GardenArt.Cream);
         GardenArt.Sign(root,"RACE  ·  KARATE",new(0,2.2f,5),new("efce78"));
         for(int side=-1;side<=1;side+=2)
         {

@@ -25,7 +25,7 @@ internal static class DiscoveryPresentation
     {
         if(session.Item.Interaction?.Doing(session.Pet.Pet.State) is {} doing)return doing;
         if(session.Item.Interaction!=null)return session.Item.Definition.Kind==DiscoveryKind.Animal ? "Says hello" : "Tries the mechanism";
-        return session.Find is {} find ? ChaoFindReactions.Doing(ChaoFindPlan.At(find.Examine,session.PhaseTime).Beat.Gesture) : "Studies it";
+        return session.Find is {} find ? TamagochiFindReactions.Doing(TamagochiFindPlan.At(find.Examine,session.PhaseTime).Beat.Gesture) : "Studies it";
     }
     internal static string Label(DiscoverySession session)
     {
@@ -46,15 +46,15 @@ internal static class DiscoveryPresentation
     {
         // Cut short in the middle of it: whatever is still in the paws is let go.
         session.Item.Interaction?.EndPose(session.Pet);
-        ChaoThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
-        if(ImportedChao.ShowsFind(session.Pet.Art,session))ImportedChao.EndFindPose(session.Pet.Art,session);
+        TamagochiThought.Clear(session.Pet.Art,session.Pet.Pet.State,session);
+        if(ImportedTamagochi.ShowsFind(session.Pet.Art,session))ImportedTamagochi.EndFindPose(session.Pet.Art,session);
         session.Pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(session.AttentionOwner,null,false);
-        ImportedChao.ReleaseAttention(session.Pet.Art,session.AttentionOwner);
+        ImportedTamagochi.ReleaseAttention(session.Pet.Art,session.AttentionOwner);
     }
     internal static void Look(ExpeditionCompanion pet,Vector3 target,float dt)
     {
         pet.Face(target,dt);
-        ImportedChao.Attend(pet.Art,pet,target,80,action:pet.Action);
+        ImportedTamagochi.Attend(pet.Art,pet,target,80,action:pet.Action);
     }
     internal static void Pose(DiscoverySession session,Vector3 player,float dt)
     {
@@ -64,55 +64,55 @@ internal static class DiscoveryPresentation
         if(session.Phase!=DiscoveryPhase.Inspect)item.Interaction?.EndPose(pet);
         if(session.Phase==DiscoveryPhase.Travel)
         {
-            ImportedChao.Express(pet.Art,session,ChaoExpression.Curious,.3f,action:session.Action);
-            ImportedChao.Attend(pet.Art,session.AttentionOwner,item.LookPoint,80,action:session.Action);
+            ImportedTamagochi.Express(pet.Art,session,TamagochiExpression.Curious,.3f,action:session.Action);
+            ImportedTamagochi.Attend(pet.Art,session.AttentionOwner,item.LookPoint,80,action:session.Action);
             return;
         }
         var target=session.Phase is DiscoveryPhase.CallPlayer or DiscoveryPhase.Acknowledge || session.Phase==DiscoveryPhase.AwaitPlayer && session.PhaseTime%6>3 ? player+Vector3.Up :
             session.PeerLook is {} peer && session.Age<session.PeerLookUntil ? peer : item.LookPoint;
         pet.Face(target,dt*(session.Phase is DiscoveryPhase.Inspect or DiscoveryPhase.React ? 2 : 1));
-        ImportedChao.Attend(pet.Art,session.AttentionOwner,target,80,action:session.Action);
-        void Act(ChaoFindGesture gesture,float time,float seconds)
+        ImportedTamagochi.Attend(pet.Art,session.AttentionOwner,target,80,action:session.Action);
+        void Act(TamagochiFindGesture gesture,float time,float seconds)
         {
             // The gesture moves the head itself.
-            ImportedChao.ReleaseAttention(pet.Art,session.AttentionOwner);
-            ImportedChao.FindPose(pet.Art,session,gesture,time,seconds,session.Action);
-            if(ImportedChao.FindSound(gesture,time-dt,time) is {} cue)ChaoSounds.Play(pet.Art,cue);
+            ImportedTamagochi.ReleaseAttention(pet.Art,session.AttentionOwner);
+            ImportedTamagochi.FindPose(pet.Art,session,gesture,time,seconds,session.Action);
+            if(ImportedTamagochi.FindSound(gesture,time-dt,time) is {} cue)TamagochiSounds.Play(pet.Art,cue);
             item.Answer(gesture,time,dt);
         }
-        void Play(System.Collections.Generic.IReadOnlyList<ChaoFindBeat> beats)
+        void Play(System.Collections.Generic.IReadOnlyList<TamagochiFindBeat> beats)
         {
-            var (beat,time,_)=ChaoFindPlan.At(beats,session.PhaseTime);
+            var (beat,time,_)=TamagochiFindPlan.At(beats,session.PhaseTime);
             Act(beat.Gesture,time,beat.Seconds);
         }
-        void Plain(ChaoExpression face)=>ImportedChao.Express(pet.Art,session,face,.3f,action:session.Action);
+        void Plain(TamagochiExpression face)=>ImportedTamagochi.Express(pet.Art,session,face,.3f,action:session.Action);
         switch(session.Phase)
         {
             case DiscoveryPhase.Notice:
                 orb?.SetIdea(session.AttentionOwner,session.Novel ? "!" : null,false,session.Action);
-                Act(ChaoFindGesture.Spot,session.PhaseTime,1.5f);break;
-            case DiscoveryPhase.Think: Plain(ChaoExpression.Curious);ChaoThought.Present(pet.Art,pet.Pet.State,session);break;
+                Act(TamagochiFindGesture.Spot,session.PhaseTime,1.5f);break;
+            case DiscoveryPhase.Think: Plain(TamagochiExpression.Curious);TamagochiThought.Present(pet.Art,pet.Pet.State,session);break;
             case DiscoveryPhase.Inspect:
                 if(item.Interaction?.Draw(session,dt)==true)break;
                 if(item.Interaction?.Gesture(pet,session.PhaseTime) is {} way_)Act(way_.Gesture,way_.Time,way_.Seconds);
-                else if(item.Interaction!=null && !(item.Definition.Kind==DiscoveryKind.Animal && session.PhaseTime<2.4f)){Plain(ChaoExpression.Focused);item.Interaction.Pose(pet,session.PhaseTime);}
+                else if(item.Interaction!=null && !(item.Definition.Kind==DiscoveryKind.Animal && session.PhaseTime<2.4f)){Plain(TamagochiExpression.Focused);item.Interaction.Pose(pet,session.PhaseTime);}
                 else if(session.Find is {} way)Play(way.Examine);
-                else Plain(ChaoExpression.Focused);
+                else Plain(TamagochiExpression.Focused);
                 break;
-            case DiscoveryPhase.Observe: Act(ChaoFindGesture.Watch,session.PhaseTime,7);break;
+            case DiscoveryPhase.Observe: Act(TamagochiFindGesture.Watch,session.PhaseTime,7);break;
             case DiscoveryPhase.React:
-                if(session.Find is not {} find){Plain(ChaoExpression.Curious);break;}
-                orb?.SetIdea(session.AttentionOwner,Glyph(find.Feeling),find.Feeling is ChaoFindFeeling.Loves or ChaoFindFeeling.Likes or ChaoFindFeeling.Proud,session.Action);
+                if(session.Find is not {} find){Plain(TamagochiExpression.Curious);break;}
+                orb?.SetIdea(session.AttentionOwner,Glyph(find.Feeling),find.Feeling is TamagochiFindFeeling.Loves or TamagochiFindFeeling.Likes or TamagochiFindFeeling.Proud,session.Action);
                 Play(find.Verdict);break;
-            case DiscoveryPhase.CallPlayer: orb?.SetIdea(session.AttentionOwner,"!",true,session.Action);Act(ChaoFindGesture.Wave,session.PhaseTime,2);break;
-            case DiscoveryPhase.AwaitPlayer: Act(ChaoFindGesture.Smile,session.PhaseTime,10);break;
-            case DiscoveryPhase.Acknowledge: orb?.SetIdea(session.AttentionOwner,"♥",true,session.Action);Act(ChaoFindGesture.Cheer,session.PhaseTime,2);break;
-            case DiscoveryPhase.Settle: ImportedChao.EndFindPose(pet.Art,session);break;
+            case DiscoveryPhase.CallPlayer: orb?.SetIdea(session.AttentionOwner,"!",true,session.Action);Act(TamagochiFindGesture.Wave,session.PhaseTime,2);break;
+            case DiscoveryPhase.AwaitPlayer: Act(TamagochiFindGesture.Smile,session.PhaseTime,10);break;
+            case DiscoveryPhase.Acknowledge: orb?.SetIdea(session.AttentionOwner,"♥",true,session.Action);Act(TamagochiFindGesture.Cheer,session.PhaseTime,2);break;
+            case DiscoveryPhase.Settle: ImportedTamagochi.EndFindPose(pet.Art,session);break;
         }
     }
-    private static string? Glyph(ChaoFindFeeling feeling)=>feeling switch
+    private static string? Glyph(TamagochiFindFeeling feeling)=>feeling switch
     {
-        ChaoFindFeeling.Loves=>"♥",ChaoFindFeeling.Amazed or ChaoFindFeeling.Proud=>"!",ChaoFindFeeling.Unsure or ChaoFindFeeling.Puzzled=>"?",
-        ChaoFindFeeling.Dislikes or ChaoFindFeeling.Scared=>"spring",_=>null
+        TamagochiFindFeeling.Loves=>"♥",TamagochiFindFeeling.Amazed or TamagochiFindFeeling.Proud=>"!",TamagochiFindFeeling.Unsure or TamagochiFindFeeling.Puzzled=>"?",
+        TamagochiFindFeeling.Dislikes or TamagochiFindFeeling.Scared=>"spring",_=>null
     };
 }

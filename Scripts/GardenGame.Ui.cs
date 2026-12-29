@@ -43,17 +43,17 @@ public partial class GardenGame
         machinePanel=new Control { Visible=false };
         ui.AddChild(machinePanel);
         Panel(machinePanel,new(388,223,504,272),new Color(.976f,.953f,.898f,.80f));
-        machineTitle=Text(machinePanel,"CHAO MACHINE",23,new(411,244,454,36),GardenArt.Ink);
-        renameButton=new Button { Text="Rename Chao",Position=new(415,302),Size=new(211,40) };
+        machineTitle=Text(machinePanel,"TAMAGOCHI MACHINE",23,new(411,244,454,36),GardenArt.Ink);
+        renameButton=new Button { Text="Rename Tamagochi",Position=new(415,302),Size=new(211,40) };
         var leaveButton=new Button { Text="Return to garden",Position=new(640,302),Size=new(217,40) };
-        renameInput=new LineEdit { Position=new(415,365),Size=new(275,44),MaxLength=18,PlaceholderText="New Chao name" };
+        renameInput=new LineEdit { Position=new(415,365),Size=new(275,44),MaxLength=18,PlaceholderText="New Tamagochi name" };
         renameApply=new Button { Text="Save name",Position=new(706,365),Size=new(150,44) };
         machinePanel.AddChild(renameButton); machinePanel.AddChild(leaveButton);
         machinePanel.AddChild(renameInput); machinePanel.AddChild(renameApply);
         renameButton.Pressed+=()=>{ renameInput.Show(); renameApply.Show(); renameInput.GrabFocus(); renameInput.SelectAll(); };
         leaveButton.Pressed+=CloseMachine;
-        renameApply.Pressed+=()=>RenameChao(renameInput.Text);
-        renameInput.TextSubmitted+=RenameChao;
+        renameApply.Pressed+=()=>RenameTamagochi(renameInput.Text);
+        renameInput.TextSubmitted+=RenameTamagochi;
         const int rate=22050;
         byte[] notes=new byte[rate/3*2];
         for (int i=0;i<notes.Length/2;i++)
@@ -127,12 +127,12 @@ public partial class GardenGame
 
     }
 
-    private IEnumerable<(string Id,PetState Chao)> RelationshipRoster()
+    private IEnumerable<(string Id,PetState Tamagochi)> RelationshipRoster()
     {
         if (!pet.IsEgg) yield return ("main",pet);
         foreach (var entry in pet.GardenEggs)
-            if (entry.Hatched && entry.Chao!=null)
-                yield return (entry.Id,entry.Chao);
+            if (entry.Hatched && entry.Tamagochi!=null)
+                yield return (entry.Id,entry.Tamagochi);
     }
 
     private void BuildRelationships(Control ui)
@@ -162,19 +162,19 @@ public partial class GardenGame
 
     private void OpenRelationships()
     {
-        relationshipSubject=heldChao is {State:not null} held ? held.Id :
-            recentCardTime>0 && recentHatch?.Chao!=null ? recentHatch.Data.Id : "main";
+        relationshipSubject=heldTamagochi is {State:not null} held ? held.Id :
+            recentCardTime>0 && recentHatch?.Tamagochi!=null ? recentHatch.Data.Id : "main";
         var roster=RelationshipRoster().ToArray();
-        string name=roster.FirstOrDefault(chao=>chao.Id==relationshipSubject).Chao?.Name ?? pet.Name;
+        string name=roster.FirstOrDefault(tamagochi=>tamagochi.Id==relationshipSubject).Tamagochi?.Name ?? pet.Name;
         relationshipHeading.Text=$"{name} · Relationships";
         relationshipDetailsOpen=false;
         relationshipIds.Clear();
         relationshipPeers.Clear();
-        foreach (var (id,chao) in roster)
+        foreach (var (id,tamagochi) in roster)
         {
             if (id==relationshipSubject) continue;
             relationshipIds.Add(id);
-            relationshipPeers.AddItem(chao.Name);
+            relationshipPeers.AddItem(tamagochi.Name);
         }
         if (relationshipIds.Count>0) relationshipPeers.Select(0);
         relationshipPanel.Show();
@@ -187,7 +187,7 @@ public partial class GardenGame
         int selected=relationshipPeers.Selected;
         bool found=selected>=0 && selected<relationshipIds.Count;
         var link=found ? pet.SocialLink(relationshipSubject!,relationshipIds[selected]) : null;
-        relationshipSummary.Text=found ? $"{link?.StatusFrom(relationshipSubject!) ?? "Stranger"}    {link?.ScoreFrom(relationshipSubject!) ?? 0:+0;-0;0}" : "No other hatched Chao.";
+        relationshipSummary.Text=found ? $"{link?.StatusFrom(relationshipSubject!) ?? "Stranger"}    {link?.ScoreFrom(relationshipSubject!) ?? 0:+0;-0;0}" : "No other hatched Tamagochi.";
         relationshipMeter.Value=link?.ScoreFrom(relationshipSubject!) ?? 0;
         relationshipDetailButton.Disabled=!found;
         relationshipDetailButton.Text=relationshipDetailsOpen ? "Hide Details" : "Details";
@@ -301,7 +301,7 @@ public partial class GardenGame
         loaded.BirthMark??=Guid.NewGuid().ToString("N");
         if (racing) FinishRace(0,cancelled:true);
         if (machineOpen || machineOpening) CloseMachine();
-        EmptyHandsOfChao();
+        EmptyHandsOfTamagochi();
         FinishOffer();
         fruitGrowth.Clear();
         foreach (var tree in location.Trees ?? Array.Empty<GardenFruitSave>())
@@ -361,10 +361,10 @@ public partial class GardenGame
         if (formLabel == null) return;
         gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive;
         mainName.Text=pet.Name;
-        PetState inspected=heldChao?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Chao : null) ?? pet;
-        details.Visible=!StadiumBlocking && (heldChao?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
+        PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
+        details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
-        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Chao and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : zone==GardenZone.Expedition ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   Tab Mori   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
+        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : zone==GardenZone.Expedition ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   Tab Mori   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
         if (details.Visible)
         {
             formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
@@ -398,37 +398,37 @@ public partial class GardenGame
         if (!paused && transition<0 && CanTakeMeal()) return "E: Take fruit";
         if (paused || transition>=0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return "";
         if(StadiumBlocking)return "";
-        if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Chao Race / Chao Karate";
+        if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Tamagochi Race / Tamagochi Karate";
         if(Wildlife is {} wildlife && wildlife.Hint(player) is { Length:>0 } wildlifeHint)return wildlifeHint;
         if(SiteMission is {} mission)return mission.Hint(player,expeditionTeam);
         string action = "";
         var pickup=NearestPickup();
         if (AcademyHint() is { Length:>0 } academyHint) return academyHint;
         if (heldCompanion!=null) return $"E: Set {heldCompanion.Pet.State.Name} down";
-        if (heldEgg is { Data.Hatched:true } && zone!=GardenZone.Garden) return $"Carrying {heldEgg.Chao?.Name}: take them home or to the Chao Academy";
-        if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Chao?.Name}";
-        if (heldEgg!=null || heldChao is {Hatched:false}) return $"Hold X: Rock egg ({heldChao!.ShakeTime:0.0}s)     E: Set down or throw";
-        if(heldShell!=null)return "Face a free Chao to offer the eggshell   |   E: Set down or throw";
-        if (heldToy!=null) return $"Face a Chao to offer the {heldToy.ItemName}   |   E: Set down or throw";
-        if (zone==GardenZone.Lobby && !HandsHoldChao && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
+        if (heldEgg is { Data.Hatched:true } && zone!=GardenZone.Garden) return $"Carrying {heldEgg.Tamagochi?.Name}: take them home or to the Tamagochi Academy";
+        if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Tamagochi?.Name}";
+        if (heldEgg!=null || heldTamagochi is {Hatched:false}) return $"Hold X: Rock egg ({heldTamagochi!.ShakeTime:0.0}s)     E: Set down or throw";
+        if(heldShell!=null)return "Face a free Tamagochi to offer the eggshell   |   E: Set down or throw";
+        if (heldToy!=null) return $"Face a Tamagochi to offer the {heldToy.ItemName}   |   E: Set down or throw";
+        if (zone==GardenZone.Lobby && !HandsHoldTamagochi && FlatDistance(player.Position,ZoneArt.PlazaShop)<2.5f)
             return "E: Egg Shop";
-        if (CanOpenEmptyMachine()) return "E: Open Chao Machine";
+        if (CanOpenEmptyMachine()) return "E: Open Tamagochi Machine";
         if(pickup is MeadowGifts.Item present)return $"E: Take {present.Thing.Called}";
         if(pickup is Campfire fire)return fire.Lit ? "E: Add wood" : "E: Light the campfire";
         if(pickup is BerryBush berries)return $"E: Pick {berries.Kind.Name}";
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
-        if (!HandsHoldChao && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
-        if (!HandsHoldChao && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
-        if (heldChao==null && heldFruit==null && heldAnimal==null && LayerOf(pickup) is {} chao) return chao.Hatched ? $"E: Pick up {NameOf(chao)}" : "E: Pick up egg";
+        if (!HandsHoldTamagochi && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";
+        if (!HandsHoldTamagochi && heldFruit==null && heldAnimal==null && CompanionOf(pickup) is {} companion) return $"E: Pick up {companion.Pet.State.Name}";
+        if (heldTamagochi==null && heldFruit==null && heldAnimal==null && LayerOf(pickup) is {} tamagochi) return tamagochi.Hatched ? $"E: Pick up {NameOf(tamagochi)}" : "E: Pick up egg";
         if (heldFruit!=null) action=CanStoreFruit() ? "E: Release fruit     G: Store in bag" : "E: Release fruit";
-        else if (heldAnimal!=null) action=ChaoReadyNearby(2.6f) ? "Face a Chao to hand over animal  |  E: Release" : "E: Release animal";
-        else if (heldChao!=null) action=$"E: Set {NameOf(heldChao)} down or throw while moving";
+        else if (heldAnimal!=null) action=TamagochiReadyNearby(2.6f) ? "Face a Tamagochi to hand over animal  |  E: Release" : "E: Release animal";
+        else if (heldTamagochi!=null) action=$"E: Set {NameOf(heldTamagochi)} down or throw while moving";
         else if (zone==GardenZone.Stadium && friend.Visible && pet.CanAct && pet.Energy>=15 &&
             FlatDistance(player.Position,new(0,0,5))<2.5f) action="E: Start race";
         else if (pickup is TrainingAnimal animal) action=$"E: Pick up {animal.AnimalName}";
         else if (pickup is FruitTree tree && tree.CanInteract)
             action=tree.HasFruitOnGround ? "E: Pick up fruit" : "E: Shake tree";
-        if (PettableChao() is {} pettable) action=AppendAction(action,$"F: Pet {NameOf(pettable)}");
+        if (PettableTamagochi() is {} pettable) action=AppendAction(action,$"F: Pet {NameOf(pettable)}");
         if (CanOfferBagFruit(true)) action=AppendAction(action,"V: Take Heart Fruit");
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
         if (friend.Visible && pet.CanAct && !MainLayer.Held && pet.RespondsToCall)

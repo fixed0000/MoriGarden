@@ -73,15 +73,15 @@ public partial class GardenGame
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
             void Press(Key key)=>_UnhandledKeyInput(new InputEventKey { Pressed=true,PhysicalKeycode=key });
             pet.GardenEggs.Clear();pet.Expedition.Discoveries.Clear();
-            pet.GardenEggs.Add(new(){Id="book-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="book-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)))p.Energy=p.Fullness=90;
+            pet.GardenEggs.Add(new(){Id="book-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="book-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)))p.Energy=p.Fullness=90;
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);await Frames(4);SetProcess(true);
             WatchJournal(1);Check(journalKnown.Count==0,"A new garden has an empty journal");
             Press(Key.N);await Frames(3);Check(JournalOpen && journal.ProgressText.Contains("0 of 23") && journal.TitleText=="Not found yet","N opens it; nothing is named before it is found");
             var before=player.Position;Press(Key.Escape);Check(!JournalOpen && !paused,"Esc closes the journal, not the game");
-            void Seen(string who,string id,ChaoFindFeeling feeling,float liking,double at)=>pet.Expedition.Memory(who).Complete(new(id,MeadowDiscoveries.Find(id)!.Kind,new(0,0,0),10,1,DiscoveryReaction.Inspect),pet,at,new ChaoFindPlan(feeling,liking,Array.Empty<ChaoFindBeat>(),Array.Empty<ChaoFindBeat>()));
-            Seen("main","meadow/old-well",ChaoFindFeeling.Loves,.9f,10);Seen("book-a","meadow/old-well",ChaoFindFeeling.Scared,-.6f,20);
+            void Seen(string who,string id,TamagochiFindFeeling feeling,float liking,double at)=>pet.Expedition.Memory(who).Complete(new(id,MeadowDiscoveries.Find(id)!.Kind,new(0,0,0),10,1,DiscoveryReaction.Inspect),pet,at,new TamagochiFindPlan(feeling,liking,Array.Empty<TamagochiFindBeat>(),Array.Empty<TamagochiFindBeat>()));
+            Seen("main","meadow/old-well",TamagochiFindFeeling.Loves,.9f,10);Seen("book-a","meadow/old-well",TamagochiFindFeeling.Scared,-.6f,20);
             pet.Expedition.Memory("book-b").Notice("meadow/lost-kite",25);
             journalCheckIn=0;WatchJournal(1);Check(toast.Text.Contains("Old well") && toast.Text.Contains("1 of 23"),"The first visit is announced once");
             toast.Text="";journalCheckIn=0;WatchJournal(1);Check(toast.Text=="","The second look says nothing");
@@ -92,7 +92,7 @@ public partial class GardenGame
             for(int i=0;i<600 && !MeadowMap.Painted;i++)await Frames(1);Check(MeadowMap.Painted,"The map is painted");
             journal.TurnToPets();await Frames(3);
             Check(journal.PetsOpen && !journal.MapOpen && journal.PetText.StartsWith(pet.Name,StringComparison.Ordinal) && journal.PetText.Contains("1 of 23") && journal.TasteTexts.Contains("Old well"),"The Pets page shows what the first Pet loves: "+journal.PetText);
-            pet.GardenEggs[0].Chao!.History.Record(ChaoMemoryKind.Pleasant,"rain-dance",WorldCatalog.Meadow,"Danced in the rain.",.6f,.4f);pet.GardenEggs[0].Chao!.History.Record(ChaoMemoryKind.Pleasant,"birds-rush",WorldCatalog.Meadow,"Ran into the middle of the birds.",.6f,.5f);
+            pet.GardenEggs[0].Tamagochi!.History.Record(TamagochiMemoryKind.Pleasant,"rain-dance",WorldCatalog.Meadow,"Danced in the rain.",.6f,.4f);pet.GardenEggs[0].Tamagochi!.History.Record(TamagochiMemoryKind.Pleasant,"birds-rush",WorldCatalog.Meadow,"Ran into the middle of the birds.",.6f,.5f);
             Check(journal.WaysText=="","No habits before it has shown any");journal.SelectPet("book-a");Check(journal.WaysText=="Runs at birds  ·  Dances in the rain","Its habits stand under its name: "+journal.WaysText);
             journal.SelectPet("book-b");Check(journal.PetText.Contains("Pip") && journal.PetText.Contains("Has not studied") && journal.DiaryTexts.Length==1,"A Pet without a visit has an empty page");
             journal.TurnToMoments();await Frames(3);
@@ -102,7 +102,7 @@ public partial class GardenGame
             journal.TurnToMoments();Check(journal.MomentText("rainbow")=="Under the rainbow | Fern looked up at the rainbow | 2 times" && journal.ProgressText.Contains("1 of 20"),"The stamp says who it was and how often");
             journal.Turn(false);Check(!journal.MomentsOpen && journal.ProgressText.Contains("1 of 23"),"The other pages come back");
             Press(Key.N);Check(!JournalOpen,"N closes it");
-            Seen("book-b","meadow/lost-kite",ChaoFindFeeling.Loves,.8f,pet.Expedition.ExplorationSeconds+20);pet.Expedition.ExplorationSeconds+=200;
+            Seen("book-b","meadow/lost-kite",TamagochiFindFeeling.Loves,.8f,pet.Expedition.ExplorationSeconds+20);pet.Expedition.ExplorationSeconds+=200;
             SwitchZone(GardenZone.Lobby);await Frames(3);
             Check(journal.StoryText.Contains("BACK FROM WINDFALL MEADOW") && journal.StoryText.Contains("2 new finds ") && journal.StoryText.Contains(pet.Name+" fell in love with the old well") && journal.StoryText.Contains("Pip fell in love with the lost kite"),"The way home sums up the walk: "+journal.StoryText.Replace("\n"," / "));Check(journal.StoryText.Contains("1 new moment") && !journal.StoryText.Contains("gift"),"It counts the first moments of this walk");
             SwitchZone(GardenZone.Expedition);await Frames(3);Check(journal.StoryText=="","A new walk puts the card away");
@@ -111,7 +111,7 @@ public partial class GardenGame
             var json=System.Text.Json.JsonSerializer.Serialize(pet);Check(!json.Contains("journal",StringComparison.OrdinalIgnoreCase),"The journal adds nothing to the save");
             if(drawn && OS.GetCmdlineUserArgs().Contains("--journal-review"))
             {
-                var feelings=Enum.GetValues<ChaoFindFeeling>();int n=0;
+                var feelings=Enum.GetValues<TamagochiFindFeeling>();int n=0;
                 foreach(var find in MeadowDiscoveries.All)
                 {
                     n++;if(n%4==0)continue;
@@ -123,15 +123,15 @@ public partial class GardenGame
                 var spots=new[]{new Vector2(-30,8),new Vector2(-33,11),new Vector2(-28,12),new Vector2(-32,5)};player.Position=new(spots[0].X,3,spots[0].Y);player.Rotation=new(0,-2.2f,0);
                 for(int i=0;i<3;i++)expeditionTeam!.Members[i].Body.Position=new(spots[i+1].X,3,spots[i+1].Y);
                 journal.Turn(true);await Frames(20);await Shot("journal-map");journal.Close();teamUi.Update(expeditionTeam,true);await Frames(5);await Shot("journal-hud");
-                foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)))foreach(string id in new[]{"meadow/lost-kite","meadow/old-well","meadow/giant-snail-shell"})
-                    p.History.Record(ChaoMemoryKind.IndependentStudy,id,WorldCatalog.Meadow,ChaoFindReactions.Remembers(ChaoFindFeeling.Loves,MeadowDiscoveries.Find(id)!.Title.ToLowerInvariant()),.7f,.6f);
+                foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)))foreach(string id in new[]{"meadow/lost-kite","meadow/old-well","meadow/giant-snail-shell"})
+                    p.History.Record(TamagochiMemoryKind.IndependentStudy,id,WorldCatalog.Meadow,TamagochiFindReactions.Remembers(TamagochiFindFeeling.Loves,MeadowDiscoveries.Find(id)!.Title.ToLowerInvariant()),.7f,.6f);
                 foreach(var m in ExpeditionMoments.All)if(m.Id!="dared" && m.Id!="stones" && m.Id!="called")ExpeditionMoments.Mark(pet.Expedition,new[]{"main","book-a","book-b"}[m.Id.Length%3],m.Id);
                 OpenJournal();journal.TurnToMoments();await Frames(10);await Shot("journal-moments");journal.TurnToPets();await Frames(40);await Shot("journal-pets");journal.SelectPet("book-a");await Frames(40);await Shot("journal-pets-2");journal.Close();
                 foreach(var memory in pet.Expedition.Discoveries.Values)foreach(var r in memory.Objects.Where(r=>r.Visits>0).Take(3))r.StudiedAt=pet.Expedition.ExplorationSeconds+5;
                 foreach(var memory in pet.Expedition.Discoveries.Values){memory.Rewarded.Remove("meadow/lost-kite");if(memory.Find("meadow/lost-kite") is {} r)r.Visits=0;}
                 foreach(string id in new[]{"rain-dance","rainbow","puddle"})pet.Expedition.Moments.Remove(id);
                 walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);foreach(string id in new[]{"rain-dance","rainbow","puddle"})ExpeditionMoments.Mark(pet.Expedition,"book-a",id);foreach(string id in new[]{"feather","heart"})ExpeditionKeepsakes.Give(pet.Expedition,"book-b",id);
-                foreach(string id in new[]{"meadow/lost-kite"})Seen("book-a",id,ChaoFindFeeling.Amazed,.7f,pet.Expedition.ExplorationSeconds+60);pet.Expedition.ExplorationSeconds+=700;
+                foreach(string id in new[]{"meadow/lost-kite"})Seen("book-a",id,TamagochiFindFeeling.Amazed,.7f,pet.Expedition.ExplorationSeconds+60);pet.Expedition.ExplorationSeconds+=700;
                 SwitchZone(GardenZone.Lobby);await Frames(90);await Shot("journal-story");GD.Print("JOURNAL_PICTURES "+journal.PicturesReady);
             }
             GD.Print($"JOURNAL_CHECK_OK: {checks} checks");GetTree().Quit();

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using Pet=Mori.ChaoIntroductions.Candidate;
+using Pet=Mori.TamagochiIntroductions.Candidate;
 
 namespace Mori;
 
@@ -22,9 +22,9 @@ public partial class GardenGame
     // The one somebody comes to: a stroll or a rest just begun is no reason to leave the other standing there.
     private bool ListensForPeace(Pet c)=>FreeForPeace(c) || !conflicts.Involves(c.Actor) && ConflictReady(c) &&
         LayerOf(c.Actor)!.Autonomy is {DanceWatcher.Watching:false,DrawingWatcher.Watching:false} &&
-        AdapterFor(c.Actor).Coordinator is {Interruptibility:not ActivityInterruptibility.Atomic,SelectedActivity:null or ChaoActivity.Wander or ChaoActivity.Leisure};
+        AdapterFor(c.Actor).Coordinator is {Interruptibility:not ActivityInterruptibility.Atomic,SelectedActivity:null or TamagochiActivity.Wander or TamagochiActivity.Leisure};
     // Still about: awake, on its feet and not carried. Busy with something of its own is no reason to turn back.
-    private bool AboutForPeace(Pet c)=>ChaoConflicts.Valid(c) && ChaoConflictPolicy.Ready(c.Pet) && LayerOf(c.Actor) is {Held:false,InFlight:false} && !conflicts.Involves(c.Actor);
+    private bool AboutForPeace(Pet c)=>TamagochiConflicts.Valid(c) && TamagochiConflictPolicy.Ready(c.Pet) && LayerOf(c.Actor) is {Held:false,InFlight:false} && !conflicts.Involves(c.Actor);
 
     private void AdvanceReconciliation(float dt)
     {
@@ -33,20 +33,20 @@ public partial class GardenGame
         if(!grievancesAdopted){grievancesAdopted=true;AdoptGrievances();}
         if(pet.SocialLinks.TrueForAll(l=>l.Grievance==null))return;
         foreach(var link in pet.SocialLinks)
-            if(link.Grievance is {} old && pet.GardenSeconds-old.At>=ChaoReconciliationPolicy.Fade(old))
+            if(link.Grievance is {} old && pet.GardenSeconds-old.At>=TamagochiReconciliationPolicy.Fade(old))
             {link.Grievance=null;CountPeace("Faded by itself");}
         var about=SocialCandidates(true,false).Where(AboutForPeace).ToArray();
         foreach(var link in pet.SocialLinks.ToArray())
         {
-            if(link.Grievance is not {} g || g.Attempts>=ChaoReconciliationPolicy.MaxAttempts || pet.GardenSeconds<g.RetryAt)continue;
+            if(link.Grievance is not {} g || g.Attempts>=TamagochiReconciliationPolicy.MaxAttempts || pet.GardenSeconds<g.RetryAt)continue;
             var a=about.FirstOrDefault(c=>c.Id==link.First);var b=about.FirstOrDefault(c=>c.Id==link.Second);
-            if(a==null || b==null || !Near(a.Actor.Position,b.Actor.Position,ChaoReconciliationPolicy.Range) || !ChaoPerception.SeesPeer(a.Actor,b.Actor))continue;
+            if(a==null || b==null || !Near(a.Actor.Position,b.Actor.Position,TamagochiReconciliationPolicy.Range) || !TamagochiPerception.SeesPeer(a.Actor,b.Actor))continue;
             // Either of the two may be the first to come over; whoever feels it more strongly looks up first.
-            var order=new[]{(Self:a,Peer:b),(Self:b,Peer:a)}.Select(p=>(p.Self,p.Peer,Wish:ChaoReconciliationPolicy.Desire(pet,p.Self.Id,p.Self.Pet,p.Peer.Id)))
+            var order=new[]{(Self:a,Peer:b),(Self:b,Peer:a)}.Select(p=>(p.Self,p.Peer,Wish:TamagochiReconciliationPolicy.Desire(pet,p.Self.Id,p.Self.Pet,p.Peer.Id)))
                 .Where(p=>p.Wish>0 && FreeForPeace(p.Self)).OrderByDescending(p=>p.Wish).ToArray();
             foreach(var (self,peer,wish) in order)
             {
-                if(!conflicts.Memory.FirstTimeIn($"peace|{self.Id}|{peer.Id}",ChaoReconciliationPolicy.JudgeEvery))continue;
+                if(!conflicts.Memory.FirstTimeIn($"peace|{self.Id}|{peer.Id}",TamagochiReconciliationPolicy.JudgeEvery))continue;
                 bool goes=ConflictRandom.NextDouble()<wish;
                 CountPeace(goes ? "Went over" : "Not yet");
                 conflicts.PeaceOccasion(self.Id,$"Thought of making up with {peer.Id}: {(goes ? "goes over" : "not yet")} (chance {wish:P0})");
@@ -54,19 +54,19 @@ public partial class GardenGame
             }
         }
     }
-    private bool BeginReconciliation(Pet self,Pet peer,ChaoReconciliationReply? forced=null)
+    private bool BeginReconciliation(Pet self,Pet peer,TamagochiReconciliationReply? forced=null)
     {
         conflicts.ReleaseForPeace=ReleaseForConflict;
-        return conflicts.GoToMakeUp(pet,self,peer,ConflictMotion(self),ChaoReconciliationPolicy.Approach(self.Pet,ConflictRandom),ReleaseForConflict,
+        return conflicts.GoToMakeUp(pet,self,peer,ConflictMotion(self),TamagochiReconciliationPolicy.Approach(self.Pet,ConflictRandom),ReleaseForConflict,
             ()=>AboutForPeace(peer),()=>ListensForPeace(peer),
             (who,with)=>MeetForPeace(who,with,forced));
     }
     // The one question of the whole meeting, asked through the usual consent of social activities.
-    private ChaoMeeting? MeetForPeace(Pet who,Pet with,ChaoReconciliationReply? forced)
+    private TamagochiMeeting? MeetForPeace(Pet who,Pet with,TamagochiReconciliationReply? forced)
     {
         if(!ListensForPeace(with) || pet.SocialLink(who.Id,with.Id,false)?.Grievance is not {} g)return null;
         var permission=socialReactions.Policy.AskForPeace(pet,who.Id,who.Pet,with.Id,with.Pet,ConflictRandom,out var reply,forced);
-        var plan=ChaoReconciliationPolicy.Plan(g.Cause,reply,who.Pet,with.Pet,ConflictRandom);
+        var plan=TamagochiReconciliationPolicy.Plan(g.Cause,reply,who.Pet,with.Pet,ConflictRandom);
         return new(pet,plan,ConflictMotion(with),()=>permission!=null && socialReactions.Policy.MadePeace(permission),
             ()=>{if(plan.Accepted && plan.Together){togetherA=who;togetherB=with;togetherUntil=pet.GardenSeconds+6;}});
     }
@@ -74,7 +74,7 @@ public partial class GardenGame
     private void ContinueTogether()
     {
         if(togetherA is not {} a || togetherB is not {} b)return;
-        if(pet.GardenSeconds>togetherUntil || !ChaoConflicts.Valid(a) || !ChaoConflicts.Valid(b)){togetherA=togetherB=null;CountPeace("Parted after all");return;}
+        if(pet.GardenSeconds>togetherUntil || !TamagochiConflicts.Valid(a) || !TamagochiConflicts.Valid(b)){togetherA=togetherB=null;CountPeace("Parted after all");return;}
         if(!CasualReady(a) || !CasualReady(b))return;
         togetherA=togetherB=null;
         CountPeace(StartSocialActivity(a.Actor,b.Id) || StartSocialActivity(b.Actor,a.Id) ? "Went on together" : "Parted after all");
@@ -84,8 +84,8 @@ public partial class GardenGame
     {
         foreach(var link in pet.SocialLinks)
             if(link is {Grievance:null,Met:true} && PetOf(link.First) is {} first && PetOf(link.Second) is {} second)
-                link.Grievance=ChaoReconciliationPolicy.FromMemories(pet,link,first,second);
-        PetState? PetOf(string id)=>id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Chao;
+                link.Grievance=TamagochiReconciliationPolicy.FromMemories(pet,link,first,second);
+        PetState? PetOf(string id)=>id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Tamagochi;
     }
     private object ReconciliationView(string id,PetState state)=>conflicts.Reconciliation(pet,id,state);
     private void ResetReconciliation(){togetherA=togetherB=null;peaceScan=0;}

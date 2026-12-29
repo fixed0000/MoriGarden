@@ -10,7 +10,7 @@ namespace Mori;
 // --water-jump-check: Mori (a swimmer) and a resident that cannot swim drop into the garden pond
 // in the real game loop. The motion that owned the airborne pose must hand it to its own water
 // pose on landing: Mori swims, the non-swimmer flails. Before the fix the old Air lease refused
-// the Water pose every frame and both Chao froze in their last airborne frame. Synthetic profile.
+// the Water pose every frame and both Tamagochi froze in their last airborne frame. Synthetic profile.
 public partial class GardenGame
 {
     private bool waterJumpStarted;private int waterJumpFrames;
@@ -31,35 +31,35 @@ public partial class GardenGame
         {
             GetWindow().Title="MoriGarden — GENERATED WATER JUMP TEST";
             string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
-            PetState Chao(string name,int swim)=>new(){Name=name,IsEgg=false,Run=150,Swim=swim,Bond=40,Energy=80,Fullness=80,Fun=70,Joy=50};
-            pet=Chao("Mori",244);
-            pet.GardenEggs.Add(new(){Id="jump-resident",Hatched=true,Color="Blue",X=22,Z=19,Chao=Chao("Resident",0)});
+            PetState Tamagochi(string name,int swim)=>new(){Name=name,IsEgg=false,Run=150,Swim=swim,Bond=40,Energy=80,Fullness=80,Fun=70,Joy=50};
+            pet=Tamagochi("Mori",244);
+            pet.GardenEggs.Add(new(){Id="jump-resident",Hatched=true,Color="Blue",X=22,Z=19,Tamagochi=Tamagochi("Resident",0)});
             petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
             for(int i=0;i<30;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             friend.Visible=true;
             var resident=GardenResidents.Single(e=>e.Data.Id=="jump-resident");
-            Check(ChaoTraversalProfile.CanSwim(pet) && !ChaoTraversalProfile.CanSwim(resident.Chao!),"Mori can swim, the resident cannot");
-            void Sample(WaterJumpTrack t,CharacterBody3D actor,Node3D art,ChaoMotion motion,int frame)
+            Check(TamagochiTraversalProfile.CanSwim(pet) && !TamagochiTraversalProfile.CanSwim(resident.Tamagochi!),"Mori can swim, the resident cannot");
+            void Sample(WaterJumpTrack t,CharacterBody3D actor,Node3D art,TamagochiMotion motion,int frame)
             {
-                if(art is not ImportedChao model || !motion.IsSwimmingAt(actor))return;
+                if(art is not ImportedTamagochi model || !motion.IsSwimmingAt(actor))return;
                 if(t.LandedFrame<0)t.LandedFrame=frame;
                 if(frame-t.LandedFrame<3)return; // the landing step itself
                 t.WaterFrames++;
-                if(model.PoseKind==ChaoPoseKind.Water && model.PoseAuthorityKind==ChaoPoseKind.Water)t.OwnedByWater++;
-                var refusal=JsonDocument.Parse(JsonSerializer.Serialize(ImportedChao.VisualSnapshot(art,actor,default))).RootElement.GetProperty("RejectedPose").ToString();
+                if(model.PoseKind==TamagochiPoseKind.Water && model.PoseAuthorityKind==TamagochiPoseKind.Water)t.OwnedByWater++;
+                var refusal=JsonDocument.Parse(JsonSerializer.Serialize(ImportedTamagochi.VisualSnapshot(art,actor,default))).RootElement.GetProperty("RejectedPose").ToString();
                 if(refusal.StartsWith("Water:")){t.RefusedWater++;t.LastRefusal=refusal;}
                 t.MinRoll=Mathf.Min(t.MinRoll,art.RotationDegrees.Z);t.MaxRoll=Mathf.Max(t.MaxRoll,art.RotationDegrees.Z);
                 t.MinLift=Mathf.Min(t.MinLift,art.Position.Y);t.MaxLift=Mathf.Max(t.MaxLift,art.Position.Y);t.Pitch=art.RotationDegrees.X;
             }
             foreach(var at in new[]{new Vector3(-6,1.6f,-5),new Vector3(-7,.7f,-1.5f)})
             {
-                chaoMotion.Reset();friend.Position=at;friend.ResetPhysicsInterpolation();
+                tamagochiMotion.Reset();friend.Position=at;friend.ResetPhysicsInterpolation();
                 resident.Motion.Reset();resident.Position=at+new Vector3(-1.6f,0,-.8f);resident.ResetPhysicsInterpolation();
                 var mori=new WaterJumpTrack();var res=new WaterJumpTrack();
                 for(int f=0;f<200;f++)
                 {
                     await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                    Sample(mori,friend,friendArt,chaoMotion,f);Sample(res,resident,resident.Visual,resident.Motion,f);
+                    Sample(mori,friend,friendArt,tamagochiMotion,f);Sample(res,resident,resident.Visual,resident.Motion,f);
                 }
                 string where=$"drop from {at.Y:0.0} m at ({at.X},{at.Z})";
                 foreach(var (name,t) in new[]{("Mori",mori),("resident",res)})

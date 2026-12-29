@@ -16,19 +16,19 @@ public partial class TinyGardenGame : Node2D
     internal TinyWorldRegistry World {get;}=TinyWorldRegistry.Default;
     internal TinySaveSession? Session {get;private set;}
     internal TinyGardenSimulation? Simulation {get;private set;}
-    // The selected Chao (the target of the player's actions).
-    internal PetState? Chao=>Simulation?.Active?.State;
-    internal string ChaoId=>Simulation?.Active?.Id ?? "";
-    internal TinyChaoBrain? Brain=>Simulation?.Active?.Brain;
+    // The selected Tamagochi (the target of the player's actions).
+    internal PetState? Tamagochi=>Simulation?.Active?.State;
+    internal string TamagochiId=>Simulation?.Active?.Id ?? "";
+    internal TinyTamagochiBrain? Brain=>Simulation?.Active?.Brain;
     internal TinySprites Art {get;private set;}=null!;
     // Drawn garden members of the shown map, by stable ID (only those in this map exist).
-    private readonly Dictionary<string,TinyChaoView> views=new();
+    private readonly Dictionary<string,TinyTamagochiView> views=new();
     private readonly Dictionary<string,TinyRestingView> resting=new();
     private readonly Dictionary<string,Sprite2D> fruit=new();
-    private readonly Dictionary<string,SpriteFrames> chaoFrames=new();
-    internal IReadOnlyDictionary<string,TinyChaoView> Views=>views;
+    private readonly Dictionary<string,SpriteFrames> tamagochiFrames=new();
+    internal IReadOnlyDictionary<string,TinyTamagochiView> Views=>views;
     internal IReadOnlyDictionary<string,TinyRestingView> RestingViews=>resting;
-    internal TinyChaoView? View=>ChaoId.Length>0 ? views.GetValueOrDefault(ChaoId) : null;
+    internal TinyTamagochiView? View=>TamagochiId.Length>0 ? views.GetValueOrDefault(TamagochiId) : null;
     internal TinyPlayerView PlayerView {get;private set;}=null!;
     internal Node2D? AreaRoot {get;private set;}
     internal Node2D? ActorsNode {get;private set;}
@@ -94,7 +94,7 @@ public partial class TinyGardenGame : Node2D
             petButton.Disabled=feedButton.Disabled=saveButton.Disabled=chooseButton.Disabled=callButton.Disabled=true;
             LoadArea();if(CheckMode)RunCheck();return;
         }
-        string wanted=args.FirstOrDefault(a=>a.StartsWith("--chao="))?["--chao=".Length..] ?? OS.GetEnvironment("MORI_TINY_CHAO");
+        string wanted=args.FirstOrDefault(a=>a.StartsWith("--tamagochi="))?["--tamagochi=".Length..] ?? OS.GetEnvironment("MORI_TINY_TAMAGOCHI");
         if(!string.IsNullOrWhiteSpace(wanted))Simulation.Select(wanted);
         LoadArea();
         ShowMessage(Session.Status,6);
@@ -129,14 +129,14 @@ public partial class TinyGardenGame : Node2D
     }
     internal Vector2 CameraVisibleSize=>GetViewportRect().Size/camera.Zoom;
 
-    private static Color ChaoColour(string name)=>name switch{"Green"=>new("8fd48a"),"Black"=>new("5d6275"),"White"=>new("eef2f6"),"Yellow"=>new("f3dc7a"),"Red"=>new("f08a7e"),"Pink"=>new("f5b3cf"),"Purple"=>new("b9a2e6"),_=>new("8fc4ef")};
-    // One SpriteFrames per colour, built once and shared by every Chao of that colour.
+    private static Color TamagochiColour(string name)=>name switch{"Green"=>new("8fd48a"),"Black"=>new("5d6275"),"White"=>new("eef2f6"),"Yellow"=>new("f3dc7a"),"Red"=>new("f08a7e"),"Pink"=>new("f5b3cf"),"Purple"=>new("b9a2e6"),_=>new("8fc4ef")};
+    // One SpriteFrames per colour, built once and shared by every Tamagochi of that colour.
     private SpriteFrames FramesFor(string colour,out int replaced)
     {
-        replaced=0;if(chaoFrames.TryGetValue(colour,out var frames))return frames;
-        frames=new TinySprites(ChaoColour(colour)).BuildFrames(out replaced);chaoFrames[colour]=frames;return frames;
+        replaced=0;if(tamagochiFrames.TryGetValue(colour,out var frames))return frames;
+        frames=new TinySprites(TamagochiColour(colour)).BuildFrames(out replaced);tamagochiFrames[colour]=frames;return frames;
     }
-    internal int SharedFrameSets=>chaoFrames.Count;
+    internal int SharedFrameSets=>tamagochiFrames.Count;
     private static float StageSize(PetState state)=>state.LifeStage switch{"Child"=>.86f,"Second evolution"=>1.08f,_=>1};
     // Creates pictures for the members in the shown map and frees those that left it.
     private void Reconcile()
@@ -148,14 +148,14 @@ public partial class TinyGardenGame : Node2D
         {
             if(actor.Alive && !views.ContainsKey(actor.Id))
             {
-                var view=new TinyChaoView{Name="Chao_"+actor.Id,ActorId=actor.Id};ActorsNode.AddChild(view);
+                var view=new TinyTamagochiView{Name="Tamagochi_"+actor.Id,ActorId=actor.Id};ActorsNode.AddChild(view);
                 view.Build(FramesFor(actor.Color,out int replaced),Art.Picture("fx/heart.png",TinyPlaceholders.Heart),StageSize(actor.State!),replaced,actor.Name);
                 view.Sync(actor.Brain!,0);views[actor.Id]=view;
             }
             else if(!actor.Alive && !resting.ContainsKey(actor.Id))
             {
                 var still=new TinyRestingView{Name="Resting_"+actor.Id,Id=actor.Id,Position=new(actor.Position.X,actor.Position.Y)};ActorsNode.AddChild(still);
-                bool cocoon=actor.Status=="Cocoon";still.Build(Art.Picture(cocoon ? "chao/cocoon.png" : "chao/egg.png",()=>TinyArt.Egg(new Color("f0ead8"),cocoon)),actor.Name=="Egg" ? actor.Status : $"{actor.Name} ({actor.Status})",ChaoColour(actor.Color));resting[actor.Id]=still;
+                bool cocoon=actor.Status=="Cocoon";still.Build(Art.Picture(cocoon ? "tamagochi/cocoon.png" : "tamagochi/egg.png",()=>TinyArt.Egg(new Color("f0ead8"),cocoon)),actor.Name=="Egg" ? actor.Status : $"{actor.Name} ({actor.Status})",TamagochiColour(actor.Color));resting[actor.Id]=still;
             }
         }
     }
@@ -182,7 +182,7 @@ public partial class TinyGardenGame : Node2D
         Simulation?.Advance(frameSeconds);
         Present(Paused ? 0 : frameSeconds);
     }
-    // Drawing and interface only: reads the simulation, never changes the Chao.
+    // Drawing and interface only: reads the simulation, never changes the Tamagochi.
     private void Present(float dt)
     {
         if(statusLabel==null || Simulation==null)return;
@@ -190,7 +190,7 @@ public partial class TinyGardenGame : Node2D
         Reconcile();
         foreach(var (id,view) in views)
         {
-            var actor=Simulation.Find(id)!;view.Selected=id==ChaoId;view.Sync(actor.Brain!,dt);view.Sprite.SpeedScale=Paused ? 0 : 1;
+            var actor=Simulation.Find(id)!;view.Selected=id==TamagochiId;view.Sync(actor.Brain!,dt);view.Sprite.SpeedScale=Paused ? 0 : 1;
             SyncFruit(id,actor.Brain!);
         }
         PlayerView.Sync(Simulation.Player);camera.Position=PlayerView.Position;
@@ -207,7 +207,7 @@ public partial class TinyGardenGame : Node2D
         if(paused){statusLabel.Text="Paused · P or Esc to continue";statusTime=0;}else ShowMessage("",0);
         Present(0);
     }
-    private void SyncFruit(string id,TinyChaoBrain brain)
+    private void SyncFruit(string id,TinyTamagochiBrain brain)
     {
         if(brain.FruitKind==null){if(fruit.Remove(id,out var old))old.QueueFree();return;}
         if(!fruit.TryGetValue(id,out var sprite))
@@ -229,7 +229,7 @@ public partial class TinyGardenGame : Node2D
         return result.Done;
     }
     internal void ReleasePet()=>petArmed=true;
-    internal string? FeedProblem(string? kind=null)=>Simulation?.FeedProblem(kind) ?? "No Chao here.";
+    internal string? FeedProblem(string? kind=null)=>Simulation?.FeedProblem(kind) ?? "No Tamagochi here.";
     internal bool Feed(string kind)
     {
         if(Simulation==null)return false;
@@ -248,14 +248,14 @@ public partial class TinyGardenGame : Node2D
         var result=Simulation.CallHere();ShowMessage(result.Message,3);Reconcile();return result.Done;
     }
     internal bool Select(string id){if(Simulation==null)return false;var r=Simulation.Select(id);ShowMessage(r.Message,2.5f);RefreshHud();return r.Done;}
-    internal void NextChao(){if(Simulation==null)return;var r=Simulation.SelectNext();ShowMessage(r.Message,2.5f);RefreshHud();}
-    // E: pet the selected Chao when it is in reach, otherwise select the nearest Chao in reach.
+    internal void NextTamagochi(){if(Simulation==null)return;var r=Simulation.SelectNext();ShowMessage(r.Message,2.5f);RefreshHud();}
+    // E: pet the selected Tamagochi when it is in reach, otherwise select the nearest Tamagochi in reach.
     internal void Interact()
     {
         if(Simulation==null)return;
         if(Simulation.Active is {} a && a.Alive && Simulation.ReachProblem(a)==null){TryPet();return;}
         var near=Simulation.InArea(Simulation.CurrentAreaId).Where(c=>c.Alive && Simulation.ReachProblem(c)==null).OrderBy(c=>NVector2.Distance(c.Position,Simulation.Player.Position)).FirstOrDefault();
-        if(near!=null)Select(near.Id);else ShowMessage("Walk up to a Chao to greet it.",2);
+        if(near!=null)Select(near.Id);else ShowMessage("Walk up to a Tamagochi to greet it.",2);
     }
     // The topmost garden member drawn under a screen point (the one nearest the viewer wins).
     internal string? MemberAt(Vector2 worldPoint)
@@ -265,13 +265,13 @@ public partial class TinyGardenGame : Node2D
         foreach(var (id,view) in resting)if(new Rect2(view.Position-new Vector2(40,110),new Vector2(80,115)).HasPoint(worldPoint) && view.Position.Y>bestY){best=id;bestY=view.Position.Y;}
         return best;
     }
-    // A click or tap: on a Chao selects it (or pets the selected one in reach); on the ground walks there.
+    // A click or tap: on a Tamagochi selects it (or pets the selected one in reach); on the ground walks there.
     internal void Click(Vector2 worldPoint)
     {
         if(Simulation==null)return;
         if(MemberAt(worldPoint) is {} id)
         {
-            if(id==ChaoId && Simulation.Active?.Alive==true && Simulation.ReachProblem(Simulation.Active)==null)TryPet();
+            if(id==TamagochiId && Simulation.Active?.Alive==true && Simulation.ReachProblem(Simulation.Active)==null)TryPet();
             else Select(id);
             return;
         }
@@ -294,7 +294,7 @@ public partial class TinyGardenGame : Node2D
         {
             case Key.P:case Key.Escape:SetPaused(!Paused);break;
             case Key.E:Interact();ReleasePet();break;
-            case Key.Tab:NextChao();break;
+            case Key.Tab:NextTamagochi();break;
             case Key.C:CallHere();break;
             case Key.M:mapButton.ButtonPressed=!mapButton.ButtonPressed;break;
             default:return;
@@ -327,7 +327,7 @@ public partial class TinyGardenGame : Node2D
 
         var corner=new VBoxContainer{Name="Corner"};root.AddChild(corner);corner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         corner.GrowHorizontal=Control.GrowDirection.Begin;corner.OffsetRight=-16;corner.OffsetTop=16;corner.Alignment=BoxContainer.AlignmentMode.End;
-        chooseButton=Big("Next Chao",NextChao,200);corner.AddChild(chooseButton);
+        chooseButton=Big("Next Tamagochi",NextTamagochi,200);corner.AddChild(chooseButton);
         observeButton=Big("Observe",ToggleObserve,200);observeButton.ToggleMode=true;corner.AddChild(observeButton);
         mapButton=Big("Map",null,200);mapButton.ToggleMode=true;corner.AddChild(mapButton);
         mapPanel=new TinyWorldMap{Name="WorldMap",Visible=false,CustomMinimumSize=new(300,250),MouseFilter=Control.MouseFilterEnum.Ignore};corner.AddChild(mapPanel);
@@ -341,7 +341,7 @@ public partial class TinyGardenGame : Node2D
         petButton=Big("Pet",null,150);petButton.ButtonDown+=()=>TryPet();petButton.ButtonUp+=ReleasePet;
         feedButton=Big("Feed",ToggleFruit,150);callButton=Big("Call here",()=>CallHere(),190);saveButton=Big("Save test copy",()=>SaveCopy(),230);
         buttons.AddChild(petButton);buttons.AddChild(feedButton);buttons.AddChild(callButton);buttons.AddChild(saveButton);
-        var hint=Label("WASD / arrows walk · click a Chao to select · E greet · Tab next · C call here · M map · P pause",14);hint.HorizontalAlignment=HorizontalAlignment.Center;
+        var hint=Label("WASD / arrows walk · click a Tamagochi to select · E greet · Tab next · C call here · M map · P pause",14);hint.HorizontalAlignment=HorizontalAlignment.Center;
         actions.AddChild(statusLabel);actions.AddChild(fruitRow);actions.AddChild(buttons);actions.AddChild(hint);
     }
     private void ToggleObserve(){bool calm=observeButton.ButtonPressed;actions.Visible=!calm;infoPanel.Modulate=new Color(1,1,1,calm ? .55f : 1);chooseButton.Visible=!calm;observeButton.Text=calm ? "Show actions" : "Observe";}
@@ -363,7 +363,7 @@ public partial class TinyGardenGame : Node2D
         if(Simulation==null || statusLabel==null)return;
         var here=Simulation.CurrentAreaId;var progress=Session?.Garden?.Expedition ?? new();
         var exits=World.Catalog.Routes.Where(r=>r.From==here).Select(r=>(World.IsOpen(r.To,progress) ? "→ " : "✕ ")+World.Title(r.To));
-        exitsLabel.Text=string.Join("   ",exits)+$"   ·   {Simulation.InArea(here).Count(a=>a.Alive)} Chao here";
+        exitsLabel.Text=string.Join("   ",exits)+$"   ·   {Simulation.InArea(here).Count(a=>a.Alive)} Tamagochi here";
         mapPanel.SetWorld(World,here,progress,Simulation.Actors);
         string? locked=Simulation.ReadOnlyReason;
         if(Simulation.Active is not {} active){petButton.Disabled=feedButton.Disabled=callButton.Disabled=true;return;}
@@ -383,7 +383,7 @@ public partial class TinyGardenGame : Node2D
             moodLabel.Text=$"Mood: {mood.DominantEmotion} · {doing}";
             fullBar.Value=state.Fullness;energyBar.Value=state.Energy;fullLabel.Text=$"Fullness {state.Fullness:0}";energyLabel.Text=$"Energy {state.Energy:0}";
             string? reach=Simulation.ReachProblem(active);
-            petButton.Disabled=!brain.CanBePetted || locked!=null || Paused || reach!=null;petButton.TooltipText=locked ?? reach ?? "Pet the Chao";
+            petButton.Disabled=!brain.CanBePetted || locked!=null || Paused || reach!=null;petButton.TooltipText=locked ?? reach ?? "Pet the Tamagochi";
             string? feed=FeedProblem();feedButton.Disabled=feed!=null || Paused;feedButton.TooltipText=feed ?? "Offer a fruit from the bag";
             callButton.Disabled=active.AreaId==here || locked!=null || Paused;callButton.TooltipText=active.AreaId==here ? $"{active.Name} is here" : $"Bring {active.Name} from {World.Title(active.AreaId)}";
         }
@@ -420,7 +420,7 @@ public partial class TinyGardenGame : Node2D
 }
 
 // Compact world map: the six areas and the WorldCatalog routes between them, the current area
-// highlighted, closed areas greyed, and how many Chao are in each. Only shows; travel is by walking.
+// highlighted, closed areas greyed, and how many Tamagochi are in each. Only shows; travel is by walking.
 public partial class TinyWorldMap : Control
 {
     private static readonly Dictionary<string,Vector2> Places=new()
@@ -428,8 +428,8 @@ public partial class TinyWorldMap : Control
         ["garden"]=new(.5f,.13f),["plaza"]=new(.5f,.45f),["stadium"]=new(.86f,.3f),["coastal-cove"]=new(.84f,.72f),
         [WorldCatalog.Meadow]=new(.18f,.7f),[WorldCatalog.Greenhouse]=new(.18f,.92f)
     };
-    private TinyWorldRegistry? world;private string here="";private ExpeditionProgress? progress;private IReadOnlyList<TinyChaoActor>? actors;
-    public void SetWorld(TinyWorldRegistry w,string current,ExpeditionProgress p,IReadOnlyList<TinyChaoActor> list){world=w;here=current;progress=p;actors=list;if(Visible)QueueRedraw();}
+    private TinyWorldRegistry? world;private string here="";private ExpeditionProgress? progress;private IReadOnlyList<TinyTamagochiActor>? actors;
+    public void SetWorld(TinyWorldRegistry w,string current,ExpeditionProgress p,IReadOnlyList<TinyTamagochiActor> list){world=w;here=current;progress=p;actors=list;if(Visible)QueueRedraw();}
     public override void _Draw()
     {
         if(world==null || progress==null)return;var size=Size;

@@ -23,7 +23,7 @@ public partial class GardenGame
             tick++;var actors=new List<(string Id,CharacterBody3D Actor)>{("main",game.friend)};
             if(game.sharedSessions!=null)
                 foreach(var session in game.sharedSessions.Active)
-                    if(session.Members.Count>1 && seenSessions.Add(session.Id)){string key=PairKey(session.Type,session.Members.Select(m=>m.ChaoId));partners[key]=partners.GetValueOrDefault(key)+1;}
+                    if(session.Members.Count>1 && seenSessions.Add(session.Id)){string key=PairKey(session.Type,session.Members.Select(m=>m.TamagochiId));partners[key]=partners.GetValueOrDefault(key)+1;}
             actors.AddRange(game.world.GetChildren().OfType<GardenEgg>().Where(e=>e.Data.Hatched).Select(e=>(e.Data.Id,(CharacterBody3D)e)));
             foreach(var (id,actor) in actors)
             foreach(var (name,uses) in new (string,bool)[]{("Introduction",game.introductions.Uses(actor)),("Ball",game.ballGame.Uses(actor)),
@@ -38,7 +38,7 @@ public partial class GardenGame
         {
             ParticipantEntries=entries,Timeline=timeline,
             Partners=partners,
-            MemoryKinds=new[]{game.pet}.Concat(game.pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)).SelectMany(p=>p.History.Events)
+            MemoryKinds=new[]{game.pet}.Concat(game.pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)).SelectMany(p=>p.History.Events)
                 .GroupBy(e=>e.Kind.ToString()).OrderBy(g=>g.Key,System.StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>new{Records=g.Count(),Occurrences=g.Sum(e=>e.Occurrences)}),
             Relationships=game.pet.SocialLinks.OrderBy(l=>l.First,System.StringComparer.Ordinal).ThenBy(l=>l.Second,System.StringComparer.Ordinal)
                 .Select(l=>new{Pair=l.First+"+"+l.Second,Forward=l.ScoreFrom(l.First),Reverse=l.ScoreFrom(l.Second),l.Met,l.Partner}).ToArray(),
@@ -57,7 +57,7 @@ public partial class GardenGame
             Music=new{game.musicGroup.Joins,game.musicGroup.Handovers},
             LegacySocialCancels=game.LegacySocialCancels,
             LegacySharedFrames=new[]{game.MainActivity.LegacySharedFrames}.Concat(game.GardenResidents.Select(e=>e.ActivityAdapter.LegacySharedFrames)).Sum(),
-            Lifecycle=new[]{game.pet}.Concat(game.pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!))
+            Lifecycle=new[]{game.pet}.Concat(game.pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!))
                 .Select(p=>new{p.Name,Starts=p.GardenActivity?.Lifecycle?.ConfirmedStarts,Results=p.GardenActivity?.Lifecycle?.Results}).ToArray()
         };
     }

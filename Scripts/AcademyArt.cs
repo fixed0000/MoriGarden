@@ -2,12 +2,12 @@ using Godot;
 
 namespace Mori;
 
-// G.3A Chao Academy: a compact timber school reached from Garden Plaza. South to north: the entrance
+// G.3A Tamagochi Academy: a compact timber school reached from Garden Plaza. South to north: the entrance
 // with the plaza arch, a small hall (benches, notice board, two closed doors for rooms of later stages:
 // the doctor's office of G.3B on the west, a spare room on the east), the class desk where pupils are
-// left and taken, and the classroom: four Chao-sized seats facing the teacher and the board, with an
+// left and taken, and the classroom: four Tamagochi-sized seats facing the teacher and the board, with an
 // observation bench at the back. Warm wood, plants and daylight through the windows and the open roof
-// beams; furniture is built for Chao height (a Chao is about half a metre tall).
+// beams; furniture is built for Tamagochi height (a Tamagochi is about half a metre tall).
 internal static class AcademyArt
 {
     internal static readonly Vector3 ExitGate=new(0,0,-9.3f);
@@ -19,7 +19,7 @@ internal static class AcademyArt
     internal const float SeatHeight=.07f;
     // G.3B Health Center in the west room (door at z −5.05). G.4: the doctor works from a raised step
     // behind an exam table (head at the height of the player's hands, no scaled-up model); the player
-    // stands on the mat in front of the table and hands the Chao over onto it.
+    // stands on the mat in front of the table and hands the Tamagochi over onto it.
     internal static readonly Vector3 DoctorDesk=new(-5.55f,0,-1.85f), DoctorSpot=new(-5.55f,DoctorStep,-2.6f),
         ExamSpot=new(-5.55f,0,-4.15f), ExamTable=new(-5.55f,0,-3.3f), ExamPatient=new(-5.55f,ExamTableTop,-3.18f);
     internal const float DoctorStep=.66f, ExamTableTop=.56f;
@@ -93,7 +93,7 @@ internal static class AcademyArt
         // ---- Entrance: the arch back to Garden Plaza, plants, the school name ----
         ZoneArt.Portal(root,ExitGate,"GARDEN PLAZA",new("a48a68"),1.05f);
         foreach(int side in new[]{-1,1})Plant(root,new(side*2.3f,0,-8.9f),1.1f);
-        Label("CHAO ACADEMY",new(0,2.72f,-1.4f),64,new("ffe7b0"),Mathf.Pi,"AcademySign");
+        Label("TAMAGOCHI ACADEMY",new(0,2.72f,-1.4f),64,new("ffe7b0"),Mathf.Pi,"AcademySign");
 
         // ---- Hall: benches, notice board, two rooms for later stages ----
         foreach(int side in new[]{-1,1})
@@ -137,7 +137,7 @@ internal static class AcademyArt
         Box(ClassDesk+new Vector3(-.45f,.98f,-.05f),new(.32f,.16f,.24f),new("e7d3a6"));  // register book
         GardenArt.Cylinder(root,ClassDesk+new Vector3(.45f,.95f,0),.06f,.1f,new("d9a441"));  // bell
         Label("CLASS DESK",ClassDesk+new Vector3(0,1.55f,0),40,new("ffe7b0"),billboard:true);
-        // G.4: the assistant's step behind the desk (Chao height: its head at the player's hands).
+        // G.4: the assistant's step behind the desk (Tamagochi height: its head at the player's hands).
         Box(new(DeskStaff.X,DeskStep/2,DeskStaff.Z),new(.8f,DeskStep,.55f),Oak,true);
         Box(new(DeskStaff.X,DeskStep+.015f,DeskStaff.Z),new(.84f,.03f,.59f),Honey);
 
@@ -181,14 +181,14 @@ internal static class AcademyArt
         System.Action<string,Vector3,int,Color?,float,string?,bool> label)
     {
         Color white=new("f6f2ea"), mint=new("9fd3c0"), red=new("d9534f"), wood=Oak;
-        // Doctor's desk at the north end, Chao height, with a chart folder, a jar and a lamp.
+        // Doctor's desk at the north end, Tamagochi height, with a chart folder, a jar and a lamp.
         box(DoctorDesk+new Vector3(0,.3f,0),new(1.6f,.6f,.62f),wood,true);
         box(DoctorDesk+new Vector3(0,.62f,0),new(1.7f,.05f,.7f),Honey,false);
         box(DoctorDesk+new Vector3(-.45f,.68f,-.05f),new(.36f,.05f,.26f),mint,false);                 // medical chart folder
         GardenArt.Cylinder(root,DoctorDesk+new Vector3(.25f,.74f,.05f),.07f,.18f,new("e9c46a"));      // honey syrup jar
         GardenArt.Cylinder(root,DoctorDesk+new Vector3(.6f,.86f,.08f),.02f,.42f,wood);                // lamp stem
         GardenArt.Shape(root,new SphereMesh{Radius=.09f,Height=.12f},DoctorDesk+new Vector3(.6f,1.1f,.08f),Vector3.One,new("ffe1a8"));
-        // Exam mat: where the player stands to hand the Chao over onto the table.
+        // Exam mat: where the player stands to hand the Tamagochi over onto the table.
         GardenArt.Cylinder(root,ExamSpot+Vector3.Up*.02f,.55f,.02f,mint);
         box(ExamSpot+new Vector3(0,.035f,0),new(.42f,.01f,.12f),white,false);
         box(ExamSpot+new Vector3(0,.035f,0),new(.12f,.01f,.42f),white,false);

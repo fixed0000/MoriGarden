@@ -8,7 +8,7 @@ namespace Mori;
 public partial class GardenGame : Node3D
 {
     private PetState pet = new();
-    private ChaoEditorBridge? editor;
+    private TamagochiEditorBridge? editor;
     private float editorClock;
     private CharacterBody3D player = null!;
     private CharacterBody3D friend = null!;
@@ -18,17 +18,17 @@ public partial class GardenGame : Node3D
     private WaterFootsteps playerWaterSteps = null!;
     private bool showStats, showBag;
     private float pettingTime, treeReachTime;
-    // U.8.5г: the Chao the player's hands are petting (the session itself is the Chao's, PetSession).
-    private ChaoInteractionLayer? pettedChao;
+    // U.8.5г: the Tamagochi the player's hands are petting (the session itself is the Tamagochi's, PetSession).
+    private TamagochiInteractionLayer? pettedTamagochi;
     private FruitTree? shakingTree;
     private const float TreeActionDuration=FruitTree.ShakeDuration+.94f;
     private Panel hintPanel = null!;
     private Control bagPanel = null!;
     private Label bagText = null!;
     private Label favoritesLabel = null!;
-    private readonly ChaoIntroductions introductions=new();
-    private ChaoBallGame ballGame=new();
-    private readonly ChaoMusicGroup musicGroup=new();
+    private readonly TamagochiIntroductions introductions=new();
+    private TamagochiBallGame ballGame=new();
+    private readonly TamagochiMusicGroup musicGroup=new();
     private Panel relationshipPanel = null!;
     private OptionButton relationshipPeers = null!;
     private ProgressBar relationshipMeter = null!;
@@ -39,7 +39,7 @@ public partial class GardenGame : Node3D
     private readonly List<string> relationshipIds=new();
     private Node3D? importedAvatar;
     private float offerTime, eatTime, thinkTime;
-    private readonly ChaoGreeting chaoGreeting=new();
+    private readonly TamagochiGreeting tamagochiGreeting=new();
     private bool preparingGift;
     private FruitMeal fruitMeal=new();
     private bool rejectFruit, rejectToy, welcomeFruit;
@@ -73,11 +73,11 @@ public partial class GardenGame : Node3D
     private Control gardenHudRoot=null!;
     private TrainingAnimal? heldAnimal;
     private GardenEgg? recentHatch;
-    // U.8.5г: the Chao in the machine (frozen in its own layer, InMachine) and its live state.
-    private ChaoInteractionLayer? machineChao;
-    private PetState? machinePet=>machineChao?.State;
-    // U.8.5в: a held resident is what the hands hold (heldChao) when it is a resident.
-    private GardenEgg? heldEgg { get=>heldChao?.Owner as GardenEgg; set=>heldChao=value?.Layer; }
+    // U.8.5г: the Tamagochi in the machine (frozen in its own layer, InMachine) and its live state.
+    private TamagochiInteractionLayer? machineTamagochi;
+    private PetState? machinePet=>machineTamagochi?.State;
+    // U.8.5в: a held resident is what the hands hold (heldTamagochi) when it is a resident.
+    private GardenEgg? heldEgg { get=>heldTamagochi?.Owner as GardenEgg; set=>heldTamagochi=value?.Layer; }
     private float recentCardTime, groundHold;
     private Label3D mainName = null!;
     private bool machineOpen, machineOpening;
@@ -111,15 +111,15 @@ public partial class GardenGame : Node3D
     private FruitTree? heldFruit;
     private ToyCar? heldToy;
     private readonly Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]> fruitGrowth=new();
-    // U.8.5г: the Chao a gift is handed to (any Chao; reserved in its own layer).
-    private ChaoInteractionLayer? offeredChao;
-    // U.8.2: Mori's autonomy loop and its executors live in ChaoAutonomyExecutor, like a resident's.
+    // U.8.5г: the Tamagochi a gift is handed to (any Tamagochi; reserved in its own layer).
+    private TamagochiInteractionLayer? offeredTamagochi;
+    // U.8.2: Mori's autonomy loop and its executors live in TamagochiAutonomyExecutor, like a resident's.
     // It is created HERE, where Mori's leisure used to be: its leisure and perch draw GD.Randf at
     // construction (leisure first, as the old field order did); nothing between them draws.
     // Game code uses it directly; the old field names are views of it in GardenGame.CheckCompatibility.cs.
-    private readonly ChaoAutonomyExecutor moriAutonomy=new(){Rest={ChaoId="main"}};
-    private ChaoReservations bedSpaces=>Reservations;
-    private ChaoReservations islandSpaces=>Reservations;
+    private readonly TamagochiAutonomyExecutor moriAutonomy=new(){Rest={TamagochiId="main"}};
+    private TamagochiReservations bedSpaces=>Reservations;
+    private TamagochiReservations islandSpaces=>Reservations;
     private GardenSky gardenSky=null!;
     private Vector3? FruitCarrier => heldFruit!=null && offerTime<=0 && eatTime<=0
         ? player.Position : null;
@@ -140,9 +140,9 @@ public partial class GardenGame : Node3D
     private float time, saveTimer, dashTime, dashCooldown, messageTime;
     private bool paused, testMode;
     // The garden simulation context (Mori Garden and Coastal Cove): one step per update loop.
-    internal readonly ChaoSimulationContext GardenPhysiology=new("garden",ChaoRestContext.Garden);
-    // U.8.5ж: the main Chao's physiology steps once per physics frame through its layer, as a
-    // resident's (ChaoInteractionLayer.StepPhysiology / EndPhysiologyFrame). StepMoriPhysiology stays
+    internal readonly TamagochiSimulationContext GardenPhysiology=new("garden",TamagochiRestContext.Garden);
+    // U.8.5ж: the main Tamagochi's physiology steps once per physics frame through its layer, as a
+    // resident's (TamagochiInteractionLayer.StepPhysiology / EndPhysiologyFrame). StepMoriPhysiology stays
     // for checks and probes that step it before _PhysicsProcess: the frame then does not step it again.
     internal void StepMoriPhysiology(float dt)=>MainLayer.StepPhysiologyForCheck(dt);
     private void StepMainPhysiology(float dt){GardenPhysiology.BeginStep();pet.Physiology.Step(GardenPhysiology,dt);}
@@ -177,7 +177,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -188,7 +188,7 @@ public partial class GardenGame : Node3D
         "--physiology-check",
         "--social-memory-check",
         "--player-actions-check",
-        "--chao-pair-matrix",
+        "--tamagochi-pair-matrix",
         "--water-jump-check",
         "--player-stars-check",
         "--water-check",
@@ -202,7 +202,7 @@ public partial class GardenGame : Node3D
         "--memory-diagnostics-check",
         "--learned-editor-check",
         "--personality-editor-check",
-        "--chao-vocal-check",
+        "--tamagochi-vocal-check",
         "--idle-gesture-check",
         "--expression-integration-check",
         "--daily-rhythm-check",
@@ -226,7 +226,7 @@ public partial class GardenGame : Node3D
     };
 
     // Without MORI_TEST_DIRECTORY every generic test scene still gets its own folder (mode + process id), so
-    // scenes started in parallel never share pet.json or chao-editor-state.json in one user://smoke folder.
+    // scenes started in parallel never share pet.json or tamagochi-editor-state.json in one user://smoke folder.
     private static string SmokeProfilePath()
     {
         string mode=OS.GetCmdlineUserArgs().FirstOrDefault(SmokeProfileArgs.Contains)?.TrimStart('-') ?? "review";
@@ -235,7 +235,7 @@ public partial class GardenGame : Node3D
 
     public override void _Ready()
     {
-        courtship.States=actor=>actor is GardenEgg egg ? egg.Chao : actor==friend ? pet : null;
+        courtship.States=actor=>actor is GardenEgg egg ? egg.Tamagochi : actor==friend ? pet : null;
         BindDrawingWorld();
         GetWindow().Title = "Mori: Garden Adventure";
         music = new WorldMusicController { Name="WorldMusic" };
@@ -261,7 +261,7 @@ public partial class GardenGame : Node3D
         catch(Exception error) when(error is System.IO.IOException or ArgumentException or UnauthorizedAccessException)
         {ShowLoadFailure(error);return;}
         pet.Stadium.Cancel(); // Interrupted competitions return safely to the stadium, never claim an unfinished result.
-        if (!testMode) editor=new ChaoEditorBridge(System.IO.Path.GetDirectoryName(savePath)!);
+        if (!testMode) editor=new TamagochiEditorBridge(System.IO.Path.GetDirectoryName(savePath)!);
         RenderingServer.SetDefaultClearColor(new Color("849da7"));
         var environment = new WorldEnvironment { Environment = new Godot.Environment
         {
@@ -304,16 +304,16 @@ public partial class GardenGame : Node3D
         wadeSound=SwimAudio.Attach(player);
         impactSound=SwimAudio.Attach(player,impact:true);
         friend = new CharacterBody3D { Position = new(1.8f,0,3), CollisionLayer = 0 };
-        friend.AddToGroup("GardenChao");
-        friend.AddChild(ChaoBodyShape.For(pet,Vector3.One).Collider());
+        friend.AddToGroup("GardenTamagochi");
+        friend.AddChild(TamagochiBodyShape.For(pet,Vector3.One).Collider());
         AddChild(friend);
         moriAutonomy.WanderTarget=friend.Position+Vector3.Left*2.4f;
         moriAutonomy.Roam=4;
-        // U.8.5д: the spare splash particles of the garden's Chao, made here (where the main Chao's own
-        // splashes were made), so no Chao draws the global random stream for them later.
+        // U.8.5д: the spare splash particles of the garden's Tamagochi, made here (where the main Tamagochi's own
+        // splashes were made), so no Tamagochi draws the global random stream for them later.
         var spareSplashes=new Node3D { Name="SpareSplashes",Visible=false };
         AddChild(spareSplashes);
-        ChaoWaterEffects.Prepare(spareSplashes,16);
+        TamagochiWaterEffects.Prepare(spareSplashes,16);
         friendArt = BuildLifeArt();
         mainSwimSound=SwimAudio.Attach(friend);
         mainName=GardenArt.Sign(friend,pet.Name,new(0,.64f,0),Colors.White);
@@ -347,7 +347,7 @@ public partial class GardenGame : Node3D
         float dt = Math.Min((float)delta, .1f);
         if (!AdvanceSmokeFrame()) return;
         var profileStart=PerformanceTimestamp();
-        PollChaoEditor(dt);
+        PollTamagochiEditor(dt);
         MeasureGardenPhase("editor",profileStart);
         teamUi.Update(expeditionTeam,!paused && transition<0 && !PhotoActive);
         if(transition>=0 && JournalOpen)journal.Close();
@@ -365,7 +365,7 @@ public partial class GardenGame : Node3D
         time += dt; saveTimer += dt; messageTime -= dt;
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         UpdateHorizon(dt);
-        ImportedChao.ApplyDevelopment(friendArt,pet);
+        ImportedTamagochi.ApplyDevelopment(friendArt,pet);
         dashCooldown = Math.Max(0, dashCooldown - dt);
         dashTime = Math.Max(0, dashTime - dt);
         if (Held(Key.J)) cameraRig.Yaw += dt * 1.8f;
@@ -399,7 +399,7 @@ public partial class GardenGame : Node3D
         long profileStart;
         PauseIdleGesturePresentations(paused || teamUi.Choosing || transition>=0 || StadiumBlocking);
         if(OS.GetCmdlineUserArgs().Contains("--personality-review")){ReviewPersonalityPhysics((float)delta);return;}
-        if (StadiumBlocking && !paused && !teamUi.Choosing && transition<0) MainLayer.EndPhysiologyFrame((float)delta,friend.Visible); // the main Chao's step in the stadium
+        if (StadiumBlocking && !paused && !teamUi.Choosing && transition<0) MainLayer.EndPhysiologyFrame((float)delta,friend.Visible); // the main Tamagochi's step in the stadium
         if (paused || teamUi.Choosing || transition >= 0 || StadiumBlocking) return;
         // Sessions whose participants were ended by their own executor (or by leaving the garden) close here.
         sharedSessions?.Tick();
@@ -408,7 +408,7 @@ public partial class GardenGame : Node3D
         if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
-            musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<ChaoIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
+            musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
         if (zone==GardenZone.Garden && (ballGame.Active || GardenToys.Any(t=>t.IsBeachBall && t.PlayActor!=null)))
             ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
         CanInGarden?.Advance((float)delta);
@@ -419,14 +419,14 @@ public partial class GardenGame : Node3D
         MeasureGardenPhase("residents",profileStart);
         UpdateOffering((float)delta);
         profileStart=PerformanceTimestamp();
-        StepMainChao((float)delta);
+        StepMainTamagochi((float)delta);
         MeasureGardenPhase("mori",profileStart);
         expeditionTeam?.Step((float)delta,player.Position,camera);
         if(expeditionTeam?.Photo.Shutter==true)photoPending=true;
         UpdateHeldCompanion();
         expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
-        ChaoGroundDrawings.Advance((float)delta);
+        TamagochiGroundDrawings.Advance((float)delta);
         AdvanceWildlife((float)delta);
         if (zone==GardenZone.Garden)
         {
@@ -437,28 +437,28 @@ public partial class GardenGame : Node3D
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             AdvanceConflicts((float)delta);
             socialReactions.Advance((float)delta,pet,FreeSocialReaction);
-            courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairChao,LayInheritedEgg);
+            courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairTamagochi,LayInheritedEgg);
         }
         UpdateMachineLoad((float)delta);
         foreach (var tree in GardenTrees)
             foreach(var slot in tree.Slots) slot.UpdateFruit((float)delta);
         PushEggShells((float)delta);SyncEggShells();
         profileStart=PerformanceTimestamp();
-        ResolveChaoContacts();
+        ResolveTamagochiContacts();
         MeasureGardenPhase("contacts",profileStart);
-        AdvanceChaoMemories((float)delta);
+        AdvanceTamagochiMemories((float)delta);
     }
 
-    private void ResolveChaoContacts()
+    private void ResolveTamagochiContacts()
     {
-        var bodies=new List<ChaoContacts.Member>();
+        var bodies=new List<TamagochiContacts.Member>();
         if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,MainLayer.Held));
         foreach(var egg in GardenResidents)
-            if (egg.Chao?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
-        ChaoContacts.Resolve(bodies,zone==GardenZone.Garden ? ConflictTouched : null);
+            if (egg.Tamagochi?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
+        TamagochiContacts.Resolve(bodies,zone==GardenZone.Garden ? ConflictTouched : null);
     }
 
-    private static ChaoContacts.Member ContactMember(CharacterBody3D body,Node3D art,bool fixedBody)
+    private static TamagochiContacts.Member ContactMember(CharacterBody3D body,Node3D art,bool fixedBody)
     {
         var axis=body.GlobalBasis*art.Basis.Y.Normalized();
         bool lying=Mathf.Abs(axis.Y)<.6f;
@@ -469,7 +469,7 @@ public partial class GardenGame : Node3D
     private Node3D BuildLifeArt()
     {
         var art=pet.CanAct ? GardenArt.Creature(friend,false,pet.Form) : GardenArt.LifeShell(friend,pet.IsEgg);
-        ImportedChao.ApplyDevelopment(art,pet);return art;
+        ImportedTamagochi.ApplyDevelopment(art,pet);return art;
     }
 
     private static string FormName(string form) => form switch

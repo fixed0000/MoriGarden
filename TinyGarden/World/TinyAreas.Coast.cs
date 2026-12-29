@@ -43,7 +43,7 @@ public static partial class TinyAreas
             Gates=new[]{new TinyGate("coast-plaza",V(1950,140),44,V(0,-1))},
             Arrivals=new[]{new TinyArrival("plaza-coast",V(1920,300),V(0,1))},
             RestSpots=new[]{V(1300,750),V(1700,1150)},
-            ChaoSlots=new[]{V(1300,560),V(1500,760),V(1650,980),V(1100,700),V(1420,1120),V(1800,700),V(1250,1260),V(2000,1180),V(1600,420),V(2150,900)},
+            TamagochiSlots=new[]{V(1300,560),V(1500,760),V(1650,980),V(1100,700),V(1420,1120),V(1800,700),V(1250,1260),V(2000,1180),V(1600,420),V(2150,900)},
             CameraZoom=1,EdgeColour="2f7aa8",Tint="fffaf0"
         };
     }

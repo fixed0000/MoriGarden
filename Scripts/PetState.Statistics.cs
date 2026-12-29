@@ -6,7 +6,7 @@ namespace Mori;
 public sealed partial class PetState
 {
     public int StatSchemaVersion {get;set;}
-    public ChaoStatistics? Statistics {get;set;}
+    public TamagochiStatistics? Statistics {get;set;}
     public int StatReincarnations {get;set;}
     private int legacySwim,legacyFly,legacyRun,legacyPower,legacyStamina,legacyLuck,legacyIntelligence;
     // JSON/source compatibility aliases, all pointing to the same canonical data.
@@ -23,16 +23,16 @@ public sealed partial class PetState
         if(Statistics==null)
         {
             if(StatSchemaVersion!=0)throw new ArgumentException("Missing stat records");
-            Statistics=ChaoStatistics.Legacy(legacySwim,legacyFly,legacyRun,legacyPower,legacyStamina,legacyLuck,legacyIntelligence);
+            Statistics=TamagochiStatistics.Legacy(legacySwim,legacyFly,legacyRun,legacyPower,legacyStamina,legacyLuck,legacyIntelligence);
         }
         StatSchemaVersion=1;Statistics.Validate();StatReincarnations=Math.Clamp(StatReincarnations,0,10000);
     }
     public void EnsureStatisticsTree()
     {
-        EnsureStatistics();if(GardenEggs!=null)foreach(var egg in GardenEggs)egg?.Chao?.EnsureStatisticsTree();
+        EnsureStatistics();if(GardenEggs!=null)foreach(var egg in GardenEggs)egg?.Tamagochi?.EnsureStatisticsTree();
     }
-    public ChaoStat Stat(string name){EnsureStatistics();return Statistics!.Get(name);}
-    private int Ability(string name){EnsureStatistics();return ChaoStatistics.Ability(Statistics!.Get(name).Points,ChaoStatistics.Hidden(name));}
+    public TamagochiStat Stat(string name){EnsureStatistics();return Statistics!.Get(name);}
+    private int Ability(string name){EnsureStatistics();return TamagochiStatistics.Ability(Statistics!.Get(name).Points,TamagochiStatistics.Hidden(name));}
     [JsonIgnore] public int SwimAbility=>Ability("Swim");
     [JsonIgnore] public int FlyAbility=>Ability("Fly");
     [JsonIgnore] public int RunAbility=>Ability("Run");
@@ -40,9 +40,9 @@ public sealed partial class PetState
     [JsonIgnore] public int StaminaAbility=>Ability("Stamina");
     [JsonIgnore] public int LuckAbility=>Ability("Luck");
     [JsonIgnore] public int IntelligenceAbility=>Ability("Intelligence");
-    public int TrainProgress(string name,int progress,Random? random=null)=>Stat(name).AddProgress(progress,ChaoStatistics.Hidden(name),random ?? Random.Shared);
+    public int TrainProgress(string name,int progress,Random? random=null)=>Stat(name).AddProgress(progress,TamagochiStatistics.Hidden(name),random ?? Random.Shared);
     public void InitializeFreshStatistics(Random? random=null)
-    {Statistics=ChaoStatistics.Fresh(random ?? Random.Shared);StatSchemaVersion=1;StatReincarnations=0;}
+    {Statistics=TamagochiStatistics.Fresh(random ?? Random.Shared);StatSchemaVersion=1;StatReincarnations=0;}
     // Not an automatic death/life-cycle system. Call only from a future explicit
     // reincarnation event; identity, age, relationships and achievements untouched.
     public void ReincarnateStatistics()

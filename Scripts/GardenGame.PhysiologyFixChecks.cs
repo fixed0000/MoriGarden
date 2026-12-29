@@ -8,14 +8,14 @@ namespace Mori;
 
 // U.6 FIX cases of --physiology-check: the shared impact contract (rock bump, throw, hard landing) with
 // the same result for Mori, a resident and a companion; the adapters' held flags as views of the carry
-// contract in every frame (also inside --carry-check); expedition sleep from the ChaoNeeds Fatigue
+// contract in every frame (also inside --carry-check); expedition sleep from the TamagochiNeeds Fatigue
 // scale; critical hunger keeping a companion with the player. A synthetic profile only.
 public partial class GardenGame
 {
     private int heldAuditFrames, heldAuditMismatches;
     private string heldAuditFirst="";
 
-    // Every audited frame: each adapter's held flag equals its Chao's ChaoCarryState.Held.
+    // Every audited frame: each adapter's held flag equals its Tamagochi's TamagochiCarryState.Held.
     internal void AuditHeldFlags(string where)
     {
         heldAuditFrames++;
@@ -27,7 +27,7 @@ public partial class GardenGame
         }
         if(saveLoaded)Same(carrying,pet.Carry.Held,"Mori");
         foreach(var egg in GardenResidents)
-            if(IsInstanceValid(egg) && egg.Data.Hatched && egg.Chao is {} state)Same(egg.IsCarried,state.Carry.Held,egg.Data.Id);
+            if(IsInstanceValid(egg) && egg.Data.Hatched && egg.Tamagochi is {} state)Same(egg.IsCarried,state.Carry.Held,egg.Data.Id);
         if(expeditionTeam!=null)
             foreach(var member in expeditionTeam.Members)Same(member.Held,member.Pet.State.Carry.Held,member.Pet.Id);
     }
@@ -38,10 +38,10 @@ public partial class GardenGame
     private async Task CheckPhysiologyFixGarden(Action<bool,string> Check,List<string> notes,GardenEgg resident,Func<int,Task> Frames,Dictionary<string,ImpactResult> impacts)
     {
         const float dt=1f/60;
-        var residentState=resident.Chao!;
+        var residentState=resident.Tamagochi!;
         // ---- A flight into a rock: the waterfall's solid wall (the smoke test's spot).
         {
-            pet.Joy=50;upsetTime=0;sleeping=false;moriRest.Cancel();chaoMotion.Reset();tossedMori=false;
+            pet.Joy=50;upsetTime=0;sleeping=false;moriRest.Cancel();tamagochiMotion.Reset();tossedMori=false;
             friend.Position=new(-13.6f,2,-14.5f);friend.ResetPhysicsInterpolation();throwVelocity=Vector3.Forward*8;
             moriImpact.BeginFlight();moriInFlight=true;int before=moriImpact.Upsets;
             for(int i=0;i<180 && moriInFlight;i++)MoveFriend(dt);
@@ -61,7 +61,7 @@ public partial class GardenGame
         // ---- Thrown from the arms: the same Thrown reaction; held flags follow the contract.
         {
             for(int i=0;i<240 && moriInFlight;i++)MoveFriend(dt);
-            moriInFlight=tossedMori=false;chaoMotion.Reset();friend.Position=new(12,0,9);friend.ResetPhysicsInterpolation();
+            moriInFlight=tossedMori=false;tamagochiMotion.Reset();friend.Position=new(12,0,9);friend.ResetPhysicsInterpolation();
             await Frames(120);pet.Joy=50;
             StandBesideForPickup(friend,friend.Position);Interact();
             Check(carrying && pet.Carry.Held,$"Mori picked up: carrying is the contract's Held (carrying {carrying}, distress {moriDistress.Busy}, sleeping {sleeping}, flight {moriInFlight})");
@@ -80,7 +80,7 @@ public partial class GardenGame
 
         // ---- A hard landing from a tall fall (the smoke test's spot).
         {
-            pet.Joy=50;moriInFlight=false;sleeping=false;chaoMotion.Reset();upsetTime=0;
+            pet.Joy=50;moriInFlight=false;sleeping=false;tamagochiMotion.Reset();upsetTime=0;
             friend.Position=new(8,2.5f,0);friend.ResetPhysicsInterpolation();int before=moriImpact.Upsets;
             for(int i=0;i<240 && moriImpact.Upsets==before;i++)MoveFriend(dt);
             impacts["Mori landing"]=new(pet.Joy-50,moriImpact.Upsets-before,moriImpact.LastSource,moriImpact.ShowSeconds);
@@ -98,9 +98,9 @@ public partial class GardenGame
         // ---- Rebind from the editor while held: the flag stays the contract's view.
         {
             resident.Hold(resident.Position+Vector3.Up*.6f,false,dt);
-            var old=resident.Chao!;var copy=SaveStore.Snapshot(old);copy.KeepCurrentRuntimeFrom(old);
-            resident.Data.Chao=copy;RebindGardenExecutors(resident.Data.Id,copy);
-            Check(resident.IsCarried && copy.Carry.HeldBy(ImportedChao.PlayerCarry) && copy.Carry.Pickups==old.Carry.Pickups,"rebind while held: the new state is held, the flag follows it, no second pickup");
+            var old=resident.Tamagochi!;var copy=SaveStore.Snapshot(old);copy.KeepCurrentRuntimeFrom(old);
+            resident.Data.Tamagochi=copy;RebindGardenExecutors(resident.Data.Id,copy);
+            Check(resident.IsCarried && copy.Carry.HeldBy(ImportedTamagochi.PlayerCarry) && copy.Carry.Pickups==old.Carry.Pickups,"rebind while held: the new state is held, the flag follows it, no second pickup");
             for(int i=0;i<10;i++)resident.Hold(resident.Position,false,dt);
             resident.Release(Vector3.Zero,false);
             Check(!resident.IsCarried && !copy.Carry.Held,"set down after the rebind");
@@ -109,13 +109,13 @@ public partial class GardenGame
 
         // ---- The carrier's hold disappears (the adapter node is gone): the contract ends the carry.
         {
-            var temp=GardenResidents.Single(e=>e.Data.Id=="phys-temp");var state=temp.Chao!;
+            var temp=GardenResidents.Single(e=>e.Data.Id=="phys-temp");var state=temp.Tamagochi!;
             temp.Hold(temp.Position+Vector3.Up*.6f,false,dt);
             Check(state.Carry.Held && temp.IsCarried,"temporary resident held");
             temp.QueueFree();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             Check(!state.Carry.Held,"its adapter node is gone: Carry.Held is false at once (read-only)");
             GardenPhysiology.BeginStep();state.Physiology.Step(GardenPhysiology,dt);
-            Check(state.Carry.Phase==ChaoCarryPhase.None && state.Carry.LastSetDown=="attachment ended","the next physiological step releases the carry ('attachment ended')");
+            Check(state.Carry.Phase==TamagochiCarryPhase.None && state.Carry.LastSetDown=="attachment ended","the next physiological step releases the carry ('attachment ended')");
             await Frames(10);
         }
         notes.Add("held-flag audit (garden): "+HeldAuditSummary);
@@ -144,14 +144,14 @@ public partial class GardenGame
         }
         // ---- Sleep readiness from the shared Fatigue scale, with hysteresis.
         {
-            s.Energy=41;var notTired=ChaoRestPolicy.SleepReadiness(s,ChaoRestContext.Expedition);
-            s.Energy=39;var tired=ChaoRestPolicy.SleepReadiness(s,ChaoRestContext.Expedition);
-            s.Energy=43;var still=ChaoRestPolicy.SleepReadiness(s,ChaoRestContext.Expedition);
+            s.Energy=41;var notTired=TamagochiRestPolicy.SleepReadiness(s,TamagochiRestContext.Expedition);
+            s.Energy=39;var tired=TamagochiRestPolicy.SleepReadiness(s,TamagochiRestContext.Expedition);
+            s.Energy=43;var still=TamagochiRestPolicy.SleepReadiness(s,TamagochiRestContext.Expedition);
             ExpeditionDecisions.Choose(s,true,new Random(5),true,true,false,out var snapshot);
             var sleepRow=snapshot.Options.Single(o=>o.Option.ActionId=="Sleep");
-            Check(!notTired.Allowed && tired.Reason=="Tired: Fatigue > 60" && still.Allowed && sleepRow.Option.Feasibility!=ChaoFeasibility.Unavailable,
-                $"companion sleep from ChaoNeeds Fatigue: 59 no, 61 yes, 57 after 61 still yes ({notTired.Reason} | {tired.Reason} | {still.Reason})");
-            s.Energy=47;Check(!ChaoRestPolicy.SleepReadiness(s,ChaoRestContext.Expedition).Allowed,"below the 5-point band (Fatigue 53) not ready");
+            Check(!notTired.Allowed && tired.Reason=="Tired: Fatigue > 60" && still.Allowed && sleepRow.Option.Feasibility!=TamagochiFeasibility.Unavailable,
+                $"companion sleep from TamagochiNeeds Fatigue: 59 no, 61 yes, 57 after 61 still yes ({notTired.Reason} | {tired.Reason} | {still.Reason})");
+            s.Energy=47;Check(!TamagochiRestPolicy.SleepReadiness(s,TamagochiRestContext.Expedition).Allowed,"below the 5-point band (Fatigue 53) not ready");
             s.Energy=60;
         }
         // ---- Critical hunger: the companion keeps to the player.
@@ -165,7 +165,7 @@ public partial class GardenGame
         {
             team.Hold(member);await Frames(5);
             var old=member.Pet.State;var copy=SaveStore.Snapshot(old);copy.KeepCurrentRuntimeFrom(old);
-            pet.GardenEggs.Single(e=>e.Id==member.Pet.Id).Chao=copy;team.RefreshStates(pet);
+            pet.GardenEggs.Single(e=>e.Id==member.Pet.Id).Tamagochi=copy;team.RefreshStates(pet);
             Check(member.Held && copy.Carry.Held,"companion rebind while held: Held is the new state's contract");
             await Frames(5);member.EndHeld(member.Body.Position);
             Check(!member.Held && !copy.Carry.Held,"companion set down: both false");

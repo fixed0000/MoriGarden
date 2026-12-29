@@ -29,30 +29,30 @@ public partial class GardenGame
         {
             SetPhysicsProcess(false);string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);string input=OS.GetEnvironment("MORI_CASUAL_INPUT");
             if(!File.Exists(input))throw new Exception("An isolated verified input copy is required.");
-            ChaoIntroductions.Candidate[] actors=Array.Empty<ChaoIntroductions.Candidate>();double fixtureTime=20000;int checks=0;
+            TamagochiIntroductions.Candidate[] actors=Array.Empty<TamagochiIntroductions.Candidate>();double fixtureTime=20000;int checks=0;
             void Check(bool value,string text){if(!value)throw new Exception(text);checks++;GD.Print("CASUAL_SOCIAL: "+text);}
             async Task Fixture(bool known=true,bool fixedDraw=true)
             {
                 casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();
                 pet=SaveStore.Load(input,out _);fixtureTime+=400;pet.GardenSeconds=fixtureTime;
-                foreach(var s in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Chao!=null).Select(e=>e.Chao!)))
+                foreach(var s in new[]{pet}.Concat(pet.GardenEggs.Where(e=>e.Tamagochi!=null).Select(e=>e.Tamagochi!)))
                 // 1.8D consent refuses invitations below Energy 50, so the old Energy 39 isolation from 1.8B walks no longer
                 // reaches any social executor. Both subtypes stay genuinely eligible; a fixed draw only makes the
                 // existing personality-weighted subtype order and consent roll repeatable (first offered option: Greeting).
                 {s.Energy=55;s.Fullness=80;s.Fun=80;s.SocialNeed=90;s.Joy=65;s.Run=180;if(fixedDraw)s.SocialSelection=new(new ReactionDraw(0));}
                 mainActivity=null;carrying=false;callTime=0;petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);
-                player.Position=new(40,0,30);friend.Position=new(20,0,14);friend.Visible=true;chaoMotion.Reset();
+                player.Position=new(40,0,30);friend.Position=new(20,0,14);friend.Visible=true;tamagochiMotion.Reset();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 actors=BallParticipants().OrderBy(c=>c.Id=="main" ? "" : c.Id,StringComparer.Ordinal).ToArray();
                 Vector3[] at={new(20,0,14),new(21.3f,0,14),new(25,0,14),new(26.3f,0,14)};
                 for(int i=0;i<actors.Length;i++)
                 {
-                    actors[i].Actor.Position=at[i];ImportedChao.StandForAction(actors[i].Art);ImportedChao.MovePose(actors[i].Art,0,false,false,false,false,false,false);
+                    actors[i].Actor.Position=at[i];ImportedTamagochi.StandForAction(actors[i].Art);ImportedTamagochi.MovePose(actors[i].Art,0,false,false,false,false,false,false);
                     AdapterFor(actors[i].Actor).Begin(0,actors[i].Pet,ActivityContext,false,false,false,false);AdapterFor(actors[i].Actor).Coordinator.Suspend("");
                 }
                 for(int i=0;i<actors.Length;i++)for(int j=i+1;j<actors.Length;j++)
                 {var link=pet.SocialLink(actors[i].Id,actors[j].Id,true)!;link.Met=link.Introduced=known;link.SetScoreFrom(actors[i].Id,0);link.SetScoreFrom(actors[j].Id,0);}
-                AdvanceChaoMemories(0);casualSocial.Runtime.Clock(pet.GardenSeconds);
+                AdvanceTamagochiMemories(0);casualSocial.Runtime.Clock(pet.GardenSeconds);
                 // The real frame loop advances invitation consent every physics frame; fixtures jump time without frames.
                 socialReactions.Advance(0,pet,FreeSocialReaction);
             }
@@ -62,13 +62,13 @@ public partial class GardenGame
             void Start()
             {
                 MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);MainActivity.Coordinator.Suspend("");MainActivity.Select(true);
-                if(!casualSocial.Active || MainActivity.Coordinator.SelectedActivity!=ChaoActivity.Socialize)throw new Exception("Normal coordinator did not start CasualGreeting; "+MainActivity.Coordinator.Describe()+" / "+casualSocial.Diagnostic("main")+
+                if(!casualSocial.Active || MainActivity.Coordinator.SelectedActivity!=TamagochiActivity.Socialize)throw new Exception("Normal coordinator did not start CasualGreeting; "+MainActivity.Coordinator.Describe()+" / "+casualSocial.Diagnostic("main")+
                     " / sessions "+JsonSerializer.Serialize(SharedSessions.Metrics())+" / peers "+string.Join("; ",actors.Skip(1).Select(c=>c.Id+": join="+AdapterFor(c.Actor).Coordinator.CanJoinSocial+" "+AdapterFor(c.Actor).Coordinator.CurrentExecutor+" "+JsonSerializer.Serialize(IndividualActionFor(c.Actor)?.Lifecycle.Snapshot()))));
             }
             await Fixture(false,fixedDraw:false);
             MainActivity.Select(true);Check(introductions.Active && !casualSocial.Active,"unintroduced pair still starts original introduction through Socialize");
             for(int f=0;f<6000 && introductions.Active;f++)introductions.Advance(.02f,pet,SocialCandidates,()=>{},allowStart:false);
-            Check(pet.SocialLinks.Any(l=>l.Introduced) && pet.History.Events.Any(e=>e.Kind==ChaoMemoryKind.Introduction),"old handshake/introduction completion still records its original effects");
+            Check(pet.SocialLinks.Any(l=>l.Introduced) && pet.History.Events.Any(e=>e.Kind==TamagochiMemoryKind.Introduction),"old handshake/introduction completion still records its original effects");
             await Fixture();
             string before=Persistent();Vector3 partnerAt=actors[1].Actor.Position;float beforeNeed=pet.SocialNeed;int completed=casualSocial.Runtime.Successful;
             Start();var phases=new HashSet<CasualSocialPhase>();float maxStep=0;bool captured=false;
@@ -87,7 +87,7 @@ public partial class GardenGame
             Check(casualSocial.Runtime.Successful==completed+1 && !casualSocial.Active && pet.SocialNeed==beforeNeed-3,"real Notice/Approach/Face/Exchange/React/Finish gives one three-point relief");
             Check(phases.Count==6 && maxStep<=.0161f && actors[1].Actor.Position==partnerAt,"all phases, bounded collision movement and no forced recipient movement");
             Check(before==Persistent(),"greeting does not change memory, relationships, habits, Joy or personality");
-            Check(casualSocial.AuthoredSignals==2 && actors.Take(2).All(c=>c.Art.GetChildren().Count(n=>n.Name=="ChaoVoice")==1) && casualSocial.Runtime.PairRemaining(actors[0].Id,actors[1].Id)>0,"exactly two authored signals, one voice channel per model, and pair cooldown");
+            Check(casualSocial.AuthoredSignals==2 && actors.Take(2).All(c=>c.Art.GetChildren().Count(n=>n.Name=="TamagochiVoice")==1) && casualSocial.Runtime.PairRemaining(actors[0].Id,actors[1].Id)>0,"exactly two authored signals, one voice channel per model, and pair cooldown");
             for(int i=1;i<10;i++)
             {
                 pet.GardenSeconds+=181;socialReactions.Advance(0,pet,FreeSocialReaction);friend.Position=new(20,0,14);actors[1].Actor.Position=new(21.3f,0,14);
@@ -118,15 +118,15 @@ public partial class GardenGame
             Check(!casualSocial.CanStart(pet,actors[1],actors[0],CasualReady(actors[1],initiator:true),CasualReady(actors[0])),"real sleeping Mori is excluded without waking");sleeping=false;
             await Fixture();Start();Step();SwitchZone(GardenZone.CoastalCove,restoring:true);Check(!casualSocial.Active,"garden transition cancels before removing models");
             await Fixture();Start();Step();var phase=casualSocial.Runtime.Phase;
-            var roster=new Dictionary<string,PetState>{{"main",pet}};foreach(var e in pet.GardenEggs.Where(e=>e.Chao!=null))roster[e.Id]=e.Chao!;
-            var bridge=new ChaoEditorBridge(directory);bridge.Poll(roster,true,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics);
-            var snap=JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"chao-editor-state.json")))!;
-            File.WriteAllText(Path.Combine(directory,"chao-editor-request.json"),new JsonObject{["session"]=snap["session"]!.DeepClone(),["id"]="casual-rebind",["target"]="main",["patch"]=new JsonObject{["Fun"]=79}}.ToJsonString());
+            var roster=new Dictionary<string,PetState>{{"main",pet}};foreach(var e in pet.GardenEggs.Where(e=>e.Tamagochi!=null))roster[e.Id]=e.Tamagochi!;
+            var bridge=new TamagochiEditorBridge(directory);bridge.Poll(roster,true,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics);
+            var snap=JsonNode.Parse(File.ReadAllText(Path.Combine(directory,"tamagochi-editor-state.json")))!;
+            File.WriteAllText(Path.Combine(directory,"tamagochi-editor-request.json"),new JsonObject{["session"]=snap["session"]!.DeepClone(),["id"]="casual-rebind",["target"]="main",["patch"]=new JsonObject{["Fun"]=79}}.ToJsonString());
             var edited=bridge.Poll(roster,true,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics);Check(edited!=null,"real IPC editor update during encounter");
             var oldPet=pet;pet=edited!;RebindGardenExecutors("main",pet);float oldMeter=oldPet.SocialNeed,newMeter=pet.SocialNeed;
             Check(casualSocial.Active && casualSocial.Runtime.Phase==phase,"rebind keeps phase and selected pair");for(int f=0;f<600 && casualSocial.Active;f++)Step();
             Check(pet.SocialNeed==newMeter-3 && oldPet.SocialNeed==oldMeter,"completion uses rebound state exactly once");
-            await Fixture();pet.Run=0;ImportedChao.ApplyDevelopment(friendArt,pet);ImportedChao.MovePose(friendArt,0,true,false,false,false,false,false);
+            await Fixture();pet.Run=0;ImportedTamagochi.ApplyDevelopment(friendArt,pet);ImportedTamagochi.MovePose(friendArt,0,true,false,false,false,false,false);
             Start();for(int f=0;f<600 && casualSocial.Active;f++)Step();Check(casualSocial.Runtime.Phase==CasualSocialPhase.Finish && casualSocial.Runtime.Elapsed<10,"crawler uses existing rising animation and finishes below hard limit");
             await Fixture(fixedDraw:false);int prior=casualSocial.Runtime.Successful,priorCancels=casualSocial.Runtime.Cancelled;int socialFrames=0,ordinaryFrames=0,musicFrames=0,ballFrames=0,introFrames=0;
             greetingAudit=new GreetingAudit();
@@ -156,7 +156,7 @@ public partial class GardenGame
                 socialSelections=actors.Select(c=>new{c.Id,selections=AdapterFor(c.Actor).Coordinator.Selections}),current=CasualSocialDiagnostics};
             File.WriteAllText(Path.Combine(directory,"casual-social-check.json"),JsonSerializer.Serialize(report));
             GD.Print("CASUAL_GREETING_AUDIT: "+JsonSerializer.Serialize(report));
-            Check(passed,"300-second normal four-Chao autonomy produces real greetings and remains mostly ordinary activity");
+            Check(passed,"300-second normal four-Tamagochi autonomy produces real greetings and remains mostly ordinary activity");
             GD.Print("CASUAL_SOCIAL_SCENE_OK");GetTree().Quit();
         }
         catch(Exception e){GD.PushError("CASUAL_SOCIAL_SCENE_FAILED: "+e);GetTree().Quit(1);}

@@ -24,8 +24,8 @@ public partial class GardenGame
             if(string.IsNullOrEmpty(baseline))throw new Exception("Missing independent recovery baseline");
             var expected=SaveStore.LoadSlot(baseline) ?? throw new Exception("Unreadable recovery baseline");
             string[] ids=expected.GardenEggs.Select(e=>e.Id).ToArray();
-            if(pet.Name!=expected.Name || pet.Form!=expected.Form || !friend.Visible || zone!=GardenZone.Garden || petZone!=GardenZone.Garden || !friendArt.IsVisibleInTree())throw new Exception("Recovered main Chao is not visible in its saved garden");
-            if(!ids.SequenceEqual(pet.GardenEggs.Select(e=>e.Id)) || !ids.Order().SequenceEqual(world.GetChildren().OfType<GardenEgg>().Select(e=>e.Data.Id).Order()))throw new Exception("Recovered scene lost or duplicated another Chao");
+            if(pet.Name!=expected.Name || pet.Form!=expected.Form || !friend.Visible || zone!=GardenZone.Garden || petZone!=GardenZone.Garden || !friendArt.IsVisibleInTree())throw new Exception("Recovered main Tamagochi is not visible in its saved garden");
+            if(!ids.SequenceEqual(pet.GardenEggs.Select(e=>e.Id)) || !ids.Order().SequenceEqual(world.GetChildren().OfType<GardenEgg>().Select(e=>e.Data.Id).Order()))throw new Exception("Recovered scene lost or duplicated another Tamagochi");
             if(pet.AgeSeconds<expected.AgeSeconds || pet.AgeSeconds-expected.AgeSeconds>10 || pet.SocialLinks.Count!=expected.SocialLinks.Count)throw new Exception("Recovered development/relationships changed unexpectedly");
             camera.GlobalPosition=friend.GlobalPosition+new Vector3(.72f,.62f,.70f);camera.LookAt(friend.GlobalPosition+Vector3.Up*.18f);
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);

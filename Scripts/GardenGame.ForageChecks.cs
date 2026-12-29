@@ -20,9 +20,9 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated berry check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("FORAGE: "+description);}
             pet.GardenEggs.Clear();
-            pet.GardenEggs.Add(new(){Id="forage-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern",Personality=new(){Energetic=-40,Kindness=40}}});
-            pet.GardenEggs.Add(new(){Id="forage-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip",Personality=new(){Curious=60}}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=p.Fun=60;p.Curiosity=80;p.Initiative=500;}
+            pet.GardenEggs.Add(new(){Id="forage-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern",Personality=new(){Energetic=-40,Kindness=40}}});
+            pet.GardenEggs.Add(new(){Id="forage-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip",Personality=new(){Curious=60}}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=p.Fullness=95;p.Joy=p.Fun=60;p.Curiosity=80;p.Initiative=500;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             SwitchZone(GardenZone.Expedition);GD.Seed(5);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

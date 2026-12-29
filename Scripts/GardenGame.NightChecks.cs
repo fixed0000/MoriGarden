@@ -19,8 +19,8 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated night check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("NIGHT: "+description);}
             async System.Threading.Tasks.Task Frames(int n){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="night-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="night-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip"}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=70;p.Curiosity=70;p.Initiative=500;}
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="night-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern"}});pet.GardenEggs.Add(new(){Id="night-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip"}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Bond=90;p.Energy=p.Fullness=90;p.Joy=p.Fun=70;p.Curiosity=70;p.Initiative=500;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var finds=team.Discoveries;var nav=team.Navigation;finds.AutoScan=false;
@@ -34,7 +34,7 @@ public partial class GardenGame
             if(drawn){player.Position=nav.Nearest(new(-60,0,18));camera.GlobalPosition=new(-60,4,20);await Frames(2);var bees=(Node3D)finds.Perception.Interests.First(i=>i.Definition.Id=="meadow/buzzing-hive").FindChild("FindLife",true,false);Check(!bees.Visible,"The bees sleep");Clock(60);await Frames(2);Clock(60);}
             Clock(60);await Frames(3);Check(shining.All(i=>i.FindChild("NightLamp",true,false) is OmniLight3D {Visible:false}),"By day the lamps are out");
             // The same Pet and the same find by day and by night.
-            var lantern=shining.First(i=>i.Definition.Id=="meadow/lantern-plant");int Wow(bool wonder){int n=0;for(int i=0;i<200;i++)if(ChaoFindReactions.Plan("p"+i,pet,lantern.Definition,null,new Random(i),wonder).Feeling is ChaoFindFeeling.Loves or ChaoFindFeeling.Amazed)n++;return n;}
+            var lantern=shining.First(i=>i.Definition.Id=="meadow/lantern-plant");int Wow(bool wonder){int n=0;for(int i=0;i<200;i++)if(TamagochiFindReactions.Plan("p"+i,pet,lantern.Definition,null,new Random(i),wonder).Feeling is TamagochiFindFeeling.Loves or TamagochiFindFeeling.Amazed)n++;return n;}
             int day=Wow(false),night=Wow(true);Check(night>day+40 && night<200,$"Out of 200 Pets the lantern plant enchants {day} by day and {night} at night");
             var timid=new PetState{Personality=new(){Energetic=-60},Bond=20,Aggressiveness=-80};var bold=new PetState{Personality=new(){Energetic=80},Bond=90,Aggressiveness=60};
             Clock(355);GD.Print($"NIGHT_CLOSER timid {MeadowNight.Closer(timid):0.00} bold {MeadowNight.Closer(bold):0.00}");Check(MeadowNight.Closer(timid)<MeadowNight.Closer(bold) && MeadowNight.Closer(timid)>=.55f,"Timid Pets stay closer in the dark");
@@ -44,7 +44,7 @@ public partial class GardenGame
             Check(finds.Start(fern,lantern,new(DiscoveryChoice.Approach,.5f,false,false),true),"A Pet goes to the lantern plant");
             for(int i=0;i<60*40 && finds.Sessions.Any(s=>s.Pet==fern);i++){team.Step(dt,player.Position,camera);if(i%120==0)await Frames(1);}
             Check(pet.Expedition.Memory(fern.Pet.Id).Find("meadow/lantern-plant") is {Visits:1},"It has examined it: "+finds.Notes.LastOrDefault().Text?.Replace("\n"," /"));
-            if(drawn)foreach(var (name,sound) in new (string,AudioStreamWav)[]{("wind",MeadowSounds.Wind),("river",MeadowSounds.River),("crickets",MeadowSounds.Crickets),("bird0",MeadowSounds.Birds[0]),("bird2",MeadowSounds.Birds[2]),("owl",MeadowSounds.Owl),("frog",MeadowSounds.Frog),("fire",ChaoSounds.FireLoop)})sound.SaveToWav(Path.Combine(directory,name+".wav"));
+            if(drawn)foreach(var (name,sound) in new (string,AudioStreamWav)[]{("wind",MeadowSounds.Wind),("river",MeadowSounds.River),("crickets",MeadowSounds.Crickets),("bird0",MeadowSounds.Birds[0]),("bird2",MeadowSounds.Birds[2]),("owl",MeadowSounds.Owl),("frog",MeadowSounds.Frog),("fire",TamagochiSounds.FireLoop)})sound.SaveToWav(Path.Combine(directory,name+".wav"));
             if(review)
             {
                 teamUi.Visible=false;foreach(var layer in GetChildren().OfType<CanvasLayer>())layer.Visible=false;

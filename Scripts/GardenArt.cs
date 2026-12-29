@@ -143,7 +143,7 @@ public static class GardenArt
 
     public static Node3D Creature(Node3D parent, bool player, string form = "seed")
     {
-        if (!player) return ImportedChao.Build(parent,form);
+        if (!player) return ImportedTamagochi.Build(parent,form);
         var root = new Node3D();
         parent.AddChild(root);
         AvatarArt.Build(root);

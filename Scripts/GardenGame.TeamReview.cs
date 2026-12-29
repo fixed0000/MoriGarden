@@ -14,8 +14,8 @@ public partial class GardenGame
         if(teamReviewStage==0)
         {
             pet.GardenEggs.Clear();pet.Run=160;pet.Bond=80;pet.Energy=90;pet.Curiosity=90;pet.Initiative=850;
-            pet.GardenEggs.Add(new() { Id="review-black",Hatched=true,Color="Black",Chao=new() { Name="Noir",Run=140,Bond=65,Sociability=95,Energy=85 } });
-            pet.GardenEggs.Add(new() { Id="review-yellow",Hatched=true,Color="Yellow",Chao=new() { Name="Sunny",Run=170,Bond=80,Sociability=80,Curiosity=-60,Energy=20 } });
+            pet.GardenEggs.Add(new() { Id="review-black",Hatched=true,Color="Black",Tamagochi=new() { Name="Noir",Run=140,Bond=65,Sociability=95,Energy=85 } });
+            pet.GardenEggs.Add(new() { Id="review-yellow",Hatched=true,Color="Yellow",Tamagochi=new() { Name="Sunny",Run=170,Bond=80,Sociability=80,Curiosity=-60,Energy=20 } });
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
             var link=pet.SocialLink("main","review-black",true)!;link.Met=true;link.Score=60;
             SwitchZone(GardenZone.Expedition);player.Position=new(0,0,18);expeditionTeam!.Reposition(player.Position);

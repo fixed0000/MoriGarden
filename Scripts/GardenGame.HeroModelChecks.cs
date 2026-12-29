@@ -52,7 +52,7 @@ public partial class GardenGame
                 int index=Array.FindIndex(HeroModels.Choices,c=>c.Id==other.Id);choice.Select(index);choice.EmitSignal(OptionButton.SignalName.ItemSelected,index);
                 for(int i=0;i<2;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 using var stored=new ConfigFile();stored.Load(DisplaySettingsPath);
-                Check(gardener==other.Id && ChaoDrawing.Gardener==other.Id && stored.GetValue("hero","look","").AsString()==other.Id && playerArt.GetChildren().OfType<Node3D>().Count(n=>n.Visible)==1,$"the menu dresses the gardener as the {other.Title}; the choice is saved, one figure is shown");
+                Check(gardener==other.Id && TamagochiDrawing.Gardener==other.Id && stored.GetValue("hero","look","").AsString()==other.Id && playerArt.GetChildren().OfType<Node3D>().Count(n=>n.Visible)==1,$"the menu dresses the gardener as the {other.Title}; the choice is saved, one figure is shown");
                 eyeHeights[other.Id]=Eyes();
             }
             if(DisplayServer.GetName()!="headless")
@@ -147,7 +147,7 @@ public partial class GardenGame
                 UpdatePlayerForCheck(dt);UpdateOffering(dt);await Film(i);friendArt._PhysicsProcess(dt);
                 if(offerTime>0 && !preparingGift && offerLean>.9f){nearest=Math.Min(nearest,Hands(friend.Position+Vector3.Up*.16f+Vector3.Forward*.19f));if(!given && offerTime<.08f){given=true;await Shot("offer");}}
             }
-            GD.Print($"HERO_MODEL_INFO receive {MainLayer.CanReceive} fruit {MainLayer.CanAcceptFruit} using {UsingItem(friend)} act {pet.CanAct} racing {racing} arms {HandsHoldChao} release {releasePose} offer {offerTime:0.00} preparing {preparingGift} lean {offerLean:0.00} candidate {offeredChao!=null}");Check(given && nearest<.40f,$"the fruit is handed into the paws (wrist {nearest:0.00} m from them)");
+            GD.Print($"HERO_MODEL_INFO receive {MainLayer.CanReceive} fruit {MainLayer.CanAcceptFruit} using {UsingItem(friend)} act {pet.CanAct} racing {racing} arms {HandsHoldTamagochi} release {releasePose} offer {offerTime:0.00} preparing {preparingGift} lean {offerLean:0.00} candidate {offeredTamagochi!=null}");Check(given && nearest<.40f,$"the fruit is handed into the paws (wrist {nearest:0.00} m from them)");
             offerTime=thinkTime=eatTime=0;heldFruit=null;FinishOffer();if(GodotObject.IsInstanceValid(fruit))fruit.QueueFree();
             // ---- Petting.
             Stand(open,0);friend.Position=open+Vector3.Back*.85f;friend.Rotation=new(0,Mathf.Pi,0);

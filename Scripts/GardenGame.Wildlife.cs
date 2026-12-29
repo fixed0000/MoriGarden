@@ -25,7 +25,7 @@ public partial class GardenGame
         bagAnimals=new OptionButton { Position=new(904,566),Size=new(330,36) };bagPanel.AddChild(bagAnimals);
         takeAnimalButton=new Button { Text="Take Selected Animal",Position=new(904,610),Size=new(330,34) };
         takeAnimalButton.Pressed+=TakeSelectedAnimal;bagPanel.AddChild(takeAnimalButton);
-        Text(bagPanel,"Bring animals to a Chao in the garden.",11,new(904,649,330,25),GardenArt.Ink);
+        Text(bagPanel,"Bring animals to a Tamagochi in the garden.",11,new(904,649,330,25),GardenArt.Ink);
     }
     private void RefreshAnimalBag()
     {
@@ -50,7 +50,7 @@ public partial class GardenGame
         var animal=new TrainingAnimal { Skill=Enum.Parse<AnimalSkill>(kind.Skill),IsParrot=id=="parrot",IsGorilla=id=="gorilla",InventorySpecies=id,
             Position=HandPosition(),Home=player.Position };
         world.AddChild(animal);heldAnimal=animal;BeginPickup(animal.Position);showBag=false;
-        Notify($"Face a Chao to offer the {kind.Name}. Unused animals return to your bag when you leave.");
+        Notify($"Face a Tamagochi to offer the {kind.Name}. Unused animals return to your bag when you leave.");
     }
     private void ConsumeBagAnimal(TrainingAnimal animal)
     {

@@ -4,7 +4,7 @@ using Godot;
 namespace Mori;
 
 // Carrying an expedition companion: the same pickup, hold and set-down as a garden resident
-// (BeginPickup, CarryPoint, ReleaseObject, the player's carry pose and ImportedChao.HeldPose with its
+// (BeginPickup, CarryPoint, ReleaseObject, the player's carry pose and ImportedTamagochi.HeldPose with its
 // mood/character/relationship reaction). Only the companion side differs: its autonomy pauses
 // (ExpeditionCompanion.BeginHeld) and it is set down on safe, walkable ground of the area.
 public partial class GardenGame
@@ -40,7 +40,7 @@ public partial class GardenGame
     }
 
     // FIX.U7B: E with a companion in the arms sets it down, or throws it while moving or jumping,
-    // exactly as with a garden resident (ChaoPlayerThrow).
+    // exactly as with a garden resident (TamagochiPlayerThrow).
     private void ReleaseCompanion(bool toss)
     {
         if (heldCompanion is not {} member) return;
@@ -55,10 +55,10 @@ public partial class GardenGame
         if (heldCompanion is not {} member) return;
         ReleaseObject(member.Body.Position,false,_=>
         {
-            member.EndHeld(setDownTo=SafeChaoSetDown(member.Body,member.Pet.State,setDownTo));
+            member.EndHeld(setDownTo=SafeTamagochiSetDown(member.Body,member.Pet.State,setDownTo));
             if (heldCompanion==member) heldCompanion=null;
         });
-        setDownTo=SafeChaoSetDown(member.Body,member.Pet.State,setDownTo);
+        setDownTo=SafeTamagochiSetDown(member.Body,member.Pet.State,setDownTo);
         Notify($"You set {member.Pet.State.Name} down.");
     }
 
@@ -66,8 +66,8 @@ public partial class GardenGame
     private void UpdateHeldCompanion()
     {
         if (heldCompanion is not {} member) return;
-        if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { member.Pet.State.Carry.Release(ImportedChao.PlayerCarry,"companion left the area"); heldCompanion=null; return; }
-        member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*ChaoBody.CarryOffset(member.Body,hatched:true));
+        if (!IsInstanceValid(member.Body) || expeditionTeam==null || !expeditionTeam.Members.Contains(member)) { member.Pet.State.Carry.Release(ImportedTamagochi.PlayerCarry,"companion left the area"); heldCompanion=null; return; }
+        member.Body.Position=CarryPoint(HandPosition()-Vector3.Up*TamagochiBody.CarryOffset(member.Body,hatched:true));
         member.Body.Rotation=player.Rotation;
     }
 
@@ -76,7 +76,7 @@ public partial class GardenGame
         heldCompanion!=null && (pickingItem || releasePose>0 || !WorldCatalog.Default.IsExpedition(to));
 
     // A move between expedition areas keeps the same companion in the player's arms (the team is rebuilt
-    // from the same roster, so the Chao is found again by its id: no copy, no lost state).
+    // from the same roster, so the Tamagochi is found again by its id: no copy, no lost state).
     private void RememberCarriedCompanion() => carriedCompanionId=heldCompanion?.Pet.Id;
 
     private void RestoreCarriedCompanion()
@@ -87,6 +87,6 @@ public partial class GardenGame
         expeditionTeam.Hold(member);
         heldCompanion=member;
         pickupStart=member.Body.Position; pickupTime=PickupDuration; pickingItem=false;
-        member.Body.Position=HandPosition()-Vector3.Up*ChaoBody.CarryOffset(member.Body,hatched:true);
+        member.Body.Position=HandPosition()-Vector3.Up*TamagochiBody.CarryOffset(member.Body,hatched:true);
     }
 }

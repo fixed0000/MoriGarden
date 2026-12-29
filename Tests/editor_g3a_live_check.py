@@ -1,4 +1,4 @@
-"""G.3A: the Chao Editor's Lessons tab against the real running game on an isolated COPIED profile.
+"""G.3A: the Tamagochi Editor's Lessons tab against the real running game on an isolated COPIED profile.
 Usage: python Tests/editor_g3a_live_check.py <repo> <source-pet.json> <profile-dir-in-artifacts> [<screenshot-dir>]
 The copy gets one resident enrolled in the flute lesson (300 s done). Checks: the session is published and
 shown read-only, progress advances live while the game runs, a skill level edit is applied through the
@@ -17,15 +17,15 @@ if shots:
 data = json.loads(source.read_text(encoding="utf-8-sig"))
 pupil = sorted(e["Id"] for e in data["GardenEggs"] if e.get("Hatched"))[0]
 data["Academy"] = {"ActiveSeconds": 300.0, "Receipts": [], "Students": [{
-    "Id": "g3alivecheck", "ChaoId": pupil, "LessonId": "instrument-flute", "Level": 1, "Seat": 0,
+    "Id": "g3alivecheck", "TamagochiId": pupil, "LessonId": "instrument-flute", "Level": 1, "Seat": 0,
     "ProgressSeconds": 300.0, "Status": 0, "Granted": False, "HomeArea": "garden", "EnrolledAt": 0.0}]}
 (profile / "pet.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-for extra in ("pet.json.bak", "chao-editor-state.json", "chao-editor-request.json"):
+for extra in ("pet.json.bak", "tamagochi-editor-state.json", "tamagochi-editor-request.json"):
     (profile / extra).unlink(missing_ok=True)
 
 engine = repo / ".tools/Godot_v4.5.1-stable_mono_win64/Godot_v4.5.1-stable_mono_win64_console.exe"
 os.environ["MORI_SAVE_DIRECTORY"] = str(profile)
-spec = importlib.util.spec_from_file_location("chao_editor_g3a_live", repo / "Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_g3a_live", repo / "Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 g2b = (repo / "Tests/editor_g2b_live_check.py").read_text(encoding="utf-8")
 import tkinter as tk
@@ -55,20 +55,20 @@ exec(g2b[g2b.index("def start_game"):g2b.index("def state")], {**globals(), "eng
 def state():
     for _ in range(20):
         try:
-            return json.loads((profile / "chao-editor-state.json").read_text(encoding="utf-8"))
+            return json.loads((profile / "tamagochi-editor-state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             time.sleep(.05)
     raise RuntimeError("no snapshot")
 
 
 def row(ident):
-    return next((c for c in state()["chao"] if c["id"] == ident), None)
+    return next((c for c in state()["tamagochi"] if c["id"] == ident), None)
 
 
 def select(ident):
     editor.list.selection_clear(0, "end")
     editor.list.selection_set(editor.list_ids.index(ident))
-    editor.select_chao(None)
+    editor.select_tamagochi(None)
     pump(.5)
 
 
@@ -95,7 +95,7 @@ def stop_game():
 
 
 atexit.register(stop_game)
-editor = module.ChaoEditor(root)
+editor = module.TamagochiEditor(root)
 log(pump(90, lambda: editor.connection_state == "Connected" and editor.snapshot is not None), "editor connects to the running game")
 lessons = (row(pupil) or {}).get("lessons") or {}
 log((lessons.get("enrollment") or {}).get("status") == "Learning" and state().get("academy", {}).get("pupils") == 1,

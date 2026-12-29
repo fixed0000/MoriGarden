@@ -11,7 +11,7 @@ public partial class GardenGame
     {
         var owner=new PetState { Bond=80,Run=160,Curiosity=95,Initiative=850,Energy=90 };
         for(int i=0;i<2;i++)owner.GardenEggs.Add(new() { Id="team-test-"+i,Hatched=true,Color=i==0 ? "Black" : "Yellow",
-            X=5+i,Y=0,Z=4,Chao=new PetState { Name="Companion "+i,Bond=i==0 ? 0 : 70,Run=140,Energy=85,Sociability=90,Curiosity=-80,Initiative=10 } });
+            X=5+i,Y=0,Z=4,Tamagochi=new PetState { Name="Companion "+i,Bond=i==0 ? 0 : 70,Run=140,Energy=85,Sociability=90,Curiosity=-80,Initiative=10 } });
         var homes=owner.GardenEggs.Select(e=>(e.X,e.Y,e.Z)).ToArray();
         expeditionTeam!.Discoveries.CancelAll("Team fixture replaced");
         foreach(var existing in expeditionTeam!.Members) { world.RemoveChild(existing.Body);existing.Body.QueueFree(); }
@@ -102,7 +102,7 @@ public partial class GardenGame
             if(size==2)
             {
                 var changed=new PetState { Name="Edited companion",Energy=40,Run=160 };
-                owner.GardenEggs.First(e=>e.Id=="team-test-0").Chao=changed;
+                owner.GardenEggs.First(e=>e.Id=="team-test-0").Tamagochi=changed;
                 var at=team.Members[1].Body.Position;
                 team.RefreshStates(owner);
                 if(!ReferenceEquals(team.Members[1].Pet.State,changed) || team.Members[1].Body.Position!=at)
@@ -132,11 +132,11 @@ public partial class GardenGame
     {
         const int seconds=600;
         var personalities=new[]{
-            new ChaoPersonality{Curious=85,Energetic=65,Carefree=35},
-            new ChaoPersonality{Curious=-70,Solitude=70,Naive=60},
-            new ChaoPersonality{Chatty=80,Kindness=50,Curious=35}};
+            new TamagochiPersonality{Curious=85,Energetic=65,Carefree=35},
+            new TamagochiPersonality{Curious=-70,Solitude=70,Naive=60},
+            new TamagochiPersonality{Chatty=80,Kindness=50,Curious=35}};
         var decisions=new System.Collections.Generic.Dictionary<string,int>[3];
-        var previous=new ChaoDecisionSnapshot?[3];
+        var previous=new TamagochiDecisionSnapshot?[3];
         for(int k=0;k<3;k++)
         {
             var member=team.Members[k];var state=member.Pet.State;

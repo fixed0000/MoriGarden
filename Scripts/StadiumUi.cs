@@ -15,7 +15,7 @@ internal partial class StadiumUi : CanvasLayer
     private Label resultsTitle=null!;
     private SubViewport preview=null!;
     private Node3D? previewRoot;
-    private ImportedChao? previewArt;
+    private ImportedTamagochi? previewArt;
     private PetState? previewState;
     private Func<PetState> owner=null!;
     private string[] petIds=Array.Empty<string>(),eventIds=Array.Empty<string>();
@@ -36,12 +36,12 @@ internal partial class StadiumUi : CanvasLayer
     {
         Layer=9;menu=new Control();AddChild(menu);menu.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var shade=new ColorRect{Color=new(0,0,0,.35f)};menu.AddChild(shade);shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var panel=Box(menu,new(200,100,880,570));Text(panel,"CHAO STADIUM",28,new(24,16,600,42));
-        Text(panel,"Choose your Chao",17,new(25,69,340,28));pets=new OptionButton{Position=new(24,101),Size=new(350,38)};panel.AddChild(pets);
+        var panel=Box(menu,new(200,100,880,570));Text(panel,"TAMAGOCHI STADIUM",28,new(24,16,600,42));
+        Text(panel,"Choose your Tamagochi",17,new(25,69,340,28));pets=new OptionButton{Position=new(24,101),Size=new(350,38)};panel.AddChild(pets);
         var viewportContainer=new SubViewportContainer{Position=new(24,151),Size=new(170,230),Stretch=true};panel.AddChild(viewportContainer);
         preview=new SubViewport{Size=new(170,230),OwnWorld3D=true,TransparentBg=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};viewportContainer.AddChild(preview);
         details=Text(panel,"",15,new(208,151,190,340));
-        Text(panel,"Competition",17,new(420,69,400,28));modes=new OptionButton{Position=new(420,101),Size=new(430,38)};modes.AddItem("Chao Race");modes.AddItem("Chao Karate");panel.AddChild(modes);
+        Text(panel,"Competition",17,new(420,69,400,28));modes=new OptionButton{Position=new(420,101),Size=new(430,38)};modes.AddItem("Tamagochi Race");modes.AddItem("Tamagochi Karate");panel.AddChild(modes);
         events=new OptionButton{Position=new(420,155),Size=new(430,38)};panel.AddChild(events);eventInfo=Text(panel,"",16,new(420,211,430,265));
         enter=Button(panel,"Enter competition",new(420,490,280,43),()=>{if(pets.Selected>=0 && events.Selected>=0)Start?.Invoke(petIds[pets.Selected],eventIds[events.Selected]);});
         Button(panel,"Back",new(714,490,136,43),()=>Leave?.Invoke());Text(panel,"Tab / arrows: navigate · Enter: choose · Esc: back",12,new(25,530,370,30));
@@ -71,7 +71,7 @@ internal partial class StadiumUi : CanvasLayer
     private void RefreshDetails()
     {
         var pet=pets.Selected>=0 && pets.Selected<petIds.Length ? ExpeditionRoster.Free(owner()).FirstOrDefault(p=>p.Id==petIds[pets.Selected]) : null;
-        if(pet==null){details.Text="No eligible, hatched Chao.";enter.Disabled=true;return;}
+        if(pet==null){details.Text="No eligible, hatched Tamagochi.";enter.Disabled=true;return;}
         var s=pet.State;details.Text=$"{s.Name}\n{pet.Color} · {s.LifeStage}\nEnergy {s.Energy:0}/100\n\nRun {s.Stat("Run").Level} ({s.Stat("Run").Points} pts)\nSwim {s.Stat("Swim").Level} ({s.Stat("Swim").Points} pts)\nFly {s.Stat("Fly").Level} ({s.Stat("Fly").Points} pts)\nPower {s.Stat("Power").Level} ({s.Stat("Power").Points} pts)\nStamina {s.Stat("Stamina").Level} ({s.Stat("Stamina").Points} pts)\n\nMedals {s.Athletics.Medals.Count}\nCups {s.Athletics.Cups.Count}\n{s.Athletics.KarateRank}";
         var e=events.Selected>=0 && events.Selected<eventIds.Length ? SportsCatalog.Find(eventIds[events.Selected]) : null;
         enter.Disabled=s.Energy<15 || e==null || !SportsCatalog.Open(e,s);
@@ -89,11 +89,11 @@ internal partial class StadiumUi : CanvasLayer
         previewRoot=new Node3D();preview.AddChild(previewRoot);
         var environment=new WorldEnvironment{Environment=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new("dce6d6"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightEnergy=.8f,AmbientLightColor=Colors.White}};previewRoot.AddChild(environment);
         previewRoot.AddChild(new DirectionalLight3D{RotationDegrees=new(-35,-25,0),LightEnergy=.7f});
-        previewArt=(ImportedChao)GardenEgg.BuildChaoArt(previewRoot,pet.State,pet.Color);ImportedChao.BindPresentation(previewArt,pet.State,false,pet.Id);
+        previewArt=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(previewRoot,pet.State,pet.Color);ImportedTamagochi.BindPresentation(previewArt,pet.State,false,pet.Id);
         var camera=new Camera3D{Position=new(.55f,.36f,.8f),Current=true};previewRoot.AddChild(camera);camera.LookAt(new Vector3(0,.23f,0));
     }
-    internal void KarateHud(ChaoKarate fight,int round,int rounds,int wins){menu.Hide();if(!fight.Finished)result.Hide();broadcast.Karate(fight,round,rounds,wins);}
-    internal void RaceHud(ChaoRace race,RaceEntrant selected) {menu.Hide();result.Hide();broadcast.Race(race,selected);}
+    internal void KarateHud(TamagochiKarate fight,int round,int rounds,int wins){menu.Hide();if(!fight.Finished)result.Hide();broadcast.Karate(fight,round,rounds,wins);}
+    internal void RaceHud(TamagochiRace race,RaceEntrant selected) {menu.Hide();result.Hide();broadcast.Race(race,selected);}
     internal void Results(string text,bool more,string action="Next bout")
     {
         menu.Hide();if(!broadcast.IsKarate)broadcast.Hide();result.Show();resultText.Text=text;next.Visible=more;next.Text=action;
@@ -102,5 +102,5 @@ internal partial class StadiumUi : CanvasLayer
         if(more)next.GrabFocus();
     }
     public override void _Process(double delta)
-    {if(MenuVisible && previewArt!=null){ImportedChao.ApplyDevelopment(previewArt,previewState!);ImportedChao.MovePose(previewArt,0,false,false,false,false,false,false);}}
+    {if(MenuVisible && previewArt!=null){ImportedTamagochi.ApplyDevelopment(previewArt,previewState!);ImportedTamagochi.MovePose(previewArt,0,false,false,false,false,false,false);}}
 }

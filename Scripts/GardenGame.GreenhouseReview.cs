@@ -13,8 +13,8 @@ public partial class GardenGame
     {
         pet=new PetState { Name="Mori",Run=220,Bond=90,Curiosity=95,Initiative=900,Intelligence=950,Sociability=90,Energy=95 };
         pet.GardenEggs.Clear();
-        pet.GardenEggs.Add(new() { Id="greenhouse-fern",Hatched=true,Color="Yellow",Chao=new() { Name="Fern",Run=150,Bond=70,Curiosity=-40,Initiative=150,Intelligence=100,Sociability=65,Energy=90 } });
-        pet.GardenEggs.Add(new() { Id="greenhouse-pip",Hatched=true,Color="Black",Chao=new() { Name="Pip",Run=210,Bond=85,Curiosity=85,Initiative=850,Intelligence=800,Sociability=100,Energy=95 } });
+        pet.GardenEggs.Add(new() { Id="greenhouse-fern",Hatched=true,Color="Yellow",Tamagochi=new() { Name="Fern",Run=150,Bond=70,Curiosity=-40,Initiative=150,Intelligence=100,Sociability=65,Energy=90 } });
+        pet.GardenEggs.Add(new() { Id="greenhouse-pip",Hatched=true,Color="Black",Tamagochi=new() { Name="Pip",Run=210,Bond=85,Curiosity=85,Initiative=850,Intelligence=800,Sociability=100,Energy=95 } });
         pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
         foreach(var id in pet.Expedition.LastTeamIds.Where(id=>id!="main")){var relation=pet.SocialLink("main",id,true)!;relation.Met=true;relation.Score=60;}
         carrying=false;petZone=GardenZone.Garden;travel.ExpeditionArea=meadow ? WorldCatalog.Meadow : WorldCatalog.Greenhouse;
@@ -27,7 +27,7 @@ public partial class GardenGame
     {
         if(greenhouseInspectReady)return;
         greenhouseInspectReady=true;SetupGreenhouseDemo(false);testMode=false;
-        Notify("Forgotten Greenhouse · Demo save · E: Operate · F: Ask a Chao",10);
+        Notify("Forgotten Greenhouse · Demo save · E: Operate · F: Ask a Tamagochi",10);
     }
     private void ReviewGreenhouse(float dt)
     {
@@ -75,7 +75,7 @@ public partial class GardenGame
             camera.GlobalPosition=new(3,2.3f,2);camera.LookAt(new Vector3(7,.45f,-1));
             if(SiteMission!.Progress.Element(GreenhouseRules.Diverter).Value==2 && greenhouseReviewTime>37)
             {
-                Shot("chao-mechanism");var crate=SiteMission.Counterweight;var plate=SiteMission.Elements.First(e=>e.Kind==PuzzleElementKind.Plate);
+                Shot("tamagochi-mechanism");var crate=SiteMission.Counterweight;var plate=SiteMission.Elements.First(e=>e.Kind==PuzzleElementKind.Plate);
                 player.Position=crate.Position+(crate.Position-plate.Position).Normalized()*.95f;greenhouseReviewStage=7;
             }
         }
@@ -97,7 +97,7 @@ public partial class GardenGame
             if(SiteMission!.Progress.Completed && greenhouseReviewTime>70)
             {
                 Shot("restored");Save();
-                GD.Print($"GREENHOUSE_REVIEW_OK: player actions {SiteMission.PlayerActions}, Chao actions {SiteMission.ChaoActions}, reward {pet.SeedCount(FruitKinds.Moonblossom)}, completed {SiteMission.Progress.Completed}, counterweight {SiteMission.Counterweight.Position}");
+                GD.Print($"GREENHOUSE_REVIEW_OK: player actions {SiteMission.PlayerActions}, Tamagochi actions {SiteMission.TamagochiActions}, reward {pet.SeedCount(FruitKinds.Moonblossom)}, completed {SiteMission.Progress.Completed}, counterweight {SiteMission.Counterweight.Position}");
                 GetTree().Quit();
             }
         }

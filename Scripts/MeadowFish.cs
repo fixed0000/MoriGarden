@@ -51,7 +51,7 @@ internal sealed class MeadowFish : MeadowPlay
     // 0 leaps, 1 waves, 2 wonders.
     internal static int Answer(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);float own=ChaoCreativeSkills.Individual(id,"taste/fish")*2-1;
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);float own=TamagochiCreativeSkills.Individual(id,"taste/fish")*2-1;
         return .4f*own+.7f*t.Energetic>.12f ? 0 : -.3f*own+.6f*t.Kindness>.05f ? 1 : 2;
     }
     // ---- The fish. ----
@@ -98,23 +98,23 @@ internal sealed class MeadowFish : MeadowPlay
         switch(runner.Stage)
         {
             case Stage.LookUp:
-                Show(runner,ChaoFindGesture.Watch,t,1.7f,dt);if(t is >.15f and <.25f)Idea(runner,"!",true);
+                Show(runner,TamagochiFindGesture.Watch,t,1.7f,dt);if(t is >.15f and <.25f)Idea(runner,"!",true);
                 if(t<1.7f)break;
                 Idea(runner,null);Enter(runner,runner.Turn switch{0=>Stage.Leap,1=>Stage.Tell,_=>Stage.Miss});break;
             case Stage.Leap:
-                Show(runner,ChaoFindGesture.Leap,t,1.0f,dt);if(t<1.0f)break;
-                Remember(pet,"fish-leap","Leapt like a fish.",.6f,7,"Leaps like a fish",ChaoFindFeeling.Loves);Finish(runner,"Leapt like a fish",1);break;
+                Show(runner,TamagochiFindGesture.Leap,t,1.0f,dt);if(t<1.0f)break;
+                Remember(pet,"fish-leap","Leapt like a fish.",.6f,7,"Leaps like a fish",TamagochiFindFeeling.Loves);Finish(runner,"Leapt like a fish",1);break;
             case Stage.Tell:
-                Show(runner,ChaoFindGesture.Wave,t,2.0f,dt);if(t<2.0f)break;
-                Remember(pet,"fish-wave","Waved to a fish.",.55f,5,"Hello, fish!",ChaoFindFeeling.Likes);Finish(runner,"Waved to it",1);break;
+                Show(runner,TamagochiFindGesture.Wave,t,2.0f,dt);if(t<2.0f)break;
+                Remember(pet,"fish-wave","Waved to a fish.",.55f,5,"Hello, fish!",TamagochiFindFeeling.Likes);Finish(runner,"Waved to it",1);break;
             case Stage.Miss:
-                Show(runner,ChaoFindGesture.Puzzle,t,2.0f,dt);if(t<2.0f)break;
-                Remember(pet,"fish-watch","Wondered where the fish had gone.",.35f,3,"Where has it gone?",ChaoFindFeeling.Puzzled);Finish(runner,"Has not found it",1);break;
+                Show(runner,TamagochiFindGesture.Puzzle,t,2.0f,dt);if(t<2.0f)break;
+                Remember(pet,"fish-watch","Wondered where the fish had gone.",.35f,3,"Where has it gone?",TamagochiFindFeeling.Puzzled);Finish(runner,"Has not found it",1);break;
         }
     }
-    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,ChaoFindFeeling feeling)
+    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,TamagochiFindFeeling feeling)
     {
-        Answers++;var state=pet.Pet.State;state.EnjoyPlay(fun,"fish",EventId(source,pet));state.History.Record(ChaoMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
+        Answers++;var state=pet.Pet.State;state.EnjoyPlay(fun,"fish",EventId(source,pet));state.History.Record(TamagochiMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
         if(told.Add(pet.Pet.Id+"/"+source))finds.Tell(state.Name+" · "+says,feeling);
     }
     internal override void End(){base.End();if(GodotObject.IsInstanceValid(art))art!.QueueFree();art=null;time=0;seen=false;}

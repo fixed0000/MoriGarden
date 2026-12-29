@@ -90,7 +90,7 @@ public partial class GardenGame
                 low1=1000/frames.Skip(frames.Count-tail).Average(), meanMs=frames.Average(),
                 p99Ms=frames[frames.Count-tail], maxMs=frames[^1], cpuCores=(cpu-cpuStart)/(now-periodStart),
                 workingMiB=process.WorkingSet64/1048576d, privateMiB=process.PrivateMemorySize64/1048576d,
-                nodes=game.GetTree().GetNodeCount(), chao=game.pet.GardenEggs.Count+1,
+                nodes=game.GetTree().GetNodeCount(), tamagochi=game.pet.GardenEggs.Count+1,
                 draws=RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame),
                 primitives=RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame),
                 physicsMs=Godot.Performance.GetMonitor(Godot.Performance.Monitor.TimePhysicsProcess)*1000,

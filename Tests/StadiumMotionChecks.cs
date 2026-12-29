@@ -10,7 +10,7 @@ internal static class StadiumMotionChecks
         (float Time,float Swim,float Climb,bool[] Stages,float Jump,int Gates) Traverse(string key,int fly=650,int power=650,int swim=650)
         {
             var pet=new PetState{Run=450,Fly=fly,Power=power,Swim=swim,Stamina=990,Luck=990,Energy=100};
-            var race=new ChaoRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("a","Green",pet,8),new RaceEntrant("b","Blue",SaveStore.Snapshot(pet),9)});
+            var race=new TamagochiRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("a","Green",pet,8),new RaceEntrant("b","Blue",SaveStore.Snapshot(pet),9)});
             var stages=new bool[Enum.GetValues<RaceObstaclePhase>().Length];float inWater=0,climb=0,jump=0;var a=race.Entrants[0];
             while(!race.Finished)
             {
@@ -64,16 +64,16 @@ internal static class StadiumMotionChecks
         foreach(string key in new[]{"crab-pool","stump-valley","mushroom-forest","block-canyon"})
         {
             var newborn=new PetState{Energy=100,Joy=0};var rival=new PetState{Run=450,Swim=450,Fly=450,Power=450,Stamina=450,Energy=100};
-            var trial=new ChaoRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("baby","White",newborn,3),new RaceEntrant("r","Blue",rival,4)});
+            var trial=new TamagochiRace(SportsCatalog.Find("race-"+key+"-1")!,new[]{new RaceEntrant("baby","White",newborn,3),new RaceEntrant("r","Blue",rival,4)});
             bool winded=false,caught=false;while(!trial.Finished){trial.Step(.05f);var b=trial.Entrants[0];if(b.Winded)winded=true;else if(winded && b.FinishedAt<0)caught=true;}
             var baby=trial.Entrants[0];Console.WriteLine($"RACE_NEWBORN: {key} {baby.FinishedAt:0.0}s, rival {trial.Entrants[1].FinishedAt:0.0}s");
-            check(baby.FinishedAt>0 && baby.FinishedAt<trial.TimeLimit && baby.FinishedAt>trial.Entrants[1].FinishedAt*2 && winded && !caught,"An untrained Chao runs out of energy, never refills and still finishes "+key);
+            check(baby.FinishedAt>0 && baby.FinishedAt<trial.TimeLimit && baby.FinishedAt>trial.Entrants[1].FinishedAt*2 && winded && !caught,"An untrained Tamagochi runs out of energy, never refills and still finishes "+key);
         }
-        var racer=new RaceEntrant("a","Blue",new(){Power=700,Run=500,Fly=700,Stamina=990,Luck=990,Energy=100},1);var race2=new ChaoRace(SportsCatalog.Find("race-block-canyon-1")!,new[]{racer,new RaceEntrant("b","White",SaveStore.Snapshot(racer.Pet),2)});
+        var racer=new RaceEntrant("a","Blue",new(){Power=700,Run=500,Fly=700,Stamina=990,Luck=990,Energy=100},1);var race2=new TamagochiRace(SportsCatalog.Find("race-block-canyon-1")!,new[]{racer,new RaceEntrant("b","White",SaveStore.Snapshot(racer.Pet),2)});
         while(!racer.Traversal.OwnsMovement)race2.Step(.02f);check(!race2.Cheer("a"),"Preparation and mounting cannot be skipped by cheering");
         race2.Trip(racer);float at=racer.Distance;race2.Step(.9f);check(at==racer.Distance && racer.Action==RaceAction.Prone,"A fall pauses both the obstacle controller and race progress");
 
-        ChaoKarate Strike(Vector2 target)
+        TamagochiKarate Strike(Vector2 target)
         {
             var a=new KarateFighter("a","Green",new(){Power=700},Vector2.Zero,3){Facing=Vector2.UnitX,Action=KarateAction.Attack,Duration=1,ActionTime=.40f};
             var b=new KarateFighter("b","Blue",new(){Swim=990,Stamina=990},target,4){Action=KarateAction.Wait,Duration=1000};

@@ -23,7 +23,7 @@ public partial class GardenGame
         if(stadiumInspectReady)return;stadiumInspectReady=true;SetupStadiumDemo();
         var observed=SaveStore.LoadSlot(ProjectSettings.GlobalizePath("user://stadium-review/pet.json"));
         if(observed?.GardenEggs.Any(e=>e.Id=="stadium-fern")==true){pet=observed;pet.Stadium.Cancel();SwitchZone(GardenZone.Stadium,restoring:true);}
-        testMode=false;stadium!.Open();stadium.Ui.Select("stadium-fern",SportMode.Race);Notify("Stadium preview · Choose a Chao and competition · Q: Cheer · Esc: Leave",12);
+        testMode=false;stadium!.Open();stadium.Ui.Select("stadium-fern",SportMode.Race);Notify("Stadium preview · Choose a Tamagochi and competition · Q: Cheer · Esc: Leave",12);
     }
     private void StadiumShot(string name)
     {
@@ -81,7 +81,7 @@ public partial class GardenGame
                 if(reviewCourse<reviewCourses.Length){BeginReviewRace();return;}
                 GD.Print("RACE_REVIEW_OK: four distinct natural courses, eight racers, swimming, flight, fallback climb, canyon climb, broadcast and podiums");
                 if(OS.GetCmdlineUserArgs().Contains("--race-only")){WriteStadiumReview();GetTree().Quit();return;}
-                pet.GardenEggs[0].Chao!.Energy=100;session.Start("stadium-fern","karate-beginner");session.Fight!.A.Zeal=1;stadiumReviewPhase=2;stadiumPhaseClock=0;
+                pet.GardenEggs[0].Tamagochi!.Energy=100;session.Start("stadium-fern","karate-beginner");session.Fight!.A.Zeal=1;stadiumReviewPhase=2;stadiumPhaseClock=0;
             }
         }
         else if(stadiumReviewPhase==2 && session.Fight is {} fight)
@@ -117,14 +117,14 @@ public partial class GardenGame
     }
     private void BeginOutcomeReview()
     {
-        var state=pet.GardenEggs[0].Chao!;state.Energy=100;stadium!.Start("stadium-fern","karate-beginner");var fight=stadium.Fight!;
+        var state=pet.GardenEggs[0].Tamagochi!;state.Energy=100;stadium!.Start("stadium-fern","karate-beginner");var fight=stadium.Fight!;
         if(reviewOutcome==0){fight.B.Health=1;return;}
         if(reviewOutcome==1){fight.A.Position=new(.82f,0);fight.B.Position=new(1.15f,0);fight.B.Pet.Swim=990;fight.B.Pet.Stamina=990;fight.B.Health=fight.B.MaxHealth;return;}
         fight.A.Pet.Intelligence=fight.B.Pet.Intelligence=990;fight.A.Action=fight.B.Action=KarateAction.Wait;fight.A.Duration=fight.B.Duration=2000;fight.A.Health=50;fight.B.Health=reviewOutcome==2 ? 45 : 50;fight.Step(93.1f);
     }
     private void BeginReviewRace()
     {
-        pet.GardenEggs[0].Chao!.Energy=100;stadium!.Start("stadium-fern","race-"+reviewCourses[reviewCourse]+"-1");
+        pet.GardenEggs[0].Tamagochi!.Energy=100;stadium!.Start("stadium-fern","race-"+reviewCourses[reviewCourse]+"-1");
         foreach(var rival in stadium.Race!.Entrants.Skip(1)){rival.Pet.Run=rival.Pet.Swim=rival.Pet.Power=rival.Pet.Stamina=450;rival.Pet.Fly=600;}
         if(reviewCourses[reviewCourse]=="stump-valley")stadium.Race.Entrants[1].Pet.Fly=30;
         if(OS.GetCmdlineUserArgs().Contains("--audit-review"))

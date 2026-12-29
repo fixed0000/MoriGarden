@@ -13,7 +13,7 @@ public sealed class SportsRecord
     public int BoutWins {get;set;}
     public int BestBouts {get;set;}
 }
-public sealed class ChaoAthletics
+public sealed class TamagochiAthletics
 {
     public Dictionary<string,SportsRecord> Results {get;set;}=new();
     public HashSet<string> Medals {get;set;}=new();
@@ -86,10 +86,10 @@ public static class SportsRewards
         }
         else {pet.SpendEnergy(outcome.Withdrawn ? 2 : 8,"karate result");if(outcome.BoutWins>0)pet.TrainProgress("Power",Math.Min(3,outcome.BoutWins));}
         string area="stadium";
-        if(record.Entries==1)pet.History.Record(ChaoMemoryKind.Pleasant,"sports-entry-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Took part in Chao Race." : "Took part in Chao Karate.",.35f,.55f);
-        if(win && !pet.History.Events.Any(m=>m.Source=="sports-win-"+e.Mode.ToString().ToLowerInvariant()))pet.History.Record(ChaoMemoryKind.Pleasant,"sports-win-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Won a first Chao Race." : "Won a first Chao Karate tournament.",.85f,.9f);
-        if(cup.Length>0)pet.History.Record(ChaoMemoryKind.Pleasant,"cup-"+e.Id,area,"Won the "+cup+".",1,1);
-        if(!win && !outcome.Withdrawn && e.Level>=3)pet.History.Record(ChaoMemoryKind.Unpleasant,"sports-setback-"+e.Mode.ToString().ToLowerInvariant(),area,"Faced a difficult competition and kept trying.",-.25f,.4f);
+        if(record.Entries==1)pet.History.Record(TamagochiMemoryKind.Pleasant,"sports-entry-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Took part in Tamagochi Race." : "Took part in Tamagochi Karate.",.35f,.55f);
+        if(win && !pet.History.Events.Any(m=>m.Source=="sports-win-"+e.Mode.ToString().ToLowerInvariant()))pet.History.Record(TamagochiMemoryKind.Pleasant,"sports-win-"+e.Mode.ToString().ToLowerInvariant(),area,e.Mode==SportMode.Race ? "Won a first Tamagochi Race." : "Won a first Tamagochi Karate tournament.",.85f,.9f);
+        if(cup.Length>0)pet.History.Record(TamagochiMemoryKind.Pleasant,"cup-"+e.Id,area,"Won the "+cup+".",1,1);
+        if(!win && !outcome.Withdrawn && e.Level>=3)pet.History.Record(TamagochiMemoryKind.Unpleasant,"sports-setback-"+e.Mode.ToString().ToLowerInvariant(),area,"Faced a difficult competition and kept trying.",-.25f,.4f);
         ledger.Receipts.Add(outcome.Ticket);if(ledger.Receipts.Count>64)ledger.Receipts.RemoveAt(0);ledger.Cancel();
         return new(stars,medal,cup,toy,best,$"Stars +{stars}"+(medal.Length>0 ? " · "+medal : "")+(cup.Length>0 ? " · "+cup : "")+(toy.Length>0 ? " · "+toy : ""));
     }

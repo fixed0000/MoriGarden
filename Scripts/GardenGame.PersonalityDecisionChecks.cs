@@ -12,8 +12,8 @@ public partial class GardenGame
     private bool personalityDecisionCheckStarted;
     private sealed class DecisionMetrics
     {
-        public Dictionary<ChaoActivity,int> Choices { get; }=new();
-        public Dictionary<ChaoActivity,double> Seconds { get; }=new();
+        public Dictionary<TamagochiActivity,int> Choices { get; }=new();
+        public Dictionary<TamagochiActivity,double> Seconds { get; }=new();
         public double HungerSum, FatigueSum, BoredomSum, SocialSum;
         public int Samples, LastSelections, Completions;
         private ActivityCompletion? lastCompletion;
@@ -44,27 +44,27 @@ public partial class GardenGame
         {
             Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
             SetPhysicsProcess(false);var seed=ulong.TryParse(OS.GetEnvironment("MORI_GARDEN_DECISION_SEED"),out var value) ? value : 1450;GD.Seed(seed);GetWindow().Title="MoriGarden — GENERATED PERSONALITY DECISION TEST";
-            PetState Actor(string name,ChaoPersonality traits)=>new(){Name=name,Run=180,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,Personality=traits,FavoriteToy="Rattle"};
+            PetState Actor(string name,TamagochiPersonality traits)=>new(){Name=name,Run=180,Fullness=80,Energy=80,Fun=65,SocialNeed=35,PersonalitySchemaVersion=1,Personality=traits,FavoriteToy="Rattle"};
             pet=Actor("Explorer",new(){Curious=90,Energetic=65,Carefree=30,Chatty=-30,Solitude=40});
             pet.GardenEggs.Clear();
-            pet.GardenEggs.Add(new(){Id="decision-social",Hatched=true,Color="White",X=21.5f,Z=14,Chao=Actor("Social",new(){Chatty=90,Solitude=-70,Curious=20,Energetic=40})});
-            pet.GardenEggs.Add(new(){Id="decision-playful",Hatched=true,Color="Yellow",X=23,Z=14,Chao=Actor("Playful",new(){Energetic=90,Carefree=85,Curious=20})});
+            pet.GardenEggs.Add(new(){Id="decision-social",Hatched=true,Color="White",X=21.5f,Z=14,Tamagochi=Actor("Social",new(){Chatty=90,Solitude=-70,Curious=20,Energetic=40})});
+            pet.GardenEggs.Add(new(){Id="decision-playful",Hatched=true,Color="Yellow",X=23,Z=14,Tamagochi=Actor("Playful",new(){Energetic=90,Carefree=85,Curious=20})});
             if(OS.GetCmdlineUserArgs().Contains("--deliberation-fixture"))
             {
                 pet.Intelligence=0;pet.Initiative=950;
-                pet.GardenEggs[0].Chao!.Intelligence=950;pet.GardenEggs[0].Chao!.Initiative=0;
-                pet.GardenEggs[1].Chao!.Intelligence=495;pet.GardenEggs[1].Chao!.Initiative=495;
+                pet.GardenEggs[0].Tamagochi!.Intelligence=950;pet.GardenEggs[0].Tamagochi!.Initiative=0;
+                pet.GardenEggs[1].Tamagochi!.Intelligence=495;pet.GardenEggs[1].Tamagochi!.Initiative=495;
             }
             petZone=GardenZone.Garden;carrying=false;callTime=0;mainActivity=null;
             SwitchZone(GardenZone.Garden,restoring:true);friend.Position=new(20,0,14);friend.Visible=true;
             player.Position=new(35,0,25);wanderTarget=friend.Position;wanderTime=0;
-            ImportedChao.ClearActionPause(friendArt);ImportedChao.CloseEyes(friendArt,false);
+            ImportedTamagochi.ClearActionPause(friendArt);ImportedTamagochi.CloseEyes(friendArt,false);
             for(int i=0;i<3;i++)
             {
                 var food=new FruitTree{IsFeeder=true,SingleUse=true};world.AddChild(food);food.Place(new(20+i*1.5f,.18f,14.8f));
                 var toy=new ToyCar{IsRattle=true};world.AddChild(toy);toy.Position=new(20+i*1.5f,.02f,13.3f);
             }
-            var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)).ToArray();var traits=pets.Select(p=>p.Personality!.Copy()).ToArray();
+            var pets=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)).ToArray();var traits=pets.Select(p=>p.Personality!.Copy()).ToArray();
             var metrics=pets.Select(_=>new DecisionMetrics()).ToArray();
             bool ensembleFixture=OS.GetCmdlineUserArgs().Contains("--ensemble-fixture");
             int seconds=int.TryParse(OS.GetEnvironment("MORI_GARDEN_DECISION_SECONDS"),out var length) ? length : ensembleFixture ? 180 : 600;
@@ -122,10 +122,10 @@ public partial class GardenGame
                         coordinator.LastDecision,coordinator.DecisionScores,coordinator.MinimumRemaining,
                         pet.Fullness,pet.Energy,pet.Fun,
                         Lifecycle=coordinator.Lifecycle?.Snapshot(),
-                        Navigation=moriWander.Diagnostic("Wander",chaoMotion.BlockedTime),
-                        Visual=ImportedChao.VisualSnapshot(friendArt,friend,chaoMotion.AirPhase)
+                        Navigation=moriWander.Diagnostic("Wander",tamagochiMotion.BlockedTime),
+                        Visual=ImportedTamagochi.VisualSnapshot(friendArt,friend,tamagochiMotion.AirPhase)
                     });
-                    consecutiveWanders=coordinator.SelectedActivity==ChaoActivity.Wander ? consecutiveWanders+1 : 0;
+                    consecutiveWanders=coordinator.SelectedActivity==TamagochiActivity.Wander ? consecutiveWanders+1 : 0;
                     if(consecutiveWanders==8 && firstWanderRun==null)firstWanderRun=wanderWindow.ToArray();
                 }
                 if(auditGreetings && casualSocial.Runtime.Cancelled!=priorCancels)
@@ -154,7 +154,7 @@ public partial class GardenGame
                 Greetings=casualSocial.Runtime.Successful,GreetingCancels=casualSocial.Runtime.Cancelled},new JsonSerializerOptions{WriteIndented=true}));
             GD.Print("PHYSIOLOGY_SIM: "+JsonSerializer.Serialize(new{Seed=seed,Seconds=seconds,Actors=physiologyProbe?.Result(),Interruptions=pets.Select(p=>p.GardenActivity?.Interruptions).ToArray(),Failed=pets.Select(p=>p.GardenActivity?.FailedAttempts).ToArray(),Reservations=Reservations.Metrics()}));
             GD.Print("PERSONALITY_GARDEN_STATS: "+JsonSerializer.Serialize(results));
-            Save();var loaded=SaveStore.Load(savePath,out _);if(!loaded.Personality!.Equals(traits[0]) || loaded.GardenEggs.Count!=2 || loaded.GardenEggs.Where((e,i)=>!e.Chao!.Personality!.Equals(traits[i+1])).Any())throw new Exception("Save changed roster/personality");
+            Save();var loaded=SaveStore.Load(savePath,out _);if(!loaded.Personality!.Equals(traits[0]) || loaded.GardenEggs.Count!=2 || loaded.GardenEggs.Where((e,i)=>!e.Tamagochi!.Personality!.Equals(traits[i+1])).Any())throw new Exception("Save changed roster/personality");
             if(DisplayServer.GetName()!="headless")
             {
                 RefreshNeedsDebug();await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);

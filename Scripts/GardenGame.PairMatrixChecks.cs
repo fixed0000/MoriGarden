@@ -8,10 +8,10 @@ using Godot;
 
 namespace Mori;
 
-// --chao-pair-matrix (U.9.1b, measurement): Mori, a garden resident and an expedition companion side by side.
+// --tamagochi-pair-matrix (U.9.1b, measurement): Mori, a garden resident and an expedition companion side by side.
 // One PetState profile (AutonomyTwinProbe.Twin("Twin")), one seed, the same player input (E, throw, Q, F, H)
 // and matching input distances on level ground in each zone. Every role is read through
-// its ChaoInteractionLayer. Writes pair-matrix.json with the measured values.
+// its TamagochiInteractionLayer. Writes pair-matrix.json with the measured values.
 public partial class GardenGame
 {
     private bool pairMatrixStarted;
@@ -23,7 +23,7 @@ public partial class GardenGame
         try
         {
             SetPhysicsProcess(false);
-            GetWindow().Title="MoriGarden — GENERATED CHAO PAIR MATRIX";
+            GetWindow().Title="MoriGarden — GENERATED TAMAGOCHI PAIR MATRIX";
             string directory=Path.GetDirectoryName(savePath)!;Directory.CreateDirectory(directory);
             const float dt=1f/60;const ulong seed=1450;
             int simulatedFrames=0;
@@ -59,16 +59,16 @@ public partial class GardenGame
             foreach(string role in new[]{"Mori","Resident","Companion"})
             {
                 var row=results[role]=new();
-                ChaoInteractionLayer layer=null!;ExpeditionTeam? team=null;Vector3 start=default,dir=Vector3.Right;
+                TamagochiInteractionLayer layer=null!;ExpeditionTeam? team=null;Vector3 start=default,dir=Vector3.Right;
                 float? padY=null;Node3D? pad=null;
                 async Task Fixture()
                 {
                     GD.Seed(seed);
                     CancelSharedSessions("Fixture reset");casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();moriPillar.Cancel();
                     pet=role=="Mori" ? Subject() : AutonomyTwinProbe.Twin("Host");pet.GardenEggs.Clear();pet.BagFruit=3;
-                    if(role=="Mori")pet.GardenEggs.Add(new(){Id="pm-host",Hatched=true,Color="White",X=60,Z=40,Chao=AutonomyTwinProbe.Twin("Host")});
-                    else pet.GardenEggs.Add(new(){Id="pm-twin",Hatched=true,Color="White",X=60,Z=40,Chao=Subject()});
-                    petZone=GardenZone.Garden;heldChao=null;heldCompanion=null;mainActivity=null;
+                    if(role=="Mori")pet.GardenEggs.Add(new(){Id="pm-host",Hatched=true,Color="White",X=60,Z=40,Tamagochi=AutonomyTwinProbe.Twin("Host")});
+                    else pet.GardenEggs.Add(new(){Id="pm-twin",Hatched=true,Color="White",X=60,Z=40,Tamagochi=Subject()});
+                    petZone=GardenZone.Garden;heldTamagochi=null;heldCompanion=null;mainActivity=null;
                     SwitchZone(GardenZone.Garden,restoring:true);
                     if(role=="Mori")
                     {
@@ -120,14 +120,14 @@ public partial class GardenGame
                     at.Y=SurfaceAt(at);
                     player.Position=at;player.ResetPhysicsInterpolation();Face(layer.Body.Position);
                 }
-                void Call(){if(role=="Companion")team!.Command("Call",player.Position);else CallChao();}
+                void Call(){if(role=="Companion")team!.Command("Call",player.Position);else CallTamagochi();}
 
                 await Fixture();
                 var state=layer.State!;
                 row["start"]=start.ToString();row["direction"]=dir.ToString();
                 row["contactPad"]=padY is float padTop ? new{height=padTop,width=10,length=7} : null;
-                row["body"]=new{stage=state.LifeStage,shape=ChaoBody.Collider(layer.Body)?.Shape?.GetClass(),
-                    soleOffset=ChaoBody.FeetY(layer.Body)-layer.Body.Position.Y};
+                row["body"]=new{stage=state.LifeStage,shape=TamagochiBody.Collider(layer.Body)?.Shape?.GetClass(),
+                    soleOffset=TamagochiBody.FeetY(layer.Body)-layer.Body.Position.Y};
                 row["levelAlong18m"]=Enumerable.Range(0,19).Select(i=>start+dir*i).Select(p=>role=="Companion" ? team!.Navigation.Height(p.X,p.Z) : Floor(p))
                     .Aggregate((min:float.MaxValue,max:float.MinValue),(a,h)=>(Mathf.Min(a.min,h),Mathf.Max(a.max,h))) is var lv ? lv.max-lv.min : 0;
 
@@ -136,7 +136,7 @@ public partial class GardenGame
                 PlayerAt(start-dir*1.1f);await Frames(2);
                 bool offered=NearestPickup()==layer.Body;
                 Interact();await Frames((int)(PickupDuration/dt)+5);
-                bool held=layer.Held;string? heldPose=(layer.Art as ImportedChao)?.PoseKind.ToString();
+                bool held=layer.Held;string? heldPose=(layer.Art as ImportedTamagochi)?.PoseKind.ToString();
                 throwForCheck=false;Interact();throwForCheck=null;
                 int release=await Until(()=>!layer.Held,240);
                 float recoveryAtRelease=state.Carry.RecoveryRemaining;
@@ -149,7 +149,7 @@ public partial class GardenGame
                 },90);
                 int resume=await Until(()=>layer.Motion.GroundSpeed>.1f,60*20);
                 row["pickup"]=new{offered,held,heldPose,releaseFrames=release,setDown=state.Carry.LastSetDown,
-                    floorGap=layer.Body.Position.Y-Floor(layer.Body.Position),feetGap=ChaoBody.FeetY(layer.Body)-Floor(layer.Body.Position),
+                    floorGap=layer.Body.Position.Y-Floor(layer.Body.Position),feetGap=TamagochiBody.FeetY(layer.Body)-Floor(layer.Body.Position),
                     recoveryAtRelease,recoveryFrames,movedWhileRecovering,firstStepFrames=recoveryFrames+resume};
                 if(recoveryFrames is <71 or >72 || movedWhileRecovering)
                     throw new Exception($"{role}: set-down recovery was {recoveryFrames} frames, moved={movedWhileRecovering}");
@@ -166,7 +166,7 @@ public partial class GardenGame
                 bool flying=layer.InFlight;
                 if(!flying)throw new Exception($"{role}: throw input did not start flight");
                 int flight=await Until(()=>!layer.InFlight,600);
-                bool lying=layer.Distress.Busy;string? pose=(layer.Art as ImportedChao)?.PoseKind.ToString();
+                bool lying=layer.Distress.Busy;string? pose=(layer.Art as ImportedTamagochi)?.PoseKind.ToString();
                 string emotionAfterThrow=state.Mood.Snapshot.DominantEmotion.ToString();
                 var landed=layer.Body.Position;
                 int reaction=await Until(()=>!layer.Distress.Busy,900);
@@ -185,7 +185,7 @@ public partial class GardenGame
                     PlayerAt(start+dir*distance);await Frames(1);
                     string refusal=$"canAct {state.CanAct} responds {state.RespondsToCall} flight {layer.InFlight} reserved {layer.Reserved} held {layer.Held}";
                     Call();bool answered=layer.Autonomy.Called;float maxSpeed=0;string? routeAtHalf=null;int seen=0;
-                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);if(++seen==60)routeAtHalf=Member() is {} m ? $"{m.RouteDebug}; intent {m.Intent}; busy {m.Busy}; pose {(layer.Art as ImportedChao)?.PoseKind}; distress {layer.Distress.Busy}" : null;return !layer.Autonomy.Called;},60*16);
+                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);if(++seen==60)routeAtHalf=Member() is {} m ? $"{m.RouteDebug}; intent {m.Intent}; busy {m.Busy}; pose {(layer.Art as ImportedTamagochi)?.PoseKind}; distress {layer.Distress.Busy}" : null;return !layer.Autonomy.Called;},60*16);
                     var gap=layer.Body.Position-player.Position;gap.Y=0;
                     calls.Add(new{distance,answered,callFrames=frames,maxSpeed,meanSpeed=frames>0 ? (distance-gap.Length())/(frames/60f) : 0,remaining=gap.Length(),before=refusal,route=routeAtHalf});
                 }
@@ -196,7 +196,7 @@ public partial class GardenGame
                     await Place(start);state.Energy=80;state.Fullness=80;
                     PlayerAt(start+dir*8);await Frames(1);
                     Call();bool answered=layer.Autonomy.Called;float maxSpeed=0;bool crawled=false;
-                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);crawled|=(layer.Art as ImportedChao)?.PoseKind==ChaoPoseKind.Crawl;return !layer.Autonomy.Called;},60*30);
+                    int frames=await Until(()=>{maxSpeed=Mathf.Max(maxSpeed,layer.Motion.GroundSpeed);crawled|=(layer.Art as ImportedTamagochi)?.PoseKind==TamagochiPoseKind.Crawl;return !layer.Autonomy.Called;},60*30);
                     var gap=layer.Body.Position-player.Position;gap.Y=0;
                     row["crawlCall"]=new{answered,callFrames=frames,maxSpeed,meanSpeed=frames>0 ? (8-gap.Length())/(frames/60f) : 0,crawled,remaining=gap.Length()};
                     state.Run=run;
@@ -208,9 +208,9 @@ public partial class GardenGame
                 Call();bool calledBefore=layer.Autonomy.Called;
                 float bond=state.Bond;
                 PetFriend();
-                bool session=pettedChao?.Body==layer.Body;
+                bool session=pettedTamagochi?.Body==layer.Body;
                 row["pet"]=new{session,calledBefore,calledAfter=layer.Autonomy.Called,bondChange=state.Bond-bond};
-                await Until(()=>pettedChao==null,600);
+                await Until(()=>pettedTamagochi==null,600);
 
                 // 5. Offering a bag fruit.
                 await Place(start);
@@ -223,18 +223,18 @@ public partial class GardenGame
                     world.AddChild(fruit);heldFruit=fruit;fruit.Hold(HandPosition());pet.BagFruit--;
                 }
                 bool given=false;int bites=0;
-                int firstBite=await Until(()=>{given|=offeredChao?.Body==layer.Body;bites=heldFruit?.Bites ?? bites;return bites>0 || heldFruit==null;},60*30);
+                int firstBite=await Until(()=>{given|=offeredTamagochi?.Body==layer.Body;bites=heldFruit?.Bites ?? bites;return bites>0 || heldFruit==null;},60*30);
                 row["offer"]=new{canOffer,given,firstBiteFrames=firstBite,bites,fullnessChange=state.Fullness-fullness};
-                if(offeredChao!=null)FinishOffer();
+                if(offeredTamagochi!=null)FinishOffer();
                 if(heldFruit is {} rest){rest.Regrow();heldFruit=null;}
                 eatTime=offerTime=thinkTime=0;
 
-                // 6. Sleep and rest: a tired Chao left alone.
+                // 6. Sleep and rest: a tired Tamagochi left alone.
                 // The player is placed first and stands still, so the expedition does not read the
-                // placement as a moving player (Follow order); then the Chao starts idle.
+                // placement as a moving player (Follow order); then the Tamagochi starts idle.
                 PlayerAt(start-dir*6);await Frames(60);state.Energy=8;state.Fullness=80;await Place(start,idle:true);
                 var sleepChoices=new List<object>();
-                ChaoDecisionSnapshot? lastSleepChoice=state.ExpeditionDecision;var sleepTrace=new List<string>();int sleepWatch=0;
+                TamagochiDecisionSnapshot? lastSleepChoice=state.ExpeditionDecision;var sleepTrace=new List<string>();int sleepWatch=0;
                 int asleep=await Until(()=>
                 {
                     if(state.ExpeditionDecision is {} choice && !ReferenceEquals(choice,lastSleepChoice))
@@ -264,10 +264,10 @@ public partial class GardenGame
 
                 // 8. Scene change: the same PetState survives the zone switch unchanged.
                 await Place(start);
-                var before=(state.Energy,state.Fullness,state.Fun,state.Bond,state.Run,state.Joy);var sameState=state;bool freeGrip=!ChaoGrip.Owned(layer.Art);
+                var before=(state.Energy,state.Fullness,state.Fun,state.Bond,state.Run,state.Joy);var sameState=state;bool freeGrip=!TamagochiGrip.Owned(layer.Art);
                 if(role=="Companion"){petZone=GardenZone.Garden;SwitchZone(GardenZone.Garden,restoring:true);await Frames(2);}
                 else{SwitchZone(GardenZone.Garden,restoring:true);await Frames(2);}
-                var after=role=="Mori" ? pet : pet.GardenEggs.Single(e=>e.Id=="pm-twin").Chao!;
+                var after=role=="Mori" ? pet : pet.GardenEggs.Single(e=>e.Id=="pm-twin").Tamagochi!;
                 row["sceneChange"]=new{sameState=ReferenceEquals(after,sameState),
                     drift=Mathf.Abs(after.Energy-before.Energy)+Mathf.Abs(after.Fullness-before.Fullness)+Mathf.Abs(after.Fun-before.Fun)+Mathf.Abs(after.Bond-before.Bond)+Mathf.Abs(after.Joy-before.Joy),
                     runKept=after.Run==before.Run,gripsFree=freeGrip};
@@ -276,10 +276,10 @@ public partial class GardenGame
             string json=JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true});
             File.WriteAllText(Path.Combine(directory,"pair-matrix.json"),json);
             if(contactPad)ComparePairMatrix(json,adult);
-            GD.Print("CHAO_PAIR_MATRIX_OK: "+Path.Combine(directory,"pair-matrix.json"));
+            GD.Print("TAMAGOCHI_PAIR_MATRIX_OK: "+Path.Combine(directory,"pair-matrix.json"));
             GetTree().Quit();
         }
-        catch(Exception error){GD.PushError("CHAO_PAIR_MATRIX_FAILED: "+error);GetTree().Quit(1);}
+        catch(Exception error){GD.PushError("TAMAGOCHI_PAIR_MATRIX_FAILED: "+error);GetTree().Quit(1);}
     }
 
     // Numeric tolerances between Mori, resident and companion on the identical contact pad.
@@ -324,7 +324,7 @@ public partial class GardenGame
         Each("cocoon.physiologySteps",v=>v.GetInt32()==600,"is not one physiology step per frame");
         Near("cocoon.energyPerSecond",1e-4);Near("cocoon.fullnessPerSecond",1e-4);Near("cocoon.funPerSecond",1e-4);
         Same("sceneChange.sameState");Same("sceneChange.runKept");Same("sceneChange.gripsFree");Near("sceneChange.drift",1e-4);Each("sceneChange.drift",v=>v.GetDouble()<.05,"state drifted beyond two physiology frames across the zone switch");
-        foreach(var line in lines)GD.Print("CHAO_PAIR_COMPARE "+(adult ? "adult " : "young ")+line);
+        foreach(var line in lines)GD.Print("TAMAGOCHI_PAIR_COMPARE "+(adult ? "adult " : "young ")+line);
         if(failures.Count>0)throw new Exception("pair matrix tolerances: "+string.Join("; ",failures));
     }
 }

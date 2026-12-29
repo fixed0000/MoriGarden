@@ -8,7 +8,7 @@ namespace Mori.Tiny;
 
 // Builds the visible map of one area from its TinyAreaDefinition (nothing is hand-placed in a scene):
 //   AreaRoot ── Ground (composed tiles) ── Water (sparkles) ── GroundDecor (flat props, gate rings)
-//            ── World (Y-sorted: standing props, creatures, Chao and the player, by their feet)
+//            ── World (Y-sorted: standing props, creatures, Tamagochi and the player, by their feet)
 //            ── Foreground ── Labels ── Tint (CanvasModulate)
 // The previous area's nodes are freed by the caller; ground pictures are cached per area and reused.
 public static class TinyAreaRenderer

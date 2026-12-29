@@ -55,7 +55,7 @@ public static partial class TinyAreas
                 new TinyArrival("plaza-meadow",V(1290,1450),V(0,-1)),
                 new TinyArrival("greenhouse-meadow",V(1400,410),V(0,1))},
             RestSpots=new[]{M(-8,6)+V(0,55),V(1540,1215)},
-            ChaoSlots=new[]{V(1250,1250),V(1350,1300),V(1180,1400)},
+            TamagochiSlots=new[]{V(1250,1250),V(1350,1300),V(1180,1400)},
             Creatures=new[]{
                 // WildlifeHabitats (meadow): home and radius mapped from the 3D habitat.
                 new TinyCreatureSpawn("rabbit","meadow-grass-rabbit",M(-7,15),150,TinyCreatureMotion.Wander,Collectable:true),

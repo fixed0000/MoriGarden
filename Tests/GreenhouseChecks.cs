@@ -48,7 +48,7 @@ internal static class GreenhouseChecks
         check(full.FruitCount(FruitKinds.Moonblossom)==1 && FruitKinds.Special.Length==4,"Rare harvests keep their identity in the existing bag without changing the four birth favorites");
         var beginner=new PetState { Curiosity=-50,Initiative=0,Intelligence=0,Energy=90 };
         var expert=new PetState { Curiosity=90,Initiative=900,Intelligence=950,Energy=90 };
-        check(PuzzleReasoning.ActionChance(beginner)>.05f && PuzzleReasoning.ActionChance(expert)>PuzzleReasoning.ActionChance(beginner)*3,"Even inexperienced Chao can try; intelligence and initiative strongly influence independent actions");
+        check(PuzzleReasoning.ActionChance(beginner)>.05f && PuzzleReasoning.ActionChance(expert)>PuzzleReasoning.ActionChance(beginner)*3,"Even inexperienced Tamagochi can try; intelligence and initiative strongly influence independent actions");
         var learned=new PetState { Intelligence=950,Initiative=beginner.Initiative,Energy=beginner.Energy,Curiosity=beginner.Curiosity };
         check(PuzzleReasoning.Deliberation(learned).Seconds==PuzzleReasoning.Deliberation(beginner).Seconds &&
             PuzzleReasoning.Deliberation(expert).Seconds<PuzzleReasoning.Deliberation(beginner).Seconds,

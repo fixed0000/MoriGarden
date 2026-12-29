@@ -15,7 +15,7 @@ public partial class GardenGame
         {
             SetPhysicsProcess(false);
             const float dt = 1f / 60;
-            var bed = ChaoRest.Bed + new Vector3(-.39f, .43f, .33f);
+            var bed = TamagochiRest.Bed + new Vector3(-.39f, .43f, .33f);
             pet.IsEgg = false;
             pet.Energy = 55;
             pet.Fullness = 95;
@@ -24,13 +24,13 @@ public partial class GardenGame
             friend.Visible = true;
             var resident = new GardenEgg {
                 Position = new(22, 0, 19), BedSpaces = bedSpaces,
-                Data = new GardenEggState { Id = "sleep-guest", Hatched = true, Chao = new PetState { Energy = 55, Fullness = 95 } }
+                Data = new GardenEggState { Id = "sleep-guest", Hatched = true, Tamagochi = new PetState { Energy = 55, Fullness = 95 } }
             };
             world.AddChild(resident);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
 
-            void Exercise(CharacterBody3D body, ChaoRest rest, Func<bool> asleep, Func<bool> airborne,
+            void Exercise(CharacterBody3D body, TamagochiRest rest, Func<bool> asleep, Func<bool> airborne,
                 Action start, Action step, Action pickup)
             {
                 body.Position = bed;
@@ -66,8 +66,8 @@ public partial class GardenGame
                 Require(!asleep() && !rest.HasBedReservation, "pickup wakes and clears the reservation");
             }
 
-            Exercise(friend, moriRest, () => sleeping, () => chaoMotion.Airborne,
-                () => { MainActivity.CancelAction("Sleep fixture setup");chaoMotion.Reset();moriRest.Request(friend.Position);sleeping=true;napRemaining=35; },
+            Exercise(friend, moriRest, () => sleeping, () => tamagochiMotion.Airborne,
+                () => { MainActivity.CancelAction("Sleep fixture setup");tamagochiMotion.Reset();moriRest.Request(friend.Position);sleeping=true;napRemaining=35; },
                 () => MoveFriend(dt), () => { StandBesideForPickup(friend, friend.Position); Interact(); });
             resident.CheckSleepSupportFixture((rest, start, airborne) =>
                 Exercise(resident, rest, () => resident.Asleep, airborne, start,
@@ -87,13 +87,13 @@ public partial class GardenGame
 
 public partial class GardenEgg
 {
-    internal void CheckSleepSupportFixture(Action<ChaoRest, Action, Func<bool>> check)
+    internal void CheckSleepSupportFixture(Action<TamagochiRest, Action, Func<bool>> check)
     {
         check(rest, () => {
             ActivityAdapter.CancelAction("Sleep fixture setup");
             motion.Reset();
             rest.Request(Position);
-            autonomy.FallAsleep(Data.Chao);
+            autonomy.FallAsleep(Data.Tamagochi);
         }, () => motion.Airborne);
     }
 }

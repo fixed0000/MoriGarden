@@ -52,11 +52,11 @@ public partial class GardenGame
             const float dt=1f/60;
             var novice=new PetState();
             novice.EnsureStatistics();
-            var profile=ChaoTraversalProfile.WaterJump(novice);
-            if(!ChaoMotion.TryJumpLanding(jumper,profile,Vector3.Right,dt,out var landing) ||
+            var profile=TamagochiTraversalProfile.WaterJump(novice);
+            if(!TamagochiMotion.TryJumpLanding(jumper,profile,Vector3.Right,dt,out var landing) ||
                 landing.X<bridge.Landings[0].X-.05f || Mathf.Abs(landing.Y-gap.Y)>.04f)
                 throw new Exception($"Bridge gap does not have a reachable predicted landing: {landing}");
-            var motion=new ChaoMotion {GardenPond=false};
+            var motion=new TamagochiMotion {GardenPond=false};
             if(!motion.LaunchWaterJump(jumper,Vector3.Right,novice,false))
                 throw new Exception("Bridge lip does not support the launch");
             for(int step=0;step<180 && motion.Airborne;step++)

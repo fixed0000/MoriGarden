@@ -8,12 +8,12 @@ import tkinter as tk
 directory = Path(os.environ["MORI_EDITOR_DIRECTORY"])
 if directory.name != "stats-preview":
     raise RuntimeError("Live tests require the separate stats-preview garden")
-spec = importlib.util.spec_from_file_location("chao_editor", Path(__file__).resolve().parents[1]/"Tools"/"chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor", Path(__file__).resolve().parents[1]/"Tools"/"tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 window = tk.Tk()
-editor = module.ChaoEditor(window)
-window.title("Chao Editor — automated test")
+editor = module.TamagochiEditor(window)
+window.title("Tamagochi Editor — automated test")
 results = []
 steps = iter(("S", "E", "C"))
 deadline = 150
@@ -30,7 +30,7 @@ def step():
                 window.after(100,step)
                 return
             state=editor.read()
-            row=next(row for row in state["chao"] if row["id"]==editor.selected)
+            row=next(row for row in state["tamagochi"] if row["id"]==editor.selected)
             actual=row["statistics"]["Run"]
             expected=99*(13+3*"EDCBAS".index(waiting))
             if actual["Grade"]!="EDCBAS".index(waiting) or actual["Level"]!=99 or actual["Points"]!=expected:

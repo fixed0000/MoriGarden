@@ -64,7 +64,7 @@ public sealed class TinySaveSession : IDisposable
         }
         else
         {
-            Garden=DemoGarden();Demo=true;Status="No MoriGarden save found: demo Chao. Saving is off.";
+            Garden=DemoGarden();Demo=true;Status="No MoriGarden save found: demo Tamagochi. Saving is off.";
         }
         Writable=ownsLock && !Demo;
         if(!ownsLock)Status=lockMessage;
@@ -99,21 +99,21 @@ public sealed class TinySaveSession : IDisposable
         catch(IOException){}
     }
 
-    // Stable identities of the Chao that can live in the 2D garden (hatched, not cocooned).
-    public IReadOnlyList<(string Id,PetState Chao)> Residents
+    // Stable identities of the Tamagochi that can live in the 2D garden (hatched, not cocooned).
+    public IReadOnlyList<(string Id,PetState Tamagochi)> Residents
     {
         get
         {
             var list=new List<(string,PetState)>();if(Garden==null)return list;
             if(Garden.CanAct)list.Add(("main",Garden));
-            // One entry per stable ID: "main" is the root Chao only, and a repeated egg ID is never listed twice.
+            // One entry per stable ID: "main" is the root Tamagochi only, and a repeated egg ID is never listed twice.
             var seen=new HashSet<string>{"main"};
-            foreach(var egg in Garden.GardenEggs)if(egg.Hatched && egg.Chao is {CanAct:true} chao && !string.IsNullOrWhiteSpace(egg.Id) && seen.Add(egg.Id))list.Add((egg.Id,chao));
+            foreach(var egg in Garden.GardenEggs)if(egg.Hatched && egg.Tamagochi is {CanAct:true} tamagochi && !string.IsNullOrWhiteSpace(egg.Id) && seen.Add(egg.Id))list.Add((egg.Id,tamagochi));
             return list;
         }
     }
-    public PetState? Find(string id)=>Residents.FirstOrDefault(r=>r.Id==id).Chao;
-    // Garden members that cannot act yet: eggs (no PetState until hatched, or the root Chao as an egg)
+    public PetState? Find(string id)=>Residents.FirstOrDefault(r=>r.Id==id).Tamagochi;
+    // Garden members that cannot act yet: eggs (no PetState until hatched, or the root Tamagochi as an egg)
     // and cocoons. They stay in the data and are shown as still pictures with their status.
     public IReadOnlyList<(string Id,string Status,string Color,PetState? State)> Resting
     {
@@ -127,7 +127,7 @@ public sealed class TinySaveSession : IDisposable
             {
                 if(string.IsNullOrWhiteSpace(egg.Id) || !seen.Add(egg.Id))continue;
                 if(!egg.Hatched)list.Add((egg.Id,"Egg",egg.Color,null));
-                else if(egg.Chao is {CanAct:false} chao)list.Add((egg.Id,chao.LifeStage,egg.Color,chao));
+                else if(egg.Tamagochi is {CanAct:false} tamagochi)list.Add((egg.Id,tamagochi.LifeStage,egg.Color,tamagochi));
             }
             return list;
         }
@@ -166,8 +166,8 @@ public sealed class TinySaveSession : IDisposable
     }
 }
 
-// 2D-only data: the current map, the selected Chao, where the player is and in which map and where
-// each Chao stands. Separate from PetState, so 3D positions and PetState.ManualLocation are never touched.
+// 2D-only data: the current map, the selected Tamagochi, where the player is and in which map and where
+// each Tamagochi stands. Separate from PetState, so 3D positions and PetState.ManualLocation are never touched.
 // Version 2. Version 1 (only {SelectedId, Positions: id → [x, y]} in the old one-screen garden) is still
 // read: its positions become garden places marked Legacy, which the game maps into the new garden.
 public sealed class TinyPlace
@@ -187,7 +187,7 @@ public sealed class TinyLayoutState
     public string? CurrentAreaId {get;set;}
     public string? SelectedId {get;set;}
     public TinyPlace? Player {get;set;}
-    public Dictionary<string,TinyPlace> Chao {get;set;}=new(StringComparer.Ordinal);
+    public Dictionary<string,TinyPlace> Tamagochi {get;set;}=new(StringComparer.Ordinal);
     // Version 1 only (read, never written).
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string,float[]>? Positions {get;set;}
@@ -202,14 +202,14 @@ public sealed class TinyLayoutState
             var state=JsonSerializer.Deserialize<TinyLayoutState>(File.ReadAllText(path));
             if(state==null){problem="tiny-layout.json is empty.";return new();}
             if(state.Version is not (1 or CurrentVersion)){problem=$"tiny-layout.json version {state.Version} is not supported.";return new();}
-            var chao=new Dictionary<string,TinyPlace>(StringComparer.Ordinal);
+            var tamagochi=new Dictionary<string,TinyPlace>(StringComparer.Ordinal);
             if(state.Version==1)
             {
                 foreach(var (id,p) in state.Positions ?? new())
-                    if(!string.IsNullOrWhiteSpace(id) && p is {Length:2} && float.IsFinite(p[0]) && float.IsFinite(p[1]))chao[id]=new TinyPlace{AreaId="garden",X=p[0],Y=p[1],Legacy=true};
+                    if(!string.IsNullOrWhiteSpace(id) && p is {Length:2} && float.IsFinite(p[0]) && float.IsFinite(p[1]))tamagochi[id]=new TinyPlace{AreaId="garden",X=p[0],Y=p[1],Legacy=true};
             }
-            else foreach(var (id,place) in state.Chao ?? new())if(!string.IsNullOrWhiteSpace(id) && place is {Valid:true})chao[id]=place;
-            state.Chao=chao;state.Positions=null;state.Version=CurrentVersion;
+            else foreach(var (id,place) in state.Tamagochi ?? new())if(!string.IsNullOrWhiteSpace(id) && place is {Valid:true})tamagochi[id]=place;
+            state.Tamagochi=tamagochi;state.Positions=null;state.Version=CurrentVersion;
             if(state.Player is {Valid:false})state.Player=null;
             return state;
         }

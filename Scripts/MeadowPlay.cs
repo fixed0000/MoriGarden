@@ -13,7 +13,7 @@ internal abstract class MeadowPlay
     internal sealed class Runner(ExpeditionCompanion pet)
     {
         internal ExpeditionCompanion Pet { get; }=pet;
-        internal ChaoAction? Action;
+        internal TamagochiAction? Action;
         internal Stage Stage;
         internal float Time,Look;
         internal bool Dropped,Lucky;
@@ -34,11 +34,11 @@ internal abstract class MeadowPlay
     { this.world=world;this.nav=nav;this.team=team;this.finds=finds;random=new(seed); }
 
     protected bool Free(ExpeditionCompanion pet,float energy=32)=>!pet.Busy && !pet.FollowingOrder && pet.ReadyForDiscovery && pet.Pet.State.CanAct && pet.Pet.State.Energy>energy && !finds.HasSession(pet) &&
-        pet.Partner==null && !ChaoDecisionEngine.CriticalNeed(pet.Pet.State) && ExpeditionCompanion.Flat(pet.Body.Position,centre)<room+2;
+        pet.Partner==null && !TamagochiDecisionEngine.CriticalNeed(pet.Pet.State) && ExpeditionCompanion.Flat(pet.Body.Position,centre)<room+2;
     protected Runner Begin(ExpeditionCompanion pet,string doing,string action,string target,string available,string why)
     {
         var runner=new Runner(pet);pet.Partner=null;pet.Play=doing;
-        pet.Pet.State.ExpeditionDecision=new("Expedition / Play",new(new(action,target,ChaoFeasibility.Routine,available,24),why),Array.Empty<ChaoOptionScore>());
+        pet.Pet.State.ExpeditionDecision=new("Expedition / Play",new(new(action,target,TamagochiFeasibility.Routine,available,24),why),Array.Empty<TamagochiOptionScore>());
         pet.SetIntent(ExpeditionIntent.Explore,pet.Body.Position,40,owner:GetType().Name,cancel:(outcome,reason)=>{Drop(runner);pet.EndAction(runner.Action,outcome,reason);});
         runner.Action=pet.Action;runners.Add(runner);return runner;
     }
@@ -46,12 +46,12 @@ internal abstract class MeadowPlay
     protected void Drop(Runner runner)
     {
         if(runner.Dropped)return;runner.Dropped=true;runner.Pet.Play=null;
-        ImportedChao.EndFindPose(runner.Pet.Art,runner);ImportedChao.ReleaseAttention(runner.Pet.Art,Owner(runner));Idea(runner,null);
+        ImportedTamagochi.EndFindPose(runner.Pet.Art,runner);ImportedTamagochi.ReleaseAttention(runner.Pet.Art,Owner(runner));Idea(runner,null);
         Dropped(runner);
     }
     protected void Finish(Runner runner,string result,float pause=2)
     {
-        var pet=runner.Pet;Drop(runner);pet.EndAction(runner.Action,ChaoActionOutcome.Success,result);
+        var pet=runner.Pet;Drop(runner);pet.EndAction(runner.Action,TamagochiActionOutcome.Success,result);
         pet.SetIntent(ExpeditionIntent.Observe,pet.Body.Position,pause);
     }
     // Something else owns the Pet now, it is tired, or the player has gone on.
@@ -65,21 +65,21 @@ internal abstract class MeadowPlay
     {
         var pet=runner.Pet;bool own=pet.Lifecycle.Owns(runner.Action);Drop(runner);
         if(!own)return;
-        pet.EndAction(runner.Action,ChaoActionOutcome.Cancelled,why);if(!pet.Held && !pet.InFlight)pet.SetIntent(ExpeditionIntent.Observe,pet.Body.Position,1);
+        pet.EndAction(runner.Action,TamagochiActionOutcome.Cancelled,why);if(!pet.Held && !pet.InFlight)pet.SetIntent(ExpeditionIntent.Observe,pet.Body.Position,1);
     }
     internal virtual void End()
     {
         foreach(var runner in runners.ToArray())Drop(runner);
         runners.Clear();
     }
-    protected ChaoAttentionOwner Owner(Runner runner)=>runner.Action is {} action ? new(GetType().Name,action.Id) : ChaoAttentionOwner.Runtime(GetType().Name);
+    protected TamagochiAttentionOwner Owner(Runner runner)=>runner.Action is {} action ? new(GetType().Name,action.Id) : TamagochiAttentionOwner.Runtime(GetType().Name);
     protected void Idea(Runner runner,string? sign,bool happy=false)=>runner.Pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(Owner(runner),sign,happy,sign==null ? null : runner.Action);
     protected static void Enter(Runner runner,Stage stage,bool stays=true)
-    { runner.Stage=stage;runner.Time=0;ImportedChao.EndFindPose(runner.Pet.Art,runner);if(stays)runner.Pet.UpdateGoal(runner.Pet.Body.Position); }
-    protected void Show(Runner runner,ChaoFindGesture gesture,float time,float seconds,float dt)
+    { runner.Stage=stage;runner.Time=0;ImportedTamagochi.EndFindPose(runner.Pet.Art,runner);if(stays)runner.Pet.UpdateGoal(runner.Pet.Body.Position); }
+    protected void Show(Runner runner,TamagochiFindGesture gesture,float time,float seconds,float dt)
     {
-        ImportedChao.ReleaseAttention(runner.Pet.Art,Owner(runner));ImportedChao.FindPose(runner.Pet.Art,runner,gesture,time,seconds,runner.Action);
-        if(ImportedChao.FindSound(gesture,time-dt,time) is {} cue)ChaoSounds.Play(runner.Pet.Art,cue);
+        ImportedTamagochi.ReleaseAttention(runner.Pet.Art,Owner(runner));ImportedTamagochi.FindPose(runner.Pet.Art,runner,gesture,time,seconds,runner.Action);
+        if(ImportedTamagochi.FindSound(gesture,time-dt,time) is {} cue)TamagochiSounds.Play(runner.Pet.Art,cue);
     }
     protected string EventId(string what,ExpeditionCompanion pet)=>what+"-"+pet.Pet.Id+"-"+finds.Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
 }

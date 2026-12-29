@@ -57,7 +57,7 @@ public static partial class TinyAreas
             Gates=new[]{new TinyGate("garden-plaza",V(1250,450),44,V(0,-1))},
             Arrivals=new[]{new TinyArrival("plaza-garden",V(1265,585),V(0,1))},
             RestSpots=new[]{V(1500,1095),V(560,1160)},
-            ChaoSlots=new[]{V(1360,800),V(1600,900),V(1800,1010),V(1200,1010),V(1450,1250),V(1720,1180),V(1020,850),V(2050,960),V(900,1160),V(2210,1110),V(1560,720),V(1270,1360)},
+            TamagochiSlots=new[]{V(1360,800),V(1600,900),V(1800,1010),V(1200,1010),V(1450,1250),V(1720,1180),V(1020,850),V(2050,960),V(900,1160),V(2210,1110),V(1560,720),V(1270,1360)},
             Creatures=new[]{
                 // The six training animals of the 3D garden (TrainingAnimal: a slow circle around home).
                 new TinyCreatureSpawn("penguin","garden-swim",V(640,700),38,TinyCreatureMotion.Orbit),

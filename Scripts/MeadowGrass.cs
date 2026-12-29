@@ -156,5 +156,5 @@ internal partial class MeadowGrass : Node3D
         }
         skin.SetShaderParameter("walkers",walkers);
     }
-    private static readonly string[] Parting={"garden_player","GardenChao"};
+    private static readonly string[] Parting={"garden_player","GardenTamagochi"};
 }

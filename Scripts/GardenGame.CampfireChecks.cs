@@ -20,14 +20,14 @@ public partial class GardenGame
             GetWindow().Title="MoriGarden — Isolated campfire check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("CAMPFIRE: "+description);}
             pet.GardenEggs.Clear();
-            pet.GardenEggs.Add(new(){Id="camp-a",Hatched=true,Color="Yellow",Chao=new(){Name="Fern",Personality=new(){Energetic=-40,Chatty=60}}});
-            pet.GardenEggs.Add(new(){Id="camp-b",Hatched=true,Color="Blue",Chao=new(){Name="Pip",Personality=new(){Curious=60}}});
-            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=70;p.Fullness=95;p.Joy=p.Fun=40;p.Curiosity=80;p.Initiative=500;}
-            var pip=pet.GardenEggs[1].Chao!;pip.Skills[ChaoCreativeSkills.Singing.LessonId]=3;
+            pet.GardenEggs.Add(new(){Id="camp-a",Hatched=true,Color="Yellow",Tamagochi=new(){Name="Fern",Personality=new(){Energetic=-40,Chatty=60}}});
+            pet.GardenEggs.Add(new(){Id="camp-b",Hatched=true,Color="Blue",Tamagochi=new(){Name="Pip",Personality=new(){Curious=60}}});
+            foreach(var p in new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!))){p.Run=400;p.Swim=300;p.Bond=90;p.Energy=70;p.Fullness=95;p.Joy=p.Fun=40;p.Curiosity=80;p.Initiative=500;}
+            var pip=pet.GardenEggs[1].Tamagochi!;pip.Skills[TamagochiCreativeSkills.Singing.LessonId]=3;
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();
-            void Knows(string who,string id,ChaoFindFeeling feeling,float liking)=>pet.Expedition.Memory(who).Complete(new(id,MeadowDiscoveries.Find(id)!.Kind,new(0,0,0),10,1,DiscoveryReaction.Inspect),pet,1,new ChaoFindPlan(feeling,liking,Array.Empty<ChaoFindBeat>(),Array.Empty<ChaoFindBeat>()));
+            void Knows(string who,string id,TamagochiFindFeeling feeling,float liking)=>pet.Expedition.Memory(who).Complete(new(id,MeadowDiscoveries.Find(id)!.Kind,new(0,0,0),10,1,DiscoveryReaction.Inspect),pet,1,new TamagochiFindPlan(feeling,liking,Array.Empty<TamagochiFindBeat>(),Array.Empty<TamagochiFindBeat>()));
             var tales=MeadowDiscoveries.All.Where(f=>f.Model is "sunflowers" or "old-well" or "giant-snail-shell").ToArray();
-            Knows("camp-a",tales[0].Id,ChaoFindFeeling.Loves,.9f);Knows("camp-b",tales[0].Id,ChaoFindFeeling.Dislikes,-.6f);Knows("camp-a",tales[1].Id,ChaoFindFeeling.Amazed,.6f);Knows("camp-b",tales[2].Id,ChaoFindFeeling.Likes,.4f);
+            Knows("camp-a",tales[0].Id,TamagochiFindFeeling.Loves,.9f);Knows("camp-b",tales[0].Id,TamagochiFindFeeling.Dislikes,-.6f);Knows("camp-a",tales[1].Id,TamagochiFindFeeling.Amazed,.6f);Knows("camp-b",tales[2].Id,TamagochiFindFeeling.Likes,.4f);
             SwitchZone(GardenZone.Expedition);GD.Seed(5);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;var finds=team.Discoveries;var gate=nav.Nearest(new(0,0,23));
@@ -85,7 +85,7 @@ public partial class GardenGame
             Check(!fire.Lit && !fire.Interest.Available && fire.Seated==0,"The fire has burnt down and everybody got up");
             Check(team.Members.All(m=>pet.Expedition.Memory(m.Pet.Id).Find("camp/gate")==null),"A camp takes no room in the memory of finds");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            Check(team.Members.All(m=>m.Body.FindChild("StoryBubble",true,false)==null && ImportedChao.MouthOpening(m.Art)==0),"No bubble and no open mouth is left");
+            Check(team.Members.All(m=>m.Body.FindChild("StoryBubble",true,false)==null && ImportedTamagochi.MouthOpening(m.Art)==0),"No bubble and no open mouth is left");
             // Taken away in the middle of it.
             fire.Light();for(int i=0;i<60*60 && fire.Seated<2;i++){team.Step(dt,observer,camera);if(i%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
             Check(fire.Seated>=2,"The fire can be lit again");

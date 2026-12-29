@@ -12,8 +12,8 @@ internal sealed class DiscoverySession
     internal Vector3 Spot { get; private set; }
     internal ResourceReservation? Reservation { get; set; }
     // The companion's individual action for this study; the session is its executor.
-    internal ChaoAction? Action { get; }
-    internal ChaoAttentionOwner AttentionOwner { get; }
+    internal TamagochiAction? Action { get; }
+    internal TamagochiAttentionOwner AttentionOwner { get; }
     internal bool Novel { get; }
     internal bool Requested { get; }
     internal ExpeditionCompanion? Guide { get; set; }
@@ -25,8 +25,8 @@ internal sealed class DiscoverySession
     // Visible outcome text once the inspection resolved.
     internal string? Result { get; set; }
     // How it finds out about the object and what it makes of it; decided once, on arrival.
-    internal ChaoFindPlan? Find { get; private set; }
-    internal void Conclude(ChaoFindPlan plan)=>Find=plan;
+    internal TamagochiFindPlan? Find { get; private set; }
+    internal void Conclude(TamagochiFindPlan plan)=>Find=plan;
     internal float InspectSeconds=>Item.Interaction?.InspectSeconds(Pet.Pet.State) ?? Find?.ExamineSeconds ?? 5;
     internal float ReactSeconds=>Completed && Find!=null ? Find.VerdictSeconds : 2;
     internal bool Invited { get; set; }
@@ -37,14 +37,14 @@ internal sealed class DiscoverySession
     private int inviteAttempts;
     private float nextInvitation;
     internal DiscoverySession(ExpeditionCompanion pet,DiscoveryInterest item,DiscoveryPlan plan,Vector3 spot,bool novel,bool requested=false,
-        Action<ChaoActionOutcome,string>? cancel=null)
+        Action<TamagochiActionOutcome,string>? cancel=null)
     {
         Pet=pet;Item=item;Plan=plan;Spot=spot;Novel=novel;Requested=requested;
         pet.Partner=null;pet.SetIntent(ExpeditionIntent.Investigate,pet.Body.Position,150,owner:nameof(DiscoverySession),cancel:cancel);
         Action=pet.Action;
         AttentionOwner=Action is {} owned ? new(nameof(DiscoverySession),owned.Id) :
-            ChaoAttentionOwner.Runtime(nameof(DiscoverySession));
-        Pet.ReportPhase(Action,ChaoActionPhase.Approaching,"Discovery: "+DiscoveryPhase.Notice);
+            TamagochiAttentionOwner.Runtime(nameof(DiscoverySession));
+        Pet.ReportPhase(Action,TamagochiActionPhase.Approaching,"Discovery: "+DiscoveryPhase.Notice);
         pet.TargetTolerance=.2f;
     }
     private DiscoveryPhase AfterThought => Plan.Choice==DiscoveryChoice.Approach ? DiscoveryPhase.Travel : DiscoveryPhase.Observe;
@@ -55,7 +55,7 @@ internal sealed class DiscoverySession
         DiscoveryPresentation.Clear(this);Phase=phase;PhaseTime=0;
         Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : Pet.Body.Position);
         Pet.ReportPhase(Action,phase is DiscoveryPhase.Notice or DiscoveryPhase.Think or DiscoveryPhase.Travel
-            ? ChaoActionPhase.Approaching : ChaoActionPhase.Executing,"Discovery: "+phase);
+            ? TamagochiActionPhase.Approaching : TamagochiActionPhase.Executing,"Discovery: "+phase);
     }
     private void FinishThought(DiscoverySystem system)
     {
@@ -75,14 +75,14 @@ internal sealed class DiscoverySession
             case DiscoveryPhase.Notice:
                 if(PhaseTime>=1.5f)
                 {
-                    if(!ChaoDecisionEngine.BeginThought(Pet.Pet.State,this,Plan.Thought))
+                    if(!TamagochiDecisionEngine.BeginThought(Pet.Pet.State,this,Plan.Thought))
                     {system.Cancel(Pet,"another decision owns the thought");return false;}
                     if(Plan.ThoughtSeconds>0)Enter(DiscoveryPhase.Think);
                     else FinishThought(system);
                 }
                 break;
             case DiscoveryPhase.Think:
-                if(ChaoDecisionEngine.AdvanceThought(Pet.Pet.State,this,dt))
+                if(TamagochiDecisionEngine.AdvanceThought(Pet.Pet.State,this,dt))
                 {
                     FinishThought(system);
                 }
@@ -108,7 +108,7 @@ internal sealed class DiscoverySession
                 if(PhaseTime>=ReactSeconds)
                 {
                     if(Plan.SharePlayer && system.TryAttention(this))
-                    { AttentionSent=true;Enter(DiscoveryPhase.CallPlayer);ChaoSounds.Play(Pet.Art,"voice"); }
+                    { AttentionSent=true;Enter(DiscoveryPhase.CallPlayer);TamagochiSounds.Play(Pet.Art,"voice"); }
                     else Enter(DiscoveryPhase.Settle);
                 }
                 break;

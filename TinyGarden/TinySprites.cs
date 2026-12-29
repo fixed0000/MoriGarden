@@ -15,20 +15,20 @@ public sealed class TinySprites
 {
     public static readonly string[] States={"idle","walk","sit","sleep","eat","happy","sad"};
     public static readonly string[] Directions={"front","back","side"};
-    public const float ChaoHeight=118; // on-screen height of a Chao frame, whatever the PNG size
+    public const float TamagochiHeight=118; // on-screen height of a Tamagochi frame, whatever the PNG size
     private readonly List<string> roots=new();
     private readonly Dictionary<string,Texture2D?> cache=new();
     public int ReplacedPictures {get;private set;}
-    public Color ChaoColour {get;}
-    public TinySprites(Color chaoColour,string? extraRoot=null)
+    public Color TamagochiColour {get;}
+    public TinySprites(Color tamagochiColour,string? extraRoot=null)
     {
-        ChaoColour=chaoColour;
+        TamagochiColour=tamagochiColour;
         string env=extraRoot ?? OS.GetEnvironment("MORI_TINY_ART");
         if(!string.IsNullOrWhiteSpace(env))roots.Add(env);
         roots.Add("user://tiny-garden/art");roots.Add("res://TinyGarden/Art");
     }
     public IReadOnlyList<string> Roots=>roots;
-    // The artist's picture for a name such as "chao/walk_side_0.png", or null.
+    // The artist's picture for a name such as "tamagochi/walk_side_0.png", or null.
     public Texture2D? Find(string name)
     {
         if(cache.TryGetValue(name,out var known))return known;
@@ -80,7 +80,7 @@ public sealed class TinySprites
         if(texture?.GetImage() is {} image && !image.IsEmpty()){image=(Image)image.Duplicate();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);return image;}
         return TinyArt.Ground(surface);
     }
-    // Player frames: player/<state>_<direction>_<n>.png, like the Chao.
+    // Player frames: player/<state>_<direction>_<n>.png, like the Tamagochi.
     public SpriteFrames PlayerFrames()
     {
         var frames=new SpriteFrames();frames.RemoveAnimation("default");
@@ -103,17 +103,17 @@ public sealed class TinySprites
 
     // Frames for one state and direction: <state>_<direction>_<n>.png (n from 0), or <state>.png.
     // Missing directions fall back to front; missing states to the placeholder.
-    public (List<Texture2D> Frames,bool Replaced) ChaoFrames(string state,string direction)
+    public (List<Texture2D> Frames,bool Replaced) TamagochiFrames(string state,string direction)
     {
         foreach(string dir in direction=="front" ? new[]{"front"} : new[]{direction,"front"})
         {
             var list=new List<Texture2D>();
-            for(int i=0;i<24;i++){var t=Find($"chao/{state}_{dir}_{i}.png");if(t==null)break;list.Add(t);}
+            for(int i=0;i<24;i++){var t=Find($"tamagochi/{state}_{dir}_{i}.png");if(t==null)break;list.Add(t);}
             if(list.Count>0)return (list,true);
         }
-        if(Find($"chao/{state}.png") is {} single)return (new(){single},true);
+        if(Find($"tamagochi/{state}.png") is {} single)return (new(){single},true);
         var drawn=new List<Texture2D>();int count=TinyPlaceholders.FrameCount(state);
-        for(int i=0;i<count;i++)drawn.Add(ImageTexture.CreateFromImage(TinyPlaceholders.Chao(state,direction,i,ChaoColour)));
+        for(int i=0;i<count;i++)drawn.Add(ImageTexture.CreateFromImage(TinyPlaceholders.Tamagochi(state,direction,i,TamagochiColour)));
         return (drawn,false);
     }
     public static float Fps(string state)=>state switch{"walk"=>8,"eat"=>4,"happy"=>6,"sleep"=>1.5f,"sad"=>2,"sit"=>1.5f,_=>2};
@@ -123,14 +123,14 @@ public sealed class TinySprites
         foreach(string state in States)foreach(string dir in Directions)
         {
             string anim=state+"_"+dir;frames.AddAnimation(anim);frames.SetAnimationLoop(anim,true);frames.SetAnimationSpeed(anim,Fps(state));
-            var (list,replaced)=ChaoFrames(state,dir);if(replaced)replacedAnimations++;
+            var (list,replaced)=TamagochiFrames(state,dir);if(replaced)replacedAnimations++;
             foreach(var t in list)frames.AddFrame(anim,t);
         }
         // Optional single blink frame per direction (idle eyes closed); placeholders provide one.
         foreach(string dir in Directions)
         {
             string anim="blink_"+dir;frames.AddAnimation(anim);frames.SetAnimationLoop(anim,false);
-            var t=Find($"chao/blink_{dir}_0.png") ?? (dir!="front" ? Find("chao/blink_front_0.png") : null) ?? ImageTexture.CreateFromImage(TinyPlaceholders.Chao("blink",dir,0,ChaoColour));
+            var t=Find($"tamagochi/blink_{dir}_0.png") ?? (dir!="front" ? Find("tamagochi/blink_front_0.png") : null) ?? ImageTexture.CreateFromImage(TinyPlaceholders.Tamagochi("blink",dir,0,TamagochiColour));
             frames.AddFrame(anim,t);
         }
         return frames;

@@ -41,7 +41,7 @@ public sealed class TinyAreaDefinition
     public IReadOnlyList<TinyGate> Gates {get;init;}=Array.Empty<TinyGate>();
     public IReadOnlyList<TinyArrival> Arrivals {get;init;}=Array.Empty<TinyArrival>();
     public IReadOnlyList<Vector2> RestSpots {get;init;}=Array.Empty<Vector2>();
-    public IReadOnlyList<Vector2> ChaoSlots {get;init;}=Array.Empty<Vector2>();
+    public IReadOnlyList<Vector2> TamagochiSlots {get;init;}=Array.Empty<Vector2>();
     public IReadOnlyList<TinyCreatureSpawn> Creatures {get;init;}=Array.Empty<TinyCreatureSpawn>();
     // Camera: preferred zoom at a 1240 × 790 view; it never zooms out past the map edges.
     public float CameraZoom {get;init;}=1;

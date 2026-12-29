@@ -4,12 +4,12 @@ using System.Linq;
 
 namespace Mori;
 
-// G.3B: the Health Center in the Chao Academy's west room. The illness rules and the saved record are
-// ChaoHealth / PetState.Health; the chart's data is ChaoMedicalChart. This part only presents them.
-// G.4: the doctor can be talked to with or without a Chao (talk, the office, the illness guide); a
-// carried Chao is handed to the doctor through the shared ChaoHandoff onto the exam table (the
-// player's hands are free), examined and treated there by the doctor (the very Chao on the table, by
-// its id and live PetState), and taken back afterwards. Leaving the office or the school with a Chao
+// G.3B: the Health Center in the Tamagochi Academy's west room. The illness rules and the saved record are
+// TamagochiHealth / PetState.Health; the chart's data is TamagochiMedicalChart. This part only presents them.
+// G.4: the doctor can be talked to with or without a Tamagochi (talk, the office, the illness guide); a
+// carried Tamagochi is handed to the doctor through the shared TamagochiHandoff onto the exam table (the
+// player's hands are free), examined and treated there by the doctor (the very Tamagochi on the table, by
+// its id and live PetState), and taken back afterwards. Leaving the office or the school with a Tamagochi
 // still on the table gives it back to the player first. The doctor works from a raised step behind the
 // table; the magnifier is held in its paw and the head mirror sits on its head.
 public partial class GardenGame
@@ -29,19 +29,19 @@ public partial class GardenGame
     private PetState? chartState;
     private Camera3D? examCamera;
     private DoctorVisit? doctorVisit;
-    // G.4: the Chao the doctor has on the exam table (null: nobody).
-    private ChaoHandoff? doctorPatient;
+    // G.4: the Tamagochi the doctor has on the exam table (null: nobody).
+    private TamagochiHandoff? doctorPatient;
     private int doctorTalkLine;
     internal const string DoctorName="Dr. Sana";
 
-    // One examination of the Chao on the table: its stable id and its own PetState (never a copy).
+    // One examination of the Tamagochi on the table: its stable id and its own PetState (never a copy).
     private sealed class DoctorVisit
     {
-        internal required string ChaoId;
+        internal required string TamagochiId;
         internal required PetState State;
-        internal required ChaoInteractionLayer Layer;
+        internal required TamagochiInteractionLayer Layer;
         internal float Time;
-        internal ChaoDiagnosis? Diagnosis;
+        internal TamagochiDiagnosis? Diagnosis;
         internal bool Treated;
         internal string Result="";
     }
@@ -52,13 +52,13 @@ public partial class GardenGame
     private bool NearDoctor=>zone==GardenZone.Academy && (FlatDistance(player.Position,AcademyArt.ExamSpot)<1.0f || FlatDistance(player.Position,AcademyArt.ExamTable)<1.25f);
     internal bool Examining=>doctorVisit!=null;
     private static bool InDoctorsOffice(Vector3 at)=>at.X<-4.05f && at.Z>-9.9f && at.Z<-1.3f;
-    private ChaoInteractionLayer? PatientLayer=>doctorPatient?.Layer;
+    private TamagochiInteractionLayer? PatientLayer=>doctorPatient?.Layer;
 
     private void BuildHealthCenterUi(Control ui)
     {
         doctorPanel=Panel(ui,new(300,140,680,420),new Color(.95f,.97f,.94f,.97f));doctorPanel.Hide();
         doctorPanel.MouseFilter=Control.MouseFilterEnum.Stop;
-        Text(doctorPanel,"CHAO ACADEMY · HEALTH CENTER",22,new(22,14,620,34),GardenArt.Ink);
+        Text(doctorPanel,"TAMAGOCHI ACADEMY · HEALTH CENTER",22,new(22,14,620,34),GardenArt.Ink);
         doctorMessage=Text(doctorPanel,"",17,new(24,58,632,210),GardenArt.Ink);doctorMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         Button Add(string text,int x,int y,int width,Action pressed)
         {var b=new Button{Text=text,Position=new(x,y),Size=new(width,42)};doctorPanel.AddChild(b);b.Pressed+=pressed;return b;}
@@ -68,17 +68,17 @@ public partial class GardenGame
         doctorGuide=Add("Illness Guide",374,276,150,IllnessGuide);
         Add("Exit",534,276,122,CloseDoctorPanel);
         // With a patient: hand over, examine and treat, chart, take back.
-        doctorHand=Add("Hand Chao Over",24,326,150,()=>HandToDoctor());
+        doctorHand=Add("Hand Tamagochi Over",24,326,150,()=>HandToDoctor());
         doctorSee=Add("Examine",184,326,150,()=>StartDoctorVisit());
         doctorChart=Add("Medical Chart",344,326,150,()=>OpenMedicalChart());
-        doctorBack=Add("Take Chao Back",504,326,152,()=>TakeBackFromDoctor());
+        doctorBack=Add("Take Tamagochi Back",504,326,152,()=>TakeBackFromDoctor());
 
         chartPanel=Panel(ui,new(150,40,980,640),new Color(.98f,.96f,.9f,.98f));chartPanel.Hide();
         chartPanel.MouseFilter=Control.MouseFilterEnum.Stop;
         chartHeader=Text(chartPanel,"MEDICAL CHART",23,new(22,12,700,34),GardenArt.Ink);
         var close=new Button{Text="Close",Position=new(836,12),Size=new(120,38)};chartPanel.AddChild(close);close.Pressed+=CloseMedicalChart;
         chartTabs=new TabContainer{Position=new(18,58),Size=new(944,566)};chartPanel.AddChild(chartTabs);
-        // Stats: the Chao's own look, its identity and the five abilities from the shared statistics.
+        // Stats: the Tamagochi's own look, its identity and the five abilities from the shared statistics.
         var stats=new Control{Name="Stats"};chartTabs.AddChild(stats);
         var frame=new SubViewportContainer{Position=new(12,14),Size=new(230,300),Stretch=true};stats.AddChild(frame);
         chartPreview=new SubViewport{Size=new(230,300),OwnWorld3D=true,TransparentBg=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};frame.AddChild(chartPreview);
@@ -101,7 +101,7 @@ public partial class GardenGame
     {
         doctorMessage.Text=doctorPatient is {State:{} onTable}
             ? $"{DoctorName}: {onTable.Name} is on the exam table. Shall I examine {onTable.Name}?"
-            : heldChao?.State is {} held
+            : heldTamagochi?.State is {} held
             ? $"{DoctorName}: Hello! Is {held.Name} feeling unwell? Hand {held.Name} over to me and I will take a look."
             : $"{DoctorName}: Hello and welcome to the Health Center! How can I help?";
         RefreshDoctorButtons();
@@ -112,49 +112,49 @@ public partial class GardenGame
     {
         bool onTable=doctorPatient is {Phase:not HandoffPhase.Ended};
         bool ready=doctorPatient is {Phase:HandoffPhase.WithStaff};
-        doctorHand.Disabled=onTable || heldChao?.State==null;
+        doctorHand.Disabled=onTable || heldTamagochi?.State==null;
         doctorSee.Disabled=!ready || doctorVisit!=null;
-        doctorChart.Disabled=!onTable && heldChao?.State==null;
+        doctorChart.Disabled=!onTable && heldTamagochi?.State==null;
         doctorBack.Disabled=!onTable || doctorVisit!=null || HandsBusyForPatient;
     }
-    private bool HandsBusyForPatient=>HandsHoldChao || heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null;
+    private bool HandsBusyForPatient=>HandsHoldTamagochi || heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null;
     private void CloseDoctorPanel(){doctorPanel.Hide();UpdateUi();}
 
     private static readonly string[] DoctorLines=
     {
-        "A Chao that eats well, plays and sleeps enough rarely gets ill.",
-        "If a Chao coughs, sneezes or holds its tummy, bring it to me. Treatment is always free.",
+        "A Tamagochi that eats well, plays and sleeps enough rarely gets ill.",
+        "If a Tamagochi coughs, sneezes or holds its tummy, bring it to me. Treatment is always free.",
         "Most little illnesses pass on their own, but medicine makes them go away at once.",
-        "After a treatment a Chao is protected for a while.",
+        "After a treatment a Tamagochi is protected for a while.",
         "I work up on this step so I can see my patients eye to eye!"
     };
     private void TalkToDoctor(){doctorMessage.Text=$"{DoctorName}: {DoctorLines[doctorTalkLine++%DoctorLines.Length]}";RefreshDoctorButtons();}
     private void AboutTheOffice()
     {
-        doctorMessage.Text=$"{DoctorName}: This is the Health Center of the Chao Academy. Hand your Chao over to me: I examine it on the table, "+
-            "treat an illness with one free visit and keep its medical chart. When we are done, you take your Chao back.";
+        doctorMessage.Text=$"{DoctorName}: This is the Health Center of the Tamagochi Academy. Hand your Tamagochi over to me: I examine it on the table, "+
+            "treat an illness with one free visit and keep its medical chart. When we are done, you take your Tamagochi back.";
         RefreshDoctorButtons();
     }
     private void IllnessGuide()
     {
-        doctorMessage.Text="Illness guide: "+string.Join(" ",ChaoIllnessCatalog.All.Select(k=>$"{k.Title}: {k.Symptom.TrimEnd('.')}."));
+        doctorMessage.Text="Illness guide: "+string.Join(" ",TamagochiIllnessCatalog.All.Select(k=>$"{k.Title}: {k.Symptom.TrimEnd('.')}."));
         RefreshDoctorButtons();
     }
 
-    // ---- Handing the patient over and back (the shared ChaoHandoff) ------------------------------
+    // ---- Handing the patient over and back (the shared TamagochiHandoff) ------------------------------
     private string? HandToDoctorProblem()
     {
         if(doctorPatient!=null)return $"{DoctorName}: I already have {doctorPatient.State.Name} on the table.";
-        if(heldChao is not {State:{} state} || HeldChaoId is not {} id)return "Carry a Chao to the doctor first.";
-        if(ChaoAcademy.AtSchool(pet,id))return $"{state.Name} is in class and cannot leave before the lesson ends.";
-        return ChaoHandoff.Problem(heldChao,id);
+        if(heldTamagochi is not {State:{} state} || HeldTamagochiId is not {} id)return "Carry a Tamagochi to the doctor first.";
+        if(TamagochiAcademy.AtSchool(pet,id))return $"{state.Name} is in class and cannot leave before the lesson ends.";
+        return TamagochiHandoff.Problem(heldTamagochi,id);
     }
     internal bool HandToDoctor()
     {
         if(HandToDoctorProblem() is {} problem){doctorMessage.Text=problem;RefreshDoctorButtons();return false;}
-        var layer=heldChao!;string id=HeldChaoId!;
-        heldChao=null;
-        doctorPatient=ChaoHandoff.Begin(layer,id,"health-center",DoctorName,AcademyArt.ExamPatient,0);
+        var layer=heldTamagochi!;string id=HeldTamagochiId!;
+        heldTamagochi=null;
+        doctorPatient=TamagochiHandoff.Begin(layer,id,"health-center",DoctorName,AcademyArt.ExamPatient,0);
         doctorMessage.Text=$"{DoctorName}: Thank you. Let me put {layer.State!.Name} on the table.";
         RefreshDoctorButtons();
         UpdateUi();
@@ -171,7 +171,7 @@ public partial class GardenGame
         handoff.End("taken back by the player");
         if(GodotObject.IsInstanceValid(layer.Body))
         {
-            heldChao=layer;layer.PickUp();BeginPickup(layer.Body.Position);
+            heldTamagochi=layer;layer.PickUp();BeginPickup(layer.Body.Position);
         }
         doctorMessage.Text=note ?? $"You took {handoff.State.Name} back.";
         RefreshDoctorButtons();
@@ -189,21 +189,21 @@ public partial class GardenGame
     // Why the patient on the table cannot be examined now (null: it can).
     private string? DoctorProblem()
     {
-        if(doctorPatient is not {} handoff)return "Hand a Chao over to the doctor first.";
+        if(doctorPatient is not {} handoff)return "Hand a Tamagochi over to the doctor first.";
         if(handoff.Phase!=HandoffPhase.WithStaff)return $"{handoff.State.Name} is still being put on the table.";
         if(!handoff.State.CanAct)return $"{handoff.State.Name} cannot be examined right now.";
-        if(doctorVisit!=null)return "The doctor is already examining a Chao.";
+        if(doctorVisit!=null)return "The doctor is already examining a Tamagochi.";
         return null;
     }
 
     private bool StartDoctorVisit()
     {
-        // Convenience: a Chao still in the arms is handed over first; the exam starts once it is on the table.
-        if(doctorPatient==null && heldChao?.State!=null && !HandToDoctor())return false;
+        // Convenience: a Tamagochi still in the arms is handed over first; the exam starts once it is on the table.
+        if(doctorPatient==null && heldTamagochi?.State!=null && !HandToDoctor())return false;
         if(doctorPatient is {Phase:HandoffPhase.ToStaff}){examQueued=true;doctorPanel.Hide();BeginExamView();return true;}
         if(DoctorProblem() is {} problem){doctorMessage.Text=problem;return false;}
         var handoff=doctorPatient!;
-        doctorVisit=new(){ChaoId=handoff.ChaoId,State=handoff.State,Layer=handoff.Layer};
+        doctorVisit=new(){TamagochiId=handoff.TamagochiId,State=handoff.State,Layer=handoff.Layer};
         examQueued=false;
         doctorPanel.Hide();
         BeginExamView();
@@ -218,11 +218,11 @@ public partial class GardenGame
         Face(AcademyArt.ExamTable);
         examCamera=new Camera3D{Name="ExamCamera",Fov=58};world.AddChild(examCamera);
         examCamera.LookAtFromPosition(AcademyArt.ExamEye,AcademyArt.ExamTarget,Vector3.Up);examCamera.MakeCurrent();
-        ShowExamSigns(false); // the close exam view shows the Chao, not its name sign or the floor label
+        ShowExamSigns(false); // the close exam view shows the Tamagochi, not its name sign or the floor label
     }
 
     // The office, one active frame at a time (only in the academy, paused with the game): the patient
-    // leaves with the player, a queued exam starts once the Chao is on the table, the doctor's props.
+    // leaves with the player, a queued exam starts once the Tamagochi is on the table, the doctor's props.
     private void StepDoctorVisit(float dt)
     {
         KeepPatientWithPlayer();
@@ -235,20 +235,20 @@ public partial class GardenGame
         {
             if(art!=null)
             {
-                ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+                ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
                 art.Rotation=Vector3.Zero;
                 HoldMagnifier(doctor!,art,null,0);
-                if(doctorPatient is {} waiting)ImportedChao.Attend(art,this,waiting.Layer.Body.Position+Vector3.Up*.3f,3,.3f);
-                else if(FlatDistance(player.Position,AcademyArt.ExamTable)<3)ImportedChao.Attend(art,this,player.Position+Vector3.Up*1.0f,2,.3f);
+                if(doctorPatient is {} waiting)ImportedTamagochi.Attend(art,this,waiting.Layer.Body.Position+Vector3.Up*.3f,3,.3f);
+                else if(FlatDistance(player.Position,AcademyArt.ExamTable)<3)ImportedTamagochi.Attend(art,this,player.Position+Vector3.Up*1.0f,2,.3f);
             }
             return;
         }
-        // The examined Chao must still be the one on the table.
+        // The examined Tamagochi must still be the one on the table.
         if(!ReferenceEquals(doctorPatient?.Layer,visit.Layer) || !ReferenceEquals(visit.Layer.State,visit.State) || doctorPatient is not {HeldByStaff:true})
-        {CancelDoctorVisit("The Chao left the examination.");return;}
+        {CancelDoctorVisit("The Tamagochi left the examination.");return;}
         visit.Time+=dt;float t=visit.Time;
-        var chaoArt=visit.Layer.Art;
-        Vector3 chao=visit.Layer.Body.Position+Vector3.Up*.28f;
+        var tamagochiArt=visit.Layer.Art;
+        Vector3 tamagochi=visit.Layer.Body.Position+Vector3.Up*.28f;
         bool ill=visit.Diagnosis is {Healthy:false};
         float end=ill ? ExamTreatEnd : ExamDiagnose+1.2f;
         if(doctor!=null && art!=null)
@@ -256,38 +256,38 @@ public partial class GardenGame
             // Lean over the table, look through the magnifier, treat with the spoon, straighten up.
             float reach=t<ExamApproach ? t/ExamApproach : t<end ? 1 : 1-Mathf.Clamp((t-end)/ExamWalkBack,0,1);
             reach=Mathf.SmoothStep(0,1,reach);
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
             art.Rotation=new(.16f*reach,0,0);
             bool looking=t>=ExamApproach*.5f && t<ExamDiagnose;
-            HoldMagnifier(doctor,art,chao,looking ? reach : 0,t);
-            ImportedChao.Attend(art,this,chao,3,.3f);
-            if(t>=ExamApproach && t<ExamDiagnose)ImportedChao.Express(art,this,ChaoExpression.Focused,.3f,.7f);
+            HoldMagnifier(doctor,art,tamagochi,looking ? reach : 0,t);
+            ImportedTamagochi.Attend(art,this,tamagochi,3,.3f);
+            if(t>=ExamApproach && t<ExamDiagnose)ImportedTamagochi.Express(art,this,TamagochiExpression.Focused,.3f,.7f);
             if(doctor.GetNodeOrNull<Node3D>("Spoon") is {} spoon)
             {
                 spoon.Visible=ill && t>=ExamTreatStart && t<ExamTreatEnd;
                 float give=Mathf.Clamp((t-ExamTreatStart)/(ExamCure-ExamTreatStart),0,1);
                 var paw=art.FindChild("PaddleL",true,false) as Node3D;
                 var from=paw!=null ? PawGrip(paw) : doctor.GlobalPosition+new Vector3(0,.32f,-.2f);
-                spoon.GlobalPosition=from.Lerp(chao+Vector3.Up*.02f,Mathf.SmoothStep(0,1,give));
+                spoon.GlobalPosition=from.Lerp(tamagochi+Vector3.Up*.02f,Mathf.SmoothStep(0,1,give));
                 if(paw!=null && spoon.Visible)paw.Rotation=new(-1.2f*Mathf.SmoothStep(0,1,give),.2f,-.3f);
             }
         }
         // The patient: curious while looked at; its illness's face while it is diagnosed; happy once treated.
-        if(t>=ExamApproach && t<ExamDiagnose)ImportedChao.Express(chaoArt,this,ChaoExpression.Curious,.3f,.6f);
+        if(t>=ExamApproach && t<ExamDiagnose)ImportedTamagochi.Express(tamagochiArt,this,TamagochiExpression.Curious,.3f,.6f);
         if(visit.Diagnosis==null && t>=ExamDiagnose)
         {
-            visit.Diagnosis=ChaoHealth.Diagnose(visit.State);
+            visit.Diagnosis=TamagochiHealth.Diagnose(visit.State);
             Notify($"{DoctorName}: {visit.Diagnosis.Text}",5);
         }
-        if(ill && t<ExamCure)ImportedChao.Express(chaoArt,this,ChaoExpression.Sad,.3f,.6f);
+        if(ill && t<ExamCure)ImportedTamagochi.Express(tamagochiArt,this,TamagochiExpression.Sad,.3f,.6f);
         if(ill && !visit.Treated && t>=ExamCure)
         {
-            var kind=ChaoIllnessCatalog.Find(visit.Diagnosis!.Illness);
-            visit.Treated=ChaoHealth.Cure(visit.State);
+            var kind=TamagochiIllnessCatalog.Find(visit.Diagnosis!.Illness);
+            visit.Treated=TamagochiHealth.Cure(visit.State);
             visit.Result=$"{visit.State.Name} had {kind?.Title.ToLowerInvariant() ?? "an illness"}. Treated with {kind?.Treatment.TrimEnd('.').ToLowerInvariant() ?? "medicine"}. All better now!";
             Notify($"{DoctorName}: {visit.Result}",5);
         }
-        if(visit.Treated || visit.Diagnosis is {Healthy:true})ImportedChao.Express(chaoArt,this,ChaoExpression.Happy,.3f,.8f);
+        if(visit.Treated || visit.Diagnosis is {Healthy:true})ImportedTamagochi.Express(tamagochiArt,this,TamagochiExpression.Happy,.3f,.8f);
         if(t>=end+ExamWalkBack)FinishDoctorVisit();
     }
 
@@ -338,7 +338,7 @@ public partial class GardenGame
         doctorPanel.Show();
     }
 
-    // Stopped early (Escape, a lost Chao): nothing is applied that was not finished; the Chao stays on the table.
+    // Stopped early (Escape, a lost Tamagochi): nothing is applied that was not finished; the Tamagochi stays on the table.
     private void CancelDoctorVisit(string reason)
     {
         if(doctorVisit is not {} visit){if(examQueued){examQueued=false;EndExamView();}return;}
@@ -362,11 +362,11 @@ public partial class GardenGame
     private void EndDoctorVisit()
     {
         var visit=doctorVisit;doctorVisit=null;examQueued=false;
-        if(visit!=null)ImportedChao.ClearExpression(visit.Layer.Art,this);
+        if(visit!=null)ImportedTamagochi.ClearExpression(visit.Layer.Art,this);
         if(world.GetNodeOrNull<Node3D>("AcademyClass/Doctor") is {} doctor)
         {
             if(doctor.GetNodeOrNull<Node3D>("Spoon") is {} spoon)spoon.Visible=false;
-            if(doctor.GetNodeOrNull<Node3D>("DoctorArt") is {} art){art.Rotation=Vector3.Zero;ImportedChao.ClearExpression(art,this);HoldMagnifier(doctor,art,null,0);}
+            if(doctor.GetNodeOrNull<Node3D>("DoctorArt") is {} art){art.Rotation=Vector3.Zero;ImportedTamagochi.ClearExpression(art,this);HoldMagnifier(doctor,art,null,0);}
         }
         EndExamView();
     }
@@ -384,7 +384,7 @@ public partial class GardenGame
     private void BuildDoctor(Node3D root)
     {
         var doctor=new Node3D{Name="Doctor",Position=AcademyArt.DoctorSpot,Rotation=new(0,Mathf.Pi,0)};root.AddChild(doctor);
-        var art=ImportedChao.Build(doctor,"tide");art.Name="DoctorArt";
+        var art=ImportedTamagochi.Build(doctor,"tide");art.Name="DoctorArt";
         FitHeadMirror(art);
         var glass=new Node3D{Name="Magnifier"};doctor.AddChild(glass);
         GardenArt.Cylinder(glass,new(0,.045f,0),.011f,.09f,new("6b4b32"));                               // handle (grip at the origin)
@@ -424,11 +424,11 @@ public partial class GardenGame
     // ---- The medical chart ----------------------------------------------------------------------
     private void OpenMedicalChart()
     {
-        // The Chao on the exam table, else the Chao in the arms (G.4).
-        PetState? state=doctorPatient?.State ?? heldChao?.State;string? id=doctorPatient?.ChaoId ?? HeldChaoId;
-        if(state==null || id==null){doctorMessage.Text="Hand a Chao to the doctor (or carry one) to see its medical chart.";return;}
+        // The Tamagochi on the exam table, else the Tamagochi in the arms (G.4).
+        PetState? state=doctorPatient?.State ?? heldTamagochi?.State;string? id=doctorPatient?.TamagochiId ?? HeldTamagochiId;
+        if(state==null || id==null){doctorMessage.Text="Hand a Tamagochi to the doctor (or carry one) to see its medical chart.";return;}
         string color=id=="main" ? "Default" : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "Default";
-        var chart=ChaoMedicalChart.Build(id,color,state);
+        var chart=TamagochiMedicalChart.Build(id,color,state);
         doctorPanel.Hide();
         FillMedicalChart(chart,state);
         chartTabs.CurrentTab=0;
@@ -442,7 +442,7 @@ public partial class GardenGame
         if(zone==GardenZone.Academy)OpenDoctorPanel();else UpdateUi();
     }
 
-    private void FillMedicalChart(ChaoMedicalChart chart,PetState state)
+    private void FillMedicalChart(TamagochiMedicalChart chart,PetState state)
     {
         chartHeader.Text=$"MEDICAL CHART · {chart.Name}";
         chartIdentity.Text=$"Name: {chart.Name}\nLife stage: {chart.LifeStage}\nEvolution type: {chart.EvolutionType}\nAlignment: {chart.Alignment}\nHealth: {chart.HealthNote}";
@@ -459,14 +459,14 @@ public partial class GardenGame
             Cell(a.GradeLetter,18);
         }
         var traits=chart.Traits.Count==0 ? "  none marked (all scales within ±40)" : string.Join("\n",chart.Traits.Select(t=>$"  • {t.Label} ({t.Scale} {t.Value:+0;-0;0})"));
-        var health=ChaoHealth.Ensure(state);
-        string last=health.LastIllness is {} lastId ? $"{ChaoIllnessCatalog.Find(lastId)?.Title ?? lastId} — {health.LastOutcome switch{ChaoHealthOutcome.Treated=>"treated by the doctor",ChaoHealthOutcome.Recovered=>"got well on its own",_=>"cleared"}}" : "none on record";
+        var health=TamagochiHealth.Ensure(state);
+        string last=health.LastIllness is {} lastId ? $"{TamagochiIllnessCatalog.Find(lastId)?.Title ?? lastId} — {health.LastOutcome switch{TamagochiHealthOutcome.Treated=>"treated by the doctor",TamagochiHealthOutcome.Recovered=>"got well on its own",_=>"cleared"}}" : "none on record";
         chartPersonality.Text=$"Character\n  {chart.Character}\n\nMarked traits\n{traits}\n\nFavourite fruit: {chart.FavoriteFruit}\nAge: {chart.Age}\nReincarnations: {chart.Reincarnations}\n\n"+
             $"Current diagnosis: {chart.Diagnosis}\nStatus: {chart.HealthNote}\nLast illness: {last}\nExaminations: {health.Examinations}";
         var lines=new System.Collections.Generic.List<string>
         {
-            $"Chao Race: {chart.RaceWins} won · {chart.RaceLosses} not won",
-            $"Chao Karate: {chart.KarateWins} tournaments won · {chart.KarateLosses} lost · {chart.KarateBoutWins} bouts won",
+            $"Tamagochi Race: {chart.RaceWins} won · {chart.RaceLosses} not won",
+            $"Tamagochi Karate: {chart.KarateWins} tournaments won · {chart.KarateLosses} lost · {chart.KarateBoutWins} bouts won",
             $"Karate rank: {chart.KarateRank}",
             "",
             "Medals: "+(chart.Medals.Count==0 ? "none yet" : ""),
@@ -489,14 +489,14 @@ public partial class GardenGame
         chartPreviewRoot.AddChild(new WorldEnvironment{Environment=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new("e4efe2"),
             AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightEnergy=.8f,AmbientLightColor=Colors.White}});
         chartPreviewRoot.AddChild(new DirectionalLight3D{RotationDegrees=new(-35,-25,0),LightEnergy=.7f});
-        chartPreviewArt=GardenEgg.BuildChaoArt(chartPreviewRoot,state,color);
+        chartPreviewArt=GardenEgg.BuildTamagochiArt(chartPreviewRoot,state,color);
         var cam=new Camera3D{Position=new(.5f,.36f,.85f),Current=true};chartPreviewRoot.AddChild(cam);cam.LookAt(new Vector3(0,.24f,0));
     }
     private void StepChartPreview()
     {
         if(!chartPanel.Visible || chartPreviewArt==null || chartState==null)return;
-        ImportedChao.ApplyDevelopment(chartPreviewArt,chartState);
-        ImportedChao.MovePose(chartPreviewArt,0,false,false,false,false,false,false);
+        ImportedTamagochi.ApplyDevelopment(chartPreviewArt,chartState);
+        ImportedTamagochi.MovePose(chartPreviewArt,0,false,false,false,false,false,false);
     }
 
     // ---- Notices of the shared health record -----------------------------------------------------
@@ -507,11 +507,11 @@ public partial class GardenGame
         {
             if(state?.Physiology.HealthEvent is not {} e)return;
             state.Physiology.HealthEvent=null;
-            var kind=ChaoIllnessCatalog.Find(e.Illness);
-            Notify(e.Kind=="onset" ? $"{state.Name} seems unwell ({kind?.Title.ToLowerInvariant()}). The doctor at the Chao Academy can help."
+            var kind=TamagochiIllnessCatalog.Find(e.Illness);
+            Notify(e.Kind=="onset" ? $"{state.Name} seems unwell ({kind?.Title.ToLowerInvariant()}). The doctor at the Tamagochi Academy can help."
                 : $"{state.Name} got over the {kind?.Title.ToLowerInvariant() ?? "illness"}.",6);
         }
         Read(pet);
-        foreach(var egg in pet.GardenEggs)Read(egg.Chao);
+        foreach(var egg in pet.GardenEggs)Read(egg.Tamagochi);
     }
 }

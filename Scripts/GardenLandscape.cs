@@ -58,9 +58,9 @@ public static class GardenLandscape
         // leisure route-2 (x=36); route-0 moved with the complex (same ID).
         var courtyard=new Node3D { Name="RuinedCourtyard",Position=CourtyardOffset }; root.AddChild(courtyard);
         GardenArt.Sign(courtyard,"RUINED COURTYARD",new(49,2,5),GardenArt.Cream);
-        // The plaza is walked on as the flat lawn (Chao stand at y=0, no colliders here), so the slab
+        // The plaza is walked on as the flat lawn (Tamagochi stand at y=0, no colliders here), so the slab
         // and the paving sit almost flush with it: tops at 1.5 cm and 3 cm instead of 8 and 13.7 cm,
-        // which had Chao feet sinking into the tiles.
+        // which had Tamagochi feet sinking into the tiles.
         GardenArt.Surface(courtyard,new BoxMesh(),new(68,-.025f,-1),new(28,.08f,21),rock);
         // The 84 paving slabs: one MultiMesh with a slight tone per slab (no colliders, as before).
         var paving=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
@@ -104,7 +104,7 @@ public static class GardenLandscape
             TerraceSlabCollision(root,slab.Position with {Y=0},i*9,new(2.7f,height,2.1f));
         }
         // (U.4.5) The slabs are a walkable terrace. A box collider made each one a 16–38 cm
-        // vertical kerb that no Chao body (capsule/sphere radius 0.14–0.17 m) can step onto,
+        // vertical kerb that no Tamagochi body (capsule/sphere radius 0.14–0.17 m) can step onto,
         // while ground navigation still accepted the slab tops: walkers pressed into the edge
         // and slid along it. The collider keeps the slab's top and footprint and bevels its
         // sides at 40°, mostly outside the drawn edge, so the drawn slab is unchanged.

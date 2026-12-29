@@ -106,7 +106,7 @@ public partial class GardenGame
                 {var counts=intents[id];counts[m.Intent.ToString()]=counts.GetValueOrDefault(m.Intent.ToString())+1;}
                 lastIntent[id]=(m.Intent,m.Remaining);
                 var thought=m.Pet.State.Deliberation;
-                if(thought is {State:"Thinking"} && !ReferenceEquals(thought,lastThought[id]) && (lastThought[id] as ChaoDeliberationSnapshot)?.Profile!=thought.Profile)thoughts[id]++;
+                if(thought is {State:"Thinking"} && !ReferenceEquals(thought,lastThought[id]) && (lastThought[id] as TamagochiDeliberationSnapshot)?.Profile!=thought.Profile)thoughts[id]++;
                 lastThought[id]=thought;
                 if(m.Pet.State.ExpeditionDecision is {} made && !ReferenceEquals(made.Options,lastDecision[id]))
                 {

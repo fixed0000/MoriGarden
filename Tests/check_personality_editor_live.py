@@ -8,13 +8,13 @@ import tkinter as tk
 directory = Path(os.environ["MORI_EDITOR_DIRECTORY"]).resolve()
 if not (directory/"personality-editor-live-ready.json").exists() or "artifacts" not in directory.parts:
     raise RuntimeError("Requires an isolated native personality-editor live test")
-spec = importlib.util.spec_from_file_location("chao_editor_live", Path(__file__).resolve().parents[1]/"Tools/chao_editor.py")
+spec = importlib.util.spec_from_file_location("tamagochi_editor_live", Path(__file__).resolve().parents[1]/"Tools/tamagochi_editor.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 window = tk.Tk()
-editor = module.ChaoEditor(window)
-window.title("Chao Editor — generated personality live test")
-baseline = {row["id"]: row["personality"].copy() for row in editor.read()["chao"]}
+editor = module.TamagochiEditor(window)
+window.title("Tamagochi Editor — generated personality live test")
+baseline = {row["id"]: row["personality"].copy() for row in editor.read()["tamagochi"]}
 tasks = [(ident, trait, value) for ident in baseline for trait, value in (("Chatty", 67 if baseline[ident]["Chatty"] != 67 else -67), ("Chatty", baseline[ident]["Chatty"]))]
 grades = ["E", "C", "S"]
 waiting = None
@@ -43,14 +43,14 @@ def step():
                 return
             if len(waiting) == 2:
                 _, grade = waiting
-                row = next(r for r in editor.read()["chao"] if r["id"] == "main")
+                row = next(r for r in editor.read()["tamagochi"] if r["id"] == "main")
                 stat = row["statistics"]["Run"]
                 if stat["Grade"] != "EDCBAS".index(grade) or stat["Level"] != 99 or stat["Points"] != 99*(13+3*"EDCBAS".index(grade)):
                     raise RuntimeError("Existing sports frontend/backend round-trip failed")
                 results.append(dict(id="main", grade=grade, points=stat["Points"]))
             else:
                 ident, trait, value = waiting
-                row = next(r for r in editor.read()["chao"] if r["id"] == ident)
+                row = next(r for r in editor.read()["tamagochi"] if r["id"] == ident)
                 if row["personality"][trait] != value or editor.personality_patch() != {}:
                     raise RuntimeError("Apply acknowledgement or confirmed baseline is wrong: "+editor.status.get())
                 expected = baseline[ident].copy()
@@ -64,7 +64,7 @@ def step():
                 grade = grades.pop(0)
                 editor.list.selection_clear(0, "end")
                 editor.list.selection_set(list(editor.roster).index("main"))
-                editor.select_chao(None)
+                editor.select_tamagochi(None)
                 editor.tabs.select(1)
                 editor.stat_preset(grade)
                 editor.apply()
@@ -74,7 +74,7 @@ def step():
                 window.after(60, step)
                 return
             snapshot = editor.read()
-            if any(row["personality"] != baseline[row["id"]] for row in snapshot["chao"]):
+            if any(row["personality"] != baseline[row["id"]] for row in snapshot["tamagochi"]):
                 raise RuntimeError("Independent original personality values were not restored")
             window.geometry("710x540")
             editor.tabs.select(2)
@@ -87,7 +87,7 @@ def step():
         ident, trait, value = tasks.pop(0)
         editor.list.selection_clear(0, "end")
         editor.list.selection_set(list(editor.roster).index(ident))
-        editor.select_chao(None)
+        editor.select_tamagochi(None)
         editor.tabs.select(2)
         if len(editor.personality_vars) != 13 or len(editor.stat_variables) != 7:
             raise RuntimeError("Actual frontend omitted personality or sports controls")

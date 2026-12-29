@@ -21,7 +21,7 @@ public partial class GardenGame
     private int socialMemoryFrames;
     private void RunSocialMemoryChecks(){if(socialMemoryStarted || ++socialMemoryFrames<3)return;socialMemoryStarted=true;CheckSocialMemory();}
 
-    private static string MemorySignature(ChaoMemoryEvent e,bool withArea=true)=>
+    private static string MemorySignature(TamagochiMemoryEvent e,bool withArea=true)=>
         $"{e.Kind}|{e.Source}|{(withArea ? e.Area : "*")}|{e.Valence:0.###}|{e.Importance:0.###}|{e.Occurrences}";
     private static string[] NewRecords(PetState s,int before,bool withArea=true)=>
         s.History.Events.Skip(before).Select(e=>MemorySignature(e,withArea)).ToArray();
@@ -38,26 +38,26 @@ public partial class GardenGame
             const float dt=1f/60;
             PetState State(string name)=>new(){Name=name,Fullness=80,Energy=80,Fun=20,Joy=70,SocialNeed=90,Run=180,Sociability=90,Dexterous=true,
                 ActivityPreference=5,Personality=new(),PersonalitySchemaVersion=1};
-            ChaoIntroductions.Candidate[] actors=Array.Empty<ChaoIntroductions.Candidate>();
+            TamagochiIntroductions.Candidate[] actors=Array.Empty<TamagochiIntroductions.Candidate>();
             async Task Fixture(bool known=true)
             {
                 CancelSharedSessions("Fixture reset");casualSocial.Cancel();introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();moriPillar.Cancel();
                 pet=State("Mori");pet.GardenEggs.Clear();
-                pet.GardenEggs.Add(new(){Id="sm-bea",Hatched=true,Color="White",X=21.3f,Z=14,Chao=State("Bea")});
-                pet.GardenEggs.Add(new(){Id="sm-cid",Hatched=true,Color="Black",X=26,Z=18,Chao=State("Cid")});
+                pet.GardenEggs.Add(new(){Id="sm-bea",Hatched=true,Color="White",X=21.3f,Z=14,Tamagochi=State("Bea")});
+                pet.GardenEggs.Add(new(){Id="sm-cid",Hatched=true,Color="Black",X=26,Z=18,Tamagochi=State("Cid")});
                 petZone=GardenZone.Garden;carrying=false;heldEgg=null;callTime=0;mainActivity=null;sleeping=false;moriInFlight=false;
                 SwitchZone(GardenZone.Garden,restoring:true);
-                friend.Position=new(20,0,14);friend.Rotation=new(0,Mathf.Pi/2,0);friend.Visible=true;player.Position=new(40,0,30);chaoMotion.Reset();chaoMotion.StopCliffRoute();
+                friend.Position=new(20,0,14);friend.Rotation=new(0,Mathf.Pi/2,0);friend.Visible=true;player.Position=new(40,0,30);tamagochiMotion.Reset();tamagochiMotion.StopCliffRoute();
                 await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
                 actors=BallParticipants().OrderBy(c=>c.Id=="main" ? 0 : c.Id=="sm-bea" ? 1 : 2).ToArray();
-                if(actors.Length!=3)throw new Exception("Fixture did not bind three actual Chao");
-                foreach(var c in actors){AdapterFor(c.Actor).Begin(0,c.Pet,ActivityContext,false,false,false,false);AdapterFor(c.Actor).Coordinator.Suspend("");ImportedChao.ClearActionPause(c.Art);}
+                if(actors.Length!=3)throw new Exception("Fixture did not bind three actual Tamagochi");
+                foreach(var c in actors){AdapterFor(c.Actor).Begin(0,c.Pet,ActivityContext,false,false,false,false);AdapterFor(c.Actor).Coordinator.Suspend("");ImportedTamagochi.ClearActionPause(c.Art);}
                 if(known)
                     for(int i=0;i<3;i++)for(int j=i+1;j<3;j++)
                     {var l=pet.SocialLink(actors[i].Id,actors[j].Id,true)!;l.Met=l.Introduced=true;l.SetScoreFrom(actors[i].Id,0);l.SetScoreFrom(actors[j].Id,0);}
             }
-            ChaoMotion Motion(ChaoIntroductions.Candidate c)=>c.Actor is GardenEgg egg ? egg.Motion : chaoMotion;
-            ChaoAction? Last(ChaoIntroductions.Candidate c)=>IndividualActionFor(c.Actor)?.Lifecycle.Last;
+            TamagochiMotion Motion(TamagochiIntroductions.Candidate c)=>c.Actor is GardenEgg egg ? egg.Motion : tamagochiMotion;
+            TamagochiAction? Last(TamagochiIntroductions.Candidate c)=>IndividualActionFor(c.Actor)?.Lifecycle.Last;
             void Step(float d)
             {
                 pet.GardenSeconds+=d;StepMoriPhysiology(d);
@@ -69,7 +69,7 @@ public partial class GardenGame
                 UpdateEggs(d);MoveFriend(d);
             }
             (int Mori,int Bea) Counts()=>(actors[0].Pet.History.Events.Count,actors[1].Pet.History.Events.Count);
-            ChaoSocialEntry? Journal(ChaoIntroductions.Candidate c)=>c.Pet.SocialSelection.Journal.LastOrDefault();
+            TamagochiSocialEntry? Journal(TamagochiIntroductions.Candidate c)=>c.Pet.SocialSelection.Journal.LastOrDefault();
             int Direction(string from,string to)=>pet.SocialLink(from,to)?.ScoreFrom(from) ?? 0;
 
             // ---- 1. Introduction: one acquaintance, the same record on both sides; a repeated callback is ignored.
@@ -84,7 +84,7 @@ public partial class GardenGame
                     $"introduction: one Introduction record on each side, identical ({string.Join(",",mori)} | {string.Join(",",resident)})");
                 int expected=4+(pet.Sociability+bea.Pet.Sociability)/38;
                 Check(Direction("main","sm-bea")==expected && Direction("sm-bea","main")==expected,$"introduction: the U.2 relationship value (+{expected}) in both directions");
-                bool repeated=session!=null && ChaoSocial.Introduce(pet,"main",pet,"sm-bea",bea.Pet,"introduction-"+session.Id);
+                bool repeated=session!=null && TamagochiSocial.Introduce(pet,"main",pet,"sm-bea",bea.Pet,"introduction-"+session.Id);
                 Check(!repeated && pet.History.Events.Count==counts.Mori+1 && Direction("main","sm-bea")==expected,"a repeated introduction callback changes nothing");
                 Check(Journal(actors[0])?.Kind=="Met" && Journal(bea)?.Kind=="Met","both journals show the acquaintance");
                 report.Add(new{scenario="introduction",mori,resident,relationship=new{forward=Direction("main","sm-bea"),reverse=Direction("sm-bea","main")}});
@@ -97,8 +97,8 @@ public partial class GardenGame
                 // The walk's own executor drives both walkers (as in --companion-walk-check), to a checked open target.
                 Check(companionWalk.TryStart(pet,actors[0],bea,Motion(actors[0]),Motion(bea),CasualReady(actors[0],initiator:true),CasualReady(bea),new Vector3(24,0,14)),"garden pair walk starts");
                 PauseForSocial(actors[0]);PauseForSocial(bea);
-                for(int f=0;f<1200 && companionWalk.Active;f++){pet.GardenSeconds+=.05f;companionWalk.Advance(.05f,pet,c=>CasualReady(c,continuing:true));ResolveChaoContacts();SharedSessions.Tick();}
-                bool success=Last(actors[0])?.Outcome==ChaoActionOutcome.Success && Last(bea)?.Outcome==ChaoActionOutcome.Success;
+                for(int f=0;f<1200 && companionWalk.Active;f++){pet.GardenSeconds+=.05f;companionWalk.Advance(.05f,pet,c=>CasualReady(c,continuing:true));ResolveTamagochiContacts();SharedSessions.Tick();}
+                bool success=Last(actors[0])?.Outcome==TamagochiActionOutcome.Success && Last(bea)?.Outcome==TamagochiActionOutcome.Success;
                 Check(success,$"garden walk completed ({Last(actors[0])?.Outcome}/{Last(bea)?.Outcome}: {Last(actors[0])?.EndReason})");
                 Check(Counts()==counts && Direction("main","sm-bea")==forward && Direction("sm-bea","main")==reverse &&
                     pet.SocialSelection.LastCompletedPartner=="sm-bea" && bea.Pet.SocialSelection.LastCompletedPartner=="main" &&
@@ -121,7 +121,7 @@ public partial class GardenGame
                     $"garden rest break: no memory on either side (U.4), the same recency and journal entry ({string.Join(",",mori)} | {string.Join(",",resident)})");
                 gardenRest="RestBreak";
                 int dup=pet.SocialDuplicates;
-                bool repeated=session!=null && ChaoSocial.SpentTimeTogether(pet,ChaoSocialActivity.RestBreak,new[]{("sm-bea",bea.Pet),("main",pet)},"rest-garden","garden","rest-"+session.Id);
+                bool repeated=session!=null && TamagochiSocial.SpentTimeTogether(pet,TamagochiSocialActivity.RestBreak,new[]{("sm-bea",bea.Pet),("main",pet)},"rest-garden","garden","rest-"+session.Id);
                 if(session!=null)SharedSessions.Ended(session);
                 Check(!repeated && pet.SocialDuplicates==dup+1 && NewRecords(pet,counts.Mori).SequenceEqual(mori),"a repeated completion callback of the rest changes nothing (counted as a duplicate)");
                 report.Add(new{scenario="garden-rest",mori,resident});
@@ -162,9 +162,9 @@ public partial class GardenGame
             // ---- 7. A fall from a ledge: Mori and a resident (the companion follows on the expedition).
             var falls=new Dictionary<string,string[]>();
             {
-                await Fixture();var bea=(GardenEgg)actors[1].Actor;var beaState=bea.Chao!;
+                await Fixture();var bea=(GardenEgg)actors[1].Actor;var beaState=bea.Tamagochi!;
                 foreach(var e in GardenResidents.Where(e=>e!=bea))e.Position=new(60,0,40);
-                int moriBefore=pet.History.Events.Count;moriInFlight=false;sleeping=false;chaoMotion.Reset();
+                int moriBefore=pet.History.Events.Count;moriInFlight=false;sleeping=false;tamagochiMotion.Reset();
                 friend.Position=new(8,2.5f,0);friend.ResetPhysicsInterpolation();int upsets=moriImpact.Upsets;
                 for(int i=0;i<240 && moriImpact.Upsets==upsets;i++)MoveFriend(dt);
                 int beaBefore=beaState.History.Events.Count;bea.ClearUpset();
@@ -180,7 +180,7 @@ public partial class GardenGame
             var flights=new Dictionary<string,string[]>();
             {
                 var summit=new PerchPlan(PerchKind.Balcony,-1,"social-memory");var start=new Vector3(4,0,-7.5f);
-                async Task<string[]> Fly(string name,CharacterBody3D body,ChaoMotion motion,ChaoPillarVisit perch,PetState state,Action step)
+                async Task<string[]> Fly(string name,CharacterBody3D body,TamagochiMotion motion,TamagochiPillarVisit perch,PetState state,Action step)
                 {
                     SetAbility(state,"Power",330);SetAbility(state,"Fly",450);
                     body.Position=start;body.Rotation=Vector3.Zero;body.ResetPhysicsInterpolation();motion.Reset();
@@ -199,25 +199,25 @@ public partial class GardenGame
                 }
                 await Fixture();foreach(var e in GardenResidents)e.Position=new(60,0,40);
                 MainActivity.Reset();MainActivity.Begin(0,pet,ActivityContext,false,false,false,false);
-                void Leisure(){if(!MainActivity.Allows(ChaoActivity.Leisure))MainActivity.Coordinator.Adopt(ChaoActivity.Leisure,"social memory check",ActivityInterruptibility.LongOptional);}
+                void Leisure(){if(!MainActivity.Allows(TamagochiActivity.Leisure))MainActivity.Coordinator.Adopt(TamagochiActivity.Leisure,"social memory check",ActivityInterruptibility.LongOptional);}
                 Leisure();
-                flights["Mori"]=await Fly("Mori",friend,chaoMotion,moriPillar,pet,()=>{if(!chaoMotion.OnCliffRoute && !moriPillar.Active)Leisure();MoveFriend(dt);});
+                flights["Mori"]=await Fly("Mori",friend,tamagochiMotion,moriPillar,pet,()=>{if(!tamagochiMotion.OnCliffRoute && !moriPillar.Active)Leisure();MoveFriend(dt);});
                 await Fixture();friend.Position=new(30,0,25);
-                var egg=(GardenEgg)actors[1].Actor;var st=egg.Chao!;foreach(var e in GardenResidents.Where(e=>e!=egg))e.Position=new(60,0,40);
+                var egg=(GardenEgg)actors[1].Actor;var st=egg.Tamagochi!;foreach(var e in GardenResidents.Where(e=>e!=egg))e.Position=new(60,0,40);
                 egg.Perch.Cancel();egg.ActivityAdapter.Reset();egg.ActivityAdapter.Begin(0,st,ActivityContext,false,false,false,false);
-                egg.ActivityAdapter.Coordinator.Adopt(ChaoActivity.Leisure,"social memory check",ActivityInterruptibility.LongOptional);
+                egg.ActivityAdapter.Coordinator.Adopt(TamagochiActivity.Leisure,"social memory check",ActivityInterruptibility.LongOptional);
                 flights["Resident"]=await Fly("Resident",egg,egg.Motion,egg.Perch,st,()=>{egg.PrepareActivityFrame(dt);egg.Advance(dt,FruitSlots(),null,null,null,null,null,Enumerable.Empty<ToyCar>());});
                 bool excursion(string[] r)=>r.Any(x=>x.StartsWith("Pleasant|perch-rocks|"));
                 Check(excursion(flights["Mori"]) && flights["Mori"].SequenceEqual(flights["Resident"]),
                     $"flight from the balcony: the same perch experience for Mori and the resident ({string.Join(",",flights["Mori"])} | {string.Join(",",flights["Resident"])})");
-                Check(st.History.ObjectBias("perch-rocks",ChaoPerchChoice.ExperienceArea(st))>0,"the remembered excursion raises that perch's experience factor");
+                Check(st.History.ObjectBias("perch-rocks",TamagochiPerchChoice.ExperienceArea(st))>0,"the remembered excursion raises that perch's experience factor");
             }
 
             // ---- 9. Expedition: two companions; walk, rest, pickup mid-rest, a fall and the end of the trip.
             {
                 await Fixture();
-                pet.GardenEggs.Add(new(){Id="sm-dot",Hatched=true,Color="Yellow",X=-12,Z=16,Chao=State("Dot")});
-                pet.GardenEggs.Add(new(){Id="sm-eli",Hatched=true,Color="Green",X=-14,Z=16,Chao=State("Eli")});
+                pet.GardenEggs.Add(new(){Id="sm-dot",Hatched=true,Color="Yellow",X=-12,Z=16,Tamagochi=State("Dot")});
+                pet.GardenEggs.Add(new(){Id="sm-eli",Hatched=true,Color="Green",X=-14,Z=16,Tamagochi=State("Eli")});
                 {var l=pet.SocialLink("sm-dot","sm-eli",true)!;l.Met=l.Introduced=true;l.SetScoreFrom("sm-dot",0);l.SetScoreFrom("sm-eli",0);}
                 pet.Expedition.LastTeamIds=new(){"sm-dot","sm-eli"};
                 travel.ExpeditionArea=WorldCatalog.Meadow;carrying=false;
@@ -232,15 +232,15 @@ public partial class GardenGame
                 var beside=nav.Nearest(ground+Vector3.Right*1.2f);var observer=ground+new Vector3(2,0,2);
                 team.Command("Wait",observer);
                 void Place(){foreach(var (m,p) in new[]{(a,ground),(b,beside)}){m.Body.Position=p;m.Body.ResetPhysicsInterpolation();m.Partner=null;m.Pet.State.Energy=80;m.Pet.State.Fullness=80;}}
-                ChaoSharedAction? Pair(string type,ExpeditionIntent intent,float seconds)
+                TamagochiSharedAction? Pair(string type,ExpeditionIntent intent,float seconds)
                 {
                     Place();a.SetIntent(intent,ground,seconds,true);b.SetIntent(intent,beside,seconds,true);a.Partner=b;b.Partner=a;
                     team.StartPairForCheck(a,b,type);return team.Shared.For(a.Pet.Id);
                 }
-                async Task Run(ChaoSharedAction? session,int frames)
+                async Task Run(TamagochiSharedAction? session,int frames)
                 {for(int f=0;f<frames && session!=null && team.Shared.Active.Contains(session);f++){team.Step(dt,observer,camera);if(f%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}}
                 (int A,int B) TripCounts()=>(a.Pet.State.History.Events.Count,b.Pet.State.History.Events.Count);
-                ChaoSocialEntry? J(ExpeditionCompanion m)=>m.Pet.State.SocialSelection.Journal.LastOrDefault();
+                TamagochiSocialEntry? J(ExpeditionCompanion m)=>m.Pet.State.SocialSelection.Journal.LastOrDefault();
 
                 // A companion's fall: the same record as Mori's and the resident's.
                 {

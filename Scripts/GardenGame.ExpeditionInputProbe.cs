@@ -57,7 +57,7 @@ public partial class GardenGame
             results.Add(new { test.Surface,ticks,landed,safe,
                 finalPosition=previous.ToString(),largestMotion,joyChange=state.Joy-joy,
                 relationshipChange=state.RelationshipWith()-relationship,
-                upsets=member.Impact.Upsets-upsets,pose=(member.Art as ImportedChao)?.PoseKind.ToString() });
+                upsets=member.Impact.Upsets-upsets,pose=(member.Art as ImportedTamagochi)?.PoseKind.ToString() });
         }
         string path=Path.Combine(Path.GetDirectoryName(savePath)!,"expedition-flight-surfaces.json");
         File.WriteAllText(path,JsonSerializer.Serialize(results));
@@ -111,10 +111,10 @@ public partial class GardenGame
         Press(Key.Q);
         bool callBeforePet=member.AnsweringCall;
         Press(Key.F);
-        bool petSession=pettedChao?.Body==member.Body;
+        bool petSession=pettedTamagochi?.Body==member.Body;
         bool callAfterPet=member.AnsweringCall;
         float petBondChange=member.Pet.State.Bond-bond;
-        for(int tick=0;tick<240 && pettedChao!=null;tick++)await Frame();
+        for(int tick=0;tick<240 && pettedTamagochi!=null;tick++)await Frame();
         player.Position=member.Body.Position+line.Direction;
         player.ResetPhysicsInterpolation();
         Face(member.Body.Position);
@@ -128,12 +128,12 @@ public partial class GardenGame
         for(int tick=0;tick<1800 && heldFruit!=null;tick++)
         {
             await Frame();
-            fruitOffered|=offeredChao?.Body==member.Body;
+            fruitOffered|=offeredTamagochi?.Body==member.Body;
             bites=heldFruit?.Bites ?? bites;
             if(bites>0)break;
         }
         float foodGain=member.Pet.State.Fullness-fullnessBefore;
-        if(offeredChao!=null)FinishOffer();
+        if(offeredTamagochi!=null)FinishOffer();
         if(heldFruit is {} fruit){fruit.Regrow();heldFruit=null;}
         player.Position=member.Body.Position+line.Direction;
         player.ResetPhysicsInterpolation();
@@ -141,15 +141,15 @@ public partial class GardenGame
         Press(Key.E);
         for(int tick=0;tick<60;tick++)await Frame();
         bool held=member.Held;
-        string? heldPose=(member.Art as ImportedChao)?.PoseKind.ToString();
+        string? heldPose=(member.Art as ImportedTamagochi)?.PoseKind.ToString();
         Press(Key.E);
         for(int tick=0;tick<120 && member.Held;tick++)await Frame();
         var setDown=new { held,heldPose,released=!member.Held,remaining=member.Remaining,
-            pose=(member.Art as ImportedChao)?.PoseKind.ToString() };
+            pose=(member.Art as ImportedTamagochi)?.PoseKind.ToString() };
 
         object Snapshot(ExpeditionCompanion subject)=>new {
             subject.Held,subject.Distressed,impact=subject.Impact.Snapshot(),
-            vocal=(subject.Art as ImportedChao)?.VocalDiagnostics,
+            vocal=(subject.Art as ImportedTamagochi)?.VocalDiagnostics,
             rest=subject.Pet.State.RestCycle.Phase.ToString(),subject.Sleeping };
         var resting=team.Members.First(m=>m!=member);
         resting.SetIntent(ExpeditionIntent.Sleep,resting.Body.Position,30);

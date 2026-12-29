@@ -37,14 +37,14 @@ public partial class GardenGame
             }
             // Advances the simulation without drawing, as long as a condition holds (still the real session and view).
             void FastForward(StadiumSession session,Func<bool> until,float limit){for(float t=0;t<limit && !until() && !session.ResultsReady;t+=.1f)session.Step(.1f,camera);}
-            ImportedChao Art(StadiumSession session)=>session.View!.Bodies[0].GetChildren().OfType<ImportedChao>().Single();
+            ImportedTamagochi Art(StadiumSession session)=>session.View!.Bodies[0].GetChildren().OfType<ImportedTamagochi>().Single();
             string Stats(PetState p)=>$"{p.RunAbility}/{p.SwimAbility}/{p.FlyAbility}/{p.PowerAbility}/{p.StaminaAbility}/{p.LuckAbility}/{p.IntelligenceAbility}";
 
-            // ---- 1. Untrained Chao, low garden Energy: full bar, steady drain, cheer, empty, crawl home ----
+            // ---- 1. Untrained Tamagochi, low garden Energy: full bar, steady drain, cheer, empty, crawl home ----
             {
                 SetupStadiumDemo();
-                pet.GardenEggs.Add(new(){Id="stadium-baby",Color="White",Hatched=true,Chao=new(){Name="Bean",Energy=40}});
-                var baby=pet.GardenEggs.Single(e=>e.Id=="stadium-baby").Chao!;string before=Stats(baby);
+                pet.GardenEggs.Add(new(){Id="stadium-baby",Color="White",Hatched=true,Tamagochi=new(){Name="Bean",Energy=40}});
+                var baby=pet.GardenEggs.Single(e=>e.Id=="stadium-baby").Tamagochi!;string before=Stats(baby);
                 var session=stadium!;session.Start("stadium-baby","race-mushroom-forest-1");var race=session.Race!;var me=race.Entrants[0];
                 Check(race!=null && me.Fatigue==me.Capacity && me.StaminaFraction==1,$"race starts with a full bar ({me.Fatigue:0.0}/{me.Capacity:0.0}) although garden Energy is {baby.Energy:0}");
                 await Frames(90,session);await Shot("stamina-1-countdown");
@@ -55,23 +55,23 @@ public partial class GardenGame
                 Check(me.StaminaFraction is >.4f and <.56f && !me.OutOfEnergy,$"HUD bar shows the real share mid-race ({me.StaminaFraction:P0})");
                 FastForward(session,()=>session.CanCheer,5);
                 float paid=me.Fatigue;bool cheered=session.CanCheer;session.Cheer();
-                Check(cheered && Math.Abs(paid-ChaoRace.CheerCost-me.Fatigue)<1e-3f && me.BoostRemaining>0,$"cheer spends {ChaoRace.CheerCost} Stamina at once and boosts ({paid:0.0} -> {me.Fatigue:0.0})");
+                Check(cheered && Math.Abs(paid-TamagochiRace.CheerCost-me.Fatigue)<1e-3f && me.BoostRemaining>0,$"cheer spends {TamagochiRace.CheerCost} Stamina at once and boosts ({paid:0.0} -> {me.Fatigue:0.0})");
                 float calm=me.Speed;await Frames(24,session);await Shot("stamina-3-cheer");
                 Check(me.Speed>calm*1.2f,$"the boost speeds up the current section pace ({calm:0.00} -> {me.Speed:0.00} m/s)");
                 last=me.Fatigue;
                 FastForward(session,()=>me.Winded,200);
                 Check(me.Winded && me.Fatigue==0 && me.OutOfEnergy && me.BoostRemaining==0,$"the bar empties at {race.Time-3:0.0}s, {me.Distance/race.Course.Length:P0} of the course");
-                float exhaustedPace=ChaoRace.Pace(me.Pet,RaceSurface.Run,0)*1.05f;
+                float exhaustedPace=TamagochiRace.Pace(me.Pet,RaceSurface.Run,0)*1.05f;
                 for(int i=0;i<180;i++)
                 {
                     await Frames(1,session);monotonic&=me.Fatigue<=last;last=me.Fatigue;
                     if(me.OutOfEnergy)tiredFrames++;
-                    if(me.Action==RaceAction.Move && me.Traversal.Phase==RaceObstaclePhase.Run && !me.Traversal.OwnsMovement){movingTired++;var art=Art(session);if(i==120)Check(ImportedChao.IsCrawling(art),"an exhausted entrant uses the shared crawling pose");}
+                    if(me.Action==RaceAction.Move && me.Traversal.Phase==RaceObstaclePhase.Run && !me.Traversal.OwnsMovement){movingTired++;var art=Art(session);if(i==120)Check(ImportedTamagochi.IsCrawling(art),"an exhausted entrant uses the shared crawling pose");}
                 }
                 await Shot("stamina-4-empty");
                 Check(monotonic && tiredFrames==180 && movingTired>0 && me.Fatigue==0 && me.Speed<=exhaustedPace && me.Speed>0,$"empty bar, OUT OF ENERGY and the exhausted pace hold every frame ({me.Speed:0.000} m/s)");
                 float paidNow=me.Fatigue;session.Cheer();
-                Check(!session.CanCheer && me.Fatigue==paidNow && me.BoostRemaining==0,"cheering an exhausted Chao does nothing");
+                Check(!session.CanCheer && me.Fatigue==paidNow && me.BoostRemaining==0,"cheering an exhausted Tamagochi does nothing");
                 FastForward(session,()=>false,120);await Frames(30,session);await Shot("stamina-5-still-empty");
                 Check(me.Winded && me.Fatigue==0 && me.Speed<=exhaustedPace,$"two minutes later the bar is still empty and the pace has not come back ({race.Time-3:0}s, {me.Distance/race.Course.Length:P0})");
                 FastForward(session,()=>me.FinishedAt>=0,race.TimeLimit+10);
@@ -82,13 +82,13 @@ public partial class GardenGame
                 Check(Stats(baby)==before,$"permanent stats unchanged ({before})");
                 session.Leave();
             }
-            // ---- 2. Trained Chao in water: cheer uses the swim pace; nothing changes after the finish ----
+            // ---- 2. Trained Tamagochi in water: cheer uses the swim pace; nothing changes after the finish ----
             {
-                SetupStadiumDemo();var fern=pet.GardenEggs.Single(e=>e.Id=="stadium-fern").Chao!;string before=Stats(fern);
+                SetupStadiumDemo();var fern=pet.GardenEggs.Single(e=>e.Id=="stadium-fern").Tamagochi!;string before=Stats(fern);
                 var session=stadium!;session.Start("stadium-fern","race-crab-pool-1");var race=session.Race!;var me=race.Entrants[0];
-                await Frames(10,session);FastForward(session,()=>me.Traversal.Phase==RaceObstaclePhase.Swim && !me.Traversal.OwnsMovement && session.CanCheer && me.Speed>.9f*ChaoRace.Pace(me.Pet,RaceSurface.Swim,me.StaminaFraction),40);
+                await Frames(10,session);FastForward(session,()=>me.Traversal.Phase==RaceObstaclePhase.Swim && !me.Traversal.OwnsMovement && session.CanCheer && me.Speed>.9f*TamagochiRace.Pace(me.Pet,RaceSurface.Swim,me.StaminaFraction),40);
                 float calm=me.Speed,paid=me.Fatigue;session.Cheer();await Frames(20,session);await Shot("stamina-7-swim-cheer");
-                Check(me.Fatigue<paid-ChaoRace.CheerCost+1e-3f && me.Speed>calm*1.25f,$"cheer while swimming: {calm:0.00} -> {me.Speed:0.00} m/s on the swim pace, bar {paid:0.0} -> {me.Fatigue:0.0}");
+                Check(me.Fatigue<paid-TamagochiRace.CheerCost+1e-3f && me.Speed>calm*1.25f,$"cheer while swimming: {calm:0.00} -> {me.Speed:0.00} m/s on the swim pace, bar {paid:0.0} -> {me.Fatigue:0.0}");
                 float last=me.Fatigue;bool monotonic=true;
                 while(me.FinishedAt<0 && race.Time<120){session.Step(1f/60,camera);monotonic&=me.Fatigue<=last;last=me.Fatigue;}
                 float kept=me.Fatigue;await Frames(120,session);await Shot("stamina-8-after-finish");
@@ -96,7 +96,7 @@ public partial class GardenGame
                 Check(Stats(fern)==before,"permanent stats unchanged");
                 session.Leave();
             }
-            // ---- 3. Medium Chao with a forced fall: falling, lying and getting up do not refill ----
+            // ---- 3. Medium Tamagochi with a forced fall: falling, lying and getting up do not refill ----
             {
                 SetupStadiumDemo();var session=stadium!;session.Start("stadium-pip","race-stump-valley-1");var race=session.Race!;var me=race.Entrants[0];
                 FastForward(session,()=>race.Countdown<=0 && me.Distance>race.Course.Length*.1f && me.Traversal.Phase==RaceObstaclePhase.Run && !me.Traversal.OwnsMovement,60);

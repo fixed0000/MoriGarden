@@ -22,7 +22,7 @@ public partial class GardenGame
     private void InspectWildlife()
     {
         if(wildlifeInspectReady)return;wildlifeInspectReady=true;SetupWildlifeDemo();expeditionTeam!.Reposition(player.Position);testMode=false;
-        Notify("Wildlife demo · Explore Windfall Meadow · E: Greet · F: Ask a Chao · B: Animal bag",12);
+        Notify("Wildlife demo · Explore Windfall Meadow · E: Greet · F: Ask a Tamagochi · B: Animal bag",12);
     }
     private void ReviewWildlife(float delta)
     {
@@ -64,7 +64,7 @@ public partial class GardenGame
                 }break;
             case 3:
                 camera.GlobalPosition=reviewBird!.Position+new Vector3(3.2f,1.7f,4);camera.LookAt(reviewBird.Position+Vector3.Up*.35f);
-                if(reviewBird.Helped && wildlifeStageTime>18){Shot("chao-help");Stand(reviewBird,1.4f);Next();}break;
+                if(reviewBird.Helped && wildlifeStageTime>18){Shot("tamagochi-help");Stand(reviewBird,1.4f);Next();}break;
             case 4:
                 if(wildlifeStageTime>5 && reviewBird!.ReadyToJoin)
                 {
@@ -87,7 +87,7 @@ public partial class GardenGame
                     if(pet.Wildlife.Count("rabbit")!=0 || pet.RecentAnimalSkill!="Run")throw new Exception("Live garden training failed");
                     if(wildlifeReviewTravel.Any(distance=>distance<1))throw new Exception("A live habitat animal never moved");
                     Save();Shot("training-result");
-                    GD.Print("WILDLIFE_REVIEW_OK: solo rabbit, Chao-assisted songbird, bag persistence, garden gift/training; travel="+string.Join(",",wildlifeReviewTravel.Select(x=>x.ToString("F1"))));GetTree().Quit();
+                    GD.Print("WILDLIFE_REVIEW_OK: solo rabbit, Tamagochi-assisted songbird, bag persistence, garden gift/training; travel="+string.Join(",",wildlifeReviewTravel.Select(x=>x.ToString("F1"))));GetTree().Quit();
                 }break;
         }
         if(wildlifeReviewTime>160)throw new Exception($"Live wildlife review timed out at stage {wildlifeReviewStage}, bird help={reviewBird?.Helped}, intent={reviewBird?.Intent}, trust={reviewBird?.Trust}");

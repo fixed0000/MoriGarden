@@ -25,7 +25,7 @@ internal sealed partial class GardenPondLife : Node3D
     internal IReadOnlyList<Vector3> Perches=>perches;
     // Checks drive Advance themselves; in play the node advances in _Process.
     internal bool ManualClock { get; set; }
-    // Positions of Chao currently in the pond: fish shy away from them.
+    // Positions of Tamagochi currently in the pond: fish shy away from them.
     internal Func<IEnumerable<Vector3>>? Swimmers { get; set; }
 
     internal GardenPondLife(int seed=3517)
@@ -166,7 +166,7 @@ internal sealed partial class FishSchool : Node3D
     private Vector3 Slot(int i)=>leader+slots[i].Rotated(Vector3.Up,heading);
     internal void Advance(float dt,Vector3[] swimmers)
     {
-        // Leader: occasional changes of aim and pace, a short dart now and then, shy of swimming Chao.
+        // Leader: occasional changes of aim and pace, a short dart now and then, shy of swimming Tamagochi.
         retarget-=dt;dart=Math.Max(0,dart-dt);
         foreach(var s in swimmers)
             if(GardenPondLife.Flat(s,leader)<1.8f && dart<=0)

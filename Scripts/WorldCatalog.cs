@@ -14,7 +14,7 @@ public sealed class WorldCatalog
 {
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
-    public const string Academy="chao-academy";
+    public const string Academy="tamagochi-academy";
     public IReadOnlyDictionary<string,WorldArea> Areas { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
     public WorldCatalog(IEnumerable<WorldArea> areas,IEnumerable<WorldRoute> routes)
@@ -34,7 +34,7 @@ public sealed class WorldCatalog
         new WorldArea("plaza","GARDEN PLAZA",WorldAreaKind.Plaza,InitiallyOpen:true),
         new WorldArea("stadium","STAR STADIUM",WorldAreaKind.Stadium,InitiallyOpen:true),
         new WorldArea("coastal-cove","COASTAL COVE",WorldAreaKind.Garden,InitiallyOpen:true),
-        new WorldArea(Academy,"CHAO ACADEMY",WorldAreaKind.Academy,InitiallyOpen:true),
+        new WorldArea(Academy,"TAMAGOCHI ACADEMY",WorldAreaKind.Academy,InitiallyOpen:true),
         new WorldArea(Meadow,"WINDFALL MEADOW",WorldAreaKind.ExpeditionRegion,InitiallyOpen:true),
         new WorldArea(Greenhouse,"FORGOTTEN GREENHOUSE",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true)
     },new[]{

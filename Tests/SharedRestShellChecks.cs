@@ -12,7 +12,7 @@ internal static class SharedRestShellChecks
         var root=new PetState{GardenEggs=new()};root.EnsureStatisticsTree();root.EnsurePersonalityTree();
         check(root.GardenEggShells.Count==0,"legacy/new gardens start with no invented past eggshells");
         var a=new PetState{GardenEggs=new(),SocialNeed=90,Energy=80};var b=new PetState{GardenEggs=new(),SocialNeed=90,Energy=80};
-        var policy=new ChaoCompanionWalkPolicy();policy.Clock(100);
+        var policy=new TamagochiCompanionWalkPolicy();policy.Clock(100);
         check(!policy.Available(root,"main",a,"peer",b,1.4f),"shared social policy refuses strangers");
         var link=root.SocialLink("main","peer",true)!;link.Met=link.Introduced=true;
         check(policy.Available(root,"main",a,"peer",b,1.4f),"familiar free healthy pair passes shared social policy");
@@ -37,8 +37,8 @@ internal static class SharedRestShellChecks
             var legacy=JsonNode.Parse(json)!.AsObject();legacy.Remove("GardenEggShells");string legacyPath=Path.Combine(dir,"legacy.json");File.WriteAllText(legacyPath,legacy.ToJsonString());
             check(SaveStore.Load(legacyPath,out _).GardenEggShells.Count==0,"old save without the optional shell collection loads safely");
             var roster=new System.Collections.Generic.Dictionary<string,PetState>{{"main",loaded}};
-            var bridge=new ChaoEditorBridge(dir);bridge.Poll(roster,true);var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"chao-editor-state.json")))!;
-            File.WriteAllText(Path.Combine(dir,"chao-editor-request.json"),new JsonObject{["session"]=snapshot["session"]!.DeepClone(),["id"]="shell-preservation",["target"]="main",["patch"]=new JsonObject{["Fullness"]=77}}.ToJsonString());
+            var bridge=new TamagochiEditorBridge(dir);bridge.Poll(roster,true);var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(dir,"tamagochi-editor-state.json")))!;
+            File.WriteAllText(Path.Combine(dir,"tamagochi-editor-request.json"),new JsonObject{["session"]=snapshot["session"]!.DeepClone(),["id"]="shell-preservation",["target"]="main",["patch"]=new JsonObject{["Fullness"]=77}}.ToJsonString());
             var update=bridge.Poll(roster,true);
             check(update!=null && update.Fullness==77 && JsonSerializer.Serialize(update.GardenEggShells)==JsonSerializer.Serialize(loaded.GardenEggShells),"ordinary editor edits preserve independent garden shell objects");
         }

@@ -19,7 +19,7 @@ public partial class GardenGame
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("PHOTO: "+description);}
             void Press(Key key)=>_UnhandledKeyInput(new InputEventKey { Pressed=true,PhysicalKeycode=key });
             var shy=new PetState{Name="Pip",Personality=new(){Energetic=-60,Kindness=30},Bond=30,Aggressiveness=-80};var wild=new PetState{Name="Fern",Personality=new(){Energetic=90}};
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="snap-a",Hatched=true,Color="Yellow",Chao=wild});pet.GardenEggs.Add(new(){Id="snap-b",Hatched=true,Color="Blue",Chao=shy});
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="snap-a",Hatched=true,Color="Yellow",Tamagochi=wild});pet.GardenEggs.Add(new(){Id="snap-b",Hatched=true,Color="Blue",Tamagochi=shy});
             foreach(var p in new[]{pet,wild,shy}){p.Run=400;p.Energy=p.Fullness=90;p.Joy=p.Fun=60;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
@@ -36,7 +36,7 @@ public partial class GardenGame
             void Place(Vector2 at){player.Position=nav.Nearest(new(at.X,0,at.Y));player.Velocity=Vector3.Zero;team.Reposition(player.Position);for(int i=0;i<3;i++){team.Members[i].Body.Position=nav.Nearest(player.Position+new Vector3(-3+3*i,0,-3));team.Members[i].Body.ResetPhysicsInterpolation();}cameraRig.Yaw=.4f;cameraRig.Follow(player.Position,dt,true);}
             string folder=ExpeditionPhotos.Folder(savePath);
             pet.GardenSeconds=60;Place(new(-7,14));
-            Check(TeamPhoto.PoseOf("snap-a",wild)==ChaoFindGesture.Leap && TeamPhoto.PoseOf("snap-b",shy)==ChaoFindGesture.Wonder,"Fern leaps, shy Pip hides its cheeks");
+            Check(TeamPhoto.PoseOf("snap-a",wild)==TamagochiFindGesture.Leap && TeamPhoto.PoseOf("snap-b",shy)==TamagochiFindGesture.Wonder,"Fern leaps, shy Pip hides its cheeks");
             await Frame();Press(Key.P);Check(PhotoActive && photo.Now==TeamPhoto.Phase.Gather,"P calls the team together");
             Check(await Until(()=>photo.Now==TeamPhoto.Phase.Count,9) && photo.Runners.Count==3 && team.Members.All(m=>ExpeditionCompanion.Flat(m.Body.Position,player.Position)<1.8f),"All three come and look into the camera");
             await Until(()=>photo.Digit==2,3);Check(photo.Digit==2,"It counts down");await Shot("1-count");

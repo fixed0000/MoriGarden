@@ -38,8 +38,8 @@ internal sealed class MeadowBirds : MeadowPlay
     // Above 0 it runs at them, below it rather looks on.
     internal static float Wild(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);var temper=ChaoFindReactions.Temper(pet);
-        return Math.Clamp(.55f*(ChaoCreativeSkills.Individual(id,"taste/birds")-.5f)+.34f*t.Energetic+.12f*t.Carefree-.16f*t.Kindness-.30f*temper.Calm-.30f*temper.Timid+.06f,-1,1);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);var temper=TamagochiFindReactions.Temper(pet);
+        return Math.Clamp(.55f*(TamagochiCreativeSkills.Individual(id,"taste/birds")-.5f)+.34f*t.Energetic+.12f*t.Carefree-.16f*t.Kindness-.30f*temper.Calm-.30f*temper.Timid+.06f,-1,1);
     }
     internal void Step(float dt,Vector3 at,bool calm,float speed)
     {
@@ -196,25 +196,25 @@ internal sealed class MeadowBirds : MeadowPlay
         switch(runner.Stage)
         {
             case Stage.Notice:
-                pet.Face(spot,dt*5);if(t is >.2f and <.3f)Idea(runner,"!",runner.Lucky);Show(runner,ChaoFindGesture.Spot,t,1,dt);if(t<1)break;
+                pet.Face(spot,dt*5);if(t is >.2f and <.3f)Idea(runner,"!",runner.Lucky);Show(runner,TamagochiFindGesture.Spot,t,1,dt);if(t<1)break;
                 Idea(runner,null);if(gone){Finish(runner,"The birds have gone",1);break;}
                 pet.Tiptoe=!runner.Lucky;Enter(runner,runner.Lucky ? Stage.Run : Stage.Creep,false);pet.UpdateGoal(runner.Spot);break;
             case Stage.Run: // right into the middle!
-                ImportedChao.Express(pet.Art,runner,ChaoExpression.Delighted,.3f,action:runner.Action);
+                ImportedTamagochi.Express(pet.Art,runner,TamagochiExpression.Delighted,.3f,action:runner.Action);
                 if(gone){if((runner.Look+=dt)<.5f && ExpeditionCompanion.Flat(body,spot)>.6f)break;runner.Look=0;Enter(runner,Stage.Leap);break;}
                 if(ExpeditionCompanion.Flat(body,runner.Spot)<.5f || t>20 || pet.NavigationFailure>4)Enter(runner,Stage.Leap);
                 break;
             case Stage.Leap:
-                Show(runner,ChaoFindGesture.Leap,t,1.1f,dt);if(t<1.1f)break;Enter(runner,Stage.LookUp);break;
+                Show(runner,TamagochiFindGesture.Leap,t,1.1f,dt);if(t<1.1f)break;Enter(runner,Stage.LookUp);break;
             case Stage.LookUp: // there they go
             {
-                bool glad=runner.Lucky;pet.Face(above,dt*4);Show(runner,glad ? ChaoFindGesture.Gaze : ChaoFindGesture.Wonder,t,2.4f,dt);if(t<2.4f)break;
-                if(glad)Remember(pet,"birds-rush","Ran into the middle of the birds.",.45f,8,"They all flew up!",ChaoFindFeeling.Loves);
-                else Remember(pet,"birds-watch","Watched the birds until they flew away.",.3f,3,"They have flown away",ChaoFindFeeling.Amazed);
+                bool glad=runner.Lucky;pet.Face(above,dt*4);Show(runner,glad ? TamagochiFindGesture.Gaze : TamagochiFindGesture.Wonder,t,2.4f,dt);if(t<2.4f)break;
+                if(glad)Remember(pet,"birds-rush","Ran into the middle of the birds.",.45f,8,"They all flew up!",TamagochiFindFeeling.Loves);
+                else Remember(pet,"birds-watch","Watched the birds until they flew away.",.3f,3,"They have flown away",TamagochiFindFeeling.Amazed);
                 Finish(runner,"The birds flew up",1);break;
             }
             case Stage.Creep: // on tiptoe
-                ImportedChao.Attend(pet.Art,Owner(runner),spot+Vector3.Up*.1f,80,action:runner.Action);
+                ImportedTamagochi.Attend(pet.Art,Owner(runner),spot+Vector3.Up*.1f,80,action:runner.Action);
                 if(gone){pet.Tiptoe=false;Enter(runner,Stage.LookUp);break;}
                 if(ExpeditionCompanion.Flat(body,runner.Spot)<.5f){pet.Tiptoe=false;Enter(runner,Stage.Watch);break;}
                 if(t>16 || pet.NavigationFailure>4)Abandon(runner,"Could not get near");
@@ -222,17 +222,17 @@ internal sealed class MeadowBirds : MeadowPlay
             case Stage.Watch: // quite still
             {
                 pet.Face(spot,dt*4);if(gone){if(Guest!=null)Guest=null;Enter(runner,Stage.LookUp);break;}
-                Show(runner,ChaoFindGesture.Watch,t,14,dt);
+                Show(runner,TamagochiFindGesture.Watch,t,14,dt);
                 if(Guest==null && t>2 && runner.Turn==0){runner.Turn=1;if(random.NextDouble()<(BoldForCheck ? 1 : .55)){var way=(body-spot) with{Y=0};var near=body-way.Normalized()*.42f;near.Y=nav.Height(near.X,near.Z);if(nav.Safe(near) && flock.Where(b=>b.Mood==Mood.Ground).OrderBy(b=>ExpeditionCompanion.Flat(b.At,near)).FirstOrDefault() is {} bold){Guest=(bold,near);runner.Turn=2;}}}
                 if(runner.Turn==2 && Guest is {} guest && ExpeditionCompanion.Flat(guest.Friend.At,guest.At)<.14f){Friends++;runner.Turn=3;Idea(runner,"♪",true);Enter(runner,Stage.Proud);break;}
                 if(t<14)break;
                 if(runner.Turn==2)Guest=null;
-                Remember(pet,"birds-watch","Watched the little birds for a long time.",.4f,4,"Such little birds!",ChaoFindFeeling.Likes);Finish(runner,"Watched the birds",1);break;
+                Remember(pet,"birds-watch","Watched the little birds for a long time.",.4f,4,"Such little birds!",TamagochiFindFeeling.Likes);Finish(runner,"Watched the birds",1);break;
             }
             default: // one has come up to it
                 if(Guest is {} friend)pet.Face(friend.Friend.At,dt*4);if(gone){Guest=null;Idea(runner,null);Enter(runner,Stage.LookUp);break;}
-                Show(runner,ChaoFindGesture.Smile,t,4.5f,dt);if(t<4.5f)break;
-                Guest=null;Remember(pet,"birds-friend","A little bird came quite near.",.6f,7,"A bird came to me!",ChaoFindFeeling.Loves);Finish(runner,"A bird came near",1);break;
+                Show(runner,TamagochiFindGesture.Smile,t,4.5f,dt);if(t<4.5f)break;
+                Guest=null;Remember(pet,"birds-friend","A little bird came quite near.",.6f,7,"A bird came to me!",TamagochiFindFeeling.Loves);Finish(runner,"A bird came near",1);break;
         }
     }
     internal bool BoldForCheck { get; set; }
@@ -243,9 +243,9 @@ internal sealed class MeadowBirds : MeadowPlay
         flock.Clear();Guest=null;if(wings!=null && GodotObject.IsInstanceValid(wings))wings.QueueFree();wings=null;wait=40;
     }
     private readonly HashSet<string> told=new(StringComparer.Ordinal);
-    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,ChaoFindFeeling feeling)
+    private void Remember(ExpeditionCompanion pet,string source,string text,float valence,float fun,string says,TamagochiFindFeeling feeling)
     {
-        var state=pet.Pet.State;state.EnjoyPlay(fun,"birds",EventId(source,pet));state.History.Record(ChaoMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
+        var state=pet.Pet.State;state.EnjoyPlay(fun,"birds",EventId(source,pet));state.History.Record(TamagochiMemoryKind.Pleasant,source,nav.Area,text,valence,.35f);
         if(told.Add(pet.Pet.Id+"/"+source))finds.Tell(state.Name+" · "+says,feeling);
     }
 }

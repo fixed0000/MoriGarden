@@ -9,27 +9,27 @@ internal static class JournalChecks
     internal static void Run(Action<bool,string> check)
     {
         var state=new PetState();var progress=new ExpeditionProgress();var item=new DiscoveryDefinition("meadow/a",DiscoveryKind.Plant,new(0,0,0),10,1,DiscoveryReaction.Inspect);
-        ChaoFindPlan Felt(ChaoFindFeeling feeling,float liking)=>new(feeling,liking,Array.Empty<ChaoFindBeat>(),Array.Empty<ChaoFindBeat>());
+        TamagochiFindPlan Felt(TamagochiFindFeeling feeling,float liking)=>new(feeling,liking,Array.Empty<TamagochiFindBeat>(),Array.Empty<TamagochiFindBeat>());
         check(ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Unknown && progress.Discoveries.Count==0,"Looking into the journal creates no memories");
         progress.Memory("one").Notice("meadow/a",5);
         check(ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Noticed,"A find seen from afar is not a found one");
-        progress.Memory("two").Complete(item,state,10,Felt(ChaoFindFeeling.Scared,-.7f));progress.Memory("one").Complete(item,state,20,Felt(ChaoFindFeeling.Loves,.8f));
+        progress.Memory("two").Complete(item,state,10,Felt(TamagochiFindFeeling.Scared,-.7f));progress.Memory("one").Complete(item,state,20,Felt(TamagochiFindFeeling.Loves,.8f));
         check(ExpeditionJournal.Page(progress,"meadow/a")==JournalPage.Studied,"One visit fills the page");
         var said=ExpeditionJournal.Opinions(progress,"meadow/a",new[]{("two","Pip"),("one","Fern"),("three","Mori")});
         check(said.Count==2 && said[0].Name=="Fern" && said[1].Name=="Pip","Only Pets that were there have an opinion, the warmest first");
-        check(Enum.GetValues<ChaoFindFeeling>().Select(f=>ExpeditionJournal.Thinks(new("a","A",f,0,1,0))).Distinct().Count()==Enum.GetValues<ChaoFindFeeling>().Length,"Each feeling has its own words");
-        check(ExpeditionJournal.Thinks(new("a","A",ChaoFindFeeling.Likes,0,3,0)).Contains("3 visits"),"Repeated visits are counted");
+        check(Enum.GetValues<TamagochiFindFeeling>().Select(f=>ExpeditionJournal.Thinks(new("a","A",f,0,1,0))).Distinct().Count()==Enum.GetValues<TamagochiFindFeeling>().Length,"Each feeling has its own words");
+        check(ExpeditionJournal.Thinks(new("a","A",TamagochiFindFeeling.Likes,0,3,0)).Contains("3 visits"),"Repeated visits are counted");
         var known=new HashSet<string>();var ids=new[]{"meadow/a","meadow/b"};
         check(ExpeditionJournal.Fresh(progress,ids,known).SequenceEqual(new[]{"meadow/a"}) && ExpeditionJournal.Fresh(progress,ids,known).Count==0,"A new page is announced once");
         // One Pet as an explorer, and what a walk was about.
         var many=new[]{"meadow/a","meadow/b","meadow/c","meadow/d"};var place=new DiscoveryDefinition("meadow/b",DiscoveryKind.Water,new(0,0,0),10,1,DiscoveryReaction.Inspect);
         progress.ExplorationSeconds=100;var walk=ExpeditionJournal.Begin(progress,many);
         check(walk.Known.SetEquals(new[]{"meadow/a"}) && ExpeditionJournal.Story(progress,walk,many,new[]{("one","Fern")}) is {Visits:0,Fresh.Count:0,Moments.Count:0},"A walk where nothing was studied has no story");
-        progress.Memory("one").Complete(place,state,130,Felt(ChaoFindFeeling.Bored,.1f));progress.Memory("one").Complete(place with{Id="meadow/c",Kind=DiscoveryKind.Sound},state,140,Felt(ChaoFindFeeling.Scared,-.8f));
-        progress.Memory("one").Complete(place with{Id="berry/x"},state,150,Felt(ChaoFindFeeling.Loves,1));progress.ExplorationSeconds=400;
+        progress.Memory("one").Complete(place,state,130,Felt(TamagochiFindFeeling.Bored,.1f));progress.Memory("one").Complete(place with{Id="meadow/c",Kind=DiscoveryKind.Sound},state,140,Felt(TamagochiFindFeeling.Scared,-.8f));
+        progress.Memory("one").Complete(place with{Id="berry/x"},state,150,Felt(TamagochiFindFeeling.Loves,1));progress.ExplorationSeconds=400;
         var story=ExpeditionJournal.Story(progress,walk,many,new[]{("one","Fern"),("two","Pip")});
         check(story.Fresh.SequenceEqual(new[]{"meadow/b","meadow/c"}) && story.Visits==2 && Math.Abs(story.Seconds-300)<.01,"The story counts the new pages and the time, not the berries");
-        check(story.Moments.Count==1 && story.Moments[0].Name=="Fern" && story.Moments[0].Taste is {Id:"meadow/c",Feeling:ChaoFindFeeling.Scared},"The strongest moment of a Pet is told, and nothing about a Pet that saw nothing");
+        check(story.Moments.Count==1 && story.Moments[0].Name=="Fern" && story.Moments[0].Taste is {Id:"meadow/c",Feeling:TamagochiFindFeeling.Scared},"The strongest moment of a Pet is told, and nothing about a Pet that saw nothing");
         check(story.Stamps.Count==0 && story.Gifts.Count==0 && !story.Empty && ExpeditionJournal.Story(progress,ExpeditionJournal.Begin(progress,many) with{Began=500},many,Array.Empty<(string,string)>()).Empty,"Nothing new, nothing to tell");
         var gifted=new ExpeditionProgress();ExpeditionMoments.Mark(gifted,"one","rainbow");var stroll=ExpeditionJournal.Begin(gifted,many);ExpeditionMoments.Mark(gifted,"one","rainbow");ExpeditionMoments.Mark(gifted,"one","puddle");ExpeditionKeepsakes.Give(gifted,"one","clover");
         var tale=ExpeditionJournal.Story(gifted,stroll,many,new[]{("one","Fern")});check(tale.Stamps.SequenceEqual(new[]{"puddle"}) && tale.Gifts.SequenceEqual(new[]{"clover"}) && !tale.Empty,"First moments and presents of a walk belong to its story");
@@ -55,7 +55,7 @@ internal static class JournalChecks
         box.Keepsakes["gold"]=new(){Pet="one",Times=1};box.Keepsakes["leaf"]=new(){Pet="two",At=double.PositiveInfinity,Times=0};box.Keepsakes["cone"]=null!;box.Validate();check(box.Keepsakes.Count==2 && box.Keepsakes["leaf"] is {At:0,Times:1},"Validation keeps the good gifts");
         var plain=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>("{\"ExplorationSeconds\":5,\"Keepsakes\":null}")!;plain.Validate();check(ExpeditionKeepsakes.Seen(plain)==0,"An older save has an empty box");
         var packed=System.Text.Json.JsonSerializer.Deserialize<ExpeditionProgress>(System.Text.Json.JsonSerializer.Serialize(box))!;packed.Validate();check(packed.Keepsakes["acorn"] is {Pet:"one",Times:2},"Gifts survive a save");
-        var life=new ChaoMemory();life.Record(ChaoMemoryKind.Pleasant,"wind-ride","windfall-meadow","Rode on the wind.",.6f,.3f);life.Seconds=300;life.Record(ChaoMemoryKind.Pleasant,"puddle-jump","windfall-meadow","Jumped in the puddles.",.6f,.3f);life.Record(ChaoMemoryKind.Pleasant,"something-else","windfall-meadow","Slept well.",.6f,.9f);
+        var life=new TamagochiMemory();life.Record(TamagochiMemoryKind.Pleasant,"wind-ride","windfall-meadow","Rode on the wind.",.6f,.3f);life.Seconds=300;life.Record(TamagochiMemoryKind.Pleasant,"puddle-jump","windfall-meadow","Jumped in the puddles.",.6f,.3f);life.Record(TamagochiMemoryKind.Pleasant,"something-else","windfall-meadow","Slept well.",.6f,.9f);
         check(ExpeditionJournal.Ways(life).SequenceEqual(new[]{"Jumps in puddles","Rides the wind"}) && ExpeditionJournal.Ways(life,1).Count==1 && ExpeditionJournal.Ways(new()).Count==0,"Habits come from what a Pet has really done, the latest first");
     }
 }

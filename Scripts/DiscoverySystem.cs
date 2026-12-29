@@ -26,7 +26,7 @@ internal sealed partial class DiscoverySystem
     private readonly ExpeditionNavigation nav;
     private readonly IReadOnlyList<ExpeditionCompanion> team;
     private readonly Action<ExpeditionCompanion> resume;
-    private readonly ChaoSharedSessions? shared;
+    private readonly TamagochiSharedSessions? shared;
     internal int StudiesGranted { get; private set; }
     internal int StaleCompletions { get; private set; }
     internal int SharedStudies { get; private set; }
@@ -37,7 +37,7 @@ internal sealed partial class DiscoverySystem
     internal double Now=>owner().Expedition.ExplorationSeconds;
     private DiscoveryMemory Memory(ExpeditionCompanion pet)=>owner().Expedition.Memory(pet.Pet.Id);
     internal DiscoverySystem(Node3D world,Func<PetState> owner,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,Action<ExpeditionCompanion> resume,
-        ChaoReservations? registry=null,ChaoSharedSessions? shared=null)
+        TamagochiReservations? registry=null,TamagochiSharedSessions? shared=null)
     {
         this.owner=owner;this.nav=nav;this.team=team;this.resume=resume;this.shared=shared;Perception=new(world);indicator=new(world);
         Reservations=new(registry ?? (world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new(),nav.Area);
@@ -51,7 +51,7 @@ internal sealed partial class DiscoverySystem
     {
         if(Trace is not {} trace)return;
         if(trace.Count>=8192){droppedTraceRows++;return;}
-        trace.Add(new{time=Now,chao=pet.Pet.Id,item=item.Definition.Id,kind=item.Definition.Kind.ToString(),phase,
+        trace.Add(new{time=Now,tamagochi=pet.Pet.Id,item=item.Definition.Id,kind=item.Definition.Kind.ToString(),phase,
             actionId=pet.Action?.Id,owner=pet.Action?.Owner,facts});
     }
     private string? DiscoveryLabel(DiscoveryInterest item)
@@ -104,7 +104,7 @@ internal sealed partial class DiscoverySystem
     }
     // A critical need keeps a Pet away from everything except what eases it.
     private static bool Pressed(PetState pet,DiscoveryInterest item)=>pet.Needs.Evaluate().Priorities.Any(p=>
-        p.Level==NeedUrgency.Critical && p.Need is ChaoNeed.Hunger or ChaoNeed.Fatigue && item.Interaction?.Eases(p.Need)!=true);
+        p.Level==NeedUrgency.Critical && p.Need is TamagochiNeed.Hunger or TamagochiNeed.Fatigue && item.Interaction?.Eases(p.Need)!=true);
     private readonly Dictionary<string,double> forageAt=new();
     private BerryBush[]? bushes;
     internal BerryBush[] Bushes=>bushes??=Perception.Interests.Select(i=>i.Interaction).OfType<BerryBush>().ToArray();
@@ -123,9 +123,9 @@ internal sealed partial class DiscoverySystem
             .OrderBy(i=>ExpeditionCompanion.Flat(i.GlobalPosition,pet.Body.Position)).Take(2))
         {
             if(Pressed(state,item))continue;
-            var thought=ChaoDecisionEngine.Deliberate(state,new("Forage","Hunger",.1f,.8f,0,.1f,.03f,1));
+            var thought=TamagochiDecisionEngine.Deliberate(state,new("Forage","Hunger",.1f,.8f,0,.1f,.03f,1));
             var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,state.Sociability>20)
-                { Decision=new("Expedition / Hunger",new(new("Forage",item.Definition.Id,ChaoFeasibility.Routine,"Berries within reach",20),starving ? "Critical hunger: goes to the berries" : "Hungry: goes to the berries"),Array.Empty<ChaoOptionScore>(),thought,Status:"Committed") };
+                { Decision=new("Expedition / Hunger",new(new("Forage",item.Definition.Id,TamagochiFeasibility.Routine,"Berries within reach",20),starving ? "Critical hunger: goes to the berries" : "Hungry: goes to the berries"),Array.Empty<TamagochiOptionScore>(),thought,Status:"Committed") };
             if(!Start(pet,item,plan,false,forage:true))continue;
             state.ExpeditionDecision=plan.Decision;forageAt[id]=Now+25;return true;
         }
@@ -142,17 +142,17 @@ internal sealed partial class DiscoverySystem
         gatherAt[id]=Now+1.3+index*.4;
         if(Fires.FirstOrDefault(f=>f.Lit && f.Left>20 && ExpeditionCompanion.Flat(f.GlobalPosition,player)<12 && ExpeditionCompanion.Flat(f.GlobalPosition,pet.Body.Position)<16) is not {} fire || fire.Tired(id) ||
             pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || state.Energy<15 || Pressed(state,fire.Interest))return false;
-        var t=ChaoPersonalityActivityWeights.Normalize(state.Personality);
+        var t=TamagochiPersonalityActivityWeights.Normalize(state.Personality);
         if(pet.Random.NextDouble()>Math.Clamp(.42+.16*t.Chatty-.22*t.Solitude-.12*t.Energetic+(60-state.Energy)*.006+.22*MeadowNight.Dark,.08,.9))return false;
-        var thought=ChaoDecisionEngine.Deliberate(state,new("Campfire","Company",.1f,.8f,0,.05f,.02f,1));
+        var thought=TamagochiDecisionEngine.Deliberate(state,new("Campfire","Company",.1f,.8f,0,.05f,.02f,1));
         var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,false)
-            { Decision=new("Expedition / Campfire",new(new("Campfire",fire.Interest.Definition.Id,ChaoFeasibility.Routine,"A fire is burning",Campfire.Stay(state)),state.Energy<45 ? "Tired: rests by the fire" : "Sits down with the others by the fire"),Array.Empty<ChaoOptionScore>(),thought,Status:"Committed") };
+            { Decision=new("Expedition / Campfire",new(new("Campfire",fire.Interest.Definition.Id,TamagochiFeasibility.Routine,"A fire is burning",Campfire.Stay(state)),state.Energy<45 ? "Tired: rests by the fire" : "Sits down with the others by the fire"),Array.Empty<TamagochiOptionScore>(),thought,Status:"Committed") };
         if(!Start(pet,fire.Interest,plan,false,forage:true))return false;
         state.ExpeditionDecision=plan.Decision;return true;
     }
     internal void Scan(ExpeditionCompanion pet,Vector3? waitAnchor=null,Vector3? leader=null)
     {
-        if(ChaoDecisionEngine.CriticalNeed(pet.Pet.State))return;
+        if(TamagochiDecisionEngine.CriticalNeed(pet.Pet.State))return;
         var memory=Memory(pet);
         var candidates=Perception.Nearby(pet.Body.Position,Perception.SearchRadius).Where(item=>item!=playerInvitation?.Item &&
             item!=playerStudy?.Item && item.Usable(owner()) && item.Interaction?.Study!=false &&
@@ -172,7 +172,7 @@ internal sealed partial class DiscoverySystem
         if(target.Interaction is WildAnimal animal)
         {
             novel=!pet.Pet.State.History.KnowsAnimal(animal.Species.Id);
-            pet.Pet.State.History.Record(ChaoMemoryKind.AnimalSeen,"animal-"+animal.Species.Id,target.Definition.AreaId,$"Met a {animal.Species.Name.ToLowerInvariant()}.",.45f,.75f);
+            pet.Pet.State.History.Record(TamagochiMemoryKind.AnimalSeen,"animal-"+animal.Species.Id,target.Definition.AreaId,$"Met a {animal.Species.Name.ToLowerInvariant()}.",.45f,.75f);
         }
         if(plan.Choice==DiscoveryChoice.Ignore){memory.Notice(target.Definition.Id,Now,target.Definition.Revision);Log(pet,target,"ignored");deferred[pet.Pet.Id]=Now+8;return;}
         Start(pet,target,plan,novel);
@@ -203,7 +203,7 @@ internal sealed partial class DiscoverySystem
             if(item.Interaction?.Study!=false)
             {
                 Memory(pet).Notice(item.Definition.Id,Now,item.Definition.Revision);
-                pet.Pet.State.ObserveEvent(ChaoStateEvent.DiscoveryNoticed,item.Definition.Id);
+                pet.Pet.State.ObserveEvent(TamagochiStateEvent.DiscoveryNoticed,item.Definition.Id);
             }
             // The study is the companion's own action; this system is its cancel executor.
             DiscoverySession? session=null;
@@ -216,7 +216,7 @@ internal sealed partial class DiscoverySystem
             if(session.Action==null || lease!=null && held==null)
             {
                 Reservations.Release(lease);
-                pet.EndAction(session.Action,ChaoActionOutcome.StartFailed,"Discovery slot could not join the action");
+                pet.EndAction(session.Action,TamagochiActionOutcome.StartFailed,"Discovery slot could not join the action");
                 resume(pet);return false;
             }
             session.Reservation=held;
@@ -228,7 +228,7 @@ internal sealed partial class DiscoverySystem
     }
     // For checks: the first reason a study could not begin.
     internal string WhyNot(ExpeditionCompanion pet,DiscoveryInterest item)=>
-        pet.Busy ? "busy with "+pet.Intent+": "+pet.BusyWith : !pet.Pet.State.CanAct ? "cannot act" : ChaoDecisionEngine.CriticalNeed(pet.Pet.State) ? "critical need" : !item.Usable(owner()) ? "not usable" :
+        pet.Busy ? "busy with "+pet.Intent+": "+pet.BusyWith : !pet.Pet.State.CanAct ? "cannot act" : TamagochiDecisionEngine.CriticalNeed(pet.Pet.State) ? "critical need" : !item.Usable(owner()) ? "not usable" :
         !Memory(pet).CanConsider(item.Definition,Now) ? "already knows it" : Reservations.Reserve(item,pet,nav,team,commit:false)==null ? "no free place: "+Reservations.WhyNot(item,pet,nav) : "action refused";
     internal bool Request(ExpeditionCompanion pet,DiscoveryInterest item)
     {
@@ -248,8 +248,8 @@ internal sealed partial class DiscoverySystem
     // the timid often stay where they are and come back to it another time.
     internal static float Daring(PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.50f+.35f*(DiscoveryDecisions.Curiosity(pet)*2-1)+.15f*t.Energetic-.40f*ChaoFindReactions.Temper(pet).Timid,.10f,.92f);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.50f+.35f*(DiscoveryDecisions.Curiosity(pet)*2-1)+.15f*t.Energetic-.40f*TamagochiFindReactions.Temper(pet).Timid,.10f,.92f);
     }
     internal bool Dares(DiscoverySession session)
     {
@@ -262,20 +262,20 @@ internal sealed partial class DiscoverySystem
     internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
         nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;
     // Arrived at the object: from here on the whole reaction is settled, nothing is thought over again.
-    internal ChaoFindPlan? Consider(DiscoverySession session)
+    internal TamagochiFindPlan? Consider(DiscoverySession session)
     {
         var item=session.Item;
         if(item.Interaction?.Opinion(session.Pet,session.Pet.Random) is {} opinion)return opinion;
         if(item.Interaction!=null && item.Definition.Kind!=DiscoveryKind.Animal)return null;
         var known=Memory(session.Pet).Find(item.Definition.Id);
-        return ChaoFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random,wonder:item.Shines && MeadowNight.IsNight);
+        return TamagochiFindReactions.Plan(session.Pet.Pet.Id,session.Pet.Pet.State,item.Definition,known,session.Pet.Random,wonder:item.Shines && MeadowNight.IsNight);
     }
     // What the last finds meant to the team, for the panel: newest last.
-    internal readonly record struct FindNote(double Time,string Text,ChaoFindFeeling Feeling);
+    internal readonly record struct FindNote(double Time,string Text,TamagochiFindFeeling Feeling);
     internal ExpeditionProgress Progress=>owner().Expedition;
     internal List<FindNote> Notes { get; }=new();
     internal void Mark(ExpeditionCompanion pet,string moment)=>ExpeditionMoments.Mark(owner().Expedition,pet.Pet.Id,moment);
-    internal void Tell(string text,ChaoFindFeeling feeling){if(Notes.Count>=6)Notes.RemoveAt(0);Notes.Add(new(Now,text,feeling));}
+    internal void Tell(string text,TamagochiFindFeeling feeling){if(Notes.Count>=6)Notes.RemoveAt(0);Notes.Add(new(Now,text,feeling));}
     internal bool Complete(DiscoverySession session)
     {
         var pet=session.Pet;var item=session.Item.Definition;
@@ -286,19 +286,19 @@ internal sealed partial class DiscoverySystem
         bool first=Memory(pet).Find(item.Id)?.Visits is null or 0;
         bool study=session.Item.Interaction?.Study!=false;
         bool completed=study && Memory(pet).Complete(item,pet.Pet.State,Now,session.Find);
-        if(completed){ChaoExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name,session.Find,DiscoveryPresentation.Title(session.Item));StudiesGranted++;}
+        if(completed){TamagochiExperience.Study(pet.Pet.State,item,session.Requested,session.Guide?.Pet.State.Name,session.Find,DiscoveryPresentation.Title(session.Item));StudiesGranted++;}
         // U.7: one completed study is one event; help and shared study go through the shared contract.
         string studyEvent="study-"+item.Id+"-"+pet.Pet.Id+"-"+Now.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
         if(completed && session.Guide is {} guide)
-            ChaoSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
+            TamagochiSocial.Helped(owner(),guide.Pet.Id,guide.Pet.State,pet.Pet.Id,pet.Pet.State,item.Id,item.AreaId,studyEvent);
         bool acted=session.Item.Interaction?.Inspected(pet,session.Requested)==true;
         if(Trace!=null)TraceStage(pet,session.Item,"result",new{experience=completed,mechanism=acted,visits=Memory(pet).Find(item.Id)?.Visits,rewards=StudiesGranted});
-        if(session.Find==null)session.Conclude(ChaoFindReactions.Mechanism(acted,pet.Random));
+        if(session.Find==null)session.Conclude(TamagochiFindReactions.Mechanism(acted,pet.Random));
         var find=session.Find!;
-        string learned=completed && first ? ChaoFindReactions.Learned(find.Feeling,item.Kind) : "";
-        string says=session.Item.Interaction?.Says(pet.Pet.State,find) ?? (session.Item.Shines && MeadowNight.IsNight && find.Feeling is (ChaoFindFeeling.Loves or ChaoFindFeeling.Amazed) ? "It glows in the dark!" : null) ?? ChaoFindReactions.Says(find.Feeling,item.Kind);
+        string learned=completed && first ? TamagochiFindReactions.Learned(find.Feeling,item.Kind) : "";
+        string says=session.Item.Interaction?.Says(pet.Pet.State,find) ?? (session.Item.Shines && MeadowNight.IsNight && find.Feeling is (TamagochiFindFeeling.Loves or TamagochiFindFeeling.Amazed) ? "It glows in the dark!" : null) ?? TamagochiFindReactions.Says(find.Feeling,item.Kind);
         // A find is also play: a dull walk cheers up with everything that pleases.
-        if(completed)pet.Pet.State.EnjoyPlay(ChaoFindReactions.Fun(find.Feeling),"find",studyEvent);
+        if(completed)pet.Pet.State.EnjoyPlay(TamagochiFindReactions.Fun(find.Feeling),"find",studyEvent);
         session.Result=says+(learned.Length>0 ? "\n"+learned : "");
         if(completed || acted)
         {
@@ -317,7 +317,7 @@ internal sealed partial class DiscoverySystem
             {
                 Mark(pet,"together");
                 int mine=Memory(pet).ShareSuccess(item.Id,peer.Pet.Id),theirs=Memory(peer).ShareSuccess(item.Id,pet.Pet.Id);
-                ChaoSocial.SharedStudy(owner(),pet.Pet.Id,pet.Pet.State,mine,peer.Pet.Id,peer.Pet.State,theirs,item.Id,item.AreaId,studyEvent);
+                TamagochiSocial.SharedStudy(owner(),pet.Pet.Id,pet.Pet.State,mine,peer.Pet.Id,peer.Pet.State,theirs,item.Id,item.AreaId,studyEvent);
             }
         }
         return true;
@@ -331,14 +331,14 @@ internal sealed partial class DiscoverySystem
     internal void Acknowledge(DiscoverySession session)
     {
         var state=session.Pet.Pet.State;var item=session.Item.Definition;Mark(session.Pet,"called");
-        if(state.History.Record(ChaoMemoryKind.PlayerDiscovery,item.Id,item.AreaId,$"Showed you a discovery in {ChaoExperience.AreaTitle(item.AreaId)}.",.8f,.7f,new[]{PetState.CurrentHero},item.Position))
+        if(state.History.Record(TamagochiMemoryKind.PlayerDiscovery,item.Id,item.AreaId,$"Showed you a discovery in {TamagochiExperience.AreaTitle(item.AreaId)}.",.8f,.7f,new[]{PetState.CurrentHero},item.Position))
             state.History.Grow(state,item.Id,"Bond",.16f);
     }
     internal bool Invite(DiscoverySession source)
     {
         bool Watching(ExpeditionCompanion p)=>sessions.TryGetValue(p.Pet.Id,out var s) && s.Item==source.Item && s.Plan.Choice==DiscoveryChoice.Observe && s.Phase==DiscoveryPhase.Observe;
         foreach(var peer in team.Where(p=>p!=source.Pet && (!p.Busy && !sessions.ContainsKey(p.Pet.Id) || Watching(p)) && p.ReadyForDiscovery &&
-            !p.FollowingOrder && p.Pet.State.Energy>30 && !ChaoDecisionEngine.CriticalNeed(p.Pet.State) &&
+            !p.FollowingOrder && p.Pet.State.Energy>30 && !TamagochiDecisionEngine.CriticalNeed(p.Pet.State) &&
             ExpeditionCompanion.Flat(p.Body.Position,source.Pet.Body.Position)<7)
             .OrderByDescending(p=>p.Pet.State.Sociability+p.Pet.State.Curiosity))
         {
@@ -355,14 +355,14 @@ internal sealed partial class DiscoverySystem
                 if(plan.Choice==DiscoveryChoice.Observe)
                 {
                     sessions[peer.Pet.Id].NoticePeer(source.Pet.Body.Position+Vector3.Up*.3f);
-                    Log(source.Pet,source.Item,"invited peer");ChaoSounds.Play(source.Pet.Art,"voice");return true;
+                    Log(source.Pet,source.Item,"invited peer");TamagochiSounds.Play(source.Pet.Art,"voice");return true;
                 }
                 Cancel(peer,"joining peer");
             }
             if(Start(peer,source.Item,plan,novel,true))
             {
                 sessions[peer.Pet.Id].Guide=source.Pet;ShareStudy(source,sessions[peer.Pet.Id]);
-                Log(source.Pet,source.Item,"invited peer");ChaoSounds.Play(source.Pet.Art,"voice");return true;
+                Log(source.Pet,source.Item,"invited peer");TamagochiSounds.Play(source.Pet.Art,"voice");return true;
             }
         }
         return false;
@@ -374,30 +374,30 @@ internal sealed partial class DiscoverySystem
         if(shared==null || source.Action==null || peer.Action==null)return;
         shared.Tick();
         var seats=new[]{
-            new ChaoSharedSeat(source.Pet.Pet.Id,source.Pet.Individual,ChaoSharedRole.Initiator,peer.Pet.Pet.Id,ChaoActivity.Leisure,source.Action),
-            new ChaoSharedSeat(peer.Pet.Pet.Id,peer.Pet.Individual,ChaoSharedRole.Invited,source.Pet.Pet.Id,ChaoActivity.Leisure,peer.Action)};
-        var session=ChaoSharedAction.TryStart(shared,"ExpeditionSharedStudy",nameof(DiscoverySystem),seats,
-            (member,outcome,why)=>team.FirstOrDefault(p=>p.Pet.Id==member.ChaoId)?.Cancel(outcome,why),
+            new TamagochiSharedSeat(source.Pet.Pet.Id,source.Pet.Individual,TamagochiSharedRole.Initiator,peer.Pet.Pet.Id,TamagochiActivity.Leisure,source.Action),
+            new TamagochiSharedSeat(peer.Pet.Pet.Id,peer.Pet.Individual,TamagochiSharedRole.Invited,source.Pet.Pet.Id,TamagochiActivity.Leisure,peer.Action)};
+        var session=TamagochiSharedAction.TryStart(shared,"ExpeditionSharedStudy",nameof(DiscoverySystem),seats,
+            (member,outcome,why)=>team.FirstOrDefault(p=>p.Pet.Id==member.TamagochiId)?.Cancel(outcome,why),
             ActivityInterruptibility.ShortSafe,"Invited to a discovery");
-        if(session?.Confirm(ChaoActionPhase.Executing,"Studying together")==true)SharedStudies++;
+        if(session?.Confirm(TamagochiActionPhase.Executing,"Studying together")==true)SharedStudies++;
     }
-    internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true,ChaoActionOutcome? outcome=null)
+    internal void Cancel(ExpeditionCompanion pet,string reason,bool restore=true,TamagochiActionOutcome? outcome=null)
     {
         if(!sessions.Remove(pet.Pet.Id,out var session))return;
         // Resource loss and unreachable spots are failures; everything else is a cancel by its source.
         // A study already completed (and rewarded once) stays a success when only its reaction is cut short.
-        if(session.Completed)outcome=ChaoActionOutcome.Success;
+        if(session.Completed)outcome=TamagochiActionOutcome.Success;
         pet.EndAction(session.Action,outcome ?? (reason is "blocked" or "occluded" or "unavailable" or "another decision owns the thought"
-            ? ChaoActionOutcome.ExecutionFailed : reason=="priority" ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled),"Discovery: "+reason);
-        ChaoDecisionEngine.CancelThought(pet.Pet.State,session,reason);
+            ? TamagochiActionOutcome.ExecutionFailed : reason=="priority" ? TamagochiActionOutcome.Interrupted : TamagochiActionOutcome.Cancelled),"Discovery: "+reason);
+        TamagochiDecisionEngine.CancelThought(pet.Pet.State,session,reason);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status=session.Completed ? "Completed" : "Cancelled",
                 Outcome=session.Completed ? "Study completed" : reason };
         invitationFeedback=(session.Item,session.Completed ? "Finished exploring" : "Stopped exploring",Now+4);
         if(reason is "blocked" or "occluded" && session.Age>6)
         {
-            pet.Pet.State.History.Record(ChaoMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
-            ImportedChao.Express(pet.Art,this,ChaoExpression.Sad,2);
+            pet.Pet.State.History.Record(TamagochiMemoryKind.FailedAttempt,session.Item.Definition.Id,session.Item.Definition.AreaId,"Could not reach something interesting.",-.55f,.45f);
+            ImportedTamagochi.Express(pet.Art,this,TamagochiExpression.Sad,2);
         }
         Reservations.Release(session.Reservation);DiscoveryPresentation.Clear(session);Log(pet,session.Item,"cancelled: "+reason);deferred[pet.Pet.Id]=Now+12;
         if(restore)resume(pet);
@@ -417,8 +417,8 @@ internal sealed partial class DiscoverySystem
         Reservations.Release(session.Reservation);sessions.Remove(pet.Pet.Id);
         string result=session.Completed ? "Study completed" :
             session.ResultAttempted ? "Study produced no result" : "Observation session ended";
-        pet.EndAction(session.Action,session.Completed ? ChaoActionOutcome.Success :
-            session.ResultAttempted ? ChaoActionOutcome.ExecutionFailed : ChaoActionOutcome.PeriodElapsed,result);
+        pet.EndAction(session.Action,session.Completed ? TamagochiActionOutcome.Success :
+            session.ResultAttempted ? TamagochiActionOutcome.ExecutionFailed : TamagochiActionOutcome.PeriodElapsed,result);
         if(session.Plan.Decision is {} planned && ReferenceEquals(planned,pet.Pet.State.ExpeditionDecision))
             pet.Pet.State.ExpeditionDecision=planned with { Status="Completed",
                 Outcome=result };

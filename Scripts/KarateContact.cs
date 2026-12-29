@@ -20,7 +20,7 @@ public static class KarateContact
     public static float Lateral(int kind)=>kind switch{0=>-.019f,1=>.012f,2=>.033f,3=>.044f,_=>.017f};
     // Height of the tip above the attacker's feet: paws meet the head, feet meet the body.
     public static float Height(int kind)=>kind switch{0=>.160f,1=>.154f,3=>.142f,_=>.116f};
-    // Radius of a standing Chao at that height (measured silhouette: head ~.12, chin ~.10, upper body ~.08).
+    // Radius of a standing Tamagochi at that height (measured silhouette: head ~.12, chin ~.10, upper body ~.08).
     public static float TargetRadius(int kind)=>kind switch{0=>.120f,1=>.118f,3=>.105f,_=>.080f};
     public static string Limb(int kind)=>kind switch{0=>"PaddleL",2 or 4=>"FootR",_=>"PaddleR"};
     public static Vector2 Tip(Vector2 origin,Vector2 facing,int kind)

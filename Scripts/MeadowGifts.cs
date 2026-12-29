@@ -20,7 +20,7 @@ internal sealed partial class MeadowGifts : MeadowPlay
     private Keepsake? thing;
     private bool teased;
     internal bool? JokeForCheck { get; set; }
-    private readonly ChaoGripHolder grip;
+    private readonly TamagochiGripHolder grip;
     internal float Short { get; private set; }
     private float carried;
     private Vector3 player;
@@ -42,8 +42,8 @@ internal sealed partial class MeadowGifts : MeadowPlay
     // Pets that like to make a joke of it: cheerful and not very kind just now, never a timid one.
     internal static float Sly(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.18f+.5f*(ChaoCreativeSkills.Individual(id,"taste/teasing")-.5f)+.22f*t.Carefree-.25f*t.Kindness-.5f*ChaoFindReactions.Temper(pet).Timid,0,1);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.18f+.5f*(TamagochiCreativeSkills.Individual(id,"taste/teasing")-.5f)+.22f*t.Carefree-.25f*t.Kindness-.5f*TamagochiFindReactions.Temper(pet).Timid,0,1);
     }
     internal void Step(float dt,Vector3 at,bool quiet)
     {
@@ -84,17 +84,17 @@ internal sealed partial class MeadowGifts : MeadowPlay
         switch(runner.Stage)
         {
             case Stage.Notice: // what glitters there?
-                pet.Face(runner.Spot,dt*5);Show(runner,ChaoFindGesture.Spot,t,1.1f,dt);if(t<1.1f)break;
+                pet.Face(runner.Spot,dt*5);Show(runner,TamagochiFindGesture.Spot,t,1.1f,dt);if(t<1.1f)break;
                 Idea(runner,null);Enter(runner,Stage.Run,false);pet.UpdateGoal(runner.Spot);break;
             case Stage.Run:
                 if(ExpeditionCompanion.Flat(body,runner.Spot)<.5f){Enter(runner,Stage.Search);break;}
                 if(t>12 || pet.NavigationFailure>4){wait=20;Abandon(runner,"Could not get there");}
                 break;
             case Stage.Search: // both paws in the grass
-                Show(runner,ChaoFindGesture.Rummage,t,2.4f,dt);if(t<2.4f)break;
+                Show(runner,TamagochiFindGesture.Rummage,t,2.4f,dt);if(t<2.4f)break;
                 Found++;Hold(runner);Idea(runner,"!",true);Enter(runner,Stage.Found);break;
             case Stage.Found: // up with it!
-                Show(runner,ChaoFindGesture.Present,t,1.5f,dt);if(item!=null)Lift(1);if(t<1.5f)break;
+                Show(runner,TamagochiFindGesture.Present,t,1.5f,dt);if(item!=null)Lift(1);if(t<1.5f)break;
                 Idea(runner,null);Enter(runner,Stage.Carry,false);pet.UpdateGoal(Before());break;
             case Stage.Carry:
                 if(item!=null)Lift(0);
@@ -102,21 +102,21 @@ internal sealed partial class MeadowGifts : MeadowPlay
                 if((runner.Look-=dt)<=0){runner.Look=.5f;pet.UpdateGoal(Before());}
                 break;
             case Stage.Offer: // holds it out and waits
-                pet.Face(player,dt*6);Show(runner,ChaoFindGesture.Present,Mathf.Min(t,.6f)+.0001f*t,99,dt);if(item!=null)Lift(1);
+                pet.Face(player,dt*6);Show(runner,TamagochiFindGesture.Present,Mathf.Min(t,.6f)+.0001f*t,99,dt);if(item!=null)Lift(1);
                 if(t is >.4f and <.5f)Idea(runner,"!",true);
                 if(ExpeditionCompanion.Flat(body,player)>2.3f){Idea(runner,null);Enter(runner,Stage.Carry,false);runner.Look=0;}
                 break;
             case Stage.Tease: // not so fast!
-                pet.Face(player,dt*6);Show(runner,ChaoFindGesture.Leap,t,1.0f,dt);if(item!=null)Lift(-1);if(t<1.0f)break;
+                pet.Face(player,dt*6);Show(runner,TamagochiFindGesture.Leap,t,1.0f,dt);if(item!=null)Lift(-1);if(t<1.0f)break;
                 Enter(runner,Stage.Offer);runner.Time=.6f;break;
             case Stage.Proud: // it was liked
             {
-                var gesture=ChaoFindReactions.Temper(pet.Pet.State).Timid>.5f ? ChaoFindGesture.Smile : pet.Pet.State.Personality?.Kindness>60 ? ChaoFindGesture.Nuzzle : ChaoFindGesture.Cheer;
+                var gesture=TamagochiFindReactions.Temper(pet.Pet.State).Timid>.5f ? TamagochiFindGesture.Smile : pet.Pet.State.Personality?.Kindness>60 ? TamagochiFindGesture.Nuzzle : TamagochiFindGesture.Cheer;
                 pet.Face(player,dt*6);Show(runner,gesture,t,1.9f,dt);if(t<1.9f)break;
                 ignored=0;wait=150+100*(float)random.NextDouble();Finish(runner,"Gave it to the player",1);break;
             }
             default: // nobody wanted it
-                Show(runner,ChaoFindGesture.Shrug,t,1.6f,dt);if(t<1.6f)break;
+                Show(runner,TamagochiFindGesture.Shrug,t,1.6f,dt);if(t<1.6f)break;
                 wait=150+90*Math.Min(ignored++,3);Finish(runner,"Keeps it",1);break;
         }
     }
@@ -146,7 +146,7 @@ internal sealed partial class MeadowGifts : MeadowPlay
         var art=item.Giver.Pet.Art;if(way<0){grip.Release();return;}
         if(grip.Hold(art,item.Giver.Action) is not {} lease)return;
         var side=item.GlobalTransform.Basis.X.Normalized()*.034f;var left=item.GlobalPosition+side;var right=item.GlobalPosition-side;
-        Short=ChaoGrip.Shortfall(art,left,right);ChaoGrip.TwoPaws(art,left,right,1,lease);
+        Short=TamagochiGrip.Shortfall(art,left,right);TamagochiGrip.TwoPaws(art,left,right,1,lease);
     }
     private void Hide(){grip.Release();if(item!=null && GodotObject.IsInstanceValid(item))item.QueueFree();item=null;}
     // E: null when it was pulled back, otherwise what the player holds now and whether it is the first of its kind.
@@ -161,7 +161,7 @@ internal sealed partial class MeadowGifts : MeadowPlay
     {
         var pet=runner.Pet;var state=pet.Pet.State;var what=given.Thing;Given++;Hide();
         bool fresh=ExpeditionKeepsakes.Give(finds.Progress,pet.Pet.Id,what.Id);string e=EventId("gift",pet);
-        state.Delight(5,"gift",e);state.History.Record(ChaoMemoryKind.Pleasant,"gift",nav.Area,"Gave you "+what.Called+".",.6f,.45f);
+        state.Delight(5,"gift",e);state.History.Record(TamagochiMemoryKind.Pleasant,"gift",nav.Area,"Gave you "+what.Called+".",.6f,.45f);
         Idea(runner,"!",true);Enter(runner,Stage.Proud);return (what,fresh);
     }
     protected override void Dropped(Runner runner)=>Hide();

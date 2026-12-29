@@ -7,59 +7,59 @@ namespace Mori;
 
 internal sealed class GardenActivityClaims
 {
-    private readonly ChaoReservations registry;
+    private readonly TamagochiReservations registry;
     private readonly Func<string> area;
-    internal GardenActivityClaims(ChaoReservations registry,Func<string> area){this.registry=registry;this.area=area;}
+    internal GardenActivityClaims(TamagochiReservations registry,Func<string> area){this.registry=registry;this.area=area;}
     internal static string ActorId(CharacterBody3D actor)=>actor is GardenEgg egg ? egg.Data.Id :
         actor.IsInsideTree() && actor.GetTree().CurrentScene is GardenGame game && game.IsMoriActor(actor) ? "main" : "actor-"+actor.GetInstanceId();
-    internal static ResourceKey Key(ChaoReservations registry,string area,Node3D target)=>
+    internal static ResourceKey Key(TamagochiReservations registry,string area,Node3D target)=>
         registry.Key(area,target is ToyCar ? "Toy" : "Fruit",target.GetInstanceId().ToString());
     internal bool Free(Node3D target,CharacterBody3D actor)
     {
         var lease=registry.Find(Key(registry,area(),target));
-        return lease==null || lease.Owner.ChaoId==ActorId(actor);
+        return lease==null || lease.Owner.TamagochiId==ActorId(actor);
     }
     internal ResourceReservation? Acquire(Node3D target,CharacterBody3D actor)=>
         registry.Acquire(new(Key(registry,area(),target),Valid:()=>Live(target) && Live(actor)),
-            registry.Begin(ActorId(actor),"ChaoInterests"));
-    internal ResourceReservation? Acquire(Node3D target,CharacterBody3D actor,ChaoActionLifecycle lifecycle,ChaoAction action)=>
+            registry.Begin(ActorId(actor),"TamagochiInterests"));
+    internal ResourceReservation? Acquire(Node3D target,CharacterBody3D actor,TamagochiActionLifecycle lifecycle,TamagochiAction action)=>
         registry.AcquireForAction(new(Key(registry,area(),target),Valid:()=>Live(target) && Live(actor)),lifecycle,action);
     private static bool Live(Node node)=>GodotObject.IsInstanceValid(node) && node.IsInsideTree() && !node.IsQueuedForDeletion();
     private ResourceRequest Rest(CharacterBody3D actor)=>new(registry.Key(area(),"Ground rest",actor.GetInstanceId().ToString()),
         actor.Position,()=>Live(actor),other=>other.Request.Key.Kind=="Ground rest" &&
             other.Request.Data is Vector3 point && point.DistanceTo(actor.Position)<.72f);
     internal bool RestFree(CharacterBody3D actor)=>registry.IsAvailable(Rest(actor),registry.Find(Rest(actor).Key)?.Owner);
-    internal ResourceReservation? ReserveRest(CharacterBody3D actor)=>registry.Acquire(Rest(actor),registry.Begin(ActorId(actor),"ChaoRest"));
-    internal ResourceReservation? ReserveRest(CharacterBody3D actor,ChaoActionLifecycle lifecycle,ChaoAction action)=>
+    internal ResourceReservation? ReserveRest(CharacterBody3D actor)=>registry.Acquire(Rest(actor),registry.Begin(ActorId(actor),"TamagochiRest"));
+    internal ResourceReservation? ReserveRest(CharacterBody3D actor,TamagochiActionLifecycle lifecycle,TamagochiAction action)=>
         registry.AcquireForAction(Rest(actor),lifecycle,action);
     internal void Release(ResourceReservation? lease){if(lease!=null)registry.Release(lease);}
     internal bool IsTarget(ResourceReservation lease,Node3D target)=>registry.Owns(lease) &&
         lease.Request.Key==Key(registry,area(),target);
-    internal void AssignGroundRest(ChaoRest rest,ResourceReservation lease)=>rest.AdoptGroundReservation(registry,lease);
+    internal void AssignGroundRest(TamagochiRest rest,ResourceReservation lease)=>rest.AdoptGroundReservation(registry,lease);
 
 }
 internal sealed record GardenActivityContext(Node3D World,bool MainGarden,string AreaId,IEnumerable<FruitTree> Fruits,IEnumerable<ToyCar> Toys,
     GardenActivityClaims Claims,Func<CharacterBody3D,int> SocialTargets,Func<CharacterBody3D,bool> StartSocial,double GardenSeconds=0,bool UseGardenTime=false);
 
 // Connects the pure selector to the same executors used by both old update paths.
-// Step/physics/animation remain in the Chao's interaction layer (GardenGame.StepChao) and its components.
-internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
+// Step/physics/animation remain in the Tamagochi's interaction layer (GardenGame.StepTamagochi) and its components.
+internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
 {
-    ChaoIndividualAction IChaoAutonomyActivities.Individual=>Individual;
-    bool IChaoAutonomyActivities.Allows(ChaoActivity activity)=>Allows(activity);
-    void IChaoAutonomyActivities.PauseWander()=>PauseWander();
-    void IChaoAutonomyActivities.ObserveWander(Vector3? goal,WanderStatus status,int replans)=>ObserveWander(goal,status,replans);
+    TamagochiIndividualAction ITamagochiAutonomyActivities.Individual=>Individual;
+    bool ITamagochiAutonomyActivities.Allows(TamagochiActivity activity)=>Allows(activity);
+    void ITamagochiAutonomyActivities.PauseWander()=>PauseWander();
+    void ITamagochiAutonomyActivities.ObserveWander(Vector3? goal,WanderStatus status,int replans)=>ObserveWander(goal,status,replans);
 
     private readonly CharacterBody3D actor;
     private readonly Func<Node3D> art;
-    private readonly ChaoInterests interests;
-    private readonly ChaoRest rest;
-    private readonly ChaoLeisure leisure;
-    private readonly ChaoMotion motion;
+    private readonly TamagochiInterests interests;
+    private readonly TamagochiRest rest;
+    private readonly TamagochiLeisure leisure;
+    private readonly TamagochiMotion motion;
     private readonly string stableId;
     private readonly double phaseOffset;
     internal GardenRhythmContext Rhythm { get; private set; }=new(0,"","",false);
-    internal readonly ChaoActivityCoordinator Coordinator;
+    internal readonly TamagochiActivityCoordinator Coordinator;
     private GardenActivityContext context=null!;
     private PetState pet=null!;
     private ResourceReservation? claim;
@@ -71,9 +71,9 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     private double nextScoreRefresh;
     private Vector3? observedWanderGoal;
     private WanderStatus? observedWanderStatus;
-    private ChaoActionLifecycle Lifecycle=>Coordinator.Lifecycle!;
-    internal ChaoIndividualAction Individual { get; }
-    internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,ChaoInterests interests,ChaoRest rest,ChaoLeisure leisure,ChaoMotion motion,string id,Guid? session=null)
+    private TamagochiActionLifecycle Lifecycle=>Coordinator.Lifecycle!;
+    internal TamagochiIndividualAction Individual { get; }
+    internal GardenActivityAdapter(CharacterBody3D actor,Func<Node3D> art,TamagochiInterests interests,TamagochiRest rest,TamagochiLeisure leisure,TamagochiMotion motion,string id,Guid? session=null)
     {
         stableId=id;phaseOffset=GardenRhythmContext.OffsetFor(id);this.actor=actor;this.art=art;this.interests=interests;this.rest=rest;this.leisure=leisure;this.motion=motion;
         rest.Actor=actor;
@@ -91,7 +91,7 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
         leisure.RebindState(updated);
     }
 
-    internal bool Allows(ChaoActivity activity)=>Coordinator.SelectedActivity==activity;
+    internal bool Allows(TamagochiActivity activity)=>Coordinator.SelectedActivity==activity;
     internal void CancelTarget(Node3D target)
     {
         if(claim==null || !context.Claims.IsTarget(claim,target) || interests.Target!=target)return;
@@ -99,12 +99,12 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     }
     private void StartWander()
     {
-        var action=Lifecycle.TryPlan(context.AreaId,"Wander","Free roaming","ChaoWander",Coordinator.LastDecision,
+        var action=Lifecycle.TryPlan(context.AreaId,"Wander","Free roaming","TamagochiWander",Coordinator.LastDecision,
             ActivityInterruptibility.LongOptional,context.GardenSeconds,"Coordinator granted a roaming period");
         if(action!=null)
         {
             observedWanderGoal=null;observedWanderStatus=null;
-            Lifecycle.Confirm(action,ChaoActionPhase.Executing);
+            Lifecycle.Confirm(action,TamagochiActionPhase.Executing);
         }
     }
     internal void ObserveWander(Vector3? goal,WanderStatus status,int replans)
@@ -121,7 +121,7 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     }
     internal void PauseWander()
     {if(Lifecycle.Current is {Type:"Wander",Outcome:null} action)action.Navigation="Paused";}
-    private ChaoAction? observedResult;
+    private TamagochiAction? observedResult;
     private void ObserveResult()
     {
         if(Lifecycle.Current is {Outcome:not null} pending && !Lifecycle.RetryCleanup(pending))return;
@@ -134,9 +134,9 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     {
         if(Lifecycle.Current is {Outcome:null} action)
         {
-            if(action.CancelExecutor is {} cancel)cancel(physiological ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled,reason);
+            if(action.CancelExecutor is {} cancel)cancel(physiological ? TamagochiActionOutcome.Interrupted : TamagochiActionOutcome.Cancelled,reason);
             else if(action.Type=="Leisure route")leisure.Cancel(art(),reason,physiological);
-            else Lifecycle.End(action,physiological ? ChaoActionOutcome.Interrupted : ChaoActionOutcome.Cancelled,reason);
+            else Lifecycle.End(action,physiological ? TamagochiActionOutcome.Interrupted : TamagochiActionOutcome.Cancelled,reason);
         }
         ObserveResult();
         if(interests.Busy)interests.ForgetFinishedPlayback(art());
@@ -144,7 +144,7 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     internal bool CanUseTarget(Node3D target)=>Usable(target);
     internal void Begin(float dt,PetState state,GardenActivityContext scene,bool sleeping,bool controlled,bool shared,bool extraLeisure,bool courtship=false)
     {
-        pet=state;ChaoToyAutonomy.For(pet).Bind(stableId);context=scene;
+        pet=state;TamagochiToyAutonomy.For(pet).Bind(stableId);context=scene;
         Rhythm=new(scene.GardenSeconds,scene.AreaId,stableId,scene.UseGardenTime,phaseOffset);pet.DailyRhythm=Rhythm;
         leisure.BindContext(state,scene.AreaId,stableId,scene.World,scene.GardenSeconds);
         pet.GardenActivity=Coordinator;Coordinator.Advance(dt);asleep=sleeping;extra=extraLeisure;social=shared;
@@ -171,34 +171,34 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
         {Coordinator.AdoptManaged(owned,category);started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
         if(shared)
-        {LegacySharedFrames++;Coordinator.Adopt(Coordinator.SelectedActivity==ChaoActivity.Play ? ChaoActivity.Play : ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;return;}
+        {LegacySharedFrames++;Coordinator.Adopt(Coordinator.SelectedActivity==TamagochiActivity.Play ? TamagochiActivity.Play : TamagochiActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;return;}
         if(interests.Busy)
-        {Coordinator.Adopt(socialBall ? ChaoActivity.Socialize : interests.Category,"ChaoInterests",interests.Interruptibility);started=true;return;}
+        {Coordinator.Adopt(socialBall ? TamagochiActivity.Socialize : interests.Category,"TamagochiInterests",interests.Interruptibility);started=true;return;}
         var ownToy=context.Toys.FirstOrDefault(t=>t.PlayedBy(actor));
-        if(ownToy!=null){Coordinator.Adopt(socialBall || Coordinator.SelectedActivity==ChaoActivity.Socialize ? ChaoActivity.Socialize : ChaoActivity.Play,"ToyCar / "+ownToy.ItemName,ActivityInterruptibility.Atomic);started=true;return;}
-        if(sleeping || rest.Requested){Coordinator.Adopt(ChaoActivity.Sleep,"ChaoRest",ActivityInterruptibility.Atomic);started=true;return;}
-        if(extraLeisure){Coordinator.Adopt(ChaoActivity.Leisure,"existing garden excursion",ActivityInterruptibility.Atomic);started=true;return;}
+        if(ownToy!=null){Coordinator.Adopt(socialBall || Coordinator.SelectedActivity==TamagochiActivity.Socialize ? TamagochiActivity.Socialize : TamagochiActivity.Play,"ToyCar / "+ownToy.ItemName,ActivityInterruptibility.Atomic);started=true;return;}
+        if(sleeping || rest.Requested){Coordinator.Adopt(TamagochiActivity.Sleep,"TamagochiRest",ActivityInterruptibility.Atomic);started=true;return;}
+        if(extraLeisure){Coordinator.Adopt(TamagochiActivity.Leisure,"existing garden excursion",ActivityInterruptibility.Atomic);started=true;return;}
         if(leisure.Active)
         {
             if(Lifecycle.Current is {Type:"Leisure route",Outcome:null} action)
-            {action.Interruptibility=leisure.Interruptibility;Coordinator.AdoptManaged(action,ChaoActivity.Leisure);}
-            else Coordinator.Adopt(ChaoActivity.Leisure,"ChaoLeisure",leisure.Interruptibility);
+            {action.Interruptibility=leisure.Interruptibility;Coordinator.AdoptManaged(action,TamagochiActivity.Leisure);}
+            else Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",leisure.Interruptibility);
             started=true;return;
         }
-        if(Coordinator.SelectedActivity==ChaoActivity.Wander)
-        {Coordinator.Adopt(ChaoActivity.Wander,"ChaoWander",ActivityInterruptibility.LongOptional);if(Lifecycle.Current==null)StartWander();}
-        if(started && Coordinator.SelectedActivity is {} a && a!=ChaoActivity.Wander)
+        if(Coordinator.SelectedActivity==TamagochiActivity.Wander)
+        {Coordinator.Adopt(TamagochiActivity.Wander,"TamagochiWander",ActivityInterruptibility.LongOptional);if(Lifecycle.Current==null)StartWander();}
+        if(started && Coordinator.SelectedActivity is {} a && a!=TamagochiActivity.Wander)
         {
             // Rising/settling is already guarded by callers; do not complete it early.
-            if(art() is ImportedChao model && model.PoseKind==ChaoPoseKind.Rise)return;
-            string reason=a is ChaoActivity.Eat or ChaoActivity.Play ? interests.LastFailureReason : a==ChaoActivity.Sleep ? rest.LastFailureReason : a==ChaoActivity.Leisure ? leisure.LastFailureReason : "";
+            if(art() is ImportedTamagochi model && model.PoseKind==TamagochiPoseKind.Rise)return;
+            string reason=a is TamagochiActivity.Eat or TamagochiActivity.Play ? interests.LastFailureReason : a==TamagochiActivity.Sleep ? rest.LastFailureReason : a==TamagochiActivity.Leisure ? leisure.LastFailureReason : "";
             ReleaseClaim();if(reason.Length>0)Coordinator.Fail(reason);else Coordinator.Complete();
             started=socialBall=false;nextScan=0;
         }
     }
-    internal void Select(bool mayChoose){if(mayChoose)ChaoAutonomyExecutor.ChooseAndStart(this);}
+    internal void Select(bool mayChoose){if(mayChoose)TamagochiAutonomyExecutor.ChooseAndStart(this);}
 
-    bool IChaoDecisionSource.PrepareDecision()
+    bool ITamagochiDecisionSource.PrepareDecision()
     {
         if(asleep || social || Lifecycle.Current is {Outcome:not null})return false;
         int levels=pet.Needs.UrgencySignature(out bool urgent);
@@ -214,44 +214,44 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
             if(!migrated)Coordinator.Interrupt("Urgent physiological need");
             started=socialBall=false;
         }
-        if(Coordinator.SelectedActivity==ChaoActivity.Wander && Coordinator.MinimumRemaining<=0)
+        if(Coordinator.SelectedActivity==TamagochiActivity.Wander && Coordinator.MinimumRemaining<=0)
         {
             if(Lifecycle.Current is {Type:"Wander"} action)
-            {Lifecycle.End(action,ChaoActionOutcome.PeriodElapsed,"Roaming period elapsed");ObserveResult();}
+            {Lifecycle.End(action,TamagochiActionOutcome.PeriodElapsed,"Roaming period elapsed");ObserveResult();}
             else Coordinator.Complete();
             started=false;
         }
         return Coordinator.SelectedActivity==null && Lifecycle.Current==null;
     }
 
-    ChaoStartAttempt IChaoDecisionSource.TryStartDecision()
+    TamagochiStartAttempt ITamagochiDecisionSource.TryStartDecision()
     {
-        var choice=Coordinator.Choose(pet,available,Rhythm);if(choice==null)return ChaoStartAttempt.NoCandidate;
+        var choice=Coordinator.Choose(pet,available,Rhythm);if(choice==null)return TamagochiStartAttempt.NoCandidate;
         bool success=choice switch
         {
-            ChaoActivity.Eat or ChaoActivity.Play=>BeginInterest(choice.Value),
-            ChaoActivity.Sleep=>BeginRest(),
-            ChaoActivity.Socialize=>context.StartSocial(actor) || BeginSocialBall(),
-            ChaoActivity.Leisure=>StartLeisure(),
+            TamagochiActivity.Eat or TamagochiActivity.Play=>BeginInterest(choice.Value),
+            TamagochiActivity.Sleep=>BeginRest(),
+            TamagochiActivity.Socialize=>context.StartSocial(actor) || BeginSocialBall(),
+            TamagochiActivity.Leisure=>StartLeisure(),
             _=>true
         };
         if(success)
         {
-            if(choice is ChaoActivity.Wander or ChaoActivity.Sleep)
-                ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,
+            if(choice is TamagochiActivity.Wander or TamagochiActivity.Sleep)
+                TamagochiDecisionEngine.BeginThought(pet,this,TamagochiDecisionEngine.Deliberate(pet,
                     new(choice.ToString()!,"Routine garden activity",0,1,0,0,0,1)));
             started=true;
             // A started shared session already reported its category through its own action.
-            if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null,Category:not null})return ChaoStartAttempt.Started;
-            Coordinator.Adopt(choice.Value,choice==ChaoActivity.Wander ? "ChaoWander" : choice==ChaoActivity.Socialize ? "social executor" : choice.ToString()!,choice==ChaoActivity.Wander || choice==ChaoActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==ChaoActivity.Sleep || choice==ChaoActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
-            if(choice==ChaoActivity.Wander)StartWander();
-            return ChaoStartAttempt.Started;
+            if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null,Category:not null})return TamagochiStartAttempt.Started;
+            Coordinator.Adopt(choice.Value,choice==TamagochiActivity.Wander ? "TamagochiWander" : choice==TamagochiActivity.Socialize ? "social executor" : choice.ToString()!,choice==TamagochiActivity.Wander || choice==TamagochiActivity.Leisure ? ActivityInterruptibility.LongOptional : choice==TamagochiActivity.Sleep || choice==TamagochiActivity.Socialize && !socialBall ? ActivityInterruptibility.Atomic : interests.Interruptibility);
+            if(choice==TamagochiActivity.Wander)StartWander();
+            return TamagochiStartAttempt.Started;
         }
         ReleaseClaim();ObserveResult();Coordinator.Fail("Target became unavailable before start");available=Probe();
-        return ChaoStartAttempt.Retry;
+        return TamagochiStartAttempt.Retry;
     }
     private bool StartLeisure()=>leisure.Reconsider(actor);
-    private bool BeginInterest(ChaoActivity activity)
+    private bool BeginInterest(TamagochiActivity activity)
     {
         if(!interests.BeginSelected(activity,actor,pet,context.Fruits,context.Toys,Usable))return false;
         if(interests.Target is {} individual && individual is not ToyCar {IsBeachBall:true})
@@ -264,35 +264,35 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     private bool BeginSocialBall()
     {
         if(context.SocialTargets(actor)<=0)return false;
-        bool ok=interests.BeginSelected(ChaoActivity.Play,actor,pet,Array.Empty<FruitTree>(),context.Toys.Where(t=>t.IsBeachBall),Usable);
+        bool ok=interests.BeginSelected(TamagochiActivity.Play,actor,pet,Array.Empty<FruitTree>(),context.Toys.Where(t=>t.IsBeachBall),Usable);
         if(ok && interests.Target is {} target && (claim=context.Claims.Acquire(target,actor))!=null)
         {interests.ReservedTarget=claim;if(target is ToyCar ball && ball.BeginReservedPlay(actor,pet,claim))interests.Cancel(actor,art());socialBall=true;return true;}
         if(ok)interests.Cancel(actor,art());return false;
     }
     private bool BeginRest()
     {
-        if(context.MainGarden && rest.FreeSlots>0 && actor.Position.DistanceTo(ChaoRest.Bed)<10)
+        if(context.MainGarden && rest.FreeSlots>0 && actor.Position.DistanceTo(TamagochiRest.Bed)<10)
         {rest.Request(actor.Position,Coordinator.LastDecision);return rest.Requested;}
         return context.Claims.RestFree(actor) && rest.RequestGround(actor,context.Claims,Coordinator.LastDecision);
     }
     private ActivityAvailability[] Probe()
     {
         bool dry=context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f;
-        int food=dry && context.MainGarden ? ChaoInterests.CountTargets(ChaoActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
-        int toys=dry && context.MainGarden ? ChaoInterests.CountTargets(ChaoActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
-        bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(ChaoRest.Bed)>1.2f || actor.Position.Y<.15f);
-        int beds=context.MainGarden && actor.Position.DistanceTo(ChaoRest.Bed)<10 ? rest.FreeSlots : 0;
-        var eligibility=ChaoDailyRhythmScorer.RestEligibility(pet.Energy,Rhythm);
+        int food=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
+        int toys=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
+        bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(TamagochiRest.Bed)>1.2f || actor.Position.Y<.15f);
+        int beds=context.MainGarden && actor.Position.DistanceTo(TamagochiRest.Bed)<10 ? rest.FreeSlots : 0;
+        var eligibility=TamagochiDailyRhythmScorer.RestEligibility(pet.Energy,Rhythm);
         int sleep=dry && eligibility.Allowed ? beds>0 ? beds : ground ? 1 : 0 : 0;
         pet.GardenSleepAvailability=!eligibility.Allowed ? eligibility.Reason : !dry ? "Swimming: no dry rest surface" : beds==0 && !ground ? "No safe free rest place" : eligibility.Reason+"; safe free rest place available";
         int peers=dry && context.MainGarden ? context.SocialTargets(actor) : 0;
         // Leisure places exist per area (Mori Garden, Coastal Cove); each area judges its own ground.
         int routes=dry && LeisureDestinationCatalog.HasArea(context.AreaId) && LeisureAreas.OnGround(context.AreaId,actor.Position) && (!context.MainGarden || actor.Position.Y<.15f) ? leisure.InspectTargets(actor) : 0;
-        return new[]{A(ChaoActivity.Eat,food,"No reachable usable food",35,ActivityInterruptibility.Atomic),A(ChaoActivity.Sleep,sleep,pet.GardenSleepAvailability,35,ActivityInterruptibility.Atomic),
-            A(ChaoActivity.Play,toys,"No free reachable suitable toy",60,ActivityInterruptibility.Atomic),A(ChaoActivity.Socialize,peers,"No eligible free social partner",22,ActivityInterruptibility.Atomic),
-            A(ChaoActivity.Leisure,routes,"No available leisure place on this surface",120,ActivityInterruptibility.LongOptional),A(ChaoActivity.Wander,1,"",5,ActivityInterruptibility.LongOptional)};
+        return new[]{A(TamagochiActivity.Eat,food,"No reachable usable food",35,ActivityInterruptibility.Atomic),A(TamagochiActivity.Sleep,sleep,pet.GardenSleepAvailability,35,ActivityInterruptibility.Atomic),
+            A(TamagochiActivity.Play,toys,"No free reachable suitable toy",60,ActivityInterruptibility.Atomic),A(TamagochiActivity.Socialize,peers,"No eligible free social partner",22,ActivityInterruptibility.Atomic),
+            A(TamagochiActivity.Leisure,routes,"No available leisure place on this surface",120,ActivityInterruptibility.LongOptional),A(TamagochiActivity.Wander,1,"",5,ActivityInterruptibility.LongOptional)};
     }
-    private static ActivityAvailability A(ChaoActivity activity,int count,string reason,float seconds,ActivityInterruptibility kind)=>new(activity,count>0,count>0 ? "Available" : reason,seconds,kind,count);
+    private static ActivityAvailability A(TamagochiActivity activity,int count,string reason,float seconds,ActivityInterruptibility kind)=>new(activity,count>0,count>0 ? "Available" : reason,seconds,kind,count);
     private bool Usable(Node3D target)
     {
         if(!GodotObject.IsInstanceValid(target) || !context.Claims.Free(target,actor))return false;
@@ -323,6 +323,6 @@ internal sealed class GardenActivityAdapter : IChaoAutonomyActivities
     internal void CancelSharedAction(string reason,bool physiological=false)
     {if(Lifecycle.Current is {Outcome:null,SharedSessionId:not null})CancelAction(reason,physiological);}
     internal void ReserveSocial()
-    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());leisure.YieldToShared(art());ReleaseClaim();Coordinator.Adopt(ChaoActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
+    {CancelAction("Shared activity took over");interests.Cancel(actor,art());leisure.Cancel(art());leisure.YieldToShared(art());ReleaseClaim();Coordinator.Adopt(TamagochiActivity.Socialize,"shared social executor",ActivityInterruptibility.Atomic);started=true;}
     internal void Reset(){CancelAction("Garden transition");if(pet!=null){pet.DailyRhythm=null;pet.GardenSleepAvailability="Not probed in an active garden";}ReleaseClaim();Coordinator.Suspend("Garden transition");started=socialBall=false;nextScan=nextScoreRefresh=0;lastLevels=-1;}
 }

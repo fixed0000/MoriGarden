@@ -8,25 +8,25 @@ public partial class ToyCar : CharacterBody3D
     private static readonly Vector3 Home=new(10,0,5);
     // Shared with toy subclasses (BuildingBlocks) so they use the same play session, credit and cooldown.
     private protected CharacterBody3D? player;
-    private ChaoReservations? playRegistry;
-    private ChaoReservations? standaloneReservations;
+    private TamagochiReservations? playRegistry;
+    private TamagochiReservations? standaloneReservations;
     private ResourceReservation? playReservation,offeredReservation;
-    private ChaoIndividualAction? offeredBinding,playBinding;
-    private ChaoAction? offeredAction,playAction;
-    private ChaoActionOutcome playResult=ChaoActionOutcome.Cancelled;
+    private TamagochiIndividualAction? offeredBinding,playBinding;
+    private TamagochiAction? offeredAction,playAction;
+    private TamagochiActionOutcome playResult=TamagochiActionOutcome.Cancelled;
     private string playReason="Play interrupted";
     internal ResourceReservation? PlayReservation=>playReservation;
     internal bool BeginReservedPlay(CharacterBody3D actor,PetState state,ResourceReservation? reservation,
-        ChaoIndividualAction? binding=null,ChaoAction? action=null)
+        TamagochiIndividualAction? binding=null,TamagochiAction? action=null)
     {
         offeredReservation=reservation;offeredBinding=binding;offeredAction=action;
         try{return BeginPlay(actor,state);}
         finally{offeredReservation=null;offeredBinding=null;offeredAction=null;}
     }
     private GardenGame? ReservationGame=>IsInsideTree() ? GetTree().CurrentScene as GardenGame : null;
-    private ChaoReservations Registry=>ReservationGame?.Reservations ?? (standaloneReservations??=new());
-    private ResourceKey PlayKey(ChaoReservations registry)=>GardenActivityClaims.Key(registry,ReservationGame?.ReservationArea ?? "fixture",this);
-    private ResourceRequest PlayRequest(ChaoReservations registry,CharacterBody3D actor)=>new(PlayKey(registry),
+    private TamagochiReservations Registry=>ReservationGame?.Reservations ?? (standaloneReservations??=new());
+    private ResourceKey PlayKey(TamagochiReservations registry)=>GardenActivityClaims.Key(registry,ReservationGame?.ReservationArea ?? "fixture",this);
+    private ResourceRequest PlayRequest(TamagochiReservations registry,CharacterBody3D actor)=>new(PlayKey(registry),
         Valid:()=>IsInstanceValid(this) && IsInsideTree() && !IsQueuedForDeletion() &&
             IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion());
     internal bool ReservationFree()=>ReservationGame is {} game ?
@@ -35,7 +35,7 @@ public partial class ToyCar : CharacterBody3D
     internal ResourceReservation? ReserveForEnsemble(CharacterBody3D actor)
     {
         var registry=Registry;
-        return registry.Acquire(PlayRequest(registry,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(ChaoMusicGroup)));
+        return registry.Acquire(PlayRequest(registry,actor),registry.Begin(GardenActivityClaims.ActorId(actor),nameof(TamagochiMusicGroup)));
     }
     internal bool OwnsReservation(ResourceReservation lease)=>Registry.Owns(lease);
     internal void ReleaseReservation(ResourceReservation lease)=>Registry.Release(lease);
@@ -51,7 +51,7 @@ public partial class ToyCar : CharacterBody3D
         bool direct=binding!=null && action==null;
         if(direct)
         {
-            action=binding!.Plan(GetType().Name,"Individual toy",Name.ToString(),ChaoActivity.Play,ActivityInterruptibility.Atomic,
+            action=binding!.Plan(GetType().Name,"Individual toy",Name.ToString(),TamagochiActivity.Play,ActivityInterruptibility.Atomic,
                 "Player offered this toy",(outcome,reason)=>CancelManagedPlay(actor,outcome,reason),replaceWander:true);
             if(action==null)return false;
         }
@@ -59,21 +59,21 @@ public partial class ToyCar : CharacterBody3D
             ? previous==null ? registry.AcquireForAction(PlayRequest(registry,actor),binding.Lifecycle,action)
                 : registry.TransferForAction(previous,binding.Lifecycle,action,GetType().Name)
             : previous!=null
-            ? previous.Request.Key==key && previous.Owner.ChaoId==owner.ChaoId ? registry.Transfer(previous,owner) : null
+            ? previous.Request.Key==key && previous.Owner.TamagochiId==owner.TamagochiId ? registry.Transfer(previous,owner) : null
             : registry.Acquire(PlayRequest(registry,actor),owner);
         if(lease==null)
-        {if(direct)binding!.End(action,ChaoActionOutcome.StartFailed,"Could not reserve the offered toy");return false;}
+        {if(direct)binding!.End(action,TamagochiActionOutcome.StartFailed,"Could not reserve the offered toy");return false;}
         playRegistry=registry;playReservation=lease;
-        playBinding=binding;playAction=action;playResult=ChaoActionOutcome.Cancelled;playReason="Play interrupted";
-        if(direct)binding!.Confirm(action!,ChaoActionPhase.Executing);
+        playBinding=binding;playAction=action;playResult=TamagochiActionOutcome.Cancelled;playReason="Play interrupted";
+        if(direct)binding!.Confirm(action!,TamagochiActionPhase.Executing);
         return true;
     }
-    internal void CancelManagedPlay(CharacterBody3D actor,ChaoActionOutcome outcome,string reason)
+    internal void CancelManagedPlay(CharacterBody3D actor,TamagochiActionOutcome outcome,string reason)
     {
         if(!PlayedBy(actor))return;
         SetPlayResult(outcome,reason);CancelPlay(actor);
     }
-    private protected void SetPlayResult(ChaoActionOutcome result,string reason)
+    private protected void SetPlayResult(TamagochiActionOutcome result,string reason)
     {playResult=result;playReason=reason;}
     private void EndManagedPlay()
     {
@@ -84,13 +84,13 @@ public partial class ToyCar : CharacterBody3D
     {
         if(!ReferenceEquals(playReservation,prior) || playRegistry==null)return null;
         var owner=prior.Owner.Executor==executor ? prior.Owner with { SharedSessionId=shared } :
-            playRegistry.Begin(prior.Owner.ChaoId,executor,shared);
+            playRegistry.Begin(prior.Owner.TamagochiId,executor,shared);
         var next=playRegistry.Transfer(prior,owner);
         if(next!=null)playReservation=next;
         return next;
     }
     // The play lease becomes the lease of a shared participant's action (new id, released by its cleanup).
-    internal ResourceReservation? AdoptPlayback(ResourceReservation prior,ChaoIndividualAction binding,ChaoAction action,string executor)
+    internal ResourceReservation? AdoptPlayback(ResourceReservation prior,TamagochiIndividualAction binding,TamagochiAction action,string executor)
     {
         if(!ReferenceEquals(playReservation,prior) || playRegistry==null)return null;
         var next=playRegistry.AdoptForAction(prior,binding.Lifecycle,action,executor);
@@ -103,27 +103,27 @@ public partial class ToyCar : CharacterBody3D
         playReservation=null;
     }
     public override void _ExitTree(){ReleasePlayGrip();ReleasePlaybackReservation();EndManagedPlay();}
-    private ChaoGrip.Lease? playGrip;
+    private TamagochiGrip.Lease? playGrip;
     private Node3D? gripArt;
 
     private protected bool EnsurePlayGrip(Node3D art)
     {
-        if(ReferenceEquals(gripArt,art) && ChaoGrip.Current(playGrip) is {} current && current.Grip.Owns(current))return true;
+        if(ReferenceEquals(gripArt,art) && TamagochiGrip.Current(playGrip) is {} current && current.Grip.Owns(current))return true;
         // The model was replaced while the item was held: the moved grip is resolved on the new model.
-        if(ChaoGrip.Current(playGrip) is {} moved && ChaoGrip.Authorizes(art,moved,IsRattle ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Both))
+        if(TamagochiGrip.Current(playGrip) is {} moved && TamagochiGrip.Authorizes(art,moved,IsRattle ? TamagochiGrip.Hands.Right : TamagochiGrip.Hands.Both))
         {playGrip=moved;gripArt=art;return true;}
         ReleasePlayGrip();
-        var hands=IsRattle ? ChaoGrip.Hands.Right : ChaoGrip.Hands.Both;
+        var hands=IsRattle ? TamagochiGrip.Hands.Right : TamagochiGrip.Hands.Both;
         var action=playAction?.Lifecycle?.Owns(playAction)==true ? playAction : null;
-        playGrip=ChaoGrip.For(art).Claim(this,hands,action);
+        playGrip=TamagochiGrip.For(art).Claim(this,hands,action);
         if(playGrip==null)return false;
         gripArt=art;
-        playGrip.Grip.Enter(playGrip,ChaoGrip.Phase.Hold);
+        playGrip.Grip.Enter(playGrip,TamagochiGrip.Phase.Hold);
         return true;
     }
     private protected void ReleasePlayGrip()
     {
-        if(ChaoGrip.Current(playGrip) is {} lease)
+        if(TamagochiGrip.Current(playGrip) is {} lease)
             lease.Grip.Release(lease,null,resetPose:false);
         playGrip=null;
         gripArt=null;
@@ -131,11 +131,11 @@ public partial class ToyCar : CharacterBody3D
 
     private protected void PlayHands(Node3D art,Vector3 left,Vector3 right)
     {
-        ImportedChao.Attend(art,this,(left+right)*.5f,65);
-        ChaoGrip.TwoPaws(art,left,right,1,playGrip);
+        ImportedTamagochi.Attend(art,this,(left+right)*.5f,65);
+        TamagochiGrip.TwoPaws(art,left,right,1,playGrip);
     }
 
-    private protected PetState? playChao;
+    private protected PetState? playTamagochi;
     private protected Node3D? playArt;
     private protected float playing, cooldown;
     private float phraseOffset;
@@ -143,16 +143,16 @@ public partial class ToyCar : CharacterBody3D
     private protected string habitSession="";
     internal void CompleteSoloHabit()
     {
-        if(ensemble!=null || playChao is not {CanAct:true} || habitSession.Length==0 || !IsInstanceValid(player) ||
+        if(ensemble!=null || playTamagochi is not {CanAct:true} || habitSession.Length==0 || !IsInstanceValid(player) ||
             !player!.IsInsideTree() || player.IsQueuedForDeletion() || !IsBeachBall && player.Position.DistanceTo(playOrigin)>1)return;
-        playChao.ActivityHabits.Credit(ChaoActivity.Play,playChao.History.Seconds,habitSession);habitSession="";
+        playTamagochi.ActivityHabits.Credit(TamagochiActivity.Play,playTamagochi.History.Seconds,habitSession);habitSession="";
     }
     public virtual string PreferenceId=>LearnedPreferenceIds.Toy(IsRattle,IsFlute,IsElectricGuitar,IsSynthesizer,IsBeachBall,IsDrums);
     internal void CompleteLearnedPlay()
     {
-        if(playChao==null || preferenceSession.Length==0 || !IsInstanceValid(player) || !player!.IsInsideTree() || player.IsQueuedForDeletion() ||
+        if(playTamagochi==null || preferenceSession.Length==0 || !IsInstanceValid(player) || !player!.IsInsideTree() || player.IsQueuedForDeletion() ||
             !IsBeachBall && player.Position.DistanceTo(playOrigin)>1)return;
-        playChao.LearnedPreferences.Credit(LearnedItemGroup.Toy,PreferenceId,playChao.History.Seconds,preferenceSession);
+        playTamagochi.LearnedPreferences.Credit(LearnedItemGroup.Toy,PreferenceId,playTamagochi.History.Seconds,preferenceSession);
         preferenceSession="";
     }
     private System.Collections.Generic.HashSet<ToyCar>? ensemble;
@@ -173,9 +173,9 @@ public partial class ToyCar : CharacterBody3D
     internal CharacterBody3D? PlayActor => player;
     internal bool PhysicallyHeldBy(CharacterBody3D actor)=>IsBeachBall ? ballHolder==actor :
         player==actor && playArt!=null && playing<PlayDuration && (IsRattle || IsInstrument);
-    internal PetState? PlayState => playChao;
+    internal PetState? PlayState => playTamagochi;
     internal void RebindPlayer(CharacterBody3D actor,PetState state,Node3D art)
-    {if(player==actor){playChao=state;playArt=art;}}
+    {if(player==actor){playTamagochi=state;playArt=art;}}
     internal void FinishBall()
     {
         if (player==null) return;
@@ -187,19 +187,19 @@ public partial class ToyCar : CharacterBody3D
     internal int BounceCount=>bounces;
     private Node3D? strap;
     public float PlayDuration => IsInstrument ? 60 : 4;
-    // Electric guitar held by a Chao, relative to the Chao (found with ChaoArmReview --prop-search
-    // against the real body, head and feet surfaces of the smallest and the widest Chao): the
-    // body sits in front of the Chao's right side, the neck runs to its left, 10° forward and 20°
-    // up, and the strings face away from the Chao (rolled 25° up so the player sees them). The
+    // Electric guitar held by a Tamagochi, relative to the Tamagochi (found with TamagochiArmReview --prop-search
+    // against the real body, head and feet surfaces of the smallest and the widest Tamagochi): the
+    // body sits in front of the Tamagochi's right side, the neck runs to its left, 10° forward and 20°
+    // up, and the strings face away from the Tamagochi (rolled 25° up so the player sees them). The
     // right paw strums over the body, the left paw holds the neck; both within natural reach.
     private static readonly Vector3 GuitarNeck=new Vector3(-Mathf.Cos(Mathf.DegToRad(20))*Mathf.Cos(Mathf.DegToRad(10)),Mathf.Sin(Mathf.DegToRad(20)),Mathf.Sin(Mathf.DegToRad(10))*Mathf.Cos(Mathf.DegToRad(20))).Normalized();
     private static readonly Vector3 GuitarFace=(Vector3.Back-Vector3.Back.Dot(GuitarNeck)*GuitarNeck).Normalized().Rotated(GuitarNeck,Mathf.DegToRad(25));
     internal static readonly Basis GuitarHold=new(GuitarFace.Cross(GuitarNeck),GuitarFace,GuitarNeck);
-    internal static readonly Vector3 GuitarHoldOffset=ImportedChao.FirstModel ? new(.08f,.11f,.08f) : new(.11f,.08f,.06f);
-    // The guitar model is drawn at this size (it used to be taller than a child Chao).
+    internal static readonly Vector3 GuitarHoldOffset=ImportedTamagochi.FirstModel ? new(.08f,.11f,.08f) : new(.11f,.08f,.06f);
+    // The guitar model is drawn at this size (it used to be taller than a child Tamagochi).
     internal const float GuitarSize=.72f;
     // Under the mouth, clear of the chin (the round head of Pelmeshek comes lower and further forward).
-    internal static readonly Vector3 FluteHoldOffset=ImportedChao.FirstModel ? new(0,.148f,.145f) : new(0,.108f,.137f);
+    internal static readonly Vector3 FluteHoldOffset=ImportedTamagochi.FirstModel ? new(0,.148f,.145f) : new(0,.108f,.137f);
     internal static readonly Vector3 SynthHoldOffset=new(0,.065f,.21f);
     // Rattle held by its handle in the right paw (same search): handle end in front of the right
     // side at belly height, ball forward and 20° up, shaken ±0.25 rad about the grip, always away from the head.
@@ -210,9 +210,9 @@ public partial class ToyCar : CharacterBody3D
     private Quaternion placementTurn;
     // Guitar coordinates (as authored, before GuitarSize) to the world.
     private Vector3 GuitarPoint(Vector3 local)=>guitarArt!=null ? guitarArt.ToGlobal(local) : ToGlobal(local);
-    // Size of a Chao's body (model scale times its growth), so props sit at the same place on
+    // Size of a Tamagochi's body (model scale times its growth), so props sit at the same place on
     // every form; offsets below are given for a body of size 1.
-    internal static Vector3 BodySize(Node3D art)=>art is ImportedChao && art.GetChildCount()>0 && art.GetChild(0) is Node3D body && art.GetParent() is Node3D actor ?
+    internal static Vector3 BodySize(Node3D art)=>art is ImportedTamagochi && art.GetChildCount()>0 && art.GetChild(0) is Node3D body && art.GetParent() is Node3D actor ?
         body.GlobalBasis.Scale/actor.GlobalBasis.Scale : Vector3.One;
     private static Vector3 Held(CharacterBody3D actor,Node3D art,Vector3 offset)=>actor.Position+actor.Basis*(offset*BodySize(art));
     internal float PlayingSeconds => playing;
@@ -228,11 +228,11 @@ public partial class ToyCar : CharacterBody3D
         ensemble=leader.ensemble ?? new System.Collections.Generic.HashSet<ToyCar> { leader };
         leader.ensemble=ensemble; ensemble.Add(this);
         string contact=System.Guid.NewGuid().ToString("N");
-        playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
-        leader.playChao?.ObserveEvent(ChaoStateEvent.PositiveSocial,"music-ensemble",contact);
+        playTamagochi?.ObserveEvent(TamagochiStateEvent.PositiveSocial,"music-ensemble",contact);
+        leader.playTamagochi?.ObserveEvent(TamagochiStateEvent.PositiveSocial,"music-ensemble",contact);
     }
-    internal ChaoAction? ManagedPlayAction=>playAction;
-    internal ChaoIndividualAction? ManagedPlayBinding=>playBinding;
+    internal TamagochiAction? ManagedPlayAction=>playAction;
+    internal TamagochiIndividualAction? ManagedPlayBinding=>playBinding;
     // A handover re-issued the lease under the shared session id; keep the current reference.
     internal void FollowReservation()
     {
@@ -244,8 +244,8 @@ public partial class ToyCar : CharacterBody3D
         if(playAction==null || playReservation is not {} lease)return;
         // Already handed over to a shared session: the performer keeps its own action and lease.
         if(playAction.SharedSessionId!=null){FollowReservation();return;}
-        if(TransferPlayback(lease,nameof(ChaoMusicGroup),System.Guid.NewGuid())==null)return;
-        SetPlayResult(ChaoActionOutcome.Cancelled,"Transferred to musical ensemble");EndManagedPlay();
+        if(TransferPlayback(lease,nameof(TamagochiMusicGroup),System.Guid.NewGuid())==null)return;
+        SetPlayResult(TamagochiActionOutcome.Cancelled,"Transferred to musical ensemble");EndManagedPlay();
     }
     private void FinishEnsemble(bool successful=false)
     {
@@ -253,33 +253,33 @@ public partial class ToyCar : CharacterBody3D
         if (group==null) return;
         if(successful && group.Count>1 && group.All(member=>
             IsInstanceValid(member) && IsInstanceValid(member.player) && member.player!.IsInsideTree() && !member.player.IsQueuedForDeletion() &&
-            member.playChao is {CanAct:true} && member.socialActorId!=null && member.player.Position.DistanceTo(member.playOrigin)<=1))
+            member.playTamagochi is {CanAct:true} && member.socialActorId!=null && member.player.Position.DistanceTo(member.playOrigin)<=1))
         {
-            var members=group.Select(member=>(member.socialActorId!,member.playChao!)).ToArray();
+            var members=group.Select(member=>(member.socialActorId!,member.playTamagochi!)).ToArray();
             // U.7: one completed ensemble is one semantic event of the shared social contract.
-            if(ReservationGame?.SocialRoot is {} root)ChaoSocial.SpentTimeTogether(root,ChaoSocialActivity.Music,members,"music-ensemble","garden","music-"+habitSession,habitSession);
-            else ChaoSocialPartnerScorer.CompleteShared("music-ensemble",members,habitSession);
+            if(ReservationGame?.SocialRoot is {} root)TamagochiSocial.SpentTimeTogether(root,TamagochiSocialActivity.Music,members,"music-ensemble","garden","music-"+habitSession,habitSession);
+            else TamagochiSocialPartnerScorer.CompleteShared("music-ensemble",members,habitSession);
         }
         foreach(var member in group) member.ensemble=null;
         foreach(var member in group)
         {
             if (!IsInstanceValid(member) || member==this || member.player==null) continue;
-            if(successful){member.CompleteLearnedPlay();member.SetPlayResult(ChaoActionOutcome.Success,"Ensemble finished together");}
+            if(successful){member.CompleteLearnedPlay();member.SetPlayResult(TamagochiActionOutcome.Success,"Ensemble finished together");}
             member.placementFrom=member.Position; member.placementRotation=member.Rotation; member.placementTurn=member.Quaternion.Normalized();
             member.placementTo=member.PlacementPoint(member.player);
             member.playing=member.PlayDuration;
-            member.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
+            member.GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.TamagochiCue)?.Stop();
         }
     }
     public virtual bool CanPickUp => !held && !inFlight;
-    // G.3A: a personal item (a learned instrument) is used only by its own Chao and never by the player's hands.
-    internal virtual bool UsableBy(PetState chao) => true;
+    // G.3A: a personal item (a learned instrument) is used only by its own Tamagochi and never by the player's hands.
+    internal virtual bool UsableBy(PetState tamagochi) => true;
     internal virtual bool PlayerCanTake => CanPickUp;
-    // How close a Chao walks before it starts playing (ChaoInterests).
+    // How close a Tamagochi walks before it starts playing (TamagochiInterests).
     internal virtual float ApproachReach => IsInstrument ? .28f : .51f;
     internal bool PlayedBy(CharacterBody3D actor) => player==actor;
-    internal virtual bool IsFavorite(PetState chao) => IsInstrument ? chao.FavoriteInstrument==(IsDrums ? "Drums" : IsFlute ? "Flute" : IsElectricGuitar ? "Electric Guitar" : "Synthesizer") : IsBeachBall ? chao.PreferredToy=="Beach Ball" :
-        chao.PreferredToy==(IsRattle ? "Rattle" : "Toy Car");
+    internal virtual bool IsFavorite(PetState tamagochi) => IsInstrument ? tamagochi.FavoriteInstrument==(IsDrums ? "Drums" : IsFlute ? "Flute" : IsElectricGuitar ? "Electric Guitar" : "Synthesizer") : IsBeachBall ? tamagochi.PreferredToy=="Beach Ball" :
+        tamagochi.PreferredToy==(IsRattle ? "Rattle" : "Toy Car");
     internal virtual void CancelPlay(CharacterBody3D actor)
     {
         if (!PlayedBy(actor)) return;
@@ -329,7 +329,7 @@ public partial class ToyCar : CharacterBody3D
         }
         if (IsElectricGuitar)
         {
-            // Drawn under one node at GuitarSize so a Chao can hold it with its short arms.
+            // Drawn under one node at GuitarSize so a Tamagochi can hold it with its short arms.
             guitarArt=new Node3D { Name="GuitarArt",Scale=Vector3.One*GuitarSize };
             AddChild(guitarArt);
             GardenArt.Ball(guitarArt,new(-.025f,.05f,-.03f),new(.18f,.065f,.21f),new("a94052"));
@@ -351,7 +351,7 @@ public partial class ToyCar : CharacterBody3D
             for (int i=0;i<4;i++) GardenArt.Ball(this,new(-.12f+i*.035f,.104f,-.061f),new(.013f,.009f,.013f),new("75bdac"));
             strap=new Node3D { Name="ShoulderStrap",Visible=false };
             AddChild(strap);
-            // Ends at the Chao's chest now that the keyboard is held close (it no longer passes into the body).
+            // Ends at the Tamagochi's chest now that the keyboard is held close (it no longer passes into the body).
             var path=new[]{new Vector3(-.155f,.065f,.055f),new Vector3(-.12f,.095f,.08f),new Vector3(.12f,.095f,.08f),new Vector3(.155f,.065f,.055f)};
             for(int i=0;i<path.Length-1;i++)
             {
@@ -395,23 +395,23 @@ public partial class ToyCar : CharacterBody3D
         if (player==null) return;
         if (!IsInstanceValid(player) || player.Position.DistanceTo(playOrigin)>1)
         {
-            SetPlayResult(ChaoActionOutcome.ExecutionFailed,"Player or toy moved out of reach");
+            SetPlayResult(TamagochiActionOutcome.ExecutionFailed,"Player or toy moved out of reach");
             EndPlay();
             return;
         }
         float before=playing;
-        if (playing<PlayDuration) playChao?.EnjoyPlay((IsInstrument ? .65f : 9)*Mathf.Min(dt,PlayDuration-playing),ItemName);
+        if (playing<PlayDuration) playTamagochi?.EnjoyPlay((IsInstrument ? .65f : 9)*Mathf.Min(dt,PlayDuration-playing),ItemName);
         playing+=dt;
         if (playing<PlayDuration) return;
         if (before<PlayDuration)
         {
-            SetPlayResult(ChaoActionOutcome.Success,"Finished prescribed play time");
+            SetPlayResult(TamagochiActionOutcome.Success,"Finished prescribed play time");
             bool shared=ensemble!=null;
-            playChao?.ObserveEvent(ChaoStateEvent.PlayFinished,ItemName);
+            playTamagochi?.ObserveEvent(TamagochiStateEvent.PlayFinished,ItemName);
             CompleteLearnedPlay();
             FinishEnsemble(successful:true);
             if(!shared)CompleteSoloHabit();
-            GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
+            GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.TamagochiCue)?.Stop();
             placementFrom=Position;
             placementRotation=Rotation; placementTurn=Quaternion.Normalized();
             placementTo=PlacementPoint(player);
@@ -439,18 +439,18 @@ public partial class ToyCar : CharacterBody3D
 
     private protected virtual void EndPlay()
     {
-        if(IsInstrument && playChao!=null && playing>2)ChaoToyAutonomy.For(playChao).FinishedMusic(playChao,playing>=PlayDuration);
+        if(IsInstrument && playTamagochi!=null && playing>2)TamagochiToyAutonomy.For(playTamagochi).FinishedMusic(playTamagochi,playing>=PlayDuration);
         FinishEnsemble();
         ReleasePlayGrip();
         socialActorId=null;
         preferenceSession="";
         habitSession="";
-        GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.ChaoCue)?.Stop();
-        if (IsInstanceValid(playArt)) { playArt!.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,null,false); ImportedChao.PauseAfterAction(playArt); }
+        GetNodeOrNull<AudioStreamPlayer3D>(NodeNames.TamagochiCue)?.Stop();
+        if (IsInstanceValid(playArt)) { playArt!.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,null,false); ImportedTamagochi.PauseAfterAction(playArt); }
         if (strap!=null) strap.Hide();
         if (IsBeachBall) DropBall();
         player=null;
-        playChao=null;
+        playTamagochi=null;
         playArt=null;
         held=false;
         cooldown=18;
@@ -460,8 +460,8 @@ public partial class ToyCar : CharacterBody3D
 
     public bool TakeFromPlay(System.Action? stopSharedSession=null)
     {
-        if (playChao==null) return false;
-        playChao.ChangeRelationship(-.55f);
+        if (playTamagochi==null) return false;
+        playTamagochi.ChangeRelationship(-.55f);
         stopSharedSession?.Invoke();
         if(player!=null)EndPlay();
         return true;
@@ -476,7 +476,7 @@ public partial class ToyCar : CharacterBody3D
 
     public void Toss(Vector3 impulse)
     {
-        // Leaving the paws: a Chao's carry grip on the item ends here.
+        // Leaving the paws: a Tamagochi's carry grip on the item ends here.
         ReleaseCarryGrip();
         if (strap!=null) strap.Hide();
         held=false;ballHolder=null;catcher=null;catchWindow=null;
@@ -487,28 +487,28 @@ public partial class ToyCar : CharacterBody3D
         velocity=impulse; bounces=0;
     }
 
-    public void HoldByChao(CharacterBody3D actor,Node3D art)
+    public void HoldByTamagochi(CharacterBody3D actor,Node3D art)
     {
         if (IsRattle) { RattleGrip(actor,art,0); return; }
-        // Carried close to the body (a Chao's arm reaches only about 11–13 cm from the shoulder),
-        // placed for this Chao's body size, in the Chao's own frame.
+        // Carried close to the body (a Tamagochi's arm reaches only about 11–13 cm from the shoulder),
+        // placed for this Tamagochi's body size, in the Tamagochi's own frame.
         Hold(Held(actor,art,IsSynthesizer ? SynthHoldOffset : IsFlute ? FluteHoldOffset : new(0,IsDrums ? .05f : .15f,IsDrums ? .22f : .15f)));
         Basis=actor.Basis*(IsSynthesizer ? new Basis(Vector3.Up,Mathf.Pi) : Basis.Identity);
         // Carried in the paws: the item's own grip, held from the handoff until it is played or put down.
         if(!(IsSynthesizer || IsFlute || IsDrums) || !EnsurePlayGrip(art))return;
         if (IsSynthesizer)
-            ImportedChao.InstrumentHands(art,ToGlobal(new(.12f,.06f,.06f)),ToGlobal(new(-.12f,.06f,.06f)),playGrip);
+            ImportedTamagochi.InstrumentHands(art,ToGlobal(new(.12f,.06f,.06f)),ToGlobal(new(-.12f,.06f,.06f)),playGrip);
         else if (IsFlute)
-            ImportedChao.InstrumentHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)),playGrip);
+            ImportedTamagochi.InstrumentHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)),playGrip);
         else if (IsDrums)
-            ImportedChao.InstrumentHands(art,ToGlobal(new(-.095f,.15f,-.07f)),ToGlobal(new(.095f,.15f,-.07f)),playGrip);
+            ImportedTamagochi.InstrumentHands(art,ToGlobal(new(-.095f,.15f,-.07f)),ToGlobal(new(.095f,.15f,-.07f)),playGrip);
     }
     // The handoff ends without play (thrown away, offer interrupted): the paws let go.
     internal void ReleaseCarryGrip(){if(player==null)ReleasePlayGrip();}
 
     private void RattleGrip(CharacterBody3D actor,Node3D art,float phase)
     {
-        // Held by the end of the handle in the right paw, in the Chao's own frame. The shake turns
+        // Held by the end of the handle in the right paw, in the Tamagochi's own frame. The shake turns
         // the rattle about that grip so the ball swings up and down in front, away from the head
         // and body (checked against the real surfaces for every phase), and the grip point stays
         // in the paw. Phase 0 is the resting hold it returns to.
@@ -520,10 +520,10 @@ public partial class ToyCar : CharacterBody3D
         var contact=ToGlobal(RattleGripPoint);
         if(player==actor)
         {
-            ImportedChao.Attend(art,this,contact,65);
-            ChaoGrip.OnePaw(art,contact,true,1,playGrip);
+            ImportedTamagochi.Attend(art,this,contact,65);
+            TamagochiGrip.OnePaw(art,contact,true,1,playGrip);
         }
-        else if(EnsurePlayGrip(art))ImportedChao.OnePawGrip(art,contact,right:true,token:playGrip);
+        else if(EnsurePlayGrip(art))ImportedTamagochi.OnePawGrip(art,contact,right:true,token:playGrip);
     }
 
     internal void PushAside(Vector3 travel)
@@ -540,24 +540,24 @@ public partial class ToyCar : CharacterBody3D
         }
     }
 
-    public virtual bool BeginPlay(CharacterBody3D actor,PetState chao)
+    public virtual bool BeginPlay(CharacterBody3D actor,PetState tamagochi)
     {
-        if (GardenArt.IsPondWater(actor.Position) || (!IsRattle && !IsInstrument && !IsBeachBall && !chao.EnjoysToyCars) || chao.Fun>=100) return false;
+        if (GardenArt.IsPondWater(actor.Position) || (!IsRattle && !IsInstrument && !IsBeachBall && !tamagochi.EnjoysToyCars) || tamagochi.Fun>=100) return false;
         if(!ReservePlayback(actor))return false;
-        player=actor; playChao=chao; socialActorId=null;playing=phraseOffset=0; held=inFlight=false;
+        player=actor; playTamagochi=tamagochi; socialActorId=null;playing=phraseOffset=0; held=inFlight=false;
         preferenceSession=System.Guid.NewGuid().ToString("N");
         habitSession=preferenceSession;
         lastShake=-1;
         playForward=Vector3.Back.Rotated(Vector3.Up,actor.Rotation.Y);
         playOrigin=actor.Position+playForward*.30f;
         ballStarted=false;
-        if(!IsBeachBall){chao.EnjoyPlay(.5f,ItemName);chao.ObserveEvent(ChaoStateEvent.PlayStarted,ItemName);}
+        if(!IsBeachBall){tamagochi.EnjoyPlay(.5f,ItemName);tamagochi.ObserveEvent(TamagochiStateEvent.PlayStarted,ItemName);}
         if(!IsBeachBall)Position=playOrigin;
         holdFrom=Transform;
         return true;
     }
 
-    // Puts a played item in the Chao's paws. During the first moment of play it is lifted and
+    // Puts a played item in the Tamagochi's paws. During the first moment of play it is lifted and
     // turned from where it lay by the shortest rotation, so it never flips or jumps.
     private const float LiftSeconds=.35f;
     private void PlaceHeld(Vector3 at,Basis basis)
@@ -566,8 +566,8 @@ public partial class ToyCar : CharacterBody3D
         float k=Mathf.SmoothStep(0,1,Mathf.Clamp(playing/LiftSeconds,0,1));
         if (k>=1 || !holdFrom.IsFinite()) { Transform=target; return; }
         var lifted=holdFrom.InterpolateWith(target,k);
-        // The item travels on an arc out in front of the Chao, so turning it round (a keyboard
-        // turns half a circle to face the Chao) happens away from the body, never through it.
+        // The item travels on an arc out in front of the Tamagochi, so turning it round (a keyboard
+        // turns half a circle to face the Tamagochi) happens away from the body, never through it.
         if (player!=null)
         {
             var outward=target.Origin-player.GlobalPosition;outward.Y=0;
@@ -581,19 +581,19 @@ public partial class ToyCar : CharacterBody3D
         if (player!=actor) return false;
         if(IsBeachBall && BallManaged)return false;
         if((IsInstrument || IsRattle) && playing<PlayDuration &&
-            (!ImportedChao.CanResetGripPose(art) || !EnsurePlayGrip(art)))return false;
-        ImportedChao.StandForAction(art);
+            (!ImportedTamagochi.CanResetGripPose(art) || !EnsurePlayGrip(art)))return false;
+        ImportedTamagochi.StandForAction(art);
         playArt=art;
         if (IsBeachBall)
         {
-            ImportedChao.ReceivePose(art,.80f);
-            ImportedChao.Attend(art,this,GlobalPosition+Vector3.Up*.115f,55);
+            ImportedTamagochi.ReceivePose(art,.80f);
+            ImportedTamagochi.Attend(art,this,GlobalPosition+Vector3.Up*.115f,55);
             return true;
         }
         if (playing>=PlayDuration)
         {
             ReleasePlayGrip();
-            ImportedChao.ReceivePose(art,.55f);
+            ImportedTamagochi.ReceivePose(art,.55f);
             // The bow toward the item being put down starts once the item has left the body.
             float down=Mathf.Clamp((playing-PlayDuration)/.45f,0,1);
             art.Rotation=new(.33f*Mathf.SmoothStep(.45f,1,down),0,0);
@@ -604,13 +604,13 @@ public partial class ToyCar : CharacterBody3D
         {
             PlaceHeld(Held(actor,art,new(0,0,.20f)),actor.Basis); // drum shells clear of the feet
             GardenContact.SupportItem(this,actor.Position.Y+.04f);
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
             // The paws beat the near half of each drumhead, within the arm's natural reach.
             PlayHands(art,ToGlobal(new(-.095f,.19f+.04f*Mathf.Max(0,Mathf.Sin(playing*Mathf.Tau*2)),-.06f)),
                 ToGlobal(new(.095f,.19f+.04f*Mathf.Max(0,-Mathf.Sin(playing*Mathf.Tau*2)),-.06f)));
             if (art.FindChild("HeadPivot",true,false) is Node3D head) head.Rotation=new(.12f,0,0);
             int hit=(int)(playing*4);
-            if (hit!=lastShake) { ChaoSounds.Play(this,"drums"); lastShake=hit; }
+            if (hit!=lastShake) { TamagochiSounds.Play(this,"drums"); lastShake=hit; }
             return true;
         }
         if (IsElectricGuitar || IsSynthesizer)
@@ -619,11 +619,11 @@ public partial class ToyCar : CharacterBody3D
             // Keyboard flat at belly height, its near keys within reach and clear of the chin (--prop-search).
             else PlaceHeld(Held(actor,art,SynthHoldOffset),actor.Basis*new Basis(Vector3.Up,Mathf.Pi));
             if (strap!=null) strap.Show();
-            ImportedChao.InstrumentPose(art,playing,IsElectricGuitar,playGrip);
+            ImportedTamagochi.InstrumentPose(art,playing,IsElectricGuitar,playGrip);
             if (IsSynthesizer)
                 {
                 PlayHands(art,ToGlobal(new(.09f,.105f,.06f)),ToGlobal(new(-.09f,.105f+.009f*Mathf.Sin(playing*13),.06f)));
-                var look=GlobalPosition;look.Y=actor.Position.Y+.26f*BodySize(art).Y;ImportedChao.Attend(art,this,look,70);
+                var look=GlobalPosition;look.Y=actor.Position.Y+.26f*BodySize(art).Y;ImportedTamagochi.Attend(art,this,look,70);
             }
             else
                 // Left paw on the neck (sliding a little between chords), right paw strumming
@@ -634,46 +634,46 @@ public partial class ToyCar : CharacterBody3D
                 // Watching the chord hand on the neck (as guitarists do), the head stays up and the
                 // chin clear of the guitar body instead of looking down between the paws.
                 var look=GuitarPoint(new(0,.06f,.30f));look.Y=actor.Position.Y+.26f*BodySize(art).Y;
-                ImportedChao.Attend(art,this,look,70);
+                ImportedTamagochi.Attend(art,this,look,70);
             }
             int phrase=(int)((playing+phraseOffset)/1.20f);
-            if (phrase!=lastShake) { ChaoSounds.Play(this,IsElectricGuitar ? "guitar" : "synth",(playing+phraseOffset)%1.20f); lastShake=phrase; }
+            if (phrase!=lastShake) { TamagochiSounds.Play(this,IsElectricGuitar ? "guitar" : "synth",(playing+phraseOffset)%1.20f); lastShake=phrase; }
             return true;
         }
         if (IsFlute)
         {
             PlaceHeld(Held(actor,art,FluteHoldOffset+new Vector3(0,.004f*wobble,0)),actor.Basis*new Basis(Vector3.Back,.06f*wobble));
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
             PlayHands(art,ToGlobal(new(-.065f,.039f,0)),ToGlobal(new(.085f,.039f,0)));
             int phrase=(int)(playing/1.24f);
-            if (phrase!=lastShake) { ChaoSounds.Play(this,"flute"); lastShake=phrase; }
+            if (phrase!=lastShake) { TamagochiSounds.Play(this,"flute"); lastShake=phrase; }
             return true;
         }
         if (IsRattle)
         {
-            ImportedChao.MovePose(art,0,false,false,false,false,false,false);
+            ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
             RattleGrip(actor,art,playing*12);
             int shake=(int)(playing*4);
-            if (shake!=lastShake) { ChaoSounds.Play(this,"rattle"); lastShake=shake; }
+            if (shake!=lastShake) { TamagochiSounds.Play(this,"rattle"); lastShake=shake; }
             return true;
         }
         Position=playOrigin+playForward*(.14f*(1+wobble));
         GardenContact.SupportItem(this,actor.Position.Y+.04f);
         Rotation=new(0,actor.Rotation.Y,0);
-        ImportedChao.EatPose(art,playing);
+        ImportedTamagochi.EatPose(art,playing);
         art.Rotation=new(.35f+.11f*wobble,0,0);
         return true;
     }
 
-    public bool Use(CharacterBody3D actor,Node3D art,PetState chao,out Vector3 target)
+    public bool Use(CharacterBody3D actor,Node3D art,PetState tamagochi,out Vector3 target)
     {
         target=Position-Vector3.Back*.40f;
-        if (!Available(actor,chao) || actor.Position.DistanceTo(target)>.25f) return false;
+        if (!Available(actor,tamagochi) || actor.Position.DistanceTo(target)>.25f) return false;
         actor.Rotation=Vector3.Zero;
-        return BeginPlay(actor,chao) && PlayPose(actor,art);
+        return BeginPlay(actor,tamagochi) && PlayPose(actor,art);
     }
 
-    public virtual bool Available(CharacterBody3D actor,PetState chao) => UsableBy(chao) &&
-        (!IsBeachBall || new Vector2(Position.X-ChaoRest.Bed.X,Position.Z-ChaoRest.Bed.Z).Length()>1.95f) && !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || chao.EnjoysToyCars) && chao.Fun<(IsFavorite(chao) || IsBeachBall ? 92 : 72) && (!IsInstrument || ChaoToyAutonomy.For(chao).CanChooseMusic(chao)) &&
-        cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(chao) || IsBeachBall ? 12 : 7);
+    public virtual bool Available(CharacterBody3D actor,PetState tamagochi) => UsableBy(tamagochi) &&
+        (!IsBeachBall || new Vector2(Position.X-TamagochiRest.Bed.X,Position.Z-TamagochiRest.Bed.Z).Length()>1.95f) && !GardenArt.IsPondWater(actor.Position) && (IsRattle || IsInstrument || IsBeachBall || tamagochi.EnjoysToyCars) && tamagochi.Fun<(IsFavorite(tamagochi) || IsBeachBall ? 92 : 72) && (!IsInstrument || TamagochiToyAutonomy.For(tamagochi).CanChooseMusic(tamagochi)) &&
+        cooldown<=0 && player==null && CanPickUp && actor.Position.DistanceTo(Position)<(IsFavorite(tamagochi) || IsBeachBall ? 12 : 7);
 }

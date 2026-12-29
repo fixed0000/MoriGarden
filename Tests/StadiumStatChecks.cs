@@ -17,15 +17,15 @@ internal static class StadiumStatChecks
     private static PetState Profile(string stat,int ability,string form)
     {
         var pet=new PetState{Form=form,Energy=100,Joy=100,Statistics=new(),StatSchemaVersion=1};
-        foreach(string name in ChaoStatistics.Names)
+        foreach(string name in TamagochiStatistics.Names)
         {
             var value=pet.Stat(name);
-            int cap=ChaoStatistics.Hidden(name) ? 4000 : 3266;
-            value.Grade=ChaoStatistics.Hidden(name) ? 255 : 5;
+            int cap=TamagochiStatistics.Hidden(name) ? 4000 : 3266;
+            value.Grade=TamagochiStatistics.Hidden(name) ? 255 : 5;
             int target=name==stat ? ability : stat=="Stamina" && name=="Run" ? 0 : 330;
             value.Points=(int)Math.Round(target*cap/990d);
             value.Level=value.Points==0 ? 0 : Math.Clamp(value.Points/30,1,99);
-            ChaoStatistics.ValidateEditor(name,value);
+            TamagochiStatistics.ValidateEditor(name,value);
         }
         return SaveStore.Snapshot(pet);
     }
@@ -41,7 +41,7 @@ internal static class StadiumStatChecks
     internal static void Run(Action<bool,string> check)
     {
         EditorRoundTrip(check);
-        foreach(string stat in ChaoStatistics.Names)
+        foreach(string stat in TamagochiStatistics.Names)
         {
             var races=Tiers.Select(tier=>Race(stat,Profile(stat,tier,"seed"))).ToArray();
             var adults=Tiers.Select(tier=>Race(stat,Profile(stat,tier,"bloom"))).ToArray();
@@ -76,7 +76,7 @@ internal static class StadiumStatChecks
             var racer=race.Entrants[0];
             while(racer.FinishedAt<0 && !race.Finished)
             {
-                float expected=Math.Max(0,racer.Fatigue-RaceStep*ChaoRace.DrainRate(racer.Speed,racer.BoostRemaining>0));
+                float expected=Math.Max(0,racer.Fatigue-RaceStep*TamagochiRace.DrainRate(racer.Speed,racer.BoostRemaining>0));
                 bool charging=race.Countdown<=0 && !racer.Winded;
                 race.Step(RaceStep);
                 if(charging)
@@ -107,7 +107,7 @@ internal static class StadiumStatChecks
                     random.NextDouble(); // Decision interval
                     if(random.NextDouble()<.045f*(1-pet.RunAbility/1100f))expectedTrips[i]++;
                 }
-                var trials=new ChaoRace(road,entrants);
+                var trials=new TamagochiRace(road,entrants);
                 trials.Step(3.1f);
                 trips[i]+=entrants.Count(r=>r.Blocked);
             }
@@ -145,27 +145,27 @@ internal static class StadiumStatChecks
             var owner=new PetState{Energy=100};
             var athlete=Profile("Stamina",0,"bloom");
             owner.GardenEggs.Clear();
-            owner.GardenEggs.Add(new(){Id="g1-athlete",Hatched=true,Chao=athlete});
+            owner.GardenEggs.Add(new(){Id="g1-athlete",Hatched=true,Tamagochi=athlete});
             var roster=new Dictionary<string,PetState>{{"main",owner},{"g1-athlete",athlete}};
-            var bridge=new ChaoEditorBridge(profile.FullName);
+            var bridge=new TamagochiEditorBridge(profile.FullName);
             bridge.Poll(roster,true);
-            var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(profile.FullName,"chao-editor-state.json")))!;
-            var editedStats=ChaoStatistics.Names.ToDictionary(name=>name,name=>Profile(name,700,"bloom").Stat(name));
+            var snapshot=JsonNode.Parse(File.ReadAllText(Path.Combine(profile.FullName,"tamagochi-editor-state.json")))!;
+            var editedStats=TamagochiStatistics.Names.ToDictionary(name=>name,name=>Profile(name,700,"bloom").Stat(name));
             var request=new {session=snapshot["session"]!.GetValue<string>(),id="g1-edit",target="g1-athlete",statistics=editedStats};
-            File.WriteAllText(Path.Combine(profile.FullName,"chao-editor-request.json"),JsonSerializer.Serialize(request));
+            File.WriteAllText(Path.Combine(profile.FullName,"tamagochi-editor-request.json"),JsonSerializer.Serialize(request));
             var edited=bridge.Poll(roster,true);
             check(edited!=null,"Editor bridge accepts all seven canonical athlete stat records");
             if(edited==null)return;
-            owner.GardenEggs[0].Chao=edited;
+            owner.GardenEggs[0].Tamagochi=edited;
             string save=Path.Combine(profile.FullName,"pet.json");
             SaveStore.Save(save,owner);
             var loaded=SaveStore.Load(save,out string warning);
             var selected=ExpeditionRoster.Available(loaded).Single(p=>p.Id=="g1-athlete").State;
             var entrant=new RaceEntrant("g1-athlete","White",selected,Seed);
             var fighter=new KarateFighter("g1-athlete","White",selected,Vector2.Zero,Seed);
-            check(warning=="" && ChaoStatistics.Names.All(name=>selected.Stat(name).Points==editedStats[name].Points) &&
+            check(warning=="" && TamagochiStatistics.Names.All(name=>selected.Stat(name).Points==editedStats[name].Points) &&
                 loaded.Run==0 && entrant.Fatigue==100 && fighter.Health==125 &&
-                ChaoKarate.AttackDuration(fighter.Pet)<1 && ChaoKarate.CheerRecovery(fighter.Pet)>6,
+                TamagochiKarate.AttackDuration(fighter.Pet)<1 && TamagochiKarate.CheerRecovery(fighter.Pet)>6,
                 "Edited and reloaded resident supplies the real race and Karate stats without changing the save owner");
         }
         finally{profile.Delete(true);}
@@ -179,15 +179,15 @@ internal static class StadiumStatChecks
         switch(stat)
         {
             case "Run":
-                var move=new ChaoKarate(new("a","White",pet,new(-.65f,0),Seed),
+                var move=new TamagochiKarate(new("a","White",pet,new(-.65f,0),Seed),
                     new("b","White",new(),new(.65f,0),Seed+1));
                 move.A.Action=KarateAction.Approach;
                 move.A.Duration=10;
                 move.B.Duration=10;
                 move.Step(3.18f);
-                return(ChaoKarate.AttackDuration(pet),move.A.Travelled);
+                return(TamagochiKarate.AttackDuration(pet),move.A.Travelled);
             case "Swim":
-                return(fight.B.MaxHealth-fight.B.Health,ChaoKarate.Defence(pet));
+                return(fight.B.MaxHealth-fight.B.Health,TamagochiKarate.Defence(pet));
             case "Power":
                 return(fight.B.MaxHealth-fight.B.Health,fight.B.Knockback.Length());
             case "Stamina":
@@ -195,13 +195,13 @@ internal static class StadiumStatChecks
                 miss.Step(3.02f);
                 return(self.MaxHealth,100-miss.A.Zeal);
             case "Fly":
-                return((float)ChaoKarate.Weight(KarateAction.Dodge,self,fight.B),self.Hits);
+                return((float)TamagochiKarate.Weight(KarateAction.Dodge,self,fight.B),self.Hits);
             case "Intelligence":
-                return(ChaoKarate.ZealDrain(pet),fight.B.Health);
+                return(TamagochiKarate.ZealDrain(pet),fight.B.Health);
             default:
                 self.Zeal=50;
                 fight.Cheer(self.Id);
-                return(self.Zeal-50,ChaoKarate.CheerRecovery(pet));
+                return(self.Zeal-50,TamagochiKarate.CheerRecovery(pet));
         }
     }
 }

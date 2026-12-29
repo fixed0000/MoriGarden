@@ -6,11 +6,11 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    // Applies pending Chao Editor edits to the live garden roster at sub-second intervals when nothing protected is running.
+    // Applies pending Tamagochi Editor edits to the live garden roster at sub-second intervals when nothing protected is running.
     private bool duplicateWarned;
     // A second game on the same profile would overwrite the first one's saves.
     private bool DuplicateGame=>editor?.Duplicate==true;
-    private void PollChaoEditor(float dt)
+    private void PollTamagochiEditor(float dt)
     {
         editorClock+=dt;
         if (editor!=null && editorClock>=.85f)
@@ -20,7 +20,7 @@ public partial class GardenGame
             {
                 var roster=new Dictionary<string,PetState> { ["main"]=pet };
                 foreach (var egg in pet.GardenEggs)
-                    if (egg.Chao!=null) roster.TryAdd(egg.Id,egg.Chao);
+                    if (egg.Tamagochi!=null) roster.TryAdd(egg.Id,egg.Tamagochi);
                 var edited=editor.Poll(roster,!introductions.Active && !racing && transition<0 && offerTime<=0 && thinkTime<=0 && eatTime<=0 && !MainLayer.InFlight,EditorRhythmContext,ExpressionDiagnostics,CasualSocialDiagnostics,NavigationDiagnostics,CompanionWalkDiagnostics,zone==GardenZone.Garden);
                 if (editor.PlayerChanged)
                 {
@@ -34,9 +34,9 @@ public partial class GardenGame
                         var entry=pet.GardenEggs.Find(egg=>egg.Id==editor.EditedTarget);
                         if (entry!=null)
                         {
-                            bool changedArt=entry.Chao?.Form!=edited.Form || entry.Chao?.LifeStage!=edited.LifeStage;
-                            bool preserve=entry.Chao?.CanAct==true && edited.CanAct;
-                            entry.Chao=edited;
+                            bool changedArt=entry.Tamagochi?.Form!=edited.Form || entry.Tamagochi?.LifeStage!=edited.LifeStage;
+                            bool preserve=entry.Tamagochi?.CanAct==true && edited.CanAct;
+                            entry.Tamagochi=edited;
                             if (changedArt && GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
                                 resident.RefreshArt(preserve);
                         }
@@ -65,7 +65,7 @@ public partial class GardenGame
             }
         }
     }
-    // A Chao created in the editor: one node, and only in the garden; elsewhere the record waits for
+    // A Tamagochi created in the editor: one node, and only in the garden; elsewhere the record waits for
     // the next garden entry (the bridge itself refuses creation outside a free garden).
     internal GardenEgg? AddEditorCreatedResident(string createdId)=>
         pet.GardenEggs.Find(e=>e.Id==createdId) is {} created && !GardenResidents.Any(e=>e.Data.Id==createdId)
@@ -79,8 +79,8 @@ public partial class GardenGame
         if(!preserve)CancelSharedFor(friend, "Visual model replaced");
         var previousArt=friendArt;
         friendArt=BuildLifeArt();
-        ImportedChao.RebindPresentation(previousArt,friendArt,preserveInteraction:preserve);
-        ImportedChao.BindPresentation(friendArt,pet,MainLayer.Held,id:"main");
+        ImportedTamagochi.RebindPresentation(previousArt,friendArt,preserveInteraction:preserve);
+        ImportedTamagochi.BindPresentation(friendArt,pet,MainLayer.Held,id:"main");
         previousArt.QueueFree();
     }
 }

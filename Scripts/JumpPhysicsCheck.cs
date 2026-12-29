@@ -39,8 +39,8 @@ public sealed partial class JumpPhysicsCheck : Node3D
         var pet=new PetState();
         pet.EnsureStatistics();
         pet.Run=pet.Power=points;
-        var jump=ChaoTraversalProfile.WaterJump(pet);
-        bool predicted=ChaoMotion.TryJumpLanding(body,jump,Vector3.Right,dt,out var landing);
+        var jump=TamagochiTraversalProfile.WaterJump(pet);
+        bool predicted=TamagochiMotion.TryJumpLanding(body,jump,Vector3.Right,dt,out var landing);
         Require(predicted!=wall,$"Prediction at {points} / {height} / {dt} / wall {wall}");
         if(predicted)
         {
@@ -48,7 +48,7 @@ public sealed partial class JumpPhysicsCheck : Node3D
             Require(Math.Abs(range-(landing.X-body.Position.X))<=jump.Pace*dt+.01f,
                 "Discrete range estimate agrees with first collision-free contact");
         }
-        var motion=new ChaoMotion { GardenPond=false };
+        var motion=new TamagochiMotion { GardenPond=false };
         Require(motion.LaunchWaterJump(body,Vector3.Right,pet,false),"Launch had floor support");
         bool reached=false;
         float previous=body.Position.Y;

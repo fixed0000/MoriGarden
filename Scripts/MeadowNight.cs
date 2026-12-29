@@ -37,7 +37,7 @@ internal static partial class MeadowNight
         }
     }
     // Timid Pets stay closer to the player in the dark.
-    internal static float Closer(PetState pet)=>1-.45f*Dark*ChaoFindReactions.Temper(pet).Timid;
+    internal static float Closer(PetState pet)=>1-.45f*Dark*TamagochiFindReactions.Temper(pet).Timid;
 }
 
 // The air of the meadow around the camera: drifting seeds by day, fireflies in the grass by night, and its sounds.

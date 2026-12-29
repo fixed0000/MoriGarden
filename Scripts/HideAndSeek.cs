@@ -38,10 +38,10 @@ internal sealed class HideAndSeek : MeadowPlay
     // 0 (sits like a mouse) .. 1 (cannot keep still for a moment)
     internal static float Restless(string id,PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.42f+.34f*t.Energetic+.16f*t.Carefree+.20f*(ChaoCreativeSkills.Individual(id,"hide/still")*2-1)-.45f*ChaoFindReactions.Temper(pet).Timid,0,1);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.42f+.34f*t.Energetic+.16f*t.Carefree+.20f*(TamagochiCreativeSkills.Individual(id,"hide/still")*2-1)-.45f*TamagochiFindReactions.Temper(pet).Timid,0,1);
     }
-    internal static bool Sly(string id,PetState pet)=>ChaoCreativeSkills.Individual(id,"hide/sly")+.3f*ChaoPersonalityActivityWeights.Normalize(pet.Personality).Curious>.55f;
+    internal static bool Sly(string id,PetState pet)=>TamagochiCreativeSkills.Individual(id,"hide/sly")+.3f*TamagochiPersonalityActivityWeights.Normalize(pet.Personality).Curious>.55f;
 
     internal string? Begin(Vector3 player)
     {
@@ -50,7 +50,7 @@ internal sealed class HideAndSeek : MeadowPlay
         centre=player;Survey(player);hiders.Clear();News.Clear();Result=null;
         foreach(var pet in team)
         {
-            if(pet.Held || pet.InFlight || pet.Crossing || pet.Sleeping || pet.Play!=null || !pet.ReadyForDiscovery || !pet.Pet.State.CanAct || pet.Pet.State.Energy<28 || ChaoDecisionEngine.CriticalNeed(pet.Pet.State) || finds.HasSession(pet) || ExpeditionCompanion.Flat(pet.Body.Position,player)>12)continue;
+            if(pet.Held || pet.InFlight || pet.Crossing || pet.Sleeping || pet.Play!=null || !pet.ReadyForDiscovery || !pet.Pet.State.CanAct || pet.Pet.State.Energy<28 || TamagochiDecisionEngine.CriticalNeed(pet.Pet.State) || finds.HasSession(pet) || ExpeditionCompanion.Flat(pet.Body.Position,player)>12)continue;
             if(Place(pet,player) is not {} place)continue;
             var hider=new Hider { Pet=pet,Cover=place.Cover,Ring=place.Ring,Giggle=4+5*(float)random.NextDouble(),Peek=6+4*(float)random.NextDouble() };hiders.Add(hider);
             var runner=Begin(pet,"playing hide and seek","Hide","hide-and-seek","The player counts","Wants to be found last");runner.Stage=Stage.Hide;runner.Spot=place.Spot;pet.UpdateGoal(place.Spot);
@@ -162,10 +162,10 @@ internal sealed class HideAndSeek : MeadowPlay
                 var hider=hiders.First(h=>h.Pet==pet);float far=ExpeditionCompanion.Flat(pet.Body.Position,player),restless=Restless(id,state);
                 pet.Face(player,dt*1.6f);
                 // Covers its eyes: whom it does not see cannot see it either. Only the timid believe that.
-                if(ChaoFindReactions.Temper(state).Timid>.4f)Show(runner,ChaoFindGesture.Cower,1.1f,2.4f,0);
-                else ImportedChao.Express(pet.Art,runner,far<6 ? ChaoExpression.Happy : ChaoExpression.Curious,.3f,action:runner.Action);
+                if(TamagochiFindReactions.Temper(state).Timid>.4f)Show(runner,TamagochiFindGesture.Cower,1.1f,2.4f,0);
+                else ImportedTamagochi.Express(pet.Art,runner,far<6 ? TamagochiExpression.Happy : TamagochiExpression.Curious,.3f,action:runner.Action);
                 hider.Giggle-=dt*(Now==Phase.Seek ? far<6 ? 2.2f : 1 : 0);
-                if(hider.Giggle<=0){hider.Giggle=Mathf.Lerp(13,6,restless)*(.8f+.5f*(float)random.NextDouble());ChaoSounds.Play(pet.Art,far<6 ? "coo" : "voice");if(far<11){hider.Note=1.3f;Idea(runner,"♪",true);}}
+                if(hider.Giggle<=0){hider.Giggle=Mathf.Lerp(13,6,restless)*(.8f+.5f*(float)random.NextDouble());TamagochiSounds.Play(pet.Art,far<6 ? "coo" : "voice");if(far<11){hider.Note=1.3f;Idea(runner,"♪",true);}}
                 // A giggle can be seen too: a note over the hiding place.
                 if(hider.Note>0 && (hider.Note-=dt)<=0)Idea(runner,null);
                 if(Now!=Phase.Seek)break;
@@ -181,7 +181,7 @@ internal sealed class HideAndSeek : MeadowPlay
             }
             case Stage.PeekOut: // one step to the side, a look, and quickly back
                 if(runner.Turn==0){if(ExpeditionCompanion.Flat(pet.Body.Position,runner.Spot)<.48f || t>2.2f){runner.Turn=1;runner.Time=0;pet.UpdateGoal(pet.Body.Position);}break;}
-                pet.Face(player,dt*2.4f);Show(runner,ChaoFindGesture.Spot,t,1.7f,dt);
+                pet.Face(player,dt*2.4f);Show(runner,TamagochiFindGesture.Spot,t,1.7f,dt);
                 if(t<1.7f)break;
                 runner.Turn=0;runner.Spot=Around(hiders.First(h=>h.Pet==pet),player,0) ?? runner.Spot;Enter(runner,Stage.Creep,false);pet.UpdateGoal(runner.Spot);break;
             case Stage.Creep:
@@ -189,20 +189,20 @@ internal sealed class HideAndSeek : MeadowPlay
                 break;
             case Stage.Found:
                 pet.Face(player,dt*2.6f);
-                if(t<1.0f)Show(runner,ChaoFindGesture.Leap,t,1.0f,dt);else Show(runner,TeamPhoto.PoseOf(id,state) is ChaoFindGesture.Leap ? ChaoFindGesture.Cheer : TeamPhoto.PoseOf(id,state),t-1.0f,1.7f,dt);
+                if(t<1.0f)Show(runner,TamagochiFindGesture.Leap,t,1.0f,dt);else Show(runner,TeamPhoto.PoseOf(id,state) is TamagochiFindGesture.Leap ? TamagochiFindGesture.Cheer : TeamPhoto.PoseOf(id,state),t-1.0f,1.7f,dt);
                 if(t<2.7f)break;
                 Idea(runner,null);Remember(pet,"hide-and-seek","Played hide and seek with the player.",.6f);Finish(runner,"Was found",1);break;
             case Stage.Proud: // nobody found it: it comes out by itself and enjoys that
                 if(runner.Turn==0){pet.UpdateGoal(player);if(ExpeditionCompanion.Flat(pet.Body.Position,player)<1.7f || t>14){runner.Turn=1;Enter(runner,Stage.Proud);}break;}
-                pet.Face(player,dt*2);Show(runner,t<1.6f ? ChaoFindGesture.Cheer : ChaoFindGesture.Twirl,t<1.6f ? t : t-1.6f,1.6f,dt);if(t<3.2f)break;
+                pet.Face(player,dt*2);Show(runner,t<1.6f ? TamagochiFindGesture.Cheer : TamagochiFindGesture.Twirl,t<1.6f ? t : t-1.6f,1.6f,dt);if(t<3.2f)break;
                 Idea(runner,null);Remember(pet,"hid-too-well","Hid so well that nobody found it.",.85f);Finish(runner,"Nobody found it",1);break;
             case Stage.Tell:
                 pet.Face(runner.Spot,dt*2.4f);if(t<.7f)break;
-                Show(runner,ChaoFindGesture.CallInside,t-.7f,2.6f,dt);if(t<3.3f)break;Idea(runner,null);Finish(runner,"Gave a friend away",1);break;
+                Show(runner,TamagochiFindGesture.CallInside,t-.7f,2.6f,dt);if(t<3.3f)break;Idea(runner,null);Finish(runner,"Gave a friend away",1);break;
         }
     }
     private void Remember(ExpeditionCompanion pet,string what,string text,float joy)
     {
-        finds.Mark(pet,what=="hide-and-seek" ? "seek" : "well-hidden");var state=pet.Pet.State;state.EnjoyPlay(8,what,EventId(what,pet));state.History.Record(ChaoMemoryKind.Pleasant,what,nav.Area,text,joy,.5f);
+        finds.Mark(pet,what=="hide-and-seek" ? "seek" : "well-hidden");var state=pet.Pet.State;state.EnjoyPlay(8,what,EventId(what,pet));state.History.Record(TamagochiMemoryKind.Pleasant,what,nav.Area,text,joy,.5f);
     }
 }

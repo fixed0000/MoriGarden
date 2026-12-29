@@ -22,58 +22,58 @@ public partial class GardenGame
         try
         {
             SetupGreenhouseDemo(true);SwitchZone(GardenZone.Garden,restoring:true);player.Position=new(8,0,10);friend.Position=new(1,0,10);
-            var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Chao!=null).ToArray();
+            var residents=world.GetChildren().OfType<GardenEgg>().Where(e=>e.Tamagochi!=null).ToArray();
             for(int i=0;i<residents.Length;i++)residents[i].Position=new(2.4f+i*1.4f,0,10);
-            AdvanceChaoMemories(.02f);
+            AdvanceTamagochiMemories(.02f);
             // The demo pets replace the scene's default crawler: apply their development (Run) to the
             // existing models before measuring, as MoveFriend/GardenEgg do every frame in the game.
-            ImportedChao.ApplyDevelopment(friendArt,pet);foreach(var e in residents)ImportedChao.ApplyDevelopment(e.Art,e.Chao!);
-            var models=new[]{(ImportedChao)friendArt}.Concat(residents.Select(e=>(ImportedChao)e.Art)).ToArray();
+            ImportedTamagochi.ApplyDevelopment(friendArt,pet);foreach(var e in residents)ImportedTamagochi.ApplyDevelopment(e.Art,e.Tamagochi!);
+            var models=new[]{(ImportedTamagochi)friendArt}.Concat(residents.Select(e=>(ImportedTamagochi)e.Art)).ToArray();
             var eyes=models[0].FindChildren("*_Eye","MeshInstance3D",true,false).OfType<Node3D>().ToDictionary(n=>n,n=>n.Position);
-            void Tick(ImportedChao model,ChaoExpression expression,int count=80)
+            void Tick(ImportedTamagochi model,TamagochiExpression expression,int count=80)
             {
-                model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedChao.SmileEyes(model,false);ImportedChao.HalfEyes(model,false);ImportedChao.CloseEyes(model,false);
-                for(int i=0;i<count;i++){ImportedChao.MovePose(model,0,false,false,false,false,false,false);ImportedChao.Express(model,this,expression);model._PhysicsProcess(1f/60);}
+                model.GetNode<EmotionOrb>(NodeNames.MoodOrb).WaitForPetting();ImportedTamagochi.SmileEyes(model,false);ImportedTamagochi.HalfEyes(model,false);ImportedTamagochi.CloseEyes(model,false);
+                for(int i=0;i<count;i++){ImportedTamagochi.MovePose(model,0,false,false,false,false,false,false);ImportedTamagochi.Express(model,this,expression);model._PhysicsProcess(1f/60);}
             }
-            foreach(var expression in Enum.GetValues<ChaoExpression>())
+            foreach(var expression in Enum.GetValues<TamagochiExpression>())
             {
                 Tick(models[0],expression);if(models[0].Expression!=expression)throw new Exception("Expression arbitration lost "+expression+": "+models[0].Expression);
                 if(eyes.Any(p=>p.Key.Position.DistanceTo(p.Value)>.0001f))throw new Exception("Face expressions displaced the original eyes");
             }
-            Tick(models[0],ChaoExpression.Neutral);var head=(Node3D)models[0].FindChild("HeadPivot",true,false);
-            for(int i=0;i<80;i++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);ImportedChao.Attend(models[0],friend,friend.Position+new Vector3(-20,20,-20),100);models[0]._PhysicsProcess(1f/60);}
+            Tick(models[0],TamagochiExpression.Neutral);var head=(Node3D)models[0].FindChild("HeadPivot",true,false);
+            for(int i=0;i<80;i++){ImportedTamagochi.MovePose(models[0],0,false,false,false,false,false,false);ImportedTamagochi.Attend(models[0],friend,friend.Position+new Vector3(-20,20,-20),100);models[0]._PhysicsProcess(1f/60);}
             if(Mathf.Abs(head.Rotation.Y)>.56f || Mathf.Abs(head.Rotation.X)>.41f)throw new Exception("Attention exceeded neck limits");
-            Tick(models[0],ChaoExpression.Neutral,160);
+            Tick(models[0],TamagochiExpression.Neutral,160);
             if(Mathf.Abs(head.Rotation.Y)>.4f)throw new Exception("Attention failed to release to neutral observation");
             var blinkTimes=models.ToDictionary(m=>m,m=>new List<int>());var previously=models.ToDictionary(m=>m,m=>false);
             for(int frame=0;frame<1200;frame++)foreach(var model in models)
             {
-                ImportedChao.MovePose(model,0,false,false,false,false,false,false);model._PhysicsProcess(1f/60);
+                ImportedTamagochi.MovePose(model,0,false,false,false,false,false,false);model._PhysicsProcess(1f/60);
                 bool blink=model.BlinkAmount>.1f;if(blink && !previously[model])blinkTimes[model].Add(frame);previously[model]=blink;
             }
             if(blinkTimes.Values.Any(times=>times.Count<2) || blinkTimes.Values.Select(times=>string.Join(',',times)).Distinct().Count()!=models.Length)throw new Exception("Blinking is missing or synchronized");
             System.IO.File.WriteAllText(ProjectSettings.GlobalizePath("res://artifacts/personality-check.json"),System.Text.Json.JsonSerializer.Serialize(new { blinkFrames=blinkTimes.Values,simulationFrames=1200,models=models.Length },new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
-            for(int i=0;i<90;i++){ImportedChao.SleepPose(models[0],i/60f,pet.Manners);ImportedChao.Express(models[0],this,ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
-            if(models[0].Expression!=ChaoExpression.Sleepy || models[0].BlinkAmount>.01f)throw new Exception("Joy or blinking overrode sleeping eyes");
-            for(int i=0;i<90;i++){ImportedChao.MovePose(models[0],i*.2f,true,true,false,false,false,false);ImportedChao.Express(models[0],this,ChaoExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
-            if(models[0].Expression!=ChaoExpression.Afraid || models[0].PoseKind!=ChaoPoseKind.Water)throw new Exception("Swimming distress lost its pose or priority");
-            for(int i=0;i<80;i++){ImportedChao.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
+            for(int i=0;i<90;i++){ImportedTamagochi.SleepPose(models[0],i/60f,pet.Manners);ImportedTamagochi.Express(models[0],this,TamagochiExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
+            if(models[0].Expression!=TamagochiExpression.Sleepy || models[0].BlinkAmount>.01f)throw new Exception("Joy or blinking overrode sleeping eyes");
+            for(int i=0;i<90;i++){ImportedTamagochi.MovePose(models[0],i*.2f,true,true,false,false,false,false);ImportedTamagochi.Express(models[0],this,TamagochiExpression.Delighted);models[0]._PhysicsProcess(1f/60);}
+            if(models[0].Expression!=TamagochiExpression.Afraid || models[0].PoseKind!=TamagochiPoseKind.Water)throw new Exception("Swimming distress lost its pose or priority");
+            for(int i=0;i<80;i++){ImportedTamagochi.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}
             var right=(Node3D)models[0].FindChild("PaddleR",true,false);var before=right.Quaternion;
-            ImportedChao.ThinkPose(models[0],4);models[0]._PhysicsProcess(1f/60);
+            ImportedTamagochi.ThinkPose(models[0],4);models[0]._PhysicsProcess(1f/60);
             if(before.AngleTo(right.Quaternion)>.8f)throw new Exception("Standing-to-thinking arms snapped");
-            ImportedChao.InstrumentHands(models[0],friend.Position+new Vector3(-.1f,.18f,.13f),friend.Position+new Vector3(.1f,.18f,.13f));
+            ImportedTamagochi.InstrumentHands(models[0],friend.Position+new Vector3(-.1f,.18f,.13f),friend.Position+new Vector3(.1f,.18f,.13f));
             var grip=right.Transform;models[0]._PhysicsProcess(1f/60);
             if(right.Transform.Origin.DistanceTo(grip.Origin)>.0001f)throw new Exception("Generic blending moved a gripping hand off its instrument");
-            if(pet.History.Events.Count(e=>e.Kind==ChaoMemoryKind.FirstVisit && e.Area=="garden")!=1 || residents.Any(e=>e.Chao!.History.Events.Count==0))throw new Exception("Garden histories were not individual or recorded actual visits");
+            if(pet.History.Events.Count(e=>e.Kind==TamagochiMemoryKind.FirstVisit && e.Area=="garden")!=1 || residents.Any(e=>e.Tamagochi!.History.Events.Count==0))throw new Exception("Garden histories were not individual or recorded actual visits");
             showStats=true;OpenMemories();
             if(memoryPetPicker.ItemCount!=3 || memoryText.Text.Contains("windfall-meadow") || !memoryText.Text.Contains("Visited Mori Garden"))throw new Exception("Memory card is missing live pets or exposing technical IDs");
             memoriesOpen=false;memoriesPanel.Hide();
             Save();var restored=SaveStore.Load(savePath,out _);
-            if(restored.History.Events.Count!=pet.History.Events.Count || restored.GardenEggs.Any(e=>e.Chao!.History.Events.Count==0))throw new Exception("One pet's memory was lost on saving");
+            if(restored.History.Events.Count!=pet.History.Events.Count || restored.GardenEggs.Any(e=>e.Tamagochi!.History.Events.Count==0))throw new Exception("One pet's memory was lost on saving");
             travel.ExpeditionArea=WorldCatalog.Meadow;SwitchZone(GardenZone.Expedition,restoring:true);
-            var hiker=expeditionTeam!.Members[0];hiker.Body.Position=expeditionTeam.Navigation.Nearest(new(-20,0,-10));var hikerArt=(ImportedChao)hiker.Art;
-            ImportedChao.BindPresentation(hikerArt,hiker.Pet.State,false,hiker.Pet.Id);
-            for(int i=0;i<90;i++){ImportedChao.MovePose(hikerArt,0,false,false,false,false,false,false);hikerArt._PhysicsProcess(1f/60);}
+            var hiker=expeditionTeam!.Members[0];hiker.Body.Position=expeditionTeam.Navigation.Nearest(new(-20,0,-10));var hikerArt=(ImportedTamagochi)hiker.Art;
+            ImportedTamagochi.BindPresentation(hikerArt,hiker.Pet.State,false,hiker.Pet.Id);
+            for(int i=0;i<90;i++){ImportedTamagochi.MovePose(hikerArt,0,false,false,false,false,false,false);hikerArt._PhysicsProcess(1f/60);}
             foreach(string side in new[]{"L","R"})
             {
                 var sole=(Node3D)hikerArt.FindChild("Foot"+side,true,false);var at=sole.GlobalPosition;

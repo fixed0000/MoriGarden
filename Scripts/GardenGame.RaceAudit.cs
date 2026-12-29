@@ -9,7 +9,7 @@ using Godot;
 namespace Mori;
 
 // --race-audit: the four Beginner races in the real window, once with a strong and once with a weak
-// selected Chao. Measures the rendered athletes against the real course colliders and saves
+// selected Tamagochi. Measures the rendered athletes against the real course colliders and saves
 // screenshots from the ordinary race camera. Generated athletes only; the profile is MORI_TEST_DIRECTORY.
 public partial class GardenGame
 {
@@ -22,7 +22,7 @@ public partial class GardenGame
         public string Name="";public float MaxStep,RunGapMin=99,RunGapMax=-99,FootMin=99,FootMax=-99,ClimbWallMin=99,ClimbWallMax=-99,ExhaustedSeconds,MinStamina=999,Finish=-1;
         public int Penetrations,Trips,Place,FloatFrames,SinkFrames;public string WorstStep="",Penetrated="";
         public readonly List<string> Phases=new();
-        public readonly ChaoFlightPoseTrace FlightPose=new();
+        public readonly TamagochiFlightPoseTrace FlightPose=new();
     }
 
     private async void AuditRaces()
@@ -54,17 +54,17 @@ public partial class GardenGame
             foreach(string athleteId in new[]{"stadium-fern","stadium-pip"})foreach(string course in courses)
             {
                 if(resultsOnly || only.Length>0 && !(athleteId+"/"+course).Contains(only))continue;
-                SetupStadiumDemo();var session=stadium!;var athlete=pet.GardenEggs.Single(e=>e.Id==athleteId).Chao!;athlete.Energy=100;
+                SetupStadiumDemo();var session=stadium!;var athlete=pet.GardenEggs.Single(e=>e.Id==athleteId).Tamagochi!;athlete.Energy=100;
                 session.Start(athleteId,"race-"+course+"-1");var race=session.Race!;
                 if(verifyFlight)
                     foreach(var body in session.View!.Bodies)
-                        body.GetChildren().OfType<ImportedChao>().Single().SetPhysicsProcess(false);
+                        body.GetChildren().OfType<ImportedTamagochi>().Single().SetPhysicsProcess(false);
                 var traces=race.Entrants.Select(e=>new RacerTrace{Name=e.Pet.Name}).ToArray();var last=new Vector3[8];var shots=new HashSet<string>();
                 string tag=(athleteId=="stadium-fern" ? "strong" : "weak")+"-"+course;
                 async Task Shot(string name)
                 {
                     if(!shots.Add(name))return;
-                    if(only.Length>0)Line($"SHOT {name} camera={camera.GlobalPosition} chao={session.View!.Bodies[race.Entrants.IndexOf(race.Entrants[0])].GlobalPosition} d={race.Entrants[0].Distance:0.00} phase={race.Entrants[0].Traversal.Phase}");await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    if(only.Length>0)Line($"SHOT {name} camera={camera.GlobalPosition} tamagochi={session.View!.Bodies[race.Entrants.IndexOf(race.Entrants[0])].GlobalPosition} d={race.Entrants[0].Distance:0.00} phase={race.Entrants[0].Traversal.Phase}");await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                     GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,tag+"-"+name+".png"));
                 }
                 bool tripped=false;float clock=0;int frame=0;
@@ -82,18 +82,18 @@ public partial class GardenGame
                             var racer=race.Entrants[i];var body=bodies[i];var trace=traces[i];var at=body.GlobalPosition;
                             if(frame>2 && !race.Finished){float step=at.DistanceTo(last[i]);if(step>trace.MaxStep){trace.MaxStep=step;trace.WorstStep=$"{racer.Traversal.Phase}/{racer.Action} d={racer.Distance:0.00}";}}
                             last[i]=at;
-                            var art=body.GetChildren().OfType<ImportedChao>().Single();
+                            var art=body.GetChildren().OfType<ImportedTamagochi>().Single();
                             if(verifyFlight)
                             {
                                 art._PhysicsProcess(1f/60);
                                 trace.FlightPose.Sample(art,racer.Traversal.Phase==RaceObstaclePhase.Glide &&
-                                    ImportedChao.RaceGuidedFlight(racer.Pet,racer.Traversal.Phase));
+                                    ImportedTamagochi.RaceGuidedFlight(racer.Pet,racer.Traversal.Phase));
                             }
                             if(race.Countdown>0 || race.Finished)continue;
                             string phase=racer.Action is RaceAction.Fall or RaceAction.Prone or RaceAction.Rise ? racer.Action.ToString() : racer.Action==RaceAction.Finish ? "Finish" : racer.Traversal.Phase.ToString();
                             if(trace.Phases.Count==0 || trace.Phases[^1]!=phase)
                             {
-                                // Where the Chao leaves the ground: its distance to the platform rim in its own lane
+                                // Where the Tamagochi leaves the ground: its distance to the platform rim in its own lane
                                 // (positive = still on the platform), and the floor under it just before.
                                 if(phase=="Takeoff" && course=="stump-valley")
                                 {
@@ -161,11 +161,11 @@ public partial class GardenGame
                 string input=OS.GetEnvironment("MORI_RACE_INPUT");if(!File.Exists(input))throw new Exception("MORI_RACE_INPUT copy is required.");
                 int failures=0;void Check(bool ok,string text){Line((ok ? "PASS " : "FAIL ")+text);if(!ok)failures++;}
                 pet=SaveStore.Load(input,out string warning);pet.Stadium.Cancel();carrying=false;SwitchZone(GardenZone.Stadium,restoring:true);
-                Check(warning=="" && pet.Athletics.Results.Count==0 && pet.GardenEggs.All(e=>e.Chao==null || e.Chao.Athletics.Results.Count==0),"old save without sports data loads with empty records");
-                var resident=pet.GardenEggs.First(e=>e.Hatched && e.Chao!=null);var chao=resident.Chao!;var session=stadium!;
+                Check(warning=="" && pet.Athletics.Results.Count==0 && pet.GardenEggs.All(e=>e.Tamagochi==null || e.Tamagochi.Athletics.Results.Count==0),"old save without sports data loads with empty records");
+                var resident=pet.GardenEggs.First(e=>e.Hatched && e.Tamagochi!=null);var tamagochi=resident.Tamagochi!;var session=stadium!;
                 (int Stars,int Place,float Seconds) Run(string id)
                 {
-                    chao.Energy=100;int before=pet.Stars;session.Start(resident.Id,id);if(session.Race==null)throw new Exception("race did not start for "+resident.Id);
+                    tamagochi.Energy=100;int before=pet.Stars;session.Start(resident.Id,id);if(session.Race==null)throw new Exception("race did not start for "+resident.Id);
                     // Until the race itself closes: a slow crawler out of race Stamina may need its whole time limit
                     // (SA2B Stamina rules: no refill, crawl when empty), longer than a fixed 600 s.
                     int steps=(int)((3+session.Race.TimeLimit+30)/.1f);
@@ -175,8 +175,8 @@ public partial class GardenGame
                     int stars=pet.Stars;session.Step(.1f,camera);session.Step(.1f,camera);Check(pet.Stars==stars,"results screen does not pay the same finished race twice");
                     session.Leave();return outcome;
                 }
-                var first=Run("race-mushroom-forest-1");var record=chao.Athletics.Results["race-mushroom-forest-1"];
-                Check(record.Entries==1 && pet.Athletics.Results.Count==0 && pet.GardenEggs.Where(e=>e!=resident && e.Chao!=null).All(e=>e.Chao!.Athletics.Results.Count==0),$"result belongs to the selected resident {chao.Name} only (place {first.Place}, {first.Seconds:0.00}s, +{first.Stars} stars)");
+                var first=Run("race-mushroom-forest-1");var record=tamagochi.Athletics.Results["race-mushroom-forest-1"];
+                Check(record.Entries==1 && pet.Athletics.Results.Count==0 && pet.GardenEggs.Where(e=>e!=resident && e.Tamagochi!=null).All(e=>e.Tamagochi!.Athletics.Results.Count==0),$"result belongs to the selected resident {tamagochi.Name} only (place {first.Place}, {first.Seconds:0.00}s, +{first.Stars} stars)");
                 Check(Math.Abs(record.BestSeconds-first.Seconds)<.001f,"first finish sets the best time");
                 var second=Run("race-mushroom-forest-1");
                 Check(record.Entries==2 && Math.Abs(record.BestSeconds-Math.Min(first.Seconds,second.Seconds))<.001f,$"best time keeps the faster run ({first.Seconds:0.00} / {second.Seconds:0.00} -> {record.BestSeconds:0.00})");
@@ -187,9 +187,9 @@ public partial class GardenGame
                 Check(prize!=null && prize.Cup.Length>0 && prize.Toy.Length>0 && paid==14,$"first level-3 win: cup, toy, +{paid} stars");
                 Check(SportsRewards.Apply(pet,top)==null && pet.Stars==was+paid,"the same receipt cannot pay twice");
                 ticket=pet.Stadium.Begin(resident.Id,"race-mushroom-forest-3");was=pet.Stars;var again=SportsRewards.Apply(pet,new(ticket,resident.Id,"race-mushroom-forest-3",1,29))!;
-                Check(again.Cup=="" && again.Toy=="" && again.Medal=="" && pet.Stars-was==6 && chao.Athletics.Cups.Count==1,$"repeat win: ordinary +{pet.Stars-was} stars, no second cup/medal/toy");
-                Save();var loaded=SaveStore.Load(savePath,out warning);var back=loaded.GardenEggs.Single(e=>e.Id==resident.Id).Chao!;
-                Check(warning=="" && back.Athletics.Results["race-mushroom-forest-1"].Entries==2 && back.Athletics.Results["race-mushroom-forest-3"].BestSeconds==29 && back.Athletics.Cups.SetEquals(chao.Athletics.Cups) && loaded.GardenEggs.Count==pet.GardenEggs.Count && loaded.Stadium.Toys.Contains("champion-rattle"),"records, cup, toy and residents survive saving and loading");
+                Check(again.Cup=="" && again.Toy=="" && again.Medal=="" && pet.Stars-was==6 && tamagochi.Athletics.Cups.Count==1,$"repeat win: ordinary +{pet.Stars-was} stars, no second cup/medal/toy");
+                Save();var loaded=SaveStore.Load(savePath,out warning);var back=loaded.GardenEggs.Single(e=>e.Id==resident.Id).Tamagochi!;
+                Check(warning=="" && back.Athletics.Results["race-mushroom-forest-1"].Entries==2 && back.Athletics.Results["race-mushroom-forest-3"].BestSeconds==29 && back.Athletics.Cups.SetEquals(tamagochi.Athletics.Cups) && loaded.GardenEggs.Count==pet.GardenEggs.Count && loaded.Stadium.Toys.Contains("champion-rattle"),"records, cup, toy and residents survive saving and loading");
                 Line(failures==0 ? "RESULTS_OK" : "RESULTS_FAILED "+failures);
             }
             Done:

@@ -19,7 +19,7 @@ public partial class GardenGame
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("HIDE: "+description);}
             void Press(Key key)=>_UnhandledKeyInput(new InputEventKey { Pressed=true,PhysicalKeycode=key });
             var shy=new PetState{Name="Pip",Personality=new(){Energetic=-60,Kindness=30},Bond=30,Aggressiveness=-80};var wild=new PetState{Name="Fern",Personality=new(){Energetic=90,Carefree=60}};
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="snap-a",Hatched=true,Color="Yellow",Chao=wild});pet.GardenEggs.Add(new(){Id="snap-b",Hatched=true,Color="Blue",Chao=shy});
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="snap-a",Hatched=true,Color="Yellow",Tamagochi=wild});pet.GardenEggs.Add(new(){Id="snap-b",Hatched=true,Color="Blue",Tamagochi=shy});
             void Fresh(){foreach(var p in new[]{pet,wild,shy}){p.Run=400;p.Energy=p.Fullness=90;p.Joy=p.Fun=60;}}
             Fresh();pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

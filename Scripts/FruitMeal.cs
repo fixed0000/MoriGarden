@@ -16,14 +16,14 @@ internal sealed class FruitMeal
     private string completionId="";
     private int consumedBites;
     private bool preferenceCompleted;
-    private ChaoGripHolder? mealGrip;
+    private TamagochiGripHolder? mealGrip;
     internal void ReleaseGrip()=>mealGrip?.Release();
     public float Duration => duration;
     public float Remaining => Duration-elapsed;
     public bool Rejected { get; private set; }
     public bool RejectedForTaste { get; private set; }
 
-    public void Begin(FruitTree fruit,PetState chao,Vector3 start,bool alreadyFull=false,string? givenBy=null)
+    public void Begin(FruitTree fruit,PetState tamagochi,Vector3 start,bool alreadyFull=false,string? givenBy=null)
     {
         ReleaseGrip();
         elapsed=0;
@@ -32,16 +32,16 @@ internal sealed class FruitMeal
         startBites=fruit.Bites;
         Rejected=false;
         giver=givenBy;
-        RejectedForTaste=fruit.IsSpecial && fruit.Kind!=chao.FavoriteFruit;
+        RejectedForTaste=fruit.IsSpecial && fruit.Kind!=tamagochi.FavoriteFruit;
         if (RejectedForTaste)
         {
             plannedBites=startBites;
             animationsAt[startBites]=0;
-            bitesAt[startBites]=duration=chao.Fullness>=75 ? 3 : chao.Fullness<=25 || chao.Glutton ? 1 : 2;
+            bitesAt[startBites]=duration=tamagochi.Fullness>=75 ? 3 : tamagochi.Fullness<=25 || tamagochi.Glutton ? 1 : 2;
             fullAtStart=false;
             return;
         }
-        fullAtStart=!fruit.IsHeartFruit && (alreadyFull || chao.Fullness>=99.9f);
+        fullAtStart=!fruit.IsHeartFruit && (alreadyFull || tamagochi.Fullness>=99.9f);
         if (fullAtStart)
         {
             plannedBites=startBites+(startBites<FruitTree.BiteCount-1 && GD.Randf()<.24f ? 1 : 0);
@@ -49,14 +49,14 @@ internal sealed class FruitMeal
             bitesAt[startBites]=duration=3;
             return;
         }
-        bool hungry=chao.Fullness<=25;
-        int quickBites=hungry && GD.Randf()<(chao.Glutton ? .65f : .32f) ? GD.RandRange(2,3) : 1;
+        bool hungry=tamagochi.Fullness<=25;
+        int quickBites=hungry && GD.Randf()<(tamagochi.Glutton ? .65f : .32f) ? GD.RandRange(2,3) : 1;
         float time=0;
         plannedBites=bitesAt.Length;
         for (int i=startBites;i<plannedBites;i++)
         {
-            float fullness=chao.Fullness+(i-startBites)*6;
-            float chewing=fruit.IsHeartFruit ? .9f : fullness>=75 ? 3 : (hungry || chao.Glutton) ? 1 : 2;
+            float fullness=tamagochi.Fullness+(i-startBites)*6;
+            float chewing=fruit.IsHeartFruit ? .9f : fullness>=75 ? 3 : (hungry || tamagochi.Glutton) ? 1 : 2;
             animationsAt[i]=time;
             bitesAt[i]=time+chewing;
             time=bitesAt[i]+(fruit.IsHeartFruit ? .5f : i-startBites+1<quickBites ? 0 : hungry ? 2 : 5);
@@ -64,9 +64,9 @@ internal sealed class FruitMeal
         duration=bitesAt[^1];
     }
 
-    public void Advance(float dt,FruitTree fruit,PetState chao,Node3D art,Vector3 mouth)
+    public void Advance(float dt,FruitTree fruit,PetState tamagochi,Node3D art,Vector3 mouth)
     {
-        ImportedChao.Attend(art,this,fruit.FruitPosition,75);
+        ImportedTamagochi.Attend(art,this,fruit.FruitPosition,75);
         elapsed=Mathf.Min(Duration,elapsed+dt);
         var forward=((Node3D)art.GetParent()).GlobalBasis.Z.Normalized();
         int next=Mathf.Min(fruit.Bites,bitesAt.Length-1);
@@ -83,20 +83,20 @@ internal sealed class FruitMeal
         fruit.Hold(reach>=1 ? bite : from.Lerp(bite,reach)+forward*(Mathf.Sin(reach*Mathf.Pi)*.10f));
         while (fruit.Bites<plannedBites && elapsed>=bitesAt[fruit.Bites])
         {
-            bool favoriteGift=giver!=null && fruit.IsSpecial && fruit.Kind==chao.FavoriteFruit && fruit.Bites==0;
+            bool favoriteGift=giver!=null && fruit.IsSpecial && fruit.Kind==tamagochi.FavoriteFruit && fruit.Bites==0;
             fruit.TakeBite();
             consumedBites++;
             if (favoriteGift)
             {
-                chao.ReceiveFavoriteGift(giver!);
+                tamagochi.ReceiveFavoriteGift(giver!);
             }
-            chao.FeedBite(fruit.Bites==FruitTree.BiteCount,fruit.Kind);
-            if(fruit.Bites==FruitTree.BiteCount)chao.History.Record(ChaoMemoryKind.Pleasant,"food-"+fruit.Kind.ToLowerInvariant().Replace(' ','-'),chao.History.LastArea,
+            tamagochi.FeedBite(fruit.Bites==FruitTree.BiteCount,fruit.Kind);
+            if(fruit.Bites==FruitTree.BiteCount)tamagochi.History.Record(TamagochiMemoryKind.Pleasant,"food-"+fruit.Kind.ToLowerInvariant().Replace(' ','-'),tamagochi.History.LastArea,
                 $"Enjoyed eating {fruit.Kind.ToLowerInvariant()}.",.5f,.35f,giver==null ? null : new[]{giver});
-            ChaoSounds.Play(art,"bite");
+            TamagochiSounds.Play(art,"bite");
             if (fruit.IsHeartFruit && fruit.Bites==FruitTree.BiteCount)
-                chao.BecomeReadyForCourtship("heart fruit");
-            if (!fruit.IsHeartFruit && chao.Fullness>=100 && fruit.Bites<bitesAt.Length)
+                tamagochi.BecomeReadyForCourtship("heart fruit");
+            if (!fruit.IsHeartFruit && tamagochi.Fullness>=100 && fruit.Bites<bitesAt.Length)
             {
                 Rejected=true;
                 duration=elapsed;
@@ -107,29 +107,29 @@ internal sealed class FruitMeal
         if(!preferenceCompleted && !RejectedForTaste && consumedBites>0 && elapsed>=Duration)
         {
             preferenceCompleted=true;
-            chao.LearnedPreferences.Credit(LearnedItemGroup.Fruit,fruit.Kind,chao.History.Seconds,completionId);
+            tamagochi.LearnedPreferences.Credit(LearnedItemGroup.Fruit,fruit.Kind,tamagochi.History.Seconds,completionId);
         }
         // Holding the fruit: one grip from the first bite to the last (or until the meal ends).
         var grip=(mealGrip??=new(this)).Hold(art);
-        bool posed=grip!=null && ImportedChao.ApplyEatPose(art,pause ? 0 : chewTime,grip);
+        bool posed=grip!=null && ImportedTamagochi.ApplyEatPose(art,pause ? 0 : chewTime,grip);
         if (posed && art.FindChild("HeadPivot",true,false) is Node3D head)
             head.Rotation=new(0,pause ? Mathf.Sin(elapsedPause*1.75f)*.33f : 0,0);
         if (art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
         {
-            orb.SetMealHappy(fruit.IsSpecial && fruit.Kind==chao.FavoriteFruit && !Rejected && fruit.Bites<FruitTree.BiteCount);
-            // A short grumble between bites only when there is a reason to see: the Chao is already nearly full.
+            orb.SetMealHappy(fruit.IsSpecial && fruit.Kind==tamagochi.FavoriteFruit && !Rejected && fruit.Bites<FruitTree.BiteCount);
+            // A short grumble between bites only when there is a reason to see: the Tamagochi is already nearly full.
             // (Low Joy alone is a slow background meter and used to make every meal look cross.)
-            orb.SetMealUpset(pause && chao.Fullness>=75 && elapsedPause>.35f && elapsedPause<1.24f);
+            orb.SetMealUpset(pause && tamagochi.Fullness>=75 && elapsedPause>.35f && elapsedPause<1.24f);
         }
         if(elapsed>=Duration || Rejected || fruit.Bites>=FruitTree.BiteCount)ReleaseGrip();
     }
 
-    public void ThrowBehind(FruitTree fruit,CharacterBody3D chao,Node3D art)
+    public void ThrowBehind(FruitTree fruit,CharacterBody3D tamagochi,Node3D art)
     {
         ReleaseGrip();
-        ImportedChao.DiscardPose(art);
-        var back=-chao.GlobalBasis.Z.Normalized();
-        fruit.Hold(chao.Position+back*.24f+Vector3.Up*.38f);
+        ImportedTamagochi.DiscardPose(art);
+        var back=-tamagochi.GlobalBasis.Z.Normalized();
+        fruit.Hold(tamagochi.Position+back*.24f+Vector3.Up*.38f);
         fruit.Release(back*2.8f+Vector3.Up*2.25f);
         if (RejectedForTaste)
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.ReactUpset(1);

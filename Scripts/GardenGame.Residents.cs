@@ -7,44 +7,44 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    // U.8.5г: the petting session belongs to the petted Chao (its layer); the hands only point at it.
+    // U.8.5г: the petting session belongs to the petted Tamagochi (its layer); the hands only point at it.
     private void UpdatePetSession(float dt)
     {
-        if (pettedChao is not {} chao) return;
-        if (!chao.Autonomy.Touch.Active) { EndPetSession(); return; }
-        chao.PetHoldElapsed+=dt;
-        chao.Autonomy.Touch.Held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(chao.Body.Position)<1.8f;
-        pettingTime=.95f-Mathf.PosMod(chao.PetHoldElapsed,.90f);
+        if (pettedTamagochi is not {} tamagochi) return;
+        if (!tamagochi.Autonomy.Touch.Active) { EndPetSession(); return; }
+        tamagochi.PetHoldElapsed+=dt;
+        tamagochi.Autonomy.Touch.Held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(tamagochi.Body.Position)<1.8f;
+        pettingTime=.95f-Mathf.PosMod(tamagochi.PetHoldElapsed,.90f);
     }
 
     private void EndPetSession()
     {
-        if (pettedChao!=null) pettedChao.PetSession=false;
-        pettedChao=null; pettingTime=0;
+        if (pettedTamagochi!=null) pettedTamagochi.PetSession=false;
+        pettedTamagochi=null; pettingTime=0;
     }
 
-    // The Chao the free hands can pet: the nearest one that can be petted (one rule for every Chao).
-    private ChaoInteractionLayer? PettableChao() => HandsFreeToPet() ? PlayerCareChao()
-        .Where(chao=>chao.CanPet && !GardenSocialUses(chao.Body) && player.Position.DistanceTo(chao.Body.Position)<1.65f)
-        .OrderBy(chao=>chao.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
-    private bool HandsFreeToPet() => !racing && !HandsHoldChao && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
+    // The Tamagochi the free hands can pet: the nearest one that can be petted (one rule for every Tamagochi).
+    private TamagochiInteractionLayer? PettableTamagochi() => HandsFreeToPet() ? PlayerCareTamagochi()
+        .Where(tamagochi=>tamagochi.CanPet && !GardenSocialUses(tamagochi.Body) && player.Position.DistanceTo(tamagochi.Body.Position)<1.65f)
+        .OrderBy(tamagochi=>tamagochi.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
+    private bool HandsFreeToPet() => !racing && !HandsHoldTamagochi && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
 
     private void PetFriend()
     {
-        if (pettedChao!=null) return;
-        // Petting the Chao that is eating the gift stops the meal (no petting bonus).
-        var meal=eatTime>0 && heldFruit!=null ? offeredChao : null;
+        if (pettedTamagochi!=null) return;
+        // Petting the Tamagochi that is eating the gift stops the meal (no petting bonus).
+        var meal=eatTime>0 && heldFruit!=null ? offeredTamagochi : null;
         if (meal!=null)
         {
             if (player.Position.DistanceTo(meal.Body.Position)>1.65f || meal.InWaterForOffer) return;
             heldFruit!.Place(meal.Body.Position+meal.Body.Basis.Z*.55f+Vector3.Up*.18f);
             heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
         }
-        var chao=meal ?? PettableChao();
-        if (chao==null) return;
-        Face(chao.Body.Position); chao.Pet(meal!=null);
-        pettedChao=chao; chao.PetSession=true; chao.PetHoldElapsed=0; pettingTime=.95f;
-        Notify(meal!=null ? $"{NameOf(chao)} did not want the meal interrupted." : $"{NameOf(chao)} enjoyed being petted."); Save();
+        var tamagochi=meal ?? PettableTamagochi();
+        if (tamagochi==null) return;
+        Face(tamagochi.Body.Position); tamagochi.Pet(meal!=null);
+        pettedTamagochi=tamagochi; tamagochi.PetSession=true; tamagochi.PetHoldElapsed=0; pettingTime=.95f;
+        Notify(meal!=null ? $"{NameOf(tamagochi)} did not want the meal interrupted." : $"{NameOf(tamagochi)} enjoyed being petted."); Save();
     }
 
     private TrainingAnimal? NearbyAnimal() => zone == GardenZone.Garden
@@ -60,16 +60,16 @@ public partial class GardenGame
                 world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
         if (zone!=GardenZone.Garden) return;
         foreach (var egg in pet.GardenEggs)
-            if (!ChaoAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
+            if (!TamagochiAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
                 AddResidentNode(egg,GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
     }
 
     // FIX.U7B: the one way a resident's node enters the world, for every source (garden entry, the
-    // Chao Editor, a laid egg). Only the garden builds resident nodes; in any other zone the record
+    // Tamagochi Editor, a laid egg). Only the garden builds resident nodes; in any other zone the record
     // waits in PetState.GardenEggs (the expedition roster reads the same list) and gets its node at
     // the next garden entry. A new node is placed through the shared set-down contract once the
     // physics space has seen it: a saved spot inside the world's geometry (found in a real save: a
-    // rock pocket of the pond floor, the Chao invisible under the water) moves to the nearest valid
+    // rock pocket of the pond floor, the Tamagochi invisible under the water) moves to the nearest valid
     // point, else to its slot's home spot. A valid spot is kept exactly as saved.
     private readonly List<(GardenEgg Node,int Frames)> residentsToPlace=new();
     internal readonly List<string> ResidentPlacements=new();
@@ -95,9 +95,9 @@ public partial class GardenGame
             residentsToPlace.RemoveAt(i);
             if (!IsInstanceValid(node) || !node.IsInsideTree() || node==heldEgg || node.IsCarried || node.InFlight) continue;
             var exclude=new Godot.Collections.Array<Rid>{player.GetRid(),node.GetRid()};
-            var space=GetWorld3D().DirectSpaceState;var size=ChaoBodySize.Of(node);var area=new GardenSetDownArea(this);
-            if (ChaoSetDown.Check(space,size,node.Position,area,exclude,System.Array.Empty<ChaoSetDown.Other>(),out _)==null) continue;
-            var placed=ChaoSetDown.Choose(space,size,node.Position,area,exclude,System.Array.Empty<ChaoSetDown.Other>(),ResidentHome(pet,node.Data));
+            var space=GetWorld3D().DirectSpaceState;var size=TamagochiBodySize.Of(node);var area=new GardenSetDownArea(this);
+            if (TamagochiSetDown.Check(space,size,node.Position,area,exclude,System.Array.Empty<TamagochiSetDown.Other>(),out _)==null) continue;
+            var placed=TamagochiSetDown.Choose(space,size,node.Position,area,exclude,System.Array.Empty<TamagochiSetDown.Other>(),ResidentHome(pet,node.Data));
             ResidentPlacements.Add($"{node.Data.Id} {node.Data.Color}: {node.Position} -> {placed.Point} ({placed.Reason.Replace("set down at the player's spot","the slot's home spot").Replace("player's spot","slot's home spot")})");
             GD.Print("Resident placement: "+ResidentPlacements[^1]);
             node.Position=placed.Point; node.ResetPhysicsInterpolation(); node.Motion.Reset();
@@ -105,14 +105,14 @@ public partial class GardenGame
         }
     }
 
-    // U.8.5в: the Chao the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
-    // or in the machine, within reach (an egg a little farther). The same rule for every Chao.
-    private ChaoInteractionLayer? NearbyChao() => GardenChao().Where(chao=>!chao.InMachine && chao.Handoff==null)
-        .Where(chao=>(chao.State?.CanAct==true || !chao.Hatched) && !chao.InFlight && !courtship.IsPaired(chao.Body) &&
-            player.Position.DistanceTo(chao.Body.Position)<(chao.Hatched ? 2.2f : 2.6f))
-        .OrderBy(chao=>player.Position.DistanceSquaredTo(chao.Body.Position)).FirstOrDefault();
+    // U.8.5в: the Tamagochi the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
+    // or in the machine, within reach (an egg a little farther). The same rule for every Tamagochi.
+    private TamagochiInteractionLayer? NearbyTamagochi() => GardenTamagochi().Where(tamagochi=>!tamagochi.InMachine && tamagochi.Handoff==null)
+        .Where(tamagochi=>(tamagochi.State?.CanAct==true || !tamagochi.Hatched) && !tamagochi.InFlight && !courtship.IsPaired(tamagochi.Body) &&
+            player.Position.DistanceTo(tamagochi.Body.Position)<(tamagochi.Hatched ? 2.2f : 2.6f))
+        .OrderBy(tamagochi=>player.Position.DistanceSquaredTo(tamagochi.Body.Position)).FirstOrDefault();
 
-    private static Vector3 MachineRest => ZoneArt.ChaoMachine+Vector3.Up*.22f;
+    private static Vector3 MachineRest => ZoneArt.TamagochiMachine+Vector3.Up*.22f;
 
     private void UpdateMachineLoad(float dt)
     {
@@ -120,13 +120,13 @@ public partial class GardenGame
         var hatch=world.GetNodeOrNull<Node3D>("MachineHatch");
         if (hatch==null) return;
         if (machineLoad<=0 && !machineOpen && !machineOpening && !pickingItem &&
-            heldChao is {Hatched:true,State.CanAct:true} &&
+            heldTamagochi is {Hatched:true,State.CanAct:true} &&
             player.Position.Y>=.09f && player.Position.Y<.27f &&
             FlatDistance(player.Position,ZoneArt.MachineStep)<.53f)
         {
             machineLoad=.90f;
             machineThrowStarted=false;
-            Face(ZoneArt.ChaoMachine);
+            Face(ZoneArt.TamagochiMachine);
         }
         if (machineLoad<=0)
         {
@@ -140,43 +140,43 @@ public partial class GardenGame
             }
             return;
         }
-        Face(ZoneArt.ChaoMachine);
+        Face(ZoneArt.TamagochiMachine);
         machineLoad=Math.Max(0,machineLoad-dt);
         hatch.Rotation=new(Mathf.MoveToward(hatch.Rotation.X,1.68f,dt*5),0,0);
         if (machineLoad>.52f) return;
         if (!machineThrowStarted)
         {
             machineThrowStarted=true;
-            machineTossStart=heldChao?.Body.Position ?? friend.Position;
+            machineTossStart=heldTamagochi?.Body.Position ?? friend.Position;
         }
         float t=1-machineLoad/.52f;
         Vector3 at=machineTossStart.Lerp(MachineRest,t)+Vector3.Up*(Mathf.Sin(t*Mathf.Pi)*.34f);
-        if (heldChao!=null) heldChao.Body.Position=at;
+        if (heldTamagochi!=null) heldTamagochi.Body.Position=at;
         if (machineLoad>0) return;
-        // U.8.5в: the machine takes the held Chao out of the hands (the main one too).
-        if (heldChao is {State:not null} chao)
+        // U.8.5в: the machine takes the held Tamagochi out of the hands (the main one too).
+        if (heldTamagochi is {State:not null} tamagochi)
         {
-            heldChao=null;
-            chao.LeaveHands("machine");
-            chao.ParkAt(MachineRest); OpenMachine(chao);
+            heldTamagochi=null;
+            tamagochi.LeaveHands("machine");
+            tamagochi.ParkAt(MachineRest); OpenMachine(tamagochi);
         }
     }
 
-    private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && heldChao==null &&
+    private bool CanOpenEmptyMachine() => zone==GardenZone.Garden && heldTamagochi==null &&
         heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null &&
         FlatDistance(player.Position,ZoneArt.MachineStep)<1.45f;
 
-    // U.8.5г: the machine freezes the Chao it holds (the layer's state, the same for every Chao).
-    private void OpenMachine(ChaoInteractionLayer? chao)
+    // U.8.5г: the machine freezes the Tamagochi it holds (the layer's state, the same for every Tamagochi).
+    private void OpenMachine(TamagochiInteractionLayer? tamagochi)
     {
-        machineChao=chao; if (chao!=null) chao.InMachine=true; machineOpening=true;
-        machineTitle.Text=$"CHAO MACHINE · {machinePet?.Name ?? "No Chao"}";
+        machineTamagochi=tamagochi; if (tamagochi!=null) tamagochi.InMachine=true; machineOpening=true;
+        machineTitle.Text=$"TAMAGOCHI MACHINE · {machinePet?.Name ?? "No Tamagochi"}";
         renameInput.Text=machinePet?.Name ?? "";
         renameButton.Disabled=renameApply.Disabled=machinePet==null;
         renameInput.Hide(); renameApply.Hide();
     }
 
-    private void RenameChao(string requested)
+    private void RenameTamagochi(string requested)
     {
         if (machinePet==null) return;
         string name=requested.Trim();
@@ -190,8 +190,8 @@ public partial class GardenGame
     private void CloseMachine()
     {
         machineOpen=machineOpening=false;
-        if (machineChao is {} chao) { chao.InMachine=false; chao.ParkAt(ZoneArt.ChaoMachine+Vector3.Back*2.50f); }
-        machineChao=null;
+        if (machineTamagochi is {} tamagochi) { tamagochi.InMachine=false; tamagochi.ParkAt(ZoneArt.TamagochiMachine+Vector3.Back*2.50f); }
+        machineTamagochi=null;
         machinePanel.Hide();
         Save();
     }
@@ -202,7 +202,7 @@ public partial class GardenGame
         if (zone!=GardenZone.Garden)
         {
             // G.3A: outside the garden a resident only rides in the player's arms (plaza, academy).
-            foreach (var egg in GardenResidents) StepChao(egg.Layer,dt);
+            foreach (var egg in GardenResidents) StepTamagochi(egg.Layer,dt);
             return;
         }
         PlaceNewResidents();
@@ -212,7 +212,7 @@ public partial class GardenGame
         foreach (var egg in GardenResidents)
         {
             egg.GardenPhysiology=GardenPhysiology;
-            StepChao(egg.Layer,dt); // U.8.5ж: the same frame as the main Chao
+            StepTamagochi(egg.Layer,dt); // U.8.5ж: the same frame as the main Tamagochi
         }
         }
         // The garden context is lent for this loop only: a resident driven directly afterwards (a
@@ -220,38 +220,38 @@ public partial class GardenGame
         finally { foreach (var egg in GardenResidents) egg.GardenPhysiology=null; }
     }
 
-    private IReadOnlyList<ChaoIntroductions.Candidate> BallParticipants()
+    private IReadOnlyList<TamagochiIntroductions.Candidate> BallParticipants()
     {
-        var result=new List<ChaoIntroductions.Candidate>();
-        foreach (var chao in GardenChao()) // U.8.5з: one rule for every Chao
-            if (chao!=heldChao && !chao.Held && chao.Hatched && !chao.InFlight && !chao.Asleep && chao.State is {} state)
-                result.Add(new(chao.Id,chao.Body,chao.Art,state));
+        var result=new List<TamagochiIntroductions.Candidate>();
+        foreach (var tamagochi in GardenTamagochi()) // U.8.5з: one rule for every Tamagochi
+            if (tamagochi!=heldTamagochi && !tamagochi.Held && tamagochi.Hatched && !tamagochi.InFlight && !tamagochi.Asleep && tamagochi.State is {} state)
+                result.Add(new(tamagochi.Id,tamagochi.Body,tamagochi.Art,state));
         return result;
     }
 
-    private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates() => SocialCandidates(false);
-    private void PauseForSocial(ChaoIntroductions.Candidate candidate)
+    private IReadOnlyList<TamagochiIntroductions.Candidate> SocialCandidates() => SocialCandidates(false);
+    private void PauseForSocial(TamagochiIntroductions.Candidate candidate)
     {
         if (IndividualActionFor(candidate.Actor)?.Lifecycle.Current is { SharedSessionId: not null, Outcome: null })
             return;
         AdapterFor(candidate.Actor).ReserveSocial();
         LayerOf(candidate.Actor)?.PauseForSocial();
     }
-    private IReadOnlyList<ChaoIntroductions.Candidate> SocialCandidates(bool forPlay,bool respectCoordinator=true,bool includeCasual=false)
+    private IReadOnlyList<TamagochiIntroductions.Candidate> SocialCandidates(bool forPlay,bool respectCoordinator=true,bool includeCasual=false)
     {
-        var candidates=new List<ChaoIntroductions.Candidate>();
+        var candidates=new List<TamagochiIntroductions.Candidate>();
         if (racing || machineOpen || machineOpening || machineLoad>0) return candidates;
-        // U.8.5з: one rule for every Chao of the area (the main Chao's old conditions and the resident's
+        // U.8.5з: one rule for every Tamagochi of the area (the main Tamagochi's old conditions and the resident's
         // together): free of shared sessions and the player's hands, ready by its layer, on firm ground.
-        foreach (var chao in GardenChao())
+        foreach (var tamagochi in GardenTamagochi())
         {
-            var body=chao.Body;
+            var body=tamagochi.Body;
             if ((includeCasual || !casualSocial.Uses(body) && !tag.Uses(body) && !conflicts.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
                 !ballGame.Uses(body) && !musicGroup.Uses(body) && !introductions.Uses(body) &&
-                chao!=heldChao && !chao.InMachine && chao!=offeredChao && chao.SocialReady(forPlay) && !ImportedChao.Pausing(chao.Art) &&
-                !chao.Asleep && !chao.InFlight && !chao.Distress.Busy && !chao.Autonomy.SwimPlanned &&
+                tamagochi!=heldTamagochi && !tamagochi.InMachine && tamagochi!=offeredTamagochi && tamagochi.SocialReady(forPlay) && !ImportedTamagochi.Pausing(tamagochi.Art) &&
+                !tamagochi.Asleep && !tamagochi.InFlight && !tamagochi.Distress.Busy && !tamagochi.Autonomy.SwimPlanned &&
                 pettingTime<=0 && releasePose<=0 && CanSocializeHere(body))
-                candidates.Add(new(chao.Id,body,chao.Art,chao.State!));
+                candidates.Add(new(tamagochi.Id,body,tamagochi.Art,tamagochi.State!));
         }
         return respectCoordinator ? candidates.Where(SocialLeaseable).ToArray() : candidates;
     }
@@ -263,12 +263,12 @@ public partial class GardenGame
         (tag.Uses(actor) || conflicts.Uses(actor) ? GardenActivityAdapter.SafeRestFloor(actor) :
             actor.MoveAndCollide(Vector3.Down*.14f,testOnly:true) is { } floor && floor.GetNormal().Y>.65f);
 
-    private void PairChao(CharacterBody3D a,CharacterBody3D b)
+    private void PairTamagochi(CharacterBody3D a,CharacterBody3D b)
     {
         string Id(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Data.Id : "main";
         // Courtship stays a player-arranged animation (no lifecycle slot), but the relationship it
         // leaves is the shared semantic event with the same values.
-        PetState? State(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Chao : pet;
-        ChaoSocial.BecamePartners(pet,Id(a),Id(b),"courtship-"+Id(a)+"-"+Id(b)+"-"+pet.History.Seconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture),State(a),State(b));
+        PetState? State(CharacterBody3D actor) => actor is GardenEgg egg ? egg.Tamagochi : pet;
+        TamagochiSocial.BecamePartners(pet,Id(a),Id(b),"courtship-"+Id(a)+"-"+Id(b)+"-"+pet.History.Seconds.ToString("R",System.Globalization.CultureInfo.InvariantCulture),State(a),State(b));
     }
 }

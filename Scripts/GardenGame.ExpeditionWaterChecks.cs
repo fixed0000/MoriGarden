@@ -21,7 +21,7 @@ public partial class GardenGame
         follower.Pet.State.Initiative=950;
         follower.Pet.State.Intelligence=890;
         follower.Pet.State.Name="Strong swimmer";
-        follower.Pet.State.Personality ??=new ChaoPersonality();
+        follower.Pet.State.Personality ??=new TamagochiPersonality();
         follower.Pet.State.Personality.Carefree=85;
         follower.Pet.State.Personality.Energetic=60;
         var goal=new Vector3(21,nav.Height(21,z)+.025f,z);
@@ -52,7 +52,7 @@ public partial class GardenGame
                 var roster=ExpeditionRoster.Available(pet).ToDictionary(entry=>entry.Id,entry=>entry.State);
                 if(!roster.ContainsKey("main"))roster["main"]=pet;
                 var views=team.Members.ToDictionary(member=>member.Pet.Id,member=>member.NavigationDiagnostic);
-                var bridge=new ChaoEditorBridge(System.IO.Path.GetDirectoryName(savePath)!);
+                var bridge=new TamagochiEditorBridge(System.IO.Path.GetDirectoryName(savePath)!);
                 bridge.Poll(roster,false,navigation:views,canCreate:false);
                 var snapshot=follower.Pet.State.ExpeditionDecision;
                 if(snapshot?.Options.Count!=9 || snapshot.Thought!=follower.Pet.State.Deliberation?.Profile ||
@@ -63,17 +63,17 @@ public partial class GardenGame
                 var actionBefore=follower.Action;var targetBefore=actionBefore?.Target;
                 var goalBefore=follower.Goal;
                 var requestDirectory=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"water-rebind");
-                var requestBridge=new ChaoEditorBridge(requestDirectory);
+                var requestBridge=new TamagochiEditorBridge(requestDirectory);
                 requestBridge.Poll(roster,true);
                 var header=System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(
-                    System.IO.Path.Combine(requestDirectory,"chao-editor-state.json")))!;
+                    System.IO.Path.Combine(requestDirectory,"tamagochi-editor-state.json")))!;
                 var request=new System.Text.Json.Nodes.JsonObject{
                     ["session"]=header["session"]!.DeepClone(),["id"]="water-name-edit",["target"]=follower.Pet.Id,
                     ["patch"]=new System.Text.Json.Nodes.JsonObject{["Name"]="Edited swimmer"}};
-                System.IO.File.WriteAllText(System.IO.Path.Combine(requestDirectory,"chao-editor-request.json"),request.ToJsonString());
+                System.IO.File.WriteAllText(System.IO.Path.Combine(requestDirectory,"tamagochi-editor-request.json"),request.ToJsonString());
                 var edited=requestBridge.Poll(roster,true) ?? throw new Exception("Crossing editor edit was not applied");
                 if(follower.Pet.Id=="main")pet=edited;
-                else pet.GardenEggs.Single(egg=>egg.Id==follower.Pet.Id).Chao=edited;
+                else pet.GardenEggs.Single(egg=>egg.Id==follower.Pet.Id).Tamagochi=edited;
                 team.RefreshStates(pet);
                 if(ReferenceEquals(prior,follower.Pet.State) || !ReferenceEquals(priorThought,edited.Deliberation) ||
                     !ReferenceEquals(snapshot,edited.ExpeditionDecision) || !ReferenceEquals(prior.ThoughtOwner,edited.ThoughtOwner) ||
@@ -103,7 +103,7 @@ public partial class GardenGame
         novice.Pet.State.Swim=0;
         novice.Pet.State.Intelligence=60;
         novice.Pet.State.Initiative=0;
-        novice.Pet.State.Personality ??=new ChaoPersonality();
+        novice.Pet.State.Personality ??=new TamagochiPersonality();
         novice.Pet.State.Personality.Carefree=-100;
         novice.Pet.State.Personality.Energetic=-100;
         novice.Pet.State.Bond=90;
@@ -130,7 +130,7 @@ public partial class GardenGame
         player.Position=goal;
         team.Command("Follow",goal);
         bool tiredInWater=false;
-        for(int i=0;i<4200 && !follower.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Kind==ChaoMemoryKind.FailedAttempt);i++)
+        for(int i=0;i<4200 && !follower.Pet.State.History.Events.Any(e=>e.Source=="crossing/pond" && e.Kind==TamagochiMemoryKind.FailedAttempt);i++)
         {
             team.Step(1f/60,goal,camera);
             if(!tiredInWater && follower.WaterDebug.StartsWith("Cross",StringComparison.Ordinal) &&
@@ -143,7 +143,7 @@ public partial class GardenGame
             if(i%120==0)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
         }
         if(!tiredInWater || WindfallMeadow.Water.Contains(follower.Body.Position) ||
-            follower.Pet.State.History.Events.Count(e=>e.Source=="crossing/pond" && e.Kind==ChaoMemoryKind.FailedAttempt)!=1)
+            follower.Pet.State.History.Events.Count(e=>e.Source=="crossing/pond" && e.Kind==TamagochiMemoryKind.FailedAttempt)!=1)
             throw new Exception($"Failed crossing did not retreat safely and record one result (exhausted={tiredInWater}): {follower.Body.Position} {follower.WaterDebug}");
         GD.Print("WATER_RETREAT_OK: exhausted in water, reached a bank and recorded one failed attempt");
 
@@ -179,7 +179,7 @@ public partial class GardenGame
         peer.Pet.State.Energy=100;peer.Pet.State.Fullness=90;peer.Pet.State.Swim=950;
         peer.Pet.State.Initiative=950;peer.Pet.State.Intelligence=990;
         peer.Pet.State.Sociability=100;peer.Pet.State.Manners=100;peer.Pet.State.Bond=90;
-        peer.Pet.State.Personality=new ChaoPersonality { Solitude=-100,Kindness=100,Energetic=60,Carefree=85 };
+        peer.Pet.State.Personality=new TamagochiPersonality { Solitude=-100,Kindness=100,Energetic=60,Carefree=85 };
         peer.StagePeerCrossingFixture(follower,goal);
         bool followedPeer=false;
         for(int i=0;i<3600 && !(followedPeer && peer.Body.Position.X>16.5f && peer.WaterDebug=="none");i++)
@@ -229,7 +229,7 @@ public partial class GardenGame
             var state=new PetState{Run=1100,Power=scenario=="Short reach" ? 0 : 1200,
                 Energy=100,Fullness=100,Initiative=900,Intelligence=950};
             var strong=new PetState{Run=1100,Power=1200};
-            float predicted=ChaoTraversalProfile.WaterJump(strong).LandingRange(0,dt);
+            float predicted=TamagochiTraversalProfile.WaterJump(strong).LandingRange(0,dt);
             float farEdge=Mathf.Floor((startX+predicted-.53f)*4)/4;
             if(scenario=="Another choice"){state.Initiative=0;state.Energy=30;state.Bond=0;}
             const float depth=.9f;
@@ -295,7 +295,7 @@ internal sealed partial class ExpeditionCompanion
         }
         if(scenario=="Another choice")
         {
-            Require(selected=="Refuse","The low-energy Chao did not prefer staying on shore");
+            Require(selected=="Refuse","The low-energy Tamagochi did not prefer staying on shore");
             for(int tick=0;tick<600 && waterTrip!=null;tick++)
             {
                 Step(dt,nav,camera,goal);
@@ -306,7 +306,7 @@ internal sealed partial class ExpeditionCompanion
             return;
         }
         else Require(selected=="Jump",$"Expected Jump, selected {selected}");
-        Require(ChaoDecisionEngine.OwnsThought(Pet.State,trip),"Crossing kept its committed decision during thought");
+        Require(TamagochiDecisionEngine.OwnsThought(Pet.State,trip),"Crossing kept its committed decision during thought");
         if(scenario=="Changed bank")
         {
             blockBank();
@@ -441,10 +441,10 @@ internal sealed partial class ExpeditionCompanion
         bool Wet(Vector3 at)
         {
             var p=new Vector2(at.X,at.Z);
-            return ChaoTraversalProfile.InWater(nav.Water.Depth(p),at.Y,nav.Water.LevelAt(p));
+            return TamagochiTraversalProfile.InWater(nav.Water.Depth(p),at.Y,nav.Water.LevelAt(p));
         }
-        var flight=ChaoTraversalProfile.Flight(state);
-        if(!ChaoMotion.TryFlightLanding(Body,flight,Vector3.Right,dt,out var far,Wet) ||
+        var flight=TamagochiTraversalProfile.Flight(state);
+        if(!TamagochiMotion.TryFlightLanding(Body,flight,Vector3.Right,dt,out var far,Wet) ||
             far.X<17.5f || !nav.Safe(far))
             throw new InvalidOperationException($"The expedition flight fixture needs a clear landing across the pond: {far}");
 
@@ -460,13 +460,13 @@ internal sealed partial class ExpeditionCompanion
         trip.Choice=WaterChoice.Fly;
         trip.Stage=WaterStage.Cross;
         bool launched=false;
-        var trace=new ChaoFlightPoseTrace();
-        var model=(ImportedChao)Art;
+        var trace=new TamagochiFlightPoseTrace();
+        var model=(ImportedTamagochi)Art;
         for(int i=0;i<240 && waterTrip!=null;i++)
         {
             StepWater(dt,nav,far);
             model._PhysicsProcess(dt);
-            trace.Sample(model,motion.AirPhase==ChaoAirPhase.GuidedFlight);
+            trace.Sample(model,motion.AirPhase==TamagochiAirPhase.GuidedFlight);
             launched|=motion.Flying;
         }
         if(!launched || waterTrip!=null || motion.Flying || motion.Airborne || Flat(Body.Position,far)>.02f ||

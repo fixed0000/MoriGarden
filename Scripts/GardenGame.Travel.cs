@@ -11,7 +11,7 @@ public partial class GardenGame
     {
         if(teamUi.Choosing || StadiumBlocking)return;
         if (portalCooldown > 0 || transition >= 0 ||
-            (pickingItem && heldChao==null) || releasePose>0 || // U.8.5в: a Chao being lifted may be carried through at once
+            (pickingItem && heldTamagochi==null) || releasePose>0 || // U.8.5в: a Tamagochi being lifted may be carried through at once
             offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
         if (travel.Detect(zone,player.Position,pet.Expedition) is not { } route) return;
         // A carried companion may go on to another expedition area in the player's arms, but stays with the
@@ -19,8 +19,8 @@ public partial class GardenGame
         if (CarryBlocksRoute(route.To))
         { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving the expedition."); return; }
         if (RefuseResidentRoute(route.To)) { travel.Arrived(); return; }
-        if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldChao || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
-        { travel.Arrived(); Notify("Leave Chao and carried items in the garden before exploring."); return; }
+        if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldTamagochi || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
+        { travel.Arrived(); Notify("Leave Tamagochi and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
         { ChooseExpeditionTeam();return; }
         BeginTransition(WorldTravel.Zone(route.To));
@@ -48,12 +48,12 @@ public partial class GardenGame
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         LeaveAcademyViews(); RememberCarriedResident(next); // G.4: a patient or pupil with staff comes back to the arms first
         if (!restoring) CaptureGardenState();
-        var reactionState=new Dictionary<PetState,ChaoInteractionLayer.SceneState>();
+        var reactionState=new Dictionary<PetState,TamagochiInteractionLayer.SceneState>();
         foreach(var layer in ZoneInteractionLayers())
             if(layer.State is {} state)
             {
                 reactionState[state]=layer.CaptureSceneState();
-                state.RestCycle.Interrupt(ChaoWakeCause.Replaced);
+                state.RestCycle.Interrupt(TamagochiWakeCause.Replaced);
             }
         RememberCarriedCompanion();
         CancelSharedSessions("Zone changed");
@@ -95,8 +95,8 @@ public partial class GardenGame
         if (next==GardenZone.Expedition && arrival!=null) travel.ExpeditionArea=arrival.To;
         zone = next; EnsureGardenTrees(); world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         MainLayer.Motion.GardenPond=zone==GardenZone.Garden; moriAutonomy.Wander.GardenLandmarks=zone==GardenZone.Garden;
-        moriAutonomy.Wander.ClearRoute("zone changed"); moriAutonomy.Wander.ForgetProblems(); ChaoLeisure.ForgetReachability();
-        // Pond fish shy away from Chao swimming nearby (Mori and the residents).
+        moriAutonomy.Wander.ClearRoute("zone changed"); moriAutonomy.Wander.ForgetProblems(); TamagochiLeisure.ForgetReachability();
+        // Pond fish shy away from Tamagochi swimming nearby (Mori and the residents).
         if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
         MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);

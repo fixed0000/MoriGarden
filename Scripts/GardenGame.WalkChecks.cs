@@ -18,9 +18,9 @@ public partial class GardenGame
         {
             SetPhysicsProcess(false);GetWindow().Title="MoriGarden — Isolated long walk check";int checks=0;const float dt=1f/60;
             void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;GD.Print("WALK: "+description);}
-            PetState Someone(string name,int lively){var p=new ChaoPersonality();p.Validate();p.Energetic=lively;return new(){Name=name,Personality=p};}
-            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="walk-a",Hatched=true,Color="Yellow",Chao=Someone("Fern",70)});pet.GardenEggs.Add(new(){Id="walk-b",Hatched=true,Color="Blue",Chao=Someone("Pip",-70)});
-            var all=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Chao!)).ToArray();foreach(var p in all){p.Run=300;p.Bond=70;p.Energy=95;p.Fullness=95;p.Fun=60;p.Curiosity=60;p.Initiative=500;}
+            PetState Someone(string name,int lively){var p=new TamagochiPersonality();p.Validate();p.Energetic=lively;return new(){Name=name,Personality=p};}
+            pet.GardenEggs.Clear();pet.GardenEggs.Add(new(){Id="walk-a",Hatched=true,Color="Yellow",Tamagochi=Someone("Fern",70)});pet.GardenEggs.Add(new(){Id="walk-b",Hatched=true,Color="Blue",Tamagochi=Someone("Pip",-70)});
+            var all=new[]{pet}.Concat(pet.GardenEggs.Select(e=>e.Tamagochi!)).ToArray();foreach(var p in all){p.Run=300;p.Bond=70;p.Energy=95;p.Fullness=95;p.Fun=60;p.Curiosity=60;p.Initiative=500;}
             pet.Expedition.LastTeamIds=ExpeditionRoster.Available(pet).Select(p=>p.Id).ToList();SwitchZone(GardenZone.Expedition);GD.Seed(4);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;MeadowWeather.Clear();pet.GardenSeconds=60;

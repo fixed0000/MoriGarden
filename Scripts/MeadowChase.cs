@@ -24,10 +24,10 @@ internal sealed class MeadowChase : MeadowPlay
     // How gladly this Pet runs after something small and quick.
     internal static float Playful(PetState pet)
     {
-        var t=ChaoPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.34f+.24f*t.Energetic+.16f*t.Curious+.12f*t.Carefree-.14f*ChaoFindReactions.Temper(pet).Timid+(60-pet.Fun)*.003f,.06f,.92f);
+        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        return Math.Clamp(.34f+.24f*t.Energetic+.16f*t.Curious+.12f*t.Carefree-.14f*TamagochiFindReactions.Temper(pet).Timid+(60-pet.Fun)*.003f,.06f,.92f);
     }
-    internal static float Luck(PetState pet)=>Math.Clamp(.34f+.30f*pet.RunAbility/990f+.12f*ChaoPersonalityActivityWeights.Normalize(pet.Personality).Energetic,.2f,.8f);
+    internal static float Luck(PetState pet)=>Math.Clamp(.34f+.30f*pet.RunAbility/990f+.12f*TamagochiPersonalityActivityWeights.Normalize(pet.Personality).Energetic,.2f,.8f);
 
     internal void Step(float dt,Vector3 middle,bool waiting,bool calm)
     {
@@ -70,7 +70,7 @@ internal sealed class MeadowChase : MeadowPlay
         string what=flyer!.Glows ? "firefly" : "butterfly";
         Begin(pet,"chasing","Chase",what,"A "+what+" flies by","Wants to run after it");
         if(runners.Count==1)Chases++;
-        ChaoSounds.Play(pet.Art,"voice");
+        TamagochiSounds.Play(pet.Art,"voice");
     }
     protected override void Dropped(Runner runner){if(flyer!=null && flyer.Seat==runner.Pet.Art){flyer.Seat=null;Leave();}}
     internal override void End()
@@ -127,15 +127,15 @@ internal sealed class MeadowChase : MeadowPlay
         if(flyer==null && runner.Stage is not (Stage.Miss or Stage.Watch)){Abandon(runner,"The chase is over");return;}
         runner.Time+=dt;pet.HoldSocial(6);if(flyer!=null)last=flyer.GlobalPosition;var at=last;
         void Enter(Stage stage)=>MeadowPlay.Enter(runner,stage,stage!=Stage.Run);
-        void Show(ChaoFindGesture gesture,float seconds)=>this.Show(runner,gesture,runner.Time,seconds,dt);
+        void Show(TamagochiFindGesture gesture,float seconds)=>this.Show(runner,gesture,runner.Time,seconds,dt);
         switch(runner.Stage)
         {
             case Stage.Notice:
-                pet.Face(at,dt*2);Idea(runner,"!");Show(ChaoFindGesture.Spot,1);
+                pet.Face(at,dt*2);Idea(runner,"!");Show(TamagochiFindGesture.Spot,1);
                 if(runner.Time>=1){Idea(runner,null);Enter(Stage.Run);}
                 break;
             case Stage.Run:
-                ImportedChao.Express(pet.Art,runner,ChaoExpression.Delighted,.3f,action:runner.Action);ImportedChao.Attend(pet.Art,Owner(runner),at,80,action:runner.Action);
+                ImportedTamagochi.Express(pet.Art,runner,TamagochiExpression.Delighted,.3f,action:runner.Action);ImportedTamagochi.Attend(pet.Art,Owner(runner),at,80,action:runner.Action);
                 if((runner.Look-=dt)<=0)
                 {
                     runner.Look=.18f;var ground=at with{Y=nav.Height(at.X,at.Z)};
@@ -148,7 +148,7 @@ internal sealed class MeadowChase : MeadowPlay
                 if(runner.Time>26)Finish(runner,"Lost sight of it");
                 break;
             case Stage.Leap:
-                pet.Face(at,dt*3);Show(ChaoFindGesture.Leap,LeapSeconds);
+                pet.Face(at,dt*3);Show(TamagochiFindGesture.Leap,LeapSeconds);
                 if(runner.Time<LeapSeconds*.62f)break;
                 if(runner.Lucky)
                 {
@@ -158,13 +158,13 @@ internal sealed class MeadowChase : MeadowPlay
                 else {Missed++;Enter(Stage.Miss);Reward(pet,false);Leave();}
                 break;
             case Stage.Hold:
-                Idea(runner,"♥",true);Show(runner.Time<2.6f ? ChaoFindGesture.Gaze : ChaoFindGesture.Smile,runner.Time<2.6f ? 2.6f : HoldSeconds);
+                Idea(runner,"♥",true);Show(runner.Time<2.6f ? TamagochiFindGesture.Gaze : TamagochiFindGesture.Smile,runner.Time<2.6f ? 2.6f : HoldSeconds);
                 if(runner.Time>=HoldSeconds){Idea(runner,null);flyer!.Seat=null;Leave();Finish(runner,"It sat on its head");}
                 break;
             case Stage.Miss:
-                Show(runner.Time<1.3f ? ChaoFindGesture.Spot : ChaoFindGesture.Wave,runner.Time<1.3f ? 1.3f : 3);if(runner.Time>=3)Finish(runner,"It flew away");break;
+                Show(runner.Time<1.3f ? TamagochiFindGesture.Spot : TamagochiFindGesture.Wave,runner.Time<1.3f ? 1.3f : 3);if(runner.Time>=3)Finish(runner,"It flew away");break;
             case Stage.Watch:
-                pet.Face(at,dt*2);Show(ChaoFindGesture.Wonder,3.4f);if(runner.Time>=3.4f)Finish(runner,"Watched a friend");break;
+                pet.Face(at,dt*2);Show(TamagochiFindGesture.Wonder,3.4f);if(runner.Time>=3.4f)Finish(runner,"Watched a friend");break;
         }
         if(leaving && runner.Stage==Stage.Run && !runner.Dropped)Enter(Stage.Miss);
     }
@@ -172,8 +172,8 @@ internal sealed class MeadowChase : MeadowPlay
     {
         string what=flyer!.Glows ? "firefly" : "butterfly",id=EventId("chase",pet);var state=pet.Pet.State;
         if(sat)finds.Mark(pet,what);state.EnjoyPlay(sat ? 12 : 7,"chase",id);if(sat)state.Delight(2,"chase",id);
-        state.History.Record(ChaoMemoryKind.Pleasant,"chase-"+what,nav.Area,sat ? $"A {what} sat down on its head after a long chase." : $"Ran after a {what} until it flew away.",sat ? .75f : .4f,sat ? .6f : .35f);
-        finds.Tell(state.Name+(sat ? $" · A {what} sat down on its head!" : $" · Ran after a {what}"),sat ? ChaoFindFeeling.Loves : ChaoFindFeeling.Likes);
+        state.History.Record(TamagochiMemoryKind.Pleasant,"chase-"+what,nav.Area,sat ? $"A {what} sat down on its head after a long chase." : $"Ran after a {what} until it flew away.",sat ? .75f : .4f,sat ? .6f : .35f);
+        finds.Tell(state.Name+(sat ? $" · A {what} sat down on its head!" : $" · Ran after a {what}"),sat ? TamagochiFindFeeling.Loves : TamagochiFindFeeling.Likes);
     }
 }
 // The small creature itself.

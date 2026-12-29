@@ -57,7 +57,7 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
             var xz=new Vector2(at.X,at.Z);
             var water=team.Navigation.Water;
             bool submerged=!companion.MotionForCheck.Airborne &&
-                ChaoTraversalProfile.InDeepWater(water.Depth(xz),at.Y,water.LevelAt(xz));
+                TamagochiTraversalProfile.InDeepWater(water.Depth(xz),at.Y,water.LevelAt(xz));
             string phase=companion.Held ? "Held" : companion.InFlight ? "Thrown" :
                 !state.CanAct ? "CannotAct" : state.Deliberation is {State:"Thinking"} ? "Thinking" :
                 submerged ? "DeepWater" : companion.MotionForCheck.Airborne ? "Airborne" :
@@ -136,8 +136,8 @@ internal sealed class ExpeditionAuditProbe(ExpeditionTeam team)
                 body.AddChild(art);
                 root.AddChild(body);
                 await tree.ToSignal(tree,SceneTree.SignalName.PhysicsFrame);
-                var distress=new ChaoDistress();
-                ChaoPlayerThrow.Begin(state,true,true,distress,new ChaoImpact());
+                var distress=new TamagochiDistress();
+                TamagochiPlayerThrow.Begin(state,true,true,distress,new TamagochiImpact());
                 var velocity=new Vector3(5,4,0);
                 int contact=0,landing=0;
                 for(int tick=1;tick<=120;tick++)

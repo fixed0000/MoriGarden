@@ -119,10 +119,10 @@ internal partial class WildAnimal : TrainingAnimal,IDiscoveryInteraction
     public bool Inspected(ExpeditionCompanion pet,bool requested)
     {
         if(!Present || Fleeing || Flat(Position,pet.Body.Position)>1.9f || helpCooldown>0)return false;
-        if(!ChaoPerception.Check(pet.Body,Position+Vector3.Up*.2f,this).Visible)return false;
-        Trust=Mathf.Min(1,Trust+AnimalEncounterRules.ChaoHelp(pet.Pet.State));Helped=true;helpCooldown=25;
-        pet.Pet.State.History.Record(ChaoMemoryKind.AnimalSeen,"animal-"+Species.Id,Habitat.Area,$"Made friends with a {Species.Name.ToLowerInvariant()}.",.7f,.75f);
-        Change(WildAnimalIntent.Interact,5);goal=Position;ChaoSounds.Play(pet.Art,"voice");
+        if(!TamagochiPerception.Check(pet.Body,Position+Vector3.Up*.2f,this).Visible)return false;
+        Trust=Mathf.Min(1,Trust+AnimalEncounterRules.TamagochiHelp(pet.Pet.State));Helped=true;helpCooldown=25;
+        pet.Pet.State.History.Record(TamagochiMemoryKind.AnimalSeen,"animal-"+Species.Id,Habitat.Area,$"Made friends with a {Species.Name.ToLowerInvariant()}.",.7f,.75f);
+        Change(WildAnimalIntent.Interact,5);goal=Position;TamagochiSounds.Play(pet.Art,"voice");
         pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();return true;
     }
     public void Pose(ExpeditionCompanion pet,float time)

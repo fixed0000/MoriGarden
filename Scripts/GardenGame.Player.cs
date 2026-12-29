@@ -72,11 +72,11 @@ public partial class GardenGame
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;
         float speed = inWater ? 3.7f*.63f : dashTime > 0 ? 10 : Held(Key.Shift) ? 5.5f : 3.7f;
-        if (HandsHoldChao) speed *= .7f;
+        if (HandsHoldTamagochi) speed *= .7f;
         playerWaterSteps.SetArea(zone);
         pushResistance=Mathf.MoveToward(pushResistance,0,dt);
         if (pushResistance>0) speed*=.965f;
-        if (machineLoad>0 || pickingItem || (HandsHoldChao && pickupTime<PickupDuration) || (releasePose>0 && !throwingPose) || pettingTime>0 || treeReachTime>0) speed = 0;
+        if (machineLoad>0 || pickingItem || (HandsHoldTamagochi && pickupTime<PickupDuration) || (releasePose>0 && !throwingPose) || pettingTime>0 || treeReachTime>0) speed = 0;
         Vector3 target = KeepInGarden(player.Position + direction*speed*dt,allowWater:true,allowFeeder:verticalSpeed!=0 || player.Position.Y>.16f);
         if(zone==GardenZone.CoastalCove)
         {
@@ -130,7 +130,7 @@ public partial class GardenGame
             var below=player.MoveAndCollide(Vector3.Down*(nearStones ? .72f : .34f),testOnly:true);
             lowStep=below!=null && below.GetNormal().Y>.58f;
         }
-        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldChao,verticalSpeed,inWater,player,
+        avatarWalk?.Step(dt,speedNow,grounded || groundHold>0 || lowStep,HandsHoldTamagochi,verticalSpeed,inWater,player,
             pickingItem || releasePose>0 || pettingTime>0 || treeReachTime>0 || offerTime>0 ||
             heldFruit!=null || heldToy!=null || heldShell!=null || heldAnimal!=null || machineLoad>0);
         playerArt.Position=new(0,Mathf.Lerp(playerArt.Position.Y,-BodyDrop(.54f)*offerLean,1-Mathf.Exp(-12*dt)),0);
@@ -183,19 +183,19 @@ public partial class GardenGame
             });
             GardenContact.SeparatePlayer(player,actor.Position+offset,radius,height);
         }
-        // U.8.5в: the player pushes every Chao body the same way (not one in the hands, in flight or in the machine).
-        foreach (var chao in GardenChao())
-            if (chao!=heldChao && !chao.InMachine && chao.Handoff==null && !chao.InFlight && !chao.Held)
+        // U.8.5в: the player pushes every Tamagochi body the same way (not one in the hands, in flight or in the machine).
+        foreach (var tamagochi in GardenTamagochi())
+            if (tamagochi!=heldTamagochi && !tamagochi.InMachine && tamagochi.Handoff==null && !tamagochi.InFlight && !tamagochi.Held)
             {
-                bool swimming=zone==GardenZone.Garden && chao.Hatched && GardenArt.IsPondWater(chao.Body.Position);
+                bool swimming=zone==GardenZone.Garden && tamagochi.Hatched && GardenArt.IsPondWater(tamagochi.Body.Position);
                 float radius=swimming ? .25f : .17f;
-                if (chao.AtPlayersFeet)
+                if (tamagochi.AtPlayersFeet)
                 {
                     // Just set down at the feet: no shove until the player has stepped clear of it.
-                    if (FlatDistance(player.Position,chao.Body.Position)<.30f+radius+.05f) continue;
-                    chao.AtPlayersFeet=false;
+                    if (FlatDistance(player.Position,tamagochi.Body.Position)<.30f+radius+.05f) continue;
+                    tamagochi.AtPlayersFeet=false;
                 }
-                Push(chao.Body,radius,.40f,swimming ? chao.Body.Basis.Z*.17f : Vector3.Zero);
+                Push(tamagochi.Body,radius,.40f,swimming ? tamagochi.Body.Basis.Z*.17f : Vector3.Zero);
             }
         foreach (var fruit in FruitSlots())
         {
@@ -241,10 +241,10 @@ public partial class GardenGame
         drops.Emitting=active;
     }
 
-    private void PoseChao(float dt,bool moving,bool swimming)
+    private void PoseTamagochi(float dt,bool moving,bool swimming)
     {
         if (moving) moriAutonomy.Gait+=dt*(swimming ? 8.5f : 12);
-        ImportedChao.Gait(friendArt,moriAutonomy.Gait,moving,swimming);
+        ImportedTamagochi.Gait(friendArt,moriAutonomy.Gait,moving,swimming);
     }
 
     private bool TryStepUp(Vector3 motion)
@@ -274,7 +274,7 @@ public partial class GardenGame
     private const float CloseReach=.56f;
     private void UpdatePickupPose(float dt)
     {
-        bool picking=HandsHoldChao || pickingItem;
+        bool picking=HandsHoldTamagochi || pickingItem;
         if (picking) pickupTime = Math.Min(PickupDuration,pickupTime+dt);
         float t = picking ? pickupTime/PickupDuration : 0;
         if (picking && t<.46f)
@@ -287,7 +287,7 @@ public partial class GardenGame
         float crouch = picking ? Mathf.SmoothStep(0,.38f,t)*(1-Mathf.SmoothStep(.42f,1,t)) : 0;
         float bend = crouch*.22f;
         if (pickingItem && pickupTime>=PickupDuration) pickingItem=false;
-        bool handsFull = heldShell!=null || heldChao!=null || heldCompanion!=null || heldAnimal != null || heldFruit != null || heldToy!=null;
+        bool handsFull = heldShell!=null || heldTamagochi!=null || heldCompanion!=null || heldAnimal != null || heldFruit != null || heldToy!=null;
         if (releasePose>0)
         {
             releasePose = Math.Max(0,releasePose-dt);
@@ -301,7 +301,7 @@ public partial class GardenGame
                 putDown();
             }
         }
-        if (pettedChao==null) pettingTime = Math.Max(0,pettingTime-dt);
+        if (pettedTamagochi==null) pettingTime = Math.Max(0,pettingTime-dt);
         float treeGrip=0, treeSway=0;
         if (treeReachTime>0 && shakingTree!=null)
         {
@@ -321,8 +321,8 @@ public partial class GardenGame
         }
         float reach = pettingTime>0 ? .85f+.15f*Mathf.Sin(time*4) : 0;
         float stroke = Mathf.Sin(time*9);
-        petLean=Mathf.MoveToward(petLean,pettingTime>0 && pettedChao!=null ? 1 : 0,dt*5);
-        if(pettingTime>0 && pettedChao is {} near)
+        petLean=Mathf.MoveToward(petLean,pettingTime>0 && pettedTamagochi!=null ? 1 : 0,dt*5);
+        if(pettingTime>0 && pettedTamagochi is {} near)
         {
             var toPet=near.Body.Position-player.Position;toPet.Y=0;
             float step=Mathf.Clamp(toPet.Length()-CloseReach,0,Mathf.Min(dt,.05f)*2.4f);
@@ -330,11 +330,11 @@ public partial class GardenGame
         }
         if (offerTime<=0) offerLean=Mathf.MoveToward(offerLean,0,dt*2.8f);
         playerArt.Rotation = new(throwingPose && releasePose>0 ? .30f*bend : 0,0,0);
-        avatarWalk?.UpperBody(.52f*reach+.43f*treeGrip+(HandsHoldChao ? .88f : .74f)*crouch+.80f*offerLean,treeGrip*treeSway*.10f);
-        if (picking || releasePose>0) playerArt.Position=new(0,-BodyDrop(HandsHoldChao ? .54f : .51f)*Mathf.Max(offerLean,crouch),0);
+        avatarWalk?.UpperBody(.52f*reach+.43f*treeGrip+(HandsHoldTamagochi ? .88f : .74f)*crouch+.80f*offerLean,treeGrip*treeSway*.10f);
+        if (picking || releasePose>0) playerArt.Position=new(0,-BodyDrop(HandsHoldTamagochi ? .54f : .51f)*Mathf.Max(offerLean,crouch),0);
         else if(petLean>0 && offerLean<=0)playerArt.Position=new(0,-BodyDrop(.46f)*petLean,0);
         if (offerLean>0 || crouch>0 || petLean>0) avatarWalk?.Crouch(-playerArt.Position.Y);
-        bool shaking=Held(Key.X) && heldChao is { Hatched:false };
+        bool shaking=Held(Key.X) && heldTamagochi is { Hatched:false };
         float shake=shaking ? Mathf.Sin(time*38)*.73f : 0;
         avatarWalk?.Arms(handsFull && offerTime<=0 && eatTime<=0 && thinkTime<=0,
             Math.Max(reach,offerTime>0 ? .92f : machineLoad>.36f ? 1 : 0),stroke,shake,throwingPose ? Mathf.Sin(Mathf.Pi*releasePose/SetDownDuration) : 0,
@@ -342,15 +342,15 @@ public partial class GardenGame
         var acrossHands=Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y);
         if((deskHandoff ?? doctorPatient) is {Phase:HandoffPhase.ToStaff} transfer)
         {
-            float progress=transfer.Time/ChaoHandoff.TransferSeconds;
+            float progress=transfer.Time/TamagochiHandoff.TransferSeconds;
             avatarWalk?.ReachWithHands(transfer.Layer.Body.Position+Vector3.Up*.17f,acrossHands,
                 1-Mathf.SmoothStep(.12f,.63f,progress),.14f);
         }
         // The palm strokes the top of the head, from side to side.
-        if(petLean>0 && pettedChao is {} stroked)
+        if(petLean>0 && pettedTamagochi is {} stroked)
             avatarWalk?.ReachWithHands(stroked.Body.Position+Vector3.Up*.43f*stroked.Art.Scale.Y+acrossHands*(.03f+.04f*stroke),acrossHands,petLean,0,1);
         if (picking && t<1 && crouch>0)
-            avatarWalk?.ReachWithHands(pickupStart+Vector3.Up*(HandsHoldChao ? .26f : .09f),acrossHands,crouch*(1-Mathf.SmoothStep(.42f,.75f,t)),HandsHoldChao ? .16f : .08f);
+            avatarWalk?.ReachWithHands(pickupStart+Vector3.Up*(HandsHoldTamagochi ? .26f : .09f),acrossHands,crouch*(1-Mathf.SmoothStep(.42f,.75f,t)),HandsHoldTamagochi ? .16f : .08f);
         if (!throwingPose && releasePose>0 && crouch>0)
         {
             float progress=1-releasePose/SetDownDuration;
@@ -366,9 +366,9 @@ public partial class GardenGame
         }
 
         Vector3? attention=null;
-        if(pettedChao is {} petTarget && pettingTime>0)
+        if(pettedTamagochi is {} petTarget && pettingTime>0)
             attention=petTarget.Body.GlobalPosition+Vector3.Up*.43f*petTarget.Art.Scale.Y;
-        else if(offeredChao is {} recipient && offerTime>0)
+        else if(offeredTamagochi is {} recipient && offerTime>0)
             attention=recipient.Body.GlobalPosition+Vector3.Up*.32f;
         else if(picking && t<.4f)attention=pickupStart+Vector3.Up*.20f;
         else if(handsFull)attention=HandPosition()+Vector3.Up*.12f;

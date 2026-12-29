@@ -20,7 +20,7 @@ internal static class MeadowObstacles
 {
     private const float BridgeZ=12;
     private const float StonesZ=-1;
-    // Existing ChaoMotion ledge launch uses 6.9 m/s up, gravity 18, and at least 2 m/s forward.
+    // Existing TamagochiMotion ledge launch uses 6.9 m/s up, gravity 18, and at least 2 m/s forward.
     // A .9 m gap leaves room for a .2 m rise and the two feet clear of the lip.
     internal const float Gap=.9f;
     private static readonly Vector2[] Trunks={new(-59,34),new(-79,-16),new(82,33)};

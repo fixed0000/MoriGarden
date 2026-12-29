@@ -11,16 +11,16 @@ public partial class WateringCan : Node3D
     private static readonly Vector3 PondBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+.38f);
     private static readonly Vector3 OuterBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+1.48f);
     private CharacterBody3D? owner;
-    private ChaoReservations? registry;
+    private TamagochiReservations? registry;
     private ResourceReservation? reservation;
-    private ChaoIndividualAction? individual;
-    private ChaoAction? action;
+    private TamagochiIndividualAction? individual;
+    private TamagochiAction? action;
     private bool poured;
     private void ReleaseReservation()
     {if(reservation!=null)registry?.Release(reservation);reservation=null;}
     public override void _ExitTree()
-    {ReleaseGrip();ReleaseReservation();individual?.End(action,ChaoActionOutcome.Cancelled,"Watering can left the location");action=null;}
-    private ChaoGrip.Lease? carryGrip;
+    {ReleaseGrip();ReleaseReservation();individual?.End(action,TamagochiActionOutcome.Cancelled,"Watering can left the location");action=null;}
+    private TamagochiGrip.Lease? carryGrip;
     private void ReleaseGrip()
     {
         if(carryGrip is {} grip)grip.Grip.Release(grip,null,resetPose:false);
@@ -28,7 +28,7 @@ public partial class WateringCan : Node3D
     }
     private Node3D? ownerArt;
     private Stage stage;
-    private readonly ChaoWander detour=new();
+    private readonly TamagochiWander detour=new();
     private float delay=80+GD.Randf()*60;
     private float elapsed, phase, lease, tripTime;
     private Vector3 tree, treeStand, putAway, lowerFrom;
@@ -86,10 +86,10 @@ public partial class WateringCan : Node3D
         lease-=dt;
         tripTime-=dt;
         if (lease<=0 || tripTime<=0 || !IsInstanceValid(owner) || reservation==null || registry?.Owns(reservation)!=true)
-            Finish(ChaoActionOutcome.ExecutionFailed,"Watering interrupted by timeout or unavailable resource");
+            Finish(TamagochiActionOutcome.ExecutionFailed,"Watering interrupted by timeout or unavailable resource");
     }
 
-    internal bool Step(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,float dt,bool available)
+    internal bool Step(CharacterBody3D actor,Node3D art,PetState pet,TamagochiMotion motion,float dt,bool available)
     {
         if (owner==null)
         {
@@ -104,7 +104,7 @@ public partial class WateringCan : Node3D
             individual=GardenGame.ActionSlotOf(actor);
             if(individual?.Lifecycle.SessionId==registry.SessionId)
             {
-                action=individual.Plan(nameof(WateringCan),"Watering","Watering can",ChaoActivity.Leisure,
+                action=individual.Plan(nameof(WateringCan),"Watering","Watering can",TamagochiActivity.Leisure,
                     ActivityInterruptibility.Atomic,"Watering executor accepted a qualified actor",Finish);
                 if(action==null)return false;
             }
@@ -114,7 +114,7 @@ public partial class WateringCan : Node3D
             reservation=action==null ? registry.Acquire(request,registry.Begin(GardenActivityClaims.ActorId(actor),nameof(WateringCan))) :
                 registry.AcquireForAction(request,individual!.Lifecycle,action);
             if(reservation==null)
-            {individual?.End(action,ChaoActionOutcome.StartFailed,"Watering can reservation failed");action=null;return false;}
+            {individual?.End(action,TamagochiActionOutcome.StartFailed,"Watering can reservation failed");action=null;return false;}
             tree=trees[GD.RandRange(0,trees.Length-1)].Position;
             var approach=PondBank-tree; approach.Y=0;
             approach=approach.Normalized();
@@ -127,17 +127,17 @@ public partial class WateringCan : Node3D
             stage=Stage.Approach;
             tripTime=155;
             poured=false;
-            if(action!=null)individual!.Confirm(action,ChaoActionPhase.Approaching);
+            if(action!=null)individual!.Confirm(action,TamagochiActionPhase.Approaching);
         }
         if (owner!=actor) return false;
-        if (!Qualified(pet)) { Finish(ChaoActionOutcome.Interrupted,"Chao no longer qualifies to water"); return false; }
+        if (!Qualified(pet)) { Finish(TamagochiActionOutcome.Interrupted,"Tamagochi no longer qualifies to water"); return false; }
         lease=.45f;
-        if(stage!=Stage.Approach && (carryGrip==null || !ChaoGrip.Authorizes(art,carryGrip,ChaoGrip.Hands.Both)))
+        if(stage!=Stage.Approach && (carryGrip==null || !TamagochiGrip.Authorizes(art,carryGrip,TamagochiGrip.Hands.Both)))
         {
             ReleaseGrip();
-            carryGrip=ChaoGrip.For(art).Claim(this,action:action);
-            if(carryGrip==null){Finish(ChaoActionOutcome.Interrupted,"Watering grip unavailable");return false;}
-            carryGrip.Grip.Enter(carryGrip,ChaoGrip.Phase.Hold);
+            carryGrip=TamagochiGrip.For(art).Claim(this,action:action);
+            if(carryGrip==null){Finish(TamagochiActionOutcome.Interrupted,"Watering grip unavailable");return false;}
+            carryGrip.Grip.Enter(carryGrip,TamagochiGrip.Phase.Hold);
         }
         elapsed+=dt;
         switch (stage)
@@ -158,19 +158,19 @@ public partial class WateringCan : Node3D
                 if (elapsed>=.57f)
                 {
                     thinkingPet=pet;
-                    ChaoDecisionEngine.BeginThought(pet,this,ChaoDecisionEngine.Deliberate(pet,new(
+                    TamagochiDecisionEngine.BeginThought(pet,this,TamagochiDecisionEngine.Deliberate(pet,new(
                         "watering can","Consider watering route",.45f,.55f,0,.48f,.1f,2)));
                     Next(Stage.Think);
                 }
                 break;
             case Stage.Think:
                 Hold(actor,0,0);
-                if (ChaoDecisionEngine.AdvanceThought(pet,this,dt))
+                if (TamagochiDecisionEngine.AdvanceThought(pet,this,dt))
                 {
-                    ChaoThought.Clear(art,pet,this);
+                    TamagochiThought.Clear(art,pet,this);
                     Next(Stage.Pond);
                 }
-                else if(ChaoDecisionEngine.OwnsThought(pet,this))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
+                else if(TamagochiDecisionEngine.OwnsThought(pet,this))art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetThinking(true);
                 break;
             case Stage.Pond:
                 if (CarryTo(actor,art,pet,motion,PondBank,dt))
@@ -215,7 +215,7 @@ public partial class WateringCan : Node3D
                 Bend(art,Mathf.Sin(lower*Mathf.Pi)*.56f);
                 Position=lowerFrom.Lerp(Floor(actor.Position+actor.Basis.Z*.52f),lower);
                 Rotation=new(0,actor.Rotation.Y,0);
-                if (elapsed>=.62f) Finish(poured ? ChaoActionOutcome.Success : ChaoActionOutcome.ExecutionFailed,
+                if (elapsed>=.62f) Finish(poured ? TamagochiActionOutcome.Success : TamagochiActionOutcome.ExecutionFailed,
                     poured ? "Watered tree and put away can" : "Can returned without watering");
                 break;
         }
@@ -238,14 +238,14 @@ public partial class WateringCan : Node3D
 
     internal void CancelCurrent(){if(owner!=null)Finish();}
     private PetState? thinkingPet;
-    private void Finish(ChaoActionOutcome outcome=ChaoActionOutcome.Cancelled,string reason="Watering interrupted")
+    private void Finish(TamagochiActionOutcome outcome=TamagochiActionOutcome.Cancelled,string reason="Watering interrupted")
     {
         ReleaseGrip();
-        if(thinkingPet!=null)ChaoDecisionEngine.CancelThought(thinkingPet,this,"Watering interrupted");
+        if(thinkingPet!=null)TamagochiDecisionEngine.CancelThought(thinkingPet,this,"Watering interrupted");
         if (IsInstanceValid(ownerArt))
         {
-            if(thinkingPet!=null)ChaoThought.Clear(ownerArt!,thinkingPet,this);
-            ImportedChao.PauseAfterAction(ownerArt!);
+            if(thinkingPet!=null)TamagochiThought.Clear(ownerArt!,thinkingPet,this);
+            ImportedTamagochi.PauseAfterAction(ownerArt!);
         }
         thinkingPet=null;
         if (IsInstanceValid(owner) && stage!=Stage.Approach && stage!=Stage.SetDown)
@@ -263,12 +263,12 @@ public partial class WateringCan : Node3D
     private void Next(Stage next)
     {
         stage=next;elapsed=0;
-        individual?.Progress(action,next==Stage.Think ? ChaoActionPhase.Evaluating :
-            next is Stage.Away or Stage.SetDown ? ChaoActionPhase.Recovering : ChaoActionPhase.Executing,next.ToString());
+        individual?.Progress(action,next==Stage.Think ? TamagochiActionPhase.Evaluating :
+            next is Stage.Away or Stage.SetDown ? TamagochiActionPhase.Recovering : TamagochiActionPhase.Executing,next.ToString());
     }
     private static float Smooth(float t) => Mathf.SmoothStep(0,1,Mathf.Clamp(t,0,1));
 
-    private bool WalkTo(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 destination,float dt,bool followWaypoints=false)
+    private bool WalkTo(CharacterBody3D actor,Node3D art,PetState pet,TamagochiMotion motion,Vector3 destination,float dt,bool followWaypoints=false)
     {
         bool waterborne=motion.IsSwimmingAt(actor);
         var goal=motion.RouteOffUpperPlatform(actor.Position,destination);
@@ -302,7 +302,7 @@ public partial class WateringCan : Node3D
             }
         }
         phase+=dt*9;
-        ImportedChao.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),ChaoTraversalProfile.CanSwim(pet),
+        ImportedTamagochi.MovePose(art,phase,moving,motion.IsSwimmingAt(actor),TamagochiTraversalProfile.CanSwim(pet),
             false,motion.Airborne,motion.GuidedFlight);
         return false;
     }
@@ -335,7 +335,7 @@ public partial class WateringCan : Node3D
             next=OuterBank;
         else
             next=Around(start,goal==PondBank ? OuterBank : goal,GardenArt.Pond,GardenArt.PondRadius+1.12f,1.03f);
-        next=Around(start,next,ChaoRest.Bed,1.91f,.50f);
+        next=Around(start,next,TamagochiRest.Bed,1.91f,.50f);
         next=Around(start,next,new Vector3(-5,0,4),1.40f,.46f);
         foreach (var trunk in GetParent().GetChildren().OfType<FruitTree>().Where(tree=>!tree.IsFeeder).Select(tree=>tree.Position))
             next=Around(start,next,trunk,.87f,.38f);
@@ -362,10 +362,10 @@ public partial class WateringCan : Node3D
         return center+radial.Rotated(Vector3.Up,turn*.31f)*(clearance+padding);
     }
 
-    private bool CarryTo(CharacterBody3D actor,Node3D art,PetState pet,ChaoMotion motion,Vector3 goal,float dt,bool followWaypoints=false)
+    private bool CarryTo(CharacterBody3D actor,Node3D art,PetState pet,TamagochiMotion motion,Vector3 goal,float dt,bool followWaypoints=false)
     {
         bool arrived=WalkTo(actor,art,pet,motion,goal,dt,followWaypoints);
-        ImportedChao.ApplyReceivePose(art,.86f,carryGrip);
+        ImportedTamagochi.ApplyReceivePose(art,.86f,carryGrip);
         Hold(actor,0,0);
         return arrived;
     }
@@ -380,7 +380,7 @@ public partial class WateringCan : Node3D
 
     private void Bend(Node3D art,float lean)
     {
-        if(!ImportedChao.ApplyReceivePose(art,.92f,carryGrip))return;
+        if(!ImportedTamagochi.ApplyReceivePose(art,.92f,carryGrip))return;
         art.Rotation=new(lean,0,0);
         art.Position=Vector3.Zero;
     }
