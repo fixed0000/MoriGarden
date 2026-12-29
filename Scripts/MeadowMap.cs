@@ -95,7 +95,7 @@ internal partial class MeadowMap : Control
         }
         foreach(var (name,at) in Places)Say(name,Place(at),13,new(Ink,.8f));
         // Two doors: home and the greenhouse.
-        foreach(var (name,at) in new[]{("Plaza",new Vector2(0,27)),("Greenhouse",new Vector2(3,-22))})
+        foreach(var (name,at) in new[]{("Plaza",new Vector2(0,27)),("Greenhouse",new Vector2(3,-22))}.Concat(ExpeditionSite.MeadowGates))
         {
             var p=Place(at);DrawRect(new(p-new Vector2(6,7),new(12,14)),Ink);DrawRect(new(p-new Vector2(4,5),new(8,12)),new("8fd0c8"));Say(name,p+new Vector2(0,20),12,Ink);
         }

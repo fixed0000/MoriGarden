@@ -44,6 +44,12 @@ internal sealed partial class WorldMusicController : Node
         ApplyVolume();
     }
 
+    // A track the editor has not imported yet is read from the file itself, like the models.
+    private static AudioStream? Straight(string path)
+    {
+        if(!path.EndsWith(".ogg") || !FileAccess.FileExists(path) || AudioStreamOggVorbis.LoadFromFile(ProjectSettings.GlobalizePath(path)) is not {} track)return null;
+        track.TakeOverPath(path);return track;
+    }
     internal void Request(string context)=>requested=context;
     internal void ToggleMute()
     {
@@ -93,7 +99,7 @@ internal sealed partial class WorldMusicController : Node
         active=requested;
         var path=TrackPath(active);
         var stream=path.Length>0 && ResourceLoader.Exists(path)
-            ? ResourceLoader.Load<AudioStream>(path,cacheMode:ResourceLoader.CacheMode.Ignore) : null;
+            ? ResourceLoader.Load<AudioStream>(path,cacheMode:ResourceLoader.CacheMode.Ignore) : Straight(path);
         if(stream is AudioStreamOggVorbis ogg)ogg.Loop=true;
         if(stream is AudioStreamWav wav)
         {

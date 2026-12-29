@@ -10,11 +10,11 @@ internal sealed class WorldTravel
     private bool armed=true;
     public string AreaId(GardenZone zone) => zone switch {
         GardenZone.Garden=>"garden",GardenZone.Lobby=>"plaza",GardenZone.Stadium=>"stadium",
-        GardenZone.CoastalCove=>"coastal-cove",GardenZone.Academy=>WorldCatalog.Academy,_=>ExpeditionArea };
+        GardenZone.CoastalCove=>"coastal-cove",GardenZone.MarbleIsle=>WorldCatalog.Isle,GardenZone.Academy=>WorldCatalog.Academy,_=>ExpeditionArea };
     public static Vector3 Point(WorldPoint p) => new(p.X,p.Y,p.Z);
     public static GardenZone Zone(string id) => id switch {
         "garden"=>GardenZone.Garden,"plaza"=>GardenZone.Lobby,"stadium"=>GardenZone.Stadium,
-        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Academy=>GardenZone.Academy,_=>GardenZone.Expedition };
+        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Isle=>GardenZone.MarbleIsle,WorldCatalog.Academy=>GardenZone.Academy,_=>GardenZone.Expedition };
     public WorldRoute? Detect(GardenZone zone,Vector3 at,ExpeditionProgress progress)
     {
         WorldRoute? found=null;
@@ -32,6 +32,7 @@ internal sealed class WorldTravel
         id!=null && WorldCatalog.Default.IsExpedition(id) && WorldCatalog.Default.IsOpen(id,progress) ? id : WorldCatalog.Meadow;
     public void Build(Node3D world,GardenZone zone,PetState save)
     {
+        MarbleIsle.Here=zone==GardenZone.MarbleIsle;
         WaterArt.CurrentExpeditionArea=ExpeditionArea;WaterArt.SiteWater=null;
         if (zone==GardenZone.Expedition) ExpeditionArt.Build(world,ExpeditionArea);
         else ZoneArt.Build(world,zone,save.GardenTrees);
@@ -42,6 +43,7 @@ internal sealed class WorldTravel
                     scale:zone==GardenZone.Lobby ? 1.15f : 1f);
         if(zone==GardenZone.Expedition && ExpeditionArea==WorldCatalog.Greenhouse)
             world.GetNode<GreenhouseMission>("GreenhouseMission").Bind(save);
+        if(zone==GardenZone.Expedition)world.GetNodeOrNull<PlaceMission>("PlaceMission")?.Bind(save);
         if(zone==GardenZone.Expedition)WildlifeHabitats.Build(world,save,ExpeditionArea);
     }
     public string Title(GardenZone zone) => WorldCatalog.Default.Areas[AreaId(zone)].Title;

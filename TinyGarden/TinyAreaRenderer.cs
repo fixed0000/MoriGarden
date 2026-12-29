@@ -64,7 +64,7 @@ public static class TinyAreaRenderer
     {
         if(spawn.Collectable && save.Wildlife.Slot(spawn.SourceId).Collected)return false;
         if(spawn.RequiredFlag==null)return true;
-        string region=WorldCatalog.Default.Areas.TryGetValue(area.Id,out var a) ? a.Region ?? a.Id : area.Id;
+        string region=WorldCatalog.Flat.Areas.TryGetValue(area.Id,out var a) ? a.Region ?? a.Id : area.Id;
         return save.Expedition.AreaFlags.TryGetValue(region,out var flags) && flags.Contains(spawn.RequiredFlag);
     }
     public static Label Caption(string text,Vector2 at,int size)

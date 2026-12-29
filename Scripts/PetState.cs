@@ -374,6 +374,9 @@ public sealed class GardenEggState
     public float Y { get; set; }
     public float Z { get; set; }
     public bool Hatched { get; set; }
+    // The area it lives in when that is not the first garden (the marble island).
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Home { get; set; }
     public PetState? Tamagochi { get; set; }
 }
 

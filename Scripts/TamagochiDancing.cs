@@ -78,7 +78,7 @@ internal sealed class TamagochiDancing
         }
         if(seconds<now)readyAt=Math.Min(readyAt,seconds+30);
         now=seconds;area=areaId;
-        route.GardenLandmarks=!LeisureAreas.Coastal(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
+        route.GardenLandmarks=LeisureAreas.Landmarks(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
     }
     internal bool Active=>Phase!="Inactive";
     internal string Phase { get; private set; }="Inactive";
@@ -524,7 +524,7 @@ internal sealed class TamagochiDanceWatcher
         if(choice=="watch")
         {
             Watched++;watching=dancer;dancer.Watchers++;arrived=cheered=false;walked=0;
-            route.GardenLandmarks=!LeisureAreas.Coastal(dancer.Area);route.ContextOverride=LeisureAreas.Context(dancer.Area);route.ClearRoute("to a dancer");
+            route.GardenLandmarks=LeisureAreas.Landmarks(dancer.Area);route.ContextOverride=LeisureAreas.Context(dancer.Area);route.ClearRoute("to a dancer");
             // Some look on for a while, some stay to the very end.
             float rest=dancer.Performance.Seconds-dancer.Time,share=.45f+.9f*TamagochiCreativeSkills.Individual(dancer.Dance+"/"+c.Id,"dance-watch/length");
             left=share>.8f ? rest+8 : Math.Max(6,rest*share);

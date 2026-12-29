@@ -15,6 +15,9 @@ public sealed class WorldCatalog
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
     public const string Academy="tamagochi-academy";
+    public const string Isle="marble-isle";
+    public const string Birches="whisper-birches";
+    public const string SnowPass="first-snow-pass";
     public IReadOnlyDictionary<string,WorldArea> Areas { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
     public WorldCatalog(IEnumerable<WorldArea> areas,IEnumerable<WorldRoute> routes)
@@ -29,7 +32,8 @@ public sealed class WorldCatalog
     public bool IsExpedition(string id) => Areas.TryGetValue(id,out var area) && area.Kind is WorldAreaKind.ExpeditionRegion or WorldAreaKind.ExpeditionSite;
     public bool IsOpen(string id,ExpeditionProgress progress) => Areas.TryGetValue(id,out var area) && (area.InitiallyOpen || progress.UnlockedAreas.Contains(id));
     public IEnumerable<WorldRoute> Exits(string id,ExpeditionProgress progress) => Routes.Where(r=>r.From==id && IsOpen(r.To,progress));
-    public static WorldCatalog Default { get; }=new(new[]{
+    // The seven areas of the first world; the small 2D garden has a map for each of them.
+    public static WorldCatalog Flat { get; }=new(new[]{
         new WorldArea("garden","MORI GARDEN",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea("plaza","GARDEN PLAZA",WorldAreaKind.Plaza,InitiallyOpen:true),
         new WorldArea("stadium","STAR STADIUM",WorldAreaKind.Stadium,InitiallyOpen:true),
@@ -51,6 +55,19 @@ public sealed class WorldCatalog
         new WorldRoute("meadow-greenhouse",Meadow,Greenhouse,new(3,0,-21),new(0,0,17),MathF.PI),
         new WorldRoute("greenhouse-meadow",Greenhouse,Meadow,new(0,0,21),new(3,0,-17))
     });
+    // The whole world of the game.
+    public static WorldCatalog Default { get; }=new(Flat.Areas.Values.Concat(new[]{
+        new WorldArea(Isle,"MARBLE ISLE",WorldAreaKind.Garden,InitiallyOpen:true),
+        new WorldArea(Birches,"WHISPER BIRCHES",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),
+        new WorldArea(SnowPass,"FIRST SNOW PASS",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true)
+    }),Flat.Routes.Concat(new[]{
+        new WorldRoute("plaza-isle","plaza",Isle,new(0,0,10),new(0,0,-13.6f),Radius:1.35f),
+        new WorldRoute("isle-plaza",Isle,"plaza",new(0,0,-17.2f),new(0,0,6.8f),MathF.PI),
+        new WorldRoute("meadow-birches",Meadow,Birches,new(-44,1.69f,30),new(0,.03f,18),MathF.PI),
+        new WorldRoute("birches-meadow",Birches,Meadow,new(0,0,22.4f),new(-40.5f,1.42f,25.5f),1.2f),
+        new WorldRoute("meadow-pass",Meadow,SnowPass,new(-61,16.45f,-51),new(0,.03f,18),MathF.PI),
+        new WorldRoute("pass-meadow",SnowPass,Meadow,new(0,0,22.4f),new(-57.5f,16.4f,-47.5f),.8f)
+    }));
 }
 
 public sealed class ExpeditionProgress

@@ -44,8 +44,17 @@ public static class LeisureDestinationCatalog
         D("coastal-cove/leisure/shore-1",LeisureDestinationType.Route,1,new WorldPoint(-.1f,0,10),new WorldPoint(1.9f,0,5),new WorldPoint(.8f,0,0),new WorldPoint(-2.6f,0,-5)),
         D("coastal-cove/leisure/sea-view-0",LeisureDestinationType.View,0,new WorldPoint(-1.6f,0,7)),
         D("coastal-cove/leisure/sea-view-1",LeisureDestinationType.View,1,new WorldPoint(-4.4f,0,-4))});
-    public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).ToArray());
-    public static IReadOnlyList<LeisureDestination> For(string? area)=>area==Area ? All : area==CoastalArea ? Coastal : Array.Empty<LeisureDestination>();
+    // Marble Isle: round the fountain between the statues, out to the balustrade, a look over the endless water.
+    public static IReadOnlyList<LeisureDestination> Isle { get; }=Array.AsReadOnly(new[]{
+        D("marble-isle/leisure/fountain-round",LeisureDestinationType.Route,0,new WorldPoint(0,0,-5.8f),new WorldPoint(5.8f,0,0),new WorldPoint(0,0,5.8f),new WorldPoint(-5.8f,0,0)),
+        D("marble-isle/leisure/colonnade",LeisureDestinationType.Route,1,new WorldPoint(0,0,9.6f),new WorldPoint(0,0,6.4f),new WorldPoint(6.2f,0,0),new WorldPoint(14.5f,0,0)),
+        D("marble-isle/leisure/west-walk",LeisureDestinationType.Route,2,new WorldPoint(0,0,-9),new WorldPoint(-4.4f,0,-4.4f),new WorldPoint(-9,0,0),new WorldPoint(-15.5f,0,0)),
+        D("marble-isle/leisure/sea-view-0",LeisureDestinationType.View,0,new WorldPoint(17,0,0)),
+        D("marble-isle/leisure/sea-view-1",LeisureDestinationType.View,1,new WorldPoint(-17,0,0)),
+        D("marble-isle/leisure/sky-0",LeisureDestinationType.Sky,0,new WorldPoint(0,0,8.6f)),
+        D("marble-isle/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(8.6f,0,.4f))});
+    public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).Concat(Isle).ToArray());
+    public static IReadOnlyList<LeisureDestination> For(string? area)=>area==Area ? All : area==CoastalArea ? Coastal : area==WorldCatalog.Isle ? Isle : Array.Empty<LeisureDestination>();
     public static bool HasArea(string? area)=>For(area).Count>0;
     static LeisureDestinationCatalog()
     {

@@ -286,7 +286,7 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
     }
     private ActivityAvailability[] Probe()
     {
-        bool dry=context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f;
+        bool isle=context.AreaId==WorldCatalog.Isle,dry=isle || (context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f);
         int food=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         int toys=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(TamagochiRest.Bed)>1.2f || actor.Position.Y<.15f);
@@ -294,7 +294,7 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
         var eligibility=TamagochiDailyRhythmScorer.RestEligibility(pet.Energy,Rhythm);
         int sleep=dry && eligibility.Allowed ? beds>0 ? beds : ground ? 1 : 0 : 0;
         pet.GardenSleepAvailability=!eligibility.Allowed ? eligibility.Reason : !dry ? "Swimming: no dry rest surface" : beds==0 && !ground ? "No safe free rest place" : eligibility.Reason+"; safe free rest place available";
-        int peers=dry && context.MainGarden ? context.SocialTargets(actor) : 0;
+        int peers=dry && (context.MainGarden || isle) ? context.SocialTargets(actor) : 0;
         // Leisure places exist per area (Mori Garden, Coastal Cove); each area judges its own ground.
         int routes=dry && LeisureDestinationCatalog.HasArea(context.AreaId) && LeisureAreas.OnGround(context.AreaId,actor.Position) && (!context.MainGarden || actor.Position.Y<.15f) ? leisure.InspectTargets(actor) : 0;
         return new[]{A(TamagochiActivity.Eat,food,"No reachable usable food",35,ActivityInterruptibility.Atomic),A(TamagochiActivity.Sleep,sleep,pet.GardenSleepAvailability,35,ActivityInterruptibility.Atomic),

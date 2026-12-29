@@ -155,14 +155,14 @@ internal static class TinyGardenSimulationChecks
                 var sim=Sim(session);var visited=new List<string>{sim.CurrentAreaId};bool all=true;string failed="";
                 foreach(var route in new[]{"garden-plaza","plaza-coast","coast-plaza","plaza-stadium","stadium-plaza","plaza-academy","academy-plaza","plaza-meadow","meadow-greenhouse","greenhouse-meadow","meadow-plaza","plaza-garden"})
                 {
-                    var r=WorldCatalog.Default.Routes.Single(x=>x.Id==route);Walk(sim,route);visited.Add(sim.CurrentAreaId);
+                    var r=WorldCatalog.Flat.Routes.Single(x=>x.Id==route);Walk(sim,route);visited.Add(sim.CurrentAreaId);
                     var arrival=sim.World.Area(r.To).Arrival(r.Id)!;bool ok=sim.CurrentAreaId==r.To && Vector2.Distance(sim.Player.Position,arrival.Spawn)<1;all&=ok;if(!ok)failed+=" "+route;
                 }
                 check(all && visited.Distinct().Count()==7 && sim.Travels==12,"Tiny world: walking through the gates uses all twelve WorldCatalog routes there and back and arrives at each arrival point"+failed);
                 Run(sim,1);check(sim.CurrentAreaId=="garden" && sim.Travelling==null,"Tiny world: standing at an arrival does not trigger the way back by itself");
             }
             {
-                var closedCatalog=new WorldCatalog(WorldCatalog.Default.Areas.Values.Select(a=>a.Id==WorldCatalog.Greenhouse ? a with {InitiallyOpen=false} : a),WorldCatalog.Default.Routes);
+                var closedCatalog=new WorldCatalog(WorldCatalog.Flat.Areas.Values.Select(a=>a.Id==WorldCatalog.Greenhouse ? a with {InitiallyOpen=false} : a),WorldCatalog.Flat.Routes);
                 var closedWorld=new TinyWorldRegistry(TinyAreas.All,closedCatalog);
                 using var session=Open(root,"closed");var sim=Sim(session,closedWorld);
                 Walk(sim,"garden-plaza");Walk(sim,"plaza-meadow");var gate=closedWorld.Area(WorldCatalog.Meadow).Gate("meadow-greenhouse")!;

@@ -31,11 +31,11 @@ public partial class GardenGame
     private float horizonLightWait;
     private void UpdateHorizon(float seconds)
     {
-        if(zone is not (GardenZone.Garden or GardenZone.Stadium))return;
+        if(zone is not (GardenZone.Garden or GardenZone.Stadium or GardenZone.MarbleIsle))return;
         horizonLightWait-=seconds;
         if(horizonLightWait>0)return;
         horizonLightWait=.3f;
-        GardenHorizon.Lighting(world,GardenDayCycle.Evaluate(pet.GardenSeconds),camera.Far);
+        GardenHorizon.Lighting(world,GardenDayCycle.Evaluate(pet.GardenSeconds),camera.Far);MarbleWaters.Dark=1-GardenDayCycle.Evaluate(pet.GardenSeconds).DaylightIntensity;
     }
     private RenderDistance renderDistance=RenderDistance.High;
     private string DisplaySettingsPath=>Path.Combine(Path.GetDirectoryName(savePath)!,"display-settings.cfg");

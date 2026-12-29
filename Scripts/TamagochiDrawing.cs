@@ -93,7 +93,7 @@ internal sealed class TamagochiDrawing
         }
         if(seconds<now)readyAt=Math.Min(readyAt,seconds+30);
         now=seconds;area=areaId;
-        route.GardenLandmarks=!LeisureAreas.Coastal(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
+        route.GardenLandmarks=LeisureAreas.Landmarks(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
     }
     internal bool Active=>Phase!="Inactive";
     private bool stepped;
@@ -624,7 +624,7 @@ internal sealed class TamagochiDrawingWatcher
         {
             case "watch":
                 Watched++;watching=drawer;drawer.Watchers++;arrived=false;admired=false;walked=0;
-                route.GardenLandmarks=!LeisureAreas.Coastal(drawer.Area);route.ContextOverride=LeisureAreas.Context(drawer.Area);route.ClearRoute("to a drawer");
+                route.GardenLandmarks=LeisureAreas.Landmarks(drawer.Area);route.ContextOverride=LeisureAreas.Context(drawer.Area);route.ClearRoute("to a drawer");
                 left=6f+5f*TamagochiCreativeSkills.Individual(c.Id+"/"+drawer.Drawing,"watch/length");
                 host=env.SymptomHost;
                 if(host!=null){hostPhase=host.ExecutionPhase;host.ExecutionPhase="Watching a drawing";host.Navigation="Paused";}

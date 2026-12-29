@@ -51,7 +51,7 @@ public sealed record WeatherTaste(SkyKind Loved,SkyKind Disliked,SeasonKind Love
     public static SeasonKind? SeasonOf(string area)=>area switch
     {
         "garden"=>SeasonKind.Spring,"coastal-cove"=>SeasonKind.Summer,WorldCatalog.Meadow=>SeasonKind.Autumn,WorldCatalog.Greenhouse=>SeasonKind.Spring,
-        "marble-isle"=>SeasonKind.Summer,"whisper-birches"=>SeasonKind.Autumn,"first-snow-pass"=>SeasonKind.Winter,_=>null
+        WorldCatalog.Isle=>SeasonKind.Summer,WorldCatalog.Birches=>SeasonKind.Autumn,WorldCatalog.SnowPass=>SeasonKind.Winter,_=>null
     };
     // How the place and the sky feel to it now, -1..1: the loved and the disliked count in full, the rest only a little.
     public float Feeling(string area,SkyKind? sky)

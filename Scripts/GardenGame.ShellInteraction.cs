@@ -111,7 +111,7 @@ public partial class GardenGame
     }
     private (string Id,CharacterBody3D Body,Node3D Art)? NearbyShellWearer()
     {
-        if(!HandsAvailable || zone is not (GardenZone.Garden or GardenZone.CoastalCove))return null;
+        if(!HandsAvailable || zone is not (GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle))return null;
         var options=new List<(string,CharacterBody3D,Node3D)>();
         foreach(var tamagochi in GardenTamagochi()) // U.8.5з: one rule for every Tamagochi
             if(tamagochi.State?.CanAct==true && tamagochi.CanReceive && !tamagochi.Held && !UsingItem(tamagochi.Body) && !GardenSocialUses(tamagochi.Body))options.Add((tamagochi.Id,tamagochi.Body,tamagochi.Art));

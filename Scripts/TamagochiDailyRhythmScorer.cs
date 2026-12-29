@@ -5,7 +5,7 @@ namespace Mori;
 
 public sealed record GardenRhythmContext(double GardenSeconds,string AreaId,string StableTamagochiId,bool UseGardenTime,double PersonalPhaseOffset=0)
 {
-    public bool Enabled=>UseGardenTime && AreaId is "garden" or "coastal-cove" && double.IsFinite(GardenSeconds) && !string.IsNullOrWhiteSpace(StableTamagochiId);
+    public bool Enabled=>UseGardenTime && AreaId is "garden" or "coastal-cove" or WorldCatalog.Isle && double.IsFinite(GardenSeconds) && !string.IsNullOrWhiteSpace(StableTamagochiId);
     // FNV-1a over explicitly ordered UTF-16 LE bytes, independent of runtime hashes.
     public static double OffsetFor(string id)
     {

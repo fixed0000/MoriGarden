@@ -89,8 +89,8 @@ public partial class GardenGame
             // Taken away in the middle of it.
             fire.Light();for(int i=0;i<60*60 && fire.Seated<2;i++){team.Step(dt,observer,camera);if(i%300==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
             Check(fire.Seated>=2,"The fire can be lit again");
-            team.Command("Call",observer);for(int i=0;i<60;i++)team.Step(dt,observer,camera);
-            Check(fire.Seated==0 && team.Members.All(m=>!m.Pet.State.RestCycle.Active),"A call gets them up at once");
+            team.Command("Call",observer);for(int i=0;i<12;i++)team.Step(dt,observer,camera); // at once: whoever stands beside the player already may lie down again later
+            Check(fire.Seated==0 && team.Members.All(m=>!m.Pet.State.RestCycle.Active),"A call gets them up at once: "+string.Join(" | ",team.Members.Select(m=>$"{m.Pet.State.Name} {m.BusyWith} {m.Pet.State.RestCycle.Active} {m.AnsweringCall} responds {m.Pet.State.RespondsToCall} E{m.Pet.State.Energy:0} J{m.Pet.State.Joy:0} rest {m.Pet.State.RestCycle.PhaseSeconds:0.0} bond {m.Pet.State.Bond} at {ExpeditionCompanion.Flat(m.Body.Position,observer):0.0} m"))+" seated "+fire.Seated);
             GD.Print($"CAMPFIRE_CHECK_OK: {checks} checks");GetTree().Quit();
         }
         catch(Exception error){GD.PushError("CAMPFIRE_CHECK_FAILED: "+error);GD.Print("CAMPFIRE_CHECK_FAILED: "+error.Message);GetTree().Quit(1);}

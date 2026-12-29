@@ -6,7 +6,7 @@ using Godot;
 namespace Mori;
 
 // Sea and Palm are Coastal Cove targets; Fish and Dragonfly are the Mori Garden pond animals (3.5).
-internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm, Fish, Dragonfly }
+internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm, Fish, Dragonfly, Fountain, Statue }
 // Follow: a moving target (fish school, dragonfly) the Tamagochi keeps looking at.
 internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look,Func<Vector3>? Follow=null)
 {internal bool Animal=>Kind is GardenObservationKind.Fish or GardenObservationKind.Dragonfly;}
@@ -48,7 +48,7 @@ internal sealed class TamagochiGardenObservation
         if(world!=scene){cached=Array.Empty<GardenObservationTarget>();cacheUntil=0;world=scene;}
         if(seconds<now){nextAllowed=seconds+15;cacheUntil=0;}
         if(area!=areaId){cached=Array.Empty<GardenObservationTarget>();cacheUntil=0;}
-        area=areaId;now=seconds;route.GardenLandmarks=!LeisureAreas.Coastal(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
+        area=areaId;now=seconds;route.GardenLandmarks=LeisureAreas.Landmarks(areaId);route.ContextOverride=LeisureAreas.Context(areaId);
     }
     private bool Ready=>world!=null && GodotObject.IsInstanceValid(world) && LeisureDestinationCatalog.HasArea(area) && now>=nextAllowed;
     private NavigationContext Ground=>LeisureAreas.Context(area);
@@ -76,10 +76,20 @@ internal sealed class TamagochiGardenObservation
         void Add(GardenObservationKind kind,Node3D source,Vector3 goal,Vector3 look,float reach=5.5f,Func<Vector3>? follow=null)
         {
             if(kind is GardenObservationKind.Pond or GardenObservationKind.Fish && !GardenArt.IsPondWater(look))return;
-            if(kind==GardenObservationKind.Sea && CoastalCove.Water.Depth(new(look.X,look.Z))<.3f)return;
+            if(kind==GardenObservationKind.Sea && !MarbleIsle.Here && CoastalCove.Water.Depth(new(look.X,look.Z))<.3f)return;
             if(recentKind==kind && recentSource==source.GetInstanceId() && now-lastCompletedAt<180)return;
             if(Flat(goal-actor.Position)>reach || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
             found.Add(new(kind,source,floor,look,follow));
+        }
+        if(area==WorldCatalog.Isle)
+        {
+            if(world!.GetNodeOrNull<Node3D>("WhiteFountain") is {} fountain)
+            {var way=(actor.Position with{Y=0}).Normalized();Add(GardenObservationKind.Fountain,fountain,way*(MarbleIsle.Basin+.95f),way*1.2f+Vector3.Up*2.2f,6);}
+            foreach(var statue in MarbleIsle.Statues.OrderBy(s=>s.DistanceSquaredTo(actor.Position)).Take(2))
+            {var way=(actor.Position-statue) with{Y=0};if(way.LengthSquared()>.01f)Add(GardenObservationKind.Statue,world,statue+way.Normalized()*1.35f,statue+Vector3.Up*1.4f);}
+            var shore=(actor.Position with{Y=0}).Normalized()*(MarbleIsle.Edge-.8f);if(shore.LengthSquared()>1)Add(GardenObservationKind.Sea,world,shore,MarbleIsle.SeaFocus(shore),8);
+            Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
+            cached=found.ToArray();return cached;
         }
         if(LeisureAreas.Coastal(area))
         {

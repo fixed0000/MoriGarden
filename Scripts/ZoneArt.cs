@@ -20,6 +20,7 @@ public static class ZoneArt
         GardenZone.Lobby => "GARDEN PLAZA",
         GardenZone.CoastalCove => "COASTAL COVE",
         GardenZone.Academy => "TAMAGOCHI ACADEMY",
+        GardenZone.MarbleIsle => "MARBLE ISLE",
         _ => "TAMAGOCHI STADIUM"
     };
 
@@ -40,6 +41,7 @@ public static class ZoneArt
         if(zone==GardenZone.Stadium){StadiumArt.Build(root);return;}
         if(zone==GardenZone.Academy){AcademyArt.Build(root);return;}
         if (zone==GardenZone.CoastalCove) { GardenLandscape.BuildCoastal(root); return; }
+        if (zone==GardenZone.MarbleIsle) { MarbleIsle.Build(root); return; }
         if (zone != GardenZone.Garden) Solid(root,new(0,-.25f,0),new(76,.5f,76));
         if (zone == GardenZone.Garden)
         {

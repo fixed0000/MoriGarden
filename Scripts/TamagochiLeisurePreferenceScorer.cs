@@ -72,7 +72,7 @@ public static class TamagochiLeisurePreferenceScorer
         if(d==null || d.Area!=area)return false;
         string text=d.Type switch
         {
-            LeisureDestinationType.Route=>area==LeisureDestinationCatalog.Area ? "Enjoyed completing a garden walk." : "Enjoyed a walk along the shore.",
+            LeisureDestinationType.Route=>area==LeisureDestinationCatalog.Area ? "Enjoyed completing a garden walk." : area==WorldCatalog.Isle ? "Enjoyed a walk between the white columns." : "Enjoyed a walk along the shore.",
             LeisureDestinationType.Sky=>"Enjoyed watching the sky in the garden.",
             _=>"Enjoyed resting with a view of the sea.",
         };

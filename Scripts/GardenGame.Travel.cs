@@ -102,7 +102,7 @@ public partial class GardenGame
         MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,GardenWeatherRuns && OutdoorGarden);if(OutdoorGarden)GardenWeather.Build(world,zone);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);
         MeadowWind.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,(int)(pet.Expedition.ExplorationSeconds*10%1e6)+23);
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
-        gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
+        gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
         if (zone==GardenZone.Expedition) pet.Expedition.VisitedAreas.Add(travel.ExpeditionArea);
         if (zone==GardenZone.Garden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))

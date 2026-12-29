@@ -51,7 +51,7 @@ public partial class GardenGame
                     RebindGardenExecutors(editor.EditedTarget,edited);
                     if(editor.CreatedId is {} createdId)AddEditorCreatedResident(createdId);
                     expeditionTeam?.RefreshStates(pet);
-                    SiteMission?.RefreshOwner(pet);
+                    SiteMission?.RefreshOwner(pet);Place?.RefreshOwner(pet);
                     CaptureEggShells();SyncEggShells();
                     Save();
                     UpdateUi();

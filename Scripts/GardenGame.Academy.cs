@@ -242,13 +242,14 @@ public partial class GardenGame
 
     // A resident carried through a portal keeps riding in the arms (garden, Garden Plaza, the academy).
     private void RememberCarriedResident(GardenZone next)=>
-        carriedResidentId=heldEgg is {Tamagochi.CanAct:true} egg && next is GardenZone.Garden or GardenZone.Lobby or GardenZone.Academy ? egg.Data.Id : null;
+        carriedResidentId=heldEgg is {Tamagochi.CanAct:true} egg && next is GardenZone.Garden or GardenZone.Lobby or GardenZone.Academy or GardenZone.MarbleIsle ? egg.Data.Id : null;
 
     private void RestoreCarriedResident()
     {
         if(carriedResidentId is not {} id)return;
         carriedResidentId=null;
         if(TamagochiAcademy.AtSchool(pet,id) || CarriedResidentNode(id) is not {} node)return;
+        if(LivingGarden)node.Data.Home=zone==GardenZone.MarbleIsle ? WorldCatalog.Isle : null;
         heldEgg=node;node.Layer.PickUp();
         node.Position=HandPosition()-Vector3.Up*TamagochiBody.CarryOffset(node,true);node.ResetPhysicsInterpolation();
         pickupTime=PickupDuration;pickingItem=false;
@@ -257,7 +258,7 @@ public partial class GardenGame
     // A resident may only be set down in the garden; anywhere else it waits in the arms.
     private bool RefuseSetDownHere()
     {
-        if(heldTamagochi==null || zone is GardenZone.Garden or GardenZone.CoastalCove)return false;
+        if(heldTamagochi==null || zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle)return false;
         if(heldEgg==null && zone!=GardenZone.Academy)return false; // the main Tamagochi keeps its old freedom in the plaza
         Notify(zone==GardenZone.Academy ? $"Leave {NameOf(heldTamagochi)} at the class desk, or carry them home." : $"Carry {NameOf(heldTamagochi)} back to the garden before setting them down.");
         return true;
@@ -265,7 +266,9 @@ public partial class GardenGame
 
     private bool RefuseResidentRoute(string to)
     {
-        if(heldEgg==null || WorldTravel.Zone(to) is GardenZone.Garden or GardenZone.Lobby or GardenZone.Academy)return false;
+        if(to==WorldCatalog.Isle && heldTamagochi is {State:{CanAct:true} heart} && !MarbleIsle.Welcomes(heart))
+        {Notify($"{heart.Name} stops before the gate. The island waits for a kinder heart.");return true;}
+        if(heldEgg==null || WorldTravel.Zone(to) is GardenZone.Garden or GardenZone.Lobby or GardenZone.Academy or GardenZone.MarbleIsle)return false;
         Notify($"{heldEgg.Tamagochi?.Name ?? "This Tamagochi"} can only be carried between the garden, the plaza and the Tamagochi Academy.");
         return true;
     }
@@ -281,7 +284,7 @@ public partial class GardenGame
     // One active-time step of the school: the shared clock, every pupil's lesson and physiology.
     private void AdvanceAcademy(float dt)
     {
-        if(zone is GardenZone.Garden or GardenZone.CoastalCove && friend.Visible && !MainLayer.Held)moriHome=zone;
+        if(zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle && friend.Visible && !MainLayer.Held)moriHome=zone;
         var grants=TamagochiAcademy.Advance(pet,dt);
         if(pet.Academy.Students.Count>0)
         {

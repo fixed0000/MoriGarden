@@ -113,6 +113,7 @@ public partial class GardenGame
         {
             if(Wildlife is {} wildlife && expeditionTeam!=null && wildlife.Ask(player,expeditionTeam)) { }
             else if(SiteMission is {} mission && expeditionTeam!=null)mission.Ask(player,expeditionTeam);
+            else if(expeditionTeam!=null && Place?.Ask(player,expeditionTeam)==true) { }
             else PetFriend();
         }
         if (code == Key.Q)

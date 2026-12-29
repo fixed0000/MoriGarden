@@ -22,9 +22,9 @@ internal static class TinyWorldChecks
     internal static void Run(Action<bool,string> check)
     {
         var watch=Stopwatch.StartNew();var world=TinyWorldRegistry.Default;
-        check(world.Problems().Count()==0 && WorldCatalog.Default.Areas.Keys.All(world.Has) && world.Areas.Count==7,"Tiny world: a 2D map for each of the seven WorldCatalog areas (G.3A: Tamagochi Academy); every route has its entrance and arrival, no extra routes");
+        check(world.Problems().Count()==0 && WorldCatalog.Flat.Areas.Keys.All(world.Has) && world.Areas.Count==7,"Tiny world: a 2D map for each of the seven WorldCatalog areas (G.3A: Tamagochi Academy); every route has its entrance and arrival, no extra routes");
         var titles=world.Areas.Select(a=>a.Title).ToArray();
-        check(titles.Distinct().Count()==7 && world.Areas.All(a=>a.Title==WorldCatalog.Default.Areas[a.Id].Title),"Tiny world: map titles are the catalog titles");
+        check(titles.Distinct().Count()==7 && world.Areas.All(a=>a.Title==WorldCatalog.Flat.Areas[a.Id].Title),"Tiny world: map titles are the catalog titles");
         check(world.Areas.Select(a=>string.Join("|",a.Props.Select(p=>p.Art).Distinct().OrderBy(s=>s))).Distinct().Count()==7 && world.Areas.Select(a=>a.Base+"/"+string.Join(",",a.Patches.Select(p=>p.Surface))).Distinct().Count()==7,"Tiny world: each map has its own ground layout and set of pictures (no recoloured copies)");
         foreach(var area in world.Areas)
         {

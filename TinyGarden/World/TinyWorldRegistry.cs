@@ -5,11 +5,11 @@ using System.Linq;
 namespace Mori.Tiny;
 
 // The 2D maps by WorldCatalog area ID. Routes are never listed here: they come from
-// WorldCatalog.Default.Routes; a map only says where each route's entrance and arrival are in 2D.
+// WorldCatalog.Flat.Routes; a map only says where each route's entrance and arrival are in 2D.
 public sealed class TinyWorldRegistry
 {
     private static TinyWorldRegistry? shared;
-    public static TinyWorldRegistry Default=>shared ??=new TinyWorldRegistry(TinyAreas.All,WorldCatalog.Default);
+    public static TinyWorldRegistry Default=>shared ??=new TinyWorldRegistry(TinyAreas.All,WorldCatalog.Flat);
     public WorldCatalog Catalog {get;}
     private readonly Dictionary<string,TinyAreaDefinition> areas;
     private readonly Dictionary<string,TinyNavigationMap> navigation=new();

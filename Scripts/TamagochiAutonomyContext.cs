@@ -132,8 +132,8 @@ internal readonly record struct TamagochiAutonomyEnvironment(
     internal static readonly TamagochiAutonomyEnvironment Garden=For(GardenZone.Garden);
     internal static TamagochiAutonomyEnvironment For(GardenZone zone,bool coordinatorSuspended=false)=>new(
         HomeGarden:zone==GardenZone.Garden,
-        Coordinated:!coordinatorSuspended && zone is GardenZone.Garden or GardenZone.CoastalCove,
-        LeisurePlaces:zone is GardenZone.Garden or GardenZone.CoastalCove,
+        Coordinated:!coordinatorSuspended && zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle,
+        LeisurePlaces:zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle,
         WaterCounts:zone==GardenZone.Garden,
         CoveLand:zone==GardenZone.CoastalCove,
         GardenLandmarks:zone==GardenZone.Garden,

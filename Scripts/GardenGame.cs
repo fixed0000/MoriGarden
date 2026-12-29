@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--garden-weather-check", "--wear-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--garden-weather-check", "--wear-check", "--isle-check", "--sites-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -358,7 +358,7 @@ public partial class GardenGame : Node3D
         // G.3A: the academy's clock runs in active game time in every area (not while paused,
         // choosing a team or changing areas).
         AdvanceAcademyFrame(dt);
-        if (zone is GardenZone.Garden or GardenZone.CoastalCove)
+        if (zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle)
         {
             AdvanceGardenAges(dt);
         }
@@ -366,7 +366,7 @@ public partial class GardenGame : Node3D
         time += dt; saveTimer += dt; messageTime -= dt;
         RefreshWardrobe(dt);
         AdvanceGardenWeather(dt);
-        gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
+        gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
         UpdateHorizon(dt);
         ImportedTamagochi.ApplyDevelopment(friendArt,pet);
         dashCooldown = Math.Max(0, dashCooldown - dt);
@@ -382,7 +382,7 @@ public partial class GardenGame : Node3D
         CheckPortals();
         UpdateTrainingAnimals(dt);
         if (racing) UpdateRace(dt);
-        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove))
+        if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle))
             AdvanceMoriLife(dt);
         CheckAutosaveResult();
         if (saveTimer >= 20)
@@ -431,7 +431,7 @@ public partial class GardenGame : Node3D
         AdvanceSiteMission((float)delta);
         TamagochiGroundDrawings.Advance((float)delta);
         AdvanceWildlife((float)delta);
-        if (zone==GardenZone.Garden)
+        if (LivingGarden)
         {
             introductions.Advance((float)delta,pet,SocialCandidates,Save,allowStart:false);
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
@@ -440,7 +440,7 @@ public partial class GardenGame : Node3D
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             AdvanceConflicts((float)delta);
             socialReactions.Advance((float)delta,pet,FreeSocialReaction);
-            courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairTamagochi,LayInheritedEgg);
+            if(zone==GardenZone.Garden)courtship.Advance((float)delta,pet.GardenEggs.Count<12,LayGardenEgg,PairTamagochi,LayInheritedEgg);
         }
         UpdateMachineLoad((float)delta);
         foreach (var tree in GardenTrees)

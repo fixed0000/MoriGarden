@@ -30,7 +30,7 @@ public static class GardenArt
     internal static IReadOnlyList<Vector3> ReedTips=>reedTips;
     public const float PondDepth = .30f;
     public static bool IsPondWater(Vector3 at) =>
-        !MountainInterior.Contains(at) && at.Y<.11f && new Vector2(at.X-Pond.X,at.Z-Pond.Z).LengthSquared()<PondRadius*PondRadius;
+        !MarbleIsle.Here && !MountainInterior.Contains(at) && at.Y<.11f && new Vector2(at.X-Pond.X,at.Z-Pond.Z).LengthSquared()<PondRadius*PondRadius;
     public static readonly Vector3 SwimExit = Pond + new Vector3(9.25f,0,9.2f);
     public static readonly Vector3[] TreePositions = { new(-7,0,3), new(8,0,7), new(19,0,-7), new(-23,0,-4), new(7,0,-14), new(-17,0,7), new(17,0,2) };
     public static readonly (Vector3 Center, Vector3 Size)[] Ledges = {

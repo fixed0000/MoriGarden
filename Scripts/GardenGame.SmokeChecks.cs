@@ -1939,6 +1939,8 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--wear-check")){RunWearCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-weather-check")){RunGardenWeatherCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--bath-check")){RunBathCheck();return true;}

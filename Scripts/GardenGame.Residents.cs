@@ -58,10 +58,10 @@ public partial class GardenGame
         if (testMode && zone==GardenZone.Garden)
             for (int i=0;i<3;i++)
                 world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
-        if (zone!=GardenZone.Garden) return;
+        if (!LivingGarden) return;
         foreach (var egg in pet.GardenEggs)
-            if (!TamagochiAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
-                AddResidentNode(egg,GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
+            if (LivesHere(egg) && !TamagochiAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
+                AddResidentNode(egg,zone==GardenZone.MarbleIsle ? MarbleIsle.Keep(new(egg.X,0,egg.Z),strict:true) : GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
     }
 
     // FIX.U7B: the one way a resident's node enters the world, for every source (garden entry, the
@@ -75,14 +75,18 @@ public partial class GardenGame
     internal readonly List<string> ResidentPlacements=new();
     private GardenEgg? AddResidentNode(GardenEggState record,Vector3 position)
     {
-        if (zone!=GardenZone.Garden) return null;
+        if (!LivingGarden) return null;
         var node=new GardenEgg { Data=record,Position=position,BedSpaces=bedSpaces,IslandSpaces=islandSpaces,Courtship=courtship };
         world.AddChild(node);
         residentsToPlace.Add((node,2));
         return node;
     }
+    // The two gardens with residents, and who lives in the one around the player.
+    private bool LivingGarden=>zone is GardenZone.Garden or GardenZone.MarbleIsle;
+    private bool LivesHere(GardenEggState record)=>record.Home==(zone==GardenZone.MarbleIsle ? WorldCatalog.Isle : null);
     private static Vector3 ResidentHome(PetState owner,GardenEggState record)
     {
+        if(MarbleIsle.Here){float turn=.35f+(record.Slot ?? Math.Max(0,owner.GardenEggs.IndexOf(record)))*.52f;return new(MathF.Sin(turn)*8.7f,0,MathF.Cos(turn)*8.7f);}
         int slot=record.Slot ?? Math.Max(0,owner.GardenEggs.IndexOf(record));
         return new(-2-(slot%4)*.85f,0,6+(slot/4)*.95f);
     }
@@ -199,7 +203,7 @@ public partial class GardenGame
     private void UpdateEggs(float dt)
     {
         recentCardTime=Math.Max(0,recentCardTime-dt);
-        if (zone!=GardenZone.Garden)
+        if (!LivingGarden)
         {
             // G.3A: outside the garden a resident only rides in the player's arms (plaza, academy).
             foreach (var egg in GardenResidents) StepTamagochi(egg.Layer,dt);

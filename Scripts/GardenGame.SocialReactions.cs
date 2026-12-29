@@ -19,7 +19,7 @@ public partial class GardenGame
         AdapterFor(c.Actor).Coordinator.SelectedActivity is null or TamagochiActivity.Wander && CasualReady(c,continuing:true);
     internal Vector3 SocialWanderGoal(CharacterBody3D actor,Node3D art,PetState state,string id,Vector3 goal,TamagochiWander route)
     {
-        if(zone!=GardenZone.Garden || AdapterFor(actor).Coordinator.SelectedActivity!=TamagochiActivity.Wander)return goal;
+        if(!LivingGarden || AdapterFor(actor).Coordinator.SelectedActivity!=TamagochiActivity.Wander)return goal;
         var self=new TamagochiIntroductions.Candidate(id,actor,art,state);
         return socialReactions.WanderGoal(pet,self,goal,route,()=>BallParticipants(),()=>CasualReady(self,continuing:true));
     }

@@ -29,7 +29,7 @@ public partial class GardenGame
             void Enter(Vector3 entrance)
             {
                 portalCooldown=0;
-                travel.Detect(zone,new(0,0,10),pet.Expedition);
+                travel.Detect(zone,new(999,0,999),pet.Expedition); // away from every gate
                 player.Position=entrance;
                 CheckPortals();
                 if(teamUi.Choosing) teamUi.Confirm();

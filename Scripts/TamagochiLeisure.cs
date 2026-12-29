@@ -9,6 +9,8 @@ namespace Mori;
 internal static class LeisureAreas
 {
     internal static bool Coastal(string? area)=>area==LeisureDestinationCatalog.CoastalArea;
+    // Mori Garden with its pond, trees and landmarks.
+    internal static bool Landmarks(string? area)=>!Coastal(area) && area!=WorldCatalog.Isle;
     internal static NavigationContext Context(string? area)=>Coastal(area) ? NavigationContext.Coast : NavigationContext.Garden;
     internal static Vector3 Ground(string area,WorldPoint p)=>Coastal(area) ? new(p.X,CoastalCove.Height(p.X,p.Z),p.Z) : new(p.X,p.Y,p.Z);
     // Leisure starts from ordinary ground: in the garden not from ledges or the mountain,
@@ -17,7 +19,7 @@ internal static class LeisureAreas
         ? at.Y-CoastalCove.Height(at.X,at.Z)<.2f && CoastalCove.Water.Depth(new(at.X,at.Z))<.02f
         : at.Y<=.15f;
     // Straight out across the water from this point of the beach.
-    internal static Vector3 SeaFocus(Vector3 from)=>new(CoastalCove.Shore(from.Z)-8,CoastalCove.SeaLevel+.15f,from.Z);
+    internal static Vector3 SeaFocus(Vector3 from)=>MarbleIsle.Here ? MarbleIsle.SeaFocus(from) : new(CoastalCove.Shore(from.Z)-8,CoastalCove.SeaLevel+.15f,from.Z);
 }
 
 // These are behavioral destinations only; no signs or markers are spawned.
@@ -61,7 +63,7 @@ internal sealed class TamagochiLeisure
         Singing.Bind(stableId,state.History.Seconds);
         Drawing.Bind(stableId,areaId,state.History.Seconds);
         Dancing.Bind(stableId,areaId,state.History.Seconds);
-        steer.GardenLandmarks=!LeisureAreas.Coastal(areaId);steer.ContextOverride=LeisureAreas.Context(areaId);
+        steer.GardenLandmarks=LeisureAreas.Landmarks(areaId);steer.ContextOverride=LeisureAreas.Context(areaId);
         if(actorIdentity==null){actorIdentity=stableId;if(!injectedRandom){int seed=1951;foreach(char c in stableId)seed=unchecked(seed*31+c);destinationRandom=new System.Random(seed);}}
         Publish();
     }

@@ -405,6 +405,7 @@ public partial class GardenGame
         if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Tamagochi Race / Tamagochi Karate";
         if(Wildlife is {} wildlife && wildlife.Hint(player) is { Length:>0 } wildlifeHint)return wildlifeHint;
         if(SiteMission is {} mission)return mission.Hint(player,expeditionTeam);
+        if(HandsAvailable && Place?.Hint(player,expeditionTeam) is { Length:>0 } placeHint)return placeHint;
         string action = "";
         var pickup=NearestPickup();
         if (AcademyHint() is { Length:>0 } academyHint) return academyHint;
