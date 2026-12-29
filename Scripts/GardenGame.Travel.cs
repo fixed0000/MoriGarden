@@ -9,8 +9,8 @@ public partial class GardenGame
 {
     private void CheckPortals()
     {
-        if(teamUi.Choosing || StadiumBlocking)return;
-        if (portalCooldown > 0 || transition >= 0 ||
+        if(teamUi.Choosing || StadiumBlocking || CampBusy)return;
+        if (portalCooldown > 0 || transition >= 0 || GatheringTeam ||
             (pickingItem && heldTamagochi==null) || releasePose>0 || // U.8.5в: a Tamagochi being lifted may be carried through at once
             offerTime>0 || eatTime>0 || thinkTime>0 || machineOpening || machineOpen) return;
         if (travel.Detect(zone,player.Position,pet.Expedition) is not { } route) return;
@@ -29,6 +29,7 @@ public partial class GardenGame
             // With something in the hands the player goes on at once, as before.
             if(!carrying && !HandsHoldTamagochi && heldShell==null && heldEgg==null && heldToy==null && heldAnimal==null && heldFruit==null && ExpeditionRoster.Free(pet).Count>0){ChooseBeachTeam();return;}
         }
+        if(OnWalk){GatherTeam("To "+PlaceName(route.To),()=>BeginTransition(WorldTravel.Zone(route.To)),()=>{travel.Arrived();portalCooldown=1;});return;}
         BeginTransition(WorldTravel.Zone(route.To));
     }
 
@@ -49,7 +50,7 @@ public partial class GardenGame
 
     private void SwitchZone(GardenZone next,bool restoring=false)
     {
-        avatarWalk?.ClearSupport();
+        CloseCamp();campSwap=null;gathering=null;avatarWalk?.ClearSupport();
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
         LeaveAcademyViews(); RememberCarriedResident(next); // G.4: a patient or pupil with staff comes back to the arms first

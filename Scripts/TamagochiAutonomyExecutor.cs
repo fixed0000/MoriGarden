@@ -104,7 +104,7 @@ internal sealed class TamagochiAutonomyExecutor
     internal static bool InCallRange(Vector3 tamagochi,Vector3 player)=>tamagochi.DistanceTo(player)<=CallRange;
     // Who called: the answer belongs to that person, whoever the player is when the Pet arrives.
     internal string Caller { get; private set; }=GameCharacters.Hero;
-    internal void BeginCall(Vector3 at){Caller=GameContext.ActiveCharacter;CallRemaining=CallSeconds;Following=true;WanderTarget=at;Roam=2;}
+    internal void BeginCall(Vector3 at,float seconds=CallSeconds){Caller=GameContext.ActiveCharacter;CallRemaining=seconds;Following=true;WanderTarget=at;Roam=2;}
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}

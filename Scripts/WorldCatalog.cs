@@ -76,8 +76,41 @@ public sealed class WorldCatalog
     }));
 }
 
+// Where one member of the party stood when the game was saved.
+public sealed class PartyMember
+{
+    public string Id { get; set; }="";
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+}
+// The journey as it stands: who walks where with which player. Null at home. Moods and needs are saved with the Pets.
+public sealed class PartyRecord
+{
+    public string Area { get; set; }=WorldCatalog.Meadow;
+    public bool Waiting { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public float Yaw { get; set; }
+    public List<PartyMember> Members { get; set; }=new();
+    // The camp they rest in; the place above is where the player goes on from.
+    public string? Camp { get; set; }
+    public float CampSeconds { get; set; }
+    // False: beyond repair, the journey is forgotten and the player stands at home.
+    public bool Sound()
+    {
+        if(!(WorldCatalog.Default.IsExpedition(Area ?? "") || Area==WorldCatalog.Cove) || !float.IsFinite(X+Y+Z+Yaw) || MathF.Abs(X)>5000 || MathF.Abs(Y)>5000 || MathF.Abs(Z)>5000)return false;
+        Members=(Members ?? new()).Where(m=>m!=null && !string.IsNullOrWhiteSpace(m.Id) && float.IsFinite(m.X+m.Y+m.Z)).GroupBy(m=>m.Id,StringComparer.Ordinal).Select(g=>g.First()).Take(3).ToList();
+        CampSeconds=float.IsFinite(CampSeconds) ? Math.Clamp(CampSeconds,0,1e7f) : 0;
+        if(string.IsNullOrWhiteSpace(Camp))Camp=null;
+        return true;
+    }
+}
+
 public sealed class ExpeditionProgress
 {
+    public PartyRecord? Party { get; set; }
     public Dictionary<string,CompactMissionState> Missions { get; set; }=new(StringComparer.Ordinal);
     public CompactMissionState Mission(string id)
     { if(!Missions.TryGetValue(id,out var mission))Missions[id]=mission=new();return mission; }
@@ -111,6 +144,7 @@ public sealed class ExpeditionProgress
         ExpeditionMoments.Validate(this);ExpeditionKeepsakes.Validate(this);
         LastTeamIds=(LastTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         BeachTeamIds=(BeachTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
+        if(Party?.Sound()==false)Party=null;
         UnlockedAreas??=new(); VisitedAreas??=new(); SeenPlaces??=new(); AreaFlags??=new();
         UnlockedAreas.RemoveWhere(string.IsNullOrWhiteSpace); VisitedAreas.RemoveWhere(string.IsNullOrWhiteSpace);
         foreach(var id in AreaFlags.Keys.ToArray())

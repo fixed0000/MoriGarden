@@ -230,7 +230,7 @@ public partial class GardenGame
         CaptureGardenState();
         var snapshot=SaveStore.Snapshot(pet);
         var mori=friend.Visible ? friend.Position : petZonePosition;
-        var at=player.Position;
+        var at=Camping ? campFrom : player.Position;
         var trees=new Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]>(fruitGrowth);
         if (LivingGarden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
@@ -296,7 +296,7 @@ public partial class GardenGame
         }
         MainLayer.Distress.Reset();
         MainLayer.Upset=pettingTime=0; MainLayer.PetCooldown=0;
-        pet=loaded;
+        CloseCamp();var party=loaded.Expedition.Party;pet=loaded;
         pet.Stadium.Cancel();
         travel.ExpeditionArea=travel.RestoreArea(location.AreaId,pet.Expedition);
         petZone=(GardenZone)location.MoriZone;
@@ -309,7 +309,7 @@ public partial class GardenGame
         var at=noExpeditionTeam ? new Vector3(-8,0,9) : new Vector3(location.PlayerX,location.PlayerY,location.PlayerZ);
         if (at.IsFinite()) player.Position=zone==GardenZone.Garden ? GardenArt.RelocateFromRear(at) :
             zone==GardenZone.Expedition ? ExpeditionArt.RestorePosition(at,player,travel.ExpeditionArea) : zone==GardenZone.CoastalCove ? CoastalCove.Restore(at) : at;
-        expeditionTeam?.Reposition(player.Position);
+        expeditionTeam?.Reposition(player.Position);RestoreParty(party);
         if (friend.Visible && petZonePosition.IsFinite()) friend.Position=zone==GardenZone.CoastalCove ? CoastalCove.LandPoint(petZonePosition) : petZonePosition;
         player.ResetPhysicsInterpolation();
         cameraRig.Follow(player.Position,0,true);
@@ -342,7 +342,7 @@ public partial class GardenGame
     private void UpdateUi()
     {
         if (formLabel == null) return;
-        gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive && !ShowingScene;
+        gardenHudRoot.Visible=!StadiumBlocking && !Camping && !PhotoActive && !ShowingScene;
         mainName.Text=pet.Name;
         PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
@@ -378,13 +378,13 @@ public partial class GardenGame
 
     private string ContextActions()
     {
-        if (shopOpen || machineOpen || machineOpening || machineLoad>0) return "";
+        if (shopOpen || machineOpen || machineOpening || machineLoad>0 || CampBusy) return "";
         if (!paused && transition<0 && CanTakeMeal()) return "E: Take fruit";
         if (paused || transition>=0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return "";
         if(StadiumBlocking)return "";
         if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Tamagochi Race / Tamagochi Karate";
         if(Wildlife is {} wildlife && wildlife.Hint(player) is { Length:>0 } wildlifeHint)return wildlifeHint;
-        if(SiteMission is {} mission)return mission.Hint(player,expeditionTeam);
+        if(SiteMission is {} mission && NearbyCamp()==null)return mission.Hint(player,expeditionTeam);
         if(HandsAvailable && Place?.Hint(player,expeditionTeam) is { Length:>0 } placeHint)return placeHint;
         string action = "";
         var pickup=NearestPickup();
@@ -399,7 +399,8 @@ public partial class GardenGame
             return "E: Egg Shop";
         if (CanOpenEmptyMachine()) return "E: Open Tamagochi Machine";
         if(pickup is MeadowGifts.Item present)return $"E: Take {present.Thing.Called}";
-        if(pickup is Campfire fire)return fire.Lit ? "E: Add wood" : "E: Light the campfire";
+        if(pickup is Campfire fire)return (fire.Lit ? "E: Add wood" : "E: Light the campfire")+(NearbyCamp()!=null ? "     R: Make camp" : "");
+        if(NearbyCamp()!=null)return "R: Make camp";
         if(pickup is BerryBush berries)return $"E: Pick {berries.Kind.Name}";
         if(HandsAvailable && pickup is EggShellBody shell)return $"E: Pick up {shell.ItemName}";
         if (!HandsHoldTamagochi && heldFruit==null && heldAnimal==null && pickup is ToyCar toy) return $"E: Pick up {toy.ItemName}";

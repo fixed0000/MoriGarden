@@ -46,6 +46,7 @@ internal sealed class WorldTravel
         if(zone==GardenZone.Expedition && ExpeditionArea==WorldCatalog.Greenhouse)
             world.GetNode<GreenhouseMission>("GreenhouseMission").Bind(save);
         if(zone==GardenZone.Expedition)world.GetNodeOrNull<PlaceMission>("PlaceMission")?.Bind(save);
+        if(zone is GardenZone.Expedition or GardenZone.CoastalCove)Campfire.BuildCamps(world,AreaId(zone));
         if(zone==GardenZone.Expedition)WildlifeHabitats.Build(world,save,ExpeditionArea);
     }
     public string Title(GardenZone zone) => WorldCatalog.Default.Areas[AreaId(zone)].Title;

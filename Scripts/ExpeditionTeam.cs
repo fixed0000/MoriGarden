@@ -7,7 +7,7 @@ namespace Mori;
 internal enum ExpeditionOrder { Follow, Wait }
 internal readonly record struct ExpeditionIntentTarget(ExpeditionIntent Intent,Vector3 Goal,float Seconds,
     TamagochiDeliberationProfile? Thought=null,ExpeditionCompanion? Partner=null,Vector3 PartnerGoal=default);
-internal sealed class ExpeditionTeam
+internal sealed partial class ExpeditionTeam
 {
     internal List<ExpeditionCompanion> Members { get; }=new();
     internal DiscoverySystem Discoveries { get; }
@@ -163,15 +163,17 @@ internal sealed class ExpeditionTeam
         foreach(var member in Members)
         {
             if(member.Held || member.InFlight)continue; // in the player's arms or in the air
-            if(command=="Call" && !member.Layer.Call(player))continue;
+            float hears=ExpeditionFollowing.CallSeconds(member.Pet.State,ExpeditionCompanion.Flat(member.Body.Position,player));
+            if(command=="Call" && !member.Layer.Call(player,hears))continue;
             if(command=="Call")heard++;
+            member.Follow.TryAgain();
             // Unified cancel with individual readiness: only companions that respond stop their action.
             member.Cancel(TamagochiActionOutcome.Interrupted,"command");
             member.Partner=null;
             member.CancelWaterPlanning();if(!member.Bathing)member.StopBath();
             if(command=="Call")member.NoteWaterCall();
             var intent=command=="Wait" ? ExpeditionIntent.Observe : ExpeditionIntent.Follow;
-            float seconds=command=="Wait" ? 3 : command=="Call" ? TamagochiAutonomyExecutor.CallSeconds : 5;
+            float seconds=command=="Wait" ? 3 : command=="Call" ? hears : 5;
             member.Pet.State.ExpeditionDecision=new("Expedition command",
                 new(new(intent.ToString(),null,TamagochiFeasibility.Routine,"Accepted command",seconds),command),
                 System.Array.Empty<TamagochiOptionScore>());
@@ -206,7 +208,10 @@ internal sealed class ExpeditionTeam
     {
         Physiology.BeginStep();
         Shared.Tick();
-        playerSpeed=Mathf.Lerp(playerSpeed,ExpeditionCompanion.Flat(player,lastPlayer)/Mathf.Max(dt,.001f),1-Mathf.Exp(-4*dt));lastPlayer=player;
+        float moved=ExpeditionCompanion.Flat(player,lastPlayer);
+        playerSpeed=Mathf.Lerp(playerSpeed,moved/Mathf.Max(dt,.001f),1-Mathf.Exp(-4*dt));lastPlayer=player;
+        foreach(var m in Members)StepFollowing(m,player,moved,dt);
+        Camp?.Step(dt);
         Discoveries.BeginFrame(dt,player);
         foreach(var m in Members)
             if(m.Partner is {} other && other.Partner==m && m.Intent==ExpeditionIntent.Social && other.Intent==ExpeditionIntent.Social && !m.WalkedTogether)
@@ -239,7 +244,7 @@ internal sealed class ExpeditionTeam
         {
             if(m.Partner is not {} other || string.CompareOrdinal(m.Pet.Id,other.Pet.Id)>=0 ||
                 m.Intent!=ExpeditionIntent.Social || other.Intent!=ExpeditionIntent.Social || m.WalkedTogether)continue;
-            if(!m.AtGoal || !other.AtGoal)continue;
+            if(Camp!=null || !m.AtGoal || !other.AtGoal)continue;
             m.SocialContact+=dt;
             if(m.SocialContact<3)continue;
             var center=(m.Body.Position+other.Body.Position)*.5f;
@@ -267,7 +272,7 @@ internal sealed class ExpeditionTeam
     internal Vector3? RegroupTarget(ExpeditionCompanion m,Vector3 player)
     {
         float distance=ExpeditionCompanion.Flat(m.Body.Position,player);
-        bool mustRegroup=Order==ExpeditionOrder.Follow && distance>9+(m.Pet.State.Curiosity+100)*.012f;
+        bool mustRegroup=MayFollow(m) && distance>(Gathering ? Gathered-1 : ExpeditionFollowing.Reach(m.Pet.State).CatchUp);
         return mustRegroup && m.Intent!=ExpeditionIntent.Follow ? Formation(m,player) : null;
     }
 
@@ -281,6 +286,12 @@ internal sealed class ExpeditionTeam
                 if(m.AnsweringCall)m.UpdateGoal(CallGoal(player));
                 else if(Order==ExpeditionOrder.Follow)m.UpdateGoal(Formation(m,player));
             }
+        }
+        else if(m.Follow.Stage==FollowStage.Cut && Order==ExpeditionOrder.Follow && !m.Busy)
+        {
+            // It may still find the courage or a way to cross the water in between.
+            m.ConsiderWater(dt,nav,player,Members,owner);
+            if(m.ControllingWaterGoal){var bank=m.Goal;m.Follow.TryAgain();m.SetIntent(ExpeditionIntent.Follow,bank,20);}
         }
         if(m.Partner is {} partner && (partner.Partner!=m || partner.Remaining<=0))m.Partner=null;
     }
@@ -305,8 +316,6 @@ internal sealed class ExpeditionTeam
         return TamagochiCompanionWalkPolicy.ExpeditionTravelSeconds(first.Pet.State,firstDistance,second.Pet.State,secondDistance);
     }
 
-    internal bool PlayerMovingWithFollowOrder=>Order==ExpeditionOrder.Follow && playerSpeed>1.2f;
-
     internal (SocialCandidateFacts[] Peers,bool AnyFriend) DecisionCompany(ExpeditionCompanion m)
     {
         // U.7: the shared eligibility filter (context values: 9 m, acquainted, no negative direction,
@@ -329,7 +338,7 @@ internal sealed class ExpeditionTeam
     internal ExpeditionIntentTarget PlanIntentTarget(ExpeditionCompanion m,Vector3 player,ExpeditionIntent intent,
         TamagochiDecisionSnapshot decision,SocialCandidateFacts[] facts,bool anyFriend)
     {
-        var center=Order==ExpeditionOrder.Wait ? anchor : player;
+        var center=Centre(m,player);
         if(intent==ExpeditionIntent.Social && anyFriend &&
             MemberOf(TamagochiSocial.ChoosePartner(owner,m.Pet.Id,m.Pet.State,facts,SocialContextRules.Expedition,"ExpeditionSocial") ?? "") is {} other)
         {
@@ -349,11 +358,11 @@ internal sealed class ExpeditionTeam
             intent=resting ? ExpeditionIntent.Rest : intent;
             return new(intent,point,duration,DescribeIntent(m,intent,decision,other.Pet.Id,duration),other,beside);
         }
-        if(intent==ExpeditionIntent.Follow && Order==ExpeditionOrder.Wait)intent=ExpeditionIntent.Observe;
+        if(intent==ExpeditionIntent.Follow && !MayFollow(m))intent=ExpeditionIntent.Observe;
         Vector3 goal=m.Body.Position;
         if(intent==ExpeditionIntent.Explore)
         {
-            float radius=Order==ExpeditionOrder.Wait ? 4 : 3+(m.Pet.State.Curiosity+100)*.035f;
+            float radius=Order==ExpeditionOrder.Wait ? 4 : m.Follow.Stage==FollowStage.Cut ? 2.5f : 3+(m.Pet.State.Curiosity+100)*.035f;
             float angle=(float)m.Random.NextDouble()*Mathf.Tau;
             goal=nav.Nearest(center+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*radius);
             var landmarks=nav.Landmarks.Select(p=>nav.Nearest(new(p.X,0,p.Y)))

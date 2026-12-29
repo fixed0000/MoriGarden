@@ -264,7 +264,7 @@ internal sealed class TamagochiInteractionLayer
         Motion.Reset();
     }
 
-    internal bool Call(Vector3 at)
+    internal bool Call(Vector3 at,float seconds=TamagochiAutonomyExecutor.CallSeconds)
     {
         var a=Autonomy;
         // U.8.4д (decision 2): a meal does not refuse the call (answering interrupts it); 16 m for every Tamagochi.
@@ -280,7 +280,7 @@ internal sealed class TamagochiInteractionLayer
         if (Asleep) a.SetLeapAfterRising(!a.Rest.GroundRest);
         State?.RestCycle.Interrupt(TamagochiWakeCause.Command);
         a.Rest.Cancel(); if (!a.Rising.Active) a.Leisure.Cancel(Art); a.IslandNap.Cancel(Art); ImportedTamagochi.CloseEyes(Art,false); Asleep=false;
-        a.BeginCall(Body.Position); // U.8.4д: follows the player, ends on arrival
+        a.BeginCall(Body.Position,seconds); // U.8.4д: follows the player, ends on arrival
         return true;
     }
 

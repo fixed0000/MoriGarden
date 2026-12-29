@@ -60,7 +60,7 @@ internal static class GeneticsChecks
             check(pet.Genome.Raised==ability && pet.Genome.Ranks[ability] is {First:3,Second:2,Shown:2},"the raised rank can be inherited; the rank it was born with stays written down");
             check(TamagochiGenome.Child(pet.Genome,pet.Genome,new Random(2)).Raised=="","a child has its own cocoon before it");
         }
-        var best=PetState.NewEgg();best.Hatch();best.EnsureStatistics();best.Stat("Run").Grade=5;best.Genome=TamagochiGenome.Founder(best,"Red");best.TrainProgress("Run",3000,new Random(1));best.ChildSeconds=PetState.FirstEvolutionSeconds;
+        var best=PetState.NewEgg();best.Hatch();best.EnsureStatistics();best.Stat("Run").Grade=5;best.Genome=TamagochiGenome.Founder(best,"Red");best.TrainProgress("Run",13000,new Random(1));best.ChildSeconds=PetState.FirstEvolutionSeconds;
         check(best.Evolve() && best.Stat("Run").Grade==5 && best.Genome.Ranks["Run"].First==5,"S is the highest rank");
         int[] Now(PetState p)=>TamagochiStatistics.Names.Select(n=>p.Stat(n).Grade).ToArray();var before=Now(best);best.MoveToStage(PetState.Chaos);check(Now(best).SequenceEqual(before),"the Chaos form raises nothing a second time");
         best.MoveToStage(PetState.Child);best.ChildSeconds=PetState.FirstEvolutionSeconds;best.Evolve();check(Now(best).SequenceEqual(before),"nobody is raised twice in one life");

@@ -49,7 +49,7 @@ public partial class GardenGame
     internal void ShowLifeMoment(PetState state,Node3D body,bool hatched)
     {
         if(OutdoorGarden || zone==GardenZone.Garden)Cinema.Burst(world,body.GlobalPosition+Vector3.Up*.24f,LifeGlow(state,hatched));
-        if(!CinemaRuns || cinema.Active || cinemaQuiet>0 || ShowingScene || paused || transition>=0 || StadiumBlocking || racing || PhotoActive || HidePlaying || teamUi.Choosing || JournalOpen || albumOpen || memoriesOpen || shopOpen || machineOpen || machineOpening || relationshipSubject!=null
+        if(!CinemaRuns || CampBusy || cinema.Active || cinemaQuiet>0 || ShowingScene || paused || transition>=0 || StadiumBlocking || racing || PhotoActive || HidePlaying || teamUi.Choosing || JournalOpen || albumOpen || memoriesOpen || shopOpen || machineOpen || machineOpening || relationshipSubject!=null
             || body.GlobalPosition.DistanceTo(player.GlobalPosition)>13)return;
         cinemaQuiet=25;var view=camera.GlobalPosition-body.GlobalPosition;float yaw=Mathf.Atan2(view.X,view.Z);
         Vector3 At(float turn,float far,float up)=>new(Mathf.Sin(yaw+turn)*far,up,Mathf.Cos(yaw+turn)*far);var head=Vector3.Up*(hatched ? .20f : .27f);
@@ -69,7 +69,7 @@ public partial class GardenGame
         if(Place is not FoxfireMission { Opening:true } fire){bambooShown=false;return;}
         if(bambooShown)return;bambooShown=true;if(!CinemaRuns)return;
         var gate=FoxfireMission.GatePlace;var way=(player.GlobalPosition-gate) with { Y=0 };way=way.LengthSquared()<.5f ? Vector3.Back : way.Normalized();var side=way.Cross(Vector3.Up);
-        PlayScene(new[]{new CinemaShot(gate+way*6.4f+side*2.3f+Vector3.Up*1.5f,gate+way*3+Vector3.Up*1.0f,gate+way*5.6f+side*1.4f+Vector3.Up*1.4f,gate+way*2+Vector3.Up*1.3f,3.0f,50),
+        PlaySceneTogether(new[]{new CinemaShot(gate+way*6.4f+side*2.3f+Vector3.Up*1.5f,gate+way*3+Vector3.Up*1.0f,gate+way*5.6f+side*1.4f+Vector3.Up*1.4f,gate+way*2+Vector3.Up*1.3f,3.0f,50),
             new CinemaShot(gate+way*5.2f-side*.4f+Vector3.Up*1.7f,gate+Vector3.Up*2.2f,gate+way*2.6f+Vector3.Up*1.9f,gate-way*4+Vector3.Up*1.9f,4.4f,54)},"The way behind the gate","The fox lights are home.");
     }
 

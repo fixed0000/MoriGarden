@@ -31,7 +31,7 @@ public partial class GardenGame
             SwitchZone(GardenZone.Expedition);GD.Seed(5);
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
             var team=expeditionTeam!;var nav=team.Navigation;var finds=team.Discoveries;var gate=nav.Nearest(new(0,0,23));
-            Check(finds.Fires.Length==3 && finds.Fires.All(f=>!f.Lit && !f.Interest.Available),"Three camps, no fire is burning");
+            Check(finds.Fires.Length==CampSites.In(WorldCatalog.Meadow).Count() && finds.Fires.All(f=>!f.Lit && !f.Interest.Available),"Every camp of the meadow is there, no fire is burning");
             var failed=new System.Collections.Generic.HashSet<string>();int spares=0;
             foreach(var f in finds.Fires)
             {

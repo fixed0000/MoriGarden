@@ -109,7 +109,7 @@ public partial class ImportedTamagochi : Node3D
         // Keep the current reach until the item executor releases its contact.
         if(TamagochiGrip.Owned(model))return;
         model.TakeFigure(TamagochiFigure.Of(state));
-        model.development=TamagochiFigure.Of(state).Body;model.TakeLook(TamagochiLook.Of(state));
+        model.development=TamagochiFigure.Of(state).Body;model.TakeLook(TamagochiLook.Of(state));model.TakeSprout(TamagochiSprout.Of(state));
         if(!model.tracked && model.softBody!=null)model.softBody.Scale=model.development; // right from the first picture
         TamagochiBody.Apply(model,state,TamagochiFigure.Common(state).Body); // the same room for every specialization of a stage
     }

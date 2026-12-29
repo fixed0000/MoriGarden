@@ -376,6 +376,7 @@ public partial class GardenGame
         else if(handsFull)attention=HandPosition()+Vector3.Up*.12f;
         else if(treeGrip>0 && shakingTree!=null)attention=shakingTree.GlobalPosition+Vector3.Up*1.18f;
         avatarWalk?.UpdateEyes(dt,attention);
-
+        if(offerTime<=0)SwayScarf(dt);
     }
+    private void SwayScarf(float dt)=>avatarWalk?.Scarf(dt,new Vector3(.12f,0,-.10f)+MeadowWind.Along*(MeadowWind.At(player.Position)*3.2f));
 }

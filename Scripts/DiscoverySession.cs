@@ -96,6 +96,8 @@ internal sealed class DiscoverySession
                 else if(PhaseTime>60 || Pet.NavigationFailure>8)system.Cancel(Pet,"blocked");
                 break;
             case DiscoveryPhase.Inspect:
+                // Pushed a hand's breadth aside by a friend: it stays where it is now instead of walking on the spot.
+                if(Pet.NavigationFailure>1.2f)Pet.UpdateGoal(Pet.Body.Position);
                 Item.Interaction?.Work(Pet,PhaseTime,dt);
                 if(PhaseTime>=InspectSeconds)
                 {

@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -330,6 +330,7 @@ public partial class GardenGame : Node3D
         if (loadWarning.Length > 0) Notify(loadWarning, 12);
         RestoreAcademyPresence();
         UpdateUi();
+        if(!testMode)RestoreJourney();
         if(!testMode && OS.GetCmdlineUserArgs().Length==0)OpenTitle();
     }
 
@@ -342,7 +343,7 @@ public partial class GardenGame : Node3D
         UpdateFpsCounter(delta);
         UpdateNeedsDebug((float)delta);
         expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
-            discoveryIndicatorsEnabled && !PhotoActive && !HidePlaying && !paused && transition<0 && !teamUi.Choosing);
+            discoveryIndicatorsEnabled && !CampBusy && !PhotoActive && !HidePlaying && !paused && transition<0 && !teamUi.Choosing);
         var invitation=OnWalk && !paused && transition<0 && !teamUi.Choosing &&
             !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0
             ? expeditionTeam?.Discoveries.PlayerInvitationButton : null;
@@ -354,7 +355,8 @@ public partial class GardenGame : Node3D
         var profileStart=PerformanceTimestamp();
         PollTamagochiEditor(dt);
         MeasureGardenPhase("editor",profileStart);
-        teamUi.Update(expeditionTeam,!paused && transition<0 && !PhotoActive);
+        UpdateCompass((float)delta);
+        teamUi.Update(expeditionTeam,!paused && transition<0 && !PhotoActive && !CampBusy);
         if(transition>=0 && JournalOpen)journal.Close();
         if(OnWalk && transition<0)WatchJournal(dt);
         AdvanceTitle(dt);
@@ -385,7 +387,7 @@ public partial class GardenGame : Node3D
         AdvancePhoto(dt);AdvanceHide(dt);
         if (testMode) PoseSmokeFrame();
         MissionPlayerPose();
-        CheckPortals();
+        CheckPortals();AdvanceGathering();
         UpdateTrainingAnimals(dt);
         if (racing) UpdateRace(dt);
         if (friend.Visible && zone is (GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle))
@@ -398,7 +400,7 @@ public partial class GardenGame : Node3D
             MeasureGardenPhase("save",profileStart);
         }
         profileStart=PerformanceTimestamp();
-        UpdateUi();
+        UpdateUi();AdvanceCamp(dt);
         MeasureGardenPhase("hud",profileStart);
     }
 
@@ -414,7 +416,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!ShowingScene && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
+        if (!ShowingScene && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting && !CampBusy) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
@@ -422,7 +424,7 @@ public partial class GardenGame : Node3D
             ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
         CanInGarden?.Advance((float)delta);
         UpdatePetSession((float)delta);
-        UpdatePickupPose((float)delta);
+        if(Camping)CampHeroPose((float)delta);else UpdatePickupPose((float)delta);
         profileStart=PerformanceTimestamp();
         UpdateEggs((float)delta);
         MeasureGardenPhase("residents",profileStart);
@@ -434,7 +436,7 @@ public partial class GardenGame : Node3D
         MarkSand();
         if(expeditionTeam?.Photo.Shutter==true)photoPending=true;
         UpdateHeldCompanion();
-        expeditionTeam?.PushPlayer(player);
+        if(!Camping)expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
         TamagochiGroundDrawings.Advance((float)delta);
         AdvanceWildlife((float)delta);

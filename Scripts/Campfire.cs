@@ -26,11 +26,19 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
 
     internal static void Build(Node3D world)
     {
-        foreach(var (id,name,at,turn) in Places)
+        foreach(var (id,name,at,turn) in Places)Put(world,id,name,at,turn,WorldCatalog.Meadow);
+    }
+    // The fires that are there only for camps.
+    internal static void BuildCamps(Node3D world,string area)
+    {
+        foreach(var site in CampSites.In(area))if(site.OwnFire)Put(world,site.Id,site.Title,new(site.X,site.Z),site.Yaw,area);
+    }
+    private static void Put(Node3D world,string id,string name,Vector2 at,float turn,string area)
+    {
         {
-            var fire=new Campfire { Name="Campfire",Title=name,Position=new(at.X,WindfallMeadow.Height(at.X,at.Y),at.Y),Rotation=new(0,turn,0) };
+            var fire=new Campfire { Name="Campfire",Title=name,Position=new(at.X,area==WorldCatalog.Cove ? CoastalCove.Height(at.X,at.Y) : ExpeditionArt.Height(at.X,at.Y,area),at.Y),Rotation=new(0,turn,0) };
             fire.Interest=new DiscoveryInterest { Name="Fire",Near=Circle,Spark=new("ffb45a"),LabelHeight=1.72f,Interaction=fire,VisibilityRoot=fire,Available=false,
-                Definition=new(id,DiscoveryKind.Shelter,new(at.X,fire.Position.Y,at.Y),14,.9f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.30f) };
+                Definition=new(id,DiscoveryKind.Shelter,new(at.X,fire.Position.Y,at.Y),14,.9f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.30f,AreaId:area) };
             void Solid(Shape3D shape,Vector3 position,float yaw)
             {
                 var body=new StaticBody3D { Position=position,Rotation=new(0,yaw,0) };body.AddChild(new CollisionShape3D { Shape=shape });fire.AddChild(body);
@@ -147,6 +155,8 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
     private Node3D? bubble;
     internal int Seated=>seats.Count;
     internal Happening Now=>moment.What;
+    // The camp is over: they have sat here long enough and the fire is left to go out.
+    internal void BreakUp(IEnumerable<string> ids){foreach(string id in ids)leftAt[id]=clock+120;Left=Math.Min(Left,25);}
     internal bool Tired(string id)=>clock<leftAt.GetValueOrDefault(id,-1);
     internal string Headline=>moment.What switch
     {

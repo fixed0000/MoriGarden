@@ -37,6 +37,7 @@ internal partial class MeadowGrass : Node3D
         }
         foreach(var (at,radius) in WindfallMeadow.Covers)Spot(at,Mathf.Max(radius*.8f,.26f),radius+.42f);
         foreach(var camp in Campfire.Places)Spot(camp.At,1.15f,2.1f);
+        foreach(var camp in CampSites.In(WorldCatalog.Meadow))if(camp.OwnFire)Spot(new(camp.X,camp.Z),1.15f,2.1f);
         foreach(var bush in BerryBush.Places)Spot(bush.At,.5f,1.2f);
         foreach(var find in MeadowDiscoveries.All.Where(f=>f.Id.StartsWith("meadow/",StringComparison.Ordinal)))Spot(MeadowDiscoveries.Spot(find),.7f,1.7f);
         for(float x=77;x<86;x+=1.5f)for(float z=48;z<59;z+=1.5f)Spot(new(x,z),1.2f,1.9f);

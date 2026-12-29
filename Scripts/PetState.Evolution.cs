@@ -46,9 +46,9 @@ public sealed partial class PetState
     // What one ability has been trained: whole levels and the bar, without the inborn grade (a gifted Pet that never
     // practised has no specialization).
     public int Development(string ability){var s=Stat(ability);return s.Level*100+s.Progress;}
-    public const int SpecializationFloor=100,SpecializationLead=60;
+    public const int SpecializationFloor=1000,SpecializationLead=60;
     public const float SpecializationShare=.2f;
-    // The ability that clearly stands out: at least one whole level of practice, and ahead of the next one by 60 points
+    // The ability that clearly stands out: at least ten whole levels of practice, and ahead of the next one by 60 points
     // of practice and by a fifth of itself. Otherwise Normal. Stamina takes no part.
     [JsonIgnore] public string DominantAbility
     {

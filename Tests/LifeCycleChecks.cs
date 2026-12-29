@@ -12,7 +12,7 @@ internal static class LifeCycleChecks
         string Identity()=>JsonSerializer.Serialize(new{p.Name,p.Personality,p.LearnedPreferences,p.ActivityHabits,p.History,p.SocialLinks,p.Stadium,p.FavoriteFruit,p.FavoriteToy,p.FavoriteInstrument});
         string identity=Identity();check(p.SecondEvolutionProgress==0 && !p.Evolve(),"egg cannot evolve directly or show adult development");
         check(!p.AdvanceLife(10) && p.AdvanceLife(18) && p.LifeStage=="Child" && !p.Hatch(),"one egg timer transition and idempotent hatching");
-        p.TrainProgress("Power",300,new Random(1));
+        p.TrainProgress("Power",1300,new Random(1));
         string before=JsonSerializer.Serialize(p);bool rejected=false;try{p.AdvanceLife(float.NaN);}catch(ArgumentException){rejected=true;}
         check(rejected && JsonSerializer.Serialize(p)==before && !p.AdvanceLife(0),"invalid time is rejected and zero time cannot trigger a transition");
         for(int i=0;i<4;i++)p.FeedBite(i==3);check(p.EvolutionFoodSeconds==210,"existing four-bite fruit acceleration remains 210 child seconds");

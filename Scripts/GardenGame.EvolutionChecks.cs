@@ -27,7 +27,7 @@ public partial class GardenGame
             foreach(var (id,name,color,type,value) in plan)
             {
                 var s=PetState.NewEgg(new Random(name.Length+name[0]));s.Hatch();s.GardenEggs.Clear();s.Name=name;s.Energy=s.Fullness=s.Joy=92;s.AlignmentValue=value;s.Run=400;
-                foreach(string a in TamagochiStatistics.Names)s.Stat(a).Level=3;if(type!="Normal")s.Stat(type).Level=9;
+                foreach(string a in TamagochiStatistics.Names)s.Stat(a).Level=3;if(type!="Normal")s.Stat(type).Level=14;
                 pet.GardenEggs.Add(new GardenEggState{Id=id,Color=color,Hatched=true,Tamagochi=s,X=15+Array.FindIndex(plan,p=>p.Item1==id)*1.3f,Z=14});
             }
             SwitchZone(GardenZone.Lobby);SwitchZone(GardenZone.Garden);await Steps(4);friend.Visible=false;player.Position=new(17.6f,.02f,20);
@@ -117,7 +117,7 @@ public partial class GardenGame
             pet.Form="swift";pet.AlignmentValue=-55;friend.Visible=true;OnLifeChanged();Check(Ask("main",new{evolution=new{cocoon="chaos"}})=="Applied" && pet.InCocoon && friendArt is not ImportedTamagochi,"Mori closes in a Chaos cocoon");
             pet.CocoonSeconds=.05f;await Until(()=>!pet.InCocoon);Check(pet.InChaosForm && pet.Specialization=="Run" && friendArt is ImportedTamagochi && Mathf.IsEqualApprox(friendArt.Scale.Y,1.12f) && toast.Text.Contains("Chaos form"),"Mori emerges: "+toast.Text);
             recentCardTime=0;showStats=true;UpdateUi();Check(formLabel.Text.Contains("Chaos · Run · Dark"),"The card reads: "+formLabel.Text);
-            pet.Form="seed";foreach(string a in PetState.Specializations.Skip(1)){pet.Stat(a).Level=0;pet.Stat(a).Progress=0;}pet.Stat("Power").Level=9;UpdateUi();Check(formLabel.Text.Contains("Child → Power · Dark"),"And of a child: "+formLabel.Text);showStats=false;
+            pet.Form="seed";foreach(string a in PetState.Specializations.Skip(1)){pet.Stat(a).Level=0;pet.Stat(a).Progress=0;}pet.Stat("Power").Level=14;UpdateUi();Check(formLabel.Text.Contains("Child → Power · Dark"),"And of a child: "+formLabel.Text);showStats=false;
             File.WriteAllText(Path.Combine(directory,"evolution-check.json"),JsonSerializer.Serialize(new{passed=true,checks}));GD.Print($"EVOLUTION_CHECK_OK {checks}");GetTree().Quit();
         }
         catch(Exception e){GD.PushError("EVOLUTION_CHECK_FAILED: "+e);GetTree().Quit(1);}

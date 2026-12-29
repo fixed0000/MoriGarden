@@ -48,7 +48,7 @@ public partial class GardenGame
 
     private void CaptureGardenState()
     {
-        CaptureEggShells();
+        CaptureEggShells();CaptureJourney();
         if (zone!=GardenZone.Garden || world==null) return;
         foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
         {

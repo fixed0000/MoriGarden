@@ -13,7 +13,7 @@ public partial class GardenGame
         if (pettedTamagochi is not {} tamagochi) return;
         if (!tamagochi.Autonomy.Touch.Active) { EndPetSession(); return; }
         tamagochi.PetHoldElapsed+=dt;
-        tamagochi.Autonomy.Touch.Held=Held(Key.F) && MovementAxes().IsZeroApprox() && player.Position.DistanceTo(tamagochi.Body.Position)<1.8f;
+        tamagochi.Autonomy.Touch.Held=Held(Key.F) && (Camping || MovementAxes().IsZeroApprox()) && player.Position.DistanceTo(tamagochi.Body.Position)<1.8f;
         pettingTime=.95f-Mathf.PosMod(tamagochi.PetHoldElapsed,.90f);
     }
 
@@ -29,7 +29,7 @@ public partial class GardenGame
         .OrderBy(tamagochi=>tamagochi.Body.Position.DistanceSquaredTo(player.Position)).FirstOrDefault() : null;
     private bool HandsFreeToPet() => !racing && !HandsHoldTamagochi && heldShell==null && heldFruit==null && heldAnimal==null && heldToy==null;
 
-    private void PetFriend()
+    private void PetFriend(TamagochiInteractionLayer? chosen=null)
     {
         if (pettedTamagochi!=null) return;
         // Petting the Tamagochi that is eating the gift stops the meal (no petting bonus).
@@ -40,7 +40,7 @@ public partial class GardenGame
             heldFruit!.Place(meal.Body.Position+meal.Body.Basis.Z*.55f+Vector3.Up*.18f);
             heldFruit=null; eatTime=offerTime=thinkTime=0; FinishOffer();
         }
-        var tamagochi=meal ?? PettableTamagochi();
+        var tamagochi=meal ?? chosen ?? PettableTamagochi();
         if (tamagochi==null) return;
         bool wary=tamagochi.State!.WaryOf();
         Face(tamagochi.Body.Position); tamagochi.Pet(meal!=null);

@@ -25,7 +25,7 @@ public partial class GardenGame
     // Berries for the player: a handful into the free hands, for whoever looks hungry.
     private BerryBush? NearbyBerries()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Bushes
         .Where(b=>b.Berries>=BerryBush.Handful && FlatDistance(player.Position,b.GlobalPosition)<1.45f).OrderBy(b=>FlatDistance(player.Position,b.GlobalPosition)).FirstOrDefault();
-    private Campfire? NearbyFire()=>zone!=GardenZone.Expedition || !HandsAvailable ? null : expeditionTeam?.Discoveries.Fires
+    private Campfire? NearbyFire()=>!OnWalk || CampBusy || !HandsAvailable ? null : expeditionTeam?.Discoveries.Fires
         .FirstOrDefault(f=>f.Left<Campfire.Burns*.6f && FlatDistance(player.Position,f.GlobalPosition)<1.5f);
     private MeadowGifts.Item? NearbyGift()=>zone!=GardenZone.Expedition || !HandsAvailable || expeditionTeam?.Gifts.Offered is not {} gift || FlatDistance(player.Position,gift.Giver.Pet.Body.Position)>MeadowGifts.Reach ? null : gift;
     // Something a Pet has brought: it goes into the journal, the hands stay free.

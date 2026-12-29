@@ -144,6 +144,12 @@ internal sealed partial class DiscoverySystem
             pet.Busy || pet.FollowingOrder || !pet.ReadyForDiscovery || state.Energy<15 || Pressed(state,fire.Interest))return false;
         var t=TamagochiPersonalityActivityWeights.Normalize(state.Personality);
         if(pet.Random.NextDouble()>Math.Clamp(.42+.16*t.Chatty-.22*t.Solitude-.12*t.Energetic+(60-state.Energy)*.006+.22*MeadowNight.Dark,.08,.9))return false;
+        return SitByFire(pet,fire);
+    }
+    // Sits down by a burning fire with whoever is there already.
+    internal bool SitByFire(ExpeditionCompanion pet,Campfire fire)
+    {
+        var state=pet.Pet.State;if(sessions.ContainsKey(pet.Pet.Id) || !fire.Lit || fire.Tired(pet.Pet.Id) || Pressed(state,fire.Interest))return false;
         var thought=TamagochiDecisionEngine.Deliberate(state,new("Campfire","Company",.1f,.8f,0,.05f,.02f,1));
         var plan=new DiscoveryPlan(DiscoveryChoice.Approach,thought,false,false)
             { Decision=new("Expedition / Campfire",new(new("Campfire",fire.Interest.Definition.Id,TamagochiFeasibility.Routine,"A fire is burning",Campfire.Stay(state)),state.Energy<45 ? "Tired: rests by the fire" : "Sits down with the others by the fire"),Array.Empty<TamagochiOptionScore>(),thought,Status:"Committed") };

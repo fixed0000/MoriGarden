@@ -9,7 +9,7 @@ public partial class GardenGame
     private ExpeditionTeamUi teamUi=null!;
     private void BuildTeamUi()
     {
-        teamUi=new ExpeditionTeamUi();AddChild(teamUi);
+        BuildCompass();BuildCampUi();teamUi=new ExpeditionTeamUi();AddChild(teamUi);
         teamUi.Order=command=>{if(OnWalk && !paused && transition<0)expeditionTeam?.Command(command,player.Position);};
     }
     // Walking with a team: every expedition, and the beach when somebody came along.

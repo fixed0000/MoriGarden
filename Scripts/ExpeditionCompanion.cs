@@ -209,6 +209,8 @@ internal sealed partial class ExpeditionCompanion
         if(!route.Goal.HasValue)return;
         steering.ClearRoute(reason);
     }
+    // The time that is left for what it does now (the camp counts it from the arrival, not from the start of the way).
+    internal void Stay(float seconds)=>Remaining=seconds;
     internal void HoldSocial(float seconds=8) => Remaining=Mathf.Max(Remaining,seconds);
     // Picked up: whatever it was doing (a walk, a thought, a water crossing, resting) simply stops; no
     // result of an unfinished action is recorded. Needs and mood keep running while it is held.
@@ -321,7 +323,8 @@ internal sealed partial class ExpeditionCompanion
         {
             if(!inWater && member.waterTrip==null && member.bath==null && member.StepCrossing(dt,Navigation,Team))return false;
             if(!inWater && TraverseWater(dt))return false;
-            if(!member.MoveToTarget(dt,Navigation,PlayerPosition))member.PresentAtTarget(dt,Navigation);
+            bool standing=!member.MoveToTarget(dt,Navigation,PlayerPosition);if(standing)member.PresentAtTarget(dt,Navigation);
+            member.StepCry(dt,PlayerPosition,standing);
             usingGroundRoute=member.route.Goal.HasValue;
             return false;
         }
@@ -330,9 +333,10 @@ internal sealed partial class ExpeditionCompanion
     internal void ChooseIntent(ExpeditionTeam team,Vector3 player)
     {
         Partner=null;
+        if(team.Camp is {} camp){camp.Choose(this);return;}
         var (facts,anyFriend)=team.DecisionCompany(this);
         var intent=ExpeditionDecisions.Choose(Pet.State,anyFriend,Random,team.Navigation.Safe(Body.Position),
-            team.Order==ExpeditionOrder.Follow,team.PlayerMovingWithFollowOrder,out var decision);
+            team.MayFollow(this),team.MustFollow(this),out var decision);
         Pet.State.ExpeditionDecision=decision;
         var plan=team.PlanIntentTarget(this,player,intent,decision,facts,anyFriend);
         SetIntent(plan.Intent,plan.Goal,plan.Seconds,plan.Intent==ExpeditionIntent.Explore || plan.Partner!=null,plan.Thought);
@@ -403,6 +407,7 @@ internal sealed partial class ExpeditionCompanion
     {
         var state=Pet.State;
         Move(Vector3.Zero,state,false,false,dt);
+        if(fieldFrame?.Team?.Camp is {} camp && camp.Present(this,dt))return;
         if(Intent is ExpeditionIntent.Rest or ExpeditionIntent.Sleep)
         {
             if(!lying && !CanRestOnSupport(nav))
@@ -464,7 +469,7 @@ internal sealed partial class ExpeditionCompanion
         toward=steering.Steer(Body,toward,dt,player);
         var ahead=Body.Position+toward.Normalized()*.35f;ahead.Y=nav.Height(ahead.X,ahead.Z)+.02f;
         if(nav.Water.Depth(new(ahead.X,ahead.Z))>.015f)toward=Vector3.Zero;
-        bool running=TamagochiPlayerCall.Runs(TamagochiActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length()) || Play!=null && !Tiptoe && delta.Length()>.5f;
+        bool running=TamagochiPlayerCall.Runs(TamagochiActionContext.Expedition,AnsweringCall,Intent==ExpeditionIntent.Follow,delta.Length()) && !ExpeditionFollowing.Tired(state) || Play!=null && !Tiptoe && delta.Length()>.5f;
         bool moving=Move(toward,state,running,false,dt);
         phase+=motion.GroundSpeed*dt*5.4f;
         ImportedTamagochi.MovePose(Art,phase,moving,false,false,motion.Sprinting,motion.Airborne,motion.GuidedFlight);

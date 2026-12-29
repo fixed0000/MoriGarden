@@ -26,7 +26,7 @@ public partial class GardenGame
             var main=pet;var other=resident.Tamagochi!;string residentId=resident.Data.Id,color=resident.Data.Color;
             var originalIds=pet.GardenEggs.Select(e=>e.Id).ToArray();
             void Prepare(PetState p,string skill)
-            {p.Form="seed";p.IsEgg=true;p.EggSeconds=.05f;p.CocoonSeconds=p.ChildSeconds=p.AdultSeconds=p.EvolutionFoodSeconds=0;p.AgeSeconds=0;p.RecentAnimalSkill=skill;p.Stat(skill).Level=Math.Min(99,PetState.Specializations.Skip(1).Max(n=>p.Stat(n).Level)*2+3);p.Fullness=p.Energy=95;p.Fun=100;p.SocialNeed=85;p.CourtshipReadiness=0;p.BloomRemaining=0;}
+            {p.Form="seed";p.IsEgg=true;p.EggSeconds=.05f;p.CocoonSeconds=p.ChildSeconds=p.AdultSeconds=p.EvolutionFoodSeconds=0;p.AgeSeconds=0;p.RecentAnimalSkill=skill;p.Stat(skill).Level=Math.Min(99,PetState.Specializations.Skip(1).Max(n=>p.Stat(n).Level)*2+13);p.Fullness=p.Energy=95;p.Fun=100;p.SocialNeed=85;p.CourtshipReadiness=0;p.BloomRemaining=0;}
             Prepare(main,"Swim");Prepare(other,"Power");resident.Data.Hatched=false;friendArt.QueueFree();friendArt=BuildLifeArt();resident.RefreshArt();
             string Identity(PetState p)=>JsonSerializer.Serialize(new{p.Name,p.Personality,p.LearnedPreferences,p.ActivityHabits,p.History,p.SocialLinks,p.Stadium,p.Athletics,p.Wildlife,p.FavoriteFruit,p.FavoriteToy,p.FavoriteInstrument,p.LikesToyCars});
             string x=Identity(main),y=Identity(other);int shells=pet.GardenEggShells.Count;

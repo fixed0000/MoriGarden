@@ -26,7 +26,7 @@ internal static class TamagochiSounds
         float envelope=Mathf.SmoothStep(0,.045f,beat)*(1-Mathf.SmoothStep(.17f,.28f,beat));
         return envelope*(.50f*Mathf.Sin(Mathf.Tau*hz*beat)+.10f*Mathf.Sin(Mathf.Tau*hz*beat*2)+.045f*noise);
     });
-    private static readonly AudioStreamWav Voice=Render(.36f,(t,noise)=>
+    internal static readonly AudioStreamWav Voice=Render(.36f,(t,noise)=>
     {
         float glide=Mathf.Tau*(410*t+330*t*t+Mathf.Sin(t*16)*.18f);
         float envelope=Mathf.SmoothStep(0,.038f,t)*(1-Mathf.SmoothStep(.19f,.36f,t));

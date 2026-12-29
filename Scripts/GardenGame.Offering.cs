@@ -19,7 +19,7 @@ public partial class GardenGame
             return;
         }
 
-        bool walking=MovementAxes().LengthSquared()>.01f;
+        bool walking=!Camping && MovementAxes().LengthSquared()>.01f;
         bool Faces(Vector3 at,float range)
         {
             Vector3 delta=at-player.Position; delta.Y=0;
@@ -100,7 +100,7 @@ public partial class GardenGame
             // A short step nearer: the hands must come to the paws.
             var toReceiver=subject.Position-player.Position;toReceiver.Y=0;
             float nearer=Mathf.Clamp(toReceiver.Length()-OfferReach,0,Mathf.Min(dt,.05f)*1.6f);
-            if(nearer>0)player.MoveAndCollide(toReceiver.Normalized()*nearer);
+            if(nearer>0 && !Camping)player.MoveAndCollide(toReceiver.Normalized()*nearer);
             if (heldFruit!=null)
             {
                 Vector3 toPlayer=player.Position-subject.Position;
@@ -108,14 +108,17 @@ public partial class GardenGame
                     Mathf.Atan2(toPlayer.X,toPlayer.Z),1-Mathf.Exp(-21*dt)),0);
             }
             offerLean=Mathf.SmoothStep(0,1,Mathf.Clamp(progress/.83f,0,1));
-            avatarWalk?.UpperBody(.80f*offerLean,0);
-            playerArt.Position=new(0,-BodyDrop(.54f)*offerLean,0);
-            avatarWalk?.Crouch(-playerArt.Position.Y);
+            if(!Camping)
+            {
+                avatarWalk?.UpperBody(.80f*offerLean,0);
+                playerArt.Position=new(0,-BodyDrop(.54f)*offerLean,0);
+                avatarWalk?.Crouch(-playerArt.Position.Y);
+            }
             var receiverFront=Vector3.Back.Rotated(Vector3.Up,subject.Rotation.Y);
             var pawGrip=subject.Position+Vector3.Up*.16f+receiverFront*.19f;
             ImportedTamagochi.ReceivePose(art,Mathf.SmoothStep(0,1,Mathf.Clamp((progress-.50f)/.46f,0,1)));
             avatarWalk?.Arms(true,0,0);
-            avatarWalk?.ReachWithHands(pawGrip,Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y),offerLean,.065f);
+            avatarWalk?.ReachWithHands(pawGrip,Vector3.Right.Rotated(Vector3.Up,player.Rotation.Y),offerLean,.065f);SwayScarf(dt);
             var handoff=HandPosition();
             heldFruit?.Hold(handoff);
             heldToy?.Hold(handoff);heldShell?.Hold(handoff);

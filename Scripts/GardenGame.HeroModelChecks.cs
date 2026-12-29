@@ -80,6 +80,23 @@ public partial class GardenGame
             Stand(open,0);float ground=player.Position.Y;
             foreach(string side in new[]{"L","R"})Check(Mathf.Abs(At("Foot_"+side).Y-ground-Rest("Foot_"+side))<.03f,$"standing, the {side} foot is on the ground ({At("Foot_"+side).Y-ground-Rest("Foot_"+side):0.000})");
             await Shot("stand",.35f);
+            if(walk.HasScarf)await ScarfMoves();else Check(gardener==PersonLooks.Girl,"only the heroine has no loose scarf");
+            async Task ScarfMoves()
+            {
+                float worst=0;Vector3 Ends(){worst=Math.Max(worst,Math.Max(walk.ScarfGap(0),walk.ScarfGap(1)));return (walk.ScarfEnd(0)+walk.ScarfEnd(1))/2;}
+                Stand(open+Vector3.Left*4,Mathf.Pi/2);var calm=Vector3.Zero;float drift=0;for(int i=0;i<120;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);var e=Ends();if(i==0)calm=e;drift=Math.Max(drift,e.DistanceTo(calm));}
+                Check(Ends().Length()<.06f && drift is >.001f and <.05f,$"standing, the scarf hangs and only stirs ({Ends().Length():0.000} m from its place, {drift:0.000} m of movement)");
+                float back=0;for(int i=0;i<90;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);var e=Ends();if(i is >=30 and <60)back+=e.Z/30;if(i==60)await Shot("scarf-walk",-1.6f);}
+                Check(back<-.05f,$"walking, its ends stay behind ({-back:0.00} m)");
+                Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=true});Input.FlushBufferedEvents();float fast=0;Stand(open+Vector3.Left*4,Mathf.Pi/2);
+                for(int i=0;i<90;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);var e=Ends();if(i is >=30 and <60)fast+=e.Z/30;if(i==60)await Shot("scarf-run",-1.6f);}
+                Input.ParseInputEvent(new InputEventKey{PhysicalKeycode=Key.Shift,Keycode=Key.Shift,Pressed=false});Input.FlushBufferedEvents();
+                Check(fast<back-.02f,$"running, they stream further back ({-fast:0.00} m)");
+                verticalSpeed=7;float up=0;for(int i=0;i<45;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);up=Math.Max(up,Ends().Y);if(i==36)await Shot("scarf-fall",-1.6f);}
+                Check(up>.02f,$"in a fall they lift ({up:0.00} m)");
+                for(int i=0;i<150;i++){MovePlayer(dt,Vector3.Zero);UpdatePickupPose(dt);Ends();}
+                Check(Ends().Length()<.06f && worst<.012f,$"standing again, they hang as before ({Ends().Length():0.000} m); never inside the back ({worst:0.000} m)");
+            }
             // ---- Walking and running: feet on the ground, without sliding, bending knees.
             async Task Gait(string name,bool run,bool carry)
             {

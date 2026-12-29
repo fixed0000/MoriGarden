@@ -105,6 +105,8 @@ if(Array.IndexOf(args,"--individuality-check")>=0){IndividualityChecks.Run(Check
 if(Array.IndexOf(args,"--karate-measure")>=0){KarateMeasure.Run(Array.IndexOf(args,"styles")>=0);return;}
 if(Array.IndexOf(args,"--championship-check")>=0){ChampionshipChecks.Run(Check);Console.WriteLine($"CHAMPIONSHIPS_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--character-check")>=0){CharacterChecks.Run(Check);Console.WriteLine($"CHARACTERS_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--evolution-check")>=0){EvolutionChecks.Run(Check);Console.WriteLine($"EVOLUTION_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--following-check")>=0){FollowingChecks.Run(Check);Console.WriteLine($"FOLLOWING_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
 ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
@@ -136,6 +138,7 @@ TamagochiDancingChecks.Run(Check);
 TamagochiSocialMemoryChecks.Run(Check);
 TamagochiPlayerActionsChecks.Run(Check);
 EvolutionChecks.Run(Check);
+FollowingChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
 PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);
@@ -189,7 +192,7 @@ var egg = PetState.NewEgg();
 Check(!egg.CanAct && !egg.AdvanceLife(10), "Egg remains until hatch time");
 Check(egg.AdvanceLife(18) && egg.LifeStage == "Child", "Egg hatches while time advances");
 var child = new PetState { Care = 10 };
-for (int i = 0; i < 3; i++) child.TrainWithAnimal("Swim");
+for (int i = 0; i < 30; i++) child.TrainWithAnimal("Swim");
 Check(!child.AdvanceLife(PetState.FirstEvolutionSeconds-1) && child.LifeStage == "Child", "Child remains young before three garden hours");
 Check(child.AdvanceLife(1) && child.InCocoon && !child.Feed(), "Growing child enters cocoon");
 Check(child.AdvanceLife(9) && child.LifeStage == "Adult" && child.Form == "tide", "The practice of the whole childhood shapes the adult form");

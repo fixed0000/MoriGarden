@@ -103,9 +103,9 @@ internal partial class MeadowMap : Control
         {
             var p=Place(light.At)+new Vector2(0,1.5f*Mathf.Sin(Time.GetTicksMsec()*.004f+light.At.X));DrawColoredPolygon(new[]{p+new Vector2(-5,1),p+new Vector2(-2.5f,-5),p+new Vector2(0,-11),p+new Vector2(3,-5),p+new Vector2(5,1),p+new Vector2(0,5)},Ink);DrawColoredPolygon(new[]{p+new Vector2(-3.4f,.8f),p+new Vector2(-1.6f,-4),p+new Vector2(0,-8),p+new Vector2(1.9f,-4),p+new Vector2(3.4f,.8f),p+new Vector2(0,3.4f)},new("6fc3f2"));
         }
-        foreach(var camp in Campfire.Places)
+        foreach(var camp in CampSites.In(WorldCatalog.Meadow))
         {
-            var p=Place(camp.At);DrawLine(p+new Vector2(-6,6),p+new Vector2(6,3),Ink,3.4f);DrawLine(p+new Vector2(6,6),p+new Vector2(-6,3),Ink,3.4f);
+            var p=Place(new(camp.X,camp.Z));DrawLine(p+new Vector2(-6,6),p+new Vector2(6,3),Ink,3.4f);DrawLine(p+new Vector2(6,6),p+new Vector2(-6,3),Ink,3.4f);
             DrawColoredPolygon(new[]{p+new Vector2(-5,2),p+new Vector2(-3,-4),p+new Vector2(-1,-2),p+new Vector2(1,-9),p+new Vector2(4,-3),p+new Vector2(5,2)},new("e8662c"));DrawColoredPolygon(new[]{p+new Vector2(-2.4f,2),p+new Vector2(.8f,-4),p+new Vector2(2.6f,2)},new("ffd35c"));
         }
         foreach(var (at,color) in Food)

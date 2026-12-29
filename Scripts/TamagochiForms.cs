@@ -30,7 +30,7 @@ internal readonly record struct TamagochiLook(string Stage,string Type,string Mo
     // Body, paws, crest. Only a Normal Pet changes its colour with its Alignment; one of another colour keeps it whatever
     // it grows into. Mono-tone is that one colour all over, Two-tone adds a second one to paws and crest: cream for a
     // child, the colour of the specialization for a grown Pet.
-    internal (Color Main,Color Paws,Color Crest) Colours(TamagochiCoat coat)
+    internal (Color Main,Color Paws,Color Crest) Colours(TamagochiCoat coat,float mood=0)
     {
         bool chaos=Stage==PetState.Chaos;Color accent=Accent;
         if(coat.Pigment is {} own)
@@ -46,6 +46,8 @@ internal readonly record struct TamagochiLook(string Stage,string Type,string Mo
         {
             "Light"=>new Color(chaos ? "efe8e2" : "f0d9d6"),"Dark"=>new Color(chaos ? "3d3953" : "6d4d68"),_=>ImportedTamagochi.DefaultSkin // pink as it was born
         };
+        // A child of the ordinary colour turns towards its Alignment little by little.
+        if(!Grown && mood!=0)main=main.Lerp(mood>0 ? new Color("f4e6e2") : new Color("8d6784"),.55f*Mathf.Abs(mood));
         if(!coat.TwoTone)return (main,main,main);
         if(!Grown)return (main,ImportedTamagochi.DefaultPaws,main);
         return Mood switch
@@ -132,7 +134,7 @@ public partial class ImportedTamagochi
     private void DrawLook()
     {
         if(FindChild("HeadPivot",true,false) is not Node3D pivot || pivot.GetNodeOrNull<MeshInstance3D>("Head_1") is not {} plain)return;
-        var (main,paws,crest)=look.Colours(coat);
+        var (main,paws,crest)=look.Colours(coat,sproutTint/(float)TintSteps);
         var crested=pivot.GetNodeOrNull<MeshInstance3D>(CrestedHead);
         if(look.Grown)
         {
@@ -143,7 +145,7 @@ public partial class ImportedTamagochi
         plain.Layers=look.Grown ? 0u : 1u;
         // The skin: an ordinary child keeps the paint it was made with; one colour all over needs no picture.
         bool plainCoat=coat.Pigment!=null && !coat.TwoTone;
-        var skin=plainCoat ? PigmentPaint(main,coat.Shiny) : look.Grown || coat!=TamagochiCoat.Default ? TamagochiForms.Skin(false,main,paws,look.Tip(coat),coat.Shiny) : null;
+        var skin=plainCoat ? PigmentPaint(main,coat.Shiny) : look.Grown || coat!=TamagochiCoat.Default || sproutTint!=0 && coat.Pigment==null ? TamagochiForms.Skin(false,main,paws,look.Tip(coat),coat.Shiny) : null;
         if(crested!=null && look.Grown)crested.MaterialOverride=plainCoat ? skin : TamagochiForms.Skin(true,main,crest,look.Tip(coat),coat.Shiny);
         foreach(var part in FindChild("HeadPivot",true,false).GetParent().FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>())
             if(IsSkin(part))part.MaterialOverride=skin;

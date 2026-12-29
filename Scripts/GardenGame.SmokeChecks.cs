@@ -671,7 +671,7 @@ public partial class GardenGame
         for (int f=0;f<120 && moriInFlight;f++) MoveFriend(1f/60); // U.8.5в: set down the shared way, it hatches as it lands
         if (pet.IsEgg || !pet.CanAct) throw new Exception("Rocked egg did not hatch on placement");
         pet.Care = 10;
-        for (int i=0;i<3;i++) pet.TrainWithAnimal("Power");
+        for (int i=0;i<30;i++) pet.TrainWithAnimal("Power");
         if (!pet.AdvanceLife(PetState.FirstEvolutionSeconds) || !pet.InCocoon) throw new Exception("Cocoon did not form");
         OnLifeChanged();
         var cocoonSave = SaveStore.Load(savePath,out _);
@@ -1952,6 +1952,9 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--hall-review")){RunHallReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--plaza-review")){RunPlazaReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--firefly-check")){RunFireflyCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--following-check")){RunFollowingCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Any(a=>a is "--camp-check" or "--camp-review")){RunCampCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--sprout-check")){RunSproutCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pastime-check")){RunPastimeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meeting-check")){RunMeetingCheck();return true;}
