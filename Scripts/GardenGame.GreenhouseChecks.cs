@@ -42,6 +42,8 @@ public partial class GardenGame
         void Travel(Vector3 point)
         {
             portalCooldown=0;player.Position=new(0,0,10);CheckPortals();player.Position=point;CheckPortals();
+            // Before the way to another place everybody comes to the player.
+            for(int i=0;i<60*120 && transition<0 && GatheringTeam;i++){expeditionTeam!.Step(1f/60,player.Position,camera);AdvanceGathering();}
             if(transition<0)throw new Exception("Site portal failed");AdvanceTransition(.36f);AdvanceTransition(.36f);
         }
         try
