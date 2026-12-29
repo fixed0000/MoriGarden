@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -329,6 +329,7 @@ public partial class GardenGame : Node3D
         if (loadWarning.Length > 0) Notify(loadWarning, 12);
         RestoreAcademyPresence();
         UpdateUi();
+        if(!testMode && OS.GetCmdlineUserArgs().Length==0)OpenTitle();
     }
 
     public override void _Process(double delta)
@@ -353,6 +354,7 @@ public partial class GardenGame : Node3D
         teamUi.Update(expeditionTeam,!paused && transition<0 && !PhotoActive);
         if(transition>=0 && JournalOpen)journal.Close();
         if(OnWalk && transition<0)WatchJournal(dt);
+        AdvanceTitle(dt);
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
         // G.3A: the academy's clock runs in active game time in every area (not while paused,
@@ -408,7 +410,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
+        if (!titleOpen && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);

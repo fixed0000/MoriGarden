@@ -1,4 +1,4 @@
-"""Render the eight original location scores. See docs/world-music.md."""
+"""Render the seven location scores played by a sound font (karate and the Hidden Shrine: render_lead_sheets.py). See docs/world-music.md."""
 import argparse
 from pathlib import Path
 import random
@@ -31,17 +31,13 @@ GREENHOUSE = ("forgotten-greenhouse", 72, 3, (0, 10, 43, 89, 8), "waltz",
     [[7,14,10,7], [14,17,15,10], [7,10,14,17], [19,14,10,6,7]])
 STADIUM = ("stadium", 124, 4, (62, 5, 33, 28, 56), "funk", (), ())
 RACE = ("race", 148, 4, (81, 80, 38, 87, 14), "race", (), ())
-KARATE = ("karate", 132, 4, (86, 27, 39, 90, 62), "half",
-    ["Cm Af Fm Gd Cm Bd Df Gd", "Fm Df Cm Gd Bf Fm Af Gd",
-     "Cm Bf Af Fm Cm Fs Df Gd", "Af Gd Cm Bd Df Fm Fs Gd"],
-    [[12,15,13,10,7], [10,12,17,15], [15,22,18,15,12], [18,15,13,7,6]])
 # G.3A: Tamagochi Academy, a calm classroom stroll in C major: a flute lead (the first lesson), celesta
 # arpeggios, a walking upright bass, a choir pad in the middle sections and a clarinet answer.
 ACADEMY = ("tamagochi-academy", 100, 4, (73, 8, 32, 52, 71), "lesson",
     ["Cj Am Dm Gd Cj Em Fj Gd", "Fj Gd Em Am Dm Gd Cj Cj",
      "Am Em Fj Cj Dm Gs Em Gd", "Fj Em Dm Gd Cj Am Gs Gd"],
     [[12,14,16,19,16], [16,14,12,9], [7,9,12,14,12], [19,16,14,12,7]])
-SCORES = (PLAZA, COAST, MEADOW, GREENHOUSE, STADIUM, RACE, KARATE, ACADEMY)
+SCORES = (PLAZA, COAST, MEADOW, GREENHOUSE, STADIUM, RACE, ACADEMY)
 ROOTS = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
 VOICES = dict(j=(4,7,11,14), m=(3,7,10,14), s=(5,7,10,14), d=(4,7,10,13), f=(3,6,10,13))
 RHYTHMS = {
@@ -50,7 +46,6 @@ RHYTHMS = {
     "pastoral": ((0,1,2.5,3,4.5), (0,1,2,3,4,5), (0,3,4.5)),
     "waltz": ((0,.75,1.5,2.25,2.65), (0,1,2), (0,2)),
     "funk": ((0,.75,1.25,2.5,3.25), (.5,1.75,2.5,3.5), (0,.75,1.5,2,3.25)),
-    "half": ((0,.5,1.5,2.75,3.5), (0,1.5,2.75), (0,.75,1.5,2,3)),
     "lesson": ((0,1,1.5,2,3), (0,.5,1,1.5,2,2.5,3,3.5), (0,2,3)),
 }
 FORM = (0, 1, 0, 2, 1, 2, 0, 3)
@@ -105,7 +100,7 @@ def arrange(score):
                 selected = (voicing[index % 4],) if style in ("pastoral","waltz","lesson") else voicing[:3]
                 for interval in selected:
                     note(1, chord_root+interval, origin+offset, (nxt-offset)*.8, 47 if len(selected)>1 else 59)
-            if style in ("pastoral","waltz","half") or section in (1,3):
+            if style in ("pastoral","waltz") or section in (1,3):
                 for interval in voicing[:3]:
                     note(3, 48+root+interval, origin, beats*.96, 37)
             for index, offset in enumerate(bass):
@@ -114,15 +109,15 @@ def arrange(score):
                 if style=="swing":
                     interval = (0,voicing[0],7,10)[index%4]
                 note(2, 36+root+interval, origin+offset, (nxt-offset)*.85, 69 if index==0 else 58)
-            if style in ("swing","bossa","funk","half"):
+            if style in ("swing","bossa","funk"):
                 for index in range(beats*2):
                     offset = index/2
                     if style=="swing" and index%2:
                         offset += .16
                     note(9, 42 if style!="bossa" else 70, origin+offset, .09, 37+index%2*10)
-                for offset in ((0,2,2.75) if style=="half" else (0,2)):
-                    note(9, 36, origin+offset, .12, 75 if style in ("half","funk") else 51)
-                for offset in ((2,) if style=="half" else (1,3)):
+                for offset in (0,2):
+                    note(9, 36, origin+offset, .12, 75 if style=="funk" else 51)
+                for offset in (1,3):
                     note(9, 37 if style in ("swing","bossa") else 38, origin+offset, .13, 55)
             elif bar%2==0:
                 note(9, 69, origin+beats-1, .2, 32)

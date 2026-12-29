@@ -45,11 +45,11 @@ public partial class GardenGame
         using var settings=new ConfigFile();
         if(settings.Load(DisplaySettingsPath)==Error.Ok)
             renderDistance=(RenderDistance)Mathf.Clamp(settings.GetValue("graphics","render_distance",(int)RenderDistance.High).AsInt32(),0,3);
-        Text(pauseMenu,"Render Distance",16,new(22,244,196,38),GardenArt.Ink);
-        var options=new OptionButton { Name="RenderDistance",Position=new(228,239),Size=new(206,38) };
+        GameMenu.Say(settingsPage,"Render Distance",16,new(32,261,240,38),GameMenu.Ink);
+        var options=new OptionButton { Name="RenderDistance",Position=new(288,256),Size=new(260,38) };
         foreach(var label in System.Enum.GetNames<RenderDistance>())options.AddItem(label);
         options.Select((int)renderDistance);
-        pauseMenu.AddChild(options);
+        settingsPage.AddChild(options);
         options.ItemSelected+=index=>
         {
             renderDistance=(RenderDistance)index;

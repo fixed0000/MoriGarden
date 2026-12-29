@@ -1943,6 +1943,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--menu-check"))RunMenuCheck(); // the garden goes on as in play
         if(OS.GetCmdlineUserArgs().Contains("--shrine-check")){RunShrineCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sand-check")){RunSandCheck();return true;}
@@ -2024,6 +2025,7 @@ public partial class GardenGame
     // Scripted --smoke-test frames (screenshots, zone hops). Returns false when the frame must stop.
     private bool AdvanceSmokeFrame()
     {
+        if(menuCheckStarted)return true;
         if (testMode && ++frame == 12)
         {
             try { RunSmokeChecks(); }

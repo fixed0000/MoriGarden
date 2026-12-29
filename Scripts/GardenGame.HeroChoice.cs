@@ -21,11 +21,11 @@ public partial class GardenGame
 
     private void AddHeroSetting()
     {
-        Text(pauseMenu,"Gardener",16,new(22,342,196,38),GardenArt.Ink);
-        var options=new OptionButton { Name="Gardener",Position=new(228,337),Size=new(206,38) };
+        GameMenu.Say(settingsPage,"Gardener",16,new(32,205,240,38),GameMenu.Ink);
+        var options=new OptionButton { Name="Gardener",Position=new(288,200),Size=new(260,38) };
         foreach(var (_,title) in HeroModels.Choices)options.AddItem(title);
         options.Select(Math.Max(0,Array.FindIndex(HeroModels.Choices,c=>c.Id==gardener)));
-        pauseMenu.AddChild(options);
+        settingsPage.AddChild(options);
         options.ItemSelected+=index=>
         {
             if(WearHero(HeroModels.Choices[(int)index].Id))SaveDisplaySetting("hero","look",gardener);

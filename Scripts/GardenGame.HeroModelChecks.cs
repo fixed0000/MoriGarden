@@ -44,7 +44,7 @@ public partial class GardenGame
                 GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,name+".png"));
             }
             // ---- The choice in the pause menu: the other model takes the place of this one, and the choice is kept.
-            var choice=pauseMenu.GetNode<OptionButton>("Gardener");string wished=OS.GetEnvironment("MORI_HERO")=="heroine" ? PersonLooks.Girl : PersonLooks.Boy;
+            var choice=settingsPage.GetNode<OptionButton>("Gardener");string wished=OS.GetEnvironment("MORI_HERO")=="heroine" ? PersonLooks.Girl : PersonLooks.Boy;
             float Eyes()=>avatarWalk!.Skeleton.GetBoneGlobalRest(avatarWalk.Skeleton.FindBone("eye.L")).Origin.Y;
             var eyeHeights=new Dictionary<string,float>{[gardener]=Eyes()};
             foreach(var other in HeroModels.Choices.Where(c=>c.Id!=wished).Concat(HeroModels.Choices.Where(c=>c.Id==wished)))

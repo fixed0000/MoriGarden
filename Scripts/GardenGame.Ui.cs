@@ -95,37 +95,9 @@ public partial class GardenGame
         Panel(ui, new(24, 741, 1232, 40), new("304e49"));
         controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause", 14,
             new(40, 752, 1205, 28), new("f3ecd8"));
-        pauseMenu=Panel(ui,new(407,172,466,391),new("fff5df"));
-        pauseMenu.MouseFilter=Control.MouseFilterEnum.Stop;
-        Text(pauseMenu,"PAUSED",25,new(22,12,422,35),GardenArt.Ink);
-        AddPauseButton(pauseMenu,"Save Game",new(22,65),() => ShowSlotMenu(SlotMode.Save));
-        AddPauseButton(pauseMenu,"Load Game",new(236,65),() => ShowSlotMenu(SlotMode.Load));
-        AddPauseButton(pauseMenu,"Resume",new(22,124),() => { pausedByFocus=paused=false; UpdateUi(); });
-        AddPauseButton(pauseMenu,"Exit Game",new(236,124),() => { Save(); GetTree().Quit(); });
-
-        AddDiscoveryIndicatorSetting();
-        AddRenderDistanceSetting();
-        AddMusicVolumeSetting();
-        AddHeroSetting();
-
-        slotMenu=Panel(ui,new(365,123,550,530),new("fff5df"));
-        slotMenu.MouseFilter=Control.MouseFilterEnum.Stop;
-        slotTitle=Text(slotMenu,"",24,new(22,12,506,38),GardenArt.Ink);
-        saveSlots=new ItemList { Position=new(22,61),Size=new(506,330),MaxColumns=2,
-            SameColumnWidth=true,FixedColumnWidth=235 };
-        saveSlots.ItemSelected+=_=>RefreshSlotButton();
-        slotMenu.AddChild(saveSlots);
-        slotAction=AddPauseButton(slotMenu,"",new(22,411),() =>
-        {
-            if (slotMode==SlotMode.Save) SaveToSlot();
-            else if (slotMode==SlotMode.Load) LoadFromSlot();
-        });
-        AddPauseButton(slotMenu,"Back",new(316,411),() => ShowSlotMenu(SlotMode.Closed));
-        slotMessage=Text(slotMenu,"",14,new(22,468,506,40),GardenArt.Ink);
-        slotMessage.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        RefreshSaveSlots();
         fade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(fade); fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        BuildMenu();
 
     }
 
@@ -223,7 +195,7 @@ public partial class GardenGame
         slotMode=mode;
         if (mode!=SlotMode.Closed)
         {
-            slotTitle.Text=mode==SlotMode.Save ? "SAVE GAME" : "LOAD GAME";
+            slotTitle.Text=mode==SlotMode.Save ? "Save Game" : "Load Game";
             slotAction.Text=mode==SlotMode.Save ? "Save to Slot" : "Load Slot";
             RefreshSaveSlots();
         }
@@ -252,7 +224,7 @@ public partial class GardenGame
         slotMessage.Text="";
     }
 
-    private void SaveToSlot()
+    private bool SaveToSlot()
     {
         int selected=SelectedSlot;
         CaptureGardenState();
@@ -283,10 +255,12 @@ public partial class GardenGame
             SaveStore.Save(SlotPath(selected),snapshot);
             RefreshSaveSlots();
             slotMessage.Text=$"Saved to slot {selected+1:00}.";
+            return true;
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
             slotMessage.Text="Could not write this save slot.";
+            return false;
         }
     }
 
@@ -300,6 +274,12 @@ public partial class GardenGame
             slotMessage.Text="This save slot could not be loaded.";
             return;
         }
+        EnterGarden(loaded,location,$"Loaded slot {selected+1:00}.");
+    }
+
+    // Another garden takes the place of the present one: from a slot, or a new one.
+    private void EnterGarden(PetState loaded,GardenSaveLocation location,string message)
+    {
         loaded.BirthMark??=Guid.NewGuid().ToString("N");
         if (racing) FinishRace(0,cancelled:true);
         if (machineOpen || machineOpening) CloseMachine();
@@ -338,7 +318,8 @@ public partial class GardenGame
         slotMode=SlotMode.Closed;
         pausedByFocus=paused=false;
         Save();
-        Notify($"Loaded slot {selected+1:00}.");
+        Notify(message);
+        if(titleOpen)EndTitle();
         UpdateUi();
     }
 
@@ -361,7 +342,7 @@ public partial class GardenGame
     private void UpdateUi()
     {
         if (formLabel == null) return;
-        gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive;
+        gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive && !titleOpen;
         mainName.Text=pet.Name;
         PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
@@ -392,8 +373,7 @@ public partial class GardenGame
         }
         hint.Text = ContextActions();
         hint.Visible = hintPanel.Visible = !paused && hint.Text.Length>0;
-        toast.Visible = messageTime > 0 && !StadiumBlocking; pauseMenu.Visible=paused && !pausedByFocus && slotMode==SlotMode.Closed;
-        slotMenu.Visible=paused && !pausedByFocus && slotMode!=SlotMode.Closed;
+        toast.Visible = messageTime > 0 && !StadiumBlocking; ShowMenu();
     }
 
     private string ContextActions()

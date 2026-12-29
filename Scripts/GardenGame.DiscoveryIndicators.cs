@@ -14,12 +14,9 @@ public partial class GardenGame
         var toggle=new CheckButton
         {
             Text="Exploration indicators",ButtonPressed=discoveryIndicatorsEnabled,
-            Position=new(22,186),Size=new(420,42)
+            Position=new(32,322),Size=new(516,42)
         };
-        toggle.AddThemeColorOverride("font_color",GardenArt.Ink);
-        toggle.AddThemeColorOverride("font_hover_color",GardenArt.Ink);
-        toggle.AddThemeColorOverride("font_pressed_color",GardenArt.Ink);
-        pauseMenu.AddChild(toggle);
+        settingsPage.AddChild(toggle);
         toggle.Toggled+=enabled=>
         {
             discoveryIndicatorsEnabled=enabled;

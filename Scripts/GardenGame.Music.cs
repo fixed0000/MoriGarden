@@ -4,24 +4,28 @@ namespace Mori;
 
 public partial class GardenGame
 {
-    private void AddMusicVolumeSetting()
+    private void AddSoundSettings()
     {
         using var settings=new ConfigFile();
         settings.Load(DisplaySettingsPath);
-        int percent=Mathf.Clamp(settings.GetValue("audio","music_volume",100).AsInt32(),0,100);
-        music.SetVolume(percent);
-        Text(pauseMenu,"Music Volume",16,new(22,293,196,34),GardenArt.Ink);
-        var slider=new HSlider { Name="MusicVolume", MinValue=0, MaxValue=100, Step=1, Value=percent,
-            Position=new(228,294), Size=new(146,30) };
-        pauseMenu.AddChild(slider);
-        var value=Text(pauseMenu,$"{percent}%",16,new(383,293,62,34),GardenArt.Ink);
-        slider.ValueChanged+=amount=>
+        void Loudness(string name,string title,string key,float y,System.Action<int> set)
         {
-            int selected=(int)amount;
-            value.Text=$"{selected}%";
-            music.SetVolume(selected);
-        };
-        slider.ValueChanged+=amount=>SaveDisplaySetting("audio","music_volume",(int)amount);
+            int percent=Mathf.Clamp(settings.GetValue("audio",key,100).AsInt32(),0,100);set(percent);
+            GameMenu.Say(settingsPage,title,16,new(32,y,240,34),GameMenu.Ink);
+            var value=GameMenu.Say(settingsPage,$"{percent}%",16,new(564,y,80,34),GameMenu.Ink);
+            var slider=new HSlider { Name=name,MinValue=0,MaxValue=100,Step=1,Value=percent,Position=new(288,y+1),Size=new(260,30) };
+            settingsPage.AddChild(slider);
+            slider.ValueChanged+=amount=>
+            {
+                int selected=(int)amount;value.Text=$"{selected}%";set(selected);SaveDisplaySetting("audio",key,selected);
+            };
+        }
+        // The Master bus carries everything, the music too.
+        Loudness("OverallVolume","Overall Volume","overall_volume",92,percent=>
+        {
+            AudioServer.SetBusVolumeDb(0,Mathf.LinearToDb(System.Math.Max(percent/100f,.0001f)));AudioServer.SetBusMute(0,percent==0);
+        });
+        Loudness("MusicVolume","Music Volume","music_volume",146,percent=>music.SetVolume(percent));
     }
 
     private bool musicPauseCheckStarted;
@@ -50,7 +54,7 @@ public partial class GardenGame
             if(!AudioServer.IsBusMute(AudioServer.GetBusIndex("Music")) || !player.Playing)
                 throw new System.InvalidOperationException("Pause menu mute changed playback");
             music.ToggleMute();
-            var slider=pauseMenu.GetNode<HSlider>("MusicVolume");
+            var slider=settingsPage.GetNode<HSlider>("MusicVolume");
             if(System.Array.IndexOf(OS.GetCmdlineUserArgs(),"--music-reopen")>=0)
             {
                 if(slider.Value!=37 || Mathf.Abs(AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex("Music"))-

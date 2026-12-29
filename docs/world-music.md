@@ -11,11 +11,13 @@ WorldMusicController owns one non-spatial player on the Music bus. WorldTravel a
 | Forgotten Greenhouse | Rain Under Glass (forgotten-greenhouse.ogg) | 72 BPM | 2:40.000 | Piano, music box, contrabass, warm pad, celesta |
 | Star Stadium | Pennants in the Sun (stadium.ogg) | 124 BPM | 2:03.871 | Synth brass, electric piano, bass, muted guitar, trumpet |
 | Tamagochi Race | Ribbon Sprint (race.ogg) | 148 BPM | 1:43.784 | Saw lead, square synth, synth bass, bass-and-lead pad, tubular bells |
-| Tamagochi Karate | The Quiet Count (karate.ogg) | 132 BPM | 1:56.364 | Synth lead and pad, electric guitar, synth bass, synth brass |
+| Tamagochi Karate | Bow and Begin (karate.ogg) | 126 BPM | 1:46.667 | Flute, shamisen, koto, skin drums, wood block (synthesised, Tools/render_lead_sheets.py) |
 | Tamagochi Academy | First Lesson (tamagochi-academy.ogg) | 100 BPM | 2:33.600 | Flute, celesta, acoustic bass, choir pad, clarinet |
 | Hidden Shrine | Two Bows, Two Claps (hidden-shrine.ogg) | 54 BPM | 1:28.889 | Bamboo flute, koto, temple bell (synthesised, Tools/render_lead_sheets.py) |
 
-The eight Ogg recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
+The recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py, render_lead_sheets.py and render_place_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
+
+The former karate track took its notes from short cells set on eight unrelated chords in turn, with the seventh and the flat second among them, so no phrase was ever answered. The new one is written out note by note in D minor: one motif, a question of four bars and its answer (A), a second theme that ends on the dominant (B) and a quiet turn of the motif an octave lower (C), in the form AABACBA. Bass and drums stand on the same beats in every bar.
 
 ## Reproduce
 

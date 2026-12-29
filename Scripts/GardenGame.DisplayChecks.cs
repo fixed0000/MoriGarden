@@ -17,7 +17,7 @@ public partial class GardenGame
         try
         {
             SetPhysicsProcess(false);
-            var options=pauseMenu.GetNode<OptionButton>("RenderDistance");
+            var options=settingsPage.GetNode<OptionButton>("RenderDistance");
             bool reload=OS.GetCmdlineUserArgs().Contains("--display-reopen");
             if(reload)
             {

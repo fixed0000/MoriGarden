@@ -93,7 +93,7 @@ public partial class GardenGame
         if(!marker.Visible || marker.GlobalPosition.DistanceTo(discovery.LookPoint)>.8f)
             throw new Exception("An available original discovery has no visible nearby indicator");
         await Capture("discovery-indicator");
-        var toggle=pauseMenu.GetChildren().OfType<CheckButton>().Single(x=>x.Text=="Exploration indicators");
+        var toggle=settingsPage.GetChildren().OfType<CheckButton>().Single(x=>x.Text=="Exploration indicators");
         toggle.ButtonPressed=false;
         using(var preferences=new ConfigFile())
         {
