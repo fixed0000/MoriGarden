@@ -26,7 +26,7 @@ internal sealed class ExpeditionTeam
     // Null when the game has begun, otherwise why not.
     internal string? StartHide(Vector3 player){if(Photo.Active || Ended)return "Not now.";
         // Like any other signal of the player, the invitation ends looking at finds: else nobody would be free among many of them.
-        if(!Hide.Active)Discoveries.CancelAll("hide and seek");
+        if(!Hide.Active && HideAndSeek.Possible(nav))Discoveries.CancelAll("hide and seek");
         string? refusal=Hide.Begin(player);if(refusal==null)Message="Hide and seek · Find everybody";return refusal;}
     // Everybody who hears the call comes and poses.
     internal bool TakePhoto(Vector3 player,Vector3 from){if(!Photo.Begin(player,from))return false;Command("Call",player);Message="Photo · Everybody together!";return true;}

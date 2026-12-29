@@ -43,10 +43,11 @@ internal sealed class HideAndSeek : MeadowPlay
     }
     internal static bool Sly(string id,PetState pet)=>TamagochiCreativeSkills.Individual(id,"hide/sly")+.3f*TamagochiPersonalityActivityWeights.Normalize(pet.Personality).Curious>.55f;
 
+    internal static bool Possible(ExpeditionNavigation nav)=>nav.Area is WorldCatalog.Meadow or WorldCatalog.Cove;
     internal string? Begin(Vector3 player)
     {
         if(Active)return null;
-        if(nav.Area is not (WorldCatalog.Meadow or WorldCatalog.Cove))return "There is nowhere to hide here.";
+        if(!Possible(nav))return "There is nowhere to hide here.";
         centre=player;Survey(player);hiders.Clear();News.Clear();Result=null;
         foreach(var pet in team)
         {
