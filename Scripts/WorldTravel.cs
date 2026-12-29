@@ -41,8 +41,8 @@ internal sealed class WorldTravel
         if(zone==GardenZone.Garden)StadiumArt.PrizeToys(world,save);
         foreach(var route in WorldCatalog.Default.Exits(AreaId(zone),save.Expedition))
             if ((WorldCatalog.Default.IsExpedition(route.To) || zone==GardenZone.Expedition) && route.To!=WorldCatalog.Shrine) // its gate is a torii, there from the beginning
-                ZoneArt.Portal(world,Point(route.Entrance),WorldCatalog.Default.Areas[route.To].Title,new("849282"),
-                    scale:zone==GardenZone.Lobby ? 1.15f : 1f);
+                ZoneArt.Portal(world,Point(route.Entrance),zone==GardenZone.Lobby ? GardenGame.PlaceName(route.To) : WorldCatalog.Default.Areas[route.To].Title,new(zone==GardenZone.Lobby ? "9aa878" : "849282"),
+                    scale:zone==GardenZone.Lobby ? 1.15f : 1f,view:zone==GardenZone.Lobby ? route.To : null);
         if(zone==GardenZone.Expedition && ExpeditionArea==WorldCatalog.Greenhouse)
             world.GetNode<GreenhouseMission>("GreenhouseMission").Bind(save);
         if(zone==GardenZone.Expedition)world.GetNodeOrNull<PlaceMission>("PlaceMission")?.Bind(save);

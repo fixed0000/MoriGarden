@@ -6,8 +6,18 @@ internal static class PortalArt
 {
     internal readonly record struct Style(float Width,float Height,float Frame,float Depth,
         Color Masonry,Color Tint,Material? Material=null,float Opacity=.43f,float Glow=.22f,bool Available=true,
-        float CrownRatio=1);
+        float CrownRatio=1,string? View=null);
 
+    // A picture of the place behind a gate (Assets/Plaza, made by --plaza-review --gate-views).
+    private static readonly System.Collections.Generic.Dictionary<string,Texture2D?> views=new();
+    internal static Texture2D? GateView(string area)
+    {
+        if(views.TryGetValue(area,out var known) && (known==null || GodotObject.IsInstanceValid(known)))return known;
+        string path="res://Assets/Plaza/"+area+".jpg",file=ProjectSettings.GlobalizePath(path);Texture2D? picture=null;
+        if(System.IO.File.Exists(file) && Image.LoadFromFile(file) is {} image && !image.IsEmpty()){image.GenerateMipmaps();picture=ImageTexture.CreateFromImage(image);}
+        else if(ResourceLoader.Exists(path))picture=ResourceLoader.Load<Texture2D>(path);
+        return views[area]=picture;
+    }
     internal static void Build(Node3D parent,Vector3 position,float yaw,string title,Style style)
     {
         var root=new Node3D{Name="Portal",Position=position,Rotation=new(0,yaw,0)};
@@ -47,6 +57,8 @@ internal static class PortalArt
             uniform float opacity;
             uniform float glow;
             uniform float crown;
+            uniform sampler2D scene : source_color, filter_linear_mipmap, repeat_disable;
+            uniform float shown = 0.0;
             void fragment() {
                 vec2 p=vec2((UV.x-.5)*2.0,1.0-UV.y);
                 float y=max(0.0,(p.y-(1.0-crown))/crown);
@@ -55,12 +67,21 @@ internal static class PortalArt
                 float edge=smoothstep(.8,.99,rim);
                 ALBEDO=mix(tint.rgb,vec3(.67,.78,.69),.24*drift+edge*glow);
                 ALPHA=opacity*(.54+.22*drift+.24*edge)*(1.0-smoothstep(.985,1.0,rim));
+                if(shown>.5){
+                    // The place behind the gate, seen as if through still water.
+                    vec2 wave=vec2(sin(UV.y*26.0+TIME*1.3),cos(UV.x*21.0-TIME*1.1))*.0032*(.4+rim);
+                    vec3 place=textureLod(scene,(UV-.5)*.965+.5+wave,.4).rgb;
+                    float shine=smoothstep(.97,1.0,sin(p.y*2.2+p.x*1.4-TIME*.35)*.5+.5);
+                    ALBEDO=mix(place,tint.rgb*1.25,smoothstep(.78,1.0,rim)*.75)+shine*.07;
+                    ALPHA=1.0-smoothstep(.985,1.0,rim);
+                }
             }
             """}};
         material.SetShaderParameter("tint",style.Tint);
         material.SetShaderParameter("opacity",style.Available ? style.Opacity : 0f);
         material.SetShaderParameter("glow",style.Glow);
         material.SetShaderParameter("crown",rise/style.Height);
+        if(style.View!=null && GateView(style.View) is {} view){material.SetShaderParameter("scene",view);material.SetShaderParameter("shown",1f);}
         root.AddChild(new MeshInstance3D{Mesh=new QuadMesh{Size=new(style.Width,style.Height)},
             Position=new(0,style.Height/2,0),MaterialOverride=material,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         root.AddChild(new Label3D{Text=title,Position=new(0,style.Height+style.Frame+.35f,0),

@@ -250,7 +250,7 @@ public partial class GardenGame
         foreach (var tamagochi in GardenTamagochi())
         {
             var body=tamagochi.Body;
-            if ((includeCasual || !casualSocial.Uses(body) && !tag.Uses(body) && !conflicts.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
+            if ((includeCasual || !casualSocial.Uses(body) && !tag.Uses(body) && !together.Uses(body) && !conflicts.Uses(body) && !companionWalk.Uses(body) && !sharedRest.Uses(body)) &&
                 !ballGame.Uses(body) && !musicGroup.Uses(body) && !introductions.Uses(body) &&
                 tamagochi!=heldTamagochi && !tamagochi.InMachine && tamagochi!=offeredTamagochi && tamagochi.SocialReady(forPlay) && !ImportedTamagochi.Pausing(tamagochi.Art) &&
                 !tamagochi.Asleep && !tamagochi.InFlight && !tamagochi.Distress.Busy && !tamagochi.Autonomy.SwimPlanned &&

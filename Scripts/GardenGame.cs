@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -334,7 +334,9 @@ public partial class GardenGame : Node3D
 
     public override void _Process(double delta)
     {
-        music.Request(WorldMusicController.Context(travel.AreaId(zone),stadium?.Race!=null,stadium?.Fight!=null,stadium?.ResultsReady==true));
+        music.Request(WorldMusicController.Context(travel.AreaId(zone),stadium?.Race!=null,stadium?.Fight!=null,stadium?.ResultsReady==true,
+            titleOpen && titleLeave<0,GardenIsDark(),stadium?.Race?.Course.Shape!=null,stadium is {Race:not null,ResultsReady:true}));
+        music.Hushed=together.Tuneful && zone==GardenZone.Garden && together.Middle.DistanceTo(player.Position)<TamagochiTogether.TuneRange*.75f;
         SampleGardenPerformance();
         UpdateFpsCounter(delta);
         UpdateNeedsDebug((float)delta);
@@ -355,6 +357,7 @@ public partial class GardenGame : Node3D
         if(transition>=0 && JournalOpen)journal.Close();
         if(OnWalk && transition<0)WatchJournal(dt);
         AdvanceTitle(dt);
+        if(!paused){AdvanceCinema(dt);WatchBamboo();}
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
         // G.3A: the academy's clock runs in active game time in every area (not while paused,
@@ -410,7 +413,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!titleOpen && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
+        if (!ShowingScene && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone==GardenZone.Garden && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
@@ -439,6 +442,7 @@ public partial class GardenGame : Node3D
             introductions.Advance((float)delta,pet,SocialCandidates,Save,allowStart:false);
             casualSocial.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             tag.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
+            together.Present(pet.GardenSeconds);together.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             companionWalk.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             sharedRest.Advance((float)delta,pet,c=>CasualReady(c,continuing:true));
             AdvanceConflicts((float)delta);
@@ -461,6 +465,8 @@ public partial class GardenGame : Node3D
         if (friend.Visible && pet.CanAct) bodies.Add(ContactMember(friend,friendArt,MainLayer.Held));
         foreach(var egg in GardenResidents)
             if (egg.Tamagochi?.CanAct==true) bodies.Add(ContactMember(egg,egg.Art,egg.IsCarried));
+        // In the train and the ring they stand paw in paw, closer than they otherwise come.
+        if(together.Close)for(int i=0;i<bodies.Count;i++)if(together.Uses(bodies[i].Body))bodies[i]=bodies[i] with{Radius=.14f,Offset=Vector3.Zero};
         TamagochiContacts.Resolve(bodies,zone==GardenZone.Garden ? ConflictTouched : null);
     }
 

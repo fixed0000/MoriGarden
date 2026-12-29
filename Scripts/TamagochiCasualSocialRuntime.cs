@@ -22,6 +22,8 @@ internal sealed class TamagochiCasualSocialRuntime
     internal CasualSocialPhase Phase {get;private set;}
     internal float Elapsed {get;private set;}
     internal float PhaseSeconds {get;private set;}
+    // How long what they do together takes (TamagochiMeetings).
+    internal float ExchangeSeconds {get;private set;}=2;
     internal double Now {get;private set;}
     internal string LastCancellationReason {get;private set;}="None";
     internal string? LastCompletedPair {get;private set;}
@@ -53,10 +55,10 @@ internal sealed class TamagochiCasualSocialRuntime
         if(PairRemaining(first,second)>0 || ActorRemaining(first)>0 || ActorRemaining(second)>0)return "Casual greeting cooldown";
         return "Available";
     }
-    internal bool Begin(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height,bool allowReconciliation=false)
+    internal bool Begin(PetState root,string first,PetState x,bool readyA,string second,PetState y,bool readyB,float distance,float height,bool allowReconciliation=false,float exchange=2)
     {
         if(Eligibility(root,first,x,readyA,second,y,readyB,distance,height,allowReconciliation)!="Available")return false;
-        A=first;B=second;a=x;b=y;Active=true;Phase=CasualSocialPhase.Notice;Elapsed=PhaseSeconds=0;return true;
+        A=first;B=second;a=x;b=y;Active=true;Phase=CasualSocialPhase.Notice;Elapsed=PhaseSeconds=0;ExchangeSeconds=Math.Clamp(float.IsFinite(exchange) ? exchange : 2,1,3.4f);return true;
     }
     internal void Rebind(string id,PetState state){if(Active){if(id==A)a=state;if(id==B)b=state;}}
     internal void Advance(float dt,float distance,bool prepared=true)
@@ -69,7 +71,7 @@ internal sealed class TamagochiCasualSocialRuntime
             case CasualSocialPhase.Notice:if(PhaseSeconds>=.6f)Next(distance>.85f ? CasualSocialPhase.Approach : CasualSocialPhase.Face);break;
             case CasualSocialPhase.Approach:if(distance<=.85f)Next(CasualSocialPhase.Face);else if(PhaseSeconds>=3)Cancel("Approach timeout");break;
             case CasualSocialPhase.Face:if(PhaseSeconds>=.45f)Next(CasualSocialPhase.Exchange);break;
-            case CasualSocialPhase.Exchange:if(PhaseSeconds>=2)Next(CasualSocialPhase.React);break;
+            case CasualSocialPhase.Exchange:if(PhaseSeconds>=ExchangeSeconds)Next(CasualSocialPhase.React);break;
             case CasualSocialPhase.React:if(PhaseSeconds>=1)Complete();break;
         }
     }

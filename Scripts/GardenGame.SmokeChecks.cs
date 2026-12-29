@@ -1945,6 +1945,12 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--jewel-review")){try{ReviewJewels((float)delta);}catch(Exception ex){GD.PushError("JEWEL_REVIEW_FAILED: "+ex);GetTree().Quit(1);}return true;}
         if(OS.GetCmdlineUserArgs().Contains("--jewel-check")){RunJewelCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--together-check")){RunTogetherCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--hall-review")){RunHallReview();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--plaza-review")){RunPlazaReview();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--firefly-check")){RunFireflyCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--meeting-check")){RunMeetingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--menu-check"))RunMenuCheck(); // the garden goes on as in play
         if(OS.GetCmdlineUserArgs().Contains("--shrine-check")){RunShrineCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}

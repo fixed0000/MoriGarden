@@ -404,6 +404,12 @@ public partial class ImportedTamagochi : Node3D
         }
     }
 
+    // Small steps on two feet in a game of the circle, also for one who still crawls when it goes somewhere.
+    internal static void StepPose(Node3D art,float phase,bool moving)
+    {
+        MovePose(art,phase,false,false,false,false,false,false);if(moving && CanWearStep(art))ApplyGait(art,phase,true,false);
+    }
+    private static bool CanWearStep(Node3D art)=>art is ImportedTamagochi {wasCrawling:false};
     public static void CloudPose(Node3D art,float elapsed,float weight=1)
     {
         if(!Pose(art,TamagochiPoseKind.Rest))return;

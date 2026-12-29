@@ -92,7 +92,7 @@ public partial class GardenGame
     }
     private Button MenuButton(Control parent,string text,Rect2 at,Action act,bool strong=false,int size=17)
     {
-        var button=new Button { Name=text.Replace(" ",""),Text=text,Position=at.Position,Size=at.Size };GameMenu.Dress(button,strong,size);parent.AddChild(button);
+        var button=new Button { Name=text.Length>0 ? text.Replace(" ","") : "Action",Text=text,Position=at.Position,Size=at.Size };GameMenu.Dress(button,strong,size);parent.AddChild(button);
         button.FocusEntered+=()=>{if(menuShown)menuTap.Play();};
         button.MouseEntered+=()=>{if(!button.Disabled)button.GrabFocus();};
         button.Pressed+=()=>{menuChoose.Play();act();};return button;

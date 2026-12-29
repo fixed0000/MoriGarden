@@ -25,9 +25,9 @@ public static class ZoneArt
     };
 
     public static void Portal(Node3D root,Vector3 position,string title,Color color,float scale=1,
-        Material? stone=null,float yaw=0)
+        Material? stone=null,float yaw=0,string? view=null)
         => PortalArt.Build(root,position,yaw,title,new(2.8f*scale,3.35f*scale,.46f*scale,
-            .78f*scale,color,new("719b9b"),stone));
+            .78f*scale,color,new("719b9b"),stone,View:view));
 
     public static void Solid(Node3D root, Vector3 pos, Vector3 size,bool stone=false)
     {

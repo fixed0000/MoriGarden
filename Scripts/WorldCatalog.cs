@@ -97,6 +97,8 @@ public sealed class ExpeditionProgress
     public List<string> BeachTeamIds { get; set; }=new();
     public HashSet<string> UnlockedAreas { get; set; }=new(StringComparer.Ordinal);
     public HashSet<string> VisitedAreas { get; set; }=new(StringComparer.Ordinal);
+    // Where the short scene of the first arrival has been shown (GardenGame.Cinema).
+    public HashSet<string> SeenPlaces { get; set; }=new(StringComparer.Ordinal);
     // Future missions can record unlock facts here without introducing a mission runner now.
     public Dictionary<string,HashSet<string>> AreaFlags { get; set; }=new(StringComparer.Ordinal);
     public void Validate()
@@ -109,7 +111,7 @@ public sealed class ExpeditionProgress
         ExpeditionMoments.Validate(this);ExpeditionKeepsakes.Validate(this);
         LastTeamIds=(LastTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         BeachTeamIds=(BeachTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
-        UnlockedAreas??=new(); VisitedAreas??=new(); AreaFlags??=new();
+        UnlockedAreas??=new(); VisitedAreas??=new(); SeenPlaces??=new(); AreaFlags??=new();
         UnlockedAreas.RemoveWhere(string.IsNullOrWhiteSpace); VisitedAreas.RemoveWhere(string.IsNullOrWhiteSpace);
         foreach(var id in AreaFlags.Keys.ToArray())
             if (string.IsNullOrWhiteSpace(id)) AreaFlags.Remove(id);

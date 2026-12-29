@@ -91,3 +91,21 @@ the loop (the headless import needs Blender import disabled because of
 Assets/player-rig.blend; it was run on a temporary copy of the project) and
 the --music-pause-check travel and pause checks passed with the new area.
 Full listening remains pending.
+
+## Title, night, podium and Jewel race
+
+Four original scores from `Tools/render_scene_music.py`. Title, night garden and podium
+grow from one motif (D G A B), so they sound like one place at different hours; the
+Jewel race has a tune of its own.
+
+| Track | File | Length | Where |
+| --- | --- | --- | --- |
+| Title | `title.ogg` | 130 s | title screen |
+| Night garden | `garden-night.ogg` | 136 s | gardens after dark |
+| Jewel race | `jewel-race.ogg` | 93 s | the six Jewel courses |
+| Podium | `podium.ogg` | 99 s | results and award ceremony |
+
+`python Tools/render_scene_music.py --check` compares every note with its chord. The
+night garden begins when daylight falls below .20 and ends above .34, so the track does
+not flicker at dusk. `--music-pause-check` covers the switches. Full listening by a
+person remains pending.

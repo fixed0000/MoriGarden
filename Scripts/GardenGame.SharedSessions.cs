@@ -63,10 +63,10 @@ public partial class GardenGame
             sharedSessions.Tick();
         }
         // Executors always open a session in an active garden; anything left here ran without one.
-        if(introductions.Active || ballGame.Active || musicGroup.Active || casualSocial.Active || tag.Active || conflicts.Moving || companionWalk.Active || sharedRest.Active)
+        if(introductions.Active || ballGame.Active || musicGroup.Active || casualSocial.Active || tag.Active || together.Active || conflicts.Moving || companionWalk.Active || sharedRest.Active)
         {
             LegacySocialCancels++;
-            introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();casualSocial.Cancel();tag.Cancel();conflicts.Cancel();companionWalk.Cancel();sharedRest.Cancel();
+            introductions.Cancel();ballGame.Cancel();musicGroup.Cancel();casualSocial.Cancel();tag.Cancel();together.Cancel();conflicts.Cancel();companionWalk.Cancel();sharedRest.Cancel();
         }
     }
     internal int LegacySocialCancels { get; private set; }

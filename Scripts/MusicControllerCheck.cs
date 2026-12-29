@@ -22,6 +22,9 @@ public sealed partial class MusicControllerCheck : Node
             Require(WorldMusicController.Context("stadium",false,true,false)=="karate","Karate");
             Require(WorldMusicController.Context("stadium",true,false,true)=="stadium","Results");
             Require(WorldMusicController.Context("stadium",false,false,false)=="stadium","Cancelled");
+            Require(WorldMusicController.Context("garden",false,false,false,title:true)=="title" && WorldMusicController.Context("garden",false,false,false,night:true)=="garden-night","Title and night");
+            Require(WorldMusicController.Context("stadium",true,false,false,jewel:true)=="jewel-race" && WorldMusicController.Context("stadium",true,false,true,jewel:true,podium:true)=="podium","Jewel courses and the podium");
+            Require(WorldMusicController.Context("plaza",false,false,false,night:true)=="plaza" && WorldMusicController.Context("coastal-cove",false,false,false,night:true)=="coastal-cove","Night changes the garden only");
             var bus=AudioServer.GetBusIndex("Music");
             float master=AudioServer.GetBusVolumeDb(0);
             foreach(int percent in new[]{0,50,100})
@@ -46,7 +49,7 @@ public sealed partial class MusicControllerCheck : Node
             music._Process(.1);
             Require(player.VolumeDb>fading && player.VolumeDb<0,"Reversal raises gain gradually");
             music._Process(2);
-            foreach(string context in WorldCatalog.Default.Areas.Keys.Where(area=>area!="garden").Concat(new[]{"race","karate"}))
+            foreach(string context in WorldCatalog.Default.Areas.Keys.Where(area=>area!="garden").Concat(new[]{"race","karate","title","garden-night","jewel-race","podium"}))
             {
                 var outgoing=music.ActiveStream;
                 music.Request(context);

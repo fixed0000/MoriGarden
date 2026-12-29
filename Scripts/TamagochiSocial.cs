@@ -11,7 +11,7 @@ namespace Mori;
 // "this shared event happened between these Tamagochi". Who may be a partner, how the partner is scored and
 // what an event writes into memory and relationships is decided here, identically for Mori, a garden
 // resident and an expedition companion.
-public enum TamagochiSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag, Quarrel }
+public enum TamagochiSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag, Quarrel, Together }
 
 // What the context knows about one candidate. The context measures (distance, line of sight via
 // TamagochiPerception, navigation reachability, safe ground, executor gates); TamagochiSocial decides.
@@ -121,6 +121,11 @@ public static class TamagochiSocial
                     pair.SetScoreFrom(first,Math.Min(100,pair.ScoreFrom(first)+1));
                     pair.SetScoreFrom(second,Math.Min(100,pair.ScoreFrom(second)+1));
                 }
+                break;
+            // Everybody in the circle becomes a little fonder of everybody else.
+            case TamagochiSocialActivity.Together:
+                for(int i=0;i<participants.Count;i++)for(int j=i+1;j<participants.Count;j++)if(root.SocialLink(participants[i].Id,participants[j].Id,false) is {Met:true} between)
+                    foreach(var id in new[]{participants[i].Id,participants[j].Id})between.SetScoreFrom(id,Math.Min(100,between.ScoreFrom(id)+1));
                 break;
             case TamagochiSocialActivity.SharedRest:
                 TamagochiExperience.Together(root,participants[0].Id,participants[0].State,participants[1].Id,participants[1].State,TamagochiMemoryKind.SharedRest,source,area);
@@ -298,6 +303,7 @@ public static class TamagochiSocial
         "SharedRest"=>TamagochiSocialActivity.RestBreak,
         "ExpeditionSharedRest"=>TamagochiSocialActivity.SharedRest,
         "Tag"=>TamagochiSocialActivity.Tag,
+        "Together"=>TamagochiSocialActivity.Together,
         "Quarrel"=>TamagochiSocialActivity.Quarrel,
         "MakingUp"=>TamagochiSocialActivity.Reconciliation,
         "BallPlay"=>TamagochiSocialActivity.Ball,

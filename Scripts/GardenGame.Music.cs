@@ -4,6 +4,9 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    // Dark enough for the quiet track of the garden; two borders, so dusk does not change it twice.
+    private bool gardenDark;
+    private bool GardenIsDark(){float light=GardenDayCycle.Evaluate(pet.GardenSeconds).DaylightIntensity;return gardenDark=light<(gardenDark ? .34f : .20f);}
     private void AddSoundSettings()
     {
         using var settings=new ConfigFile();

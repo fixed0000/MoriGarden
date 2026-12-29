@@ -44,11 +44,11 @@ public partial class GardenGame
         if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainTamagochiColor,true);
         if(!wasEgg && !wasCocoon && pet.CanAct && pet.Grown && previousForm==pet.Form)
         {ImportedTamagochi.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
-        OnLifeChanged();
+        OnLifeChanged();if(!pet.InCocoon)ShowLifeMoment(pet,friend,wasEgg);
     }
     private bool HatchMori()
     {
         if(!pet.Hatch())return false;
-        LeaveEggShells(friend,MainTamagochiColor,true);OnLifeChanged();return true;
+        LeaveEggShells(friend,MainTamagochiColor,true);OnLifeChanged();ShowLifeMoment(pet,friend,true);return true;
     }
 }

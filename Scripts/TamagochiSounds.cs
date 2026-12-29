@@ -154,6 +154,13 @@ internal static class TamagochiSounds
         float envelope=Mathf.SmoothStep(0,.10f,t)*(1-Mathf.SmoothStep(.26f,.60f,t)),phase=Mathf.Tau*(365*t-190*t*t);
         return envelope*(.30f*Mathf.Sin(phase)+.10f*Mathf.Sin(phase*2)+.16f*n);
     });
+    // Two soft paws together: a sound beside the voice, so it does not cut anybody short.
+    private static readonly AudioStreamWav PawClap=Render(.11f,(t,n)=>Mathf.Exp(-t*62)*(.50f*n+.34f*Mathf.Sin(Mathf.Tau*(410*t-700*t*t))));
+    internal static void Clap(Node3D owner)
+    {
+        if(owner.GetNodeOrNull<AudioStreamPlayer3D>("PawClap") is not {} audio){audio=new AudioStreamPlayer3D{Name="PawClap",VolumeDb=-13,MaxDistance=14,Stream=PawClap};owner.AddChild(audio);}
+        audio.PitchScale=Mathf.Lerp(.94f,1.10f,GD.Randf());audio.Play();
+    }
     private static readonly AudioStreamWav Stomp=Render(.16f,(t,n)=>Mathf.Exp(-t*38)*(.62f*Mathf.Sin(Mathf.Tau*(118*t-190*t*t))+.24f*n));
 
     private static AudioStreamWav SleepSound(bool snore) => Render(.82f,(t,noise)=>

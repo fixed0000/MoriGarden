@@ -188,6 +188,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         {
             if(wasEgg && !state.IsEgg)game.LeaveEggShells(this,Data.Color,false);
             else if(wasCocoon!=state.InCocoon)game.TellEvolution(state);
+            if(!state.InCocoon && (wasEgg || wasCocoon))game.ShowLifeMoment(state,this,wasEgg);
         }
         RefreshArt();
     }
@@ -200,6 +201,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         if(GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
         visual.QueueFree();
         MakeHatchling();
+        if(Data.Tamagochi is {} born && GetTree().CurrentScene is GardenGame garden)garden.ShowLifeMoment(born,this,true);
     }
 
     public static void DrawShell(Node3D parent,Color color,Vector3 size,float height,bool shiny=false)

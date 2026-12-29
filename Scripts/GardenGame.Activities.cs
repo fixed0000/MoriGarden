@@ -27,12 +27,14 @@ public partial class GardenGame : ITamagochiAutonomyLocation
     internal GardenActivityClaims GroundRestClaims=>activityClaims;
     private readonly TamagochiCasualSocial casualSocial=new();
     private readonly TamagochiTagGame tag=new();
+    // Three to six Pets in one circle.
+    private readonly TamagochiTogether together=new();
     private readonly TamagochiCompanionWalk companionWalk=new();
     private readonly TamagochiSharedRest sharedRest=new();
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
-    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
+    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
     private bool CasualReady(TamagochiIntroductions.Candidate c,bool continuing=false,bool initiator=false)
     {
         if(!LivingGarden || !SocialCandidates(true,false,continuing).Any(p=>p.Actor==c.Actor && p.Art==c.Art))return false;
@@ -52,13 +54,13 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         {
             var rows=new System.Collections.Generic.Dictionary<string,object>
             {
-                ["main"]=new{owner=conflicts.Uses(friend) ? "Conflict" : tag.Uses(friend) ? "Tag" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
+                ["main"]=new{owner=conflicts.Uses(friend) ? "Conflict" : tag.Uses(friend) ? "Tag" : together.Uses(friend) ? "Together" : companionWalk.Uses(friend) ? "CompanionWalk" : moriAutonomy.Leisure.Active ? "Leisure" : "Wander",activity=MainActivity.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=moriAutonomy.Wander.Diagnostic("Wander",MainLayer.Motion.BlockedTime),leisure=moriAutonomy.Leisure.Diagnostic(),
                     reservations=Reservations.Diagnostic("main"),heldItems=HeldItems(friend),shared=SharedSessionDiagnostic("main"),
                     visual=ImportedTamagochi.VisualSnapshot(friendArt,friend,MainLayer.Motion.AirPhase),courtship=CourtshipView(friend,pet),conflict=ConflictView("main",pet),reconciliation=ReconciliationView("main",pet)}
             };
             foreach(var egg in GardenResidents.Where(e=>e.Tamagochi!=null))
-                rows[egg.Data.Id]=new{owner=conflicts.Uses(egg) ? "Conflict" : tag.Uses(egg) ? "Tag" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
+                rows[egg.Data.Id]=new{owner=conflicts.Uses(egg) ? "Conflict" : tag.Uses(egg) ? "Tag" : together.Uses(egg) ? "Together" : companionWalk.Uses(egg) ? "CompanionWalk" : egg.LeisureExecutor.Active ? "Leisure" : "Wander",activity=egg.ActivityAdapter.Coordinator.SelectedActivity?.ToString() ?? "None",
                     wander=egg.Wander.Diagnostic("Wander",egg.Motion.BlockedTime),leisure=egg.LeisureExecutor.Diagnostic(),
                     reservations=Reservations.Diagnostic(egg.Data.Id),heldItems=HeldItems(egg),shared=SharedSessionDiagnostic(egg.Data.Id),
                     visual=ImportedTamagochi.VisualSnapshot(egg.Art,egg,egg.Motion.AirPhase),courtship=CourtshipView(egg,egg.Tamagochi!),conflict=ConflictView(egg.Data.Id,egg.Tamagochi!),reconciliation=ReconciliationView(egg.Data.Id,egg.Tamagochi!)};
@@ -126,7 +128,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         ballGame.RebindPlayer(actor,updated,art);musicGroup.RebindPlayer(actor,updated,art);
         introductions.RebindPlayer(actor,updated,art);
         casualSocial.RebindPlayer(actor,updated,art);
-        tag.Rebind(actor,updated,art);
+        tag.Rebind(actor,updated,art);together.Rebind(actor,updated,art);
         conflicts.Rebind(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
@@ -178,6 +180,12 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         socialReactions.Began(pet,a,b,permission);
         return true;
     }
+    private bool StartTogether(TamagochiIntroductions.Candidate self,System.Collections.Generic.IEnumerable<TamagochiIntroductions.Candidate> raw)
+    {
+        if(zone!=GardenZone.Garden || !CasualReady(self,initiator:true))return false;
+        var others=raw.Where(c=>c.Actor!=self.Actor && SocialLeaseable(c) && InvitationAvailable(self,c) && CasualReady(c)).ToArray();
+        return others.Length>=TamagochiTogetherPlan.Fewest-1 && together.TryStart(pet,self,others,c=>LayerOf(c.Actor)?.Motion,GardenIsDark(),MeadowWeather.OverGarden && MeadowWeather.Sky is SkyKind.Rain or SkyKind.Storm);
+    }
     private bool StartSocialActivity(CharacterBody3D actor)=>StartSocialActivity(actor,null);
     // with: only with this partner (G.8A: two Pets that have just made up).
     private bool StartSocialActivity(CharacterBody3D actor,string? with)
@@ -197,6 +205,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
         if(with==null && socialBall.Length>0 && TamagochiToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
         if(with==null && musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
+        if(with==null && together.Due(pet.GardenSeconds) && together.Feels() && StartTogether(self,raw))return true;
         var players=raw.Where(c=>TagAvailable(self,c)).ToList();
         bool StartTag()
         {

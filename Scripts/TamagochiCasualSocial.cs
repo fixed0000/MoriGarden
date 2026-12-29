@@ -12,6 +12,11 @@ internal sealed class TamagochiCasualSocial
     private TamagochiSharedAction? session;
     private readonly TamagochiRising riseA=new(),riseB=new();
     private bool risePrepared;
+    // What they do together this time, and what each pair did last.
+    internal MeetingKind Kind {get;private set;}
+    internal MeetingKind? Asked {get;set;} // checks and pictures
+    private readonly System.Collections.Generic.Dictionary<string,MeetingKind> before=new(StringComparer.Ordinal);
+    private bool sadA,strongA;
     private int sounds;
     private float gait;
     private Action<TamagochiIntroductions.Candidate,TamagochiIntroductions.Candidate>? completed;
@@ -59,7 +64,12 @@ internal sealed class TamagochiCasualSocial
         session=TamagochiSharedGarden.StartPair(x,y,allowReconciliation ? "Reconciliation" : "CasualGreeting",nameof(TamagochiCasualSocial),
             (member,outcome,reason)=>Cancel(reason:reason,outcome:outcome,requester:member.TamagochiId));
         if(session==null)return false;
-        if(!Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation))
+        string pair=TamagochiCasualSocialRuntime.PairKey(x.Id,y.Id);var link=root.SocialLink(x.Id,y.Id,create:false);
+        float fondness=link==null ? 0 : (link.ScoreFrom(x.Id)+link.ScoreFrom(y.Id))*.5f;if(link!=null && Math.Min(link.ScoreFrom(x.Id),link.ScoreFrom(y.Id))<0)fondness=-1;
+        Kind=Asked ?? TamagochiMeetings.Choose(x.Id,x.Pet,y.Id,y.Pet,fondness,Runtime.Successful,before.TryGetValue(pair,out var last) ? last : null);
+        if(before.Count>=TamagochiCasualSocialRuntime.PairCapacity)before.Clear();before[pair]=Kind;
+        sadA=x.Pet.Mood.Snapshot.Valence<y.Pet.Mood.Snapshot.Valence;strongA=x.Pet.PowerAbility>=y.Pet.PowerAbility;
+        if(!Runtime.Begin(root,x.Id,x.Pet,readyA,y.Id,y.Pet,readyB,Flat(x.Actor.Position,y.Actor.Position),x.Actor.Position.Y-y.Actor.Position.Y,allowReconciliation,TamagochiMeetings.Seconds(Kind)))
         {var failed=session;session=null;failed.Abort("Participant became unavailable");return false;}
         a=x;b=y;completed=onCompleted;sounds=0;gait=0;risePrepared=false;
         if(!session.Confirm(TamagochiActionPhase.Approaching,Runtime.Phase.ToString()))
@@ -105,6 +115,13 @@ internal sealed class TamagochiCasualSocial
         else
         {
             ImportedTamagochi.MovePose(a.Art,gait,moving,false,false,false,false,false);ImportedTamagochi.MovePose(b.Art,0,false,false,false,false,false,false);
+            if(Runtime.Phase==CasualSocialPhase.Exchange)
+            {
+                float t=Runtime.PhaseSeconds;
+                TamagochiMeetingPose.Apply(a.Art,b.Art,this,Kind,true,sadA,strongA,t);TamagochiMeetingPose.Apply(b.Art,a.Art,this,Kind,false,!sadA,!strongA,t);
+                if(TamagochiMeetingPose.Claps(Kind,t-dt,t))TamagochiSounds.Clap(a.Art);
+                if(Kind==MeetingKind.NoseTouch && t>=1 && t-dt<1)foreach(var c in new[]{a,b})c.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
+            }
             if(Runtime.Phase==CasualSocialPhase.React)
             {a.Art.Rotation+=new Vector3(.025f*Mathf.Sin(Runtime.PhaseSeconds*Mathf.Pi),0,0);b.Art.Rotation+=new Vector3(.025f*Mathf.Sin(Runtime.PhaseSeconds*Mathf.Pi),0,0);}
         }

@@ -35,6 +35,8 @@ internal sealed class StadiumSession
     internal int WatchIndex {get;private set;}
     // The race or karate scene was just built (the game applies its display settings to it).
     internal Action? ViewBuilt {get;set;}
+    // Everybody stands at the start (the game shows the course first).
+    internal Action? Started {get;set;}
     internal StadiumSession(Node3D parent,Node3D world,Func<PetState> owner,Action save,Action<string> message,Action<bool> showResident)
     {
         this.world=world;this.owner=owner;this.save=save;this.message=message;this.showResident=showResident;
@@ -58,7 +60,7 @@ internal sealed class StadiumSession
             Race=new(competition,entrants);View=new(world);View.BuildRace(Race);ViewBuilt?.Invoke();
         }
         else BeginBout();
-        save();
+        save();Started?.Invoke();
     }
     private void BeginBout()
     {

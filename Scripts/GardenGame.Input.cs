@@ -21,6 +21,7 @@ public partial class GardenGame
         Key code = key.PhysicalKeycode;
         if(code==Key.M){music.ToggleMute();GetViewport().SetInputAsHandled();return;}
         if(TitleKey(code))return;
+        if(cinema.Active){cinema.Skip();GetViewport().SetInputAsHandled();return;}
         if(StadiumBlocking){stadium!.Key(code);return;}
         if(AcademyKey(code))return;
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
@@ -129,7 +130,7 @@ public partial class GardenGame
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (paused || titleOpen || teamUi.Choosing || JournalOpen || transition >= 0 || StadiumBlocking) return;
+        if (paused || ShowingScene || teamUi.Choosing || JournalOpen || transition >= 0 || StadiumBlocking) return;
         if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
             cameraRig.Orbit(motion.Relative);
         if (@event is InputEventMouseButton button && button.Pressed)

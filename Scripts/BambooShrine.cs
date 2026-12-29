@@ -36,15 +36,15 @@ internal static class BambooShrine
             return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
                 mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
         """;
-    internal static ShaderMaterial Skin(string body,bool local=false)=>new(){Shader=Shared("shader_type spatial;\nvarying vec3 at;varying vec3 up;\nvoid vertex(){at="+(local ? "VERTEX" : "(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz")+";up=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz);}\n"+Grain+"void fragment(){ROUGHNESS=.93;SPECULAR=.18;\n"+body+"}")};
+    internal static ShaderMaterial Skin(string body,bool local=false,string head="")=>new(){Shader=Shared("shader_type spatial;\n"+head+"varying vec3 at;varying vec3 up;\nvoid vertex(){at="+(local ? "VERTEX" : "(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz")+";up=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz);}\n"+Grain+"void fragment(){ROUGHNESS=.93;SPECULAR=.18;\n"+body+"}")};
     // One shader for one text, however many pieces wear it.
     private static readonly Dictionary<string,Shader> shaders=new();
     private static Shader Shared(string code)=>shaders.TryGetValue(code,out var known) ? known : shaders[code]=new(){Code=code};
     // Old lacquer: faded vermilion, worn at the edges, green near the ground.
     internal static ShaderMaterial Vermilion(float ground=0)
     {
-        var skin=Skin("float n=noise(at*2.3),f=noise(at*vec3(17.0,3.0,17.0));vec3 red=mix(vec3(.62,.16,.09),vec3(.78,.27,.14),n);red=mix(red,vec3(.42,.27,.20),smoothstep(.62,.86,f*.7+n*.4));float moss=smoothstep(.75,.0,at.y-foot+n*.5);ALBEDO=mix(red,vec3(.20,.28,.12),moss*.75);ROUGHNESS=.78;");
-        skin.Shader=Shared(skin.Shader.Code.Replace("varying vec3 at;","uniform float foot;varying vec3 at;"));skin.SetShaderParameter("foot",ground);return skin;
+        var skin=Skin("float n=noise(at*2.3),f=noise(at*vec3(17.0,3.0,17.0));vec3 red=mix(vec3(.62,.16,.09),vec3(.78,.27,.14),n);red=mix(red,vec3(.42,.27,.20),smoothstep(.62,.86,f*.7+n*.4));float moss=smoothstep(.75,.0,at.y-foot+n*.5);ALBEDO=mix(red,vec3(.20,.28,.12),moss*.75);ROUGHNESS=.78;",head:"uniform float foot;");
+        skin.SetShaderParameter("foot",ground);return skin;
     }
     internal static ShaderMaterial Stone()=>Skin("float n=noise(at*1.7),f=noise(at*13.0);vec3 grey=mix(vec3(.36,.37,.35),vec3(.55,.55,.51),n*.7+f*.3);float moss=smoothstep(.42,.75,up.y*.55+n*.65)+.5*smoothstep(.55,.8,noise(at*3.1+7.0));ALBEDO=mix(grey,mix(vec3(.19,.29,.10),vec3(.33,.43,.16),f),clamp(moss,0.0,1.0)*.85);");
     internal static ShaderMaterial Timber(string dark="4a3426",string light="6d5039")

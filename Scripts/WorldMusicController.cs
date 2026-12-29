@@ -5,7 +5,7 @@ namespace Mori;
 
 internal sealed partial class WorldMusicController : Node
 {
-    private const string MusicBus="Music";
+    internal const string MusicBus="Music";
     private const float FadeOutSeconds=1.2f;
     private const float FadeInSeconds=1.25f;
     private AudioStreamPlayer player=null!;
@@ -18,13 +18,14 @@ internal sealed partial class WorldMusicController : Node
     private int volume=100;
     internal AudioStream? ActiveStream=>player.Stream;
 
-    internal static string Context(string area,bool race,bool karate,bool results) =>
-        area=="stadium" && !results ? race ? "race" : karate ? "karate" : area : area;
+    // Besides the places: the title screen, the garden while it is dark, the Jewel courses and the podium after a race.
+    internal static string Context(string area,bool race,bool karate,bool results,bool title=false,bool night=false,bool jewel=false,bool podium=false) =>
+        title ? "title" : area=="stadium" ? podium ? "podium" : results ? area : race ? jewel ? "jewel-race" : "race" : karate ? "karate" : area : area=="garden" && night ? "garden-night" : area;
 
     internal static string TrackPath(string context) => context switch
     {
         "garden" => "res://Audio/garden-loop.wav",
-        "race" or "karate" => $"res://Audio/Music/{context}.ogg",
+        "race" or "karate" or "jewel-race" or "podium" or "title" or "garden-night" => $"res://Audio/Music/{context}.ogg",
         _ when WorldCatalog.Default.Areas.ContainsKey(context) => $"res://Audio/Music/{context}.ogg",
         _ => ""
     };
@@ -67,9 +68,13 @@ internal sealed partial class WorldMusicController : Node
         AudioServer.SetBusMute(bus,muted || volume==0);
     }
 
+    // While the Pets have a tune of their own nearby, the music of the place steps back.
+    internal bool Hushed;
+    private float level=1;
     public override void _Process(double delta)
     {
         float seconds=(float)delta;
+        float wanted=Hushed ? .16f : 1;if(level!=wanted){level=Mathf.MoveToward(level,wanted,seconds/.9f);ApplyGain();}
         if(requested!=active)
         {
             if(player.Stream!=null)
@@ -115,7 +120,7 @@ internal sealed partial class WorldMusicController : Node
 
     private void ApplyGain()
     {
-        float smooth=fade*fade*(3-2*fade);
+        float smooth=fade*fade*(3-2*fade)*level;
         player.VolumeDb=smooth>0 ? Mathf.LinearToDb(smooth) : -120;
     }
 }

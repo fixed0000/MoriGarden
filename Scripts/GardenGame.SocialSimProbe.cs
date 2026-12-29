@@ -27,7 +27,7 @@ public partial class GardenGame
             actors.AddRange(game.world.GetChildren().OfType<GardenEgg>().Where(e=>e.Data.Hatched).Select(e=>(e.Data.Id,(CharacterBody3D)e)));
             foreach(var (id,actor) in actors)
             foreach(var (name,uses) in new (string,bool)[]{("Introduction",game.introductions.Uses(actor)),("Ball",game.ballGame.Uses(actor)),
-                ("Music",game.musicGroup.Uses(actor)),("Greeting",game.casualSocial.Uses(actor)),("Tag",game.tag.Uses(actor)),("Conflict",game.conflicts.Uses(actor)),("Walk",game.companionWalk.Uses(actor)),("SharedRest",game.sharedRest.Uses(actor))})
+                ("Music",game.musicGroup.Uses(actor)),("Greeting",game.casualSocial.Uses(actor)),("Tag",game.tag.Uses(actor)),("Together",game.together.Uses(actor)),("Conflict",game.conflicts.Uses(actor)),("Walk",game.companionWalk.Uses(actor)),("SharedRest",game.sharedRest.Uses(actor))})
             {
                 string key=name+"/"+id;
                 if(uses){frames[name]=frames.GetValueOrDefault(name)+1;if(using_.Add(key)){entries[name]=entries.GetValueOrDefault(name)+1;if(timeline.Count<60)timeline.Add(tick+":"+key);}}

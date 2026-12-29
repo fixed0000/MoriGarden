@@ -83,6 +83,8 @@
     <Compile Include="../Scripts/RaceTraversal.cs" Link="RaceTraversal.cs" />
     <Compile Include="../Scripts/RaceTraversal.Tasks.cs" Link="RaceTraversal.Tasks.cs" />
     <Compile Include="../Scripts/JewelCourses.cs" Link="JewelCourses.cs" />
+    <Compile Include="../Scripts/TamagochiMeetings.cs" Link="TamagochiMeetings.cs" />
+    <Compile Include="../Scripts/TamagochiTogetherPlan.cs" Link="TamagochiTogetherPlan.cs" />
     <Compile Include="../Scripts/TamagochiRace.cs" Link="TamagochiRace.cs" />
     <Compile Include="../Scripts/SportMotion.cs" Link="SportMotion.cs" />
     <Compile Include="../Scripts/KarateContact.cs" Link="KarateContact.cs" />

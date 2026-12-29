@@ -97,7 +97,7 @@ public partial class GardenGame
             new(40, 752, 1205, 28), new("f3ecd8"));
         fade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(fade); fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        BuildMenu();
+        BuildMenu();BuildCinema();
 
     }
 
@@ -342,7 +342,7 @@ public partial class GardenGame
     private void UpdateUi()
     {
         if (formLabel == null) return;
-        gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive && !titleOpen;
+        gardenHudRoot.Visible=!StadiumBlocking && !PhotoActive && !ShowingScene;
         mainName.Text=pet.Name;
         PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);

@@ -115,7 +115,7 @@ public partial class GardenGame
                 if (fruitGrowth.TryGetValue(tree.Position,out var growth))
                     foreach (var (slot,state) in tree.Slots.Zip(growth))
                         slot.RestoreGrowth(state.Growth,state.GroundPosition,state.Bites);
-        ConfigureStadium();
+        ConfigureStadium();DressPlaza();WakeFireflies();
         PopulateEggs();
         if(carriedShellId!=null && pet.GardenEggShells.FirstOrDefault(s=>s.Id==carriedShellId) is {} carriedPair)
         {var half=carriedPair.Half(carriedShellTop);half.Area=travel.AreaId(zone);carriedPair.SetHalf(carriedShellTop,half);}
@@ -150,6 +150,7 @@ public partial class GardenGame
         portalCooldown = 1.3f;
         travel.Arrived();
         travel.Detect(zone,player.Position,pet.Expedition);
+        cinema.Close();if(!restoring)ShowArrival(travel.AreaId(zone));
         Notify(travel.Title(zone) + (zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Shrine ? " · Your Pets wait at the gate" : OnWalk ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
         UpdateUi();
     }

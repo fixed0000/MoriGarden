@@ -39,6 +39,8 @@ internal sealed partial class FoxfireMission : PlaceMission
     private StaticBody3D? thicket;
     private readonly Random random=new();
     private float time,opening=-1,open,told;
+    internal bool Opening=>opening>=0;
+    internal static Vector3 GatePlace=>On(Gate);
     private AudioStreamPlayer? sound;
     internal override string Area=>WorldCatalog.Shrine;
     internal IReadOnlyList<Light> Lights=>lights;

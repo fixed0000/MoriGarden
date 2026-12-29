@@ -11,6 +11,7 @@ internal static class JewelMedalArt
 {
     private sealed record Kind(Vector2[] Outline,string Stone,string Metal,string Ribbon,float Metallic,float Rough,float Glow,float Thick);
     private static Vector2 Polar(float turn,float r)=>new(Mathf.Sin(turn*Mathf.Tau)*r,Mathf.Cos(turn*Mathf.Tau)*r);
+    internal static Color Tint(string id)=>new(Of(id).Stone);
     private static Kind Of(string id)=>id switch
     {
         // A drop of clear blue water in silver.
