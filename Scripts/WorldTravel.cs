@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace Mori;
@@ -36,6 +37,7 @@ internal sealed class WorldTravel
         WaterArt.CurrentExpeditionArea=ExpeditionArea;WaterArt.SiteWater=null;
         if (zone==GardenZone.Expedition) ExpeditionArt.Build(world,ExpeditionArea);
         else ZoneArt.Build(world,zone,save.GardenTrees);
+        if(MarbleIsle.Here)world.AddChild(new IsleWonders{Name="IsleWonders",Residents=()=>save.GardenEggs.Where(e=>e.Home==WorldCatalog.Isle && e.Hatched).Select(e=>GardenEgg.Pigment(e.Color))});
         if(zone==GardenZone.Garden)StadiumArt.PrizeToys(world,save);
         foreach(var route in WorldCatalog.Default.Exits(AreaId(zone),save.Expedition))
             if (WorldCatalog.Default.IsExpedition(route.To) || zone==GardenZone.Expedition)

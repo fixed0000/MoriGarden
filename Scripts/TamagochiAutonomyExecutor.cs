@@ -438,10 +438,10 @@ internal sealed class TamagochiAutonomyExecutor
         if (noCliff && c.WateringCan?.Step(body,visual,state,motion,dt,coordinatedLeisure && CallRemaining<=0 && !Rest.Requested && !IslandNap.IsVisiting && !Leisure.Active)==true)
             return true;
         if (Perch.Active && Perch.Step(body,visual,state,motion,dt)) return true;
-        if (c.Place.HomeGarden && noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
+        if (c.Place.Orchard && noCliff && Interests.Step(body,visual,state,motion,dt,false,c.FruitSlots,
             c.Toys,out bool fed))
         {result=fed;return true;}
-        if (c.Place.HomeGarden && noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
+        if (c.Place.Orchard && noCliff && !motion.LeavingPond && FruitReaction.Step(body,visual,state,motion,c.FruitCarrier,dt)) return true;
         return false;
     }
 

@@ -62,7 +62,7 @@ public partial class GardenGame
         expeditionTeam?.End("Location changed");
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
-        if (!restoring && previous==GardenZone.Garden)
+        if (!restoring && previous is GardenZone.Garden or GardenZone.MarbleIsle)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         socialReactions.ClearPresentation();conflicts.Cancel();ResetConflictSenses();
@@ -104,7 +104,7 @@ public partial class GardenGame
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
         if (zone==GardenZone.Expedition) pet.Expedition.VisitedAreas.Add(travel.ExpeditionArea);
-        if (zone==GardenZone.Garden)
+        if (LivingGarden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 if (fruitGrowth.TryGetValue(tree.Position,out var growth))
                     foreach (var (slot,state) in tree.Slots.Zip(growth))

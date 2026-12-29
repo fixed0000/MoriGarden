@@ -20,7 +20,7 @@ public partial class GardenGame
         .FirstOrDefault(tamagochi=>tamagochi.Autonomy.Interests.HasMeal && CanReachMeal(tamagochi.Body.Position));
 
     private bool CanTakeMeal() =>
-        zone==GardenZone.Garden && heldTamagochi==null && heldShell==null && heldToy==null && heldAnimal==null &&
+        LivingGarden && heldTamagochi==null && heldShell==null && heldToy==null && heldAnimal==null &&
         !pickingItem && releasePose<=0 && offerTime<=0 && thinkTime<=0 && !machineOpen && !machineOpening && machineLoad<=0 &&
         (eatTime>0 && heldFruit!=null ? offeredTamagochi!=null && CanReachMeal(offeredTamagochi.Body.Position)
             : heldFruit==null && TamagochiMeal()!=null);
@@ -151,7 +151,7 @@ public partial class GardenGame
         }
         if(pickup is Campfire fire){TendFire(fire);return;}
         if(pickup is BerryBush bush){PickBerries(bush);return;}
-        if (zone is GardenZone.Garden or GardenZone.Expedition && !HandsHoldTamagochi && pickup is FruitTree tree)
+        if (zone is GardenZone.Garden or GardenZone.Expedition or GardenZone.MarbleIsle && !HandsHoldTamagochi && pickup is FruitTree tree)
         {
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)

@@ -14,6 +14,8 @@ internal static class MarbleIsle
     internal static bool Here { get; set; }
     internal static readonly NavigationContext Ground=new(false,new Rect2(-Edge,-Edge,Edge*2,Edge*2),Water:p=>new Vector2(p.X,p.Z).Length() is var far && (far>Edge || far<Basin+.15f));
     internal static readonly Vector3[] Statues=Enumerable.Range(0,4).Select(i=>i*Mathf.Pi/2+Mathf.Pi/4).Select(a=>new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*7.4f).ToArray();
+    // Two small fruit trees beside the walks to the sea feed those who live here.
+    internal static readonly Vector3[] Trees={new(9.4f,0,-3.1f),new(-9.4f,0,3.1f)};
     internal static readonly Vector3 Temple=new(0,0,14.2f),Gate=new(0,0,-17.2f);
     // Who may live here: somebody kind, or at least not unkind and very fond of its player.
     internal static bool Welcomes(PetState pet)=>pet.Kindness>=12 || pet.Kindness>=0 && pet.Bond>=70;
@@ -129,6 +131,7 @@ internal static class MarbleIsle
             Block(root,bench+Vector3.Up*.20f,new BoxShape3D{Size=new(1.9f,.41f,.56f)},mid,true);
             Statue(root,Out(mid,7.4f),mid,quarter,white,grey,gold);
         }
+        foreach(var at in Trees)root.AddChild(new FruitTree{Position=at,Rotation=new(0,at.X,0),Dwarf=.6f});
         Flowers(root);TempleArt(root,white,warm,gold);Ruins(root,white,warm);
         root.AddChild(new MarbleWaters{Name="MarbleWaters"});
         ZoneArt.Portal(root,Gate,"PLAZA",new("ece8df"),1f,white);
@@ -303,7 +306,7 @@ internal static class MarbleIsle
         for(int i=0;i<760;i++)
         {
             float a=random.Randf()*Mathf.Tau,r=random.RandfRange(9.7f,17.2f);var p=new Vector3(Mathf.Sin(a)*r,0,Mathf.Cos(a)*r);float walk=Mathf.Min(Mathf.Abs(p.X),Mathf.Abs(p.Z));
-            if(walk<1.75f || p.DistanceTo(Temple)<3.4f)continue;float quarter=Mathf.PosMod(a,Mathf.Pi/2)/(Mathf.Pi/2);
+            if(walk<1.75f || p.DistanceTo(Temple)<3.4f || Trees.Any(t=>t.DistanceTo(p)<.75f))continue;float quarter=Mathf.PosMod(a,Mathf.Pi/2)/(Mathf.Pi/2);
             bool bed=r is >14.0f and <15.4f || r is >10.9f and <11.6f && quarter is >.2f and <.8f;
             var pose=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.65f,1.05f)),p);
             if(bed){int c=(int)(quarter*6+random.Randf()*.6f)%3;models.Instance("IsleBloom"+blooms[c].Item1,flower,blooms[c].Item2,pose);if(i%3==0)models.Instance("IsleShrub",shrub,green,pose);}

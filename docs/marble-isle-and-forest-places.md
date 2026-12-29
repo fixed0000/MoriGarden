@@ -7,7 +7,8 @@ a ring of columns and a small temple (a dry place in the rain); the sea goes on 
 
 - Only a kind Pet is let in: `MarbleIsle.Welcomes` (Kindness from 12, or from 0 with a bond of 70). Carry it through the gate and set it down: it lives there from then on
   (`GardenEggState.Home`), and moves back when it is carried to Mori Garden and set down.
-- Life there is the garden's own: walks, watching (fountain, statues, sea), meeting, drawing, dancing, weather. Food, toys and beds stay in Mori Garden.
+- Life there is the garden's own: walks, watching (fountain, statues, sea), meeting, weather. Two small fruit trees feed those who live there (E shakes a tree or picks up a fruit). Toys, beds and the shop stay in Mori Garden.
+- `IsleWonders.cs`: by day two dolphins pass and leap; by night a small light in the colour of each resident drifts out to sea.
 - `--isle-check`, `--isle-review` (pictures).
 
 ## Places behind the forest

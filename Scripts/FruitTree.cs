@@ -10,6 +10,9 @@ public partial class FruitTree : Node3D
     private MeshInstance3D trunk = null!;
     private CharacterBody3D fruit = null!;
     public bool IsFeeder { get; init; }
+    // A small tree for a small place; its fruit has the usual size.
+    internal float Dwarf { get; init; }=1;
+    private float Whole=>1/(host ?? this).Dwarf;
     public bool SingleUse { get; init; }
     public bool IsHeartFruit { get; init; }
     // A handful of berries from the meadow: eaten like a fruit, never stored or planted.
@@ -78,7 +81,7 @@ public partial class FruitTree : Node3D
     public void TakeBite()
     {
         Bites++;
-        fruit.Scale=Vector3.One*(1-.19f*Bites);
+        fruit.Scale=Vector3.One*Whole*(1-.19f*Bites);
         fruit.Visible=Bites<BiteCount;
     }
     public Vector3 FruitPosition => fruit.GlobalPosition;
@@ -155,6 +158,7 @@ public partial class FruitTree : Node3D
                     new(1.35f,.20f,.24f),GardenSurfaceMaterials.Bark);
                 root.Rotation=new(0,-angle,0);
             }
+            if (Dwarf!=1) Scale=Vector3.One*Dwarf;
             if (TreeState!=null)
             {
                 Scale=Vector3.One*Mathf.Lerp(.20f,1,Mathf.Clamp(TreeState.GrowthSeconds/180,0,1));
@@ -269,7 +273,7 @@ public partial class FruitTree : Node3D
         if (IsFeeder || dropped) return;
         float size=Mathf.Clamp(ripening/ripeAfter,0,1);
         fruit.Visible=Mature && size>.08f;
-        fruit.Scale=Vector3.One*Mathf.Lerp(.35f,1,size);
+        fruit.Scale=Vector3.One*Whole*Mathf.Lerp(.35f,1,size);
         if (fruitSkin.MaterialOverride is StandardMaterial3D paint)
             paint.AlbedoColor=new Color("6c864c").Lerp(FruitColor(Kind),Mathf.SmoothStep(.5f,1,size));
     }

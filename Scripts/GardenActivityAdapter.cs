@@ -287,7 +287,7 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
     private ActivityAvailability[] Probe()
     {
         bool isle=context.AreaId==WorldCatalog.Isle,dry=isle || (context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f);
-        int food=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
+        int food=dry && (context.MainGarden || isle) ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         int toys=dry && context.MainGarden ? TamagochiInterests.CountTargets(TamagochiActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(TamagochiRest.Bed)>1.2f || actor.Position.Y<.15f);
         int beds=context.MainGarden && actor.Position.DistanceTo(TamagochiRest.Bed)<10 ? rest.FreeSlots : 0;

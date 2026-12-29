@@ -53,7 +53,25 @@ public partial class GardenGame
             }
             GD.Print($"ISLE LIFE: walked {walked:0} m, farthest {worst:0.0}, height {lowest:0.00}..{highest:0.00}, places {string.Join(" ",been.Select(b=>b.Key+" "+b.Value.Count))}, together {social}, does {string.Join(", ",does.OrderBy(d=>d))}");
             Check(worst<MarbleIsle.Edge+.4f && lowest>-.2f,"In two and a half minutes nobody left the island");Check(been.Values.All(b=>b.Count>=4) && walked>60,"Everybody moves about");Check(social,"They meet each other here too");
+            // Somebody hungry finds a fruit under one of the two small trees and eats it.
+            var trees=GardenTrees;Check(trees.Length==2 && trees.All(t=>t.CanShake),"Two fruit trees bear fruit");foreach(var t in trees)t.Shake();
+            foreach(var n in names){Node(n).Tamagochi!.Fullness=22;Node(n).Tamagochi!.Energy=90;}
+            bool dropped=false,meal=false;float before=names.Sum(n=>Node(n).Tamagochi!.Fullness);string eater="";
+            for(int i=0;i<120*60 && eater=="";i++)
+            {
+                await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);dropped|=FruitSlots().Any(s=>s.HasFruitOnGround);
+                foreach(var n in names){meal|=Node(n).Layer.Autonomy.Interests.HasMeal;if(Node(n).Tamagochi!.Fullness>24)eater=n;}
+            }
+            Check(dropped && FruitSlots().All(s=>Far(s.FruitPosition)<MarbleIsle.Edge && s.FruitPosition.Y>-.1f),"The fruit falls on the lawn");
+            Check(meal && eater!="","Hungry "+eater+" ate on the island: "+string.Join(" ",names.Select(n=>$"{n} {Node(n).Tamagochi!.Fullness:0} {Node(n).ActivityAdapter.Coordinator.SelectedActivity}")));
             Engine.PhysicsTicksPerSecond=60;Engine.TimeScale=1;
+            // The water: dolphins by day, a light for each resident by night. Time runs by hand here.
+            var wonders=world.GetNode<IsleWonders>("IsleWonders");wonders.SetProcess(false);int leaps=wonders.Leaps;float top=-9,close=99;
+            for(int i=0;i<90*30;i++){wonders.Advance(1/30f,0);if(wonders.Dolphin is {} d){top=Math.Max(top,d.Y);close=Math.Min(close,Far(d));}}
+            Check(wonders.Leaps>leaps && top>.6f && close>MarbleIsle.Edge+3 && wonders.Lights==0,$"By day dolphins leap ({wonders.Leaps-leaps} times, {top:0.0} m high, never nearer than {close:0} m)");
+            for(int i=0;i<4*30;i++)wonders.Advance(1/30f,0);leaps=wonders.Leaps;for(int i=0;i<60*30;i++)wonders.Advance(1/30f,1);
+            Check(wonders.Lights==4 && wonders.LightPlaces.All(p=>Far(p)>MarbleIsle.Edge+3 && Far(p)<45) && wonders.Leaps<=leaps+4,"By night a light drifts out for each of the four who live here");
+            for(int i=0;i<10*30;i++)wonders.Advance(1/30f,0);Check(wonders.Lights==0,"In the morning the lights are gone");wonders.SetProcess(true);
             Save();var saved=SaveStore.Load(savePath,out _);Check(saved.GardenEggs.Count(e=>e.Home==WorldCatalog.Isle)==4 && saved.GardenEggs.Single(e=>e.Id=="isle-e").Home==null,"The save remembers who lives where");
             Go("isle-plaza");await Steps(2);Go("plaza-garden");await Steps(4);Check(GardenResidents.Select(e=>e.Tamagochi!.Name).SequenceEqual(new[]{"Grim"}) && NavigationContext.Garden.GardenPond,"Back in Mori Garden its own rules hold and Lily has moved out");
             if(review)
@@ -68,8 +86,11 @@ public partial class GardenGame
                 Go("plaza-isle");await Steps(30);HideNameTags();MeadowWeather.Clear();player.Position=new(.6f,.02f,-11.2f);
                 await Shot("1-arrival",new(0,2.4f,-15.6f),new(0,2.0f,0));await Shot("2-over",new(-17,14,-21),new(0,0,1));await Shot("3-fountain",new(4.6f,2.2f,-7.4f),new(0,2.1f,0),60,50);
                 await Shot("4-statue",new(3.4f,1.7f,-3.3f),new(5.2f,1.55f,-5.2f),60,45);await Shot("5-statue-b",new(-3.5f,1.7f,3.2f),new(-5.2f,1.55f,5.2f),60,45);await Shot("5-statue-c",new(3.5f,1.7f,3.3f),new(5.2f,1.55f,5.2f),60,45);await Shot("5-statue-d",new(-3.5f,1.7f,-3.2f),new(-5.2f,1.55f,-5.2f),60,45);
-                await Shot("6-sea",new(12.4f,1.7f,1.2f),new(40,.6f,-3));await Shot("7-temple",new(4.4f,2.3f,8.2f),new(0,2.2f,14.2f));await Shot("8-top",new(1.4f,4.3f,-2.7f),new(0,4.05f,0),60,34);
+                await Shot("5-tree",new(4.6f,2.0f,-9.4f),new(9.4f,1.7f,-3.1f));await Shot("6-sea",new(12.4f,1.7f,1.2f),new(40,.6f,-3));await Shot("7-temple",new(4.4f,2.3f,8.2f),new(0,2.2f,14.2f));await Shot("8-top",new(1.4f,4.3f,-2.7f),new(0,4.05f,0),60,34);
                 await Shot("9-dusk",new(-7,3.2f,-15),new(0,1.6f,0),252);await Shot("9-night",new(8.5f,2.6f,-13),new(0,1.7f,0),355);
+                var show=world.GetNode<IsleWonders>("IsleWonders");show.SetProcess(false);for(int i=0;i<70*30;i++)show.Advance(1/30f,1);
+                await Shot("9-lights",new(15.4f,2.6f,1.2f),new(40,-3.5f,-1),355);await Shot("9-lights-near",new(17,1.6f,4),new(24,-1.0f,0),355);
+                for(int i=0;i<10*30;i++)show.Advance(1/30f,0);show.LeapNow(Mathf.Pi/2);for(int i=0;i<29;i++)show.Advance(1/30f,0);await Shot("8-dolphins",new(14.4f,1.9f,1.2f),new(30,.4f,0),60,40);
             }
             GD.Print($"ISLE_CHECK_OK: {checks} checks");GetTree().Quit();
         }

@@ -114,6 +114,8 @@ internal readonly record struct TamagochiAutonomyEnvironment(
     // Garden places: courtship seat, rock route, interests, fruit reaction, island nap, perch choice,
     // the upper-platform exit and the garden pond in the body's physics.
     bool HomeGarden,
+    // Fruit trees stand here (Mori Garden and Marble Isle): fruit and toys may be sought, a fruit in the hands noticed.
+    bool Orchard,
     // The activity coordinator chooses (garden areas). The navigation checks suspend it for their
     // wander-only fixture (GardenGame.navigationWanderOnly); residents are not part of that fixture.
     bool Coordinated,
@@ -132,6 +134,7 @@ internal readonly record struct TamagochiAutonomyEnvironment(
     internal static readonly TamagochiAutonomyEnvironment Garden=For(GardenZone.Garden);
     internal static TamagochiAutonomyEnvironment For(GardenZone zone,bool coordinatorSuspended=false)=>new(
         HomeGarden:zone==GardenZone.Garden,
+        Orchard:zone is GardenZone.Garden or GardenZone.MarbleIsle,
         Coordinated:!coordinatorSuspended && zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle,
         LeisurePlaces:zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle,
         WaterCounts:zone==GardenZone.Garden,

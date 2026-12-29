@@ -260,7 +260,7 @@ public partial class GardenGame
         var mori=friend.Visible ? friend.Position : petZonePosition;
         var at=player.Position;
         var trees=new Dictionary<Vector3,(float Growth,Vector3? GroundPosition,int Bites)[]>(fruitGrowth);
-        if (zone==GardenZone.Garden)
+        if (LivingGarden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
                 trees[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         var treeSaves=trees.Select(entry=>new GardenFruitSave(entry.Key.X,entry.Key.Z,entry.Value.Select(slot=>
