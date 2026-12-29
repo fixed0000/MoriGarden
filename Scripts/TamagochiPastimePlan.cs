@@ -33,10 +33,10 @@ public static class TamagochiPastimePlan
     }
     // The nimble seldom fail: a somersault ends on the feet or on the back.
     public static float SlipChance(PetState pet)=>Math.Clamp(.38f-.28f*T(pet.Personality?.Skillful)-pet.Run/6000f,.06f,.6f);
-    public static CallAnswer Answer(PetState pet,double roll)
+    public static CallAnswer Answer(PetState pet,double roll,string? caller=null)
     {
-        var p=pet.Personality;float energetic=T(p?.Energetic),calm=T(p?.Carefree),alone=T(p?.Solitude),kind=T(p?.Kindness);float bond=pet.Bond;
-        if(bond<25 || pet.Energy<20)return roll<.5 ? CallAnswer.Shrug : CallAnswer.LookUp;
+        var p=pet.Personality;float energetic=T(p?.Energetic),calm=T(p?.Carefree),alone=T(p?.Solitude),kind=T(p?.Kindness);float bond=pet.BondWith(caller);
+        if(bond<25 || pet.WaryOf(caller) || pet.Energy<20)return roll<.5 ? CallAnswer.Shrug : CallAnswer.LookUp;
         (CallAnswer Kind,float Weight)[] list={(CallAnswer.Jump,Math.Max(.05f,(bond-35)/60f*(1+energetic))),(CallAnswer.Twirl,Math.Max(.05f,(bond-40)/80f*(1+calm))),(CallAnswer.Wave,.7f),(CallAnswer.Nuzzle,Math.Max(0,(bond-55)/60f*(1+.6f*kind))),(CallAnswer.LookUp,.35f*(1+Math.Max(0,alone)))};
         float sum=list.Sum(x=>x.Weight),at=(float)(roll*sum);foreach(var (answer,weight) in list){at-=weight;if(at<0)return answer;}return CallAnswer.Wave;
     }

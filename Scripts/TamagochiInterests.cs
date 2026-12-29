@@ -49,7 +49,7 @@ internal sealed class TamagochiInterests
     internal void ContinueGivenMeal(FruitTree food,FruitMeal progress)
     {
         // The player-offering session owns the handoff; the existing bite schedule continues.
-        fruit=food; toy=null; tree=false; stage=Stage.Meal; elapsed=0; meal=progress; mealGiver=PetState.CurrentHero;
+        fruit=food; toy=null; tree=false; stage=Stage.Meal; elapsed=0; meal=progress; mealGiver=progress.Giver ?? GameContext.ActiveCharacter;
     }
 
     internal void RebindState(PetState state)

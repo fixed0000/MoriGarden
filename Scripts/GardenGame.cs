@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -253,6 +253,7 @@ public partial class GardenGame : Node3D
         try
         {
             ResolveRecoveryDirectory();
+            ReadHeroChoice(); // who the player is, before the relationships of an old save are read
             pet = testMode ? new PetState() : SaveStore.Load(savePath, out loadWarning);
             if(!testMode)pet.BirthMark??=Guid.NewGuid().ToString("N");
             saveLoaded=true;

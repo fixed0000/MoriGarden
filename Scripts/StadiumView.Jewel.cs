@@ -52,6 +52,8 @@ internal sealed partial class StadiumView
         ImportedTamagochi.KeepLimbsAttached(art);
     }
     internal string PrizeMedal {get;set;}="";
+    // The end of a championship: the cup turns above the winner of the whole table.
+    internal bool PrizeCup {get;set;}
     // Confetti over the podium, and the medal that has been won, turning above the winner.
     private void Festivity(Vector3 podium,float age)
     {
@@ -61,8 +63,10 @@ internal sealed partial class StadiumView
             foreach(var (color,k) in new[]{"f2c94c","e87a7a","7fc8a9","82a9e8","c79be8"}.Select((c,i)=>(c,i)))
                 party.AddChild(new CpuParticles3D{Position=new((k-2)*.85f,3.0f,-.2f),Amount=26,Lifetime=3.6f,Preprocess=.4f,EmissionShape=CpuParticles3D.EmissionShapeEnum.Box,EmissionBoxExtents=new(.6f,.1f,1.1f),Direction=Vector3.Down,Spread=35,Gravity=new(0,-.55f,0),InitialVelocityMin=.2f,InitialVelocityMax=.6f,
                     AngularVelocityMin=-220,AngularVelocityMax=220,ScaleAmountMin=.6f,ScaleAmountMax=1.2f,Mesh=new BoxMesh{Size=new(.055f,.006f,.035f)},MaterialOverride=new StandardMaterial3D{AlbedoColor=new(color),Roughness=.6f},CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+            if(PrizeCup)party.AddChild(CupArt.Build(1));
             if(PrizeMedal.Length>0){var medal=JewelMedalArt.Build(PrizeMedal,2.6f);medal.Name="WonMedal";party.AddChild(medal);}
         }
+        if(party.GetNodeOrNull<Node3D>("WonCup") is {} cup){float up=Mathf.SmoothStep(.6f,1.8f,age);cup.Position=new(0,1.42f+.26f*up+.02f*Mathf.Sin(age*2),0);cup.Scale=Vector3.One*Mathf.Max(.01f,up);cup.Rotation=new(0,age*.9f,0);}
         if(party.GetNodeOrNull<Node3D>("WonMedal") is {} won){float rise=Mathf.SmoothStep(.6f,1.8f,age);won.Position=new(0,1.38f+.34f*rise+.02f*Mathf.Sin(age*2),0);won.Scale=Vector3.One*Mathf.Max(.01f,rise);won.Rotation=new(0,Mathf.Pi+Mathf.Sin(age*1.3f)*.6f,0);}
     }
 }

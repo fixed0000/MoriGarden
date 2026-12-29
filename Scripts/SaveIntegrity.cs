@@ -17,6 +17,7 @@ internal static class SaveIntegrity
             throw new ArgumentException("Missing or invalid Tamagochi record. The original save was kept.");
         if(pet["ActivityHabits"] is JsonObject habits && habits["SchemaVersion"] is JsonValue schema &&
             schema.TryGetValue<int>(out int version) && version!=1)throw new UnsupportedActivityHabitsSchemaException();
+        PetState.SeparateCharacters(pet);
         if(!pet.ContainsKey("GardenEggs"))pet["GardenEggs"]=new JsonArray();
         if(pet["GardenEggs"] is not JsonArray eggs)throw new ArgumentException("Invalid saved Tamagochi list.");
         var ids=new HashSet<string>(StringComparer.Ordinal){"main"};

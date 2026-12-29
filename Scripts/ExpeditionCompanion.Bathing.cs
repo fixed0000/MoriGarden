@@ -176,7 +176,7 @@ internal sealed partial class ExpeditionCompanion
     private void Shown(BathTrip trip,ExpeditionNavigation nav,float weight,string text)
     {
         if(trip.Remembered)return;trip.Remembered=true;
-        Pet.State.History.Record(TamagochiMemoryKind.Pleasant,"bath",nav.Area,text,weight,.4f,trip.Choice==BathChoice.Join ? new[]{PetState.CurrentHero} : null);
+        Pet.State.History.Record(TamagochiMemoryKind.Pleasant,"bath",nav.Area,text,weight,.4f,trip.Choice==BathChoice.Join ? new[]{GameContext.ActiveCharacter} : null);
     }
     private void LeaveWater(BathTrip trip,ExpeditionNavigation nav,Vector3 player,string text,float weight)
     {

@@ -9,7 +9,7 @@ namespace Mori;
 internal sealed class TamagochiPastime
 {
     private TamagochiIndividualAction? individual;private TamagochiAction? action;private Random random=new(1);private Node3D? world;private string area="";private bool bound;
-    private double now,next;private float time,whole;private PastimeKind? last;private Vector3? calledTo;private double calledAt;private Dandelion? flower;private bool blown;
+    private double now,next;private float time,whole;private PastimeKind? last;private Vector3? calledTo;private double calledAt;private string caller=GameCharacters.Hero;private Dandelion? flower;private bool blown;
     internal bool Active {get;private set;}
     internal PastimeKind Kind {get;private set;}
     internal CallAnswer? Answering {get;private set;}
@@ -30,12 +30,12 @@ internal sealed class TamagochiPastime
         world=scene;area=areaId;now=seconds;
     }
     // The player called and the Pet has come.
-    internal void Arrived(Vector3 player){calledTo=player;calledAt=now;}
+    internal void Arrived(Vector3 player,string character){calledTo=player;calledAt=now;caller=character;}
     internal bool Calls=>!Active && calledTo!=null && now-calledAt<2;
     internal bool TryAnswer(CharacterBody3D actor,Node3D art,PetState state)
     {
         if(!Calls)return false;
-        var answer=Plan.Answer(state,random.NextDouble());if(!Begin(actor,art,state,"Answer the call",answer.ToString()))return false;
+        var answer=Plan.Answer(state,random.NextDouble(),caller);if(!Begin(actor,art,state,"Answer the call",answer.ToString()))return false;
         Answering=answer;whole=answer switch{CallAnswer.Jump=>1.9f,CallAnswer.Twirl=>2.0f,CallAnswer.Nuzzle=>2.4f,CallAnswer.Wave=>1.8f,_=>1.7f};if(answer is CallAnswer.Jump or CallAnswer.Nuzzle)state.Mood.React(TamagochiEmotion.Happy,.3f,3,"call",20);return true;
     }
     internal bool MaybeBegin(CharacterBody3D actor,Node3D art,PetState state)

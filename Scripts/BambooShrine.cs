@@ -53,7 +53,7 @@ internal static class BambooShrine
     private static ShaderMaterial Bark()=>Skin("float n=noise(at*.9),f=noise(at*vec3(22.0,9.0,22.0)),line=smoothstep(.30,.0,abs(fract(at.y*7.5+n*.4)-.5));vec3 bark=mix(vec3(.21,.16,.12),vec3(.36,.29,.22),f)*(1.0-.32*line);float moss=smoothstep(.48,.72,noise(at*1.4+3.0)*.8+.25*f)*smoothstep(.2,.7,up.y);ALBEDO=mix(bark,mix(vec3(.20,.30,.10),vec3(.36,.46,.17),f),moss*.9);");
     private static readonly StandardMaterial3D black=new(){AlbedoColor=new("26231f"),Roughness=.7f};
     private static readonly Dictionary<(string,float),StandardMaterial3D> plain=new();
-    private static StandardMaterial3D Plain(string color,float rough=.85f)=>plain.TryGetValue((color,rough),out var known) ? known : plain[(color,rough)]=new(){AlbedoColor=new(color),Roughness=rough};
+    internal static StandardMaterial3D Plain(string color,float rough=.85f)=>plain.TryGetValue((color,rough),out var known) ? known : plain[(color,rough)]=new(){AlbedoColor=new(color),Roughness=rough};
 
     // ---- Pieces ----
     // Hundreds of small beams, stones and ropes that never move become one piece for every material and stretch of the way.
@@ -82,11 +82,11 @@ internal static class BambooShrine
             root.AddChild(new MeshInstance3D{Name="Joined",Mesh=one.Commit(),MaterialOverride=key.Skin,CastShadow=key.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off});
         }
     }
-    private static MeshInstance3D Box(Node3D root,Vector3 at,Vector3 size,Material material,float yaw=0,float roll=0)
+    internal static MeshInstance3D Box(Node3D root,Vector3 at,Vector3 size,Material material,float yaw=0,float roll=0)
     {var n=new MeshInstance3D{Mesh=new BoxMesh{Size=size},Position=at,Rotation=new(0,yaw,roll),MaterialOverride=material};root.AddChild(n);return n;}
-    private static MeshInstance3D Post(Node3D root,Vector3 foot,float height,float radius,Material material,float lean=0,int sides=12)
+    internal static MeshInstance3D Post(Node3D root,Vector3 foot,float height,float radius,Material material,float lean=0,int sides=12)
     {var n=new MeshInstance3D{Mesh=new CylinderMesh{TopRadius=radius*.92f,BottomRadius=radius,Height=height,RadialSegments=sides},Position=foot+Vector3.Up*height*.5f,Rotation=new(0,0,lean),MaterialOverride=material};root.AddChild(n);return n;}
-    private static MeshInstance3D Turned(Node3D root,(float R,float Y)[] line,Vector3 at,Material material,int around=6,float yaw=0)
+    internal static MeshInstance3D Turned(Node3D root,(float R,float Y)[] line,Vector3 at,Material material,int around=6,float yaw=0)
     {var n=new MeshInstance3D{Mesh=MarbleIsle.Lathe(line,around),Position=at,Rotation=new(0,yaw,0),MaterialOverride=material};root.AddChild(n);return n;}
     // The upper beam of a torii rises towards its ends.
     private static Mesh Kasagi(float wide,float thick,float deep,float rise)
@@ -186,7 +186,7 @@ internal static class BambooShrine
         var c=new Color(tint);var skin=Skin(FormattableString.Invariant($"float joint=abs(fract(at.y/.52)-.5)*2.0,n=noise(at*vec3(3.0,.8,3.0));vec3 green=vec3({c.R:0.000},{c.G:0.000},{c.B:0.000})*(.78+.34*n);green=mix(green,vec3(.62,.66,.40),smoothstep(.86,.93,joint)*.8);green=mix(green,vec3(.20,.24,.10),smoothstep(.965,.985,joint));ALBEDO=mix(vec3(.38,.36,.20),green,smoothstep(-.2,1.1,at.y));ROUGHNESS=.52;SPECULAR=.35;"),local:true);return skin;
     }
     // Long eaves that rise towards the corners.
-    private static Mesh Roof(float wide,float front,float back,float high,float thick)
+    internal static Mesh Roof(float wide,float front,float back,float high,float thick)
     {
         var s=new SurfaceTool();s.Begin(Mesh.PrimitiveType.Triangles);const int nu=18,nv=9;
         void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d){foreach(var q in new[]{a,b,c,a,c,d})s.AddVertex(q);}

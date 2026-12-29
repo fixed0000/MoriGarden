@@ -338,7 +338,7 @@ internal sealed partial class FawnMission : PlaceMission
         RememberAll(team,"white-fawn","A white fawn came out of the birches, because everybody was quiet.",12);
         if(friend!=null)
         {
-            friend.State.History.Record(TamagochiMemoryKind.AnimalSeen,"white-fawn",Area,"The white fawn touched my nose.",1,.95f);friend.State.Bond=Math.Min(100,friend.State.Bond+4);
+            friend.State.History.Record(TamagochiMemoryKind.AnimalSeen,"white-fawn",Area,"The white fawn touched my nose.",1,.95f);friend.State.GrowBond(4);
             Message($"It touches {friend.State.Name} with its nose. Nobody says a word. From now on it lives here without hiding.",10);
         }
         else Message("It touches your hand with its nose. From now on it lives here without hiding.",10);

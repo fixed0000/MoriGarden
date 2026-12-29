@@ -380,11 +380,14 @@ internal static class TamagochiDrawingChecks
             check(new[]{"horn","tie","star","stocking ring"}.All(p=>c.Strokes.Any(s=>s.Part.EndsWith(" "+p))) && !c.Strokes.Any(s=>s.Part.Contains("visor") || s.Part.Contains("scarf")),$"level {level}: the heroine has her horns of hair, the star and the ringed stockings, no visor and no scarf");
             check(!TamagochiDrawingComposer.Compose(Now("player",level,30)).Strokes.Any(s=>s.Part.EndsWith(" horn") || s.Part.EndsWith(" star") || s.Part.EndsWith(" stocking ring")),$"level {level}: the hero is drawn as before");
         }
-        // For a pet the gardener is one person, whoever is chosen in the menu; the page shows the chosen look and keeps it.
-        var fond=new PetState();fond.CharacterRelationships.Clear();fond.CharacterRelationships[PetState.CurrentHero]=40;
+        // The hero and the heroine are different people: a pet draws the one it is fond of; one that is fond of nobody yet draws the one who is here.
+        var fond=new PetState();
         DrawingIdeaContext Seen(string gardener)=>new(fond,"r0","garden",Array.Empty<DrawingPeer>(),"e8adba",Gardener:gardener);
         var portrait=new DrawingIdea(new("player","","","",1,"Asked"),Array.Empty<DrawingIdeaOption>());
-        check(TamagochiDrawingIdeas.Record(Seen(PersonLooks.Boy),portrait,5,1,7).Person==PersonLooks.Boy && TamagochiDrawingIdeas.Record(Seen(PersonLooks.Girl),portrait,5,1,7) is {Person:PersonLooks.Girl,PersonEdition:1} && TamagochiDrawingIdeas.Record(Seen("somebody-later"),portrait,5,1,7).Person==PersonLooks.Boy,"a drawing of the gardener shows the look chosen at that moment");
+        check(TamagochiDrawingIdeas.Record(Seen(PersonLooks.Boy),portrait,5,1,7).Person==PersonLooks.Boy && TamagochiDrawingIdeas.Record(Seen(PersonLooks.Girl),portrait,5,1,7) is {Person:PersonLooks.Girl,PersonEdition:1} && TamagochiDrawingIdeas.Record(Seen("somebody-later"),portrait,5,1,7).Person==PersonLooks.Boy,"a drawing of the gardener shows the one who is here at that moment");
+        fond.CharacterRelationships[PersonLooks.Girl]=40;fond.CharacterRelationships[PersonLooks.Boy]=-10;
+        check(TamagochiDrawingIdeas.Record(Seen(PersonLooks.Boy),portrait,5,1,7).Person==PersonLooks.Girl,"a pet that is fond of the heroine draws her, whoever is here");
+        check(PersonLooks.Of("player",0).Hair==PersonLooks.Of(PersonLooks.Boy,0).Hair && PersonLooks.Edition("player")==1,"older drawings of the hero stay as they are");
         // Anybody else: one more entry in the catalogue, the same compositions, no other code.
         const string test="test-person";
         try
@@ -403,8 +406,8 @@ internal static class TamagochiDrawingChecks
             check(PersonLooks.Of(test,1).Hair=="a83a5e" && PersonLooks.Of(test,0).Hair=="222266" && edition.Record.PersonEdition==1,"a new edition of a look leaves the drawings of the old one as they are");
         }
         finally{PersonLooks.Remove(test);}
-        check(!PersonLooks.Known(test) && PersonLooks.Of("somebody-later",3).Hair==hero.Hair && PersonLooks.Ids.Order().SequenceEqual(new[]{PersonLooks.Girl,PersonLooks.Boy}),"an unknown person is drawn as the hero; the catalogue holds the hero and the heroine");
-        var alone=new PetState();alone.CharacterRelationships.Clear();check(TamagochiDrawingIdeas.PersonFor(alone,"gone|memory|garden|")==PetState.CurrentHero,"a pet that knows nobody draws the current hero");
+        check(!PersonLooks.Known(test) && PersonLooks.Of("somebody-later",3).Hair==hero.Hair && PersonLooks.Ids.Order().SequenceEqual(new[]{PersonLooks.Boy,PersonLooks.Girl}),"an unknown person is drawn as the hero; the catalogue holds the hero and the heroine");
+        var alone=new PetState();alone.CharacterRelationships.Clear();check(TamagochiDrawingIdeas.PersonFor(alone,"gone|memory|garden|")==GameContext.ActiveCharacter,"a pet that knows nobody draws the current hero");
         // The looks are taken when the drawing is made.
         var looks=new Dictionary<string,PetLook>{["r0"]=Rosy,["r2"]=blue};
         var context=new DrawingIdeaContext(alone,"r0","garden",Array.Empty<DrawingPeer>(),"e8adba",id=>looks.GetValueOrDefault(id));

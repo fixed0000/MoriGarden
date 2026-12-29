@@ -111,8 +111,7 @@ internal sealed partial class StadiumView
         camera.Fov=48;float distance=2.35f+Mathf.Max(0,separation-.7f)*.80f+(fight.Countdown>0 ? .5f : 0);
         var center=middle.Lerp(StadiumArt.Ring,.18f);
         Camera(camera,Root.ToGlobal(center+new Vector3(.32f,.85f,distance)),Root.ToGlobal(center+Vector3.Up*.30f),dt);
-        if(Root.FindChild("RefereeFlagL",true,false) is Node3D left)left.Rotation=new(0,0,fight.Finished && fight.Winner==fight.A.Id ? -.1f : -.65f);
-        if(Root.FindChild("RefereeFlagR",true,false) is Node3D right)right.Rotation=new(0,0,fight.Finished && fight.Winner==fight.B.Id ? .1f : .65f);
+        StadiumKarateArt.Judge(Root,fight,dt);
     }
 
     internal void Celebrate(){if(actors.Count>0)actors[0].Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetIdea(this,"!",true);}

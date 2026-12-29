@@ -104,9 +104,9 @@ public sealed class TamagochiMemory
         if(!Baseline.ContainsKey(trait))Baseline[trait]=value;
         // A cautious pet remains cautious: maximum eight points of experience growth per trait.
         Credits[trait]=Math.Min(1.99f,Credits.GetValueOrDefault(trait)+Math.Clamp(credit,0,.22f)*(.75f+(value+100)/800f));
-        if(Credits[trait]<1 || Gained.GetValueOrDefault(trait)>=8 || value>=Baseline[trait]+8)return;
+        if(Credits[trait]<1 || Gained.GetValueOrDefault(trait)>=8 || trait!="Bond" && value>=Baseline[trait]+8)return; // Bond also grows by care, and with each person
         Credits[trait]--;Gained[trait]=Gained.GetValueOrDefault(trait)+1;
-        switch(trait){case "Curiosity":pet.Curiosity=Math.Min(100,value+1);break;case "Sociability":pet.Sociability=Math.Min(100,value+1);break;case "Kindness":pet.Kindness=Math.Min(100,value+1);break;case "Bond":pet.Bond=Math.Min(100,value+1);break;}
+        switch(trait){case "Curiosity":pet.Curiosity=Math.Min(100,value+1);break;case "Sociability":pet.Sociability=Math.Min(100,value+1);break;case "Kindness":pet.Kindness=Math.Min(100,value+1);break;case "Bond":pet.GrowBond(1);break;}
     }
     public void Validate()
     {

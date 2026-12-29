@@ -4,8 +4,8 @@ using Godot;
 
 namespace Mori;
 
-// Who walks in the garden: the hero or the heroine. Only the look changes. The gardener stays the same person for the
-// pets (PetState.CurrentHero in every save), so friendships and memories do not depend on this choice.
+// Who walks in the garden: the hero or the heroine. The gardens, the Pets, the bags and the progress are the same for
+// everybody, but for the Pets they are different people: each has a friendship of its own (PetState.Characters.cs).
 public partial class GardenGame
 {
     private string gardener=PersonLooks.Boy;
@@ -16,8 +16,10 @@ public partial class GardenGame
         if(settings.Load(DisplaySettingsPath)==Error.Ok)gardener=HeroModels.Known(settings.GetValue("hero","look",PersonLooks.Boy).AsString());
         // A test run can ask for either of them.
         if(OS.GetEnvironment("MORI_TEST_DIRECTORY").Length>0 && OS.HasEnvironment("MORI_HERO"))gardener=HeroModels.Known(OS.GetEnvironment("MORI_HERO"));
-        TamagochiDrawing.Gardener=gardener;
+        PlayAs(gardener);
     }
+    // From here on everything a Pet goes through with the player belongs to this person.
+    private static void PlayAs(string id){TamagochiDrawing.Gardener=id;GameContext.Activate(id);}
 
     private void AddHeroSetting()
     {
@@ -41,7 +43,7 @@ public partial class GardenGame
         gardener=HeroModels.Known(id);
         if(!LoadAvatar()){gardener=before;old?.Show();Notify("This model could not be loaded.");return false;}
         old?.QueueFree();
-        TamagochiDrawing.Gardener=gardener;
+        PlayAs(gardener);
         BindPortrait();
         return true;
     }

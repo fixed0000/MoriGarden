@@ -20,6 +20,8 @@ internal sealed partial class TamagochiEditorBridge
     private static readonly PropertyInfo[] fields=typeof(PetState).GetProperties()
         .Where(p=>p.CanWrite && (p.PropertyType.IsPrimitive || p.PropertyType==typeof(string)) && p.Name!=nameof(PetState.SpecialFruitBag) && p.Name!=nameof(PetState.SeedBag) && p.Name!=nameof(PetState.GardenTrees) && p.Name!=nameof(PetState.Version) && p.Name!=nameof(PetState.ManualLocation) && p.Name!=nameof(PetState.GardenEggs)
             && p.Name!=nameof(PetState.SocialLinks) && p.Name!=nameof(PetState.Expedition) && p.Name!=nameof(PetState.CharacterRelationships) && p.Name!=nameof(PetState.GardenSeconds)
+            // Each person has a relationship of its own: the "characters" section edits them (TamagochiEditorCharacters).
+            && p.Name!=nameof(PetState.Bond) && p.Name!=nameof(PetState.CharacterTies)
             && p.Name!=nameof(PetState.Stadium) && p.Name!=nameof(PetState.Athletics)
             // Started by the "evolution" request only; the timer itself stays editable.
             && p.Name!=nameof(PetState.ChaosCocoon)
@@ -89,7 +91,7 @@ internal sealed partial class TamagochiEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "genome" or "create" or "player")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "genome" or "create" or "player" or "characters")))
                         throw new ArgumentException("Unknown editor request section.");
                     if(request.ContainsKey("player"))
                     {
@@ -201,6 +203,7 @@ internal sealed partial class TamagochiEditorBridge
                         // G.10: the alleles and what shows of them; the abilities themselves stay as they are.
                         var owned=target=="main" ? null : roster["main"].GardenEggs.Find(e=>e.Id==target);
                         TamagochiEditorDna.Apply(next,owned?.Color ?? TamagochiGenome.Normal,Section("genome"));
+                        TamagochiEditorCharacters.Apply(next,Section("characters"));
                         // Prepare shared relationships independently, including resident-target requests.
                         List<TamagochiRelationship>? preparedLinks=null;
                         TamagochiRelationship? preparedLink=null;
@@ -297,6 +300,7 @@ internal sealed partial class TamagochiEditorBridge
             voice=expressions?.GetValueOrDefault(entry.Key)?.Voice,
             idleGestures=expressions?.GetValueOrDefault(entry.Key)?.IdleGestures,
             currentState=TamagochiStateDiagnostics.Capture(entry.Value,expressions?.GetValueOrDefault(entry.Key)),
+            characters=TamagochiEditorCharacters.Capture(entry.Value),sharedMemories=TamagochiEditorCharacters.Shared(entry.Value),
             relationships=roster.Where(peer=>peer.Key!=entry.Key && !peer.Value.IsEgg).Select(peer=>
             {
                 var link=ownerState.SocialLink(entry.Key,peer.Key);

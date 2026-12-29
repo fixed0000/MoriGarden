@@ -149,7 +149,7 @@ public partial class GardenGame
                 }
                 else if (heldFruit!=null)
                 {
-                    fruitMeal.Begin(heldFruit,recipient,pawGrip,rejectFruit,PetState.CurrentHero);
+                    fruitMeal.Begin(heldFruit,recipient,pawGrip,rejectFruit,GameContext.ActiveCharacter);
                     eatTime=fruitMeal.Duration;
                     (art.FindChild("MoodOrb",true,false) as EmotionOrb)?.Celebrate();
                 }
@@ -212,7 +212,7 @@ public partial class GardenGame
             {
                 int bites=heldFruit.Bites;
                 fruitMeal.Advance(dt,heldFruit,recipient,art,mouth);
-                if (heldFruit.Bites>bites) recipient.ChangeRelationship(.12f*(heldFruit.Bites-bites));
+                if (heldFruit.Bites>bites) recipient.ChangeRelationship(.12f*(heldFruit.Bites-bites),fruitMeal.Giver);
             }
             eatTime=heldFruit!=null ? fruitMeal.Remaining : 0;
             if (heldFruit!=null && fruitMeal.Rejected)

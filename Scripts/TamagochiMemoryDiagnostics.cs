@@ -50,7 +50,7 @@ public static class TamagochiMemoryDiagnostics
             var h=state.History;Check(h);
             double gardenSeconds=roster.TryGetValue("main",out var gardenOwner) ? gardenOwner.GardenSeconds : state.GardenSeconds;
             if(!Finite(gardenSeconds))throw new ArgumentException("Invalid garden time; source was not changed.");
-            MemoryParticipantDiagnostic Participant(string id)=>roster.TryGetValue(id,out var peer) ? new(id,peer.Name,true) : new(id,id,false);
+            MemoryParticipantDiagnostic Participant(string id)=>roster.TryGetValue(id,out var peer) ? new(id,peer.Name,true) : new(id,GameCharacters.Find(id)?.Title ?? (id==GameCharacters.Shared ? "Hero or Heroine" : id),false);
             var events=h.Events.Select(e=>new MemoryEventDiagnostic(Identity(e),e.Kind.ToString(),e.Source,e.Area,e.Description,e.FirstAt,e.LastAt,
                 Math.Max(0,h.Seconds-e.LastAt),e.LastAt-e.FirstAt,e.Valence,e.Valence>0 ? "Positive" : e.Valence<0 ? "Negative" : "Neutral",
                 e.Importance,e.Influence(h.Seconds),1800+e.Importance*18000,e.Occurrences,Point(e.Place),e.Participants.Select(Participant).ToArray())).ToArray();

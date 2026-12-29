@@ -21,11 +21,12 @@ public sealed record DrawingIdea(DrawingIdeaOption Choice,IReadOnlyList<DrawingI
 public static class TamagochiDrawingIdeas
 {
     // Which hero or heroine a drawing is about: whoever the memory names, otherwise the one this pet is closest to.
-    // Only people the game can draw count; the gardener is always PetState.CurrentHero here, whatever they look like.
-    public static string PersonFor(PetState a,string? memory)
+    // Only people the game can draw count. A Pet that likes none of them yet, or a memory from the time before they were
+    // told apart, takes the one who is here now.
+    public static string PersonFor(PetState a,string? memory,string? here=null)
     {
         if(memory!=null && a.History.Events.FirstOrDefault(e=>e.Key==memory)?.Participants.FirstOrDefault(PersonLooks.Known) is {} named)return named;
-        return a.CharacterRelationships.Where(p=>PersonLooks.Known(p.Key)).OrderByDescending(p=>p.Value).ThenBy(p=>p.Key,StringComparer.Ordinal).Select(p=>p.Key).FirstOrDefault() ?? PetState.CurrentHero;
+        return a.CharacterRelationships.Where(p=>PersonLooks.Known(p.Key) && p.Value>0).OrderByDescending(p=>p.Value).ThenBy(p=>p.Key,StringComparer.Ordinal).Select(p=>p.Key).FirstOrDefault() ?? (PersonLooks.Known(here) ? here! : GameContext.ActiveCharacter);
     }
     public static IReadOnlyList<DrawingIdeaOption> Options(DrawingIdeaContext c,int level)
     {
@@ -68,7 +69,7 @@ public static class TamagochiDrawingIdeas
             if(shared!=null)Add(TamagochiDrawingThemes.Friends,peer.Id,peer.Name,peer.Tint,(.3f+.8f*fond+1.5f*shared.Influence(now))*SceneFactor(level,intelligence),"A good time with "+peer.Name,shared);
         }
         // The gardener.
-        float bond=Math.Clamp((a.Bond-25)/75f,0,1);
+        float bond=Math.Clamp((a.BondWith(PersonFor(a,null,c.Gardener))-25)/75f,0,1);
         Add(TamagochiDrawingThemes.Player,"player","","",.15f+.8f*bond,"Attached to the gardener");
         // Places it visited (outings with the gardener) and animals it met.
         var outing=a.History.Events.Where(e=>e.Kind is TamagochiMemoryKind.FirstVisit or TamagochiMemoryKind.ReturnVisit && e.Valence>0 && e.Area!=LeisureDestinationCatalog.Area && e.Area.Length>0)
@@ -108,9 +109,7 @@ public static class TamagochiDrawingIdeas
     {
         string theme=idea.Choice.Theme;
         // Looks are taken now, once: later changes of the author, the friend or the hero never reach this drawing.
-        string? person=theme is TamagochiDrawingThemes.Player or TamagochiDrawingThemes.Walk ? PersonFor(c.Author,idea.Choice.Memory) : null;
-        // For the pets the gardener is one person; on the page they look as they do now.
-        if(person==PetState.CurrentHero && PersonLooks.Known(c.Gardener))person=c.Gardener;
+        string? person=theme is TamagochiDrawingThemes.Player or TamagochiDrawingThemes.Walk ? PersonFor(c.Author,idea.Choice.Memory,c.Gardener) : null;
         return new()
     {
         Id=id ?? Guid.NewGuid().ToString("N"),AuthorId=c.AuthorId,AuthorName=c.Author.Name,Theme=idea.Choice.Theme,Subject=idea.Choice.Subject,

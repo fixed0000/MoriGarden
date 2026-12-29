@@ -44,7 +44,7 @@ internal partial class StadiumUi
         shelf=new MedalShelf{Position=new(26,570),Size=new(272,46)};panel.AddChild(shelf);shelf.Changed+=()=>{Worn?.Invoke();RefreshPet();};
         medalLine=GameMenu.Say(panel,"",13,new(28,620,270,40),GameMenu.Faint,true);
         // In what.
-        raceMode=Choice(panel,"Races",new(322,70,120,38),()=>Mode(SportMode.Race));karateMode=Choice(panel,"Karate",new(450,70,120,38),()=>Mode(SportMode.Karate));
+        raceMode=Choice(panel,"Races",new(322,70,120,38),()=>Mode(SportMode.Race));karateMode=Choice(panel,"Karate",new(450,70,120,38),()=>Mode(SportMode.Karate));cupMode=Choice(panel,"Championships",new(578,70,160,38),()=>{cups=true;sure=false;Refresh();});cupMode.Name="ModeCups";
         chips=new Control{Position=new(322,118),Size=new(566,36),MouseFilter=Control.MouseFilterEnum.Ignore};panel.AddChild(chips);
         cards=new Control{Position=new(322,166),Size=new(566,540),MouseFilter=Control.MouseFilterEnum.Ignore};panel.AddChild(cards);
         // On which level and for what.
@@ -53,7 +53,7 @@ internal partial class StadiumUi
         goodAt=GameMenu.Say(panel,"",15,new(912,346,294,24),GameMenu.Leaf);levelTitle=GameMenu.Say(panel,"Level",15,new(912,374,294,22),GameMenu.Ink);
         levels=new Control{Position=new(912,398),Size=new(294,46),MouseFilter=Control.MouseFilterEnum.Ignore};panel.AddChild(levels);
         info=GameMenu.Say(panel,"",15,new(912,454,294,206),GameMenu.Ink,true);info.AddThemeConstantOverride("line_spacing",3);
-        enter=new Button{Text="Enter",Position=new(912,668),Size=new(186,46)};GameMenu.Dress(enter,true,19);panel.AddChild(enter);enter.Pressed+=()=>{if(Pet is {} pet && Chosen is {} e)Start?.Invoke(pet.Id,e.Id);};
+        enter=new Button{Text="Enter",Position=new(912,668),Size=new(186,46)};GameMenu.Dress(enter,true,19);panel.AddChild(enter);enter.Pressed+=()=>{if(cups){StartChampionship?.Invoke(Pet?.Id ?? "",championship);return;}if(Pet is {} pet && Chosen is {} e)Start?.Invoke(pet.Id,e.Id);};
         var back=new Button{Text="Back",Position=new(1108,668),Size=new(98,46)};GameMenu.Dress(back,false,17);panel.AddChild(back);back.Pressed+=()=>Leave?.Invoke();
     }
     // A medal was put on or taken off: the garden keeps it.
@@ -72,18 +72,18 @@ internal partial class StadiumUi
         int selected=Array.IndexOf(petIds,owner().Stadium.LastPet);if(petIds.Length>0)pets.Select(Math.Max(0,selected));Refresh();pets.GrabFocus();
     }
     internal void Select(string petId,SportMode wanted)
-    {int index=Array.IndexOf(petIds,petId);if(index>=0)pets.Select(index);mode=wanted;Refresh();}
+    {int index=Array.IndexOf(petIds,petId);if(index>=0)pets.Select(index);cups=false;mode=wanted;Refresh();}
     internal void Choose(string wantedCategory,string wantedCourse,int level)
     {
-        mode=SportMode.Race;category=wantedCategory;if(SportsCatalog.Course(wantedCourse)!=null){course=wantedCourse;chosenLevel[course]=level;}
+        cups=false;mode=SportMode.Race;category=wantedCategory;if(SportsCatalog.Course(wantedCourse)!=null){course=wantedCourse;chosenLevel[course]=level;}
         Refresh();
     }
-    private void Mode(SportMode wanted){mode=wanted;Refresh();}
+    private void Mode(SportMode wanted){cups=false;mode=wanted;Refresh();}
     // Everything that depends on the choice is written anew.
     private void Refresh()
     {
-        raceMode.SetPressedNoSignal(mode==SportMode.Race);karateMode.SetPressedNoSignal(mode==SportMode.Karate);
-        Clear(chips);Clear(cards);RefreshPet();
+        raceMode.SetPressedNoSignal(!cups && mode==SportMode.Race);karateMode.SetPressedNoSignal(!cups && mode==SportMode.Karate);cupMode.SetPressedNoSignal(cups);
+        courseTitle.AddThemeFontSizeOverride("font_size",24);Clear(chips);Clear(cards);RefreshPet();if(cups){RefreshChampionships();return;}
         if(mode==SportMode.Race)
         {
             float x=0;foreach(string name in SportsCatalog.RaceCategories.Concat(SportsCatalog.FutureCategories))
@@ -114,7 +114,7 @@ internal partial class StadiumUi
     private void RefreshPet()
     {
         var pet=Pet;if(!ReferenceEquals(previewState,pet?.State))BuildPreview(pet);else if(previewArt!=null)TamagochiWear.Sync(previewArt,previewState!);
-        var suggested=mode==SportMode.Race ? SportsCatalog.Course(course)?.Suggested ?? Array.Empty<string>() : new[]{"Power","Stamina"};abilities.Show(pet?.State,suggested);shelf.Show(pet?.State);
+        var suggested=cups ? new[]{"Stamina"} : mode==SportMode.Race ? SportsCatalog.Course(course)?.Suggested ?? Array.Empty<string>() : new[]{"Power","Stamina"};abilities.Show(pet?.State,suggested);shelf.Show(pet?.State);
         petLine.Text=pet==null ? "" : $"Energy {pet.State.Energy:0} / 100"+(pet.State.Energy<15 ? "  ·  needs a rest" : "");
         medalLine.Text=pet==null ? "" : JewelMedals.Of(pet.State.Athletics.WornMedal) is {} worn ? "Wears the "+worn.Title+" Medal. Click it to take it off." : JewelMedals.Won(pet.State).Length>0 ? "Click a medal to wear it in the garden." : "Win level 5 of a Jewel course to earn its medal.";
     }
@@ -152,13 +152,14 @@ internal partial class StadiumUi
         else if(!can)lines.Add("Locked.  "+SportsCatalog.Requirement(e,owner()));
         else if(pet.State.Energy<15)lines.Add(pet.State.Name+" needs a rest before the start.");
         if(e.Mode==SportMode.Race)lines.Add("Eight racers  ·  rivals of about "+e.Rating);
+        if(e.Mode==SportMode.Karate && pet!=null){var style=KarateStyles.StyleOf(pet.State);lines.Add($"{pet.State.Name} fights {style}:  {KarateStyles.Note(style)}");}
         lines.Add(record==null || record.Entries==0 ? "Best result:  not entered yet" : "Best result:  "+(record.BestPlace<99 ? Place(record.BestPlace) : "not finished")+(record.BestSeconds>0 ? $"  ·  {record.BestSeconds:0.00} s" : "")+$"  ·  {record.Wins} "+(record.Wins==1 ? "win" : "wins"));
         var gifts=new List<string>{"stars"};if(e.Medal.Length>0)gifts.Add((JewelMedals.All.FirstOrDefault(m=>m.Course==e.Medal)?.Title ?? e.Medal)+" Medal");if(e.Cup)gifts.Add("Cup");if(e.Toy.Length>0 && !owner().Stadium.Toys.Contains(e.Toy))gifts.Add("a toy");
         lines.Add("For a win:  "+string.Join(", ",gifts));
         if(e.Medal.Length==0 && e.Levels>1){var last=SportsCatalog.Events.First(x=>x.Course==e.Course && x.Level==x.Levels);lines.Add($"Level {last.Level} gives the "+(JewelMedals.All.FirstOrDefault(m=>m.Course==last.Medal)?.Title ?? last.Medal)+" Medal"+(last.Cup ? " and a Cup." : "."));}
         info.Text=string.Join("\n",lines);enter.Disabled=!can || pet!.State.Energy<15;
     }
-    private static string Place(int place)=>place+(place==1 ? "st" : place==2 ? "nd" : place==3 ? "rd" : "th")+" place";
+    internal static string Place(int place)=>place+(place==1 ? "st" : place==2 ? "nd" : place==3 ? "rd" : "th")+" place";
     private void BuildPreview(ExpeditionPet? pet)
     {
         if(previewRoot!=null){preview.RemoveChild(previewRoot);previewRoot.QueueFree();previewRoot=null;}previewArt=null;previewState=pet?.State;if(pet==null)return;
@@ -191,7 +192,8 @@ internal partial class StadiumCard : Button
 {
     internal string Title="",Medal="";
     internal Texture2D? Picture;
-    internal bool Open,Chosen,Own;
+    internal bool Open,Chosen,Own,HasCup,Running;
+    internal int Cup; // of a championship: 1 gold, 2 silver, 3 bronze
     internal bool[] Levels=Array.Empty<bool>();
     public override void _Ready()
     {
@@ -211,7 +213,9 @@ internal partial class StadiumCard : Button
         else DrawRect(window,new("cfd9c4"));
         var font=ThemeDB.FallbackFont;float y=Size.Y-strip;DrawString(font,new(14,y+24),Title,HorizontalAlignment.Left,Size.X-60,18,Open ? GameMenu.Ink : GameMenu.Faint);
         for(int i=0;i<Levels.Length;i++){var at=new Vector2(21+i*19,y+42);DrawCircle(at,6.5f,Levels[i] ? GameMenu.Sun : new Color(GameMenu.Line,.9f));DrawArc(at,6.5f,0,Mathf.Tau,24,Levels[i] ? new("b9852a") : new Color(GameMenu.Faint,.5f),1.2f,true);}
-        if(Medal.Length>0)JewelMedalArt.Draw(this,Medal,new(Size.X-29,y+30),15,Own);
+        if(Running){DrawStyleBox(GameMenu.Style(GameMenu.Leaf,8),new(12,12,92,24));DrawString(font,new(12,29),"In progress",HorizontalAlignment.Center,92,13,GameMenu.Cream);}
+        if(HasCup)CupArt.Draw(this,new(Size.X-29,y+27),Cup,1.15f);
+        else if(Medal.Length>0)JewelMedalArt.Draw(this,Medal,new(Size.X-29,y+30),15,Own);
         else if(Own){var c=new Vector2(Size.X-28,y+24);DrawColoredPolygon(new[]{c+new Vector2(-11,-11),c+new Vector2(11,-11),c+new Vector2(6,6),c+new Vector2(-6,6)},GameMenu.Sun);DrawRect(new(c+new Vector2(-2,6),new(4,6)),new("d9a52f"));DrawRect(new(c+new Vector2(-8,12),new(16,4)),new("d9a52f"));DrawArc(c+new Vector2(-11,-5),5,Mathf.Pi*.5f,Mathf.Pi*1.5f,12,GameMenu.Sun,2.5f,true);DrawArc(c+new Vector2(11,-5),5,-Mathf.Pi*.5f,Mathf.Pi*.5f,12,GameMenu.Sun,2.5f,true);}
         if(!Open)
         {

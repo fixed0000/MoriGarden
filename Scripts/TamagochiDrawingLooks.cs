@@ -73,8 +73,8 @@ public sealed record PersonLook
 // drawings stay as they are. The heroine is one more entry here (and in HeroModels).
 public static class PersonLooks
 {
-    public const string Boy="player"; // the id the hero has had in every save
-    public const string Girl="heroine";
+    public const string Boy=GameCharacters.Hero;
+    public const string Girl=GameCharacters.Heroine;
     private static readonly Dictionary<string,PersonLook[]> all=new()
     {
         [Boy]=new[]{new PersonLook
@@ -89,13 +89,15 @@ public static class PersonLooks
             Horns="2c2b38",Star="1f7f80",Straps="3b3a4a",HairPoints=5,HairRise=.05f,HairFall=.62f
         }}
     };
+    // Pictures from before the heroine had her own id name the hero "player".
+    private static string? Now(string? id)=>id==GameCharacters.Shared ? Boy : id;
     public static bool Known(string? id)=>id!=null && all.ContainsKey(id);
     public static IReadOnlyCollection<string> Ids=>all.Keys;
-    public static int Edition(string? id)=>id!=null && all.TryGetValue(id,out var looks) ? looks.Length : all[Boy].Length;
+    public static int Edition(string? id)=>Now(id) is {} who && all.TryGetValue(who,out var looks) ? looks.Length : all[Boy].Length;
     // An unknown person (a save from a newer game) is drawn as the hero rather than failing.
     public static PersonLook Of(string? id,int edition)
     {
-        var looks=id!=null && all.TryGetValue(id,out var known) ? known : all[Boy];
+        var looks=Now(id) is {} who && all.TryGetValue(who,out var known) ? known : all[Boy];
         return looks[Math.Clamp(edition<=0 ? looks.Length : edition,1,looks.Length)-1];
     }
     internal static void Add(string id,PersonLook look)=>all[id]=all.TryGetValue(id,out var looks) ? [..looks,look] : [look];

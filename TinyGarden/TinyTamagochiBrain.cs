@@ -167,7 +167,7 @@ public sealed class TinyTamagochiBrain
                 int due=StageTime<BiteSeconds*.5f ? 0 : Math.Min(Bites,(int)((StageTime-BiteSeconds*.5f)/BiteSeconds)+1);
                 while(BitesTaken<due)
                 {
-                    BitesTaken++;pet.FeedBite(BitesTaken==Bites,FruitKind);
+                    BitesTaken++;pet.FeedBite(BitesTaken==Bites,FruitKind,GameContext.ActiveCharacter);
                 }
                 if(BitesTaken>=Bites && StageTime>=BiteSeconds*Bites){FruitKind=null;FruitAt=null;End();}
                 return;

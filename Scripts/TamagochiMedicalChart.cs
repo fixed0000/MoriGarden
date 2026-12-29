@@ -39,7 +39,7 @@ public sealed record TamagochiMedicalChart(
             pet.StatReincarnations>0 ? pet.StatReincarnations.ToString() : "0 (reincarnation is not implemented yet)",
             diagnosis,TamagochiHealth.Status(pet),
             history.Medals.OrderBy(m=>m,StringComparer.Ordinal).Select(MedalTitle).ToArray(),
-            history.Cups.OrderBy(c=>c,StringComparer.Ordinal).Select(c=>(SportsCatalog.Find(c)?.Title ?? c)+" Cup").ToArray(),
+            history.Cups.OrderBy(c=>c,StringComparer.Ordinal).Select(c=>(SportsCatalog.Find(c)?.Title ?? c)+" Cup").Concat(history.Championships.Where(c=>c.Value.Cup.Length>0).OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>c.Value.Cup+" Cup of the "+SportsChampionships.Title(c.Key))).ToArray(),
             records,Sum("Race",r=>r.Wins),Sum("Race",r=>r.Losses),Sum("Karate",r=>r.Wins),Sum("Karate",r=>r.Losses),Sum("Karate",r=>r.BoutWins),history.KarateRank);
     }
 

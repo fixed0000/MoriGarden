@@ -39,6 +39,8 @@ internal sealed class TamagochiAutonomyExecutor
     internal readonly TamagochiDrawingWatcher DrawingWatcher=new();
     // G.6: how this Pet takes another Pet dancing nearby (a glance, coming over to watch, or nothing).
     internal readonly TamagochiDanceWatcher DanceWatcher=new();
+    // How it takes the person the player is when they come close.
+    internal readonly TamagochiCharacterReaction People=new();
 
     // U.8.3г: one construction order for every Tamagochi (the resident's): the perch draws, then the leisure.
     internal TamagochiAutonomyExecutor(bool gardenPlaces=true)
@@ -74,6 +76,8 @@ internal sealed class TamagochiAutonomyExecutor
     internal Vector3 WanderGoal=>WanderTarget;
     internal float GaitPhase=>Gait;
     internal void SetWanderGoal(Vector3 goal,float seconds){WanderTarget=goal;Roam=seconds;}
+    // Makes room for somebody it does not trust: the next few steps of its walk lead away from them.
+    internal void StepAside(in TamagochiAutonomyContext c,Vector3 to){if(!Leisure.Active && !Interests.Busy && !Rest.Requested && !SwimOuting.Active)SetWanderGoal(Keep(c,to,false),3);}
     // Decide the next wander step at once (after petting, an offer or parking).
     internal void RestartWander()=>Roam=0;
     // U.8.4б (decision 4): set down by the player (put down, thrown, dropped from the hands): stay where
@@ -98,7 +102,9 @@ internal sealed class TamagochiAutonomyExecutor
     // does not refuse the call: answering interrupts it (the owner cancels the interests).
     internal const float CallSeconds=12, CallRange=16, CallArrival=1.25f;
     internal static bool InCallRange(Vector3 tamagochi,Vector3 player)=>tamagochi.DistanceTo(player)<=CallRange;
-    internal void BeginCall(Vector3 at){CallRemaining=CallSeconds;Following=true;WanderTarget=at;Roam=2;}
+    // Who called: the answer belongs to that person, whoever the player is when the Pet arrives.
+    internal string Caller { get; private set; }=GameCharacters.Hero;
+    internal void BeginCall(Vector3 at){Caller=GameContext.ActiveCharacter;CallRemaining=CallSeconds;Following=true;WanderTarget=at;Roam=2;}
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
@@ -149,7 +155,7 @@ internal sealed class TamagochiAutonomyExecutor
         // 7. The player's call (one clock for every Tamagochi) and the priority actions (a water crossing).
         bool wasCalled=Called;
         bool called=CountCall(c,dt);
-        if(wasCalled && !Called){env.CallEnded();if(c.Place.LeisurePlaces && !inWater && !recovering && Flat(c.Owner.Position,Leader(c))<=CallArrival+.1f){Leisure.Pastime.Arrived(Leader(c));return false;}} // it answers before it chooses anything else
+        if(wasCalled && !Called){env.CallEnded();if(c.Place.LeisurePlaces && !inWater && !recovering && Flat(c.Owner.Position,Leader(c))<=CallArrival+.1f){Leisure.Pastime.Arrived(Leader(c),Caller);return false;}} // it answers before it chooses anything else
         if(inWater && env.TraverseWater(dt))return false;
         if(recovering)
         {
@@ -161,6 +167,8 @@ internal sealed class TamagochiAutonomyExecutor
         if(env.StepPlayerCare(dt,out bool careChanged))return careChanged;
         if(ImportedTamagochi.StepActionPause(c.Visual,dt))return false;
         bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called;
+        // 8a. Somebody comes close: a look, a smile, or a step aside; nothing is cancelled.
+        if(c.FrameEnvironment!=null || c.Location!=null)People.Step(c,this,Leader(c),dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"});
         // 8b. A symptom of an illness: a short gesture in place while the body is free (G.3B).
         if(Symptom.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 8c. A song nearby: maybe a short pause to listen (G.4); never cancels an action.

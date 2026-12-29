@@ -67,8 +67,9 @@ public partial class ImportedTamagochi : Node3D
     // Held in the player's arms (SADX/SA2B style): upright body, level head, legs hanging
     // and paws slightly out. Clears any crawl/lying choreography left on the head and limbs.
     private TamagochiExpression heldFace;
+    internal TamagochiExpression HeldFace=>heldFace;
     private float heldIntensity;
-    private (float Relation,int Bond,int Joy,int Kindness,int Charm,int Solitude)? heldInputs;
+    private (string Who,float Relation,float Trust,int Bond,int Joy,int Kindness,int Charm,int Solitude)? heldInputs;
     private float heldComfortAt;
     internal string HeldReason { get; private set; }="";
     internal static void HeldPose(Node3D art,float time)
@@ -84,7 +85,7 @@ public partial class ImportedTamagochi : Node3D
         MovePose(art,0,false,false,false,false,false,false);
         if(!Pose(art,TamagochiPoseKind.Held))return;
         var state=model.personality;var p=state?.Personality;
-        var inputs=(state?.RelationshipWith() ?? 0,state?.Bond ?? 0,(int)(state?.Joy ?? 50)/10,p?.Kindness ?? 0,p?.Charm ?? 0,p?.Solitude ?? 0);
+        var inputs=(GameContext.ActiveCharacter,state?.RelationshipWith() ?? 0,state?.TrustIn() ?? 0,state?.Bond ?? 0,(int)(state?.Joy ?? 50)/10,p?.Kindness ?? 0,p?.Charm ?? 0,p?.Solitude ?? 0);
         if(newHold || model.heldInputs!=inputs && model.presentationClock-model.heldComfortAt>=3)
         {
             (model.heldFace,model.heldIntensity,model.HeldReason)=TamagochiExpressiveness.HeldReaction(state);

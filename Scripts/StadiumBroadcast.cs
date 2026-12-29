@@ -14,6 +14,7 @@ internal partial class StadiumBroadcast : Control
     private Vector2 least,most;
     internal void Race(TamagochiRace value,RaceEntrant selected){fight=null;race=value;watching=selected;Show();QueueRedraw();}
     internal void Karate(TamagochiKarate value,int bout,int count,int victories){race=null;fight=value;round=bout;rounds=count;wins=victories;Show();QueueRedraw();}
+    internal string Stage="",Warning="";internal System.Collections.Generic.Dictionary<string,int>? Totals;
     internal bool IsKarate=>fight!=null;
     private static readonly Color Navy=new("15395a"),Gold=new("f6c445"),White=new("fff8df");
     private void Caption(string text,Vector2 at,int size,Color color,HorizontalAlignment alignment=HorizontalAlignment.Left,float width=-1)
@@ -41,7 +42,8 @@ internal partial class StadiumBroadcast : Control
         Vector2 Map(System.Numerics.Vector3 p)=>new(75-(p.X-middle.X)*zoom,266-(p.Z-middle.Y)*zoom);
         for(int i=1;i<race.Course.Samples.Count;i++)DrawLine(Map(race.Course.Samples[i-1].Point.Position),Map(race.Course.Samples[i].Point.Position),new("d6dbbe"),3);
         for(int i=0;i<race.Entrants.Count;i++){var racer=race.Entrants[i];var at=Map(race.Course.Position(racer.Distance,0,racer.Pet));DrawCircle(at,racer==watching ? 5 : 3,racer==watching ? Gold : new("a5d9e7"));}
-        int row=0;foreach(var racer in race.Standings){Caption($"{racer.Place}  {racer.Pet.Name}",new(24,443+row*23),16,racer==watching ? Gold : White);row++;}
+        int row=0;foreach(var racer in race.Standings){Caption($"{racer.Place}  {racer.Pet.Name}"+(Totals?.TryGetValue(racer.Id,out int points)==true ? $"  ·  {points}" : ""),new(24,443+row*23),16,racer==watching ? Gold : White);row++;}
+        if(Stage.Length>0)Caption(Stage,new(0,120),17,Gold,HorizontalAlignment.Center,1280);if(Warning.Length>0)Caption(Warning,new(0,230),26,new("f4a781"),HorizontalAlignment.Center,1280);
         Caption("← / → Watch Tamagochi",new(24,690),15,White);
         DrawRect(new(0,736,1280,64),new Color(.035f,.10f,.17f,1));Caption("Q / Space · Cheer",new(480,775),21,Gold);Caption("Esc · Leave",new(1090,775),17,White);
         float progress=watching.Distance/race.Course.Length;Bar(new(210,709,860,15),progress,new("8ebcbc"));
@@ -49,6 +51,7 @@ internal partial class StadiumBroadcast : Control
         else if(race.Time<3.7f)Caption("GO!",new(0,400),90,new("99e898"),HorizontalAlignment.Center,1280);
         else if(watching.OutOfEnergy)Caption("OUT OF ENERGY",new(0,160),25,new("f4a781"),HorizontalAlignment.Center,1280);
     }
+    private static string Manner(KarateFighter f)=>f.Style+" style";
     private void DrawKarate()
     {
         var match=fight!;
@@ -56,9 +59,10 @@ internal partial class StadiumBroadcast : Control
         Caption("HEALTH",new(42,24),14,White);Caption("HEALTH",new(768,24),14,White);
         Bar(new(42,32,470,30),match.A.Health/match.A.MaxHealth,Gold);Bar(new(768,32,470,30),match.B.Health/match.B.MaxHealth,Gold);
         Caption(match.A.Pet.Name,new(42,92),25,White);Caption(match.B.Pet.Name,new(768,92),25,White);
+        Caption(Manner(match.A),new(212,90),15,Gold,HorizontalAlignment.Right,300);Caption(Manner(match.B),new(938,90),15,Gold,HorizontalAlignment.Right,300);if(Warning.Length>0)Caption(Warning,new(0,215),26,new("f4a781"),HorizontalAlignment.Center,1280);
         DrawCircle(new(640,59),51,Navy);DrawArc(new(640,59),51,0,Mathf.Tau,64,White,3);
         Caption("TIME",new(590,39),15,White,HorizontalAlignment.Center,100);Caption(Mathf.CeilToInt(match.Remaining).ToString(),new(585,87),46,Gold,HorizontalAlignment.Center,110);
-        Caption($"ROUND {round} / {rounds}",new(535,132),17,White,HorizontalAlignment.Center,210);
+        Caption(Stage.Length>0 ? Stage : $"ROUND {round} / {rounds}",new(535,132),17,White,HorizontalAlignment.Center,210);
         for(int i=0;i<rounds;i++){DrawCircle(new(51+i*24,115),7,i<wins ? new("ef8d9c") : Navy);DrawArc(new(51+i*24,115),7,0,Mathf.Tau,16,White,1);}
         DrawRect(new(0,705,1280,95),new Color(.04f,.11f,.23f,.72f));Bar(new(42,720,470,28),match.A.Zeal/KarateFighter.MaxZeal,new("ea91be"));Bar(new(768,720,470,28),match.B.Zeal/KarateFighter.MaxZeal,new("ea91be"));
         Caption("Zeal",new(565,745),26,White,HorizontalAlignment.Center,150);Caption("Q / Space · Cheer",new(0,787),17,White,HorizontalAlignment.Center,1280);

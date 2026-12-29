@@ -20,6 +20,8 @@ internal sealed class FruitMeal
     internal void ReleaseGrip()=>mealGrip?.Release();
     public float Duration => duration;
     public float Remaining => Duration-elapsed;
+    // Who gave the fruit: a person the player was then, another Pet, or nobody.
+    internal string? Giver=>giver;
     public bool Rejected { get; private set; }
     public bool RejectedForTaste { get; private set; }
 
@@ -90,7 +92,7 @@ internal sealed class FruitMeal
             {
                 tamagochi.ReceiveFavoriteGift(giver!);
             }
-            tamagochi.FeedBite(fruit.Bites==FruitTree.BiteCount,fruit.Kind);
+            tamagochi.FeedBite(fruit.Bites==FruitTree.BiteCount,fruit.Kind,giver);
             if(fruit.Bites==FruitTree.BiteCount)tamagochi.History.Record(TamagochiMemoryKind.Pleasant,"food-"+fruit.Kind.ToLowerInvariant().Replace(' ','-'),tamagochi.History.LastArea,
                 $"Enjoyed eating {fruit.Kind.ToLowerInvariant()}.",.5f,.35f,giver==null ? null : new[]{giver});
             TamagochiSounds.Play(art,"bite");

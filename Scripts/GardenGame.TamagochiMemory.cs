@@ -38,7 +38,7 @@ public partial class GardenGame
         var selected=memoryRoster[memoryPetPicker.Selected];var history=selected.State.History;
         var friendNames=pet.SocialLinks.Where(link=>link.Met && (link.First==selected.Id || link.Second==selected.Id) && link.ScoreFrom(selected.Id)>=25)
             .OrderByDescending(link=>link.ScoreFrom(selected.Id)).Select(link=>memoryRoster.FirstOrDefault(m=>m.Id==(link.First==selected.Id ? link.Second : link.First))?.State.Name).Where(n=>n!=null).Take(3).ToArray();
-        var lines=new List<string>();
+        var lines=new List<string>{string.Join("     ",GameCharacters.All.Select(c=>c.Title+":  "+Attitude(selected.State.AttitudeTo(c.Id))))+"\n"};
         if(friendNames.Length>0)lines.Add("Close friends: "+string.Join(", ",friendNames)+".\n");
         var favorite=history.Events.Where(e=>e.Place!=null && e.Valence>.2f).OrderByDescending(e=>e.Valence*e.Influence(history.Seconds)).FirstOrDefault();
         if(favorite!=null)lines.Add("Favorite places: "+TamagochiExperience.AreaTitle(favorite.Area)+".\n");
@@ -50,6 +50,7 @@ public partial class GardenGame
         else if(important.Length==0)lines.Add("Your Tamagochi will remember meaningful moments as you spend time together.");
         memoryText.Text=string.Join("\n",lines);
     }
+    private static string Attitude(CharacterAttitude attitude)=>attitude switch{CharacterAttitude.Devoted=>"devoted",CharacterAttitude.Friend=>"friends",CharacterAttitude.Acquaintance=>"getting to know each other",CharacterAttitude.Wary=>"wary",_=>"strangers"};
     private Dictionary<string,TamagochiExpressionDiagnostic> ExpressionDiagnostics
     {
         get

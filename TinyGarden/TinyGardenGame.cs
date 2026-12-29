@@ -81,6 +81,8 @@ public partial class TinyGardenGame : Node2D
             string customSource=OS.GetEnvironment("MORI_TINY_SOURCE");
             source=string.IsNullOrWhiteSpace(customSource) ? ProjectSettings.GlobalizePath("user://pet.json") : customSource;
         }
+        // The same person as in the big garden.
+        using(var settings=new ConfigFile())if(settings.Load(Path.Combine(Path.GetDirectoryName(source) ?? "","display-settings.cfg"))==Error.Ok)GameContext.Activate(settings.GetValue("hero","look",GameCharacters.Hero).AsString());
         Session=TinySaveSession.Open(directory,source,DateTime.UtcNow);
         int launch=System.Environment.TickCount;
         Simulation=new TinyGardenSimulation(Session,World,id=>CheckMode ? 7+id.Length : launch^id.GetHashCode());

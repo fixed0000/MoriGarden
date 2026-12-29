@@ -105,7 +105,7 @@ public partial class GardenGame
             foreach(var (name,relation,kindness,solitude,expected) in new[]{("calm",0,0,0,TamagochiExpression.Neutral),("friendly",80,50,-30,TamagochiExpression.Happy),("reluctant",-90,-80,90,TamagochiExpression.Annoyed)})
             {
                 var held=new PetState {Run=0,Fullness=90,Energy=90,Joy=50,SocialNeed=20,Personality=new(){Kindness=kindness,Solitude=solitude}};
-                held.CharacterRelationships[PetState.CurrentHero]=relation;
+                held.CharacterRelationships[GameContext.ActiveCharacter]=relation;
                 ImportedTamagochi.BindPresentation(model,held,false,"crawl-"+color);ImportedTamagochi.MovePose(model,0,false,false,false,false,false,false);model._PhysicsProcess(dt);
                 ImportedTamagochi.BindPresentation(model,held,true,"crawl-"+color);float blink=0;
                 for(int f=0;f<720;f++){held.AdvanceCurrentState(dt,false);ImportedTamagochi.HeldPose(model,f*dt);model._PhysicsProcess(dt);blink=Math.Max(blink,model.BlinkAmount);CheckEye(model);}

@@ -102,10 +102,13 @@ if(Array.IndexOf(args,"--social-reactions-check")>=0){SocialReactionChecks.Run(C
 if(Array.IndexOf(args,"--garden-observation-check")>=0){ObservationChecks.Run(Check);Console.WriteLine($"GARDEN_OBSERVATION_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--life-cycle-check")>=0){LifeCycleChecks.Run(Check);Console.WriteLine($"LIFE_CYCLE_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--individuality-check")>=0){IndividualityChecks.Run(Check);Console.WriteLine($"INDIVIDUALITY_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--karate-measure")>=0){KarateMeasure.Run(Array.IndexOf(args,"styles")>=0);return;}
+if(Array.IndexOf(args,"--championship-check")>=0){ChampionshipChecks.Run(Check);Console.WriteLine($"CHAMPIONSHIPS_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--character-check")>=0){CharacterChecks.Run(Check);Console.WriteLine($"CHARACTERS_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
 ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
-TogetherChecks.Run(Check); PastimeChecks.Run(Check); MeetingChecks.Run(Check);
+TogetherChecks.Run(Check); PastimeChecks.Run(Check); CharacterChecks.Run(Check); ChampionshipChecks.Run(Check); MeetingChecks.Run(Check);
 IndividualityChecks.Run(Check);
 LifeCycleChecks.Run(Check);
 ObservationChecks.Run(Check);

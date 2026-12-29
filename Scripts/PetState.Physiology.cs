@@ -47,8 +47,8 @@ public sealed partial class PetState
     public void ReceiveFavoriteGift(string giver,string? eventId=null)
     {
         if(!Physiology.Accept("gift:"+giver,eventId))return;
-        Bond++;ChangeRelationship(1,giver);Joy=Math.Min(100,Joy+4);
-        Physical($"Favourite gift from {giver}: Bond {Bond}, Joy {Joy:0.0}");
+        ChangeBond(1,giver);ChangeRelationship(1,giver);Joy=Math.Min(100,Joy+4); // from another Pet it is no attachment to the player
+        Physical($"Favourite gift from {giver}: Bond {BondWith(giver)}, Joy {Joy:0.0}");
     }
     public void BecomeReadyForCourtship(string source)
     {CourtshipReadiness=100;Physical($"Courtship readiness from {source}");}
@@ -71,25 +71,27 @@ public sealed partial class PetState
     [System.Text.Json.Serialization.JsonIgnore] public string CourtshipPhase=>!CanAct ? "Not eligible" : CourtshipBlooming ? "Blooming" : CourtshipReadiness>=100 ? "Ready" : "Accumulating";
 
     // ---- Unpleasant interactions ----
-    public void Upset(TamagochiUpset kind,string? eventId=null)
+    // Who did it: the player of this moment, unless the caller remembers somebody else.
+    public void Upset(TamagochiUpset kind,string? eventId=null,string? character=null)
     {
+        character??=GameContext.ActiveCharacter;
         if(!Physiology.Accept("upset:"+kind,eventId))return;
         switch(kind)
         {
             case TamagochiUpset.Thrown:
-                if(CanAct)ChangeRelationship(-1.25f);
-                Joy=Math.Max(0,Joy-4);Bond=Math.Max(0,Bond-1);break;
+                if(CanAct)ChangeRelationship(-1.25f,character);
+                Joy=Math.Max(0,Joy-4);ChangeBond(-1,character);break;
             case TamagochiUpset.RockBump:
                 Joy=Math.Max(0,Joy-8);ObserveEvent(TamagochiStateEvent.UnpleasantContact,"rock-bump");break;
             case TamagochiUpset.HardLanding:
                 Joy=Math.Max(0,Joy-5);ObserveEvent(TamagochiStateEvent.UnpleasantContact,"hard-landing");break;
             case TamagochiUpset.MealInterrupted:
-                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.25f);Bond=Math.Max(0,Bond-1);break;
+                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.25f,character);ChangeBond(-1,character);break;
             case TamagochiUpset.FruitDisappointment:
-                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.35f);Bond=Math.Max(0,Bond-1);break;
+                Joy=Math.Max(0,Joy-4);ChangeRelationship(-.35f,character);ChangeBond(-1,character);break;
             default:throw new ArgumentException("Unknown upset");
         }
-        Physical($"Upset {kind}: Joy {Joy:0.0}, Bond {Bond}");
+        Physical($"Upset {kind}: Joy {Joy:0.0}, Bond {BondWith(character)}");
     }
 
     // ---- Physical effort (an explicit mode rule, e.g. a finished competition) ----

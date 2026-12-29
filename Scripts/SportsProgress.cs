@@ -20,6 +20,8 @@ public sealed class TamagochiAthletics
     public HashSet<string> Cups {get;set;}=new();
     // The jewel medal worn on the chest in the garden (a medal id), or none.
     public string WornMedal {get;set;}="";
+    // The championships this Pet has raced or fought to the end, with its cups (SportsChampionships.cs).
+    public Dictionary<string,ChampionshipRecord> Championships {get;set;}=new();
     public string KarateRank
     {
         get
@@ -33,6 +35,7 @@ public sealed class TamagochiAthletics
         Results=(Results ?? new()).Where(p=>DiscoveryMemory.ValidId(p.Key) && p.Value!=null).Take(128).ToDictionary(p=>p.Key,p=>p.Value);
         foreach(var r in Results.Values){r.Entries=Math.Clamp(r.Entries,0,1000000);r.Wins=Math.Clamp(r.Wins,0,r.Entries);r.BestPlace=Math.Clamp(r.BestPlace,1,99);r.BoutWins=Math.Clamp(r.BoutWins,0,1000000);r.BestBouts=Math.Clamp(r.BestBouts,0,5);r.BestSeconds=float.IsFinite(r.BestSeconds) ? Math.Clamp(r.BestSeconds,0,3600) : 0;}
         Medals=new((Medals ?? new()).Where(DiscoveryMemory.ValidId).Take(128));Cups=new((Cups ?? new()).Where(DiscoveryMemory.ValidId).Take(32));
+        Championships=(Championships ?? new()).Where(p=>SportsChampionships.Title(p.Key).Length>0 && p.Value!=null).ToDictionary(p=>p.Key,p=>p.Value);foreach(var record in Championships.Values)record.Validate();
         if(JewelMedals.Of(WornMedal)==null || !Medals.Contains(WornMedal))WornMedal="";
     }
 }
@@ -46,6 +49,12 @@ public sealed class StadiumProgress
     public List<string> Receipts {get;set;}=new();
     // The races somebody of this garden has won: what opens the next ones for everybody.
     public HashSet<string> Won {get;set;}=new();
+    // The championship and the Karate Championship somebody is in just now: they wait here between two starts, also when
+    // the game is closed. Leaving a start does not end them (Cancel below only closes the one competition).
+    public ChampionshipRun? Championship {get;set;}
+    public KarateChampionshipRun? KarateChampionship {get;set;}
+    public const int HistoryLimit=64;
+    public List<ChampionshipEntry> ChampionshipHistory {get;set;}=new();
     // Every Pet of the save, also one that is in a cocoon or at school just now.
     internal static IEnumerable<PetState> Everybody(PetState owner)=>new[]{owner}.Concat((owner.GardenEggs ?? new()).Where(e=>e?.Tamagochi!=null).Select(e=>e.Tamagochi!));
     // Wins from before the shared progress (or brought by a Pet) count as well.
@@ -61,6 +70,8 @@ public sealed class StadiumProgress
     {
         Toys=new((Toys ?? new()).Where(t=>t is "champion-rattle" or "karate-ball" or "canyon-car"));Receipts=(Receipts ?? new()).Where(DiscoveryMemory.ValidId).Distinct().TakeLast(64).ToList();
         Won=new((Won ?? new()).Where(id=>SportsCatalog.Events.Any(e=>e.Id==id && e.Mode==SportMode.Race)));
+        if(Championship?.Valid()==false)Championship=null;if(KarateChampionship?.Valid()==false)KarateChampionship=null;
+        ChampionshipHistory=(ChampionshipHistory ?? new()).Where(e=>e?.Valid()==true).TakeLast(HistoryLimit).ToList();
         LastPet=DiscoveryMemory.ValidId(LastPet) ? LastPet : "main";
         if(!DiscoveryMemory.ValidId(ActiveTicket) || !DiscoveryMemory.ValidId(ActivePet) || SportsCatalog.Find(ActiveEvent ?? "")==null)Cancel();
     }

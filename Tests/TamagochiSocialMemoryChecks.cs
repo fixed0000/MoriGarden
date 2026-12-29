@@ -92,7 +92,7 @@ internal static class TamagochiSocialMemoryChecks
             check(Records(mori)==Records(resident) && Records(resident)==Records(companion) && mori.History.Events.Count==3,
                 "a hard landing, a throw and an excursion leave identical records on Mori, a resident and a companion");
             check(mori.History.Events.Any(e=>e.Kind==TamagochiMemoryKind.Unpleasant && e.Source=="perch-rocks" && e.Place!=null) &&
-                mori.History.Events.Count(e=>e.Participants.Contains(PetState.CurrentHero))==1,
+                mori.History.Events.Count(e=>e.Participants.Contains(GameContext.ActiveCharacter))==1,
                 "physical experience is bound to its object (perch) and place; a throw is remembered once, with the player");
             check(!new TamagochiImpact().Landing(Tamagochi("x"),false,site) && new TamagochiImpact().Landing(Tamagochi("y"),true,null),"an ordinary landing leaves nothing; without a site the U.6 reaction is unchanged");
 

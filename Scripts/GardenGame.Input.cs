@@ -155,6 +155,6 @@ public partial class GardenGame
                 TamagochiAutonomyExecutor.InCallRange(tamagochi.Body.Position,player.Position)) unwilling??=tamagochi;
         }
         if (heard!=null) Notify(answered==1 ? $"{NameOf(heard)} heard your call." : "The Tamagochi heard your call.");
-        else if (unwilling!=null) Notify($"{NameOf(unwilling)} is not ready to come when called. Try feeding or hugging it.");
+        else if (unwilling!=null) Notify($"{NameOf(unwilling)} {(unwilling.State!.WaryOf() ? "is wary of you and keeps away. Be kind to it for a while." : "is not ready to come when called. Try feeding or hugging it.")}");
     }
 }

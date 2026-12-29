@@ -76,7 +76,7 @@ public static class SportsCatalog
     public static string CategoryRequirement(string category)=>category==Jewel ? "Win level 3 on all four Beginner courses, with any Pets of the garden." :
         FutureCategories.Contains(category) ? "Win level 5 on all six Jewel courses, with any Pets of the garden." : "";
 }
-public sealed record SportsRival(string Id,string Name,string Color,string Style,float Run,float Swim,float Fly,float Power,float Stamina,int Initiative,int Intelligence,int Aggression)
+public sealed record SportsRival(string Id,string Name,string Color,string Style,float Run,float Swim,float Fly,float Power,float Stamina,int Initiative,int Intelligence,int Aggression,KarateStyle Karate=KarateStyle.Balanced)
 {
     public PetState Create(int rating)=>new(){Name=Name,Form=rating>=550 ? Power>1.2f ? "stone" : Fly>1.2f ? "comet" : "swift" : "seed",
         Run=(int)Math.Clamp(rating*Run,0,990),Swim=(int)Math.Clamp(rating*Swim,0,990),Fly=(int)Math.Clamp(rating*Fly,0,990),Power=(int)Math.Clamp(rating*Power,0,990),
@@ -108,14 +108,14 @@ public sealed record JewelRival(string Name,string Coat,bool TwoTone,bool Shiny,
 public static class SportsRivals
 {
     public static readonly SportsRival[] All={
-        new("kite","Kite","Blue","Runner",1.35f,.7f,.9f,.8f,.95f,780,300,10),
-        new("ripple","Ripple","Cyan","Swimmer",.85f,1.4f,.65f,.9f,1.1f,430,520,-30),
-        new("zephyr","Zephyr","White","Glider",1,.7f,1.4f,.65f,.9f,700,480,0),
-        new("ember","Ember","Red","Striker",.85f,.7f,.75f,1.4f,1,850,250,75),
-        new("moss","Moss","Green","Defender",.8f,.95f,.8f,1.1f,1.3f,270,850,-65),
-        new("luma","Luma","Yellow","Balanced",1,1,.95f,1,1.1f,480,450,-15),
-        new("pebble","Pebble","Black","Climber",.9f,.8f,.8f,1.3f,1.15f,580,440,25),
-        new("pipkin","Pipkin","Purple","Agile",1.25f,.8f,1.15f,.7f,1.05f,650,670,-10)};
+        new("kite","Kite","Blue","Runner",1.35f,.7f,.9f,.8f,.95f,780,300,10,KarateStyle.Swift),
+        new("ripple","Ripple","Cyan","Swimmer",.85f,1.4f,.65f,.9f,1.1f,430,520,-30,KarateStyle.Defensive),
+        new("zephyr","Zephyr","White","Glider",1,.7f,1.4f,.65f,.9f,700,480,0,KarateStyle.Counter),
+        new("ember","Ember","Red","Striker",.85f,.7f,.75f,1.4f,1,850,250,75,KarateStyle.Aggressive),
+        new("moss","Moss","Green","Defender",.8f,.95f,.8f,1.1f,1.3f,270,850,-65,KarateStyle.Defensive),
+        new("luma","Luma","Yellow","Balanced",1,1,.95f,1,1.1f,480,450,-15,KarateStyle.Cautious),
+        new("pebble","Pebble","Black","Climber",.9f,.8f,.8f,1.3f,1.15f,580,440,25,KarateStyle.Power),
+        new("pipkin","Pipkin","Purple","Agile",1.25f,.8f,1.15f,.7f,1.05f,650,670,-10,KarateStyle.Swift)};
     public static readonly JewelRival[] Jewel={
         new("Lagoon","Cyan",true,false,"Swim",60,500,-20),new("Brine","Blue",false,true,"Swim",0,610,10),new("Coral","Pink",true,true,"Swim",70,430,-30),new("Marsh","Green",true,false,"Swim",-55,560,35),
         new("Swallow","White",true,false,"Fly",65,720,-10),new("Sirocco","Orange",false,false,"Fly",0,680,20),new("Vesper","Purple",true,true,"Fly",-60,640,30),new("Thistle","Lime Green",false,false,"Fly",20,590,-15),

@@ -157,7 +157,7 @@ public partial class GardenGame
                 void Hold(int frames,List<string> faces){for(int f=0;f<frames;f++){ImportedTamagochi.HeldPose(models[0],f/60f);models[0]._PhysicsProcess(1f/60);faces.Add(models[0].Expression.ToString());}}
                 void Ground(int frames){for(int f=0;f<frames;f++){ImportedTamagochi.MovePose(models[0],0,false,false,false,false,false,false);models[0]._PhysicsProcess(1f/60);}}
                 var stranger=State("Held stranger");stranger.Joy=50;
-                var liked=State("Held friend");liked.Joy=60;liked.Bond=25;liked.CharacterRelationships[PetState.CurrentHero]=70;
+                var liked=State("Held friend");liked.Joy=60;liked.Bond=25;liked.CharacterRelationships[GameContext.ActiveCharacter]=70;
                 var woken=State("Held woken");woken.Joy=50;woken.ObserveEvent(TamagochiStateEvent.WakeDisturbed,"held-check");
                 foreach(var (state,face) in new[]{(stranger,TamagochiExpression.Neutral),(liked,TamagochiExpression.Happy),(woken,TamagochiExpression.Annoyed)})
                 {

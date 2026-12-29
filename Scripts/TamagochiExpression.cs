@@ -42,6 +42,7 @@ public static class TamagochiExpressiveness
         if(score>=.25f)return (TamagochiExpression.Happy,Math.Clamp(.35f+score,.35f,.9f),$"Likes being held ({score:0.00})");
         // A cross face in the arms needs a concrete reason: a Tamagochi that has really come to dislike this player.
         // An unfriendly character alone (or a low Joy meter) is not one.
+        if(state.TrustIn()<=PetState.WaryBelow && score<.1f)return (TamagochiConflictPolicy.Temper(state).Timid>.3f ? TamagochiExpression.Afraid : TamagochiExpression.Annoyed,Math.Clamp(.45f-score,.35f,.8f),$"Does not trust these hands ({score:0.00})");
         if(score<=-.25f && state.RelationshipWith()<=DislikedPlayer)return (TamagochiExpression.Annoyed,Math.Clamp(.3f-score,.35f,.8f),$"Dislikes being held ({score:0.00})");
         return (TamagochiExpression.Neutral,0,$"Calm in the arms ({score:0.00})");
     }

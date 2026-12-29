@@ -12,25 +12,6 @@ public sealed partial class PetState
     public float Fullness { get; set; } = 72;
     public float Joy { get; set; } = 65;
     public float Energy { get; set; } = 90;
-    public int Bond { get; set; }
-    public const string CurrentHero = "player";
-    public System.Collections.Generic.Dictionary<string,float> CharacterRelationships { get; set; } = new();
-
-    public float RelationshipWith(string character = CurrentHero) =>
-        CharacterRelationships.TryGetValue(character,out float value) ? value : 0;
-
-    public void ChangeRelationship(float amount,string character = CurrentHero)
-    {
-        CharacterRelationships[character]=Math.Clamp(RelationshipWith(character)+amount,-100,100);
-        if(character==CurrentHero)ShiftAlignment(amount);
-        if(amount!=0)ObserveEvent(amount>0 ? TamagochiStateEvent.PlayerContact : TamagochiStateEvent.UnpleasantContact,"player-"+character,amount>0 ? NewContactId("player-care") : null);
-        if(Math.Abs(amount)<.2f || History.LastArea.Length==0)return;
-        History.Record(amount>0 ? TamagochiMemoryKind.Pleasant : TamagochiMemoryKind.Unpleasant,"player-care",History.LastArea,
-            amount>0 ? "Enjoyed spending time with you." : "Had an upsetting moment with you.",amount>0 ? .6f : -.6f,.45f,new[]{character});
-    }
-
-    public const int CallBondThreshold = 6;
-    public bool RespondsToCall => Bond >= CallBondThreshold;
     public System.Collections.Generic.List<TamagochiRelationship> SocialLinks { get; set; } = new();
 
     public TamagochiRelationship? SocialLink(string first,string second,bool create=false)
@@ -178,13 +159,14 @@ public sealed partial class PetState
         if (!CanAct || Fullness >= 100) return false;
         Fullness = Math.Min(100, Fullness + 24);
         Care++;
-        Bond++;
+        ChangeBond(1,GameContext.ActiveCharacter);
         TrainProgress("Stamina",40);
         ObserveEvent(TamagochiStateEvent.MealFinished,"feeding");
         return true;
     }
 
-    public void FeedBite(bool last,string kind="Garden Fruit")
+    // Only a meal from somebody's hands ties the Pet to them; fruit it finds itself is just food.
+    public void FeedBite(bool last,string kind="Garden Fruit",string? giver=null)
     {
         if(!CanAct)return;
         EvolutionFoodSeconds+=grown==Child ? 52.5f : 54f;
@@ -193,16 +175,18 @@ public sealed partial class PetState
         ObserveEvent(last ? TamagochiStateEvent.MealFinished : TamagochiStateEvent.FoodBite,"food-"+kind);
         if (!last) return;
         Care++;
-        Bond++;
-
+        if(giver!=null)ChangeBond(1,giver);
     }
 
-    public void Pet()
+    // A wary Pet puts up with being stroked: it mends a little, but it is no treat yet.
+    public void Pet(string? character=null)
     {
         if (!CanAct) return;
-        ChangeRelationship(.38f);
-        Joy = Math.Min(100, Joy + 12);
-        Bond++;
+        character??=GameContext.ActiveCharacter;
+        bool wary=WaryOf(character);
+        ChangeRelationship(.38f,character);
+        Joy = Math.Min(100, Joy + (wary ? 2 : 12));
+        if(!wary)ChangeBond(1,character);
         Care++;
     }
 
@@ -260,7 +244,7 @@ public sealed partial class PetState
         Expedition??=new(); Expedition.Validate();
         if (Version != 1 || !float.IsFinite(Fullness) || !float.IsFinite(Joy) || !float.IsFinite(Energy)
             || !double.IsFinite(AgeSeconds) || AgeSeconds<0 || !double.IsFinite(GardenSeconds) || GardenSeconds<0 || !float.IsFinite(Fun)
-            || Care < 0 || Agility < 0 || Care > 100000 || Agility > 100000 || Bond < 0 || Stars < 0
+            || Care < 0 || Agility < 0 || Care > 100000 || Agility > 100000 || Stars < 0
             || BestScore < 0 || BestScore > 8)
             throw new ArgumentException("Unsupported or corrupt save");
         if (!float.IsFinite(EggSeconds) || !float.IsFinite(ChildSeconds) || !float.IsFinite(CocoonSeconds)
@@ -328,10 +312,7 @@ public sealed partial class PetState
             link.Introduced|=link.Met;
             link.Grievance=TamagochiGrievance.Checked(link.Grievance,GardenSeconds);
         }
-        CharacterRelationships ??= new();
-        foreach (var value in CharacterRelationships.Values)
-            if (!float.IsFinite(value) || value is < -100 or > 100)
-                throw new ArgumentException("Unsupported character relationship");
+        ValidateCharacters();
         GardenEggShellState.Validate(GardenEggShells);
         GardenEggs ??= new();
         if (GardenEggs.Count>12 || GardenEggs.Exists(egg=>egg==null || !float.IsFinite(egg.X) || !float.IsFinite(egg.Y) || !float.IsFinite(egg.Z)))

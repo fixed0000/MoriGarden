@@ -29,22 +29,25 @@ internal sealed class TamagochiTouch
 {
     private Node3D? currentArt;
     private float elapsed;
-    private bool upset, celebrated;
+    private bool upset, celebrated, uneasy;
     public bool Active { get; private set; }
     public bool Held { get; set; }
-    public void Begin(PetState pet,Node3D art,bool eating)
+    public void Begin(PetState pet,Node3D art,bool eating,string? character=null)
     {
+        character??=GameContext.ActiveCharacter;
+        uneasy=!eating && pet.WaryOf(character);
         elapsed=0; upset=eating; celebrated=false; Active=true;
         currentArt=art;
         ImportedTamagochi.ClearActionPause(art);
         if (eating)
         {
-            pet.Upset(TamagochiUpset.MealInterrupted);
+            pet.Upset(TamagochiUpset.MealInterrupted,character:character);
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetHappy(false);
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.ReactUpset(8);
         }
-        else { pet.Pet(); art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.WaitForPetting(); }
+        else if(uneasy)pet.Pet(character); // holds still, and that is all
+        else { pet.Pet(character); art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.WaitForPetting(); }
     }
     public void Cancel()
     {
@@ -56,13 +59,13 @@ internal sealed class TamagochiTouch
     {
         if (!Active) return false;
         elapsed+=dt;
-        if (!upset && elapsed>=2 && !celebrated)
+        if (!upset && !uneasy && elapsed>=2 && !celebrated)
         {
             celebrated=true;
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.Celebrate();
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(true);
         }
-        if (elapsed>=5 || !Held && elapsed>=(upset ? .95f : 3.1f))
+        if (elapsed>=5 || !Held && elapsed>=(upset ? .95f : uneasy ? 1.6f : 3.1f))
         {
             Active=false; Held=false;
             art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb)?.SetMealHappy(false);
@@ -71,6 +74,7 @@ internal sealed class TamagochiTouch
             return true;
         }
         ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);
+        if(uneasy){ImportedTamagochi.Express(art,this,TamagochiExpression.Annoyed,.3f,.4f);return true;}
         if(!upset && elapsed<2)ImportedTamagochi.Express(art,this,TamagochiExpression.Neutral);
         if (!upset && elapsed>=2) art.Rotation=new(0,0,Mathf.Sin(elapsed*8)*.035f);
         return true;

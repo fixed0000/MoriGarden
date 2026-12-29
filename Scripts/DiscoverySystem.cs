@@ -331,7 +331,7 @@ internal sealed partial class DiscoverySystem
     internal void Acknowledge(DiscoverySession session)
     {
         var state=session.Pet.Pet.State;var item=session.Item.Definition;Mark(session.Pet,"called");
-        if(state.History.Record(TamagochiMemoryKind.PlayerDiscovery,item.Id,item.AreaId,$"Showed you a discovery in {TamagochiExperience.AreaTitle(item.AreaId)}.",.8f,.7f,new[]{PetState.CurrentHero},item.Position))
+        if(state.History.Record(TamagochiMemoryKind.PlayerDiscovery,item.Id,item.AreaId,$"Showed you a discovery in {TamagochiExperience.AreaTitle(item.AreaId)}.",.8f,.7f,new[]{GameContext.ActiveCharacter},item.Position))
             state.History.Grow(state,item.Id,"Bond",.16f);
     }
     internal bool Invite(DiscoverySession source)

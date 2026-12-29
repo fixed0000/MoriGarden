@@ -52,8 +52,8 @@ internal static class TamagochiExpressionIntegrationChecks
             heldComfort:TamagochiExpression.Happy,heldComfortIntensity:.7f).Expression==TamagochiExpression.Sleepy,"Held: current tiredness remains visible during a long hold");
         check(Eval(TamagochiPoseKind.Held,TamagochiEmotion.Happy,forced:TamagochiExpression.Annoyed,owner:TamagochiPoseKind.Interaction).Expression==TamagochiExpression.Happy,
             "Held: unrelated previous interaction face cannot leak into pickup");
-        var calm=new PetState{Joy=50,Personality=new()};var friendly=new PetState{Joy=60,Bond=25,Personality=new()};friendly.CharacterRelationships[PetState.CurrentHero]=70;
-        var reluctant=new PetState{Joy=50,Personality=new(){Solitude=100,Kindness=-100,Charm=-100}};reluctant.CharacterRelationships[PetState.CurrentHero]=-90;
+        var calm=new PetState{Joy=50,Personality=new()};var friendly=new PetState{Joy=60,Bond=25,Personality=new()};friendly.CharacterRelationships[GameContext.ActiveCharacter]=70;
+        var reluctant=new PetState{Joy=50,Personality=new(){Solitude=100,Kindness=-100,Charm=-100}};reluctant.CharacterRelationships[GameContext.ActiveCharacter]=-90;
         check(TamagochiExpressiveness.HeldReaction(calm).Face==TamagochiExpression.Neutral && TamagochiExpressiveness.HeldReaction(friendly).Face==TamagochiExpression.Happy &&
             TamagochiExpressiveness.HeldReaction(reluctant).Face==TamagochiExpression.Annoyed,"Held: calm, trusting and reluctant Tamagochi have different deterministic comfort");
         friendly.EnsureStatistics();friendly.Validate();string heldSave=JsonSerializer.Serialize(friendly);

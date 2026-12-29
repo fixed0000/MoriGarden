@@ -42,9 +42,10 @@ public partial class GardenGame
         }
         var tamagochi=meal ?? PettableTamagochi();
         if (tamagochi==null) return;
+        bool wary=tamagochi.State!.WaryOf();
         Face(tamagochi.Body.Position); tamagochi.Pet(meal!=null);
         pettedTamagochi=tamagochi; tamagochi.PetSession=true; tamagochi.PetHoldElapsed=0; pettingTime=.95f;
-        Notify(meal!=null ? $"{NameOf(tamagochi)} did not want the meal interrupted." : $"{NameOf(tamagochi)} enjoyed being petted."); Save();
+        Notify(meal!=null ? $"{NameOf(tamagochi)} did not want the meal interrupted." : wary ? $"{NameOf(tamagochi)} is wary of you, but held still." : $"{NameOf(tamagochi)} enjoyed being petted."); Save();
     }
 
     private TrainingAnimal? NearbyAnimal() => zone == GardenZone.Garden

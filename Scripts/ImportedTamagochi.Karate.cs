@@ -14,6 +14,11 @@ public partial class ImportedTamagochi
     }
 
     private static SportMotion Clip(string id)=>SportMotions.Find(id)!;
+    // A statue stands for ever in one moment of a clip.
+    internal static void CastPose(ImportedTamagochi art,string clip)
+    {var motion=Clip(clip);ApplySportPose(art,motion.At(motion.Seconds*(clip is "karate_punch" or "karate_kick" ? KarateContact.ImpactAt(clip=="karate_kick" ? 2 : 0) : .4f)),false,SportFace.Focused);
+        // It stands on its plinth, not on the floor under it.
+        if(art.GetParent() is Node3D place && art.LowestPoint() is var bottom && bottom<float.MaxValue)art.GlobalPosition+=Vector3.Up*(place.GlobalPosition.Y-bottom);}
     private static readonly string[] StrikeClips={"karate_jab","karate_strike_variant","karate_kick","karate_strong","karate_spin_kick"};
     private float karateLanded=-1;
     // A landed blow holds its contact pose for HitStop seconds, then catches up with the rules

@@ -28,9 +28,10 @@ public partial class GardenGame
         if(sportsPetPicker.Selected<0 || sportsPetPicker.Selected>=sportsPetIds.Length)return;
         var selected=ExpeditionRoster.Available(pet).FirstOrDefault(p=>p.Id==sportsPetIds[sportsPetPicker.Selected]);if(selected==null)return;
         var progress=selected.State.Athletics;sportsMedals.Show(selected.State);
-        sportsRecords.Text=$"{selected.State.Name} · Medals {progress.Medals.Count} · Cups {progress.Cups.Count}\nKarate rank: {progress.KarateRank}\n\n"+
+        sportsRecords.Text=$"{selected.State.Name} · Medals {progress.Medals.Count} · Cups {progress.Cups.Count+progress.Championships.Values.Sum(c=>c.Gold+c.Silver+c.Bronze)}\nKarate rank: {progress.KarateRank}\n\n"+
             string.Join("\n\n",progress.Results.Select(p=>{var e=SportsCatalog.Find(p.Key);return (e?.Title ?? "Past competition")+$"\nEntries {p.Value.Entries} · Wins {p.Value.Wins} · Best place {(p.Value.BestPlace<99 ? p.Value.BestPlace.ToString() : "—")}"+(p.Value.BestSeconds>0 ? $" · {p.Value.BestSeconds:0.00}s" : "")+(progress.Cups.Contains(p.Key) ? "\nCup won" : "");}))+
             (progress.Results.Count==0 ? "Visit Tamagochi Stadium to begin a sporting journey." : "")+
+            (progress.Championships.Count==0 ? "" : "\n\nChampionships\n"+string.Join("\n",progress.Championships.Select(c=>$"{SportsChampionships.Title(c.Key)} · Best {StadiumUi.Place(c.Value.BestPlace)} · Entries {c.Value.Entries} · Gold {c.Value.Gold}, Silver {c.Value.Silver}, Bronze {c.Value.Bronze}")))+
             "\n\nUnlocked competitions\n"+string.Join(" · ",SportsCatalog.Events.Where(e=>SportsCatalog.Open(e,pet,selected.State)).GroupBy(e=>e.Course).SelectMany(g=>g.Key.Length==0 ? g.Select(e=>e.Title) : new[]{SportsCatalog.Course(g.Key)!.Title+(g.Count()>1 ? " 1–"+g.Max(e=>e.Level) : " 1")}));
     }
 }

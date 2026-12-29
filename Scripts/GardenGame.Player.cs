@@ -31,7 +31,6 @@ public partial class GardenGame
     private float BodyDrop(float full)=>full*(avatarWalk?.LegScale ?? 1);
     private bool LoadAvatar()
     {
-        if(importedAvatar==null)ReadHeroChoice();
         string path = HeroModels.Of(gardener);
         var document = new GltfDocument();
         var state = new GltfState();

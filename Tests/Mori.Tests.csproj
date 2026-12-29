@@ -44,6 +44,9 @@
     <Compile Include="../Scripts/TamagochiEditorBridge.cs" Link="TamagochiEditorBridge.cs" />
     <Compile Include="../Scripts/PetState.Statistics.cs" Link="PetState.Statistics.cs" />
     <Compile Include="../Scripts/PetState.cs" Link="PetState.cs" />
+    <Compile Include="../Scripts/PetState.Characters.cs" Link="PetState.Characters.cs" />
+    <Compile Include="../Scripts/TamagochiEditorCharacters.cs" Link="TamagochiEditorCharacters.cs" />
+    <Compile Include="../Scripts/GameCharacters.cs" Link="GameCharacters.cs" />
     <Compile Include="../Scripts/PetState.Wear.cs" Link="PetState.Wear.cs" />
     <Compile Include="../Scripts/SaveIntegrity.cs" Link="SaveIntegrity.cs" />
     <Compile Include="../Scripts/SaveStore.cs" Link="SaveStore.cs" />
@@ -79,6 +82,9 @@
     <Compile Include="../Scripts/TamagochiMedicalChart.cs" Link="TamagochiMedicalChart.cs" />
     <Compile Include="../Scripts/SportsCatalog.cs" Link="SportsCatalog.cs" />
     <Compile Include="../Scripts/SportsProgress.cs" Link="SportsProgress.cs" />
+    <Compile Include="../Scripts/SportsChampionships.cs" Link="SportsChampionships.cs" />
+    <Compile Include="../Scripts/KarateStyles.cs" Link="KarateStyles.cs" />
+    <Compile Include="../Scripts/KarateChampionship.cs" Link="KarateChampionship.cs" />
     <Compile Include="../Scripts/RaceCourse.cs" Link="RaceCourse.cs" />
     <Compile Include="../Scripts/RaceTraversal.cs" Link="RaceTraversal.cs" />
     <Compile Include="../Scripts/RaceTraversal.Tasks.cs" Link="RaceTraversal.Tasks.cs" />

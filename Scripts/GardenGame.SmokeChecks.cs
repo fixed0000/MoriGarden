@@ -1396,7 +1396,7 @@ public partial class GardenGame
                 int bond=taster.Bond;
                 float affection=taster.RelationshipWith();
                 float fullness=taster.Fullness;
-                taste.Begin(food,taster,friend.Position,givenBy:PetState.CurrentHero);
+                taste.Begin(food,taster,friend.Position,givenBy:GameContext.ActiveCharacter);
                 taste.Advance(.90f,food,taster,friendArt,friend.Position+Vector3.Up*.22f);
                 if (food.Bites!=0) throw new Exception("A special fruit shrank before the tasting animation");
                 taste.Advance(.11f,food,taster,friendArt,friend.Position+Vector3.Up*.22f);
@@ -1405,7 +1405,7 @@ public partial class GardenGame
                     if (food.Bites!=1 || taster.Bond!=bond+1 || taster.RelationshipWith()!=affection+1 ||
                         taster.Fullness<=fullness || taste.Rejected)
                         throw new Exception("A favorite fruit did not award the giver one extra affection point");
-                    taste.Begin(food,taster,friend.Position,givenBy:PetState.CurrentHero);
+                    taste.Begin(food,taster,friend.Position,givenBy:GameContext.ActiveCharacter);
                     taste.Advance(1.01f,food,taster,friendArt,friend.Position+Vector3.Up*.22f);
                     if (taster.RelationshipWith()!=affection+1) throw new Exception("A partially eaten fruit awarded the favorite bonus twice");
                 }
@@ -1944,6 +1944,9 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--jewel-review")){try{ReviewJewels((float)delta);}catch(Exception ex){GD.PushError("JEWEL_REVIEW_FAILED: "+ex);GetTree().Quit(1);}return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--characters-check")){RunCharacterCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--championship-check")){RunChampionshipCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--karate-style-check")){RunKarateStyleCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--jewel-check")){RunJewelCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--together-check")){RunTogetherCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--hall-review")){RunHallReview();return true;}

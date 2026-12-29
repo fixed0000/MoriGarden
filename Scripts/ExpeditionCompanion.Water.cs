@@ -651,7 +651,7 @@ internal sealed partial class ExpeditionCompanion
                 trip.Route.Source,nav.Area,
                 success ? helped ? "Followed the player to safety." : participants!=null ? "Crossed water with another Tamagochi." : "Crossed the water safely." :
                     "Had trouble crossing the water and sought the bank.",success ? .55f : -.55f,.55f,
-                helped ? new[]{PetState.CurrentHero} : participants);
+                helped ? new[]{GameContext.ActiveCharacter} : participants);
             if(overcameFear)memory.Record(TamagochiMemoryKind.IndependentStudy,trip.Route.Source,nav.Area,
                 "Tried the crossing again despite an earlier bad experience.",.42f,.40f);
             lastWaterResult=(trip.Route.Source,success,memory.Seconds);

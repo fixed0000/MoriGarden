@@ -518,7 +518,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                 want = "Changed.TLabel" if name in values else "TLabel"
                 if str(label.cget("style")) != want:
                     label.configure(style=want)
-        count = len(values) + len(stats) + (1 if relation else 0) + len({t for t, _p in self.dna_draft()})
+        count = len(values) + len(stats) + (1 if relation else 0) + len({t for t, _p in self.dna_draft()}) + sum(len(f) for f in self.people_draft().values())
         for draft in (self.active_personality_draft(), self.active_learned_draft()):
             if draft is not None and draft.dirty:
                 try:
@@ -699,6 +699,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         self.voice_rows = {tamagochi["id"]: tamagochi.get("voice") for tamagochi in snapshot.get("tamagochi", [])}
         self.gesture_rows = {tamagochi["id"]: tamagochi.get("idleGestures") for tamagochi in snapshot.get("tamagochi", [])}
         self.expression_rows = {tamagochi["id"]: tamagochi.get("expression") for tamagochi in snapshot.get("tamagochi", [])}
+        self.people_rows = {tamagochi["id"]: {key: tamagochi.get(key) for key in ("characters", "sharedMemories")} for tamagochi in snapshot.get("tamagochi", [])}
         self.life_rows = {tamagochi["id"]: tamagochi.get("lifeCycle") for tamagochi in snapshot.get("tamagochi", [])}
         self.rhythm_rows = {tamagochi["id"]: tamagochi.get("dailyRhythm", {}) for tamagochi in snapshot.get("tamagochi", [])}
         self.habit_rows = {tamagochi["id"]: tamagochi.get("activityHabits", {}) for tamagochi in snapshot.get("tamagochi", [])}
@@ -914,7 +915,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                 return
             if self.snapshot is not None and self.snapshot.get("target") in self.roster:
                 values, stats, relation = self.unrelated_draft()
-                if values or stats or relation or self.dna_draft():
+                if values or stats or relation or self.dna_draft() or self.people_draft():
                     # Unsent edits belong to the Tamagochi they were typed for: never carried to another one.
                     self.discarded = self.snapshot["parameters"].get("Name", self.snapshot["target"])
             self.selected = target
@@ -945,7 +946,9 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                              activityHabits=self.habit_rows.get(self.selected, {}),
                              dailyRhythm=self.rhythm_rows.get(self.selected, {}),
                              expression=self.expression_rows.get(self.selected),
-                             relationships=self.relationship_rows.get(self.selected, []))
+                             relationships=self.relationship_rows.get(self.selected, []),
+                             characters=self.people_rows.get(self.selected, {}).get("characters"),
+                             sharedMemories=self.people_rows.get(self.selected, {}).get("sharedMemories"))
         tab_name = self.current_tab_name() or "General"
         for widget in self.tabs.winfo_children():
             widget.destroy()
@@ -992,6 +995,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         self.build_statistics(self.section("Stats", "Statistics").body)
         self.build_reproduction()
         self.build_personality()
+        self.build_people(self.section("Relationships", "With the hero and the heroine").body)
         self.build_relationships(self.section("Relationships", "With other Tamagochi").body)
         self.build_learned_preferences()
         self.build_toys_extras()
@@ -1050,7 +1054,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             "Personality": "Innate personality traits (13). Changes are sent with their own Apply button.",
             "Experience": "Learned preferences and habits from real experience; biases are edited separately.",
             "Emotions": "Needs (hunger, fatigue, fun, social need) and the current mood (read-only).",
-            "Relationships": "Bond with the player and affinity toward every other Tamagochi.",
+            "Relationships": "What it has with each playable character, and its affinity toward every other Tamagochi.",
             "Reproduction": "Courtship lifecycle (G.2A): accumulation → flowers → partner search → courtship → egg, "
                             "or the end of the readiness period without an egg.",
             "Lessons": LESSONS_HELP, "Health": HEALTH_HELP, "DNA": DNA_HELP,
@@ -2439,6 +2443,89 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                 changes[name] = values
         return changes
 
+    PEOPLE_FIELDS = (("bond", "Bond", int, 0, 100_000, "Attachment. Care, meals and presents from this character raise it; 6 is enough to answer their call, 25 makes a friend, 70 a devoted one."),
+                     ("affection", "Affection", float, -100, 100, "How much the Pet likes this character. At -20 and below it is wary of them."),
+                     ("trust", "Trust", float, -100, 100, "Hurt more by one bad moment than one good moment mends. At -20 and below the Pet is wary; at -50 it no longer comes when called."),
+                     ("familiarity", "Familiarity", float, 0, 100, "How well the Pet knows this character, liked or not. Below 5 they are strangers."),
+                     ("good", "Good moments", int, 0, 1_000_000, "How many pleasant moments there have been with this character."),
+                     ("bad", "Bad moments", int, 0, 1_000_000, "How many unpleasant moments there have been with this character."))
+
+    def build_people(self, parent):
+        """One card for each playable character. Editing one never changes another."""
+        self.people_variables = {}
+        rows = self.snapshot.get("characters") or []
+        panel = ttk.Frame(parent)
+        panel.grid(row=parent.grid_size()[1], column=0, columnspan=4, sticky="ew")
+        if not rows:
+            ttk.Label(panel, text="This version of the game does not tell its characters apart.").pack(anchor="w")
+            return
+        for index, person in enumerate(rows):
+            card = ttk.LabelFrame(panel, text=person["title"] + ("  (playing now)" if person.get("active") else ""), padding=10)
+            card.grid(row=index // 2, column=index % 2, sticky="nsew", padx=(0, 10), pady=(0, 10))
+            answers = "answers the call" if person.get("answersCall") else "does not answer the call"
+            ttk.Label(card, text=f"{person['attitude']}  ·  {answers}").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
+            fields = self.people_variables[person["id"]] = {}
+            for line, (key, title, kind, low, high, about) in enumerate(self.PEOPLE_FIELDS, 1):
+                label = ttk.Label(card, text=title)
+                label.grid(row=line, column=0, sticky="w", pady=2, padx=(0, 10))
+                var = tk.StringVar(value=self.person_text(person, key, kind))
+                box = ttk.Spinbox(card, from_=low, to=high, textvariable=var, width=9)
+                box.grid(row=line, column=1, sticky="w", pady=2)
+                text = f"{title} · {person['title']}\n\n{about}\n\nRange {low} to {high}."
+                self.help_text_on(label, text)
+                self.help_text_on(box, text)
+                fields[key] = var
+            ttk.Label(card, text="Memories of their own").grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 2))
+            self.memory_lines(card, person.get("memories")).grid(row=9, column=0, columnspan=2, sticky="w")
+        shared = self.snapshot.get("sharedMemories") or []
+        if shared:
+            box = ttk.LabelFrame(panel, text="Shared memories: from before the two were told apart", padding=10)
+            box.grid(row=len(rows) // 2 + 1, column=0, columnspan=2, sticky="ew", padx=(0, 10), pady=(0, 10))
+            self.memory_lines(box, shared).pack(anchor="w")
+
+    @staticmethod
+    def memory_lines(parent, rows):
+        lines = [("+ " if row["valence"] > 0 else "– " if row["valence"] < 0 else "· ") + row["description"]
+                 + (f"  ×{row['occurrences']}" if row.get("occurrences", 1) > 1 else "") for row in (rows or [])[:6]]
+        return ttk.Label(parent, text="\n".join(lines) if lines else "None yet", wraplength=330, justify="left")
+
+    @staticmethod
+    def person_text(person, key, kind):
+        value = person[key]
+        return str(int(value)) if kind is int else f"{value:.1f}".rstrip("0").rstrip(".") if value else "0"
+
+    def people_draft(self):
+        """The typed texts that differ from the game: {character: {field: text}}."""
+        draft = {}
+        for person in (self.snapshot or {}).get("characters") or []:
+            fields = getattr(self, "people_variables", {}).get(person["id"], {})
+            for key, _title, kind, *_rest in self.PEOPLE_FIELDS:
+                if key in fields and fields[key].get().strip() != self.person_text(person, key, kind):
+                    draft.setdefault(person["id"], {})[key] = fields[key].get()
+        return draft
+
+    def restore_people_draft(self, draft):
+        for who, fields in (draft or {}).items():
+            for key, text in fields.items():
+                if who in self.people_variables:
+                    self.people_variables[who][key].set(text)
+
+    def people_patch(self):
+        patch = {}
+        titles = {person["id"]: person["title"] for person in self.snapshot.get("characters") or []}
+        rules = {key: (title, kind, low, high) for key, title, kind, low, high, _about in self.PEOPLE_FIELDS}
+        for who, fields in self.people_draft().items():
+            for key, text in fields.items():
+                title, kind, low, high = rules[key]
+                try:
+                    value = kind(text)
+                except ValueError:
+                    raise ValueError(f"{title} of the {titles[who]} must be a {'whole ' if kind is int else ''}number.") from None
+                if not low <= value <= high:
+                    raise ValueError(f"{title} of the {titles[who]} must be between {low} and {high}.")
+                patch.setdefault(who, {})[key] = value
+        return patch
+
     def build_relationships(self, parent=None):
         if parent is None:
             panel = ttk.Frame(self.tabs, padding=12)
@@ -2575,7 +2662,8 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             learned = {} if personality_only else self.learned_patch()
             skills = {} if scoped else self.skills_patch()
             genome = {} if scoped else self.dna_patch()
-            if not patch and not relationship and not statistics and not personality and not learned and not skills and not genome:
+            people = {} if scoped else self.people_patch()
+            if not patch and not relationship and not statistics and not personality and not learned and not skills and not genome and not people:
                 self.status.set("No changes to apply.")
                 return
             request_id = uuid4().hex
@@ -2591,6 +2679,8 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                 request["learnedRevision"] = self.active_learned_draft().revision
             if relationship:
                 request["relationship"] = {"other": self.relationship_peer, **relationship}
+            if people:
+                request["characters"] = people
             if skills:
                 request["skills"] = skills
             if genome:
@@ -2599,6 +2689,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             temporary.replace(command)
             self.pending_other_draft = self.unrelated_draft() if scoped else None
             self.pending_dna_draft = self.dna_draft() if scoped else None
+            self.pending_people_draft = self.people_draft() if scoped else None
             self.pending_sections = {key for key in ("personality", "learnedAdjustments") if key in request}
             self.pending = request_id
             self.refresh_personality_controls()
@@ -2631,6 +2722,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
                     if getattr(self, "pending_other_draft", None) is not None:
                         self.restore_unrelated_draft(self.pending_other_draft)
                         self.restore_dna_draft(getattr(self, "pending_dna_draft", None))
+                        self.restore_people_draft(getattr(self, "pending_people_draft", None))
                 else:
                     self.pending_create = False
                     self.refresh_personality_controls()

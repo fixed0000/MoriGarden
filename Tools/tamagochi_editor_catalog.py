@@ -115,10 +115,8 @@ PARAMETERS = {
              related="Fun is short-term; Joy is long-term happiness."),
     "SocialNeed": P("Emotions", "Needs", "float", "Social need", "0 = satisfied, 100 = lonely. Drives social activities.", rng=(0, 100)),
 
-    # ---- Relationships with the player ----
-    "Bond": P("Relationships", "With the player", "int", "Bond", "Attachment to the player; care and gifts raise it, upsets lower it.", rng=(0, 100_000),
-              related="Bond is with the player; Tamagochi-to-Tamagochi affinity is edited below."),
-    "Care": P("Relationships", "With the player", "int", "Care received", "Accumulated care points from the player.", rng=(0, 100_000)),
+    # ---- Relationships (Bond, affection, trust and memories are kept for each character: build_people) ----
+    "Care": P("Relationships", "From everybody", "int", "Care received", "Accumulated care points, whoever gave them.", rng=(0, 100_000)),
 
     # ---- Reproduction (G.2A) ----
     "CourtshipReadiness": P("Reproduction", "Courtship readiness", "float", "Courtship readiness",

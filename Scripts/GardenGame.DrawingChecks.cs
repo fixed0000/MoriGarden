@@ -771,7 +771,7 @@ public partial class GardenGame
             var ideas=new DrawingIdeaContext(A,a.Id,"garden",DrawingPeers(a.Id),DrawingTint(a.Id),DrawingLook);
             TamagochiDrawingRecord Of(string theme,string subject,int level,int seed,string tint="")=>TamagochiDrawingIdeas.Record(ideas,new(new(theme,subject,"",tint,1,""),Array.Empty<DrawingIdeaOption>()),level,pet.GardenSeconds,seed,"models-"+theme+level+"-"+seed+subject);
             var other=Of(TamagochiDrawingThemes.Friends,b.Id,5,41);
-            Check(other.Version==4 && other.SubjectLook!.Body==DrawingLook(b.Id)!.Body && other.AuthorLook!.Body==DrawingLook(a.Id)!.Body && Of(TamagochiDrawingThemes.Player,"player",5,30).Person==PetState.CurrentHero,"a new drawing keeps the looks of its author and its subject and the hero it shows");
+            Check(other.Version==4 && other.SubjectLook!.Body==DrawingLook(b.Id)!.Body && other.AuthorLook!.Body==DrawingLook(a.Id)!.Body && Of(TamagochiDrawingThemes.Player,"player",5,30).Person==GameContext.ActiveCharacter,"a new drawing keeps the looks of its author and its subject and the hero it shows");
             // A drawing with the gardener made by a pet, from the first line to the album, then saved and loaded.
             SetLevel(A,5);nodeA.Position=new(-2,0,4);nodeA.ResetPhysicsInterpolation();Frames(1);
             bool shown=false;var ui=FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>().ToArray();foreach(var layer in ui)layer.Visible=false;

@@ -20,7 +20,7 @@ class EditorLayoutTests(unittest.TestCase):
         stages = ("Adult", "Child", "Adult", "Egg")
         for index, row in enumerate(self.rows):
             row["parameters"].update(CourtshipReadiness=40.0 + index, CourtshipBlooming=index == 1, BloomRemaining=0.0,
-                                     GardenSleepAvailability="Not probed", Form="seed", Bond=10, BagFruit=2)
+                                     GardenSleepAvailability="Not probed", Form="seed", BagFruit=2)
             row["summary"] = dict(name=row["parameters"]["Name"], color=colors[index], stage=stages[index],
                                   location="mori-garden", parents=["main", "resident-2"] if index == 3 else [],
                                   children=["resident-3"] if index == 0 else [])
@@ -57,7 +57,7 @@ class EditorLayoutTests(unittest.TestCase):
         titles = [e.tabs.tab(t, "text") for t in e.tabs.tabs()]
         self.assertEqual(titles, list(TABS))
         self.assertEqual(set(e.variables), set(self.rows[0]["parameters"]))
-        for name in ("CourtshipReadiness", "Bond", "BagFruit", "Form"):
+        for name in ("CourtshipReadiness", "BagFruit", "Form"):
             self.assertIn(name, e.variables)
 
     def test_read_only_fields_are_never_sent(self):

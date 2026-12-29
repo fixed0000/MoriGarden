@@ -166,7 +166,7 @@ internal sealed class TamagochiInteractionLayer
             a.Rising.Cancel(); a.Touch.Cancel(); ImportedTamagochi.ClearActionPause(Art);
             a.Wander.ClearRoute("picked up");
         },()=>GodotObject.IsInstanceValid(Body));
-        if(started)Distress.PickUp(Art,State.Carry.WokeOnPickup);
+        if(started){State.LiftedBy(GameContext.ActiveCharacter);Distress.PickUp(Art,State.Carry.WokeOnPickup);}
     }
 
     // The player's hands hold this Tamagochi at a point this frame (shaking: an egg rocked with X).
@@ -292,7 +292,7 @@ internal sealed class TamagochiInteractionLayer
         owner.InterruptInteraction("Petted by player");
         if (a.Leisure.WatchingSky) a.Rising.Begin(Art);
         a.Leisure.Cancel(Art);
-        a.Touch.Begin(State,Art,eating);
+        a.Touch.Begin(State,Art,eating,GameContext.ActiveCharacter);
         a.Petted(Body.Position); // U.8.4д (decision 3): petting ends the call, not a planned swim
         PetCooldown=12;
     }
