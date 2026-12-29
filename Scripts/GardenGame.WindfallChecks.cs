@@ -33,6 +33,8 @@ public partial class GardenGame
                 player.Position=entrance;
                 CheckPortals();
                 if(teamUi.Choosing) teamUi.Confirm();
+                // The way on waits for everybody; here the player was put down at the gate, so the team is too.
+                if(GatheringTeam){expeditionTeam!.Reposition(player.Position);for(int i=0;i<60*20 && transition<0;i++){expeditionTeam.Step(1f/60,player.Position,camera);AdvanceGathering();}}
                 if(transition<0)throw new Exception($"Portal did not activate at {entrance}");
                 AdvanceTransition(.36f); AdvanceTransition(.36f);
             }

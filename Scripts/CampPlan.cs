@@ -18,7 +18,7 @@ public static class CampSites
         new("camp/gate",WorldCatalog.Meadow,"Meadow camp",CampKind.Forest,-9.5f,17,.4f,false),
         new("camp/clearing",WorldCatalog.Meadow,"Forest camp",CampKind.Forest,-51,15.5f,2.1f,false),
         new("camp/south",WorldCatalog.Meadow,"South camp",CampKind.Forest,24,62,1.2f,false),
-        new("camp/heights",WorldCatalog.Meadow,"Mountain camp",CampKind.Mountain,-54,-52,.15f),
+        new("camp/heights",WorldCatalog.Meadow,"Mountain camp",CampKind.Mountain,-51.5f,-50.5f,.15f),
         new("camp/birches",WorldCatalog.Birches,"Birch camp",CampKind.Forest,-10,0,.4f),
         new("camp/snow",WorldCatalog.SnowPass,"Snow camp",CampKind.Snow,7,17,.5f),
         new("camp/cove",WorldCatalog.Cove,"Beach camp",CampKind.Shore,3,3,1.45f),
