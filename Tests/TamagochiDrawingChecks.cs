@@ -322,6 +322,25 @@ internal static class TamagochiDrawingChecks
         check(Mouth(1)>0 && Mouth(2)<0,"version 4: the two born mouths, \"v\" and \"^\", keep their shape");
         foreach(string part in new[]{"friend","friend body","friend paw","friend foot","friend light","friend eye","friend eye white","friend eye light","friend cheek"})
             check(TamagochiDrawingComposer.Compose(Now("tamagochi",5,21,"","",blue)).Strokes.Any(s=>s.Part==part),"version 4: the drawn pet has its "+part);
+        // The eyes: one drawing twice. Every line, and on the finished page every crumb of chalk, is the same in both; they
+        // stand upright at one height, are never gone over a second time and never half hidden.
+        foreach(var (theme,who) in new[]{("tamagochi","friend"),("friends","friend"),("friends","me"),("player","gardener")})foreach(int level in new[]{1,2,3,4,5})foreach(string iris in new[]{"33363f","e0902a"})for(int seed=1;seed<=8;seed++)
+        {
+            var c=TamagochiDrawingComposer.Compose(Now(theme,level,seed*131,"","",Egg("4d7df0",iris,1,seed%2==0),Egg("e8adba",iris,1)));
+            var marks=c.Strokes.Where(s=>s.IsEye && s.Part.StartsWith(who+" ")).GroupBy(s=>s.Eye).OrderBy(g=>g.Key).Select(g=>g.ToArray()).ToArray();
+            if(level>=3)check(marks.All(m=>m.Length==marks[0].Length && !m[0].Part.EndsWith(" again")),"version 4: every eye is whole and drawn once");
+            if(marks.Length!=2)continue;
+            var by=marks[1][0].EyeAt-marks[0][0].EyeAt;
+            check(by.Y==0 && marks[0].Zip(marks[1]).All(p=>p.First.Color==p.Second.Color && p.First.Width==p.Second.Width && p.First.Points.Zip(p.Second.Points).All(q=>(q.First+by-q.Second).Length<1e-5f)),"version 4: both eyes are the same lines at one height");
+            if(level<3)continue;
+            // Only the eyes on an empty page: nothing beside them can cover one of them.
+            var page=DrawingCanvas.Render(new(c.Record,marks.SelectMany(m=>m).ToList(),c.Parts.ToList(),c.Seconds),480,360);
+            (int X,int Y) At(DrawPoint p)=>((int)MathF.Round(p.X*480),(int)MathF.Round(p.Y*360));
+            var one=At(marks[0][0].EyeAt);var two=At(marks[1][0].EyeAt);int reach=Math.Min(14,(two.X-one.X)/2-2),other=0;
+            for(int y=-20;y<=20;y++)for(int x=-reach;x<=reach;x++)for(int k=0;k<3;k++)
+                if(Math.Abs(page.Pixels[((one.Y+y)*480+one.X+x)*4+k]-page.Pixels[((two.Y+y)*480+two.X+x)*4+k])>6)other++; // (the paper itself has a faint grain)
+            check(other==0,"version 4: both eyes are alike down to the crumbs of chalk ("+other+")");
+        }
         // Young and grown: other proportions; a real difference in size between two friends.
         float Share(PetLook look){var c=TamagochiDrawingComposer.Compose(Now("tamagochi",5,21,"","",look));var h=c.Parts.First(p=>p.Name=="friend");var all=c.Parts.First(p=>p.Name=="friend figure");return h.H/all.H;}
         check(Share(Egg("4d7df0","e0902a"))>Share(blue)*1.05f,"version 4: a young pet has a bigger head for its body than a grown one");
@@ -395,10 +414,12 @@ internal static class TamagochiDrawingChecks
         var words=Stories.SelectMany(t=>Enumerable.Range(1,5).SelectMany(l=>{var x=Now(t.Theme,l,l,t.Subject,t.Memory);x.SubjectName="";return new[]{TamagochiDrawingThemes.Title(x),TamagochiDrawingComposer.Story(x),TamagochiDrawingThemes.ThemeLabel(t.Theme)};})).Distinct().ToArray();
         check(words.All(w=>!w.Contains("Tamagochi")),"titles, themes and stories use the names of today: "+string.Join(" / ",words.Take(6)));
     }
-    private static void ModelDemo(string dir)
+    internal static void ModelDemo(string dir)
     {
         DrawingCanvas R(TamagochiDrawingRecord r,int w=288,int h=216)=>DrawingCanvas.Render(TamagochiDrawingComposer.Compose(r),w,h);
         void Sheet(string name,IEnumerable<DrawingCanvas> all,int columns)=>File.WriteAllBytes(Path.Combine(dir,name+".png"),DrawingCanvas.Sheet(all.ToArray(),columns));
+        // The eyes in large: levels 3 to 5, two pets, dark and bright eyes.
+        Sheet("eyes",new[]{Now("tamagochi",5,21,"","",Rosy),Now("tamagochi",4,22,"","",Egg("4d7df0","e0902a",2,false)),Now("tamagochi",3,23,"","",Egg("f4f1ea","3d62c9")),Now("friends",5,24,"","",Egg("6d4d68","33363f",1)),Now("friends",4,25,"","",Egg("7de0ea","b8385f",2)),Now("player",5,30,person:PersonLooks.Girl)}.Select(r=>R(r,600,450)),3);
         Sheet("g5b-pet-levels",new[]{Rosy,Egg("4d7df0","e0902a",2,false)}.SelectMany(k=>Enumerable.Range(1,5).Select(l=>R(Now("tamagochi",l,k==Rosy ? 21 : 34,"","",k)))),5);
         Sheet("g5b-pets",new[]{Rosy,Egg("f4f1ea","3d62c9"),Egg("d8404c","2f7f6f",1),Egg("f0b92c","7a3f9a",0,false),Egg("2aa577","c9502f",1),Egg("7de0ea","b8385f",2),Egg("8a5bd0","3fae8a",1,false),Egg("1d1e26","d9a12c",2)}.Select((k,i)=>R(Now("tamagochi",5,60+i,"","",k))),4);
         Sheet("g5b-hero-levels",Enumerable.Range(1,5).Select(l=>R(Now("player",l,l>2 ? 30 : 3+l))),5);
@@ -409,12 +430,12 @@ internal static class TamagochiDrawingChecks
     }
 
     // ---- What a published version draws must stay reproducible for ever: one fingerprint per version of every line,
-    // colour, width and time of 130 pictures, taken from commit f6b1c80. How the chalk lies on the paper (the canvas)
+    // colour, width and time of 130 pictures, taken from commit f6b1c80 (version 4: taken again when its eyes were mended). How the chalk lies on the paper (the canvas)
     // is the same for all versions and not part of it. ----
     private const string GoldenV1="ED3932CFAD1B8A8A9FDAAF78ACE044B5";
     private const string GoldenV2="1CADAD1F9D8AC486E916B54816C4CC17";
     private const string GoldenV3="DA06662351BA5E06ED56AD10392AD5B1";
-    private const string GoldenV4="2818A82238560908404476CEA23DFB55";
+    private const string GoldenV4="0D8AA1E337455D0C2B45888D08D0FE4D";
     private static string Golden(int version=1)
     {
         using var h=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
@@ -447,7 +468,7 @@ internal static class TamagochiDrawingChecks
     }
     private static void StoryChecks(Action<bool,string> check)
     {
-        check(Golden(4)==GoldenV4,"version 4: every line of all 130 reference drawings is exactly what G.5B drew");
+        check(Golden(4) is var four && four==GoldenV4,"version 4: every line of all 130 reference drawings is exactly what is published ("+four+")");
         check(Golden(3)==GoldenV3,"version 3: every line of all 130 reference drawings is exactly what the game drew before the new models");
         check(Golden(2)==GoldenV2,"version 2: every line of all 130 reference drawings is exactly what G.5A drew");
         check(Golden()==GoldenV1,"version 1: every line of all 130 reference drawings is exactly what G.5 drew (old albums keep their drawings)");
@@ -525,7 +546,19 @@ internal static class TamagochiDrawingChecks
         var boxes=every.Select(x=>{var p=x.C.Strokes.SelectMany(s=>s.Points).ToArray();return (W:p.Max(q=>q.X)-p.Min(q=>q.X),H:p.Max(q=>q.Y)-p.Min(q=>q.Y),X:(p.Max(q=>q.X)+p.Min(q=>q.X))/2,Y:(p.Max(q=>q.Y)+p.Min(q=>q.Y))/2);}).ToArray();
         check(boxes.All(b=>Math.Max(b.W,b.H)>=.72f && Math.Abs(b.X-.5f)<.06f && Math.Abs(b.Y-.5f)<.06f),$"version 3: the subject fills the page and sits in its middle (smallest {boxes.Min(b=>Math.Max(b.W,b.H)):0.00})");
         Console.WriteLine("DRAWING_PORTRAITS "+string.Join("; ",all.Select(k=>$"L{k.Key}: {k.Value.Average(x=>x.C.Strokes.Count):0} strokes, {k.Value.Average(x=>x.C.Colors):0.0} colours, {k.Value.Average(x=>x.C.Seconds):0.0} s")));
-        check(Enumerable.Range(2,4).All(l=>all[l].Average(x=>x.C.Strokes.Count)>all[l-1].Average(x=>x.C.Strokes.Count)*1.15f),"version 3: every level has more in it than the one before");
+        // (Version 4 has no small scratches that would count as lines: there the things drawn are counted.)
+        double Much(int l)=>all[l].Average(x=>version>=4 ? x.C.Parts.Count : x.C.Strokes.Count);
+        check(Enumerable.Range(2,4).All(l=>Much(l)>Much(l-1)*(version>=4 ? 1.10 : 1.15)),"version 3: every level has more in it than the one before ("+string.Join(", ",Enumerable.Range(1,5).Select(l=>Much(l).ToString("0.0")))+")");
+        if(version>=4)
+        {
+            // One piece of chalk: every line and all colouring of every picture have one width; only eyes are finer.
+            check(every.All(x=>x.C.Strokes.All(s=>s.IsEye || s.Part.EndsWith(" cheek") || s.Width==TamagochiDrawingComposer.OneChalk)),"version 4: everything is drawn with one piece of chalk");
+            check(every.All(x=>!x.C.Strokes.Any(s=>s.Part.EndsWith(" flick"))),"version 4: no lines finer or shorter than the chalk");
+            // A hand, not a machine: a ball is never a true circle, its line never quite meets its beginning, and no two are alike.
+            var balls=Enumerable.Range(1,12).Select(seed=>{var c=TamagochiDrawingComposer.Compose(Portrait("toy",5,seed*17,"beach-ball"));var line=c.Strokes.First(s=>s.Part=="ball" && !s.Fill).Points;var o=(X:line.Average(p=>p.X),Y:line.Average(p=>p.Y));
+                var radii=line.Select(p=>MathF.Sqrt((p.X-o.X)*(p.X-o.X)*TamagochiDrawingComposer.Aspect*TamagochiDrawingComposer.Aspect+(p.Y-o.Y)*(p.Y-o.Y))).ToArray();return (Off:(radii.Max()-radii.Min())/radii.Average(),First:radii[0]);}).ToArray();
+            check(balls.All(b=>b.Off is >.05f and <.45f) && balls.Select(b=>MathF.Round(b.Off,4)).Distinct().Count()>=10,$"version 4: no ball is a true circle and no two are alike (off by {balls.Min(b=>b.Off)*100:0}–{balls.Max(b=>b.Off)*100:0} %)");
+        }
         var levels=Enumerable.Range(1,5).Select(l=>DrawingCanvas.Render(TamagochiDrawingComposer.Compose(Portrait("tamagochi",l,7,"","dd605b")))).ToArray();
         bool distinct=true;for(int i=0;i<5;i++)for(int j=i+1;j<5;j++)distinct&=Diff(levels[i],levels[j])>.04f;
         Console.WriteLine("DRAWING_PORTRAIT_LEVEL_DIFF "+string.Join(" ",Enumerable.Range(0,4).Select(i=>Diff(levels[i],levels[i+1]).ToString("0.000"))));

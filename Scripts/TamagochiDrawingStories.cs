@@ -582,6 +582,11 @@ public static partial class TamagochiDrawingComposer
         private void Motion(DrawPoint c,float s){for(int i=0;i<3;i++)Line(c+P((i-1)*s*.7f,0),c+P((i-1)*s*.55f,-s*1.1f),Ink,"motion",0,.8f);}
         private void Notes(DrawPoint c,int count)
         {
+            if(Models) // big enough for the one chalk
+            {
+                for(int i=0;i<count;i++){var at=c+P((i-(count-1)/2f)*.115f,(i%2)*.06f);Dot(at,.024f,Ink,"note");Line(at+P(.020f,0),at+P(.022f,-.115f),Ink,"note");Line(at+P(.022f,-.115f),at+P(.062f,-.080f),Ink,"note",.2f);}
+                return;
+            }
             for(int i=0;i<count;i++)
             {
                 var at=c+P((i-(count-1)/2f)*.085f,(i%2)*.05f);var ink=Ink;

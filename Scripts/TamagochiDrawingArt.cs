@@ -52,6 +52,13 @@ public sealed record DrawStroke(DrawPoint[] Points,DrawColor Color,float Width,b
 {
     public float Start { get; internal set; }
     public float Seconds { get; internal set; }
+    // An eye (version 4): which one it belongs to (two of a face: an even number and the next one, 0: no eye). It is drawn
+    // with the same chalk as everything else, but one eye is an exact copy of the other, down to the crumbs.
+    internal int Eye { get; init; }
+    public bool IsEye=>Eye>0;
+    // The middle of that eye on the page, and which of its marks this is: they decide its crumbs, not its place on the paper.
+    internal DrawPoint EyeAt { get; init; }
+    internal int EyeMark { get; init; }
     // (Measured for these very points: a copy with other points measures itself again.)
     public float Length{get{if(!ReferenceEquals(measured,Points)){length=Measure(Points);measured=Points;}return length;}}
     private float length;private DrawPoint[]? measured;
@@ -268,7 +275,7 @@ public static partial class TamagochiDrawingComposer
     {
         private readonly TamagochiDrawingRecord r;
         private readonly DrawingHand hand;
-        private readonly DrawRandom rnd;
+        private DrawRandom rnd;
         private readonly List<DrawStroke> strokes=new();
         private readonly List<DrawPart> parts=new();
         private readonly List<string> used=new();
@@ -277,8 +284,9 @@ public static partial class TamagochiDrawingComposer
         {
             r=record;level=Math.Clamp(record.Level,1,5);hand=DrawingHand.For(level);
             if(record.Version>=2)hand=hand with{ColorBudget=StoryBudget[level]};
-            rnd=new DrawRandom(record.Seed,(record.Theme==TamagochiDrawingThemes.Tamagochi ? "ch\u0061o" : record.Theme)+"|"+record.Subject); // the former word: pictures already drawn keep every line
+            rnd=Stream();
         }
+        private DrawRandom Stream()=>new DrawRandom(r.Seed,(r.Theme==TamagochiDrawingThemes.Tamagochi ? "ch\u0061o" : r.Theme)+"|"+r.Subject); // the former word: pictures already drawn keep every line
 
         // ---- colours --------------------------------------------------------------------------
         private DrawColor Crayon(string name)
@@ -312,8 +320,8 @@ public static partial class TamagochiDrawingComposer
                 if(i>0)run+=(dense[i]-dense[i-1]).Length;
                 var dir=i<dense.Count-1 ? dense[i+1]-dense[i] : dense[i]-dense[Math.Max(0,i-1)];
                 float len=dir.Length;var normal=len>1e-6f ? new DrawPoint(-dir.Y/len,dir.X/len) : new DrawPoint(0,0);
-                float drift=hand.Jitter*scale*(.65f*MathF.Sin(run*f1+p1)+.35f*MathF.Sin(run*f2+p2));
-                float tremor=hand.Tremor*MathF.Sin(run*61+p3)*(i%2==0 ? 1 : -.6f);
+                float drift=(Models ? MathF.Max(hand.Jitter,.0065f) : hand.Jitter)*scale*(.65f*MathF.Sin(run*f1+p1)+.35f*MathF.Sin(run*f2+p2));
+                float tremor=(Models ? MathF.Max(hand.Tremor,.0016f) : hand.Tremor)*MathF.Sin(run*61+p3)*(i%2==0 ? 1 : -.6f);
                 result[i]=dense[i]+normal*(drift+tremor);
             }
             return result;
@@ -344,14 +352,16 @@ public static partial class TamagochiDrawingComposer
         private List<DrawPoint> EllipsePath(DrawPoint c,float rx,float ry,float rot=0,float? start=null,float close=-1)
         {
             float a0=start ?? rnd.Range(0,6.28f);
-            float err=close>=0 ? close : hand.CloseError*rnd.Range(-.6f,1f);
+            float err=close>=0 ? close : hand.CloseError*rnd.Range(-.6f,1f),drift=0;
+            // Version 4: nobody meets the beginning exactly; the line goes past it, a little further in or out.
+            if(Models && close<0){err=MathF.Max(MathF.Abs(err),.02f)+.03f;drift=(a0%1f-.5f)*.16f;}
             int n=Math.Max(14,(int)(40*MathF.Max(rx*Aspect,ry)/.1f));n=Math.Min(n,80);
             var list=new List<DrawPoint>();
             float sweep=MathF.Tau*(1+err);
             for(int i=0;i<=n;i++)
             {
                 float a=a0+sweep*i/n;
-                float x=MathF.Cos(a)*rx,y=MathF.Sin(a)*ry;
+                float grow=1+drift*(i/(float)n-.5f),x=MathF.Cos(a)*rx*grow,y=MathF.Sin(a)*ry*grow;
                 float cr=MathF.Cos(rot),sr=MathF.Sin(rot);
                 list.Add(new(c.X+x*cr-y*sr/Aspect,c.Y+x*Aspect*sr+y*cr));
             }
@@ -372,6 +382,7 @@ public static partial class TamagochiDrawingComposer
             var outline=closed.ToList();
             var last=outline[^1];var before=outline[^2];
             outline[^1]=before.Lerp(last,1+hand.CloseError*rnd.Range(-.5f,.8f));
+            if(Models && outline.Count>3)outline.Add(outline[^1].Lerp(corners[1],.12f)); // on past the first corner
             Stroke(outline,line,part);
             float minX=corners.Min(p=>p.X),maxX=corners.Max(p=>p.X),minY=corners.Min(p=>p.Y),maxY=corners.Max(p=>p.Y);
             Part(part,new((minX+maxX)/2,(minY+maxY)/2),maxX-minX,maxY-minY);
@@ -914,6 +925,7 @@ public static partial class TamagochiDrawingComposer
         {
             // Timing: each stroke at the hand's speed (colouring is quicker), with pauses between
             // strokes: hesitant at low levels, short and sure at high ones.
+            MatchEyes();
             float t=.35f;
             var r2=new DrawRandom(r.Seed,"timing");
             foreach(var s in strokes)
@@ -991,29 +1003,37 @@ public sealed class DrawingCanvas
     {
         float radius=MathF.Max(.7f,s.Width*Width*.5f);
         float step=MathF.Max(.35f,radius*.36f);
-        int hand=(composition?.Record.Seed ?? 0)*31+index*7919;
-        if(s.Length<=0){if(from<=0)Disc(s.Points[0],radius,1,s.Color,index,s.Fill);return;}
+        int hand=(composition?.Record.Seed ?? 0)*31+(s.IsEye ? s.EyeMark : index)*7919;
+        // Both eyes of a face lie on whole pixels and take the grain of the same piece of paper.
+        var move=new DrawPoint();
+        if(s.IsEye)
+        {
+            int ex=(int)MathF.Round(s.EyeAt.X*Width),ey=(int)MathF.Round(s.EyeAt.Y*Height);
+            move=new(ex/(float)Width-s.EyeAt.X,ey/(float)Height-s.EyeAt.Y);grainX=(int)(Width*.62f)-ex;grainY=(int)(Height*.30f)-ey;grainShare=1.02f;
+        }
+        else{grainX=grainY=0;grainShare=1;}
+        if(s.Length<=0){if(from<=0)Disc(s.Points[0]+move,radius,1,s.Color,index,s.Fill);return;}
         // Dabs on one fixed grid along the stroke (in pixels), so any split of the stroke into frames
         // puts down exactly the same dabs; the last dab sits on the stroke's end.
         float pixels=s.Length*Width;int total=Math.Max(1,(int)MathF.Ceiling(pixels/step));
         int first=from<=0 ? 0 : (int)MathF.Floor(from*total)+1,last=(int)MathF.Floor(to*total);
         for(int k=first;k<=last;k++)
         {
-            float press=Pressure(s,k/(float)total,hand);
-            Disc(s.At(k/(float)total),MathF.Max(.62f,radius*press),press,s.Color,index,s.Fill,k%3==0 || k==total);
+            float press=Pressure(s,k/(float)total,hand);if(s.IsEye)press=1+(press-1)*.22f; // small: a steady hand
+            Disc(s.At(k/(float)total)+move,MathF.Max(.62f,radius*press),press,s.Color,index,s.Fill,k%3==0 || k==total);
         }
     }
-    // How hard the chalk is pressed at a place of the stroke (1 = the stroke's own width): every stroke a little
-    // differently, slow and quick changes on the way, a soft start and a tail where the chalk is lifted.
+    // How hard the chalk is pressed at a place of the stroke (1 = the stroke's own width). It is one piece of chalk: harder
+    // and softer places, a soft start and end, but never a thin line in one place and a fat one in another.
     // Small marks (a mouth, a lash) stay calmer, so a face can be read.
     private static float Pressure(DrawStroke s,float k,int hand)
     {
-        float at=k*s.Length,own=1+.16f*(Noise(hand,11,3)*2-1);
+        float at=k*s.Length,own=1+.07f*(Noise(hand,11,3)*2-1);
         float slow=Wave(at/.100f,hand),quick=Wave(at/.032f,hand+5);
-        if(s.Fill)return own*(1+.24f*slow+.14f*quick);
+        if(s.Fill)return own*(1+.16f*slow+.10f*quick);
         float room=MathF.Min(1,s.Length/.16f);
-        float start=1-.34f*room*(1-Smooth(at/.022f)),tail=1-.58f*room*(1-Smooth((s.Length-at)/.050f));
-        return MathF.Max(.36f,own*(1.06f+(.62f*slow+.24f*quick)*(.45f+.55f*room))*start*tail);
+        float start=1-.22f*room*(1-Smooth(at/.018f)),tail=1-.34f*room*(1-Smooth((s.Length-at)/.030f));
+        return MathF.Max(.55f,own*(1+(.24f*slow+.12f*quick)*(.45f+.55f*room))*start*tail);
     }
     private static float Smooth(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
     // Smooth random numbers -1..1 along a line.
@@ -1038,6 +1058,9 @@ public sealed class DrawingCanvas
         float a=Noise(i,j,salt),b=Noise(i+1,j,salt),c=Noise(i,j+1,salt),d=Noise(i+1,j+1,salt);
         return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
     }
+    private int grainX,grainY;
+    private float grainShare=1; // an eye is small and pressed a little harder
+    private float Grain(int x,int y)=>tooth[Math.Clamp(y+grainY,0,Height-1)*Width+Math.Clamp(x+grainX,0,Width-1)]*grainShare;
     private void Disc(DrawPoint p,float radius,float press,DrawColor color,int index,bool fill,bool bleed=true)
     {
         float cx=p.X*Width,cy=p.Y*Height,dust=radius*1.45f+.4f;
@@ -1054,7 +1077,7 @@ public sealed class DrawingCanvas
             {
                 int j=y*width+x;
                 if(stamp[j]==index+1 && cover[j]>=most)continue;
-                float dx=x+.5f-cx,d=MathF.Sqrt(dx*dx+dy*dy),hollow=tooth[j],alpha;
+                float dx=x+.5f-cx,d=MathF.Sqrt(dx*dx+dy*dy),hollow=Grain(x,y),alpha;
                 if(d<=radius)
                 {
                     // Full in the middle, crumbling toward the edge.

@@ -12,6 +12,7 @@ void Check(bool condition, string label)
     Console.WriteLine("PASS " + label); checks++;
 }
 if(Array.IndexOf(args,"--singing-check")>=0){TamagochiSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
+if(args.Length==2 && args[0]=="--drawing-sheets"){TamagochiDrawingChecks.ModelDemo(args[1]);return;}
 if(Array.IndexOf(args,"--drawing-check")>=0){TamagochiDrawingChecks.Run(Check);Console.WriteLine($"DRAWING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--dancing-check")>=0){TamagochiDancingChecks.Run(Check);Console.WriteLine($"DANCING_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--decision-integration-check")>=0)

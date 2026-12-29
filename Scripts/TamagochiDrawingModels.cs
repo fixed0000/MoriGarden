@@ -33,6 +33,8 @@ public static partial class TamagochiDrawingComposer
 
         // What is nearer hides what is behind it: earlier lines end where the new shape begins, as when somebody plans
         // the picture. A beginner (levels 1 and 2) simply draws over.
+        // Where the figure being drawn begins in the list of lines: kept right while earlier lines are cut into pieces.
+        private readonly List<int> begins=new();
         private void Cover(IReadOnlyList<DrawPoint> shape,int from=0)
         {
             if(level<3)return;
@@ -46,15 +48,21 @@ public static partial class TamagochiDrawingComposer
                 return inside;
             }
             var kept=new List<DrawStroke>(strokes.Take(from));
+            var hiddenEyes=new Dictionary<int,bool>();int at=from;var moved=begins.ToArray();
             foreach(var s in strokes.Skip(from))
             {
+                for(int i=0;i<moved.Length;i++)if(begins[i]==at)moved[i]=kept.Count;
+                at++;
                 if(s.Points.Max(p=>p.X)<l || s.Points.Min(p=>p.X)>e || s.Points.Max(p=>p.Y)<t || s.Points.Min(p=>p.Y)>b){kept.Add(s);continue;}
+                // An eye is hidden as a whole, or left as it is.
+                if(s.IsEye){if(!hiddenEyes.TryGetValue(s.Eye,out bool gone))hiddenEyes[s.Eye]=gone=Inside(s.Points[0]);if(!gone)kept.Add(s);continue;}
                 var dense=Densify(s.Points,.012f);var run=new List<DrawPoint>();bool cut=false;var pieces=new List<DrawPoint[]>();
                 foreach(var p in dense){if(!Inside(p)){run.Add(p);continue;}cut=true;if(run.Count>1)pieces.Add(run.ToArray());run.Clear();}
                 if(!cut){kept.Add(s);continue;}
                 if(run.Count>1)pieces.Add(run.ToArray());
                 foreach(var piece in pieces)if(DrawStroke.Measure(piece)>.012f)kept.Add(new(piece,s.Color,s.Width,s.Fill,s.Part));
             }
+            for(int i=0;i<moved.Length;i++)begins[i]=begins[i]>=at ? kept.Count : moved[i];
             strokes.Clear();strokes.AddRange(kept);
         }
 
@@ -136,33 +144,71 @@ public static partial class TamagochiDrawingComposer
                 float dx=turn*.030f,ey=-.085f;
                 foreach(float side in new[]{-1f,1f})
                 {
-                    var eye=Q(head,side*.150f+dx,ey);
+                    var eye=Q(head,side*.150f+dx,ey);using var _=OneEye(side);
                     if(doing==Doing.Sleep){Line(Q(eye,-.055f,0),Q(eye,.055f,0),line,part+" closed eye",.35f);continue;}
                     if(level<=2){Dot(eye,MathF.Max(.014f,.040f*u),dark ? DrawColor.Hex("fdfdfa") : level==2 ? Shade(iris,.8f) : line,part+" eye");continue;}
-                    // White around, the iris in its own colour, dark above and light below, one highlight.
-                    Spot(eye,.058f,.092f,DrawColor.Hex("fdfdfa"),part+" eye white");
-                    Spot(Q(eye,-side*.004f,-.004f),.042f,.070f,iris,part+" eye");
-                    if(level>=4)Spot(Q(eye,-side*.004f,.022f),.038f,.040f,Shade(iris,.55f),part+" eye shade");
-                    Spot(Q(eye,-.014f,.030f),level>=4 ? .013f : .011f,level>=4 ? .018f : .014f,DrawColor.Hex("ffffff"),part+" eye light");
-                    if(level>=4 && !dark)Stroke(Ring(eye,.060f*u*wide/Aspect,.095f*u*tall),Crayons["black"],part+" eye line",.42f);
+                    // White, the iris in its own colour in the middle, a dark pupil if the iris is a bright one, one highlight.
+                    bool bright=.3f*iris.R+.59f*iris.G+.11f*iris.B>80;
+                    Spot(eye,.062f,.098f,DrawColor.Hex("fdfdfa"),part+" eye white");
+                    Spot(eye,.048f,.082f,iris,part+" eye");
+                    if(level>=4 && bright)Spot(eye,.026f,.050f,Shade(iris,.38f),part+" eye pupil");
+                    Spot(Q(eye,-.016f,.034f),.018f,.024f,DrawColor.Hex("ffffff"),part+" eye light");
                 }
                 if(level>=3 && look.Mouth>0)
                 {
                     // Its own mouth, as it was born with; a happy one opens it a little.
-                    var m=Q(head,dx,-.195f);float s=look.Mouth==1 ? 1 : -1,w=joy && level>=5 ? .058f : .046f;
-                    Stroke(new[]{Q(m,-w,.018f*s),Q(m,0,-.018f*s),Q(m,w,.018f*s)},line,part+" mouth",.75f);Part(part+" mouth",m,w*2*u/Aspect,.05f*u);
+                    var m=Q(head,dx,-.195f);float s=look.Mouth==1 ? 1 : -1,w=joy && level>=5 ? .070f : .062f;
+                    Stroke(new[]{Q(m,-w,.024f*s),Q(m,0,-.024f*s),Q(m,w,.024f*s)},line,part+" mouth",.75f);Part(part+" mouth",m,w*2*u/Aspect,.05f*u);
                 }
                 if(level>=4)foreach(float side in new[]{-1f,1f})Spot(Q(head,side*.275f+dx,-.175f),.036f,.022f,dark ? DrawColor.Hex("8a4a5c") : DrawColor.Hex("ee7f9a"),part+" cheek");
             }
             void Spot(DrawPoint at,float w,float t,DrawColor c,string name)
             {
-                // Small and solid: pressed hard with the crayon, a tight spiral from the middle out.
-                var list=new List<DrawPoint>();const int turns=3,n=30;float pen=hand.Width*.5f;
-                float ax=MathF.Max(.001f,w*u*wide-pen),ay=MathF.Max(.001f,t*u*tall-pen);
-                for(int i=0;i<=n;i++){float a=MathF.Tau*turns*i/n,k=MathF.Min(1,i/(n*.72f));list.Add(at+P(MathF.Cos(a)*ax*k/Aspect,MathF.Sin(a)*ay*k));}
-                strokes.Add(new(list.Select(Clamp).ToArray(),c,MathF.Min(hand.Width,MathF.Max(.006f,MathF.Min(w*u*wide,t*u*tall)*1.3f)),false,name));
+                Press(at,w*u*wide,t*u*tall,c,name);
                 Part(name,at,w*2*u*wide/Aspect,t*2*u*tall);
             }
+        }
+
+        // ---- Two eyes of one face are the same drawing twice. ----
+        private int eyes,openEye;
+        private readonly struct EyeEnd(Builder owner,int from) : IDisposable
+        {
+            public void Dispose()
+            {
+                for(int i=from;i<owner.strokes.Count;i++)owner.strokes[i]=owner.strokes[i] with{Eye=owner.openEye,EyeMark=i-from+1};
+            }
+        }
+        // Whatever is drawn until it is disposed is the left (-1) or the right eye.
+        private EyeEnd OneEye(float side){if(side<0)eyes+=2;openEye=side<0 ? eyes : eyes+1;return new(this,strokes.Count);}
+        private static DrawPoint MiddleOf(DrawStroke s)=>P((s.Points.Min(p=>p.X)+s.Points.Max(p=>p.X))/2,(s.Points.Min(p=>p.Y)+s.Points.Max(p=>p.Y))/2);
+        // At the end, when everything stands where it stays: both eyes at one height, the second an exact copy of the first.
+        private void MatchEyes()
+        {
+            foreach(var pair in Enumerable.Range(0,strokes.Count).Where(i=>strokes[i].IsEye).GroupBy(i=>strokes[i].Eye/2).ToArray())
+            {
+                var one=pair.Where(i=>strokes[i].Eye%2==0).ToArray();var two=pair.Where(i=>strokes[i].Eye%2==1).ToArray();
+                if(one.Length==0)one=two;
+                var a=MiddleOf(strokes[one[0]]);var b=MiddleOf(strokes[two.Length>0 ? two[0] : one[0]]);float level=(a.Y+b.Y)/2;
+                var model=one.Select(i=>strokes[i]).ToArray();var to=P(a.X,level);
+                for(int i=0;i<one.Length;i++)strokes[one[i]]=model[i] with{Points=model[i].Points.Select(p=>p+to-a).ToArray(),EyeAt=to};
+                if(two.Length!=model.Length || two==one)continue;
+                to=P(b.X,level);
+                for(int i=0;i<two.Length;i++)strokes[two[i]]=model[i] with{Points=model[i].Points.Select(p=>p+to-a).ToArray(),EyeAt=to,Eye=strokes[two[i]].Eye};
+            }
+        }
+
+        // A small solid oval (half width and half height in shares of the page's height): a tight spiral from the middle out
+        // that ends with a whole turn along the edge, so that it is an oval on every side.
+        private void Press(DrawPoint at,float w,float t,DrawColor c,string name)
+        {
+            float pen=MathF.Min(hand.Width,MathF.Max(.004f,MathF.Min(w,t)*.95f)),ax=MathF.Max(.0004f,w-pen*.5f),ay=MathF.Max(.0004f,t-pen*.5f);
+            var list=new List<DrawPoint>();const int inner=36,edge=26;
+            for(int i=0;i<=inner+edge;i++)
+            {
+                float a=MathF.Tau*(i<=inner ? 2f*i/inner : 2+1.04f*(i-inner)/edge),k=MathF.Min(1,i/(float)inner);
+                list.Add(at+P(MathF.Cos(a)*ax*k/Aspect,MathF.Sin(a)*ay*k));
+            }
+            strokes.Add(new(list.Select(Clamp).ToArray(),c,pen,false,name));
         }
 
         // The crests from the front, from the middle of the head in shares of the pet's height (the head reaches .37 to the
@@ -205,7 +251,7 @@ public static partial class TamagochiDrawingComposer
         // legs, big gloves and shoes; whatever the look does not have is left out. feet: the ground; h: the whole height.
         private void Person4(DrawPoint feet,float h,PersonLook look,string part,DrawPoint? right=null,DrawPoint? left=null,bool wave=false,bool joy=false,float turn=0)
         {
-            float u=h*(1+hand.Proportion*.16f*rnd.Signed());bool full=level>=3;int from=strokes.Count;
+            float u=h*(1+hand.Proportion*.16f*rnd.Signed());bool full=level>=3;begins.Add(strokes.Count);
             // Many small things lie close together here: a finer, softer line than the big shapes have.
             var ink=DrawColor.Hex("352f38");var hair=Own(look.Hair);var skin=Own(look.Skin);
             DrawColor Edge(DrawColor c)=>full ? ink : Shade(c,.86f);
@@ -324,25 +370,27 @@ public static partial class TamagochiDrawingComposer
             foreach(float side in new[]{-1f,1f})
             {
                 var eye=Q(face,(side*.45f+turn*.05f)*hw,-.22f*hh);float w=.21f*hw,t=.27f*hh;
+                using(OneEye(side))
+                {
                 if(!full){Dot(eye,MathF.Max(.012f,.018f*u),ink,part+" eye");continue;}
                 Solid(eye,w,t,DrawColor.Hex("fdfdfa"),part+" eye white");
                 Solid(eye,w*.72f,t*.88f,eyes,part+" eye");
                 Solid(Q(eye,0,t*.08f),w*.34f,t*.46f,ink,part+" pupil");
                 if(level>=4)Solid(Q(eye,-w*.30f,t*.42f),w*.22f,t*.22f,DrawColor.Hex("ffffff"),part+" eye light");
+                }
                 Line(Q(eye,-w*1.12f,t*(side<0 ? .55f : .85f)),Q(eye,w*1.12f,t*(side<0 ? .85f : .55f)),ink,part+" lash",-.22f,.75f);
             }
             if(full)
             {
-                var m=Q(face,turn*.05f*hw,-.70f*hh);float w=(joy ? .26f : .17f)*hw;Line(Q(m,-w,0),Q(m,w,0),ink,part+" mouth",joy ? .45f : .04f,.6f);
+                var m=Q(face,turn*.05f*hw,-.70f*hh);float w=(joy ? .30f : .24f)*hw;Line(Q(m,-w,0),Q(m,w,0),Shade(skin,.50f),part+" mouth",joy ? .45f : .04f,.6f);
                 if(level>=4)Line(Q(face,0,-.44f*hh),Q(face,.05f*hw,-.50f*hh),Shade(skin,.72f),part+" nose",0,.5f);
             }
             void Solid(DrawPoint at,float w,float t,DrawColor c,string name)
             {
-                var list=new List<DrawPoint>();const int turns=3,n=30;w*=u;t*=u;float pen=MathF.Min(hand.Width,MathF.Max(.005f,MathF.Min(w,t)*1.2f));
-                for(int i=0;i<=n;i++){float a=MathF.Tau*turns*i/n,k=MathF.Min(1,i/(n*.72f));list.Add(at+P(MathF.Cos(a)*MathF.Max(.001f,w-pen*.5f)*k/Aspect,MathF.Sin(a)*MathF.Max(.001f,t-pen*.5f)*k));}
-                strokes.Add(new(list.Select(Clamp).ToArray(),c,pen,false,name));Part(name,at,w*2/Aspect,t*2);
+                w*=u;t*=u;Press(at,w,t,c,name);Part(name,at,w*2/Aspect,t*2);
             }
             // The figure's own lines are finer than those of a big simple shape.
+            int from=begins[^1];begins.RemoveAt(begins.Count-1);
             if(full)for(int i=from;i<strokes.Count;i++)if(!strokes[i].Fill && strokes[i].Color==ink && strokes[i].Length>.03f)strokes[i]=strokes[i] with{Width=strokes[i].Width*.62f};
             Part(part+" figure",Q(feet,0,.5f),.34f*u/Aspect,u);
         }

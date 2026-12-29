@@ -46,6 +46,9 @@ public static partial class TamagochiDrawingComposer
         };
     }
 
+    // Version 4: the width of every line and of all colouring, whatever is drawn and whoever draws, in page widths.
+    public const float OneChalk=.0225f;
+
     private sealed partial class Builder
     {
         // Where a shape gets its colour: from level 3 in version 3 (a level later in the older ones).
@@ -58,13 +61,21 @@ public static partial class TamagochiDrawingComposer
             string theme=TamagochiDrawingThemes.Known(r.Theme) ? r.Theme : TamagochiDrawingThemes.Flower;
             if(level>=3){Crayon("black");_=Me;}
             if(level==1)Blob(theme);else Subject(theme);
+            if(Models && Zoom() is var zoom && MathF.Abs(zoom-1)>.04f)
+            {
+                // The page will be fitted to its size afterwards: once more, coloured as closely as one chalk needs it then.
+                chalk=OneChalk/zoom;strokes.Clear();parts.Clear();used.Clear();begins.Clear();eyes=0;rnd=Stream();
+                if(level>=3){Crayon("black");_=Me;}
+                if(level==1)Blob(theme);else Subject(theme);
+            }
             if(rnd.Chance(.5f))
             {
                 for(int i=0;i<strokes.Count;i++)strokes[i]=strokes[i] with{Points=strokes[i].Points.Select(p=>P(1-p.X,p.Y)).ToArray()};
                 for(int i=0;i<parts.Count;i++)parts[i]=parts[i] with{X=1-parts[i].X-parts[i].W};
             }
             FitToPage();loose=false;
-            if(level>=3){InkOutlines();Scratch();}
+            if(Models){ByOneChalk();LivingHand();}
+            else if(level>=3){InkOutlines();Scratch();}
         }
 
         // ---- level 1: one scribble --------------------------------------------------------------
@@ -240,19 +251,91 @@ public static partial class TamagochiDrawingComposer
         // Everything drawn by this step, turned about a point (radians, clockwise on the page).
         private void Leaning(float angle,DrawPoint about,Action draw)
         {
-            int from=strokes.Count,fromPart=parts.Count;draw();
+            begins.Add(strokes.Count);int fromPart=parts.Count;draw();int from=begins[^1];begins.RemoveAt(begins.Count-1);
             float c=MathF.Cos(angle),s=MathF.Sin(angle);
             DrawPoint Turn(DrawPoint p){float x=(p.X-about.X)*Aspect,y=p.Y-about.Y;return P(about.X+(x*c-y*s)/Aspect,about.Y+x*s+y*c);}
-            for(int i=from;i<strokes.Count;i++)strokes[i]=strokes[i] with{Points=strokes[i].Points.Select(Turn).ToArray()};
+            var eyeMoves=new Dictionary<int,DrawPoint>(); // eyes go along with the head and stay upright
+            for(int i=from;i<strokes.Count;i++)
+            {
+                var line=strokes[i];
+                if(line.IsEye){if(!eyeMoves.TryGetValue(line.Eye,out var move)){var m=MiddleOf(line);eyeMoves[line.Eye]=move=Turn(m)-m;}strokes[i]=line with{Points=line.Points.Select(p=>p+move).ToArray()};}
+                else strokes[i]=line with{Points=line.Points.Select(Turn).ToArray()};
+            }
             for(int i=fromPart;i<parts.Count;i++){var q=parts[i];var m=Turn(P(q.X+q.W/2,q.Y+q.H/2));parts[i]=q with{X=m.X-q.W/2,Y=m.Y-q.H/2};}
         }
-        // The subject fills the page at every level: scaled as a whole (never stretched) and centred.
-        private void FitToPage()
+        // ---- one piece of chalk, one hand (version 4) ------------------------------------------------
+        private float chalk=OneChalk;
+        // Too fine for it: a child leaves these out.
+        private static readonly string[] TooFine={" thumb"," nose"," visor button"," sole"," horn turn"," trim"," shoe strap"," fringe"," lash"," strap"};
+        private void ByOneChalk()
         {
-            var all=strokes.SelectMany(k=>k.Points).ToArray();if(all.Length==0)return;
+            float thick=OneChalk*Aspect;var black=Crayons["black"];var done=new List<DrawStroke>();
+            DrawStroke? colour=null;bool inked=false;
+            for(int i=0;i<strokes.Count;i++)
+            {
+                var s=strokes[i];
+                if(s.IsEye){done.Add(s);continue;}
+                if(s.Fill)
+                {
+                    // What has been coloured in gets a dark outline if there is room for one, or if its colour could hardly be
+                    // told from the paper; anything smaller is all colour. (What stands in front may have cut the outline.)
+                    if(!ReferenceEquals(colour,s) && colour?.Part!=s.Part || i==0 || !strokes[i-1].Fill)
+                    {
+                        colour=s;string of=s.Part[..^" colour".Length];
+                        var line=strokes.Skip(i).SkipWhile(k=>k.Fill && k.Part==s.Part).TakeWhile(k=>!k.Fill && k.Part==of).SelectMany(k=>k.Points).Concat(s.Points).ToArray();
+                        float across=MathF.Min((line.Max(p=>p.X)-line.Min(p=>p.X))*Aspect,line.Max(p=>p.Y)-line.Min(p=>p.Y));
+                        bool pale=.3f*s.Color.R+.59f*s.Color.G+.11f*s.Color.B>222,person=of.StartsWith("gardener");
+                        inked=level>=3 && across>thick*1.5f && (pale || of is not ("petal" or "leaf" or "flower centre" or "heart" or "little star" or "butterfly wing") && !of.EndsWith(" light")
+                            && across>thick*(person ? 4.5f : of.EndsWith(" foot") || of.EndsWith(" paw") || of.EndsWith(" crest") ? 2.5f : 3.4f) && !(person && (of.EndsWith(" hair") || of.EndsWith(" head") || of.EndsWith(" arm") || of.EndsWith(" sleeve"))));
+                    }
+                    done.Add(s with{Width=OneChalk});continue;
+                }
+                if(TooFine.Any(name=>s.Part.EndsWith(name)))continue;
+                float w=(s.Points.Max(p=>p.X)-s.Points.Min(p=>p.X))*Aspect,h=s.Points.Max(p=>p.Y)-s.Points.Min(p=>p.Y);
+                bool shape=colour!=null && s.Part==colour.Part[..^" colour".Length];var color=s.Color;
+                if(shape && level>=3)color=!inked ? colour!.Color : s.Part is "gardener arm" or "gardener sleeve" ? Shade(colour!.Color,.70f) : black;
+                else if(MathF.Max(w,h)<thick*.6f && s.Part is not ("happy face" or "note") && !s.Part.Contains("dot") && !s.Part.Contains("eye"))continue; // a crumb
+                done.Add(s with{Color=color,Width=s.Part.EndsWith(" cheek") ? s.Width : OneChalk});
+                // A lively hand goes over a stretch of a long outline once more, beside the first line.
+                if(shape && level>=4 && color==black && s.Length>.45f)
+                {
+                    float from=rnd.Range(0,.6f),to=from+rnd.Range(.22f,.38f);int n=Math.Max(4,(int)(s.Length*(to-from)/.02f));
+                    var way=P(rnd.Signed(),rnd.Signed())*.006f;
+                    done.Add(s with{Points=Hand(Enumerable.Range(0,n+1).Select(k=>s.At(from+(to-from)*k/n)+way).ToArray()).Select(Clamp).ToArray(),Color=black,Width=OneChalk,Part=s.Part+" again"});
+                }
+            }
+            strokes.Clear();strokes.AddRange(done);
+        }
+        // Nothing drawn by hand is a circle or a straight edge: the whole page is pulled a little this way and that, in long
+        // waves and in short ones. Colour, outline and what stands beside them go together.
+        private void LivingHand()
+        {
+            var own=new DrawRandom(r.Seed,"living hand");float Phase()=>own.Range(0,6.28f);
+            float strong=level switch{1=>.010f,2=>.019f,3=>.017f,4=>.014f,_=>.012f};
+            var waves=Enumerable.Range(0,2).Select(_=>new[]{(own.Range(9,13),Phase(),.60f),(own.Range(17,23),Phase(),.36f),(own.Range(31,41),Phase(),.17f)}.Select(k=>(k,Turn:own.Range(-1.1f,1.1f))).ToArray()).ToArray();
+            float Pull(int axis,DrawPoint p){float sum=0;foreach(var ((f,phase,share),turn) in waves[axis])sum+=share*MathF.Sin(((axis==0 ? p.Y : p.X*Aspect)+(axis==0 ? p.X*Aspect : p.Y)*turn)*f+phase);return sum*strong;}
+            DrawPoint Move(DrawPoint p)=>p+P(Pull(0,p)/Aspect,Pull(1,p));
+            var eyeMoves=new Dictionary<int,DrawPoint>();
+            for(int i=0;i<strokes.Count;i++)
+            {
+                var s=strokes[i];
+                if(s.IsEye){if(!eyeMoves.TryGetValue(s.Eye,out var move)){var m=MiddleOf(s);eyeMoves[s.Eye]=move=Move(m)-m;}strokes[i]=s with{Points=s.Points.Select(p=>p+move).ToArray()};continue;}
+                strokes[i]=s with{Points=Densify(s.Points,.015f).Select(p=>Clamp(Move(p))).ToArray()};
+            }
+        }
+        // The subject fills the page at every level: scaled as a whole (never stretched) and centred.
+        private (float Zoom,DrawPoint Middle) Fitting()
+        {
+            var all=strokes.SelectMany(k=>k.Points).ToArray();if(all.Length==0)return (1,P(.5f,.5f));
             float l=all.Min(p=>p.X),e=all.Max(p=>p.X),t=all.Min(p=>p.Y),b=all.Max(p=>p.Y);
             float margin=.055f+hand.Width*.6f,k=MathF.Min((1-2*margin)/MathF.Max(.05f,e-l),(1-2*margin)/MathF.Max(.05f,b-t));
-            k=Math.Clamp(k,.5f,1.6f);var middle=P((l+e)/2,(t+b)/2);
+            return (Math.Clamp(k,.5f,1.6f),P((l+e)/2,(t+b)/2));
+        }
+        private float Zoom()=>Fitting().Zoom;
+        private void FitToPage()
+        {
+            if(strokes.Count==0)return;
+            var (k,middle)=Fitting();
             DrawPoint Fit(DrawPoint p)=>P(.5f+(p.X-middle.X)*k,.5f+(p.Y-middle.Y)*k);
             for(int i=0;i<strokes.Count;i++)strokes[i]=strokes[i] with{Points=strokes[i].Points.Select(Fit).ToArray(),Width=strokes[i].Width*(strokes[i].Fill ? MathF.Max(1,k)*1.12f : 1)};
             for(int i=0;i<parts.Count;i++){var q=parts[i];var at=Fit(P(q.X,q.Y));parts[i]=q with{X=at.X,Y=at.Y,W=q.W*k,H=q.H*k};}
@@ -264,10 +347,8 @@ public static partial class TamagochiDrawingComposer
             for(int i=1;i<strokes.Count;i++)
             {
                 var s=strokes[i];
-                if(Models && s.Part.StartsWith("gardener"))continue; // has its own finer line
-                if(s.Fill || !strokes[i-1].Fill || strokes[i-1].Part!=s.Part+" colour")continue;
+                if(s.Fill || s.IsEye || !strokes[i-1].Fill || strokes[i-1].Part!=s.Part+" colour")continue;
                 // A flower's petals and leaves and a heart go together: all of them inked, a little finer, or none.
-                if(Models && s.Part=="little star")continue; // too small for the thick line
                 if(s.Part is "petal" or "leaf" or "flower centre" or "heart"){if(level>=4)strokes[i]=s with{Color=black,Width=s.Width*.62f};}
                 else if(s.Length>(level==3 ? .75f : .34f))strokes[i]=s with{Color=black};
             }
@@ -280,7 +361,12 @@ public static partial class TamagochiDrawingComposer
             float angle=rnd.Range(.5f,1.1f)*(rnd.Chance(.5f) ? 1 : -1),ca=MathF.Cos(angle),sa=MathF.Sin(angle);
             var local=poly.Select(p=>{float x=(p.X-c.X)*Aspect,y=p.Y-c.Y;return P(x*ca-y*sa,x*sa+y*ca);}).ToArray();
             DrawPoint Back(DrawPoint p)=>Clamp(P(c.X+(p.X*ca+p.Y*sa)/Aspect,c.Y-p.X*sa+p.Y*ca));
-            float top=local.Min(p=>p.Y),bottom=local.Max(p=>p.Y),spacing=hand.Width*1.3f/MathF.Max(.55f,hand.Coverage);
+            float top=local.Min(p=>p.Y),bottom=local.Max(p=>p.Y);
+            foreach(var path in Rows(hand.Width*1.3f/MathF.Max(.55f,hand.Coverage),rnd))if(!Models)strokes.Add(new(path.Select(Back).ToArray(),color,hand.Width*1.6f,true,part+" colour"));
+            // With the one chalk there is: rows as close as it is wide, with a gap here and there.
+            if(Models)foreach(var path in Rows(chalk*Aspect*.95f/MathF.Max(.72f,hand.Coverage),new DrawRandom(r.Seed*31+strokes.Count,part)))strokes.Add(new(path.Select(Back).ToArray(),color,hand.Width*1.6f,true,part+" colour"));
+            List<List<DrawPoint>> Rows(float spacing,DrawRandom rnd)
+            {
             var open=new List<List<DrawPoint>>();var ready=new List<List<DrawPoint>>();
             void Close(){ready.AddRange(open.Where(k=>k.Count>1));open.Clear();}
             for(float y=top+spacing*.4f;y<bottom;y+=spacing*rnd.Range(.88f,1.15f))
@@ -301,8 +387,8 @@ public static partial class TamagochiDrawingComposer
                     path.Add(P(right ? xs[i] : xs[i+1],y));path.Add(P(right ? xs[i+1] : xs[i],y));
                 }
             }
-            Close();
-            foreach(var path in ready)strokes.Add(new(path.Select(Back).ToArray(),color,hand.Width*1.6f,true,part+" colour"));
+            Close();return ready;
+            }
         }
         private void Drum(DrawPoint c,float s)
         {
@@ -330,7 +416,7 @@ public static partial class TamagochiDrawingComposer
             var black=Crayons["black"];var done=new List<DrawStroke>();
             foreach(var s in strokes)
             {
-                bool outline=!s.Fill && s.Color==black && s.Length>.22f && s.Part is not ("petal" or "leaf" or "flower centre" or "heart");
+                bool outline=!s.Fill && !s.IsEye && s.Color==black && s.Length>.22f && s.Part is not ("petal" or "leaf" or "flower centre" or "heart");
                 done.Add(outline ? s with{Width=s.Width*(level>=5 ? 1.35f : 1.2f)} : s);
                 if(!outline || level<4)continue;
                 var way=P(rnd.Signed(),rnd.Signed())*(level>=5 ? .009f : .006f);
@@ -350,7 +436,7 @@ public static partial class TamagochiDrawingComposer
         // the time is up. The picture itself comes out by the steps of RevealAt, so not every line is acted.
         private List<DrawStroke> Act(float seconds)
         {
-            var lines=strokes.Where(s=>!s.Fill && s.Length>.12f && !s.Part.EndsWith(" again")).ToList();
+            var lines=strokes.Where(s=>!s.Fill && !s.IsEye && s.Length>.12f && !s.Part.EndsWith(" again")).ToList();
             var keep=lines.OrderByDescending(s=>s.Length).ToList();
             var chosen=new HashSet<DrawStroke>(ReferenceEqualityComparer.Instance);float room=seconds*.6f,used=.35f;
             float pace=.13f+.02f*level,pause=.32f;
