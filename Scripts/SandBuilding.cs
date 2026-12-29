@@ -19,7 +19,7 @@ internal sealed class SandBuilding : MeadowPlay
         internal Node3D? Art;
     }
     internal const float BuildSeconds=15;
-    private const float Reach=.50f;
+    private const float Reach=.56f,Size=1.3f;
     private const int Most=4;
     private readonly List<Work> works=new();
     private readonly Dictionary<Runner,Work> hands=new();
@@ -153,7 +153,7 @@ internal sealed class SandBuilding : MeadowPlay
         { work.Art=new Node3D { Name="SandWork" };world.AddChild(work.Art);MeadowFindArt.Attach(work.Art,work.Kind,Transform3D.Identity); }
         // Grows out of a flat heap; the water makes it lower and broader again.
         float high=Mathf.Lerp(.10f,1,work.Built)*Mathf.Lerp(.06f,1,work.Left),wide=Mathf.Lerp(.72f,1,work.Built)*Mathf.Lerp(1.14f,1,work.Left);
-        work.Art.Transform=new(new Basis(Vector3.Up,work.Turn).Scaled(new(wide,high,wide)),work.At-Vector3.Up*.006f);
+        work.Art.Transform=new(new Basis(Vector3.Up,work.Turn).Scaled(new Vector3(wide,high,wide)*Size),work.At-Vector3.Up*.006f);
     }
     private void Remove(Work work){works.Remove(work);if(work.Art!=null && GodotObject.IsInstanceValid(work.Art))work.Art.QueueFree();work.Art=null;}
     protected override void Dropped(Runner runner)=>hands.Remove(runner);

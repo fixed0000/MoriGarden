@@ -112,14 +112,14 @@ public partial class GardenGame
             {
                 Fresh();player.Position=new(home,CoastalCove.Height(home,3)+.03f,3);team.Command("Call",player.Position);int before=sand.Built;
                 bool sent=await Until(()=>sand.Send(m),40);
-                if(review && m==fern){await Until(()=>sand.Works.Any(w=>w.Builder==m.Pet.Id && w.Built>.55f),30);var p=fern.Body.Position;await Shot("sand-build",p+new Vector3(1.3f,.95f,1.5f),p+new Vector3(-.35f,.12f,0));}
+                if(review && m==fern){await Until(()=>sand.Works.Any(w=>w.Builder==m.Pet.Id && w.Built>.55f),30);var p=fern.Body.Position;await Shot("sand-build",p+new Vector3(.25f,.75f,1.5f),p+new Vector3(-.35f,.12f,0));}
                 bool done=await Until(()=>sand.Built>before || sent && m.Play==null,45);var work=sand.Works.LastOrDefault(w=>w.Builder==m.Pet.Id);
                 if(work!=null)made.Add(work);
                 Check(sent && done && (sand.Built>before && work!=null && Mathf.Abs(Inland(work.At)-SandBuilding.Inland(m.Pet.Id,m.Pet.State))<.25f && work.Kind==SandBuilding.Taste(m.Pet.Id) || sand.Mourners>0 || sand.Washed>0),
                     $"{m.Pet.State.Name} (sent {sent}, built {sand.Built}, washed {sand.Washed}, at work {m.Play}): {(work==null ? "nothing there" : $"{work.Kind} {Inland(work.At):0.0} m from the sea, built {work.Built:0.0}")}");
             }
             Check(sand.Built>=2 && made.Count>=2,$"{sand.Built} are finished");
-            await Until(()=>false,1);{var c=made[0].At;await Shot("sand-works",c+new Vector3(2.2f,1.2f,2.0f),c+new Vector3(0,.05f,0));}
+            await Until(()=>false,1);{var c=made[0].At;await Shot("sand-works",c+new Vector3(1.0f,.62f,1.15f),c+new Vector3(0,.10f,0));}
             // One right at the edge: the waves take it, and its builder sees that.
             var low=made.OrderBy(w=>Inland(w.At)).First();low.At=low.At with{X=CoastalCove.Shore(low.At.Z)+.55f};low.Left=1;low.Finished=true;low.Mourned=false;
             var high=made.OrderByDescending(w=>Inland(w.At)).First();high.At=high.At with{X=CoastalCove.Shore(high.At.Z)+BeachWaves.Farthest+.4f};high.Left=1;int gone=sand.Washed;

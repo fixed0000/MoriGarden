@@ -222,7 +222,7 @@ def sea_glass(still, sway):
 # ---- What the Pets build themselves (Scripts/SandBuilding.cs): small, of wet sand, a hand's breadth high. ----
 @find
 def pet_castle(still, sway):
-    grain = flat("cfb47c", shade=.13, scale=30)
+    grain = flat("a98752", shade=.13, scale=30)
     still.blob((0, 0, 0), (.17, .15, .035), grain, .16, 22, 2.2, 6, flat=-.01)
     for i, (x, y, h, r) in enumerate(((0, .015, .150, .050), (-.092, -.030, .085, .036), (.090, -.022, .095, .036))):
         m = Matrix.Translation((x, y, .015))
@@ -236,7 +236,7 @@ def pet_castle(still, sway):
 
 @find
 def pet_turtle(still, sway):
-    grain = flat("cfb47c", shade=.13, scale=30)
+    grain = flat("a98752", shade=.13, scale=30)
     still.blob((0, 0, 0), (.18, .17, .022), grain, .16, 22, 2.2, 8, flat=-.01)
     still.blob((0, .010, .020), (.115, .120, .082), grain, .05, 24, 2.0, 9, flat=-.01)
     still.blob((0, -.142, .040), (.040, .046, .036), grain, .04, 16)
