@@ -146,6 +146,15 @@ public partial class GardenGame
             await Shot($"gesture-{g}");
         }
         ImportedTamagochi.EndFindPose(me.Art,owner);
+        foreach(var plant in finds.Perception.Interests.Where(i=>i.Definition.Kind==DiscoveryKind.Plant && i.Interaction==null).Take(6).ToArray())
+            foreach(var g in new[]{TamagochiFindGesture.Sniff,TamagochiFindGesture.Queasy})
+            {
+                var from=plant.GlobalPosition+new Vector3(-plant.Reach,0,.1f);from.Y=team.Navigation.Nearest(from).Y;me.Body.Position=from;var to=plant.GlobalPosition-from;me.Body.Rotation=new(0,Mathf.Atan2(to.X,to.Z),0);me.Body.ResetPhysicsInterpolation();
+                float seen=camera.Fov;Aim(me.Body,plant);camera.Fov=40;
+                for(float t=0;t<=.9f;t+=dt){if(g==TamagochiFindGesture.Sniff)plant.DrawTo(me.Body.Position,dt);ImportedTamagochi.FindHeight(me.Art,plant.LookPoint.Y-me.Art.GlobalPosition.Y);ImportedTamagochi.FindPose(me.Art,owner,g,t,2.6f);if(((int)(t*60))%4==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
+                await Shot($"plant-{plant.Definition.Id.Split('/')[^1]}-{g}",true);camera.Fov=seen;ImportedTamagochi.EndFindPose(me.Art,owner);
+            }
+        if(OS.GetCmdlineUserArgs().Contains("--find-plants-only"))return;
         // The film: one after the other at the flower, as the game plays it.
         var flower=items.First(i=>i.Definition.Kind==DiscoveryKind.Plant);int frame=0;
         foreach(var member in team.Members)

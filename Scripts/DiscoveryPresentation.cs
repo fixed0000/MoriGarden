@@ -76,9 +76,11 @@ internal static class DiscoveryPresentation
         {
             // The gesture moves the head itself.
             ImportedTamagochi.ReleaseAttention(pet.Art,session.AttentionOwner);
+            ImportedTamagochi.FindHeight(pet.Art,item.LookPoint.Y-pet.Art.GlobalPosition.Y);
             ImportedTamagochi.FindPose(pet.Art,session,gesture,time,seconds,session.Action);
             if(ImportedTamagochi.FindSound(gesture,time-dt,time) is {} cue)TamagochiSounds.Play(pet.Art,cue);
             item.Answer(gesture,time,dt);
+            if(gesture is TamagochiFindGesture.Sniff or TamagochiFindGesture.Nuzzle && time>.15f && time<seconds-.25f)item.DrawTo(pet.Body.Position,dt);
         }
         void Play(System.Collections.Generic.IReadOnlyList<TamagochiFindBeat> beats)
         {

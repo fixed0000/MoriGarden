@@ -151,7 +151,7 @@ public partial class GardenGame
         tree.QueueFree();
     }
 
-    private string ShopItemLabel => HeartFruitSelected ? $"Heart Fruit · {HeartFruitPrice} stars" :
+    private string ShopItemLabel => ShopWear is {} wear ? $"{wear.Title} · {wear.Price} stars"+(pet.WearCount(wear.Id) is >0 and var have ? $"   (in bag {have})" : "") : HeartFruitSelected ? $"Heart Fruit · {HeartFruitPrice} stars" :
         ShopFruitIndex>=0 && ShopFruitIndex<FruitKinds.Special.Length ? $"{FruitKinds.Special[ShopFruitIndex]} · 2 stars" :
         ShopSeedIndex>=0 && ShopSeedIndex<FruitKinds.ShopSeeds.Length ? $"{FruitKinds.ShopSeeds[ShopSeedIndex]} Seed · 3 stars" :
         $"{GardenEgg.Colors[Math.Clamp(shopColor,0,GardenEgg.Colors.Length-1)]} egg · {EggPrice} stars";
@@ -159,6 +159,7 @@ public partial class GardenGame
     private const int EggPrice=3;
     private void BuyShopItem()
     {
+        if(ShopWear is {} wear){BuyWear(wear);return;}
         if (ShopSeedIndex>=0 && ShopSeedIndex<FruitKinds.ShopSeeds.Length)
         {
             string kind=FruitKinds.ShopSeeds[ShopSeedIndex];

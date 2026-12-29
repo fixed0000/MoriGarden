@@ -80,21 +80,21 @@ public static class TamagochiFindReactions
         if(wonder)liking=Math.Min(1,liking+.22f);
         var feeling=Feel(p,item,liking,known?.Visits ?? 0,random);
         if(wonder)feeling=feeling switch{TamagochiFindFeeling.Likes when random.NextDouble()<.6=>TamagochiFindFeeling.Amazed,TamagochiFindFeeling.Bored=>TamagochiFindFeeling.Likes,_=>feeling};
-        return new(feeling,liking,Examine(p,item.Kind,known?.Visits ?? 0,random),Verdict(p,item.Kind,feeling,random));
+        return new(feeling,liking,Examine(p,item,known?.Visits ?? 0,random),Verdict(p,item.Kind,feeling,random));
     }
     // Machines have an outcome instead of a taste.
     public static TamagochiFindPlan Mechanism(bool worked,Random random)=>new(worked ? TamagochiFindFeeling.Proud : TamagochiFindFeeling.Puzzled,worked ? .5f : 0,
         new[]{new TamagochiFindBeat(TamagochiFindGesture.Pat,2)},worked ? new[]{new TamagochiFindBeat(TamagochiFindGesture.Cheer,1.7f),new(TamagochiFindGesture.Smile,1.3f)} : new[]{new TamagochiFindBeat(TamagochiFindGesture.Puzzle,2.6f)});
 
-    private static IReadOnlyList<TamagochiFindBeat> Examine(PetState p,DiscoveryKind kind,int visits,Random random)
+    private static IReadOnlyList<TamagochiFindBeat> Examine(PetState p,DiscoveryDefinition item,int visits,Random random)
     {
         var t=TamagochiPersonalityActivityWeights.Normalize(p.Personality);var temper=Temper(p);var beats=new List<TamagochiFindBeat>();
         void Do(TamagochiFindGesture g,float seconds)=>beats.Add(new(g,seconds));
         // Careful or simple Pets first try it with one paw; the others go straight to it.
         bool careful=random.NextDouble()<.18+.45*temper.Timid+.30*Math.Max(0,t.Naive)-.10*visits;
-        switch(kind)
+        switch(item.Kind)
         {
-            case DiscoveryKind.Plant:if(careful)Do(TamagochiFindGesture.Poke,2.2f);Do(TamagochiFindGesture.Sniff,careful ? 2.4f : 3.2f);break;
+            case DiscoveryKind.Plant:if(careful)Do(TamagochiFindGesture.Poke,2.2f);Do(item.LookHeight>.5f ? TamagochiFindGesture.Gaze : TamagochiFindGesture.Sniff,careful ? 2.4f : 3.2f);break; // a flower above its head it can only look up at
             case DiscoveryKind.Stone:if(careful)Do(TamagochiFindGesture.Poke,2.2f);Do(t.Energetic>.1f || random.NextDouble()<.4 ? TamagochiFindGesture.Knock : TamagochiFindGesture.Pat,2.8f);break;
             case DiscoveryKind.Shelter:Do(TamagochiFindGesture.Peek,2.8f);Do(t.Chatty>-.2f && temper.Timid<.6f ? TamagochiFindGesture.CallInside : TamagochiFindGesture.Listen,2.6f);break;
             case DiscoveryKind.Water:Do(TamagochiFindGesture.Peek,1.8f);Do(TamagochiFindGesture.DipPaw,2.8f);break;

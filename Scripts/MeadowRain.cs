@@ -21,11 +21,7 @@ internal sealed class MeadowRain : MeadowPlay
     {room=8;thunders=MeadowWeather.Thunders;}
 
     // -1 (hates it) .. 1 (nothing better than a shower). It belongs to the Pet like every taste.
-    internal static float Liking(string id,PetState pet)
-    {
-        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.10f+.48f*(TamagochiCreativeSkills.Individual(id,"taste/rain")*2-1)+.24f*pet.SwimAbility/990f+.18f*t.Energetic+.16f*t.Carefree-.30f*TamagochiFindReactions.Temper(pet).Timid,-1,1);
-    }
+    internal static float Liking(string id,PetState pet)=>WeatherTaste.Rain(id,pet);
     internal void Step(float dt,Vector3 middle,bool waiting,bool calm)
     {
         if(nav.Area!=WorldCatalog.Meadow)return;

@@ -24,7 +24,7 @@ internal static class MeadowDiscoveries
     private static string[]? ids;
     internal static readonly IReadOnlyList<MeadowFind> All=new MeadowFind[]
     {
-        new("windfall/bellflowers","Bellflowers","Meadow gate","They nod when the wind comes from the river.",DiscoveryKind.Plant,new(-3,17),1.4f,Touch,.38f,"c3a5ea",Life:FindLife.Kind.Butterflies),
+        new("windfall/bellflowers","Bellflowers","Meadow gate","They nod when the wind comes from the river.",DiscoveryKind.Plant,new(-3,17),1.4f,Touch,.38f,"c3a5ea",Near:.40f,Life:FindLife.Kind.Butterflies),
         new("windfall/veined-stone","Veined stone","Meadow gate","Warm in the morning, and it glows a little at dusk.",DiscoveryKind.Stone,new(4,12),1.1f,Touch,.33f,"8fdcd2",
             Solid:()=>new (Shape3D,Vector3)[]{(NatureModels.Rock(391).CreateConvexShape(),new(0,.2f,0))}),
         new("windfall/hollow-timber","Hollow log","Forest edge","Say something into one end and it comes out of the other.",DiscoveryKind.Shelter,new(-10,8),1.2f,Inside,.4f,"a88f6a",
@@ -42,13 +42,13 @@ internal static class MeadowDiscoveries
         new("meadow/highland-view","Highland view","High ridge","Two signs, and both have lost their words.",DiscoveryKind.Vista,new(-77.5f,-20),1.3f,Look,.7f,"b9b7a8",Near:.95f,
             Solid:()=>new (Shape3D,Vector3)[]{(new BoxShape3D{Size=new(1,.24f,.28f)},new(0,.12f,-.02f)),(new CylinderShape3D{Radius=.05f,Height=1.1f},new(.71f,.55f,-.1f))}),
         new("meadow/big-footprints","Big footprints","North woods","Four toes. Whoever it was, it was not in a hurry.",DiscoveryKind.Unknown,new(-29,-61.5f),1.2f,Search,.06f,"8b7350",Yaw:1.3f,Near:.55f,Lies:true),
-        new("meadow/lantern-plant","Lantern plant","North woods","It lights itself when the sun goes down.",DiscoveryKind.Plant,new(18.5f,-32),1.4f,Touch,.46f,"ffb45a",Near:.58f,Life:FindLife.Kind.Fireflies),
+        new("meadow/lantern-plant","Lantern plant","North woods","It lights itself when the sun goes down.",DiscoveryKind.Plant,new(18.5f,-32),1.4f,Touch,.46f,"ffb45a",Near:.42f,Life:FindLife.Kind.Fireflies),
         new("meadow/old-well","Old well","Lake shore","Every hello comes back twice.",DiscoveryKind.Shelter,new(23.5f,-46),1.35f,Inside,.42f,"9fc3cc",Yaw:.6f,Near:.80f,Solid:()=>Post(.50f,.5f)),
         new("meadow/lake-lilies","Lake lilies","Lake shore","The pink ones open first.",DiscoveryKind.Water,new(26,-41),1.2f,Look,.1f,"f3c4d6",Near:1.0f,Life:FindLife.Kind.Butterflies,Shore:new(49,-47),Wade:.55f),
         new("meadow/wind-chimes","Wind chimes","East hills","Someone hung them here so the wind would have something to say.",DiscoveryKind.Sound,new(72,-39.5f),1.3f,Hear,.8f,"f0dca8",Near:.55f,Solid:()=>new (Shape3D,Vector3)[]{(new CylinderShape3D{Radius=.09f,Height=1},new(-.44f,.5f,0))}),
         new("meadow/bottle-message","Message in a bottle","River bank","The paper only says: hello to whoever finds this.",DiscoveryKind.Hidden,new(60,4),1.4f,Search,.12f,"cdeee2",Yaw:.8f,Near:.56f,Shore:new(48.5f,4),Wade:-.75f,Lies:true),
         new("meadow/giant-snail-shell","Giant snail shell","River bank","The snail moved out. There is plenty of room.",DiscoveryKind.Shelter,new(30,15.5f),1.3f,Inside,.4f,"f0dcbb",Yaw:-.5f,Near:.72f,Solid:()=>new (Shape3D,Vector3)[]{(new SphereShape3D{Radius=.34f},new(0,.3f,0))}),
-        new("meadow/sunflowers","Sunflowers","South fields","They turn their heads together, like a choir.",DiscoveryKind.Plant,new(17,60.5f),1.4f,Touch,.52f,"ffd84e",Life:FindLife.Kind.Butterflies),
+        new("meadow/sunflowers","Sunflowers","South fields","They turn their heads together, like a choir.",DiscoveryKind.Plant,new(17,60.5f),1.4f,Touch,.52f,"ffd84e",Near:.34f,Life:FindLife.Kind.Butterflies),
         new("meadow/lost-kite","Lost kite","South fields","Its string is still long enough for one more flight.",DiscoveryKind.Unknown,new(58,67),1.35f,Search,.6f,"f0803f",Near:.60f),
         new("meadow/old-statue","Old statue","Quiet ruins","It looks a little like someone you know.",DiscoveryKind.Unknown,new(81.5f,53),1.4f,Search,.62f,"b7b8ac",Yaw:-.7f,Near:.60f,Solid:()=>new (Shape3D,Vector3)[]{(new BoxShape3D{Size=new(.6f,.27f,.6f)},new(0,.135f,0)),(new CylinderShape3D{Radius=.18f,Height=.6f},new(0,.55f,0))})
     };

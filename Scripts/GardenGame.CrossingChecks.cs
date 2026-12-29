@@ -67,6 +67,32 @@ public partial class GardenGame
             float over=Walk(first,target);nav.CrossingCost=null;float round=Walk(first,target);
             nav.CrossingCost=(body,way)=>team.Members.FirstOrDefault(m=>m.Body==body)?.CrossingCost(way,nav.Area);
             Check(over>0 && over<round*.6f,$"The way over the bridge is {over:0} m, round the river {(round>0 ? round.ToString("0") : "none")} m");
+            // Nobody is held up on the stones or at the gap, wherever the player or a friend stands on the far side.
+            float worst=0;string held="";
+            foreach(var way in new[]{stones,bridge})foreach(bool east in new[]{true,false})foreach(var (past,friendThere) in new[]{(.3f,false),(1.2f,false),(1.8f,true)})
+            {
+                var from=east ? way.West : way.East;var to=east ? way.East : way.West;float side=east ? 1 : -1;
+                foreach(var m in team.Members)m.Pet.State.History.Record(TamagochiMemoryKind.IndependentStudy,way.Id,nav.Area,"Knows it",.6f,.6f);
+                Place(from+Vector3.Left*side*2.2f);observer=nav.Nearest(to+Vector3.Right*side*past);player.Position=observer;team.Command("Follow",observer);
+                // A friend stands exactly where they come down.
+                var landing=(east ? way.Legs[^2].To : way.Legs[1].From);if(friendThere){team.Members[2].Body.Position=landing;team.Members[2].Body.ResetPhysicsInterpolation();team.Members[2].SetIntent(ExpeditionIntent.Observe,landing,60);}
+                var still=new float[3];var was=team.Members.Select(m=>m.Body.Position).ToArray();
+                for(int i=0;i<60*45;i++)
+                {
+                    Frame();
+                    for(int k=0;k<3;k++)
+                    {
+                        var m=team.Members[k];bool on=m.Crossing && m.Body.Position.X>MathF.Min(from.X,to.X)+.4f && m.Body.Position.X<MathF.Max(from.X,to.X)-.4f;
+                        if(on && ExpeditionCompanion.Flat(m.Body.Position,was[k])<.02f)still[k]+=dt;else{still[k]=0;was[k]=m.Body.Position;}
+                        if(still[k]>worst){worst=still[k];held=$"{m.Pet.State.Name} on the {way.Name} {(east ? "east" : "west")}, player {past} m past it: {m.CrossingDebug} friend {friendThere}; others "+string.Join(" | ",team.Members.Where(n=>n!=m).Select(n=>n.Body.Position+" "+n.CrossingDebug+" "+n.Intent));}
+                    }
+                    if(team.Members.All(m=>(m.Body.Position.X-to.X)*side>-.6f && !m.Crossing))break;
+                    if(i%600==0)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                }
+                if(friendThere)team.Members[2].SetIntent(ExpeditionIntent.Observe,team.Members[2].Body.Position,1);
+                GD.Print($"CROSSING_HELD {way.Name} {(east ? "east" : "west")} {past}: {worst:0.0} s; {held}");
+            }
+            Check(worst<2.1f,$"Nobody gets stuck on the way over: at most {worst:0.0} s in one place ({held})");
             foreach(var (way,label) in new[]{(bridge,"bridge"),(stones,"stones")})
                 foreach(bool east in new[]{true,false})
                 {
@@ -147,6 +173,7 @@ public partial class GardenGame
             {
                 team.Step(dt,observer(),camera);
                 var lead=team.Members.Where(m=>m.Crossing).OrderBy(m=>m.Pet.Id=="cross-timid" ? 0 : 1).FirstOrDefault() ?? team.Members[0];
+                if(i%30==0 && way==stones)GD.Print($"FILM_TRACE {frame} "+string.Join(" | ",team.Members.Select(m=>$"{m.Pet.State.Name} {m.CrossingDebug} {m.Intent}")));
                 var at=way==bridge ? bridge.Legs[2].From.Lerp(bridge.Legs[2].To,.5f) : lead.Body.Position;
                 camera.GlobalPosition=at+new Vector3(-2.3f,1.5f,4.2f);camera.LookAt(at+Vector3.Up*.2f);
                 if(i%6==0 && team.Members.Any(m=>m.Crossing))

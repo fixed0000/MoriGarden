@@ -26,6 +26,7 @@ public partial class GardenGame : Node3D
     private Control bagPanel = null!;
     private Label bagText = null!;
     private Label favoritesLabel = null!;
+    private Label weatherLabel = null!;
     private readonly TamagochiIntroductions introductions=new();
     private TamagochiBallGame ballGame=new();
     private readonly TamagochiMusicGroup musicGroup=new();
@@ -98,7 +99,7 @@ public partial class GardenGame : Node3D
     private readonly GardenCourtship courtship=new();
     private int shopColor;
     private const int HeartFruitPrice=2;
-    private static int ShopChoices=>GardenEgg.Colors.Length+1+FruitKinds.Special.Length+FruitKinds.ShopSeeds.Length;
+    private static int ShopChoices=>GardenEgg.Colors.Length+1+FruitKinds.Special.Length+FruitKinds.ShopSeeds.Length+TamagochiWear.All.Count;
     private int ShopFruitIndex=>shopColor-GardenEgg.Colors.Length-1;
     private int ShopSeedIndex=>shopColor-GardenEgg.Colors.Length-1-FruitKinds.Special.Length;
     private const int TreeLimit=7;
@@ -177,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--garden-weather-check", "--wear-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -363,6 +364,8 @@ public partial class GardenGame : Node3D
         }
         portalCooldown = Math.Max(0, portalCooldown - dt);
         time += dt; saveTimer += dt; messageTime -= dt;
+        RefreshWardrobe(dt);
+        AdvanceGardenWeather(dt);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove);
         UpdateHorizon(dt);
         ImportedTamagochi.ApplyDevelopment(friendArt,pet);

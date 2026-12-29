@@ -18,6 +18,7 @@ internal static class MeadowWind
     internal static Vector2 Way { get; private set; }=Vector2.Right.Rotated(.9f);
     internal static Vector3 Along=>new(Way.X,0,Way.Y);
     internal static float Breeze=>here ? basis : 0;
+    internal static bool Strong=>here && strength>.5f;
     internal static void Enter(bool meadow,int seed)
     {
         here=meadow;random=new(seed);Blowing=false;strength=0;next=20+12*(float)random.NextDouble();angle=(float)random.NextDouble()*Mathf.Tau;Turn();Send();

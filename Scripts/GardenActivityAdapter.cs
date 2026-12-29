@@ -167,6 +167,9 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
             if(leisure.Active)leisure.Cancel(art());
             ObserveResult();ReleaseClaim();Coordinator.Suspend("Courtship");started=false;return;
         }
+        // An idle visit to a perch or a stroll of its own waits when the weather turns.
+        if(leisure.Weather.Calls && Lifecycle.Current is {Outcome:null,Type:"Perch visit",Phase:TamagochiActionPhase.Approaching} && !motion.Airborne && actor.Position.Y<.3f)
+        {CancelAction("The weather turned");ObserveResult();if(Lifecycle.Current is {Outcome:not null})return;}
         if(Lifecycle.Current is {Outcome:null,CancelExecutor:not null,Category:{} category} owned)
         {Coordinator.AdoptManaged(owned,category);started=false;return;}
         if(Coordinator.SelectedActivity==null)Coordinator.Suspend("");
@@ -184,6 +187,12 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
             {action.Interruptibility=leisure.Interruptibility;Coordinator.AdoptManaged(action,TamagochiActivity.Leisure);}
             else Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",leisure.Interruptibility);
             started=true;return;
+        }
+        // The weather has turned: whoever only strolls about stops for it.
+        if(leisure.Weather.Calls && Coordinator.SelectedActivity is null or TamagochiActivity.Wander or TamagochiActivity.Leisure && Lifecycle.Current is null or {Outcome:null,Type:"Wander"})
+        {
+            if(Lifecycle.Current!=null)CancelAction("The weather turned");
+            if(Lifecycle.Current is null or {Outcome:not null}){Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiWeatherPlay",ActivityInterruptibility.LongOptional);started=true;return;}
         }
         if(Coordinator.SelectedActivity==TamagochiActivity.Wander)
         {Coordinator.Adopt(TamagochiActivity.Wander,"TamagochiWander",ActivityInterruptibility.LongOptional);if(Lifecycle.Current==null)StartWander();}

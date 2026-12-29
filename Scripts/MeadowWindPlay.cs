@@ -20,11 +20,7 @@ internal sealed class MeadowWindPlay : MeadowPlay
     internal MeadowWindPlay(Node3D world,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,DiscoverySystem finds,int seed):base(world,nav,team,finds,seed){room=9;}
 
     // -1 (would rather be indoors) .. 1 (wants to fly)
-    internal static float Liking(string id,PetState pet)
-    {
-        var t=TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
-        return Math.Clamp(.10f+.46f*(TamagochiCreativeSkills.Individual(id,"taste/wind")*2-1)+.24f*pet.FlyAbility/990f+.20f*t.Carefree+.16f*t.Energetic-.34f*TamagochiFindReactions.Temper(pet).Timid,-1,1);
-    }
+    internal static float Liking(string id,PetState pet)=>WeatherTaste.Wind(id,pet);
     internal void Step(float dt,Vector3 middle,bool waiting,bool calm)
     {
         if(nav.Area!=WorldCatalog.Meadow)return;

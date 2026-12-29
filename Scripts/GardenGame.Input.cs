@@ -46,6 +46,8 @@ public partial class GardenGame
             if (code==Key.Escape || code==Key.E) shopOpen=false;
             else if (code==Key.Left || code==Key.A) shopColor=(shopColor+ShopChoices-1)%ShopChoices;
             else if (code==Key.Right || code==Key.D) shopColor=(shopColor+1)%ShopChoices;
+            else if (code is Key.Up or Key.W) TurnShelf(-1);
+            else if (code is Key.Down or Key.S) TurnShelf(1);
             else if (code==Key.Enter) BuyShopItem();
             UpdateUi();
             return;

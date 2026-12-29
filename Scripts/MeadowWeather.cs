@@ -8,10 +8,33 @@ namespace Mori;
 // is the time of the walk; nothing is saved, and every other place keeps its clear sky.
 internal static class MeadowWeather
 {
-    internal enum Phase { Clear,Gathering,Rain,Clearing }
+    internal enum Phase { Clear,Gathering,Rain,Clearing,Overcast,Fog,Windy }
     private static float cloud,rain,wet,rainbow,flash,left=200;
     private static Random random=new(5);
-    private static bool here;
+    private static bool here,garden;
+    private static float mist,breeze,gust;
+    // Fog and a windy spell come in the gardens; the meadow has its own wind.
+    internal static float Mist=>here ? mist : 0;
+    internal static float Breeze=>here ? breeze*(.55f+.45f*gust) : 0;
+    internal static bool OverGarden=>here && garden;
+    internal static bool Stormy { get; private set; }
+    // Counts the changes of the sky that a Pet can answer.
+    internal static int Turns { get; private set; }
+    private static SkyKind? seen;
+    internal static SkyKind? Sky
+    {
+        get
+        {
+            if(!here)return null;
+            if(Raining)return Stormy ? SkyKind.Storm : SkyKind.Rain;
+            if(mist>.5f)return SkyKind.Fog;
+            if(breeze>.5f || !garden && MeadowWind.Strong)return SkyKind.Wind;
+            if(cloud>.6f)return SkyKind.Cloudy;
+            return MeadowNight.Dark<.45f && cloud<.35f ? SkyKind.Sunny : null;
+        }
+    }
+    // Where drops fall: the height, and whether it is water. Set by the place; the meadow knows its own ground.
+    internal static Func<Vector3,(float Y,bool Pool)>? Surface { get; set; }
     private static bool rumbled;
     internal static Phase Now { get; private set; }
     internal static float Cloud=>here ? cloud : 0;
@@ -25,13 +48,17 @@ internal static class MeadowWeather
     internal static float Clock { get; private set; }
     internal static ShaderMaterial? Ground { get; set; }
     // Called with every change of the place.
-    internal static void Enter(bool meadow){here=meadow;if(!meadow)flash=0;}
+    internal static void Enter(bool meadow,bool overGarden=false)
+    {
+        here=meadow || overGarden;garden=overGarden && !meadow;Surface=null;seen=Sky;if(!here)flash=0;
+        if(!garden && Now is Phase.Fog or Phase.Windy or Phase.Overcast)Turn(Phase.Clear,120);
+    }
     internal static void Begin(int seed){random=new(seed);if(Now==Phase.Clear)left=Math.Max(left,150+130*(float)random.NextDouble());}
     internal static void Turn(Phase phase,float seconds)
     {
-        Now=phase;left=seconds;if(phase==Phase.Rain){Showers++;rumbled=false;}
+        Now=phase;left=seconds;if(phase==Phase.Rain){Showers++;rumbled=false;Stormy=garden && random.NextDouble()<.28;}
     }
-    internal static void Clear(){Turn(Phase.Clear,400);cloud=rain=wet=rainbow=flash=0;}
+    internal static void Clear(){Turn(Phase.Clear,400);cloud=rain=wet=rainbow=flash=mist=breeze=0;Stormy=false;seen=Sky;}
     internal static void Advance(float dt)
     {
         if(!here)return;
@@ -39,19 +66,24 @@ internal static class MeadowWeather
         if(left<=0)
             switch(Now)
             {
+                case Phase.Clear when garden: {double d=random.NextDouble();Turn(d<.46 ? Phase.Gathering : d<.64 ? Phase.Windy : d<.82 ? Phase.Fog : Phase.Overcast,d<.46 ? 16 : 80+60*(float)random.NextDouble());break;}
+                case Phase.Overcast or Phase.Fog or Phase.Windy: Turn(Phase.Clear,170+150*(float)random.NextDouble());break;
                 case Phase.Clear: Turn(Phase.Gathering,16);break;
                 case Phase.Gathering: Turn(Phase.Rain,70+55*(float)random.NextDouble());break;
                 case Phase.Rain: Turn(Phase.Clearing,18);break;
                 case Phase.Clearing: Turn(Phase.Clear,300+240*(float)random.NextDouble());break;
             }
         static float To(float value,float goal,float step)=>Mathf.MoveToward(value,goal,step);
-        cloud=To(cloud,Now is Phase.Gathering or Phase.Rain ? 1 : 0,dt/15);
+        cloud=To(cloud,Now is Phase.Gathering or Phase.Rain ? 1 : Now==Phase.Overcast ? .78f : Now==Phase.Fog ? .45f : 0,dt/15);
+        mist=To(mist,Now==Phase.Fog ? 1 : 0,dt/14);breeze=To(breeze,Now==Phase.Windy || Now==Phase.Rain && Stormy ? 1 : 0,dt/7);gust=.5f+.5f*Mathf.Sin(Clock*.55f)*Mathf.Sin(Clock*.23f+1.3f);
         rain=To(rain,Now==Phase.Rain ? 1 : 0,dt/(Now==Phase.Rain ? 9 : 12));
         wet=To(wet,rain>.2f ? 1 : 0,dt/(rain>.2f ? 28 : 200));
         // The arch stands while the ground is still wet and the sun is back.
         rainbow=To(rainbow,Now is Phase.Clearing or Phase.Clear && wet>.62f && rain<.35f ? 1 : 0,dt/9);
         flash=To(flash,0,dt*2.2f);
         if(Now==Phase.Rain && !rumbled && left<48){rumbled=true;if(random.NextDouble()<.6)Thunder();}
+        if(Now==Phase.Rain && Stormy && rain>.8f && random.NextDouble()<dt*.055)Thunder();
+        if(Sky is {} sky && sky!=seen){seen=sky;Turns++;}
         Ground?.SetShaderParameter("wet",wet);
     }
     internal static void Thunder(){Thunders++;flash=1;}
@@ -113,8 +145,8 @@ internal partial class MeadowRainfall : Node3D
             if(ringAge[i]>life)
             {
                 float a=GD.Randf()*Mathf.Tau,r=Mathf.Sqrt(GD.Randf())*7.5f;var p=new Vector2(eye.X+ahead.X*5+Mathf.Sin(a)*r,eye.Z+ahead.Z*5+Mathf.Cos(a)*r);
-                bool pool=WindfallMeadow.Water.Depth(p)>.02f;ringAge[i]=0;ringSize[i]=pool ? .30f+.16f*GD.Randf() : .07f+.06f*GD.Randf();
-                ringAt[i]=new(p.X,(pool ? WindfallMeadow.Water.LevelAt(p) : WindfallMeadow.Height(p.X,p.Y))+.018f,p.Y);
+                bool pool;float ground;if(MeadowWeather.Surface is {} surface)(ground,pool)=surface(new(p.X,eye.Y+3,p.Y));else{pool=WindfallMeadow.Water.Depth(p)>.02f;ground=pool ? WindfallMeadow.Water.LevelAt(p) : WindfallMeadow.Height(p.X,p.Y);}ringAge[i]=0;ringSize[i]=pool ? .30f+.16f*GD.Randf() : .07f+.06f*GD.Randf();
+                ringAt[i]=new(p.X,ground+.018f,p.Y);
             }
             float k=Mathf.Clamp(ringAge[i]/life,0,1),size=ringSize[i]*Mathf.Lerp(.25f,1,k);
             rings.SetInstanceTransform(i,new(Basis.Identity.Scaled(new(size,1,size)),ringAt[i]));rings.SetInstanceColor(i,new(light,light,light,rain*(1-k)*.55f));

@@ -29,6 +29,7 @@ public partial class GardenGame
         formLabel=Text(details,"Mori",23,new(43,130,210,34),GardenArt.Ink);
         stats=Text(details,"",15,new(43,176,205,124),new("50685c"));
         favoritesLabel=Text(details,"",12,new(43,367,217,77),new("50685c"));
+        weatherLabel=Text(details,"",12,new(43,322,217,40),new("50685c"));
         var relationshipsButton=new Button { Text="Relationships",Position=new(43,452),Size=new(215,34) };
         relationshipsButton.Pressed+=OpenRelationships;
         details.AddChild(relationshipsButton);
@@ -70,7 +71,8 @@ public partial class GardenGame
         ui.AddChild(shopPanel);
         Panel(shopPanel,new(400,255,480,240),new("f9f3e5"));
         Text(shopPanel,"GARDEN SHOP",26,new(425,273,420,42),GardenArt.Ink);
-        shopText=Text(shopPanel,"",18,new(425,322,420,150),GardenArt.Ink);
+        shopText=Text(shopPanel,"",16,new(425,318,440,165),GardenArt.Ink);
+        BuildWardrobeUi(ui);
         bagPanel = new Control { Visible=false,MouseFilter=Control.MouseFilterEnum.Ignore };
         ui.AddChild(bagPanel);
         Panel(bagPanel,new(885,112,370,420),new("f9f3e5"));
@@ -370,13 +372,15 @@ public partial class GardenGame
             formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
             stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
             favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
+            weatherLabel.Text=WeatherCard(inspected);
         }
         if (relationshipSubject!=null) RefreshRelationshipDetail();
         raceLabel.Text="";
         var gardenTime=TimeSpan.FromSeconds(pet.GardenSeconds);
         zoneLabel.Text = $"{travel.Title(zone)}   ·   Garden {(int)gardenTime.TotalHours:00}:{gardenTime:mm\\:ss}";
         shopPanel.Visible=shopOpen;
-        if (shopOpen) shopText.Text=$"{ShopItemLabel}\nBalance: {pet.Stars} stars\n\nLeft / Right: Item    Enter: Buy    Esc: Close";
+        if (shopOpen) shopText.Text=$"{ShopShelf(shopColor)}\n{ShopItemLabel}\nBalance: {pet.Stars} stars\n\n\nLeft / Right: Item   Up / Down: Shelf   Enter: Buy   Esc: Close";
+        RefreshShopPicture();
         bagPanel.Visible = showBag;
         if (showBag)
         {

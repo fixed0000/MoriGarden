@@ -151,7 +151,7 @@ internal static class GardenHorizon
     {
         // The garden's own horizon, or one inside a sub-scene (a race valley).
         if((root.GetNodeOrNull<Node3D>("GardenHorizon") ?? root.FindChild("GardenHorizon",true,false) as Node3D) is not {} horizon)return;
-        var tint=new Color("131b33").Lerp(new("a8d9fa"),day.DaylightIntensity);
+        var tint=new Color("131b33").Lerp(new Color("a8d9fa").Lerp(new("a9b4ba"),Mathf.Max(MeadowWeather.Cloud,MeadowWeather.Mist)),day.DaylightIntensity);far*=1-.86f*MeadowWeather.Mist-.25f*MeadowWeather.Rain;
         foreach(var child in horizon.GetChildren())
             if(child is GeometryInstance3D mesh && mesh.MaterialOverride is ShaderMaterial material)
             {

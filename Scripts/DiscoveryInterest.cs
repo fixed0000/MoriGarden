@@ -37,6 +37,16 @@ internal partial class DiscoveryInterest : Node3D
         Nudge(push);
         FindSparks.Burst(this,Definition.Kind,push);
     }
+    // A tall flower is drawn down to the nose that smells it, and let go again.
+    private Vector2 drawn;private float drawnFor;
+    internal void DrawTo(Vector3 nose,float dt)
+    {
+        if(Definition.Kind!=DiscoveryKind.Plant)return;
+        var way=nose-GlobalPosition;way.Y=0;float far=way.Length();float bend=Mathf.Clamp(Mathf.Atan2(far-.26f,Mathf.Max(.3f,Definition.LookHeight)),0,.60f);
+        if(bend<.03f || far<.05f)return;
+        if(upright.Count==0)foreach(var child in GetChildren())if(child is MeshInstance3D mesh)upright[mesh]=mesh.Quaternion;
+        way=GlobalBasis.Inverse()*(way/far);drawn=new Vector2(way.Z,-way.X)*bend;drawnFor=.15f;SetProcess(true);
+    }
     private void Nudge(float push)
     {
         if(Definition.Kind is not (DiscoveryKind.Plant or DiscoveryKind.Sound or DiscoveryKind.Hidden))return;
@@ -47,8 +57,9 @@ internal partial class DiscoveryInterest : Node3D
     public override void _Process(double delta)
     {
         float dt=Mathf.Min((float)delta,.05f);
-        leanSpeed+=(-90*lean-5*leanSpeed)*dt;lean+=leanSpeed*dt;
-        bool still=lean.LengthSquared()<.00002f && leanSpeed.LengthSquared()<.0004f;if(still)lean=leanSpeed=Vector2.Zero;
+        if((drawnFor-=dt)<=0)drawn=Vector2.Zero;
+        leanSpeed+=(-90*(lean-drawn)-(drawnFor>0 ? 13 : 5)*leanSpeed)*dt;lean+=leanSpeed*dt;
+        bool still=drawnFor<=0 && lean.LengthSquared()<.00002f && leanSpeed.LengthSquared()<.0004f;if(still)lean=leanSpeed=Vector2.Zero;
         var tilt=Quaternion.FromEuler(new(lean.X,0,lean.Y));
         foreach(var (mesh,rest) in upright)if(IsInstanceValid(mesh))
         {

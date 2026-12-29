@@ -38,6 +38,7 @@ public partial class GardenGame
         {
             TamagochiShellAttachment.Sync(art,false,state.CanAct ? WornShell(id,false) : null);
             TamagochiShellAttachment.Sync(art,true,state.CanAct ? WornShell(id,true) : null);
+            TamagochiWear.Sync(art,state,WornShell(id,true)!=null);
             // Tamagochi deliberately use collision layer 0 for their existing navigation.
             // This shell-only contact surface leaves that navigation and player contacts intact.
             var contact=actor.GetNodeOrNull<AnimatableBody3D>(NodeNames.ShellContact);

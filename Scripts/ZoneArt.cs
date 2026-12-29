@@ -3,7 +3,7 @@ using Godot;
 namespace Mori;
 
 // Saved as numbers (GardenSaveLocation): new zones are only appended.
-public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academy }
+public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academy, MarbleIsle }
 
 public static class ZoneArt
 {

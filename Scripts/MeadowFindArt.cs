@@ -6,7 +6,7 @@ namespace Mori;
 // The models of Tools/meadow_finds.py. "<name>" stands still, "<name>_sway" moves in the wind and bends under a paw.
 internal static class MeadowFindArt
 {
-    private static readonly string[] Files={"res://Assets/meadow-finds.glb","res://Assets/keepsakes.glb","res://Assets/meadow-birds.glb","res://Assets/meadow-fish.glb"};
+    private static readonly string[] Files={"res://Assets/meadow-finds.glb","res://Assets/keepsakes.glb","res://Assets/meadow-birds.glb","res://Assets/meadow-fish.glb","res://Assets/tamagochi-wear.glb"};
     private static Dictionary<string,Mesh>? meshes;
     private static ShaderMaterial? matte,sway;
     private const string Code="""
@@ -56,6 +56,27 @@ internal static class MeadowFindArt
         Aabb? all=null;
         foreach(var key in new[]{name,name+"_sway"})if(Meshes().TryGetValue(key,out var mesh))all=all?.Merge(mesh.GetAabb()) ?? mesh.GetAabb();
         return all ?? throw new System.ArgumentException("No model for the find "+name);
+    }
+    // The other shoe of a pair: turned over in the mesh itself, a mirrored node would be lit from the wrong side.
+    private static Mesh Mirrored(string name)
+    {
+        string key=name+"_mirrored";if(Meshes().TryGetValue(key,out var made))return made;
+        var mesh=new ArrayMesh();
+        for(int s=0;s<Meshes()[name].GetSurfaceCount();s++)
+        {
+            var parts=Meshes()[name].SurfaceGetArrays(s);
+            foreach(int part in new[]{(int)Mesh.ArrayType.Vertex,(int)Mesh.ArrayType.Normal})
+            {var points=parts[part].AsVector3Array();for(int i=0;i<points.Length;i++)points[i].X=-points[i].X;parts[part]=points;}
+            var order=parts[(int)Mesh.ArrayType.Index].AsInt32Array();for(int i=0;i+2<order.Length;i+=3)(order[i],order[i+1])=(order[i+1],order[i]);parts[(int)Mesh.ArrayType.Index]=order;
+            parts[(int)Mesh.ArrayType.Tangent]=default;mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,parts);
+        }
+        return Meshes()[key]=mesh;
+    }
+    internal static void Attach(Node3D item,string name,Transform3D pose,bool mirrored)
+    {
+        if(!mirrored){Attach(item,name,pose);return;}
+        var root=new Node3D { Name="Still",Transform=pose };item.AddChild(root);
+        root.AddChild(new MeshInstance3D { Name=name,Mesh=Mirrored(name),MaterialOverride=Matte,VisibilityRangeEnd=70 });
     }
     internal static void Attach(Node3D item,string name,Transform3D pose)
     {

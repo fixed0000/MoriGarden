@@ -144,6 +144,12 @@ internal partial class GardenSky : Node3D
         sun.LightEnergy*=1-.72f*cloud;sun.ShadowOpacity=1-.78f*cloud;sun.LightSpecular=.18f;
         moon.LightEnergy=(natureAtmosphere ? .30f : .19f)*(1-light);
         if(natureAtmosphere){environment.FogLightColor=new Color("22304e").Lerp(new Color("899d99").Lerp(new Color("8b979c"),cloud),light);environment.FogDensity=.0022f+.0075f*cloud;environment.FogSkyAffect=.10f+.25f*cloud;}
+        else
+        {
+            // The gardens have clear air, except in rain and fog.
+            float mist=MeadowWeather.Mist,thick=.004f*cloud+.034f*mist;environment.FogEnabled=thick>.0004f;
+            if(environment.FogEnabled){environment.FogLightColor=new Color("22304e").Lerp(new Color("9fb0b6").Lerp(new Color("cfd8da"),mist),light);environment.FogDensity=thick;environment.FogSkyAffect=Mathf.Clamp(.15f*cloud+.75f*mist,0,1);}
+        }
         sun.LightColor=new Color("fff3dd").Lerp(new Color("ffad7a"),dusk*.55f);
         environment.AmbientLightColor=new Color("9dabdd").Lerp(new Color("eaf3ff"),light);
         environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0)+.05f*cloud*light+.9f*flash;

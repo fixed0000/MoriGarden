@@ -46,6 +46,7 @@ public partial class ImportedTamagochi
         bool squint=false,shut=false;
         void Paws(Vector3 r){pawR=r;pawL=new(r.X,-r.Y,-r.Z);}
         float Pulse(float from,float length)=>t>from && t<from+length ? Mathf.Sin((t-from)/length*Mathf.Pi) : 0;
+        float high=Mathf.SmoothStep(.24f,.42f,model?.findHeight ?? .2f);
         switch(gesture)
         {
             case TamagochiFindGesture.Spot:
@@ -63,9 +64,9 @@ public partial class ImportedTamagochi
             }
             case TamagochiFindGesture.Sniff:
             {
-                // Bends down to it and draws the smell in twice with quick little nods.
+                // Bends down to it, or stretches up to a tall one, and draws the smell in twice with quick little nods.
                 float draw=Mathf.Max(Pulse(.40f,.85f),Pulse(1.70f,.85f)),nod=Mathf.Sin(t*26)*draw;
-                at+=new Vector3(0,-.012f*w,.045f*w);turn=new((.34f+.05f*draw)*w,0,0);look=new((-.02f-.10f*draw+.05f*nod)*w,.06f*Mathf.Sin(t*2.2f)*w,0);
+                at+=new Vector3(0,Mathf.Lerp(-.012f,.020f,high)*w,Mathf.Lerp(.045f,.075f,high)*w);turn=new((Mathf.Lerp(.34f,.09f,high)+.05f*draw)*w,0,0);look=new((Mathf.Lerp(-.02f,-.30f,high)-.10f*draw+.05f*nod)*w,.06f*Mathf.Sin(t*2.2f)*w,0);
                 Paws(new Vector3(.42f,.05f,.34f)*w);shut=draw>.55f;
                 break;
             }
@@ -138,7 +139,7 @@ public partial class ImportedTamagochi
             {
                 // Rubs its cheek on it with closed eyes.
                 float rub=Mathf.Sin(t*5);
-                at+=new Vector3(.010f*rub*w,-.008f*w,.055f*w);turn=new(.26f*w,0,.05f*rub*w);look=new(-.06f*w,.14f*rub*w,(.16f+.10f*rub)*w);Paws(new Vector3(-1.10f,-.30f,.02f)*w);
+                at+=new Vector3(.010f*rub*w,Mathf.Lerp(-.008f,.018f,high)*w,Mathf.Lerp(.055f,.080f,high)*w);turn=new(Mathf.Lerp(.26f,.08f,high)*w,0,.05f*rub*w);look=new(Mathf.Lerp(-.06f,-.22f,high)*w,.14f*rub*w,(.16f+.10f*rub)*w);Paws(new Vector3(-1.10f,-.30f,.02f)*w);
                 break;
             }
             case TamagochiFindGesture.Twirl:
@@ -309,7 +310,6 @@ public partial class ImportedTamagochi
         if(left!=null)left.Rotation=pawL;
         if(right!=null)right.Rotation=pawR;
         Express(art,owner,FindFace(gesture),.25f,1,action:action);
-        model?.Pale(gesture==TamagochiFindGesture.Queasy ? w : 0);
     }
     // Sitting by a fire. The head follows the ordinary look, so the poses only move the body and the paws.
     internal static void CampfirePose(Node3D art,object owner,CampPose pose,float t,float w)
@@ -352,18 +352,9 @@ public partial class ImportedTamagochi
     }
     // Sick to the stomach: the head turns a little green. A thin layer over the skin, never the skin itself.
     private StandardMaterial3D? pale;
-    internal float Paleness { get; private set; }
-    private void Pale(float amount)
-    {
-        if(amount<=.01f)amount=0;
-        if(amount==Paleness || amount==0 && pale==null)return;
-        bool shown=Paleness>0;Paleness=amount;
-        pale??=new(){Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.9f};pale.AlbedoColor=new(.50f,.70f,.32f,.46f*amount);
-        if(shown==amount>0)return;
-        if(FindChild("HeadPivot",true,false) is not Node3D head)return;
-        foreach(var part in head.FindChildren("*","MeshInstance3D",true,false))
-            if(part is MeshInstance3D mesh && !IsFacePart(mesh.Name) && mesh!=bornMouth && (mesh.MaterialOverlay==null || mesh.MaterialOverlay==pale))mesh.MaterialOverlay=amount>0 ? pale : null;
-    }
+    // How high over its feet the thing is that it smells or cuddles: tall flowers are met with the face up, low ones with a bow.
+    private float findHeight=.2f;
+    internal static void FindHeight(Node3D art,float height){if(art is ImportedTamagochi model)model.findHeight=height;}
     private object? findOwner;
     internal static bool ShowsFind(Node3D art,object owner)=>art is ImportedTamagochi model && ReferenceEquals(model.findOwner,owner);
     internal static void EndFindPose(Node3D art,object owner)
@@ -371,7 +362,7 @@ public partial class ImportedTamagochi
         if(art is ImportedTamagochi model)
         {
             if(!ReferenceEquals(model.findOwner,owner))return;
-            model.findOwner=null;model.eyesSquint=false;model.Pale(0);CloseEyes(art,false);
+            model.findOwner=null;model.eyesSquint=false;model.findHeight=.2f;CloseEyes(art,false);
         }
         ClearExpression(art,owner);
         if(art is ImportedTamagochi other && other.PoseKind!=TamagochiPoseKind.Interaction)return;

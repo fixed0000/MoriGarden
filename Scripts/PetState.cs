@@ -310,6 +310,7 @@ public sealed partial class PetState
                         fruit.Z.HasValue && !float.IsFinite(fruit.Z.Value))))
                     throw new ArgumentException("Unsupported garden tree fruit state");
         BagFruit = Math.Clamp(BagFruit,0,12);
+        CheckWear();foreach(var egg in GardenEggs ?? new())egg?.Tamagochi?.CheckWear();
         BagHeartFruit=Math.Clamp(BagHeartFruit,0,12);
         CourtshipReadiness=float.IsFinite(CourtshipReadiness) ? Math.Clamp(CourtshipReadiness,0,100) : 0;
         BloomRemaining=float.IsFinite(BloomRemaining) ? Math.Clamp(BloomRemaining,0,TamagochiPhysiology.BloomSeconds) : 0;

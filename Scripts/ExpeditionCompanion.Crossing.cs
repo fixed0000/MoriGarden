@@ -20,6 +20,8 @@ internal sealed partial class ExpeditionCompanion
         internal CrossingStage Stage=CrossingStage.Go;
         internal (TamagochiFindGesture Gesture,float Seconds)[] Show=Array.Empty<(TamagochiFindGesture,float)>();
         internal readonly HashSet<int> Pondered=new();
+        // Where its jump comes down, and where it stops on the far bank, out of the way of those behind it.
+        internal Vector3? Lands,Clear;
     }
     private CrossingTrip? crossing;
     internal bool Crossing=>crossing!=null;
@@ -103,7 +105,11 @@ internal sealed partial class ExpeditionCompanion
         if(leg.Jump)
         {
             var from=Beside(leg,leg.From,trip.Lane);
-            if(Flat(Body.Position,from)>.13f && trip.Time<2.5f){WalkCrossing(from,dt,false);return true;}
+            // Whoever stands and thinks at the edge does not hold up the others: they jump from beside it.
+            bool crowded=team!=null && team.Members.Any(m=>m!=this && !m.motion.Airborne && Flat(m.Body.Position,from)<.42f);
+            float gap=Flat(Body.Position,from);if(gap<trip.Best-.015f){trip.Best=gap;trip.Stall=0;}else trip.Stall+=dt;
+            // A few centimetres short is near enough to jump from.
+            if(gap>(crowded ? .45f : .13f) && trip.Time<2.5f && !(gap<.5f && trip.Stall>.3f)){WalkCrossing(from,dt,false);return true;}
             if(trip.Pondered.Add(trip.Leg) && Thoughts(trip) is {Length:>0} thoughts)
             {
                 trip.Show=thoughts;trip.Stage=CrossingStage.Ponder;trip.Time=0;
@@ -111,24 +117,55 @@ internal sealed partial class ExpeditionCompanion
                 return true;
             }
             // One after another on the stones: wait until the next place is free.
-            if(trip.Lane==0 && team!=null && trip.Way.HalfWidth<1 && trip.Time<6 && trip.Leg<trip.Legs.Count-2 &&
-                team.Members.Any(m=>m!=this && m.crossing is {} other && other.Way==trip.Way && Flat(m.Body.Position,leg.To)<.75f))
+            var to=Beside(leg,leg.To,trip.Lane);bool ashore=trip.Leg==trip.Legs.Count-2 && trip.Lane==0;
+            if(ashore)to=Ashore(leg,nav,team);
+            // One after another on the stones: a moment for the one in front, then onto the free half of its stone.
+            else if(trip.Lane==0 && team?.Members.FirstOrDefault(m=>m!=this && Flat(m.Body.Position,leg.To)<.55f) is {} ahead && trip.Time>=1.6f)
+            {
+                var side=(leg.To-leg.From) with{Y=0};side=side.Normalized().Cross(Vector3.Up);
+                to+=side*(side.Dot(ahead.Body.Position-leg.To)>0 ? -.24f : .24f);
+            }
+            if(trip.Lane==0 && !ashore && team!=null && trip.Way.HalfWidth<1 && trip.Time<1.6f && team.Members.Any(m=>m!=this && Flat(m.Body.Position,leg.To)<.75f))
             {
                 WalkCrossing(Body.Position,dt,false);Face(leg.To,dt*3);return true;
             }
             Orb?.SetIdea(this,null,false);
-            var to=Beside(leg,leg.To,trip.Lane);
             if(!motion.LaunchHop(Body,to,trip.Way.HopImpulse,dt)){WalkCrossing(from,dt,false);if(trip.Time>6)GiveUp(trip,nav);return true;}
-            var ahead=to-Body.Position;Body.Rotation=new(0,Mathf.Atan2(ahead.X,ahead.Z),0);
+            trip.Lands=to;var toward=to-Body.Position;Body.Rotation=new(0,Mathf.Atan2(toward.X,toward.Z),0);
             trip.Stage=CrossingStage.Air;trip.Time=0;return true;
         }
-        var goal=Beside(leg,leg.To,trip.Leg==trip.Legs.Count-1 ? trip.Lane*.5f : trip.Lane);
+        var goal=trip.Leg==trip.Legs.Count-1 ? trip.Clear??=ClearOf(trip,leg,nav,team) : Beside(leg,leg.To,trip.Lane);
         float left=Flat(Body.Position,goal);
         if(left<.20f){trip.Leg++;trip.Time=trip.Stall=0;trip.Best=float.MaxValue;return true;}
         if(left<trip.Best-.02f){trip.Best=left;trip.Stall=0;}else trip.Stall+=dt;
         if(trip.Stall>5){GiveUp(trip,nav);return true;}
         WalkCrossing(goal,dt,!trip.Timid && trip.Total<60 && left>1.5f && Intent==ExpeditionIntent.Follow);
         return true;
+    }
+    // A free place on the bank to come down on: straight ahead if it can, otherwise to one side.
+    private Vector3 Ashore(CrossingLeg leg,ExpeditionNavigation nav,ExpeditionTeam? team)
+    {
+        if(team==null)return leg.To;
+        var along=((leg.To-leg.From) with{Y=0}).Normalized();var side=along.Cross(Vector3.Up);
+        bool Taken(Vector3 at)=>team.Members.Any(m=>m!=this && (Flat(m.Body.Position,at)<.52f || m.motion.Airborne && m.crossing?.Lands is {} lands && Flat(lands,at)<.52f)) || Flat(fieldFrame.PlayerPosition,at)<.5f;
+        foreach(var (across,on) in new[]{(0f,0f),(.55f,.05f),(-.55f,.05f),(1f,.15f),(-1f,.15f),(0f,.6f)})
+        {
+            var at=leg.To+side*across+along*on;
+            if(across==0 && on==0){if(!Taken(at))return at;continue;}
+            var ground=nav.Nearest(at);if(Flat(ground,at)<.25f && nav.Water.Depth(new(at.X,at.Z))<.02f && !Taken(ground))return ground;
+        }
+        return leg.To;
+    }
+    // Off the bank a few steps further, each to its own side: there it is glad, and the next one has room.
+    private Vector3 ClearOf(CrossingTrip trip,CrossingLeg leg,ExpeditionNavigation nav,ExpeditionTeam? team)
+    {
+        var along=((leg.To-leg.From) with{Y=0}).Normalized();var side=along.Cross(Vector3.Up);int slot=team==null ? 0 : Math.Max(0,team.Members.IndexOf(this));
+        foreach(float on in new[]{1.15f,.8f,.4f})
+        {
+            var at=leg.To+along*(on+.35f*(slot%2))+side*((slot-1)*.95f);var ground=nav.Nearest(at);
+            if(Flat(ground,at)<.35f && nav.Safe(ground) && nav.Water.Depth(new(ground.X,ground.Z))<.02f)return ground;
+        }
+        return leg.To;
     }
     private void WalkCrossing(Vector3 to,float dt,bool running)
     {
