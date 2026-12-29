@@ -19,6 +19,7 @@ public sealed class WorldCatalog
     public const string Cove="coastal-cove";
     public const string Birches="whisper-birches";
     public const string SnowPass="first-snow-pass";
+    public const string Shrine="hidden-shrine";
     public IReadOnlyDictionary<string,WorldArea> Areas { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
     public WorldCatalog(IEnumerable<WorldArea> areas,IEnumerable<WorldRoute> routes)
@@ -60,14 +61,18 @@ public sealed class WorldCatalog
     public static WorldCatalog Default { get; }=new(Flat.Areas.Values.Concat(new[]{
         new WorldArea(Isle,"MARBLE ISLE",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Birches,"WHISPER BIRCHES",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),
-        new WorldArea(SnowPass,"FIRST SNOW PASS",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true)
+        new WorldArea(SnowPass,"FIRST SNOW PASS",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),
+        // Shut until the three fox lights are back in their lanterns (FoxfireMission).
+        new WorldArea(Shrine,"HIDDEN SHRINE",WorldAreaKind.ExpeditionSite,Meadow)
     }),Flat.Routes.Concat(new[]{
         new WorldRoute("plaza-isle","plaza",Isle,new(0,0,10),new(0,0,-13.6f),Radius:1.35f),
         new WorldRoute("isle-plaza",Isle,"plaza",new(0,0,-17.2f),new(0,0,6.8f),MathF.PI),
         new WorldRoute("meadow-birches",Meadow,Birches,new(-44,1.69f,30),new(0,.03f,18),MathF.PI),
         new WorldRoute("birches-meadow",Birches,Meadow,new(0,0,22.4f),new(-40.5f,1.42f,25.5f),1.2f),
         new WorldRoute("meadow-pass",Meadow,SnowPass,new(-61,16.45f,-51),new(0,.03f,18),MathF.PI),
-        new WorldRoute("pass-meadow",SnowPass,Meadow,new(0,0,22.4f),new(-57.5f,16.4f,-47.5f),.8f)
+        new WorldRoute("pass-meadow",SnowPass,Meadow,new(0,0,22.4f),new(-57.5f,16.4f,-47.5f),.8f),
+        new WorldRoute("meadow-shrine",Meadow,Shrine,new(-55.04f,1.02f,55.85f),new(0,.03f,18),MathF.PI),
+        new WorldRoute("shrine-meadow",Shrine,Meadow,new(0,0,22.4f),new(-51.2f,.95f,50.9f),2.486f)
     }));
 }
 

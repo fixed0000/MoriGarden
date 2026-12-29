@@ -57,6 +57,8 @@
     <Compile Include="../Scripts/CompactMissionState.cs" Link="CompactMissionState.cs" />
     <Compile Include="../Scripts/AnimalCatalog.cs" Link="AnimalCatalog.cs" />
     <Compile Include="../Scripts/AnimalInventory.cs" Link="AnimalInventory.cs" />
+    <Compile Include="../Scripts/TamagochiGenome.cs" Link="TamagochiGenome.cs" />
+    <Compile Include="../Scripts/TamagochiEditorDna.cs" Link="TamagochiEditorDna.cs" />
     <Compile Include="../Scripts/TamagochiMemory.cs" Link="TamagochiMemory.cs" />
     <Compile Include="../Scripts/TamagochiActivityHabits.cs" Link="TamagochiActivityHabits.cs" />
     <Compile Include="../Scripts/TamagochiSocialPartnerScorer.cs" Link="TamagochiSocialPartnerScorer.cs" />

@@ -150,11 +150,11 @@ public static class GardenArt
         return root;
     }
 
-    public static Node3D LifeShell(Node3D parent, bool egg)
+    public static Node3D LifeShell(Node3D parent, bool egg, TamagochiGenome? genome=null)
     {
         var root = new Node3D();
         parent.AddChild(root);
-        if (egg) GardenEgg.DrawShell(root,GardenEgg.Pigment("White"),new(.42f,.55f,.42f),.275f);
+        if (egg) GardenEgg.DrawShell(root,GardenEgg.Pigment(genome?.Colour.Shown is {} shown and not TamagochiGenome.Normal ? shown : "White"),new(.42f,.55f,.42f),.275f,genome?.Shiny.Shown==true);
         else
         {
             // The cocoon: a little larger than the Pet inside, wound round with soft threads.

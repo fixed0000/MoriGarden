@@ -51,6 +51,7 @@ internal static class SaveIntegrity
                 throw new ArgumentException("Invalid saved lineage. Existing Tamagochi were kept.");
             if(egg.Tamagochi!=null)Validate(egg.Tamagochi,depth+1);
         }
+        if(depth==0)TamagochiGenome.Settle(pet);
         foreach(var shell in pet.GardenEggShells)
         foreach(var half in new[]{shell.Lower,shell.Upper})
             if(half?.OwnerId is {} owner && (!ids.Contains(owner) || half.WornAtSeconds>pet.GardenSeconds ||

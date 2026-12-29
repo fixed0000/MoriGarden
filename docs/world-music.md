@@ -13,6 +13,7 @@ WorldMusicController owns one non-spatial player on the Music bus. WorldTravel a
 | Tamagochi Race | Ribbon Sprint (race.ogg) | 148 BPM | 1:43.784 | Saw lead, square synth, synth bass, bass-and-lead pad, tubular bells |
 | Tamagochi Karate | The Quiet Count (karate.ogg) | 132 BPM | 1:56.364 | Synth lead and pad, electric guitar, synth bass, synth brass |
 | Tamagochi Academy | First Lesson (tamagochi-academy.ogg) | 100 BPM | 2:33.600 | Flute, celesta, acoustic bass, choir pad, clarinet |
+| Hidden Shrine | Two Bows, Two Claps (hidden-shrine.ogg) | 54 BPM | 1:28.889 | Bamboo flute, koto, temple bell (synthesised, Tools/render_lead_sheets.py) |
 
 The eight Ogg recordings are original instrumental scores for MoriGarden, authored for this project in Tools/render_location_music.py. The source encodes separate melodic cells, harmonies, arrangements, rhythmic patterns and instrument programs. The GeneralUser GS instrument bank is by S. Christian Collins. Its [license v2.0](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt) permits distributing rendered music. The SoundFont itself is excluded. No Sonic recordings or melodies were used.
 

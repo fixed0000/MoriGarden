@@ -22,9 +22,9 @@ public partial class GardenGame
             SwitchZone(GardenZone.Lobby);SwitchZone(GardenZone.Garden);await Frames(3);SetPhysicsProcess(false);
             foreach(var item in TamagochiWear.All)if(!MeadowFindArt.Has(item.Id))throw new Exception("No model for "+item.Id);
             Check(TamagochiWear.All.Count(i=>!i.Hat)==5 && TamagochiWear.All.Count(i=>i.Hat)==6,"Five kinds of shoes and six hats, each with its own model");
-            shopColor=ShopShelves[3];Check(ShopWear?.Id=="Sneakers" && ShopShelf(shopColor)=="SHOES" && ShopItemLabel.Contains("4 stars"),"The shop has a shelf with shoes: "+ShopItemLabel);
+            shopColor=ShopShelves[4];Check(ShopWear?.Id=="Sneakers" && ShopShelf(shopColor)=="SHOES" && ShopItemLabel.Contains("4 stars"),"The shop has a shelf with shoes: "+ShopItemLabel);
             BuyShopItem();Check(pet.WearBag.Count==0,"Without stars there are no shoes");
-            pet.Stars=200;for(int i=0;i<TamagochiWear.All.Count;i++){shopColor=ShopShelves[3]+i;BuyShopItem();}
+            pet.Stars=200;for(int i=0;i<TamagochiWear.All.Count;i++){shopColor=ShopShelves[4]+i;BuyShopItem();}
             Check(TamagochiWear.All.All(i=>pet.WearCount(i.Id)==1) && pet.Stars==200-TamagochiWear.All.Sum(i=>i.Price),$"All eleven were bought for {TamagochiWear.All.Sum(i=>i.Price)} stars");
             TurnShelf(1);Check(ShopShelf(shopColor)=="EGGS","Up and Down turn to the next shelf");
             var egg=GardenResidents.Single(e=>e.Data.Id=="wear-0");var fern=egg.Tamagochi!;player.Position=egg.Position+Vector3.Back*1.2f;foreach(var other in GardenResidents)if(other!=egg)other.Position+=Vector3.Right*20;friend.Position=new(30,0,10);
@@ -57,7 +57,7 @@ public partial class GardenGame
                 {for(float t=0;t<at;t+=1/60f)ImportedTamagochi.FindPose(egg.Art,this,g,t,2.6f);camera.GlobalPosition=spot+new Vector3(.8f,.4f,1.0f);camera.LookAt(spot+Vector3.Up*.24f);await Shot("pose-"+g);}
                 ImportedTamagochi.EndFindPose(egg.Art,this);
                 foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=true;SetProcess(true);messageTime=0;
-                showBag=true;player.Position=spot+Vector3.Back*1.2f;UpdateUi();await Frames(6);await Shot("ui-wardrobe");showBag=false;shopOpen=true;shopColor=ShopShelves[4]+3;UpdateUi();await Frames(8);await Shot("ui-shop-hat");shopColor=ShopShelves[3]+3;UpdateUi();await Frames(8);await Shot("ui-shop-shoes");
+                showBag=true;player.Position=spot+Vector3.Back*1.2f;UpdateUi();await Frames(6);await Shot("ui-wardrobe");showBag=false;shopOpen=true;shopColor=ShopShelves[5]+3;UpdateUi();await Frames(8);await Shot("ui-shop-hat");shopColor=ShopShelves[4]+3;UpdateUi();await Frames(8);await Shot("ui-shop-shoes");
             }
             GD.Print($"WEAR_CHECK_OK: {checks} checks");GetTree().Quit();
         }

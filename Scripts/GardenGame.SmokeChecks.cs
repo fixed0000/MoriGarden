@@ -1430,14 +1430,14 @@ public partial class GardenGame
         pet.Stars=100;
         for (int i=0;i<FruitKinds.Special.Length;i++)
         {
-            shopColor=GardenEgg.Colors.Length+1+i;
+            shopColor=ShopEggs.Length+1+i;
             int before=pet.FruitCount(FruitKinds.Special[i]);
             BuyShopItem();
             if (pet.FruitCount(FruitKinds.Special[i])!=before+1) throw new Exception("New shop fruit was not added to the bag");
         }
         for (int i=0;i<FruitKinds.ShopSeeds.Length;i++)
         {
-            shopColor=GardenEgg.Colors.Length+1+FruitKinds.Special.Length+i;
+            shopColor=ShopEggs.Length+1+FruitKinds.Special.Length+i;
             BuyShopItem();
             if (pet.SeedCount(FruitKinds.ShopSeeds[i])<=0) throw new Exception("Tree seed could not be bought");
         }
@@ -1810,7 +1810,7 @@ public partial class GardenGame
 
     private void CheckHeartFruitAndCourtship()
     {
-        shopColor=GardenEgg.Colors.Length;
+        shopColor=ShopEggs.Length;
         pet.Stars=4;
         BuyShopItem();
         BuyShopItem();
@@ -1943,6 +1943,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--shrine-check")){RunShrineCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sand-check")){RunSandCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--beach-check")){RunBeachCheck();return true;}

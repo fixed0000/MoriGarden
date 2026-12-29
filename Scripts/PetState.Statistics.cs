@@ -46,7 +46,7 @@ public sealed partial class PetState
     // Not an automatic death/life-cycle system. Call only from a future explicit
     // reincarnation event; identity, age, relationships and achievements untouched.
     public void ReincarnateStatistics()
-    {EnsureStatistics();Statistics=Statistics!.Reborn();StatReincarnations=Math.Min(10000,StatReincarnations+1);}
+    {EnsureStatistics();Statistics=Statistics!.Reborn();if(Genome!=null)Genome.Raised="";StatReincarnations=Math.Min(10000,StatReincarnations+1);}
     public void TrainWithSpecies(string species,Random? random=null)
     {
         if(!CanAct)return;var effect=AnimalTraining.Find(species);random??=Random.Shared;

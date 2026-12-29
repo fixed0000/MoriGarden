@@ -70,9 +70,10 @@ class MemoryPanel(ttk.Frame):
         self.fresh = tk.StringVar()
         self.summary_label = ttk.Label(self, textvariable=self.summary, wraplength=650)
         self.summary_label.pack(fill='x')
-        self.fresh_label = ttk.Label(self, textvariable=self.fresh, wraplength=650, foreground='#555555')
+        self.fresh_label = ttk.Label(self, textvariable=self.fresh, wraplength=650, style='Soft.TLabel')
         self.fresh_label.pack(fill='x', pady=(2, 4))
-        self.bind('<Configure>', lambda e: (self.summary_label.configure(wraplength=max(250,e.width-12)), self.fresh_label.configure(wraplength=max(250,e.width-12))))
+        self.low = False
+        self.bind('<Configure>', self.fit)
         self.tabs = ttk.Notebook(self)
         self.tabs.pack(fill='both', expand=True)
         self.tabs.enable_traversal()
@@ -92,6 +93,18 @@ class MemoryPanel(ttk.Frame):
         self.tabs.select(min(browser.subtab, 3))
         self.tabs.bind('<<NotebookTabChanged>>', lambda _e: setattr(browser,'subtab',self.tabs.index(self.tabs.select())))
         self.refresh()
+
+    def fit(self, event):
+        """In a low window the lines above the tables are not wrapped, so that the tables keep their room."""
+        if event.widget is not self:
+            return
+        self.low = event.height < 340
+        wrap = 0 if self.low else max(250, event.width - 12)
+        self.summary_label.configure(wraplength=wrap)
+        self.fresh_label.configure(wraplength=wrap)
+        for panes in (w for page in self.pages.values() for w in page.winfo_children() if w.winfo_class() == 'TPanedwindow'):
+            if self.low and panes.winfo_height() > 40:
+                panes.sashpos(0, panes.winfo_height() * 3 // 5)
 
     @staticmethod
     def table(parent, columns, height=6):
@@ -291,7 +304,7 @@ class MemoryEditorMixin:
         host=notebook if notebook is not None else self.tabs
         self.memory_panel=MemoryPanel(host,browser)
         self.memory_target=self.selected
-        if notebook is not None:notebook.add(self.memory_panel,text='Memory')  # G.2B: a Diagnostics section
+        if notebook is not None:notebook.insert(next((i for i,tab in enumerate(notebook.tabs()) if notebook.tab(tab,'text')=='Runtime values'),'end'),self.memory_panel,text='Memory')  # G.2B: a Diagnostics section
         else:self.tabs.insert(3,self.memory_panel,text='Memory')
 
     def refresh_memory(self):

@@ -204,7 +204,7 @@ class LearnedEditorMixin:
                 buttons.grid(row=row, column=4)
                 ttk.Button(buttons, text="Reset", width=5, command=lambda k=key: self.reset_learned(k)).pack(side="left")
                 ttk.Button(buttons, text="Neutral", width=7, command=lambda k=key: self.neutral_learned(k)).pack(side="left")
-                label = ttk.Label(inner, textvariable=meta, wraplength=410, foreground="#555555")
+                label = ttk.Label(inner, textvariable=meta, wraplength=410, style="Soft.TLabel")
                 label.grid(row=row+1, column=0, columnspan=5, sticky="w", pady=(0, 6))
                 labels.append(label)
                 value.trace_add("write", lambda *_a, k=key: self.learned_entry_changed(k))

@@ -134,7 +134,7 @@ for ident in ids[:4]:
 log(ok, "switching between several Tamagochi shows each one's own values")
 shot("after-general", "General", "Joy")
 shot("after-personality", "Personality")
-shot("after-not-implemented", "DNA")
+shot("after-dna", "DNA")
 
 # 2. Stats: a preset edits Run only; Points, Level and Grade are sent as their own fields.
 resident = ids[1]

@@ -349,7 +349,7 @@ public partial class GardenGame
                 var seat=new Node3D{Name="Pupil_"+s.TamagochiId,Position=SeatPoint(s)};
                 pupils.AddChild(seat);
                 string color=s.TamagochiId=="main" ? "Default" : pet.GardenEggs.FirstOrDefault(e=>e.Id==s.TamagochiId)?.Color ?? "Default";
-                var art=s.TamagochiId=="main" ? GardenArt.Creature(seat,false,tamagochi.Form) : GardenEgg.BuildTamagochiArt(seat,tamagochi,color);
+                var art=GardenEgg.BuildTamagochiArt(seat,tamagochi,color);
                 if(s.TamagochiId=="main")ImportedTamagochi.ApplyDevelopment(art,tamagochi);
                 art.Name="Art";
                 ClassLabel(seat,tamagochi.Name,new(0,.66f,0),GardenArt.Cream);

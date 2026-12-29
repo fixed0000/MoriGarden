@@ -28,7 +28,7 @@ public partial class GardenGame
         while(pet.GardenEggs.Any(e=>e.Id==child.Id))child.Id=Guid.NewGuid().ToString("N");
         pet.GardenEggs.Add(child);
         AddResidentNode(child,position);
-        Notify($"A {child.Color.ToLowerInvariant()} egg appeared!");Save();
+        Notify($"A {(child.Tamagochi!.Genome!.Shiny.Shown ? "shiny " : "")}{TamagochiGenome.ColourTitle(child.Color).ToLowerInvariant()} egg appeared!");Save();
     }
 
     private void EnsureGardenTrees()
@@ -154,9 +154,13 @@ public partial class GardenGame
     private string ShopItemLabel => ShopWear is {} wear ? $"{wear.Title} · {wear.Price} stars"+(pet.WearCount(wear.Id) is >0 and var have ? $"   (in bag {have})" : "") : HeartFruitSelected ? $"Heart Fruit · {HeartFruitPrice} stars" :
         ShopFruitIndex>=0 && ShopFruitIndex<FruitKinds.Special.Length ? $"{FruitKinds.Special[ShopFruitIndex]} · 2 stars" :
         ShopSeedIndex>=0 && ShopSeedIndex<FruitKinds.ShopSeeds.Length ? $"{FruitKinds.ShopSeeds[ShopSeedIndex]} Seed · 3 stars" :
-        $"{GardenEgg.Colors[Math.Clamp(shopColor,0,GardenEgg.Colors.Length-1)]} egg · {EggPrice} stars";
+        ShopEggs[Math.Clamp(shopColor,0,ShopEggs.Length-1)] is var egg ? $"{EggTitle(egg)} egg · {PriceOf(egg)} stars" : "";
 
-    private const int EggPrice=3;
+    private const int EggPrice=3,ShinyEggPrice=12;
+    // Every colour, first plain, then shiny. What comes out of a shop egg is pure: both its colour genes are the same.
+    private static readonly (string Color,bool Shiny)[] ShopEggs=new[]{false,true}.SelectMany(shiny=>GardenEgg.Colors.Select(color=>(color,shiny))).ToArray();
+    private static string EggTitle((string Color,bool Shiny) egg)=>(egg.Shiny ? "Shiny " : "")+TamagochiGenome.ColourTitle(egg.Color);
+    private static int PriceOf((string Color,bool Shiny) egg)=>egg.Shiny ? ShinyEggPrice : EggPrice;
     private void BuyShopItem()
     {
         if(ShopWear is {} wear){BuyWear(wear);return;}
@@ -195,11 +199,11 @@ public partial class GardenGame
             return;
         }
         if (pet.GardenEggs.Count>=12) { Notify("The garden is full."); return; }
-        if (pet.Stars<EggPrice) { Notify("Earn stars in the stadium to buy an egg."); return; }
-        string color=GardenEgg.Colors[shopColor];
-        pet.Stars-=EggPrice;
-        pet.GardenEggs.Add(new GardenEggState { Color=color,X=-2-pet.GardenEggs.Count%4*.85f,Z=6+pet.GardenEggs.Count/4*.95f });
-        Notify($"{color} egg delivered to the garden.");
+        var chosen=ShopEggs[shopColor];
+        if (pet.Stars<PriceOf(chosen)) { Notify("Earn stars in the stadium to buy an egg."); return; }
+        pet.Stars-=PriceOf(chosen);
+        pet.GardenEggs.Add(new GardenEggState { Color=chosen.Color,Tamagochi=GardenEgg.Newborn(chosen.Color,chosen.Shiny,true),X=-2-pet.GardenEggs.Count%4*.85f,Z=6+pet.GardenEggs.Count/4*.95f });
+        Notify($"{EggTitle(chosen)} egg delivered to the garden.");
         Save();
     }
 

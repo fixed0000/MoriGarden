@@ -11,7 +11,7 @@ public static class SaveStore
     public static PetState Load(string path, out string message)
     {
         message = "";
-        if (!File.Exists(path) && !File.Exists(path+".bak") && !HasExistingData(path)) return PetState.NewEgg();
+        if (!File.Exists(path) && !File.Exists(path+".bak") && !HasExistingData(path)) return PetState.FirstEgg();
         try { return Read(path); }
         catch (Exception ex) when(ex is UnsupportedPersonalitySchemaException or UnsupportedLearnedPreferencesSchemaException or UnsupportedActivityHabitsSchemaException)
         { throw new SaveLoadException(ex.Message,ex); }

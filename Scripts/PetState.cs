@@ -223,6 +223,7 @@ public sealed partial class PetState
         SpendEnergy(10,"race result");
     }
 
+    public static string RankGift(string specialization)=>specialization is "Swim" or "Fly" or "Run" or "Power" ? specialization : "Stamina";
     public bool Evolve()
     {
         if (IsEgg || InCocoon || grown!=Child || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
@@ -230,7 +231,8 @@ public sealed partial class PetState
         // The cocoon looks back at everything the child practised; from here on the specialization never changes.
         specialization=DominantAbility;grown=Adult;SettleLook();
         AdultSeconds=0;EvolutionFoodSeconds=0;
-        Statistics!.Promote(specialization==Normal ? "Stamina" : specialization);
+        // One rank up in what it has become good at, once in a life, and with it the gene that shows.
+        string gift=RankGift(specialization);if(Genome is not {Raised.Length:>0}){Statistics!.Promote(gift);Genome?.Raise(gift);}
         return true;
     }
 

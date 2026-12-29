@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 
 namespace Mori;
 
-internal sealed class TamagochiEditorBridge
+internal sealed partial class TamagochiEditorBridge
 {
     private readonly string directory;
     private readonly string session=Guid.NewGuid().ToString("N");
@@ -89,7 +89,7 @@ internal sealed class TamagochiEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "create" or "player")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "genome" or "create" or "player")))
                         throw new ArgumentException("Unknown editor request section.");
                     if(request.ContainsKey("player"))
                     {
@@ -198,6 +198,9 @@ internal sealed class TamagochiEditorBridge
                                 default:throw new ArgumentException("Unknown cocoon.");
                             }
                         }
+                        // G.10: the alleles and what shows of them; the abilities themselves stay as they are.
+                        var owned=target=="main" ? null : roster["main"].GardenEggs.Find(e=>e.Id==target);
+                        TamagochiEditorDna.Apply(next,owned?.Color ?? TamagochiGenome.Normal,Section("genome"));
                         // Prepare shared relationships independently, including resident-target requests.
                         List<TamagochiRelationship>? preparedLinks=null;
                         TamagochiRelationship? preparedLink=null;
@@ -229,6 +232,8 @@ internal sealed class TamagochiEditorBridge
                             if(live==null)roster["main"].SocialLinks.Add(preparedLink);
                             else {live.Score=preparedLink.Score;live.ReverseScore=preparedLink.ReverseScore;live.Met=preparedLink.Met;live.Introduced=preparedLink.Introduced;live.Partner=preparedLink.Partner;}
                         }
+                        // The colour kept beside a resident is always the one its genes show.
+                        if(owned!=null && request.ContainsKey("genome"))owned.Color=next.Genome!.Colour.Shown;
                         updated=next;
                         EditedTarget=target;
                         roster[target]=next;
@@ -246,10 +251,11 @@ internal sealed class TamagochiEditorBridge
         var tamagochi=roster.Select(entry=>new { id=entry.Key,
             // G.2B: the roster row (name, shell colour, life stage, last area) and the G.2A courtship
             // lifecycle of the PetState (the garden adds its flowers and pair under navigation).
-            summary=new{name=entry.Value.Name,color=entry.Key=="main" ? "White" : ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key)?.Color ?? "",
+            summary=new{name=entry.Value.Name,color=TamagochiGenome.ColourTitle(TamagochiGenome.Of(entry.Value,ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key)?.Color ?? TamagochiGenome.Normal).Colour.Shown),
                 stage=entry.Value.LifeStage,location=entry.Value.History.LastArea.Length>0 ? entry.Value.History.LastArea : "unknown",
                 parents=ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key)?.ParentIds ?? Array.Empty<string>(),
                 children=ownerState.GardenEggs.Where(e=>e.ParentIds?.Contains(entry.Key)==true).Select(e=>e.Id).ToArray()},
+            genome=TamagochiEditorDna.Capture(entry.Value,ownerState.GardenEggs.FirstOrDefault(e=>e.Id==entry.Key),roster),
             courtship=new{phase=entry.Value.CourtshipPhase,readiness=entry.Value.CourtshipReadiness,blooming=entry.Value.CourtshipBlooming,
                 secondsLeft=entry.Value.CourtshipBlooming ? entry.Value.CourtshipReadiness/TamagochiPhysiology.BloomDecayPerSecond : 0f,
                 secondsToReady=!entry.Value.CourtshipBlooming && entry.Value.CanAct ? Math.Max(0,100-entry.Value.CourtshipReadiness)/TamagochiPhysiology.CourtshipPerSecond : 0f,
@@ -308,7 +314,7 @@ internal sealed class TamagochiEditorBridge
         var academy=new { activeSeconds=ownerState.Academy.ActiveSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
             scheduleSeconds=AcademyConfig.Default.ScheduleSeconds,seats=AcademyConfig.Default.Seats,pupils=ownerState.Academy.Students.Count,
             currentLesson=scheduled.Id,currentTitle=scheduled.Title,nextChangeIn=TamagochiAcademy.NextChangeIn(ownerState) };
-        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,healthCatalog,tamagochi });
+        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,dnaCatalogue=TamagochiEditorDna.Catalogue(),publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,healthCatalog,tamagochi });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.
@@ -350,7 +356,7 @@ internal sealed class TamagochiEditorBridge
         string folder=Path.Combine(directory,"drawing-previews");
         var album=pet.Drawings.OrderByDescending(r=>r.CreatedAt).ThenByDescending(r=>r.Id,StringComparer.Ordinal).Select(r=>
         {
-            string file=Path.Combine(folder,$"{Safe(r.Id)}-v{r.Version}.png");
+            string file=Path.Combine(folder,$"{Safe(r.Id)}-v{r.Version}-chalk.png");
             if(!writtenPreviews.Contains(file))
             {
                 try

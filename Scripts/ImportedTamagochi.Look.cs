@@ -20,7 +20,7 @@ public partial class ImportedTamagochi
     internal static Color IrisFor(string eggColor)=>new(eggColor switch
     {
         "Red"=>"2f7f6f", "Orange"=>"1f6f8f", "Yellow"=>"7a3f9a", "Green"=>"c9502f", "Cyan"=>"b8385f", "Blue"=>"e0902a",
-        "Purple"=>"3fae8a", "Pink"=>"2f8f5b", "Brown"=>"1f7fa8", "Gray"=>"d9861c", "Black"=>"d9a12c", "White"=>"3d62c9", _=>"2c2b38"
+        "Purple"=>"3fae8a", "Pink"=>"2f8f5b", "Brown"=>"1f7fa8", "Gray"=>"d9861c", "Black"=>"d9a12c", "White"=>"3d62c9", "Lime Green"=>"8a3f9e", _=>"2c2b38"
     });
     // Parts that keep their own colours when the body is painted.
     internal static bool IsFacePart(string name)=>name.Contains("Eye") || name.Contains("Blush");
@@ -61,8 +61,9 @@ public partial class ImportedTamagochi
     {
         if(art is not ImportedTamagochi model)return;
         look.Iris=model.irisColor.ToHtml(false);look.Size=model.Scale.Y;look.Wide=model.development.X;look.Tall=model.development.Y;
-        if(model.look.Grown){look.Crest=model.look.Stage==PetState.Chaos ? PetState.Chaos : model.look.Type;look.Mood=model.look.Mood;look.CrestColour=model.look.Colours(model.pigment).Crest.ToHtml(false);}
-        if(model.look.Grown && model.pigment==null){var (main,paws,_)=model.look.Colours(null);look.Body=main.ToHtml(false);look.Paws=paws.ToHtml(false);}
+        if(model.look.Grown){look.Crest=model.look.Stage==PetState.Chaos ? PetState.Chaos : model.look.Type;look.Mood=model.look.Mood;}
+        if(FirstModel)return;
+        var (main,paws,crest)=model.look.Colours(model.coat);look.Body=main.ToHtml(false);look.Paws=paws.ToHtml(false);if(model.look.Grown)look.CrestColour=crest.ToHtml(false);
     }
     private Color irisColor=DefaultIris;
     // TamagochiLookReview: no blinking in still pictures.

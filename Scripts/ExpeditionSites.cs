@@ -9,14 +9,14 @@ namespace Mori;
 internal sealed record ExpeditionSite(Rect2 Bounds,Func<float,float,float> Height,NaturalWaterBody Water,Vector2[] Landmarks,Action<Node3D> Build,Vector3 Arrival)
 {
     internal static readonly IReadOnlyDictionary<string,ExpeditionSite> All=new Dictionary<string,ExpeditionSite>(StringComparer.Ordinal)
-    { [WorldCatalog.Birches]=BirchGrove.Site,[WorldCatalog.SnowPass]=SnowPass.Site,[WorldCatalog.Cove]=CoastalCove.Site };
+    { [WorldCatalog.Birches]=BirchGrove.Site,[WorldCatalog.SnowPass]=SnowPass.Site,[WorldCatalog.Shrine]=BambooShrine.Site,[WorldCatalog.Cove]=CoastalCove.Site };
     internal static ExpeditionSite? Of(string? area)=>area!=null && All.TryGetValue(area,out var site) ? site : null;
     // Dry ground has no water at all, but the walkers always ask for one.
     internal static NaturalWaterBody Dry(string id,Rect2 bounds,Func<float,float,float> height)=>new(id,bounds,-50,height,Area:_=>false);
 
     // The gates in the meadow keep some free ground around them.
     internal static readonly (string Title,Vector2 At)[] MeadowGates={("Birches",new(-44,30)),("Snow pass",new(-61,-51))};
-    internal static bool Reserved(Vector2 at,float extra)=>MeadowGates.Any(g=>g.At.DistanceTo(at)<2.7f+extra);
+    internal static bool Reserved(Vector2 at,float extra)=>MeadowGates.Any(g=>g.At.DistanceTo(at)<2.7f+extra) || FoxfireMission.Gate.DistanceTo(at)<5.4f+extra;
 
     // ---- Shared by the places ----
     internal static StaticBody3D Solid(Node3D root,Shape3D shape,Transform3D at)

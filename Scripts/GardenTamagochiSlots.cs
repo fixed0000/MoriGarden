@@ -16,7 +16,7 @@ internal static class GardenTamagochiSlots
         void Put(GardenEggState egg,int slot)
         {
             if(slot<0 || slot>=Capacity || slots[slot].Id!=null)throw new ArgumentException("Invalid or duplicate garden slot.");
-            slots[slot]=new(slot,egg.Id,egg.Tamagochi is {} state ? state.Name+(egg.Hatched ? "" : " (Egg)") : egg.Color+" Egg",!egg.Hatched);
+            slots[slot]=new(slot,egg.Id,egg.Tamagochi is {} state ? state.Name+(egg.Hatched ? "" : " (Egg)") : TamagochiGenome.ColourTitle(egg.Color)+" Egg",!egg.Hatched);
         }
         foreach(var egg in root.GardenEggs.Where(e=>e.Slot.HasValue))Put(egg,egg.Slot!.Value);
         foreach(var egg in root.GardenEggs.Where(e=>!e.Slot.HasValue))
@@ -31,7 +31,7 @@ internal static class GardenTamagochiSlots
         var state=kind=="egg" ? PetState.NewEgg() : new PetState();
         if(kind=="tamagochi"){state.InitializeFreshStatistics();state.InitializeFreshPersonality();}
         state.GardenEggs.Clear(); // A resident is not another garden owner.
-        state.Name="New Tamagochi";
+        state.Name="New Tamagochi";state.EnsureStatistics();state.Genome=TamagochiGenome.Fresh(state.Statistics!,"White",false,Random.Shared);
         var entry=new GardenEggState{Slot=slot,Color="White",Tamagochi=state,Hatched=kind=="tamagochi",X=-2-(slot%4)*.85f,Z=6+(slot/4)*.95f};
         while(root.GardenEggs.Any(e=>e.Id==entry.Id))entry.Id=Guid.NewGuid().ToString("N");
         return entry;

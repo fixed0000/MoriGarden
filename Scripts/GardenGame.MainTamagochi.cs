@@ -10,8 +10,9 @@ namespace Mori;
 // layer as every resident (TamagochiInteractionLayer). Only these data differ.
 public partial class GardenGame
 {
-    // The main Tamagochi's real colour: its model is not painted (the unpainted model is white).
-    internal const string MainTamagochiColor="White";
+    // The colour of its shells and of what is said about it: that of its genes; an unpainted (Normal) first Pet came from a white egg.
+    internal string MainTamagochiColor=>pet.Genome?.Colour.Shown is {} shown and not TamagochiGenome.Normal ? shown : "White";
+    private bool MainUnpainted=>pet.Genome?.Colour.Shown is null or TamagochiGenome.Normal;
 
     private sealed class MainTamagochiOwner(GardenGame game) : ITamagochiLayerOwner
     {
@@ -20,7 +21,7 @@ public partial class GardenGame
         public PetState? State=>game.pet;
         public bool Hatched=>!game.pet.IsEgg;
         public string Id=>"main";
-        public string Color=>MainTamagochiColor;
+        public string Color=>game.MainTamagochiColor;
         public ITamagochiAutonomyLocation Location=>game;
         public Node3D World=>game.world;
         public GardenActivityAdapter Adapter=>game.MainActivity;

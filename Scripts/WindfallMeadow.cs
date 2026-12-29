@@ -270,6 +270,7 @@ internal static partial class WindfallMeadow
         foreach(var camp in Campfire.Places)occupied.Add((camp.At,2.5f));
         foreach(var bush in BerryBush.Places)occupied.Add((bush.At,1.2f));
         foreach(var gate in ExpeditionSite.MeadowGates)occupied.Add((gate.At,2.4f));
+        occupied.Add((FoxfireMission.Gate,5));
         foreach(var discovery in root.GetChildren().OfType<DiscoveryInterest>())
             occupied.Add((new(discovery.Position.X,discovery.Position.Z),1.75f));
         DressHabitats(models,ForestCover,occupied,positions,ruinsFootprint,AddObstacle,bark,stone);
@@ -277,6 +278,7 @@ internal static partial class WindfallMeadow
         foreach(var body in collisionCells.Values)root.AddChild(body);
         models.Flush();
         GreenhouseArt.MeadowEntrance(root);
+        var lights=new FoxfireMission { Name="PlaceMission" };root.AddChild(lights);lights.BuildParts();
         foreach(var (p,size) in new[]{(new Vector3(-101,17,0),new Vector3(2,40,164)),(new Vector3(101,17,0),new Vector3(2,40,164)),
             (new Vector3(0,17,-81),new Vector3(204,40,2)),(new Vector3(0,17,81),new Vector3(204,40,2))})
         {

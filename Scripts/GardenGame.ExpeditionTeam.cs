@@ -48,6 +48,7 @@ public partial class GardenGame
         if(pet.Expedition.LastTeamIds.Count==0 && ExpeditionRoster.Free(pet).FirstOrDefault() is {} first)
             pet.Expedition.LastTeamIds.Add(first.Id);
         friend.Visible=false;
-        expeditionTeam=new(world,pet,player.Position);
+        // Only wild Pets live at the Hidden Shrine: the own ones wait at the gate and come along again on the way back.
+        expeditionTeam=new(world,pet,player.Position,members:travel.ExpeditionArea==WorldCatalog.Shrine ? System.Array.Empty<string>() : null);
     }
 }

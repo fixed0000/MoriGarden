@@ -12,10 +12,16 @@ public partial class TamagochiLookReview : Node3D
     private readonly Camera3D camera=new(){Current=true,Fov=24};
     private Node3D stage=null!;
     private static PetState State(string form="seed")=>new(){Run=600,Energy=100,Form=form,GardenSeconds=form=="seed" ? 0 : 20000};
-    private ImportedTamagochi Put(string color,float x,float turn,string form="seed",TamagochiMouth mouth=TamagochiMouth.Down,float z=0,string? stageOfLife=null,float alignment=0)
+    private ImportedTamagochi Put(string color,float x,float turn,string form="seed",TamagochiMouth mouth=TamagochiMouth.Down,float z=0,string? stageOfLife=null,float alignment=0,bool? twoTone=null,bool shiny=false)
     {
         var actor=new Node3D{Position=new(x,0,z),RotationDegrees=new(0,turn,0)};stage.AddChild(actor);
-        var state=State(form);if(stageOfLife!=null)state.Stage=stageOfLife;state.AlignmentValue=alignment;var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,color);ImportedTamagochi.ApplyDevelopment(art,state);
+        var state=State(form);if(stageOfLife!=null)state.Stage=stageOfLife;state.AlignmentValue=alignment;
+        if(twoTone is bool two)
+        {
+            var genes=TamagochiGenome.Founder(state,color);string tone=two ? TamagochiGenome.Two : TamagochiGenome.Mono;
+            genes.Tone=new(tone,tone,tone);genes.Shiny=new(shiny,shiny,shiny);state.Genome=genes;
+        }
+        var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,color);ImportedTamagochi.ApplyDevelopment(art,state);
         ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);ImportedTamagochi.SetBornMouth(art,mouth);art.HoldBlink();return art;
     }
     public override async void _Ready()
@@ -36,9 +42,27 @@ public partial class TamagochiLookReview : Node3D
                 for(int i=0;i<4;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(Path.Combine(folder,name+".png"));
             }
+            // The coats: every colour (from left to right), Mono-tone, Two-tone, shiny Mono-tone and shiny Two-tone (from the back row).
+            foreach(var (name,form,life,mood) in new[]{("child","seed","Child",0f),("adult","comet","Adult",0f),("chaos","comet","Chaos",80f)})for(int half=0;half<2;half++)
+                await Shot($"coats-{name}-{half+1}",new(0,2.5f,5.6f),new(0,.18f,.05f),26,()=>
+                {
+                    for(int row=0;row<4;row++)for(int i=0;i<7;i++)
+                        Put(TamagochiGenome.Colours[half*7+i],(i-3)*(life=="Child" ? .56f : .66f),12,form,z:(row-1.5f)*.78f,stageOfLife:life,alignment:mood,twoTone:row%2==1,shiny:row>=2);
+                });
+            // Shiny in every specialization and all three moods; the shells of the shop.
+            await Shot("coats-types",new(0,1.7f,5.4f),new(0,.22f,0),25,()=>
+            {
+                var types=new[]{"bloom","tide","comet","swift","stone"};string[] colours={"Red","Cyan","Lime Green","Purple","Orange"};
+                for(int row=0;row<2;row++)for(int i=0;i<5;i++)Put(colours[i],(i-2)*.80f,20,types[i],z:row==0 ? -.75f : .35f,stageOfLife:"Adult",alignment:new[]{0f,80f,-80f}[i%3],twoTone:true,shiny:row==1);
+            });
+            await Shot("shells",new(0,1.5f,4.6f),new(0,.2f,0),24,()=>
+            {
+                for(int row=0;row<4;row++)for(int i=0;i<7;i++){var holder=new Node3D{Position=new((i-3)*.42f,0,(row-1.5f)*.46f)};stage.AddChild(holder);GardenEgg.DrawShell(holder,GardenEgg.Pigment(TamagochiGenome.Colours[(row%2)*7+i]),new(.31f,.43f,.31f),.215f,row>=2);}
+            });
+            if(OS.GetEnvironment("MORI_LOOK")=="coats"){GD.Print("TAMAGOCHI_LOOK_OK: "+folder);GetTree().Quit();return;}
             await Shot("sides",new(0,.5f,4.0f),new(0,.26f,0),24,()=>{foreach(var (x,a) in new[]{(-1.05f,0f),(-.35f,38f),(.35f,90f),(1.05f,180f)})Put("Default",x,a);});
             await Shot("face",new(.18f,.42f,1.5f),new(0,.27f,0),24,()=>Put("Default",0,0));
-            await Shot("colours",new(0,1.7f,4.4f),new(0,.22f,-.2f),24,()=>{for(int i=0;i<GardenEgg.Colors.Length;i++)Put(GardenEgg.Colors[i],(i%6-2.5f)*.52f,-6*(i%6-2.5f),mouth:(TamagochiMouth)(i%3),z:i<6 ? -.75f : .35f);});
+            await Shot("colours",new(0,1.7f,4.4f),new(0,.22f,-.2f),24,()=>{for(int i=0;i<GardenEgg.Colors.Length;i++)Put(GardenEgg.Colors[i],(i%7-3)*.48f,-6*(i%7-3),mouth:(TamagochiMouth)(i%3),z:i<7 ? -.75f : .35f);});
             // Growing up: a child, the five adults it can become, the Chaos form.
             var forms=new[]{("bloom","Normal"),("tide","Swim"),("comet","Fly"),("swift","Run"),("stone","Power")};
             foreach(var (name,turn) in new[]{("growth",20f),("growth-side",90f)})await Shot(name,new(0,.62f,4.4f),new(0,.30f,0),24,()=>

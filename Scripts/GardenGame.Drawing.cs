@@ -47,7 +47,8 @@ public partial class GardenGame
         var art=id=="main" ? friendArt : GardenResidents.FirstOrDefault(e=>e.Data.Id==id)?.Art;
         var look=PetLook.Plain(DrawingTint(id));look.Child=!state.Grown;look.Size=TamagochiFigure.Of(state).Size;
         if(id!="main")look.Iris=ImportedTamagochi.IrisFor(pet.GardenEggs.First(e=>e.Id==id).Color).ToHtml(false);
-        if(id=="main" && MainTamagochiColor=="White" && !ImportedTamagochi.FirstModel){look.Body=ImportedTamagochi.DefaultSkin.ToHtml(false);look.Paws=ImportedTamagochi.DefaultPaws.ToHtml(false);}
+        else if(!MainUnpainted)look.Iris=ImportedTamagochi.IrisFor(MainTamagochiColor).ToHtml(false);
+        if(id=="main" && MainUnpainted && !ImportedTamagochi.FirstModel){look.Body=ImportedTamagochi.DefaultSkin.ToHtml(false);look.Paws=ImportedTamagochi.DefaultPaws.ToHtml(false);}
         ImportedTamagochi.ReadLook(art is {} shown && GodotObject.IsInstanceValid(shown) ? shown : null,look);
         look.Mouth=(int)ImportedTamagochi.MouthOf(id,state);
         return look;
@@ -61,7 +62,7 @@ public partial class GardenGame
             foreach(var mesh in art.FindChildren("*","MeshInstance3D",true,false).OfType<MeshInstance3D>().Where(m=>m.Name.ToString().Contains("Body") || m.Name.ToString().StartsWith("Head_")))
                 if(mesh.GetActiveMaterial(0) is BaseMaterial3D {AlbedoTexture:null} material && material.AlbedoColor.V<.97f && material.AlbedoColor.S>.12f)
                     return material.AlbedoColor.ToHtml(false);
-        if(id=="main" && !ImportedTamagochi.FirstModel)return ImportedTamagochi.DefaultSkin.ToHtml(false);
+        if(id=="main" && MainUnpainted && !ImportedTamagochi.FirstModel)return ImportedTamagochi.DefaultSkin.ToHtml(false);
         string color=id=="main" ? MainTamagochiColor : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Color ?? "White";
         return GardenEgg.Pigment(color).ToHtml(false);
     }

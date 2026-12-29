@@ -7,9 +7,11 @@ from tkinter import messagebox, ttk
 from uuid import uuid4
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tamagochi_personality_editor import PersonalityEditorMixin, LEGACY
+from tamagochi_personality_editor import PersonalityEditorMixin, LEGACY, TRAITS
 from tamagochi_learned_editor import LearnedEditorMixin
 from tamagochi_memory_view import MemoryEditorMixin
+from tamagochi_dna_editor import DnaEditorMixin, DNA_HELP
+from tamagochi_editor_theme import Theme, AMBER, CARD, INK, PAPER, SOFT
 from tamagochi_editor_catalog import (HEALTH_HELP, LESSONS_HELP, PARAMETERS, TABS, NOT_IMPLEMENTED, STATISTICS, HIDDEN_STATS, STAT_FIELDS, STAT_HELP,
                                  PLAYER_HELP, describe)
 
@@ -153,21 +155,29 @@ def expedition_lines(expedition):
 class RosterList:
     """G.2B: the always-visible roster (name, colour, stage, location) with the Listbox interface the
     editor and its checks use (indices, curselection, selection_set, nearest, bbox)."""
-    COLUMNS = (("name", "Name", 112), ("color", "Color", 50), ("stage", "Stage", 70), ("location", "Location", 78))
+    COLUMNS = (("name", "Name", 128), ("color", "Color", 62), ("stage", "Stage", 48), ("location", "Location", 58))
 
     def __init__(self, parent):
         self.frame = ttk.Frame(parent)
-        self.tree = ttk.Treeview(self.frame, columns=[c for c, _, _ in self.COLUMNS], show="headings",
+        self.tree = ttk.Treeview(self.frame, columns=[c for c, _, _ in self.COLUMNS], show="tree headings",
                                  selectmode="browse", height=12)
+        self.tree.column("#0", width=44, minwidth=44, stretch=False)
         for key, title, width in self.COLUMNS:
-            self.tree.heading(key, text=title)
+            self.tree.heading(key, text=title, anchor="w")
             self.tree.column(key, width=width, minwidth=40, stretch=key == "name")
         scroll = ttk.Scrollbar(self.frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
-        self.tree.tag_configure("empty", foreground="#8a8a8a")
+        self.tree.tag_configure("empty", foreground="#b9ac9b")
         self.programmatic = None
+        # In a narrow window the name matters most.
+        self.tree.bind("<Configure>", lambda e: self.show_columns(e.width))
+
+    def show_columns(self, width):
+        shown = ("name", "color", "stage", "location") if width >= 300 else ("name", "stage") if width >= 215 else ("name",)
+        if tuple(self.tree["displaycolumns"]) != shown:
+            self.tree.configure(displaycolumns=shown)
 
     def pack(self, **kw):
         self.frame.pack(**kw)
@@ -185,6 +195,12 @@ class RosterList:
         item = self.rows()[index]
         if tuple(self.tree.item(item, "values")) != tuple(str(v) for v in values):
             self.tree.item(item, values=values, tags=("empty",) if empty else ())
+
+    def picture(self, index, image):
+        """The small portrait in front of the name (kept alive by the theme)."""
+        item = self.rows()[index]
+        if str(self.tree.item(item, "image") or "") != f"['{image}']" and tuple(self.tree.item(item, "image") or ()) != (str(image),):
+            self.tree.item(item, image=image or "")
 
     def curselection(self):
         rows = self.rows()
@@ -228,12 +244,13 @@ class ScrollPage(ttk.Frame):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
-        bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.configure(style="Ground.TFrame")
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=PAPER)
+        bar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview, style="Ground.Vertical.TScrollbar")
         self.canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.body = ttk.Frame(self.canvas, padding=(8, 6))
+        self.body = ttk.Frame(self.canvas, padding=(2, 0, 6, 6), style="Ground.TFrame")
         window = self.canvas.create_window((0, 0), window=self.body, anchor="nw")
         self.body.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(window, width=e.width))
@@ -241,8 +258,16 @@ class ScrollPage(ttk.Frame):
             widget.bind("<Enter>", lambda _e: self.canvas.bind_all("<MouseWheel>", self.wheel))
             widget.bind("<Leave>", lambda _e: self.canvas.unbind_all("<MouseWheel>"))
 
+    def show(self, widget):
+        """Scrolls until the widget is in sight."""
+        self.update_idletasks()
+        top = widget.winfo_rooty() - self.body.winfo_rooty()
+        whole = max(1, self.body.winfo_height())
+        self.canvas.yview_moveto(max(0, top - 60) / whole)
+
     def wheel(self, event):
-        if self.canvas.winfo_exists():
+        # Over an open list or a text the wheel belongs to that; a page that fits stays where it is.
+        if self.canvas.winfo_exists() and self.canvas.yview() != (0.0, 1.0):
             self.canvas.yview_scroll(int(-event.delta / 120), "units")
 
 
@@ -250,18 +275,18 @@ class Section(ttk.Frame):
     """A collapsible group of fields (header click folds it)."""
 
     def __init__(self, parent, title, open_=True, note=None):
-        super().__init__(parent)
+        super().__init__(parent, style="Card.TFrame", padding=(10, 6, 10, 8))
         self.title = title
         self.opened = tk.BooleanVar(value=open_)
         self.header = ttk.Button(self, style="Section.TButton", command=self.toggle)
-        self.header.pack(fill="x", pady=(6, 2))
-        self.body = ttk.Frame(self, padding=(14, 2, 4, 6))
+        self.header.pack(fill="x")
+        self.body = ttk.Frame(self, padding=(10, 2, 4, 4))
         if note:
-            ttk.Label(self.body, text=note, foreground="#6a6a6a", wraplength=520, justify="left").grid(
+            ttk.Label(self.body, text=note, style="Soft.TLabel", wraplength=520, justify="left").grid(
                 row=0, column=0, columnspan=4, sticky="w", pady=(0, 4))
         self.body.columnconfigure(1, weight=1)
         self.refresh()
-        self.pack(fill="x", anchor="n")
+        self.pack(fill="x", anchor="n", pady=(0, 8))
 
     def refresh(self):
         self.header.configure(text=("▾ " if self.opened.get() else "▸ ") + self.title)
@@ -278,7 +303,7 @@ class Section(ttk.Frame):
         return self.body.grid_size()[1]
 
 
-class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
+class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMixin):
     def __init__(self, window):
         self.window = window
         personal = Path(os.environ["APPDATA"]) / "Godot" / "app_userdata" / "Mori · маленький сад"
@@ -300,41 +325,27 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.connection_state = "Connecting"
         self.started_ms = time.time() * 1000
         window.title("Mori — Tamagochi Editor · " + profile)
-        window.geometry("1240x760")
+        window.geometry(f"{min(1400, max(1000, window.winfo_screenwidth() - 80))}x{min(860, max(640, window.winfo_screenheight() - 120))}")
         window.minsize(710, 540)
-        style = ttk.Style(window)
-        style.configure("Section.TButton", anchor="w", padding=(6, 3), font=("Segoe UI", 9, "bold"))
-        style.configure("Subject.TLabel", font=("Segoe UI", 11, "bold"))
-        style.configure("Help.TLabel", foreground="#4a4a4a")
+        self.theme = Theme(window)
+        style = self.theme.style
+        self.wanted_looks = {}
+        self.live_session = None
+        self.dna_rows, self.dna_catalogue, self.dna_vars = {}, None, {}
         self.summary_rows = {}
         self.courtship_rows = {}
         self.help_name = None
         self.discarded = None
-        header = ttk.Frame(window, padding=(12, 6, 12, 0))
-        header.pack(fill="x")
-        self.subject = tk.StringVar(value="Current Tamagochi")
-        ttk.Label(header, textvariable=self.subject, style="Subject.TLabel").pack(side="left")
-        self.connection_label = ttk.Label(header, textvariable=self.connection, padding=(12, 0))
-        self.connection_label.pack(side="right")
-        toolbar = ttk.Frame(window, padding=(12, 2, 12, 4))
-        toolbar.pack(fill="x")
-        profile_label = ttk.Label(toolbar, text="Profile: " + profile, foreground="#6a6a6a")
-        profile_label.pack(side="right")
-        self.help_on_profile = str(self.directory)
-        ttk.Button(toolbar, text="Read from game", command=self.reload).pack(side="left")
-        self.apply_button = ttk.Button(toolbar, text="Apply changes", command=self.apply)
-        self.apply_button.pack(side="left", padx=8)
-        ttk.Button(toolbar, text="Discard edits", command=self.discard_edits).pack(side="left")
-        self.status_label = ttk.Label(window, textvariable=self.status, padding=(12, 2), wraplength=900)
-        self.status_label.pack(side="bottom", fill="x")
-        window.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(300, window.winfo_width()-30)) if e.widget is window else None)
+        self.build_header(window, profile)
+        self.build_actions(window)
         panes = ttk.PanedWindow(window, orient="horizontal")
-        panes.pack(fill="both", expand=True, padx=8)
+        panes.pack(fill="both", expand=True, padx=10)
         self.panes = panes
         # Left: every Tamagochi of the garden, always visible; the player's own data below it.
-        column = ttk.Frame(panes)
-        sidebar = ttk.LabelFrame(column, text="Tamagochi in your garden", padding=4)
+        column = ttk.Frame(panes, style="Ground.TFrame")
+        sidebar = ttk.Frame(column, style="Card.TFrame", padding=6)
         sidebar.pack(fill="both", expand=True)
+        ttk.Label(sidebar, text="Tamagochi in your garden", style="Strong.TLabel").pack(anchor="w", padx=6, pady=(2, 4))
         self.list = RosterList(sidebar)
         self.list.pack(fill="both", expand=True)
         self.list.bind("<<ListboxSelect>>", self.select_tamagochi)
@@ -346,10 +357,10 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         # Centre: grouped tabs of the selected Tamagochi. The tab titles wrap onto as many rows as the
         # width needs (a button bar over a notebook whose own headers are hidden).
         style.layout("Pages.TNotebook.Tab", [])
-        style.configure("Pages.TNotebook", tabmargins=0)
-        style.configure("Tab.Toolbutton", padding=(8, 3))
-        centre = ttk.Frame(panes)
-        self.tab_bar = ttk.Frame(centre)
+        style.configure("Pages.TNotebook", tabmargins=0, background=PAPER, bordercolor=PAPER, lightcolor=PAPER, darkcolor=PAPER)
+        style.layout("Pages.TNotebook", [("Notebook.client", {"sticky": "nswe"})])
+        centre = ttk.Frame(panes, padding=(6, 0), style="Ground.TFrame")
+        self.tab_bar = ttk.Frame(centre, style="Ground.TFrame")
         self.tab_bar.pack(fill="x", pady=(0, 4))
         self.tab_choice = tk.StringVar()
         self.tab_buttons = []
@@ -360,9 +371,11 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.tabs.bind("<<NotebookTabChanged>>", lambda _e: (self.sync_tab_bar(), self.show_tab_help()))
         self.tab_bar.bind("<Configure>", lambda _e: self.flow_tab_bar())
         # Right: what the selected field means.
-        help_frame = ttk.LabelFrame(panes, text="Parameter help", padding=6)
-        self.help_text = tk.Text(help_frame, width=30, wrap="word", relief="flat", background="#f7f5ef",
-                                 font=("Segoe UI", 9), padx=6, pady=6, takefocus=False)
+        help_frame = ttk.Frame(panes, style="Card.TFrame", padding=6)
+        ttk.Label(help_frame, text="What is this?", style="Strong.TLabel").pack(anchor="w", padx=6, pady=(2, 0))
+        self.help_text = tk.Text(help_frame, width=30, wrap="word", relief="flat", background=CARD, foreground=INK,
+                                 font=("Segoe UI", 9), padx=6, pady=6, takefocus=False, spacing1=1, spacing3=2)
+        self.help_text.tag_configure("title", font=("Segoe UI Semibold", 11), spacing3=4)
         help_scroll = ttk.Scrollbar(help_frame, orient="vertical", command=self.help_text.yview)
         self.help_text.configure(yscrollcommand=help_scroll.set, state="disabled")
         help_scroll.pack(side="right", fill="y")
@@ -372,8 +385,239 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         panes.add(help_frame, weight=0)
         self.set_help("Select a field to see what it means, its range and what changes in the game.")
         panes.bind("<Configure>", self.place_sashes, add="+")
+        self.compact = False
+        window.bind("<Configure>", self.fit_height, add="+")
         self.reload()
         self.window.after(1000, self.refresh_roster)
+
+    # ---- the head of the window: who it is, how it feels, one search for everything ----
+    def build_header(self, window, profile):
+        outer = ttk.Frame(window, padding=(12, 10, 12, 8), style="Ground.TFrame")
+        outer.pack(fill="x")
+        card = ttk.Frame(outer, style="Card.TFrame", padding=(12, 8))
+        card.pack(fill="x")
+        self.portrait = ttk.Label(card)
+        self.portrait.pack(side="left", padx=(0, 12))
+        right = ttk.Frame(card)
+        right.pack(side="right", fill="y")
+        self.connection_label = ttk.Label(right, textvariable=self.connection, anchor="e")
+        self.connection_label.pack(anchor="e")
+        self.garden_label = ttk.Label(right, text="Garden: " + profile, style="Soft.TLabel", anchor="e")
+        self.garden_label.pack(anchor="e")
+        self.search_text = tk.StringVar()
+        find = ttk.Frame(right)
+        find.pack(anchor="e", pady=(8, 0))
+        self.head_find = find
+        ttk.Label(find, text="Find", style="Soft.TLabel").pack(side="left", padx=(0, 6))
+        self.search_entry = ttk.Entry(find, textvariable=self.search_text, width=22)
+        self.search_entry.pack(side="left")
+        self.search_text.trace_add("write", lambda *_a: self.search_changed())
+        for key, step in (("<Down>", 1), ("<Up>", -1)):
+            self.search_entry.bind(key, lambda _e, s=step: self.search_move(s))
+        self.search_entry.bind("<Return>", lambda _e: self.search_open())
+        self.search_entry.bind("<Escape>", lambda _e: self.search_close())
+        self.search_entry.bind("<FocusOut>", lambda _e: self.window.after(150, self.search_close))
+        self.search_list = None
+        self.search_hits = []
+        middle = ttk.Frame(card)
+        middle.pack(side="left", fill="both", expand=True)
+        self.head_outer, self.head_card, self.head_middle = outer, card, middle
+        self.subject = tk.StringVar(value="Tamagochi")
+        ttk.Label(middle, textvariable=self.subject, style="Subject.TLabel").pack(anchor="w")
+        self.about = tk.StringVar()
+        ttk.Label(middle, textvariable=self.about, style="Soft.TLabel").pack(anchor="w")
+        needs = ttk.Frame(middle)
+        needs.pack(anchor="w", pady=(8, 0))
+        self.head_needs = needs
+        self.need_bars = {}
+        for column, (name, title) in enumerate((("Joy", "Happiness"), ("Fullness", "Fullness"), ("Energy", "Energy"), ("Fun", "Fun"))):
+            cell = ttk.Frame(needs)
+            cell.grid(row=0, column=column, padx=(0, 14))
+            text = tk.StringVar(value=title)
+            ttk.Label(cell, textvariable=text, style="Soft.TLabel").pack(anchor="w")
+            bar = ttk.Progressbar(cell, maximum=100, length=92, style=name + ".Horizontal.TProgressbar")
+            bar.pack(anchor="w")
+            self.need_bars[name] = (title, text, bar)
+
+    def fit_height(self, event):
+        """A low window belongs to the page: the head keeps only the name and the search."""
+        if event.widget is not self.window or self.compact == (event.height < 640):
+            return
+        self.compact = not self.compact
+        if self.compact:
+            self.portrait.pack_forget()
+            self.head_needs.pack_forget()
+            self.garden_label.pack_forget()
+        else:
+            self.portrait.pack(side="left", padx=(0, 12), before=self.head_middle)
+            self.head_needs.pack(anchor="w", pady=(8, 0))
+            self.garden_label.pack(anchor="e", after=self.connection_label)
+        self.head_outer.configure(padding=(12, 4, 12, 4) if self.compact else (12, 10, 12, 8))
+        self.head_card.configure(padding=(12, 3) if self.compact else (12, 8))
+        self.head_find.pack_configure(pady=(2, 0) if self.compact else (8, 0))
+        self.foot.configure(padding=(14, 3, 12, 4) if self.compact else (14, 6, 12, 10))
+
+    # ---- the foot: what is not sent yet, and the two things to do with it ----
+    def build_actions(self, window):
+        foot = ttk.Frame(window, padding=(14, 6, 12, 10), style="Ground.TFrame")
+        foot.pack(side="bottom", fill="x")
+        self.foot = foot
+        self.apply_button = ttk.Button(foot, text="Apply changes", command=self.apply, style="Accent.TButton")
+        self.apply_button.pack(side="right")
+        self.discard_button = ttk.Button(foot, text="Undo edits", command=self.discard_edits, style="Bottom.TButton")
+        self.discard_button.pack(side="right", padx=8)
+        ttk.Button(foot, text="Refresh", command=self.reload, style="Bottom.TButton").pack(side="right")
+        self.status_label = ttk.Label(foot, textvariable=self.status, style="Ground.TLabel", wraplength=600)
+        self.status_label.pack(side="left", fill="x", expand=True)
+        foot.bind("<Configure>", lambda e: self.status_label.configure(wraplength=max(200, e.width - 380)))
+        self.changed_marks = {}
+        for keys, action in (("<Control-s>", self.apply), ("<F5>", self.reload), ("<Control-f>", self.search_focus)):
+            window.bind(keys, lambda _e, run=action: (run(), "break")[1])
+
+    def refresh_header(self):
+        life = getattr(self, "life_rows", {}).get(self.selected) or {}
+        row = self.summary_rows.get(self.selected) or {}
+        data = (self.dna_rows or {}).get(self.selected)
+        words = [life.get("form") or row.get("stage") or ""]
+        if life.get("specialization"):
+            words.append(life["specialization"])
+        if life.get("alignment"):
+            words.append(life["alignment"])
+        coat = row.get("color") or ""
+        if data:
+            coat += (" · Two-tone" if data["tone"]["shown"] == "Two-tone" else "") + (" · Shiny" if data["shiny"]["shown"] else "")
+        text = " · ".join(w for w in (*words, coat, row.get("location") or "") if w and w != "unknown")
+        if self.about.get() != text:
+            self.about.set(text)
+        values = self.roster.get(self.selected) or {}
+        for name, (title, label, bar) in self.need_bars.items():
+            value = values.get(name)
+            known = isinstance(value, (int, float)) and not isinstance(value, bool)
+            caption = f"{title} {value:.0f}" if known else title
+            if label.get() != caption:
+                label.set(caption)
+                bar.configure(value=max(0, min(100, value)) if known else 0)
+        picture = self.look_image(data["look"], "-card") if data else None
+        if getattr(self, "portrait_shown", None) is not picture:
+            self.portrait_shown = picture
+            self.portrait.configure(image=picture or "")
+        for index, key in enumerate(getattr(self, "list_ids", [])):
+            genes = (self.dna_rows or {}).get(key)
+            if genes:
+                self.list.picture(index, self.look_image(genes["look"], "-icon"))
+        self.ask_for_looks()
+
+    # ---- what was changed and not sent ----
+    def mark_changes(self):
+        """Marks every changed field in its own colour and counts them on the button."""
+        if self.snapshot is None or not self.snapshot.get("parameters") or not hasattr(self, "apply_button"):
+            return
+        values, stats, relation = self.unrelated_draft()
+        for name, label in list(getattr(self, "field_labels", {}).items()):
+            if label.winfo_exists():
+                want = "Changed.TLabel" if name in values else "TLabel"
+                if str(label.cget("style")) != want:
+                    label.configure(style=want)
+        count = len(values) + len(stats) + (1 if relation else 0) + len({t for t, _p in self.dna_draft()})
+        for draft in (self.active_personality_draft(), self.active_learned_draft()):
+            if draft is not None and draft.dirty:
+                try:
+                    changed = draft.patch()
+                    count += sum(len(v) if isinstance(v, dict) else 1 for v in changed.values())
+                except ValueError:
+                    count += 1
+        for skill_id, (var, _skill) in getattr(self, "skill_variables", {}).items():
+            count += var.get().strip() != str(self.skill_snapshot.get(skill_id))
+        text = "Apply changes" if count == 0 else f"Apply {count} change" + ("s" if count != 1 else "")
+        if self.apply_button.cget("text") != text:
+            self.apply_button.configure(text=text)
+        self.changes = count
+
+    # ---- one search over every tab ----
+    def search_index(self):
+        rows = [(row["label"], row["tab"], ("field", name), row["help"]) for name, row in PARAMETERS.items() if name in self.variables]
+        rows += [(name, "Stats", ("section", "Stats", "Statistics"), "grade level points") for name in STATISTICS]
+        rows += [(name, "DNA", ("section", "DNA", where), words) for name, where, words in (
+            ("Colour of the coat", "Coat", "color paint red blue egg"), ("Two-tone or Mono-tone", "Coat", "tone"), ("Shiny coat", "Coat", "gloss"),
+            ("Inherited ranks", "Ranks", "grade allele gene"), ("Parents and children", "Family", "pedigree breeding"))]
+        rows += [(trait, "Personality", ("tab", "Personality"), text) for trait, text in TRAITS.items()]
+        rows += [(title, tab, ("tab", tab), words) for title, tab, words in (
+            ("Illness", "Health", "healthy cure doctor"), ("Lessons and skills", "Lessons", "singing drawing dancing flute"),
+            ("Drawing album", "Lessons", "pictures"), ("Affinity to other Pets", "Relationships", "love hate friend"),
+            ("Learned tastes", "Experience", "toys fruit places habits"), ("Cocoon", "Evolution", "grow chaos"))]
+        return rows
+
+    def search_changed(self):
+        words = self.search_text.get().lower().split()
+        self.search_hits = []
+        if words and self.snapshot is not None and self.snapshot.get("parameters"):
+            scored = []
+            for label, tab, target, text in self.search_index():
+                title, whole = label.lower(), f"{label} {tab} {text}".lower()
+                if all(w in whole for w in words):
+                    scored.append((not title.startswith(words[0]), not all(w in title for w in words), label, tab, target))
+            self.search_hits = [(label, tab, target) for _a, _b, label, tab, target in sorted(scored, key=lambda row: row[:3])[:9]]
+        if not self.search_hits:
+            self.search_close()
+            return
+        if self.search_list is None or not self.search_list.winfo_exists():
+            self.search_list = tk.Listbox(self.window, activestyle="none", exportselection=False, relief="flat", highlightthickness=1,
+                                          highlightbackground="#e2d5c1", background=CARD, foreground=INK, selectbackground="#fbe3e8", selectforeground=INK, borderwidth=0)
+            self.search_list.bind("<ButtonRelease-1>", lambda _e: self.search_open())
+        self.search_list.delete(0, "end")
+        for label, tab, _target in self.search_hits:
+            self.search_list.insert("end", f"  {label}  ·  {tab}")
+        self.search_list.configure(height=len(self.search_hits))
+        self.search_list.selection_set(0)
+        entry = self.search_entry
+        width = 300
+        x = entry.winfo_rootx() - self.window.winfo_rootx() + entry.winfo_width() - width
+        self.search_list.place(x=max(4, x), y=entry.winfo_rooty() - self.window.winfo_rooty() + entry.winfo_height() + 3, width=width)
+        self.search_list.lift()
+
+    def search_focus(self):
+        self.search_entry.focus_set()
+        self.search_entry.selection_range(0, "end")
+
+    def search_move(self, step):
+        if self.search_hits:
+            now = (self.search_list.curselection() or (0,))[0]
+            self.search_list.selection_clear(0, "end")
+            self.search_list.selection_set((now + step) % len(self.search_hits))
+
+    def search_close(self):
+        if self.search_list is not None and self.search_list.winfo_exists():
+            self.search_list.place_forget()
+
+    def search_open(self):
+        if not self.search_hits:
+            return
+        _label, tab, target = self.search_hits[(self.search_list.curselection() or (0,))[0]]
+        self.search_close()
+        self.show_target(tab, target)
+
+    def show_target(self, tab, target):
+        """Opens the tab and the card of a parameter and puts the cursor into its field."""
+        self.show_tab(tab)
+        if target[0] == "field":
+            row = PARAMETERS[target[1]]
+            place = "Individual preferences and values" if row["tab"] == "Personality" else row["section"]
+        elif target[0] == "section":
+            place = target[2]
+        else:
+            return
+        section = self.sections.get((tab, place))
+        if section is not None and not section.opened.get():
+            section.toggle()
+        widget = self.field_controls.get(target[1]) if target[0] == "field" else section
+        page = self.pages.get(tab)
+        if widget is not None and hasattr(page, "show"):
+            page.show(widget)
+        if target[0] == "field" and widget is not None:
+            inner = [w for w in (widget, *widget.winfo_children()) if w.winfo_class() in ("TEntry", "TCombobox", "TCheckbutton")]
+            if inner:
+                inner[0].focus_set()
+            self.show_help(target[1], row)
 
     def read(self):
         for attempt in range(4):
@@ -393,6 +637,8 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         if state == "Disconnected" and snapshot is None and time.time() * 1000 - self.started_ms < STALE_MS:
             state = "Connecting"
         self.connection_state = state
+        self.live_session = (snapshot or {}).get("session")
+        self.connection_label.configure(foreground={"Connected": "#477f69", "Connecting": SOFT, "Disconnected": AMBER}[state])
         text = {"Connected": "● Connected to Mori", "Connecting": "◌ Connecting…",
                 "Disconnected": "○ Disconnected — start Mori with this garden"}[state]
         self.connection.set(text)
@@ -426,6 +672,8 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         rows_by_id = {tamagochi["id"]: tamagochi for tamagochi in snapshot.get("tamagochi", [])}
         self.summary_rows = {key: row.get("summary") or {} for key, row in rows_by_id.items()}
         self.courtship_rows = {key: row.get("courtship") for key, row in rows_by_id.items()}
+        self.dna_rows = {key: row.get("genome") for key, row in rows_by_id.items()}
+        self.dna_catalogue = snapshot.get("dnaCatalogue")
 
         def columns(key, name):
             summary = self.summary_rows.get(key) or {}
@@ -488,6 +736,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.sync_personality_snapshot(snapshot)
         self.sync_learned_snapshot(snapshot)
         self.sync_memory_snapshot(snapshot)
+        self.refresh_header()
 
     def refresh_roster(self):
         try:
@@ -516,6 +765,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             self.refresh_lessons()
             self.refresh_health()
             self.refresh_readonly()
+            self.mark_changes()
             if self.snapshot is None or previous != self.selected or snapshot["session"] != self.snapshot["session"]:
                 draft = self.active_personality_draft()
                 if not self.editor_dirty():
@@ -538,9 +788,10 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.player_row = None
         self.stars_dirty = False
         self.stars_loading = False
-        frame = ttk.LabelFrame(parent, text="Player", padding=6)
+        frame = ttk.Frame(parent, style="Card.TFrame", padding=(12, 6, 10, 10))
         frame.pack(fill="x", pady=(8, 0))
         self.stars_balance = tk.StringVar(value="Stars: —")
+        ttk.Label(frame, text="Player", style="Strong.TLabel").pack(anchor="w")
         ttk.Label(frame, textvariable=self.stars_balance).pack(anchor="w")
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=(4, 0))
@@ -663,7 +914,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                 return
             if self.snapshot is not None and self.snapshot.get("target") in self.roster:
                 values, stats, relation = self.unrelated_draft()
-                if values or stats or relation:
+                if values or stats or relation or self.dna_draft():
                     # Unsent edits belong to the Tamagochi they were typed for: never carried to another one.
                     self.discarded = self.snapshot["parameters"].get("Name", self.snapshot["target"])
             self.selected = target
@@ -701,7 +952,8 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.variables.clear()
         self.readonly_labels = {}
         self.stat_variables.clear()
-        self.subject.set("Current Tamagochi: " + self.snapshot["parameters"].get("Name", "Mori"))
+        self.subject.set(self.snapshot["parameters"].get("Name", "Mori"))
+        self.field_labels, self.field_controls = {}, {}
         self.pages = {}
         self.sections = {}
         for tab in TABS:
@@ -745,12 +997,15 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.build_toys_extras()
         self.build_lessons()
         self.build_health()
+        self.build_dna()
         self.build_not_implemented()
         self.build_memory(self.diagnostic_sections)
         self.order_tabs()
         self.build_tab_bar()
         self.show_tab(tab_name)
         self.status.set("Edit the values you want to change. Applies to the running game.")
+        self.refresh_header()
+        self.mark_changes()
         if self.discarded:
             self.status.set(f"Unsaved edits of {self.discarded} were discarded (not sent, not carried over).")
             self.discarded = None
@@ -765,7 +1020,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             if getattr(self, "pane_width", None) == width:
                 return
             self.pane_width = width
-            left = 330 if width >= 1100 else 220 if width >= 900 else 165
+            left = 366 if width >= 1100 else 220 if width >= 900 else 165
             right = 260 if width >= 1100 else 210 if width >= 900 else 150
             self.panes.sashpos(0, left)
             self.panes.sashpos(1, max(left + 200, width - right))
@@ -775,7 +1030,12 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
     def set_help(self, text):
         self.help_text.configure(state="normal")
         self.help_text.delete("1.0", "end")
-        self.help_text.insert("1.0", text)
+        head, _sep, rest = text.partition("\n\n")
+        if rest and "\n" not in head and len(head) < 60:
+            self.help_text.insert("1.0", head + "\n", "title")
+            self.help_text.insert("end", rest)
+        else:
+            self.help_text.insert("1.0", text)
         self.help_text.configure(state="disabled")
 
     def show_help(self, name, row=None):
@@ -793,7 +1053,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             "Relationships": "Bond with the player and affinity toward every other Tamagochi.",
             "Reproduction": "Courtship lifecycle (G.2A): accumulation → flowers → partner search → courtship → egg, "
                             "or the end of the readiness period without an egg.",
-            "Lessons": LESSONS_HELP, "Health": HEALTH_HELP,
+            "Lessons": LESSONS_HELP, "Health": HEALTH_HELP, "DNA": DNA_HELP,
             "Diagnostics": "Read-only runtime views owned by the game's executors: action, thought, route, reservations, "
                            "memory and physiology.",
         }
@@ -859,15 +1119,20 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             self.tab_choice.set(name)
 
     def order_tabs(self):
-        for index, title in enumerate(TABS):
-            for tab in self.tabs.tabs():
-                if self.tabs.tab(tab, "text") == title:
-                    self.tabs.insert(index, tab)
+        """Only a tab that stands elsewhere is moved: Tk 8.6 may lay a notebook out for ever when a tab is moved
+        before its first layout, so every page is put into its own place when it is made."""
+        wanted = [title for title in TABS if any(self.tabs.tab(tab, "text") == title for tab in self.tabs.tabs())]
+        for index, title in enumerate(wanted):
+            tabs = self.tabs.tabs()
+            place = next(i for i, tab in enumerate(tabs) if self.tabs.tab(tab, "text") == title)
+            if place != index:
+                self.tabs.insert(index, tabs[place])
         diagnostics = getattr(self, "diagnostic_sections", None)
         if diagnostics is not None:
-            for tab in diagnostics.tabs():
-                if diagnostics.tab(tab, "text") == "Runtime values":
-                    diagnostics.insert("end", tab)
+            tabs = diagnostics.tabs()
+            place = next((i for i, tab in enumerate(tabs) if diagnostics.tab(tab, "text") == "Runtime values"), None)
+            if place is not None and place != len(tabs) - 1:
+                diagnostics.insert("end", tabs[place])
 
     def section(self, tab, title, note=None, open_=True):
         key = (tab, title)
@@ -879,20 +1144,26 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         for event in ("<FocusIn>", "<Enter>"):
             widget.bind(event, lambda _e, n=name, r=row: self.show_help(n, r), add="+")
 
+    def help_text_on(self, widget, text):
+        for event in ("<FocusIn>", "<Enter>"):
+            widget.bind(event, lambda _e: self.set_help(text), add="+")
+
     def add_field(self, section, name, value, row):
         body = section.body
         r = section.next_row()
         label = ttk.Label(body, text=(row or {}).get("label", name))
         label.grid(row=r, column=0, sticky="w", pady=3, padx=(0, 10))
         self.help_on(label, name, row)
+        self.field_labels[name] = label
         readonly = name in LEGACY or (row or {}).get("readonly", False)
         if isinstance(value, bool):
             var = tk.BooleanVar(value=value)
         else:
             var = tk.StringVar(value="" if value is None else str(value))
         self.variables[name] = var
+        var.trace_add("write", lambda *_a: self.mark_changes())
         if readonly:
-            control = ttk.Label(body, text=self.readonly_text(name, value), foreground="#6a6a6a", wraplength=360)
+            control = ttk.Label(body, text=self.readonly_text(name, value), foreground=SOFT, wraplength=360)
             self.readonly_labels[name] = control
         elif isinstance(value, bool):
             control = ttk.Checkbutton(body, variable=var)
@@ -904,6 +1175,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         else:
             control = ttk.Entry(body, textvariable=var, width=18)
         control.grid(row=r, column=1, sticky="w", pady=3)
+        self.field_controls[name] = control
         self.help_on(control, name, row)
         for child in control.winfo_children():
             self.help_on(child, name, row)
@@ -959,7 +1231,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         var.trace_add("write", from_entry)
         scale = ttk.Scale(frame, from_=low, to=high, variable=number, command=from_scale, length=170)
         scale.pack(side="left", padx=(8, 4), fill="x", expand=True)
-        ttk.Label(frame, text=f"{low}–{high}", foreground="#8a8a8a").pack(side="left")
+        ttk.Label(frame, text=f"{low}–{high}", foreground=SOFT).pack(side="left")
         return frame
 
     def text_block(self, section, variable, width=520):
@@ -1107,7 +1379,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         children = [names.get(c, c) for c in row.get("children") or []]
         self.family_text.set(f"Parents: {', '.join(parents) or 'unknown (bought or first egg)'}\n"
                              f"Children: {', '.join(children) or 'none'}\n"
-                             "Inheritance rules are not edited here (genetics is planned for G.10).")
+                             "Their genes and the odds of the next egg are in DNA.")
 
     def build_toys_extras(self):
         pass
@@ -1119,10 +1391,10 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         if "Lessons" not in self.pages:
             return
         lessons = (getattr(self, "lesson_rows", {}) or {}).get(self.selected)
-        skills = self.section("Lessons", "Learned skills", note=LESSONS_HELP, open_=True)
+        skills = self.section("Lessons", "Learned skills", note="0 = not learned. A new level counts from the next song, drawing or dance.", open_=True)
         if not lessons:
             ttk.Label(skills.body, text="Unavailable: this game version publishes no lessons.",
-                      foreground="#a05a2c").grid(row=skills.next_row(), column=0, sticky="w")
+                      foreground=AMBER).grid(row=skills.next_row(), column=0, sticky="w")
         else:
             for skill in lessons.get("skills", []):
                 row = skills.next_row()
@@ -1139,7 +1411,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                 else:
                     ttk.Label(skills.body, text=f"{skill['level']}").grid(row=row, column=1, sticky="w")
                     note = f"of {skill['maxLevel']} · planned ({skill.get('stage') or 'later'}), not editable"
-                ttk.Label(skills.body, text=note, foreground="#6a6a6a").grid(row=row, column=2, sticky="w", padx=(8, 0))
+                ttk.Label(skills.body, text=note, foreground=SOFT).grid(row=row, column=2, sticky="w", padx=(8, 0))
         session = self.section("Lessons", "Tamagochi Academy (read-only)", open_=True)
         self.lesson_text = tk.StringVar()
         self.text_block(session, self.lesson_text)
@@ -1299,7 +1571,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.health_choice = None
         if "Health" not in self.pages:
             return
-        current = self.section("Health", "Current health (live)", note=HEALTH_HELP, open_=True)
+        current = self.section("Health", "Current health (live)", open_=True)
         self.health_text = tk.StringVar()
         self.text_block(current, self.health_text)
         change = self.section("Health", "Change health", open_=True)
@@ -1307,7 +1579,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         row = (getattr(self, "health_rows", {}) or {}).get(self.selected)
         if not catalog or row is None:
             ttk.Label(change.body, text="Unavailable: this game version publishes no health.",
-                      foreground="#a05a2c").grid(row=change.next_row(), column=0, sticky="w")
+                      foreground=AMBER).grid(row=change.next_row(), column=0, sticky="w")
             self.refresh_health()
             return
         self.health_ids = ["none"] + [i["id"] for i in catalog.get("illnesses", [])]
@@ -1324,7 +1596,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.health_minutes = tk.StringVar(value=f"{minutes:.0f}")
         ttk.Spinbox(change.body, from_=low, to=high, textvariable=self.health_minutes, width=8).grid(row=line, column=1, sticky="w")
         ttk.Label(change.body, text=f"{low:.0f}–{high:.0f} min, counted from the start of the illness",
-                  foreground="#6a6a6a").grid(row=line, column=2, sticky="w", padx=(8, 0))
+                  foreground=SOFT).grid(row=line, column=2, sticky="w", padx=(8, 0))
         self.health_snapshot = (row.get("illness", "none"), round(row.get("durationSeconds", 0)))
         line = change.next_row()
         self.health_button = ttk.Button(change.body, text="Apply health change…", command=self.apply_health)
@@ -1442,19 +1714,13 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             if tab not in self.pages:
                 continue
             section = self.section(tab, title + " — Not implemented", note=text, open_=True)
-            ttk.Label(section.body, text="Editing disabled", foreground="#a05a2c").grid(row=section.next_row(), column=0, sticky="w")
-        appearance = self.section("Appearance", "Current look (read-only)")
-        self.appearance_text = tk.StringVar()
-        self.text_block(appearance, self.appearance_text)
-        row = self.summary_rows.get(self.selected) or {}
-        self.appearance_text.set(f"Shell colour: {row.get('color') or 'Unavailable'} · Form: "
-                                 f"{self.snapshot['parameters'].get('Form', 'Unavailable')} (edit in Evolution)")
+            ttk.Label(section.body, text="Editing disabled", foreground=AMBER).grid(row=section.next_row(), column=0, sticky="w")
 
     def discard_edits(self):
         if self.pending is not None:
             return
         self.reload(force=True)
-        self.status.set("Edits discarded; values re-read from the game.")
+        self.status.set("Edits undone; values re-read from the game.")
 
     def selected_empty_slot(self):
         if not isinstance(self.selected, str) or not self.selected.startswith("empty:"):
@@ -1470,7 +1736,8 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.readonly_labels = {}
         self.stat_variables.clear()
         self.snapshot = dict(session=snapshot["session"], target=self.selected, parameters={}, statistics={}, relationships=[])
-        page = ttk.Frame(self.tabs, padding=20)
+        self.dna_vars, self.dna_original, self.field_labels, self.field_controls, self.sections, self.pages = {}, {}, {}, {}, {}, {}
+        page = ttk.Frame(self.tabs, padding=20, style="Card.TFrame")
         self.tabs.add(page, text="Slot")
         self.build_tab_bar()
         index = self.selected_empty_slot()
@@ -1534,7 +1801,9 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
 
     def build_learned_preferences(self):
         page = ttk.Frame(self.tabs, padding=12)
-        self.tabs.add(page, text="Experience")
+        # Its own place at once (see order_tabs).
+        names = [self.tabs.tab(tab, "text") for tab in self.tabs.tabs()]
+        self.tabs.insert(next((i for i, name in enumerate(names) if name in TABS[TABS.index("Experience") + 1:]), "end"), page, text="Experience")
         section_choice = ttk.Combobox(page, state="readonly")
         section_choice.pack(fill="x", pady=(0, 4))
         sections = ttk.Notebook(page)
@@ -2095,6 +2364,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                 value = values[key]
                 var = tk.StringVar(value="EDCBAS"[value] if key == "Grade" and not hidden else str(value))
                 variables[key] = var
+                var.trace_add("write", lambda *_a: self.mark_changes())
                 if key == "Grade" and not hidden:
                     control = ttk.Combobox(panel, textvariable=var, values=tuple("EDCBAS"), state="readonly", width=4)
                 else:
@@ -2304,7 +2574,8 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
             personality = {} if learned_only else self.personality_patch()
             learned = {} if personality_only else self.learned_patch()
             skills = {} if scoped else self.skills_patch()
-            if not patch and not relationship and not statistics and not personality and not learned and not skills:
+            genome = {} if scoped else self.dna_patch()
+            if not patch and not relationship and not statistics and not personality and not learned and not skills and not genome:
                 self.status.set("No changes to apply.")
                 return
             request_id = uuid4().hex
@@ -2322,9 +2593,12 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                 request["relationship"] = {"other": self.relationship_peer, **relationship}
             if skills:
                 request["skills"] = skills
+            if genome:
+                request["genome"] = genome
             temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
             temporary.replace(command)
             self.pending_other_draft = self.unrelated_draft() if scoped else None
+            self.pending_dna_draft = self.dna_draft() if scoped else None
             self.pending_sections = {key for key in ("personality", "learnedAdjustments") if key in request}
             self.pending = request_id
             self.refresh_personality_controls()
@@ -2356,6 +2630,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                     self.reload(force=True)
                     if getattr(self, "pending_other_draft", None) is not None:
                         self.restore_unrelated_draft(self.pending_other_draft)
+                        self.restore_dna_draft(getattr(self, "pending_dna_draft", None))
                 else:
                     self.pending_create = False
                     self.refresh_personality_controls()

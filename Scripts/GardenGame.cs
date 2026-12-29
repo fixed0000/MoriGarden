@@ -99,14 +99,14 @@ public partial class GardenGame : Node3D
     private readonly GardenCourtship courtship=new();
     private int shopColor;
     private const int HeartFruitPrice=2;
-    private static int ShopChoices=>GardenEgg.Colors.Length+1+FruitKinds.Special.Length+FruitKinds.ShopSeeds.Length+TamagochiWear.All.Count;
-    private int ShopFruitIndex=>shopColor-GardenEgg.Colors.Length-1;
-    private int ShopSeedIndex=>shopColor-GardenEgg.Colors.Length-1-FruitKinds.Special.Length;
+    private static int ShopChoices=>ShopEggs.Length+1+FruitKinds.Special.Length+FruitKinds.ShopSeeds.Length+TamagochiWear.All.Count;
+    private int ShopFruitIndex=>shopColor-ShopEggs.Length-1;
+    private int ShopSeedIndex=>shopColor-ShopEggs.Length-1-FruitKinds.Special.Length;
     private const int TreeLimit=7;
     private OptionButton bagFruits = null!, bagSeeds = null!;
     private Button takeFruitButton = null!, plantSeedButton = null!;
     private string bagCatalogKey="";
-    private bool HeartFruitSelected=>shopColor==GardenEgg.Colors.Length;
+    private bool HeartFruitSelected=>shopColor==ShopEggs.Length;
     private Control shopPanel = null!;
     private Label shopText = null!;
     private FruitTree? heldFruit;
@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -472,7 +472,7 @@ public partial class GardenGame : Node3D
 
     private Node3D BuildLifeArt()
     {
-        var art=pet.CanAct ? GardenArt.Creature(friend,false,pet.Form) : GardenArt.LifeShell(friend,pet.IsEgg);
+        var art=pet.CanAct ? GardenEgg.Paint(GardenArt.Creature(friend,false,pet.Form),pet,"Default") : GardenArt.LifeShell(friend,pet.IsEgg,pet.Genome);
         ImportedTamagochi.ApplyDevelopment(art,pet);
         if(mainName?.GetParent() is Node3D sign && sign!=friend)sign.Position=new(0,TamagochiFigure.SignOver(pet),0);
         return art;

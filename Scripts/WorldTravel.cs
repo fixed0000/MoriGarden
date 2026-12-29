@@ -40,7 +40,7 @@ internal sealed class WorldTravel
         if(MarbleIsle.Here)world.AddChild(new IsleWonders{Name="IsleWonders",Residents=()=>save.GardenEggs.Where(e=>e.Home==WorldCatalog.Isle && e.Hatched).Select(e=>GardenEgg.Pigment(e.Color))});
         if(zone==GardenZone.Garden)StadiumArt.PrizeToys(world,save);
         foreach(var route in WorldCatalog.Default.Exits(AreaId(zone),save.Expedition))
-            if (WorldCatalog.Default.IsExpedition(route.To) || zone==GardenZone.Expedition)
+            if ((WorldCatalog.Default.IsExpedition(route.To) || zone==GardenZone.Expedition) && route.To!=WorldCatalog.Shrine) // its gate is a torii, there from the beginning
                 ZoneArt.Portal(world,Point(route.Entrance),WorldCatalog.Default.Areas[route.To].Title,new("849282"),
                     scale:zone==GardenZone.Lobby ? 1.15f : 1f);
         if(zone==GardenZone.Expedition && ExpeditionArea==WorldCatalog.Greenhouse)

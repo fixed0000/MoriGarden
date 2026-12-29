@@ -7,7 +7,7 @@ namespace Mori;
 internal static class ExpeditionArt
 {
     private static readonly Dictionary<string,Action<Node3D>> Builders=new() { [WorldCatalog.Meadow]=WindfallMeadow.Build,[WorldCatalog.Greenhouse]=GreenhouseArt.Build,
-        [WorldCatalog.Birches]=BirchGrove.Build,[WorldCatalog.SnowPass]=SnowPass.Build };
+        [WorldCatalog.Birches]=BirchGrove.Build,[WorldCatalog.SnowPass]=SnowPass.Build,[WorldCatalog.Shrine]=BambooShrine.Build };
     public static void Build(Node3D root,string id)
     {
         if(!Builders.TryGetValue(id,out var builder)) throw new ArgumentException($"No scenery registered for {id}");

@@ -17,11 +17,11 @@ public partial class GardenGame
     {
         get
         {
-            int fruit=GardenEgg.Colors.Length,seeds=fruit+1+FruitKinds.Special.Length,wear=seeds+FruitKinds.ShopSeeds.Length;
-            return new[]{0,fruit,seeds,wear,wear+TamagochiWear.All.TakeWhile(i=>!i.Hat).Count()};
+            int fruit=ShopEggs.Length,seeds=fruit+1+FruitKinds.Special.Length,wear=seeds+FruitKinds.ShopSeeds.Length;
+            return new[]{0,GardenEgg.Colors.Length,fruit,seeds,wear,wear+TamagochiWear.All.TakeWhile(i=>!i.Hat).Count()};
         }
     }
-    private static string ShopShelf(int at)=>new[]{"EGGS","FRUIT","SEEDS","SHOES","HATS"}[Array.FindLastIndex(ShopShelves,s=>s<=at)];
+    private static string ShopShelf(int at)=>new[]{"EGGS","SHINY EGGS","FRUIT","SEEDS","SHOES","HATS"}[Array.FindLastIndex(ShopShelves,s=>s<=at)];
     private void TurnShelf(int way){var shelves=ShopShelves;int now=Array.FindLastIndex(shelves,s=>s<=shopColor);shopColor=shelves[(now+way+shelves.Length)%shelves.Length];}
 
     private void BuildWardrobeUi(Control ui)

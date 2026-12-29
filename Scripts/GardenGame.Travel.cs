@@ -150,7 +150,7 @@ public partial class GardenGame
         portalCooldown = 1.3f;
         travel.Arrived();
         travel.Detect(zone,player.Position,pet.Expedition);
-        Notify(travel.Title(zone) + (OnWalk ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
+        Notify(travel.Title(zone) + (zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Shrine ? " · Your Pets wait at the gate" : OnWalk ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
         UpdateUi();
     }
 

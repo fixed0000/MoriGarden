@@ -67,7 +67,7 @@ public partial class GardenGame
             Write(new JsonObject{["session"]=session(),["id"]="main-stale-stars",["target"]="main",["patch"]=new JsonObject{["Stars"]=3}});Poll();
             Check(pet.Stars==7 && Snapshot()["status"]!.GetValue<string>()!="Applied","a Tamagochi edit carrying a stale Stars value is refused");
             // Shop and stadium use the edited balance at once, and the editor sees their changes.
-            Send(100);shopColor=GardenEgg.Colors.Length;int hearts=pet.BagHeartFruit;BuyShopItem();Poll();
+            Send(100);shopColor=ShopEggs.Length;int hearts=pet.BagHeartFruit;BuyShopItem();Poll();
             Check(pet.Stars==100-HeartFruitPrice && pet.BagHeartFruit==hearts+1 && Snapshot()["player"]!["stars"]!.GetValue<int>()==pet.Stars,"a purchase right after the edit uses and shows the new balance");
             string ticket=pet.Stadium.Begin(resident.Id,"race-mushroom-forest-1");int before=pet.Stars;
             var prize=SportsRewards.Apply(pet,new SportsOutcome(ticket,resident.Id,"race-mushroom-forest-1",1,30));Poll();

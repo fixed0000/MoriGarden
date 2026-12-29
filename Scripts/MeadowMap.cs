@@ -95,9 +95,13 @@ internal partial class MeadowMap : Control
         }
         foreach(var (name,at) in Places)Say(name,Place(at),13,new(Ink,.8f));
         // Two doors: home and the greenhouse.
-        foreach(var (name,at) in new[]{("Plaza",new Vector2(0,27)),("Greenhouse",new Vector2(3,-22))}.Concat(ExpeditionSite.MeadowGates))
+        foreach(var (name,at) in new[]{("Plaza",new Vector2(0,27)),("Greenhouse",new Vector2(3,-22))}.Concat(ExpeditionSite.MeadowGates).Concat(FoxfireMission.OnMap.Where(m=>m.Gate).Select(m=>(m.Title,m.At))))
         {
             var p=Place(at);DrawRect(new(p-new Vector2(6,7),new(12,14)),Ink);DrawRect(new(p-new Vector2(4,5),new(8,12)),new("8fd0c8"));Say(name,p+new Vector2(0,20),12,Ink);
+        }
+        foreach(var light in FoxfireMission.OnMap.Where(m=>!m.Gate))
+        {
+            var p=Place(light.At)+new Vector2(0,1.5f*Mathf.Sin(Time.GetTicksMsec()*.004f+light.At.X));DrawColoredPolygon(new[]{p+new Vector2(-5,1),p+new Vector2(-2.5f,-5),p+new Vector2(0,-11),p+new Vector2(3,-5),p+new Vector2(5,1),p+new Vector2(0,5)},Ink);DrawColoredPolygon(new[]{p+new Vector2(-3.4f,.8f),p+new Vector2(-1.6f,-4),p+new Vector2(0,-8),p+new Vector2(1.9f,-4),p+new Vector2(3.4f,.8f),p+new Vector2(0,3.4f)},new("6fc3f2"));
         }
         foreach(var camp in Campfire.Places)
         {

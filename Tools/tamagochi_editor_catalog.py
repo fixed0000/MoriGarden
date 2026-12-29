@@ -10,21 +10,12 @@ TamagochiStatistics.ValidateEditor). A parameter the game does not publish is ne
 # Tab order of the editor (G.2B). "Experience" (learned preferences) and the read-only
 # "Diagnostics" keep the existing working views.
 TABS = ("General", "Stats", "Evolution", "Personality", "Experience", "Emotions", "Relationships",
-        "Reproduction", "Lessons", "Health", "Toys", "Appearance", "DNA", "Diagnostics")
+        "Reproduction", "DNA", "Lessons", "Health", "Toys", "Diagnostics")
 
 # Sections that exist in the design but have no game data yet: shown disabled, never editable.
 NOT_IMPLEMENTED = {
     "Evolution": ("Natural conditions of the Chaos form",
                   "Not agreed yet, so the garden never starts a Chaos cocoon by itself. The button above and the checks can."),
-    "Appearance": ("Appearance editing (shell colour, textures, accessories)",
-                   "Not implemented yet: the shell colour is chosen when an egg is bought or inherited and is shown read-only."),
-    "DNA": ("Genetics and pedigree",
-            "Not implemented yet (planned G.10): inheritance of grades and personality exists, but no editable genes. "
-            "Parents and children are shown read-only in Reproduction."),
-    "Toys": ("Toy collection, favourite-toy history",
-             "Not implemented yet: only the favourite toy and instrument below are stored."),
-    "Relationships": ("Social traits (shy, bossy, friendly…)",
-                      "Not implemented yet: social behaviour comes from the innate personality traits."),
 }
 
 

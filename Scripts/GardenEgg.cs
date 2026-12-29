@@ -6,7 +6,7 @@ namespace Mori;
 
 public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
 {
-    public static readonly string[] Colors = { "White","Red","Orange","Yellow","Green","Cyan","Blue","Purple","Pink","Brown","Gray","Black" };
+    public static readonly string[] Colors = { "White","Red","Orange","Yellow","Green","Cyan","Blue","Purple","Pink","Brown","Gray","Black","Lime Green","Normal" };
     public GardenEggState Data { get; init; } = null!;
     // U.8.5б: the player's hands, flight, offers, petting, call, voice and the autonomy loop live in the
     // shared interaction layer (one per Tamagochi); the names below are the owner's views of it.
@@ -124,12 +124,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         if (!was && Data.Hatched && IsInsideTree() && GetTree().CurrentScene is GardenGame game) game.ResidentHatched(this);
     }
 
-    public static Color Pigment(string name) => new(name switch
-    {
-        "Red"=>"d8475a", "Orange"=>"f0803f", "Yellow"=>"f2b32c", "Green"=>"2f9e77",
-        "Cyan"=>"78cbd4", "Blue"=>"3d62c9", "Purple"=>"7d55b8", "Pink"=>"eaa6ba",
-        "Brown"=>"a37b61", "Gray"=>"a9afb0", "Black"=>"090a0c", _=>"eee5d1"
-    });
+    public static Color Pigment(string name) => new(TamagochiGenome.Pigment(name));
 
     public override void _Ready()
     {
@@ -143,7 +138,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         else
         {
             visual=new Node3D(); AddChild(visual);
-            DrawShell(visual,Pigment(Data.Color),new(.31f,.43f,.31f),.215f);
+            DrawShell(visual,Pigment(Data.Color),new(.31f,.43f,.31f),.215f,Data.Tamagochi?.Genome?.Shiny.Shown==true);
         }
     }
 
@@ -207,27 +202,28 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         MakeHatchling();
     }
 
-    public static void DrawShell(Node3D parent,Color color,Vector3 size,float height)
+    public static void DrawShell(Node3D parent,Color color,Vector3 size,float height,bool shiny=false)
     {
         var shell=GardenArt.Ball(parent,new(0,height,0),size,Godot.Colors.White);
-        shell.MaterialOverride=ShellMaterial(color);
+        shell.MaterialOverride=ShellMaterial(color,shiny);
     }
 
-    internal static ShaderMaterial ShellMaterial(Color color)
+    internal static ShaderMaterial ShellMaterial(Color color,bool shiny=false)
     {
         var material=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
             uniform vec4 shell_color : source_color;
+            uniform float gloss=0.0;
             void fragment() {
                 vec2 cell=UV*vec2(7.0,4.0);
                 cell.x+=mod(floor(cell.y),2.0)*.5;
                 float spot=1.0-smoothstep(.165,.19,length(fract(cell)-.5));
                 float band=smoothstep(.14,.21,UV.y)*(1.0-smoothstep(.75,.88,UV.y));
                 ALBEDO=mix(shell_color.rgb,shell_color.rgb*.64,spot*band);
-                ROUGHNESS=.88;
+                ROUGHNESS=mix(.88,.16,gloss);SPECULAR=mix(.5,.85,gloss);METALLIC=.25*gloss;RIM=.6*gloss;RIM_TINT=.3;
             }
             """ } };
-        material.SetShaderParameter("shell_color",color);
+        material.SetShaderParameter("shell_color",color);material.SetShaderParameter("gloss",shiny ? 1f : 0f);
         return material;
     }
 
@@ -273,13 +269,16 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         previousArt.QueueFree();
     }
 
-    private PetState CreateNewborn(bool egg)
+    private PetState CreateNewborn(bool egg)=>Newborn(Data.Color,false,egg);
+    // Whoever comes out of an egg nobody laid. Its genes are drawn here, once.
+    internal static PetState Newborn(string color,bool shiny,bool egg)
     {
-        var state=new PetState { Name=Data.Color+" Tamagochi",GardenEggs=new(),IsEgg=egg,EggSeconds=egg ? 28 : 0,
-            LikesToyCars=Data.Color is "Red" or "Yellow" or "White" or "Black",
+        var state=new PetState { Name=TamagochiGenome.NameFor(color),GardenEggs=new(),IsEgg=egg,EggSeconds=egg ? 28 : 0,
+            LikesToyCars=color is "Red" or "Yellow" or "White" or "Black",
             Sociability=(int)GD.RandRange(15,90),ActivityPreference=(int)GD.RandRange(1,5),
             Clumsy=GD.Randf()<.2f,Dexterous=GD.Randf()<.2f };
-        state.InitializeFreshStatistics();state.InitializeFreshPersonality();return state;
+        state.InitializeFreshStatistics();state.InitializeFreshPersonality();
+        state.Genome=TamagochiGenome.Fresh(state.Statistics!,color,shiny,System.Random.Shared);return state;
     }
 
     private void MakeHatchling()
@@ -292,9 +291,20 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
     internal static Node3D BuildTamagochiArt(Node3D parent,PetState state,string color)
     {
         if(state.IsEgg)
-        {var eggArt=new Node3D();parent.AddChild(eggArt);DrawShell(eggArt,Pigment(color),new(.31f,.43f,.31f),.215f);return eggArt;}
+        {var eggArt=new Node3D();parent.AddChild(eggArt);DrawShell(eggArt,Pigment(CoatColour(state,color)),new(.31f,.43f,.31f),.215f,state.Genome?.Shiny.Shown==true);return eggArt;}
         var art=state.CanAct ? ImportedTamagochi.Build(parent,state.Form) : GardenArt.LifeShell(parent,state.IsEgg);
-        if(color=="Default"){ImportedTamagochi.ApplyDevelopment(art,state);return art;}
+        return Paint(art,state,color);
+    }
+    // The colour its genes show; the name kept beside it counts only while it has none.
+    internal static string CoatColour(PetState state,string color)=>state.Genome?.Colour.Shown ?? color;
+    // The coat of a Pet: colour, Mono-tone or Two-tone, Shiny or not.
+    internal static Node3D Paint(Node3D art,PetState state,string color)
+    {
+        color=CoatColour(state,color);bool shiny=state.Genome?.Shiny.Shown==true;
+        if(color is "Default" or TamagochiGenome.Normal)
+        {
+            ImportedTamagochi.ApplyDevelopment(art,state);ImportedTamagochi.SetCoat(art,null,state.Genome?.TwoTone!=false,shiny);return art;
+        }
         ImportedTamagochi.ApplyDevelopment(art,state);ImportedTamagochi.SetIris(art,ImportedTamagochi.IrisFor(color));
         var bodyPaint=GardenArt.Material(Pigment(color));
         if (color=="Black")
@@ -316,7 +326,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
             // "Entirely one colour": the wings too. The first model keeps its own wing picture.
             if (!ImportedTamagochi.IsWingMesh(name) || !ImportedTamagochi.FirstModel) part.MaterialOverride=bodyPaint;
         }
-        ImportedTamagochi.SetPigment(art,Pigment(color));
+        ImportedTamagochi.SetCoat(art,Pigment(color),state.Genome?.TwoTone==true,shiny);
         return art;
     }
 
