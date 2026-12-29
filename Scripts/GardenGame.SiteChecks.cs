@@ -130,6 +130,9 @@ public partial class GardenGame
                 SetProcess(false);HideNameTags();foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=false;
                 camera.Fov=fov;camera.GlobalPosition=from;camera.LookAt(to);pet.GardenSeconds=clock;gardenSky.Advance(clock,false);horizonLightWait=0;UpdateHorizon(1);for(int i=0;i<30;i++)if(Place is CairnMission)Place.Advance(dt,player,Team());
                 for(int i=0;i<5;i++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(directory,file+".jpg"),.93f);
+                // What the view costs.
+                var view=GetViewport().GetViewportRid();RenderingServer.ViewportSetMeasureRenderTime(view,true);double gpu=0,cpu=0;for(int i=0;i<34;i++){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);if(i<4)continue;gpu+=RenderingServer.ViewportGetMeasuredRenderTimeGpu(view)/30;cpu+=RenderingServer.ViewportGetMeasuredRenderTimeCpu(view)/30;}
+                RenderingServer.ViewportSetMeasureRenderTime(view,false);GD.Print($"SITES VIEW {file}: gpu {gpu:0.0} ms, cpu {cpu:0.0} ms, draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0}, primitives {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)/1e3:0}k");
             }
         }
         catch(Exception error){GD.PushError("SITES_CHECK_FAILED: "+error);GD.Print("SITES_CHECK_FAILED: "+error.Message);GetTree().Quit(1);}

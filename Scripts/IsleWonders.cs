@@ -35,12 +35,20 @@ internal partial class IsleWonders : Node3D
             pod.Add(new(){Body=body,Foam=foam,Delay=i*.42f});
         }
     }
+    // Somebody at the balustrade looks out: a dolphin catches the eye first, at night the nearest light. Dolphins like to be watched.
+    internal Vector3? Catch(Vector3 stand)
+    {
+        var way=(stand with{Y=0}).Normalized();watcher=Mathf.Atan2(way.X,way.Z);watchedAt=time;bool Before(Vector3 p)=>((p-stand) with{Y=0}).Normalized().Dot(way)>.45f;
+        if(Dolphin is {} leaping && Before(leaping))return leaping;
+        return boats.Where(b=>b.Boat.Visible && Before(b.Boat.Position)).OrderBy(b=>b.Boat.Position.DistanceSquaredTo(stand)).Select(b=>(Vector3?)b.Boat.Position).FirstOrDefault();
+    }
+    private float watcher,watchedAt=-99;
     public override void _Process(double delta)=>Advance((float)delta,MarbleWaters.Dark);
     internal void Advance(float dt,float dark)
     {
         time+=dt;
         if(leap>=0)Fly(dt);
-        else if(dark<NightFrom && (wait-=dt)<=0)LeapNow(Random.NextSingle()*Mathf.Tau);
+        else if(dark<NightFrom && (wait-=dt)<=0)LeapNow(time-watchedAt<1 ? watcher+Random.NextSingle()*.5f-.25f : Random.NextSingle()*Mathf.Tau);
         Drift(dt,dark);
     }
     // They pass along the shore, never towards it.

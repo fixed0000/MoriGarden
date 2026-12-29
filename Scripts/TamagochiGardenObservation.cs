@@ -87,7 +87,7 @@ internal sealed class TamagochiGardenObservation
             {var way=(actor.Position with{Y=0}).Normalized();Add(GardenObservationKind.Fountain,fountain,way*(MarbleIsle.Basin+.95f),way*1.2f+Vector3.Up*2.2f,6);}
             foreach(var statue in MarbleIsle.Statues.OrderBy(s=>s.DistanceSquaredTo(actor.Position)).Take(2))
             {var way=(actor.Position-statue) with{Y=0};if(way.LengthSquared()>.01f)Add(GardenObservationKind.Statue,world,statue+way.Normalized()*1.35f,statue+Vector3.Up*1.4f);}
-            var shore=(actor.Position with{Y=0}).Normalized()*(MarbleIsle.Edge-.8f);if(shore.LengthSquared()>1)Add(GardenObservationKind.Sea,world,shore,MarbleIsle.SeaFocus(shore),8);
+            var shore=(actor.Position with{Y=0}).Normalized()*(MarbleIsle.Edge-.8f);if(shore.LengthSquared()>1)Add(GardenObservationKind.Sea,world,shore,MarbleIsle.SeaFocus(shore),8,world.GetNodeOrNull<IsleWonders>("IsleWonders") is {} wonders ? ()=>Valid(wonders) && wonders.Catch(shore) is {} seen ? seen : MarbleIsle.SeaFocus(shore) : null);
             Add(GardenObservationKind.LookAround,world,actor.Position,actor.Position+actor.Basis.Z*2+Vector3.Up*.45f);
             cached=found.ToArray();return cached;
         }

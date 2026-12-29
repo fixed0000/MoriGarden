@@ -321,7 +321,7 @@ internal sealed partial class FawnMission : PlaceMission
         Watch?.Finish("It has gone");var from=At-lastPlayer;from.Y=0;var way=from.LengthSquared()<.01f ? Vector3.Forward : from.Normalized();float best=-1;path=Array.Empty<Vector3>();
         if(team!=null)for(int i=0;i<12;i++)
         {
-            var dir=way.Rotated(Vector3.Up,(i%2==0 ? 1 : -1)*(i+1)/2*.35f);var goal=At+dir*13;goal=team.Navigation.Nearest(goal);float worth=Flat(goal,lastPlayer)-Flat(goal,At)*.1f-i*.4f;if(worth<=best)continue;
+            var dir=way.Rotated(Vector3.Up,(i%2==0 ? 1 : -1)*(i+1)/2*.35f);var goal=At+dir*24;goal=team.Navigation.Nearest(goal);float worth=Flat(goal,lastPlayer)-Flat(goal,At)*.1f-i*.4f;if(worth<=best)continue;
             var route=team.Navigation.Path(At,goal);if(route.Length>1){best=worth;path=route.Skip(1).ToArray();}
         }
         next=0;Enter(Doing.Flee);headDown=0;Alarm=0;wait=-6;
@@ -329,7 +329,7 @@ internal sealed partial class FawnMission : PlaceMission
     private void Run(float dt)
     {
         bool there=Follow(dt,6.2f);hop=Mathf.Abs(Mathf.Sin(stride*1.35f))*.34f;
-        if(there || time>4.5f){hop=0;Fawn.Visible=false;Enter(Doing.Away);wait=-6;if(Laid.Where!=Clearing.None && pieces.TryGetValue("Meal",out var meal) && meal.GetChildren().OfType<Node3D>().Any(b=>!b.Visible))foreach(var bit in meal.GetChildren().OfType<Node3D>())bit.Visible=true;}
+        if(there || time>5){hop=0;Fawn.Visible=false;Enter(Doing.Away);wait=-6;if(Laid.Where!=Clearing.None && pieces.TryGetValue("Meal",out var meal) && meal.GetChildren().OfType<Node3D>().Any(b=>!b.Visible))foreach(var bit in meal.GetChildren().OfType<Node3D>())bit.Visible=true;}
     }
     private void Finish()
     {

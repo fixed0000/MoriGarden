@@ -61,7 +61,14 @@ internal static class TamagochiPerception
             return Record(TamagochiVisibility.OutsideFieldOfView);
         var query = PhysicsRayQueryParameters3D.Create(eyes, point, 1);
         query.Exclude = new Godot.Collections.Array<Rid> { observer.GetRid() };
-        var hit = observer.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        var space = observer.GetWorld3D().DirectSpaceState;
+        var hit = space.IntersectRay(query);
+        // A railing hides nothing: one looks between its posts.
+        for (int i = 0; i < 4 && hit.Count > 0 && hit["collider"].AsGodotObject() is CollisionObject3D rail && rail.HasMeta("see_through"); i++)
+        {
+            var past = query.Exclude; past.Add(rail.GetRid()); query.Exclude = past;
+            hit = space.IntersectRay(query);
+        }
         bool visible = hit.Count == 0 || target != null && hit["collider"].AsGodotObject() is Node node &&
             (target == node || target.IsAncestorOf(node));
         return Record(visible ? TamagochiVisibility.Visible : TamagochiVisibility.Occluded);

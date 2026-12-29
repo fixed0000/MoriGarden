@@ -77,7 +77,8 @@ internal static class MarbleIsle
     {
         var white=Marble();var warm=Marble("efe9dd",.22f);var grey=Marble("d3d7dc",.36f);var gold=new StandardMaterial3D{AlbedoColor=new("e2bd62"),Metallic=.55f,Roughness=.34f};
         Floor(root);Sea(root);
-        ZoneArt.Solid(root,new(0,-.5f,0),new(60,1,60));
+        // The floor goes on under the water, where nothing may fall for ever; nobody's eyes stop at it.
+        var ground=new StaticBody3D{Position=new(0,-.5f,0)};ground.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(60,1,60)}});ground.SetMeta("see_through",true);root.AddChild(ground);
         // The rim of the island: a marble wall going down into the water and a balustrade to lean on.
         Put(root,Lathe(new[]{(Edge+.35f,-.02f),(Edge+.95f,.05f),(Edge+1.0f,-.18f),(Edge+.62f,-.30f),(Edge+.70f,-.95f),(Edge+1.5f,-1.05f),(Edge+1.6f,-1.6f)},160),Vector3.Zero,warm);
         var baluster=Lathe(new[]{(0f,0f),(.085f,0),(.085f,.05f),(.045f,.09f),(.088f,.24f),(.05f,.42f),(.04f,.50f),(.075f,.54f),(.075f,.58f),(0,.58f)},14);
@@ -88,7 +89,7 @@ internal static class MarbleIsle
             float a=(i+.5f)*Mathf.Tau/bays;var at=new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*ring;float width=2*ring*Mathf.Sin(Mathf.Pi/bays);
             var rail=Put(root,new BoxMesh{Size=new(width+.05f,.09f,.24f)},at+Vector3.Up*.68f,white,a);rail.CastShadow=GeometryInstance3D.ShadowCastingSetting.On;
             Put(root,new BoxMesh{Size=new(width+.05f,.08f,.22f)},at+Vector3.Up*.08f,white,a);
-            Block(root,at+Vector3.Up*.6f,new BoxShape3D{Size=new(width+.1f,1.2f,.26f)},a);
+            Block(root,at+Vector3.Up*.6f,new BoxShape3D{Size=new(width+.1f,1.2f,.26f)},a,meta:"see_through");
             for(int k=-3;k<=3;k++)poses.Add(new(Basis.Identity,at+new Vector3(Mathf.Cos(a),0,-Mathf.Sin(a))*(k*width/7.4f)+Vector3.Up*.10f));
             if(i%5==0)
             {
