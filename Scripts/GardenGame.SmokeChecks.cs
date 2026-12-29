@@ -1949,6 +1949,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--hall-review")){RunHallReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--plaza-review")){RunPlazaReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--firefly-check")){RunFireflyCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--pastime-check")){RunPastimeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--meeting-check")){RunMeetingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--menu-check"))RunMenuCheck(); // the garden goes on as in play

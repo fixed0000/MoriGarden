@@ -46,6 +46,8 @@ internal sealed class TamagochiLeisure
     internal TamagochiDancing Dancing {get;}=new();
     // What the Pet thinks of the weather, the fifth short branch.
     internal TamagochiWeatherPlay Weather {get;}=new();
+    internal TamagochiPastime Pastime {get;}=new();
+    internal Vector3? PlayerAt {get;set;}
     // A shared activity takes this Pet: its own autonomy frame rests meanwhile, so whatever it was watching
     // from a reserved place ends here at once.
     internal TamagochiDanceWatcher? DanceWatcher;
@@ -53,13 +55,13 @@ internal sealed class TamagochiLeisure
     // An unbound executor (no area yet) behaves as in Mori Garden, as before.
     private string Zone=>area.Length==0 ? LeisureDestinationCatalog.Area : area;
     internal string AreaId=>Zone;
-    internal string? CurrentDestinationId=>Weather.Active ? Zone+"/weather" : Dancing.Active ? Zone+"/dance" : Drawing.Active ? Zone+"/draw" : Singing.Active ? Zone+"/sing" : Observation.Active ? Zone+"/observe/"+Observation.Kind : currentId;
+    internal string? CurrentDestinationId=>Pastime.Active ? Zone+"/pastime" : Weather.Active ? Zone+"/weather" : Dancing.Active ? Zone+"/dance" : Drawing.Active ? Zone+"/draw" : Singing.Active ? Zone+"/sing" : Observation.Active ? Zone+"/observe/"+Observation.Kind : currentId;
     internal void BindContext(PetState state,string areaId,string stableId,Node3D? world=null,double activeSeconds=double.NaN)
     {
         // Another area: forget its candidates; preferences themselves live in memory per area.
         if(area!=areaId){scores=System.Array.Empty<LeisurePlaceScore>();allowed=null;}
         owner=state;area=areaId;Observation.Bind(world,areaId,stableId,double.IsFinite(activeSeconds) ? activeSeconds : state.History.Seconds);
-        Weather.Bind(world,areaId,stableId,double.IsFinite(activeSeconds) ? activeSeconds : state.History.Seconds);
+        Weather.Bind(world,areaId,stableId,double.IsFinite(activeSeconds) ? activeSeconds : state.History.Seconds);Pastime.Bind(world,areaId,stableId,double.IsFinite(activeSeconds) ? activeSeconds : state.History.Seconds);
         Singing.Bind(stableId,state.History.Seconds);
         Drawing.Bind(stableId,areaId,state.History.Seconds);
         Dancing.Bind(stableId,areaId,state.History.Seconds);
@@ -75,7 +77,7 @@ internal sealed class TamagochiLeisure
     internal int ReplanTotal => steer.ReplanTotal;
     internal Vector3? CurrentWaypoint=>Observation.Goal ?? Weather.Goal ?? (Active ? goal : null);
     internal Vector3? CurrentDetour=>steer.RemainingWaypoints>1 ? steer.CurrentWaypoint : null;
-    internal int RemainingWaypoints=>Observation.Active || Weather.Active || Singing.Active || Drawing.Active || Dancing.Active ? 1 : kind==LeisureDestinationType.Route ? points.Length-waypoint : kind!=null ? 1 : 0;
+    internal int RemainingWaypoints=>Observation.Active || Pastime.Active || Weather.Active || Singing.Active || Drawing.Active || Dancing.Active ? 1 : kind==LeisureDestinationType.Route ? points.Length-waypoint : kind!=null ? 1 : 0;
     internal float StallTime=>steer.StallTime;
     internal int Replans=>steer.Replans;
     private LeisureDestinationType? kind;
@@ -86,11 +88,11 @@ internal sealed class TamagochiLeisure
     private string[]? allowed;
     private readonly TamagochiWander steer=new();
     private readonly TamagochiRising rising=new();
-    public bool Active => kind!=null || rising.Active || Observation.Active || Singing.Active || Drawing.Active || Dancing.Active || Weather.Active;
-    internal bool CanPauseForSocial => !sky && !view && !rising.Active && !Observation.Active && !Singing.Active && !Drawing.Active && !Dancing.Active && !Weather.Active;
+    public bool Active => kind!=null || rising.Active || Observation.Active || Singing.Active || Drawing.Active || Dancing.Active || Weather.Active || Pastime.Active;
+    internal bool CanPauseForSocial => !sky && !view && !rising.Active && !Observation.Active && !Singing.Active && !Drawing.Active && !Dancing.Active && !Weather.Active && !Pastime.Active;
     internal bool WatchingSky => sky && pause>0;
     internal bool WatchingSea => view && pause>0;
-    internal ActivityInterruptibility Interruptibility=>Weather.Active ? Weather.Interruptibility : Dancing.Active ? Dancing.Interruptibility : Drawing.Active ? Drawing.Interruptibility : Singing.Active ? Singing.Interruptibility : Observation.Active ? Observation.Watching ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional : rising.Active || sky && pause>0 ? ActivityInterruptibility.Atomic : pause>0 ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional;
+    internal ActivityInterruptibility Interruptibility=>Pastime.Active ? Pastime.Interruptibility : Weather.Active ? Weather.Interruptibility : Dancing.Active ? Dancing.Interruptibility : Drawing.Active ? Drawing.Interruptibility : Singing.Active ? Singing.Interruptibility : Observation.Active ? Observation.Watching ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional : rising.Active || sky && pause>0 ? ActivityInterruptibility.Atomic : pause>0 ? ActivityInterruptibility.ShortSafe : ActivityInterruptibility.LongOptional;
     internal string LastFailureReason { get; private set; }="";
     // Read-only runtime counters for navigation diagnostics; never saved.
     internal int Completions { get; private set; }
@@ -149,7 +151,7 @@ internal sealed class TamagochiLeisure
     private System.Func<Node3D>? currentArt;
     private TamagochiAction? routeAction;
     internal void BindLifecycle(TamagochiIndividualAction binding,System.Func<Node3D> art)
-    {individual=binding;lifecycle=binding.Lifecycle;currentArt=art;Observation.BindLifecycle(binding);Singing.BindLifecycle(binding);Drawing.BindLifecycle(binding);Dancing.BindLifecycle(binding);Weather.BindLifecycle(binding);}
+    {individual=binding;lifecycle=binding.Lifecycle;currentArt=art;Observation.BindLifecycle(binding);Singing.BindLifecycle(binding);Drawing.BindLifecycle(binding);Dancing.BindLifecycle(binding);Weather.BindLifecycle(binding);Pastime.BindLifecycle(binding);}
     private bool FinishRoute(Node3D art,TamagochiActionOutcome result,string reason)
     {
         if(routeAction is not {} action){Cleanup(art);return true;}
@@ -188,7 +190,7 @@ internal sealed class TamagochiLeisure
     {
         if (Active) { ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false); ImportedTamagochi.CloseEyes(art,false); }
         watcher?.RestCycle.Release(this);
-        Observation.Cancel(art);Singing.Cancel("Leisure changed");Drawing.Cancel("Leisure changed");Dancing.Cancel("Leisure changed");Weather.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
+        Observation.Cancel(art);Singing.Cancel("Leisure changed");Drawing.Cancel("Leisure changed");Dancing.Cancel("Leisure changed");Weather.Cancel(art);Pastime.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
         steer.ClearRoute("leisure action changed");
         habitSession="";routeAction=null;
     }
@@ -248,6 +250,13 @@ internal sealed class TamagochiLeisure
         bool foreign=owner!=null && (!LeisureDestinationCatalog.HasArea(area) || kind!=null && destinationArea!=area);
         if ((!canStart || motion.IsSwimmingAt(actor) || motion.Airborne || motion.Recovering || foreign) && Active)
         { Cancel(art);return false; }
+        if(Pastime.Active)
+        {
+            int spent=Pastime.Completed+Pastime.Answers;
+            Pastime.Step(actor,art,state,motion,dt,PlayerAt);
+            if(!Pastime.Active){outcome=Pastime.Completed+Pastime.Answers>spent ? "Passed the time" : "Pastime cancelled: "+Pastime.LastReason;delay=3;Publish();}
+            return true;
+        }
         if(Weather.Active)
         {
             int felt=Weather.Completed;
@@ -302,6 +311,8 @@ internal sealed class TamagochiLeisure
         }
         if (!Active)
         {
+            if(Pastime.Calls && LeisureAreas.OnGround(Zone,actor.Position) && !motion.IsSwimmingAt(actor) && Pastime.TryAnswer(actor,art,state)){outcome="Answering the call";Publish();return true;}
+            if(Pastime.Asked!=null && Pastime.MaybeBegin(actor,art,state)){outcome="Asked to pass the time";Publish();return true;}
             if(Weather.Calls && LeisureAreas.OnGround(Zone,actor.Position) && !motion.IsSwimmingAt(actor) && Weather.TryBegin(actor,art,state)){outcome="Answering the weather";Publish();return true;}
             delay-=dt;
             if (delay>0 || !LeisureAreas.OnGround(Zone,actor.Position) || motion.IsSwimmingAt(actor)) return false;
@@ -309,6 +320,7 @@ internal sealed class TamagochiLeisure
             if(Singing.MaybeBegin(actor,art,state,motion,Zone)){outcome="Singing";Publish();return true;}
             if(Drawing.MaybeBegin(actor,art,state,motion)){outcome="Drawing";Publish();return true;}
             if(Dancing.MaybeBegin(actor,art,state,motion)){outcome="Dancing";Publish();return true;}
+            if(Pastime.MaybeBegin(actor,art,state)){outcome="Passing the time";Publish();return true;}
             var available=allowed ?? Reachability(actor,Zone);
             scores=TamagochiLeisurePreferenceScorer.Candidates(state.History,area,available,recentRoute,recentSky);
             var choice=TamagochiLeisurePreferenceScorer.Choose(scores,destinationRandom,out var decision);

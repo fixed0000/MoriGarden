@@ -149,7 +149,7 @@ internal sealed class TamagochiAutonomyExecutor
         // 7. The player's call (one clock for every Tamagochi) and the priority actions (a water crossing).
         bool wasCalled=Called;
         bool called=CountCall(c,dt);
-        if(wasCalled && !Called)env.CallEnded();
+        if(wasCalled && !Called){env.CallEnded();if(c.Place.LeisurePlaces && !inWater && !recovering && Flat(c.Owner.Position,Leader(c))<=CallArrival+.1f){Leisure.Pastime.Arrived(Leader(c));return false;}} // it answers before it chooses anything else
         if(inWater && env.TraverseWater(dt))return false;
         if(recovering)
         {
@@ -416,7 +416,7 @@ internal sealed class TamagochiAutonomyExecutor
         if (c.Place.Coordinated && c.Location?.SocialOwns(body)==true) return true;
         coordinatedLeisure=coordinator?.Allows(TamagochiActivity.Leisure)==true;
         // A rock route chosen at the last stroll decision (TamagochiPillarVisit.TryChoose) starts here.
-        perchTime=coordinatedLeisure || coordinator?.Allows(TamagochiActivity.Wander)==true;
+        perchTime=(coordinatedLeisure || coordinator?.Allows(TamagochiActivity.Wander)==true) && !Leisure.Pastime.Calls;
         bool startCliff=perchTime && Perch.RouteRequested && !motion.OnCliffRoute && CallRemaining<=0 && !inWater && !motion.Airborne &&
             !motion.LeavingPond && !IslandNap.IsVisiting && !Rest.Requested && !Leisure.Active && !Perch.Active && state.Energy>=TamagochiRestPolicy.CliffRouteMinimum;
         cliff=!c.Place.HomeGarden || CallRemaining>0 ? null : motion.CliffTarget(body.Position,dt,startCliff);
@@ -514,7 +514,7 @@ internal sealed class TamagochiAutonomyExecutor
     // True: the frame ends here.
     internal bool StepLeisure(in TamagochiAutonomyContext c,float dt,bool noCliff,bool inWater,bool coordinatedLeisure,bool called)
     {
-        var motion=c.Motion;
+        var motion=c.Motion;Leisure.PlayerAt=Leader(c);
         return c.Place.LeisurePlaces && noCliff && !motion.Airborne && !motion.LeavingPond && !inWater &&
             Leisure.Step(c.Owner,c.Visual,c.State,motion,dt,coordinatedLeisure && !called && !Rest.Requested && !IslandNap.IsVisiting && !Perch.Active && !Interests.Busy);
     }

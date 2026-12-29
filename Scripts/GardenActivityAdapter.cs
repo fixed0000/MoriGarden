@@ -188,11 +188,11 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
             else Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiLeisure",leisure.Interruptibility);
             started=true;return;
         }
-        // The weather has turned: whoever only strolls about stops for it.
-        if(leisure.Weather.Calls && Coordinator.SelectedActivity is null or TamagochiActivity.Wander or TamagochiActivity.Leisure && Lifecycle.Current is null or {Outcome:null,Type:"Wander"})
+        // The weather has turned, or the player has called and it has just come: whoever only strolls about stops for it.
+        if((leisure.Weather.Calls || leisure.Pastime.Calls) && Coordinator.SelectedActivity is null or TamagochiActivity.Wander or TamagochiActivity.Leisure && Lifecycle.Current is null or {Outcome:null,Type:"Wander"})
         {
             if(Lifecycle.Current!=null)CancelAction("The weather turned");
-            if(Lifecycle.Current is null or {Outcome:not null}){Coordinator.Adopt(TamagochiActivity.Leisure,"TamagochiWeatherPlay",ActivityInterruptibility.LongOptional);started=true;return;}
+            if(Lifecycle.Current is null or {Outcome:not null}){Coordinator.Adopt(TamagochiActivity.Leisure,leisure.Pastime.Calls ? "TamagochiPastime" : "TamagochiWeatherPlay",ActivityInterruptibility.LongOptional);started=true;return;}
         }
         if(Coordinator.SelectedActivity==TamagochiActivity.Wander)
         {Coordinator.Adopt(TamagochiActivity.Wander,"TamagochiWander",ActivityInterruptibility.LongOptional);if(Lifecycle.Current==null)StartWander();}

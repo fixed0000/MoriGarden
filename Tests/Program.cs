@@ -105,7 +105,7 @@ if(Array.IndexOf(args,"--individuality-check")>=0){IndividualityChecks.Run(Check
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
 ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
-TogetherChecks.Run(Check); MeetingChecks.Run(Check);
+TogetherChecks.Run(Check); PastimeChecks.Run(Check); MeetingChecks.Run(Check);
 IndividualityChecks.Run(Check);
 LifeCycleChecks.Run(Check);
 ObservationChecks.Run(Check);
