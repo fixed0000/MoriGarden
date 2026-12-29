@@ -38,11 +38,11 @@ public partial class GardenGame
         bool wasEgg=pet.IsEgg,wasCocoon=pet.InCocoon;string previousForm=pet.Form;
         if(!pet.AdvanceLife(dt))
         {
-            if(pet.CanAct && pet.Form!="seed")ImportedTamagochi.ApplyDevelopment(friendArt,pet);
+            if(pet.CanAct && pet.Grown)ImportedTamagochi.ApplyDevelopment(friendArt,pet);
             return;
         }
         if(wasEgg && !pet.IsEgg)LeaveEggShells(friend,MainTamagochiColor,true);
-        if(!wasEgg && !wasCocoon && pet.CanAct && pet.Form!="seed" && previousForm==pet.Form)
+        if(!wasEgg && !wasCocoon && pet.CanAct && pet.Grown && previousForm==pet.Form)
         {ImportedTamagochi.ApplyDevelopment(friendArt,pet);Notify($"{pet.Name} reached second evolution.",8);Save();return;}
         OnLifeChanged();
     }

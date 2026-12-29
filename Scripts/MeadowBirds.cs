@@ -20,6 +20,11 @@ internal sealed class MeadowBirds : MeadowPlay
         internal int Kind;
     }
     internal static readonly string[] Kinds={"robin","bluetit","sparrow"};
+    // On the beach the birds are gulls: fewer, larger, with slower wings.
+    private bool Beach=>nav.Area==WorldCatalog.Cove;
+    private float Size=>Beach ? 1.75f : 1;
+    private float Room=>Beach ? 1.55f : 1.05f;
+    private float Apart=>Beach ? .42f : .22f;
     private readonly List<Bird> flock=new();
     private readonly HashSet<string> asked=new(StringComparer.Ordinal);
     private Vector3 spot,player;
@@ -43,7 +48,7 @@ internal sealed class MeadowBirds : MeadowPlay
     }
     internal void Step(float dt,Vector3 at,bool calm,float speed)
     {
-        if(nav.Area!=WorldCatalog.Meadow)return;
+        if(nav.Area!=WorldCatalog.Meadow && !Beach)return;
         player=at;centre=at;playerSpeed=speed;bool fair=MeadowNight.Dark<.3f && MeadowWeather.Rain<.1f;
         if(flock.Count==0)
         {
@@ -67,14 +72,14 @@ internal sealed class MeadowBirds : MeadowPlay
     {
         if(flock.Count>0 || (where ?? Place()) is not {} place)return false;
         spot=place;stay=45+25*(float)random.NextDouble();askIn=2.5f;asked.Clear();Landings++;
-        float side=(float)random.NextDouble()*Mathf.Tau;int count=5+random.Next(3),kind=random.Next(Kinds.Length);
+        float side=(float)random.NextDouble()*Mathf.Tau;int count=(Beach ? 3 : 5)+random.Next(3),kind=random.Next(Kinds.Length);
         for(int i=0;i<count;i++)
         {
-            var to=Around(1.05f);var from=spot+new Vector3(Mathf.Sin(side)*14+i*.7f,6.5f+i*.4f,Mathf.Cos(side)*14-i*.5f);
+            var to=Around(Room);var from=spot+new Vector3(Mathf.Sin(side)*14+i*.7f,6.5f+i*.4f,Mathf.Cos(side)*14-i*.5f);
             var bird=new Bird { At=from,From=from,To=to,Time=-.18f*i,Kind=random.NextDouble()<.75 ? kind : random.Next(Kinds.Length),Mood=Mood.Coming,Wait=(float)random.NextDouble()*1.5f };
             if(DisplayServer.GetName()!="headless")
             {
-                world.AddChild(bird.Art=new Node3D { Name="Bird",Position=from });string name=Kinds[bird.Kind];
+                world.AddChild(bird.Art=new Node3D { Name="Bird",Position=from });string name=Beach ? "gull" : Kinds[bird.Kind];
                 MeadowFindArt.Attach(bird.Art,name,Transform3D.Identity);
                 foreach(int s in new[]{1,-1}){var wing=new Node3D { Position=new(s*.026f,.080f,.012f) };bird.Art.AddChild(wing);MeadowFindArt.Attach(wing,name+(s>0 ? "-wing-l" : "-wing-r"),Transform3D.Identity);if(s>0)bird.Left=wing;else bird.Right=wing;}
             }
@@ -87,7 +92,7 @@ internal sealed class MeadowBirds : MeadowPlay
         for(int i=0;i<8;i++)
         {
             float a=(float)random.NextDouble()*Mathf.Tau,r=far*Mathf.Sqrt((float)random.NextDouble());var p=new Vector3(spot.X+Mathf.Sin(a)*r,0,spot.Z+Mathf.Cos(a)*r);p.Y=nav.Height(p.X,p.Z);
-            if(nav.Safe(p) && flock.All(b=>ExpeditionCompanion.Flat(b.At,p)>.22f && ExpeditionCompanion.Flat(b.To,p)>.22f))return p;
+            if(nav.Safe(p) && flock.All(b=>ExpeditionCompanion.Flat(b.At,p)>Apart && ExpeditionCompanion.Flat(b.To,p)>Apart))return p;
         }
         return spot;
     }
@@ -96,9 +101,14 @@ internal sealed class MeadowBirds : MeadowPlay
         for(int i=0;i<24;i++)
         {
             float a=(float)random.NextDouble()*Mathf.Tau,r=6.5f+4.5f*(float)random.NextDouble();var p=player+new Vector3(Mathf.Sin(a)*r,0,Mathf.Cos(a)*r);p.Y=nav.Height(p.X,p.Z);var flat=new Vector2(p.X,p.Z);
-            if(i<14 && WindfallMeadow.RouteDistance(flat)>1.6f)continue; // rather on a trail, where they can be seen
-            if(!nav.Safe(p) || WindfallMeadow.ForestCover(flat)>.55f || team.Any(m=>ExpeditionCompanion.Flat(m.Body.Position,p)<4) || Campfire.Reserved(flat,1) || MeadowDiscoveries.Reserved(flat,.4f))continue;
-            bool open=true;for(int k=0;k<6 && open;k++){var q=p+Vector3.Back.Rotated(Vector3.Up,k*Mathf.Tau/6)*1.1f;q.Y=nav.Height(q.X,q.Z);open=nav.Safe(q) && Mathf.Abs(q.Y-p.Y)<.4f;}
+            if(Beach)
+            {
+                // Rather on the open sand by the sea, out of reach of the waves.
+                float inland=p.X-CoastalCove.Shore(p.Z);if(inland<3.2f || i<16 && inland>8 || BeachDiscoveries.Reserved(flat,1.4f))continue;
+            }
+            else if(i<14 && WindfallMeadow.RouteDistance(flat)>1.6f)continue; // rather on a trail, where they can be seen
+            if(!nav.Safe(p) || !Beach && WindfallMeadow.ForestCover(flat)>.55f || team.Any(m=>ExpeditionCompanion.Flat(m.Body.Position,p)<4) || !Beach && (Campfire.Reserved(flat,1) || MeadowDiscoveries.Reserved(flat,.4f)))continue;
+            bool open=true;for(int k=0;k<6 && open;k++){var q=p+Vector3.Back.Rotated(Vector3.Up,k*Mathf.Tau/6)*(Room+.05f);q.Y=nav.Height(q.X,q.Z);open=nav.Safe(q) && Mathf.Abs(q.Y-p.Y)<.4f;}
             if(open && team.Any(m=>{var path=nav.Plan(m.Body,p,null,out _);return path.Length>0 && nav.CrossingOn(path)==null;}))return p;
         }
         return null;
@@ -124,7 +134,7 @@ internal sealed class MeadowBirds : MeadowPlay
         }
         if(DisplayServer.GetName()=="headless")return;
         if(wings==null || !GodotObject.IsInstanceValid(wings))world.AddChild(wings=new(){ Name="Wings",Stream=MeadowSounds.Flutter,VolumeDb=-7,UnitSize=5,MaxDistance=26 });
-        wings.GlobalPosition=spot+Vector3.Up*.5f;wings.PitchScale=.94f+.14f*(float)random.NextDouble();wings.Play();
+        wings.GlobalPosition=spot+Vector3.Up*.5f;wings.PitchScale=(Beach ? .62f : .94f)+.14f*(float)random.NextDouble();wings.Play();
     }
     private void Move(Bird bird,float dt)
     {
@@ -154,14 +164,14 @@ internal sealed class MeadowBirds : MeadowPlay
                 bird.Wait=.25f+1.3f*(float)random.NextDouble();double what=random.NextDouble();
                 if(what<.42){bird.Peck=.42f*(1+random.Next(3));break;}
                 if(what<.55){bird.Turn+=-.9f+1.8f*(float)random.NextDouble();break;}
-                var goal=Guest is {} guest && guest.Friend==bird ? guest.At : Around(1.05f);var step=(goal-bird.At) with{Y=0};if(step.Length()<.05f)break;
-                bird.From=bird.At;bird.To=bird.At+step.LimitLength(.17f);bird.To=bird.To with{Y=nav.Height(bird.To.X,bird.To.Z)};bird.Turn=Mathf.Atan2(step.X,step.Z);bird.Hop=1;if(step.Length()>.17f)bird.Wait=.05f+.25f*(float)random.NextDouble();
+                var goal=Guest is {} guest && guest.Friend==bird ? guest.At : Around(Room);var step=(goal-bird.At) with{Y=0};if(step.Length()<.05f)break;
+                bird.From=bird.At;bird.To=bird.At+step.LimitLength(.17f*(Beach ? 1.3f : 1));bird.To=bird.To with{Y=nav.Height(bird.To.X,bird.To.Z)};bird.Turn=Mathf.Atan2(step.X,step.Z);bird.Hop=1;if(step.Length()>.17f)bird.Wait=.05f+.25f*(float)random.NextDouble();
                 break;
         }
         if(bird.Art==null)return;
-        bird.Art.Position=bird.At;bird.Art.Rotation=new(lean,bird.Turn,0);bird.Art.Scale=Vector3.One*Mathf.Max(.02f,scale);
+        bird.Art.Position=bird.At;bird.Art.Rotation=new(lean,bird.Turn,0);bird.Art.Scale=Vector3.One*Mathf.Max(.02f,scale)*Size;
         bool open=beat>0;bird.Left!.Visible=bird.Right!.Visible=open;if(!open)return;
-        float flap=Mathf.Sin(bird.Time*46+bird.Kind)*(beat>.5f ? .95f : .5f)+.25f;bird.Left.Rotation=new(0,0,flap);bird.Right.Rotation=new(0,0,-flap);
+        float flap=Mathf.Sin(bird.Time*(Beach ? 19 : 46)+bird.Kind)*(beat>.5f ? .95f : .5f)+.25f;bird.Left.Rotation=new(0,0,flap);bird.Right.Rotation=new(0,0,-flap);
     }
     // The bird that dares to come nearer to a Pet that keeps quite still.
     private (Bird Friend,Vector3 At)? Guest;
@@ -227,12 +237,12 @@ internal sealed class MeadowBirds : MeadowPlay
                 if(runner.Turn==2 && Guest is {} guest && ExpeditionCompanion.Flat(guest.Friend.At,guest.At)<.14f){Friends++;runner.Turn=3;Idea(runner,"♪",true);Enter(runner,Stage.Proud);break;}
                 if(t<14)break;
                 if(runner.Turn==2)Guest=null;
-                Remember(pet,"birds-watch","Watched the little birds for a long time.",.4f,4,"Such little birds!",TamagochiFindFeeling.Likes);Finish(runner,"Watched the birds",1);break;
+                Remember(pet,"birds-watch",Beach ? "Watched the gulls for a long time." : "Watched the little birds for a long time.",.4f,4,Beach ? "Such big birds!" : "Such little birds!",TamagochiFindFeeling.Likes);Finish(runner,"Watched the birds",1);break;
             }
             default: // one has come up to it
                 if(Guest is {} friend)pet.Face(friend.Friend.At,dt*4);if(gone){Guest=null;Idea(runner,null);Enter(runner,Stage.LookUp);break;}
                 Show(runner,TamagochiFindGesture.Smile,t,4.5f,dt);if(t<4.5f)break;
-                Guest=null;Remember(pet,"birds-friend","A little bird came quite near.",.6f,7,"A bird came to me!",TamagochiFindFeeling.Loves);Finish(runner,"A bird came near",1);break;
+                Guest=null;Remember(pet,"birds-friend",Beach ? "A gull came quite near." : "A little bird came quite near.",.6f,7,"A bird came to me!",TamagochiFindFeeling.Loves);Finish(runner,"A bird came near",1);break;
         }
     }
     internal bool BoldForCheck { get; set; }

@@ -53,7 +53,7 @@ internal sealed partial class ExpeditionCompanion
     {
         if(bath!=null)return true;
         bathCheck-=dt;
-        if(bathCheck>0 || nav.Area!=WorldCatalog.Meadow || !ReadyForDiscovery || Pet.State.Energy<12 || !PlayerBathes(nav,player) || Flat(Body.Position,player)>14)return false;
+        if(bathCheck>0 || nav.Area is not (WorldCatalog.Meadow or WorldCatalog.Cove) || !ReadyForDiscovery || Pet.State.Energy<12 || !PlayerBathes(nav,player) || Flat(Body.Position,player)>14)return false;
         bathCheck=1.2f;
         var bank=nav.Nearest(player);
         if(Flat(bank,player)>9 || !nav.Safe(bank))return false;

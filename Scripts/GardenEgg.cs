@@ -188,8 +188,12 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
         ImportedTamagochi.ApplyDevelopment(visual,state);
         bool wasEgg=state.IsEgg,wasCocoon=state.InCocoon;string form=state.Form;
         if(!state.AdvanceLife(dt))return;
-        if(!wasEgg && !wasCocoon && state.CanAct && state.Form!="seed" && form==state.Form){ImportedTamagochi.ApplyDevelopment(visual,state);return;}
-        if(wasEgg && !state.IsEgg && GetTree().CurrentScene is GardenGame game)game.LeaveEggShells(this,Data.Color,false);
+        if(!wasEgg && !wasCocoon && state.CanAct && state.Grown && form==state.Form){ImportedTamagochi.ApplyDevelopment(visual,state);return;}
+        if(GetTree().CurrentScene is GardenGame game)
+        {
+            if(wasEgg && !state.IsEgg)game.LeaveEggShells(this,Data.Color,false);
+            else if(wasCocoon!=state.InCocoon)game.TellEvolution(state);
+        }
         RefreshArt();
     }
 
@@ -282,7 +286,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
     {
         Data.Tamagochi ??= CreateNewborn(false);
         visual=BuildTamagochiArt(this,Data.Tamagochi,Data.Color);
-        nameLabel=GardenArt.Sign(this,Data.Tamagochi.Name,new(0,.63f,0),GardenArt.Cream);
+        nameLabel=GardenArt.Sign(this,Data.Tamagochi.Name,new(0,TamagochiFigure.SignOver(Data.Tamagochi),0),GardenArt.Cream);
     }
 
     internal static Node3D BuildTamagochiArt(Node3D parent,PetState state,string color)

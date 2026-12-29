@@ -157,7 +157,10 @@ public partial class ToyCar
             if(!IsInstanceValid(actor) || !IsInstanceValid(art) || actor==ballHolder)continue;
             var size=BodySize(art);var centre=BallCentre;
             if(centre.Y-BallRadius>actor.GlobalPosition.Y+BodyBlockTop*size.Y)continue;
-            var gap=centre-actor.GlobalPosition;gap.Y=0;float reach=BodyBlockRadius*size.Z+BallRadius;
+            var gap=centre-actor.GlobalPosition;gap.Y=0;
+            // The head stands out further than the body: a ball that comes down past the paws keeps the distance at which
+            // the paws hold it, clear of the face.
+            float reach=Mathf.Max(BodyBlockRadius*size.Z+BallRadius,(BallRaised.Z-.002f)*size.Z);
             if(gap.LengthSquared()>=reach*reach)continue;
             var normal=gap.LengthSquared()>1e-6f ? gap.Normalized() : -new Vector3(ballVelocity.X,0,ballVelocity.Z).Normalized();
             // Only a ball moving into the body is turned back (a resting ball by the feet, waiting

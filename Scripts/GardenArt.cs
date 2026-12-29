@@ -157,8 +157,15 @@ public static class GardenArt
         if (egg) GardenEgg.DrawShell(root,GardenEgg.Pigment("White"),new(.42f,.55f,.42f),.275f);
         else
         {
-            Ball(root,new(0,.72f,0),new(1.12f,1.48f,1.04f),new("b8d7c9"));
-            Shape(root,new TorusMesh { InnerRadius=.46f,OuterRadius=.53f },new(0,.55f,0),Vector3.One,new("dcebd2"));
+            // The cocoon: a little larger than the Pet inside, wound round with soft threads.
+            var size=new Vector3(.60f,.80f,.57f);const float middle=.39f;
+            Shape(root,new SphereMesh{Radius=.5f,Height=1,RadialSegments=40,Rings=24},new(0,middle,0),size,new("b8d7c9"));
+            var thread=new TorusMesh{InnerRadius=.482f,OuterRadius=.518f,Rings=40,RingSegments=10};
+            foreach(var (height,tilt,turn) in new[]{(-.24f,.10f,.4f),(-.08f,-.13f,1.7f),(.09f,.12f,2.9f),(.25f,-.09f,4.3f)})
+            {
+                float round=Mathf.Sqrt(1-4*height*height);var band=Shape(root,thread,new(0,middle+height*size.Y,0),Vector3.One,new("dcebd2"));
+                band.Basis=Basis.FromEuler(new(tilt,turn,0))*Basis.FromScale(new(size.X*round,.9f,size.X*round));
+            }
         }
         return root;
     }

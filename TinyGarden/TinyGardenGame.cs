@@ -137,7 +137,7 @@ public partial class TinyGardenGame : Node2D
         frames=new TinySprites(TamagochiColour(colour)).BuildFrames(out replaced);tamagochiFrames[colour]=frames;return frames;
     }
     internal int SharedFrameSets=>tamagochiFrames.Count;
-    private static float StageSize(PetState state)=>state.LifeStage switch{"Child"=>.86f,"Second evolution"=>1.08f,_=>1};
+    private static float StageSize(PetState state)=>state.LifeStage switch{"Child"=>.86f,"Second evolution"=>1.08f,"Chaos"=>1.14f,_=>1};
     // Creates pictures for the members in the shown map and frees those that left it.
     private void Reconcile()
     {
@@ -377,7 +377,7 @@ public partial class TinyGardenGame : Node2D
         else
         {
             // Forms without their own 2D picture yet are drawn with the basic one; the real form is named.
-            string form=state.Form is "seed" or "" ? "" : $" · {state.Form} form (basic picture)";
+            string form=state.Grown ? $" · {state.Specialization} type · {state.Alignment} (basic picture)" : "";
             stageLabel.Text=$"{state.LifeStage}{form}{where}";
             var mood=state.Mood.Snapshot;string doing=brain.Action switch{TinyAction.Walk=>"Walking",TinyAction.Rest=>"Resting",TinyAction.Sleep=>brain.Sleeping ? "Sleeping" : "Settling",TinyAction.Eat=>"Eating",TinyAction.Happy=>"Delighted",TinyAction.Sad=>"Feeling low",_=>"Looking around"};
             moodLabel.Text=$"Mood: {mood.DominantEmotion} · {doing}";

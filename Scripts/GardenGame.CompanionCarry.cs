@@ -17,7 +17,7 @@ public partial class GardenGame
 
     private ExpeditionCompanion? NearbyCompanion()
     {
-        if (zone!=GardenZone.Expedition || expeditionTeam==null || heldCompanion!=null) return null;
+        if (!OnWalk || expeditionTeam==null || heldCompanion!=null) return null;
         return expeditionTeam.Members.Where(m=>!m.Held && m.Pet.State.CanAct && FlatDistance(m.Body.Position,player.Position)<2.2f)
             .OrderBy(m=>FlatDistance(m.Body.Position,player.Position)).FirstOrDefault();
     }

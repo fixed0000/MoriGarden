@@ -133,6 +133,15 @@ internal sealed class TamagochiMotion
             hit.GetNormal().Y>=TamagochiTraversalProfile.ClimbTopMinUpNormal;
     }
 
+    // Floor within a few centimetres of the feet. One single sweep is not enough: at certain lengths the engine misses
+    // a floor 6 mm away and finds it with a shorter one. It may also touch the face first, so every contact counts.
+    private static bool FloorBelow(CharacterBody3D body)
+    {
+        foreach(float reach in new[]{.03f,.07f})
+            if(body.MoveAndCollide(Vector3.Down*reach,testOnly:true,maxCollisions:4) is {} floor &&
+                Enumerable.Range(0,floor.GetCollisionCount()).Any(i=>floor.GetNormal(i).Y>.52f))return true;
+        return false;
+    }
     private bool FollowWall(CharacterBody3D body,float dt,ref Vector3 target)
     {
         var space=body.GetWorld3D().DirectSpaceState;
@@ -267,7 +276,7 @@ internal sealed class TamagochiMotion
                 Move(target); WallPhase+=Mathf.Abs(body.Position.Y-p.Y);
                 if (wall!=WallMode.None && body.Position.Y<=wallGroundY+.004f)
                 {
-                    if(body.MoveAndCollide(Vector3.Down*.07f,testOnly:true) is {} floor && floor.GetNormal().Y>.52f)
+                    if(FloorBelow(body))
                         wall=WallMode.None;
                     else AbortWall(body,"climb foot lost support");
                 }

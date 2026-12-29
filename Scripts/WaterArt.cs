@@ -70,11 +70,11 @@ internal static class WaterArt
                     if(depth<.002) discard;
                     float ripple=sin(world.x*3.2+world.z*2.1+TIME*.7)*sin(world.z*4.7-TIME*.55);
                     float crest=smoothstep(.90,.99,sin(world.x*3.0+sin(world.z*1.6)*.65+TIME*.65))*(.5+.5*sin(world.z*2.7-TIME*.4));
-                    vec3 shallow=vec3(.18,.34,.34), deep=sea ? vec3(.075,.20,.25) : vec3(.13,.27,.27);
+                    vec3 shallow=sea ? vec3(.20,.50,.49) : vec3(.18,.34,.34), deep=sea ? vec3(.075,.20,.25) : vec3(.13,.27,.27);
                     ALBEDO=mix(shallow,deep,smoothstep(.15,sea ? 3.5 : .7,depth))+ripple*.014+crest*.035;
                     float foam=(1.0-smoothstep(.015,.12,depth))*smoothstep(.1,.65,sin(world.x*1.8+world.z*2.7-TIME*.7));
                     ALBEDO=mix(ALBEDO,vec3(.70,.73,.66),foam*(sea ? .35 : .10));
-                    ALPHA=mix(.29,sea ? .87 : .54,smoothstep(0.0,sea ? 2.0 : .40,depth))*smoothstep(.002,.045,depth);
+                    ALPHA=mix(sea ? .44 : .29,sea ? .90 : .54,smoothstep(0.0,sea ? 1.6 : .40,depth))*smoothstep(.002,sea ? .11 : .045,depth);
                     ROUGHNESS=.30; SPECULAR=.2;
                     NORMAL=normalize(NORMAL+vec3(ripple*.014,0.0,cos(world.x*3.2+TIME*.7)*.014));
                 }

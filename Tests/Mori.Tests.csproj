@@ -4,6 +4,7 @@
     <Compile Include="../Scripts/TamagochiPhysiology.cs" Link="TamagochiPhysiology.cs" />
     <Compile Include="../Scripts/TamagochiImpact.cs" Link="TamagochiImpact.cs" />
     <Compile Include="../Scripts/PetState.Physiology.cs" Link="PetState.Physiology.cs" />
+    <Compile Include="../Scripts/PetState.Evolution.cs" Link="PetState.Evolution.cs" />
     <Compile Include="../Scripts/TamagochiTraversalProfile.cs" Link="TamagochiTraversalProfile.cs" />
     <Compile Include="../Scripts/TamagochiToyAutonomy.cs" Link="TamagochiToyAutonomy.cs" />
     <Compile Include="../Scripts/TamagochiShellPolicy.cs" Link="TamagochiShellPolicy.cs" />

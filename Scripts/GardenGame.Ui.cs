@@ -366,10 +366,10 @@ public partial class GardenGame
         PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
-        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : zone==GardenZone.Expedition ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   Tab Mori   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
+        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : OnWalk ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   Tab Mori   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
         if (details.Visible)
         {
-            formLabel.Text=$"{inspected.Name} · {inspected.LifeStage} · Age {inspected.AgeYears}y";
+            formLabel.Text=$"{inspected.Name} · {inspected.LifeStage}{(inspected.Grown ? " · "+inspected.Specialization : inspected.LeaningTo is "" or PetState.Normal ? "" : " → "+inspected.LeaningTo)}{(inspected.IsEgg ? "" : " · "+inspected.Alignment)} · Age {inspected.AgeYears}y";
             stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
             favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
             weatherLabel.Text=WeatherCard(inspected);

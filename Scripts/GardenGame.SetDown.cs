@@ -32,7 +32,7 @@ public partial class GardenGame
         public Vector3 Nearest(Vector3 point)=>nav.Nearest(point);
     }
 
-    private ITamagochiSetDownArea SetDownArea()=>zone==GardenZone.Expedition && expeditionTeam?.Navigation is {} nav
+    private ITamagochiSetDownArea SetDownArea()=>OnWalk && expeditionTeam?.Navigation is {} nav
         ? new ExpeditionSetDownArea(nav) : new GardenSetDownArea(this);
 
     private IReadOnlyList<TamagochiSetDown.Other> OtherTamagochi(Node3D except)

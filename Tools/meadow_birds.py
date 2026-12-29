@@ -1,4 +1,4 @@
-"""The little birds of Windfall Meadow: three kinds, each a body ("robin") and two open wings ("robin-wing-l", "robin-wing-r").
+"""The little birds of Windfall Meadow and the gull of Coastal Cove (the game shows it larger): four kinds, each a body ("robin") and two open wings ("robin-wing-l", "robin-wing-r").
 
 blender -b --factory-startup -P Tools/meadow_birds.py -- Assets/meadow-birds.glb [preview folder]
 
@@ -14,6 +14,7 @@ KINDS = {  # back, breast, belly, cheek, cap, wing tip
     "robin": ("8a6a4c", "ee7a3c", "f2e8d6", "ee7a3c", "8a6a4c", "5f4a37"),
     "bluetit": ("7fa35a", "f6d553", "f8e88f", "f7f5ea", "4f8fd0", "3a69a8"),
     "sparrow": ("b98656", "d9c5a4", "efe4cf", "f1e7d3", "8c5a3a", "6b4a33"),
+    "gull": ("a9b6c2", "fbfaf5", "ffffff", "ffffff", "fdfcf8", "33383f"),
 }
 
 
@@ -36,7 +37,11 @@ def body(kind):
         still.blob((0, .004, .062), (.039, .052, .037), trunk, .04, 28)
         still.blob((0, -.034, .100), (.031, .031, .029), head, .02, 28)
         m = around((0, 0, 1), (0, -1, -.12), (0, -.062, .097))
-        still.lathe([(.0075, 0), (.0055, .006), (.0008, .017)], flat("e2a03c" if kind != "sparrow" else "6b5a4a"), 10, matrix=m)
+        if kind == "gull":
+            still.lathe([(.0085, -.002), (.0070, .010), (.0062, .020), (.0052, .027), (.0008, .032)], flat("f2b63a"), 12, matrix=m)
+            still.blob((0, -.0845, .0905), (.0032, .0036, .0030), flat("d8443a"), 0, 8)
+        else:
+            still.lathe([(.0075, 0), (.0055, .006), (.0008, .017)], flat("e2a03c" if kind != "sparrow" else "6b5a4a"), 10, matrix=m)
         for s in (-1, 1):
             still.blob((s * .0195, -.0535, .105), (.0050, .0040, .0056), flat("16130f", 0, 0), 0, 12)
             still.blob((s * .0205, -.0572, .1075), (.0015, .0012, .0015), flat("ffffff", .3, 0), 0, 8)
@@ -61,7 +66,7 @@ def wing(kind, s):
             lead = -.020 - .014 * math.sin(math.pi * t * .8) + .030 * t ** 3
             feather = .5 + .5 * math.cos(t * 26)
             trail = .034 - .010 * t + .006 * feather * min(1, t * 3) - .020 * t ** 5
-            rows.append([(s * .108 * t, lead + (trail - lead) * k, .010 * math.sin(math.pi * k) + .012 * math.sin(math.pi * t)) for k in [j / 6 for j in range(7)]])
+            rows.append([(s * (.150 if kind == "gull" else .108) * t, lead + (trail - lead) * k, .010 * math.sin(math.pi * k) + .012 * math.sin(math.pi * t)) for k in [j / 6 for j in range(7)]])
 
         def colour(p, u, v):
             c = mix(back, tip, (p.y - .004) / .02 + .4 * u)

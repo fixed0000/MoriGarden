@@ -165,7 +165,7 @@ internal static class TamagochiHealthChecks
         check(chart.Traits.First().Label=="Curious" && chart.Traits.Any(t=>t.Label=="Quiet") && chart.Traits.All(t=>Math.Abs(t.Value)>=TamagochiMedicalChart.Marked) &&
               chart.Character.StartsWith("Curious") && !chart.Traits.Any(t=>t.Scale=="Kindness"),
             "chart: character and marked traits come from the innate personality scales the behaviour reads");
-        check(chart.Alignment.Contains("Not implemented") && chart.Reincarnations.Contains("not implemented") && chart.Diagnosis=="Stomach Ache" && chart.FavoriteFruit==c.FavoriteFruit,
+        check(chart.Alignment.StartsWith("Neutral") && chart.Reincarnations.Contains("not implemented") && chart.Diagnosis=="Stomach Ache" && chart.FavoriteFruit==c.FavoriteFruit,
             "chart: alignment and reincarnation are marked as not implemented (no invented values); diagnosis and favourite fruit shown");
         check(chart.RaceWins==1 && chart.RaceLosses==2 && chart.KarateWins==1 && chart.KarateLosses==1 && chart.KarateBoutWins==7 && chart.KarateRank==c.Athletics.KarateRank &&
               chart.Medals.Single().StartsWith("Gold Medal") && chart.Cups.Single().Contains("Karate") && chart.Records.Count==2,

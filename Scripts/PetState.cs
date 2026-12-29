@@ -22,6 +22,7 @@ public sealed partial class PetState
     public void ChangeRelationship(float amount,string character = CurrentHero)
     {
         CharacterRelationships[character]=Math.Clamp(RelationshipWith(character)+amount,-100,100);
+        if(character==CurrentHero)ShiftAlignment(amount);
         if(amount!=0)ObserveEvent(amount>0 ? TamagochiStateEvent.PlayerContact : TamagochiStateEvent.UnpleasantContact,"player-"+character,amount>0 ? NewContactId("player-care") : null);
         if(Math.Abs(amount)<.2f || History.LastArea.Length==0)return;
         History.Record(amount>0 ? TamagochiMemoryKind.Pleasant : TamagochiMemoryKind.Unpleasant,"player-care",History.LastArea,
@@ -95,8 +96,6 @@ public sealed partial class PetState
     public string PreferredToy => string.IsNullOrEmpty(FavoriteToy) ? (LikesToyCars ? "Toy Car" : "Rattle") : FavoriteToy;
     public bool EnjoysToyCars => LikesToyCars || FavoriteToy=="Toy Car";
     public float Fun { get; set; } = 65;
-    public string Form { get; set; } = "seed";
-
     public int Sociability { get; set; } = 50;
     public int ActivityPreference { get; set; } = 3;
     public bool Clumsy { get; set; }
@@ -117,12 +116,12 @@ public sealed partial class PetState
     public const float FullSecondEvolutionSeconds=14.5f*60*60;
     public float AdultSeconds { get; set; }
     public float EvolutionFoodSeconds { get; set; }
-    public float SecondEvolutionProgress => IsEgg || Form=="seed" ? 0 : Math.Clamp((AdultSeconds+EvolutionFoodSeconds)/SecondEvolutionSeconds,0,1.2f);
+    public float SecondEvolutionProgress => grown!=Adult || IsEgg ? 0 : Math.Clamp((AdultSeconds+EvolutionFoodSeconds)/SecondEvolutionSeconds,0,1.2f);
     public string? RecentAnimalSkill { get; set; }
 
     public bool InCocoon => CocoonSeconds > 0;
     public bool CanAct => !IsEgg && !InCocoon;
-    public string LifeStage => IsEgg ? "Egg" : InCocoon ? "Cocoon" : Form == "seed" ? "Child" : SecondEvolutionProgress>=1 ? "Second evolution" : "Adult";
+    public string LifeStage => IsEgg ? "Egg" : InCocoon ? "Cocoon" : grown==Child ? "Child" : grown==Chaos ? "Chaos" : SecondEvolutionProgress>=1 ? "Second evolution" : "Adult";
 
     // U.9.1b: checks may pass a seeded source; the game keeps Random.Shared (random==null).
     public static PetState NewEgg(Random? random=null)
@@ -152,20 +151,19 @@ public sealed partial class PetState
         if (InCocoon)
         {
             CocoonSeconds = Math.Max(0,CocoonSeconds-seconds);
-            return CocoonSeconds == 0 && Evolve();
+            return CocoonSeconds == 0 && (ChaosCocoon ? EmergeChaos() : Evolve());
         }
-        if (Form != "seed")
+        if(grown==Chaos)return false;
+        if (grown!=Child)
         {
+            if(BeginChaosCocoon(ChaosEvolutionSource.Natural))return true;
             bool developed=SecondEvolutionProgress>=1;
             AdultSeconds=Math.Min(FullSecondEvolutionSeconds,AdultSeconds+seconds);
             return !developed && SecondEvolutionProgress>=1;
         }
         ChildSeconds = Math.Min(FirstEvolutionSeconds,ChildSeconds+seconds);
         if (ChildSeconds+EvolutionFoodSeconds < FirstEvolutionSeconds) return false;
-        EvolutionFoodSeconds=0;
-        ChildSeconds=FirstEvolutionSeconds;
-        CocoonSeconds = 9;
-        return true;
+        return BeginGrowingCocoon();
     }
 
     public int Growth => Math.Min(100, Care * 10 + Agility * 10);
@@ -189,7 +187,7 @@ public sealed partial class PetState
     public void FeedBite(bool last,string kind="Garden Fruit")
     {
         if(!CanAct)return;
-        EvolutionFoodSeconds+=Form=="seed" ? 52.5f : 54f;
+        EvolutionFoodSeconds+=grown==Child ? 52.5f : 54f;
         Fullness=Math.Min(100,Fullness+6);
         TrainProgress("Stamina",FruitTraining.Progress(kind,last));
         ObserveEvent(last ? TamagochiStateEvent.MealFinished : TamagochiStateEvent.FoodBite,"food-"+kind);
@@ -227,18 +225,12 @@ public sealed partial class PetState
 
     public bool Evolve()
     {
-        if (IsEgg || InCocoon || Form != "seed" || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
+        if (IsEgg || InCocoon || grown!=Child || Growth<100 && ChildSeconds<FirstEvolutionSeconds) return false;
         EnsureStatistics();
-        Form = RecentAnimalSkill switch
-        {
-            "Swim" => "tide",
-            "Fly" => "comet",
-            "Run" => "swift",
-            "Power" => "stone",
-            _ => Agility > Care ? "comet" : "bloom"
-        };
+        // The cocoon looks back at everything the child practised; from here on the specialization never changes.
+        specialization=DominantAbility;grown=Adult;
         AdultSeconds=0;EvolutionFoodSeconds=0;
-        Statistics!.Promote(Form switch { "tide"=>"Swim","comet"=>"Fly","swift"=>"Run","stone"=>"Power",_=>"Stamina" });
+        Statistics!.Promote(specialization==Normal ? "Stamina" : specialization);
         return true;
     }
 
@@ -267,13 +259,14 @@ public sealed partial class PetState
         if (Version != 1 || !float.IsFinite(Fullness) || !float.IsFinite(Joy) || !float.IsFinite(Energy)
             || !double.IsFinite(AgeSeconds) || AgeSeconds<0 || !double.IsFinite(GardenSeconds) || GardenSeconds<0 || !float.IsFinite(Fun)
             || Care < 0 || Agility < 0 || Care > 100000 || Agility > 100000 || Bond < 0 || Stars < 0
-            || BestScore < 0 || BestScore > 8 || Form is not ("seed" or "comet" or "bloom" or "tide" or "swift" or "stone"))
+            || BestScore < 0 || BestScore > 8)
             throw new ArgumentException("Unsupported or corrupt save");
         if (!float.IsFinite(EggSeconds) || !float.IsFinite(ChildSeconds) || !float.IsFinite(CocoonSeconds)
             || EggSeconds < 0 || ChildSeconds < 0 || CocoonSeconds < 0
-            || (Form != "seed" && (IsEgg || InCocoon)) || (IsEgg && InCocoon)
+            || grown!=Child && (IsEgg || InCocoon && !(ChaosCocoon && grown==Adult)) || (IsEgg && InCocoon)
             || RecentAnimalSkill is not (null or "Swim" or "Fly" or "Run" or "Power"))
             throw new ArgumentException("Unsupported or corrupt life stage");
+        ValidateEvolution();
         Name = string.IsNullOrWhiteSpace(Name) ? "Mori" : Name.Trim();
         if (Name.Length>18) Name=Name[..18];
         FavoriteToy=FavoriteToy is "Toy Car" or "Rattle" or "Beach Ball" ? FavoriteToy : "";
@@ -343,7 +336,7 @@ public sealed partial class PetState
             throw new ArgumentException("Unsupported garden egg data");
         GardenTamagochiSlots.Capture(this);
         foreach (var egg in GardenEggs)
-            if(egg.Tamagochi is {} resident){resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();TamagochiAcademy.ValidateSkills(resident);TamagochiAlbum.Validate(resident);TamagochiHealth.Validate(resident,"resident|"+egg.Id);}
+            if(egg.Tamagochi is {} resident){resident.ValidateEvolution();resident.EnsureFavoriteFruit();resident.History ??=new();resident.History.Validate();resident.Athletics ??=new();resident.Athletics.Validate();TamagochiAcademy.ValidateSkills(resident);TamagochiAlbum.Validate(resident);TamagochiHealth.Validate(resident,"resident|"+egg.Id);}
         TamagochiAcademy.ValidateSkills(this);
         TamagochiAlbum.Validate(this);
         TamagochiHealth.Validate(this,"main|"+TamagochiHealth.Identity(this));

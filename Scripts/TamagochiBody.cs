@@ -10,7 +10,7 @@ internal readonly record struct TamagochiBodyShape(float Radius,float Height,flo
 
     internal static TamagochiBodyShape For(PetState? state,Vector3 development)
     {
-        if(state==null || state.Form=="seed" || state.IsEgg)return Ball;
+        if(state is not {Grown:true})return Ball;
         float radius=Capsule.Radius*Mathf.Max(development.X,development.Z);
         float height=Mathf.Max(2*radius,Capsule.Height*development.Y);
         return new(radius,height,height*.5f+.03f);

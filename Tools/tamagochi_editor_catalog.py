@@ -14,8 +14,8 @@ TABS = ("General", "Stats", "Evolution", "Personality", "Experience", "Emotions"
 
 # Sections that exist in the design but have no game data yet: shown disabled, never editable.
 NOT_IMPLEMENTED = {
-    "Evolution": ("Alignment (Hero / Dark) and evolution variants",
-                  "Not implemented in MoriGarden yet: no alignment value exists. Evolution forms are the Form field."),
+    "Evolution": ("Natural conditions of the Chaos form",
+                  "Not agreed yet, so the garden never starts a Chaos cocoon by itself. The button above and the checks can."),
     "Appearance": ("Appearance editing (shell colour, textures, accessories)",
                    "Not implemented yet: the shell colour is chosen when an egg is bought or inherited and is shown read-only."),
     "DNA": ("Genetics and pedigree",
@@ -34,7 +34,8 @@ def P(tab, section, kind, label, help, rng=None, choices=None, readonly=False, s
                 readonly=readonly, source=source, visual=visual, actions=actions, related=related)
 
 
-FORMS = ("seed", "bloom", "comet", "tide", "swift", "stone")
+STAGES = ("Egg", "Child", "Adult", "Chaos")
+SPECIALIZATIONS = ("Normal", "Swim", "Fly", "Run", "Power")
 SKILLS = ("", "Swim", "Fly", "Run", "Power")
 TOYS = ("", "Toy Car", "Rattle", "Beach Ball")
 FRUITS = ("Blue Square Fruit", "Yellow Triangle Fruit", "Red Round Fruit", "Green Diamond Fruit")
@@ -56,7 +57,7 @@ PARAMETERS = {
                actions="Turning it on ends every action (an egg cannot act).", related="Egg and cocoon are exclusive."),
     "EggSeconds": P("General", "Life cycle", "float", "Egg time left (s)", "Seconds until hatching (egg only).", rng=(0, 100_000)),
     "CocoonSeconds": P("General", "Life cycle", "float", "Cocoon time left (s)",
-                       "Seconds left in the evolution cocoon; > 0 means the Tamagochi is in a cocoon.", rng=(0, 100_000), visual=True,
+                       "Seconds left in the evolution cocoon; > 0 means a child is in its cocoon. A grown Pet's cocoon is started by the Chaos button in Evolution.", rng=(0, 100_000), visual=True,
                        actions="A cocoon ends every action and courtship."),
     "BestScore": P("General", "Records", "int", "Best mini-game score", "Best result of the garden mini-game (0–8).", rng=(0, 8)),
 
@@ -68,11 +69,26 @@ PARAMETERS = {
                     related="Initiative changes thinking time, not action choice."),
 
     # ---- Evolution ----
-    "Form": P("Evolution", "Form and evolution", "choice", "Form", "Evolution form. seed = child; the others are adult forms.",
-              choices=FORMS, visual=True, actions="The model is rebuilt; a running action continues.",
-              related="Only a seed may be an egg or in a cocoon."),
+    "Stage": P("Evolution", "Form and evolution", "choice", "Stage of development",
+               "Egg, Child, Adult or the rare Chaos form. A change here skips the cocoon and starts the timers of the new stage "
+               "from the beginning. A child moved to Adult gets the specialization of its dominant ability.",
+               choices=STAGES, visual=True, actions="The model is rebuilt; an egg cannot act.",
+               related="Moving back to Child or Egg clears the specialization: the next cocoon decides it again."),
+    "Specialization": P("Evolution", "Form and evolution", "choice", "Specialization",
+                        "What a grown Pet became in its first cocoon: Normal, Swim, Fly, Run or Power. In the game it never changes "
+                        "again, whatever is trained later, and the Chaos form keeps it. An egg or a child has none yet.",
+                        choices=SPECIALIZATIONS, visual=True, actions="The model is rebuilt; a running action continues.",
+                        related="Independent of the abilities in Stats: training does not change it and it does not change them."),
+    "AlignmentValue": P("Evolution", "Form and evolution", "float", "Alignment (−100 Dark … 100 Light)",
+                        "Grows with the player's care (petting, food from the hand, animals, the doctor) and falls when the Pet is "
+                        "thrown, disturbed or refused. From 30 on it is Light, from −30 down Dark, Neutral between them. The heroes "
+                        "themselves are neutral: holding a Pet changes nothing.", rng=(-100, 100),
+                        related="Grown Pets change at half the pace of children; the Chaos form keeps its Alignment."),
+    "Form": P("Evolution", "Form and evolution", "text", "Body name (old field)",
+              "Made of the stage and the specialization: seed = child, bloom = Normal, tide = Swim, comet = Fly, swift = Run, "
+              "stone = Power. Kept for older saves.", readonly=True, visual=True, source="Stage and Specialization (adapter)"),
     "RecentAnimalSkill": P("Evolution", "Form and evolution", "choice", "Recent animal skill",
-                           "The last animal skill learned; it steers the next evolution.", choices=SKILLS),
+                           "The last animal skill learned. It no longer decides the evolution: the whole practice of the child does.", choices=SKILLS),
     "ChildSeconds": P("Evolution", "Evolution timers", "float", "Child time (s)", "Seconds lived as a child.", rng=(0, 10_000_000)),
     "AdultSeconds": P("Evolution", "Evolution timers", "float", "Adult time (s)",
                       "Seconds lived as an adult; drives the second evolution.", rng=(0, 10_000_000)),

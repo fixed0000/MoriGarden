@@ -42,7 +42,7 @@ public partial class GardenGame
     }
     private IEnumerable<(string Id,PetState State,Node3D Body,Node3D Art)> DressablePets()
     {
-        if(expeditionTeam!=null){foreach(var m in expeditionTeam.Members)yield return (m.Pet.Id,m.Pet.State,m.Body,m.Art);yield break;}
+        if(expeditionTeam!=null){foreach(var m in expeditionTeam.Members)yield return (m.Pet.Id,m.Pet.State,m.Body,m.Art);}
         if(friend.Visible)yield return ("main",pet,friend,friendArt);
         foreach(var egg in GardenResidents)if(egg.Visible && egg.Tamagochi is {} state)yield return (egg.Data.Id,state,egg,egg.Art);
     }

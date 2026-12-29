@@ -9,7 +9,7 @@ namespace Mori;
 internal sealed record ExpeditionSite(Rect2 Bounds,Func<float,float,float> Height,NaturalWaterBody Water,Vector2[] Landmarks,Action<Node3D> Build,Vector3 Arrival)
 {
     internal static readonly IReadOnlyDictionary<string,ExpeditionSite> All=new Dictionary<string,ExpeditionSite>(StringComparer.Ordinal)
-    { [WorldCatalog.Birches]=BirchGrove.Site,[WorldCatalog.SnowPass]=SnowPass.Site };
+    { [WorldCatalog.Birches]=BirchGrove.Site,[WorldCatalog.SnowPass]=SnowPass.Site,[WorldCatalog.Cove]=CoastalCove.Site };
     internal static ExpeditionSite? Of(string? area)=>area!=null && All.TryGetValue(area,out var site) ? site : null;
     // Dry ground has no water at all, but the walkers always ask for one.
     internal static NaturalWaterBody Dry(string id,Rect2 bounds,Func<float,float,float> height)=>new(id,bounds,-50,height,Area:_=>false);

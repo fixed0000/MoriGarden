@@ -47,12 +47,12 @@ public partial class GardenGame
     }
     private IEnumerable<TamagochiInteractionLayer> PlayerCareTamagochi()
     {
-        if(zone==GardenZone.Expedition && expeditionTeam is {} team)
-            return team.Members.Select(member=>member.Layer);
+        if(expeditionTeam is {} team)
+            return team.Members.Select(member=>member.Layer).Concat(GardenTamagochi());
         return GardenTamagochi();
     }
     private IEnumerable<TamagochiInteractionLayer> ZoneInteractionLayers()=>
-        expeditionTeam is {} team ? team.Members.Select(member=>member.Layer) : GardenTamagochi();
+        expeditionTeam is {} team ? team.Members.Select(member=>member.Layer).Concat(GardenTamagochi()) : GardenTamagochi();
     private TamagochiInteractionLayer? LayerOf(GodotObject? body)=>body==friend ? MainLayer : body is GardenEgg egg ? egg.Layer : null;
     private static string NameOf(TamagochiInteractionLayer tamagochi)=>tamagochi.State?.Name ?? "the Tamagochi";
 

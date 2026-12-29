@@ -57,7 +57,7 @@
 
 - **Stats:**
   - живой предпросмотр Тамагочи (SubViewport, `GardenEgg.BuildTamagochiArt`);
-  - имя, стадия жизни и тип эволюции, например «Tide · Swim type» или «Child (not evolved yet)»;
+  - имя, стадия жизни и тип эволюции, например «Tide · Swim type» или «Child (not evolved yet, growing towards Swim)»;
   - Alignment;
   - текущее здоровье;
   - таблица Swim/Fly/Run/Power/Stamina: уровень, очки, полоса прогресса уровня, оценка E–S.

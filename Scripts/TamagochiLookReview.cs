@@ -12,10 +12,10 @@ public partial class TamagochiLookReview : Node3D
     private readonly Camera3D camera=new(){Current=true,Fov=24};
     private Node3D stage=null!;
     private static PetState State(string form="seed")=>new(){Run=600,Energy=100,Form=form,GardenSeconds=form=="seed" ? 0 : 20000};
-    private ImportedTamagochi Put(string color,float x,float turn,string form="seed",TamagochiMouth mouth=TamagochiMouth.Down,float z=0)
+    private ImportedTamagochi Put(string color,float x,float turn,string form="seed",TamagochiMouth mouth=TamagochiMouth.Down,float z=0,string? stageOfLife=null,float grown=0)
     {
         var actor=new Node3D{Position=new(x,0,z),RotationDegrees=new(0,turn,0)};stage.AddChild(actor);
-        var state=State(form);var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,color);ImportedTamagochi.ApplyDevelopment(art,state);
+        var state=State(form);if(stageOfLife!=null)state.Stage=stageOfLife;state.AdultSeconds=grown*PetState.SecondEvolutionSeconds;var art=(ImportedTamagochi)GardenEgg.BuildTamagochiArt(actor,state,color);ImportedTamagochi.ApplyDevelopment(art,state);
         ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);ImportedTamagochi.SetBornMouth(art,mouth);art.HoldBlink();return art;
     }
     public override async void _Ready()
@@ -39,6 +39,20 @@ public partial class TamagochiLookReview : Node3D
             await Shot("sides",new(0,.5f,4.0f),new(0,.26f,0),24,()=>{foreach(var (x,a) in new[]{(-1.05f,0f),(-.35f,38f),(.35f,90f),(1.05f,180f)})Put("Default",x,a);});
             await Shot("face",new(.18f,.42f,1.5f),new(0,.27f,0),24,()=>Put("Default",0,0));
             await Shot("colours",new(0,1.7f,4.4f),new(0,.22f,-.2f),24,()=>{for(int i=0;i<GardenEgg.Colors.Length;i++)Put(GardenEgg.Colors[i],(i%6-2.5f)*.52f,-6*(i%6-2.5f),mouth:(TamagochiMouth)(i%3),z:i<6 ? -.75f : .35f);});
+            // G.9A: child, new adult, fully developed adults (Normal, Power, Fly) and the Chaos form: from the front, the side and behind.
+            foreach(var (name,turn) in new[]{("stages",0f),("stages-turned",35f),("stages-side",90f)})await Shot(name,new(0,.5f,4.6f),new(0,.27f,0),22,()=>
+            {
+                foreach(var (i,form,at,grown,color) in new[]{(0,"seed","Child",0f,"Default"),(1,"bloom","Adult",0f,"Default"),(2,"bloom","Adult",1f,"Default"),(3,"stone","Adult",1f,"Orange"),(4,"comet","Adult",1f,"Cyan"),(5,"bloom","Chaos",0f,"Default")})
+                    Put(color,(i-2.5f)*.46f,turn,form,stageOfLife:at,grown:grown);
+            });
+            await Shot("stage-poses",new(0,.8f,5.6f),new(0,.27f,0),24,()=>
+            {
+                int i=0;foreach(string at in new[]{"Adult","Chaos"})
+                {
+                    ImportedTamagochi At()=>Put("Default",(i++-2.5f)*.56f,25,"bloom",stageOfLife:at);
+                    ImportedTamagochi.EatPose(At(),1);ImportedTamagochi.SleepPose(At(),0);ImportedTamagochi.SitStill(At(),0);
+                }
+            });
             await Shot("faces",new(0,.5f,4.6f),new(0,.27f,0),22,()=>
             {
                 for(int i=0;i<6;i++)

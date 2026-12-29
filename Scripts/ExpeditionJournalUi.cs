@@ -73,11 +73,26 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
     private static Button Tab(Control book,string text,float x,Action press)
     { var tab=Add(book,new Button { Text=text },new(x,28,72,32));Dress(tab,new("ece0c2"),new("fbf6e8"),Red);tab.Pressed+=press;return tab; }
 
+    private Button meadowTab=null!,beachTab=null!;
+    // Which place the page of finds shows now.
+    internal bool Beach { get; private set; }
+    private static IReadOnlyList<MeadowFind> Finds(bool beach)=>beach ? BeachDiscoveries.All : MeadowDiscoveries.All;
+    private static IEnumerable<MeadowFind> Everything=>MeadowDiscoveries.All.Concat(BeachDiscoveries.All);
+    internal void ShowPlace(bool beach)
+    {
+        Beach=beach;CountFinds();foreach(bool place in new[]{false,true})foreach(var find in Finds(place))cells[find.Id].Button.Visible=place==beach;
+        Dress(meadowTab,beach ? new("ece0c2") : new Color("ffffff"),new("fbf6e8"),Red);Dress(beachTab,beach ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
+        if(owner!=null && Selected is {} id && (BeachDiscoveries.Find(id)!=null)!=beach)Select(Finds(beach).FirstOrDefault(f=>Page(f)==JournalPage.Studied)?.Id ?? Finds(beach)[0].Id);
+    }
     private void BuildFinds()
     {
-        for(int i=0;i<MeadowDiscoveries.All.Count;i++)
+        // Two places, one page each: the same grid shows the meadow or the beach.
+        meadowTab=Tab(findsPage,"Meadow",386,()=>ShowPlace(false));beachTab=Tab(findsPage,"Beach",462,()=>ShowPlace(true));
+        foreach(var tab in new[]{meadowTab,beachTab}){tab.Position=new(tab.Position.X,56);tab.Size=new(72,30);}
+        foreach(bool beach in new[]{false,true})
+        for(int i=0;i<Finds(beach).Count;i++)
         {
-            var find=MeadowDiscoveries.All[i];string id=find.Id;
+            var find=Finds(beach)[i];string id=find.Id;
             var cell=Add(findsPage,new Button { ToggleMode=true,ClipContents=true },new(46+i%Columns*80,96+i/Columns*132,75,124));Dress(cell,new("fbf6e8"),new("ffffff"),Red);
             var picture=Add(cell,new TextureRect { ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore },new(3,6,69,72));
             var name=Say(cell,"",11,new(3,82,69,38),Ink);name.HorizontalAlignment=HorizontalAlignment.Center;name.VerticalAlignment=VerticalAlignment.Center;name.AutowrapMode=TextServer.AutowrapMode.WordSmart;name.Size=new(69,38);
@@ -121,7 +136,7 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
     {
         if(taking || DisplayServer.GetName()=="headless")return;taking=true;
         var port=new SubViewport { Size=new(230,240),OwnWorld3D=true,TransparentBg=true,Msaa3D=Viewport.Msaa.Msaa4X,RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled };AddChild(port);Light(port);
-        foreach(var find in MeadowDiscoveries.All)
+        foreach(var find in Everything)
         {
             if(pictures.ContainsKey(find.Id))continue;
             var model=Show(port,find.Model);model.Rotation=new(0,.35f,0);port.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
@@ -132,42 +147,44 @@ internal sealed partial class ExpeditionJournalUi : CanvasLayer
         }
         port.QueueFree();taking=false;
     }
-    internal void Show(PetState save,Func<(IReadOnlyList<MeadowMap.Walker>,IReadOnlyList<ExpeditionCrossing>)> party,string? id=null)
+    internal void Show(PetState save,Func<(IReadOnlyList<MeadowMap.Walker>,IReadOnlyList<ExpeditionCrossing>)> party,string? id=null,bool atBeach=false)
     {
         owner=save;walkers=party;root.Show();Refresh();TakePictures();
-        Selected=null;id??=MeadowDiscoveries.All.Where(f=>Page(f)==JournalPage.Studied).OrderByDescending(f=>Latest(f.Id)).FirstOrDefault()?.Id ?? MeadowDiscoveries.All[0].Id;
-        Turn(false);cells[id].Button.GrabFocus();Select(id);
+        Selected=null;// The latest page; where nothing was found yet, the first one of the place the player is in.
+        id??=Everything.Where(f=>Page(f)==JournalPage.Studied).OrderByDescending(f=>Latest(f.Id)).FirstOrDefault()?.Id ?? Finds(atBeach)[0].Id;
+        Turn(false);Select(id);cells[id].Button.GrabFocus();
     }
     private double Latest(string id)=>owner!.Expedition.Discoveries.Values.Max(m=>m.Find(id)?.StudiedAt ?? -1);
     private JournalPage Page(MeadowFind find)=>ExpeditionJournal.Page(owner!.Expedition,find.Id);
     internal void Close(){root.Hide();HidePhotos();HideGifts();ClearPortrait();stage.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;walkers=null;}
     internal void Turn(bool toMap)
     {
-        HidePhotos();HideGifts();petsPage.Visible=momentsPage.Visible=false;Dress(momentsTab,new("ece0c2"),new("fbf6e8"),Red);CountFinds();ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        HidePhotos();HideGifts();petsPage.Visible=momentsPage.Visible=false;Dress(momentsTab,new("ece0c2"),new("fbf6e8"),Red);ClearPortrait();Dress(petsTab,new("ece0c2"),new("fbf6e8"),Red);findsPage.Visible=!toMap;mapPage.Visible=toMap;CountFinds();stage.RenderTargetUpdateMode=toMap ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         Dress(findsTab,toMap ? new("ece0c2") : new Color("ffffff"),new("fbf6e8"),Red);Dress(mapTab,toMap ? new Color("ffffff") : new("ece0c2"),new("fbf6e8"),Red);
         map.Selected=Selected;
     }
-    private int foundCount;
-    private void CountFinds()=>progressText.Text=$"Windfall Meadow  ·  {foundCount} of {MeadowDiscoveries.All.Count} found";
+    private int foundCount,beachCount;
+    private void CountFinds()=>progressText.Text=Beach && !mapPage.Visible ? $"Coastal Cove  ·  {beachCount} of {BeachDiscoveries.All.Count} found" : $"Windfall Meadow  ·  {foundCount} of {MeadowDiscoveries.All.Count} found";
     private void Refresh()
     {
-        int found=0;var marks=new List<MeadowMap.Mark>();
-        foreach(var find in MeadowDiscoveries.All)
+        int found=0,onBeach=0;var marks=new List<MeadowMap.Mark>();
+        foreach(var find in Everything)
         {
-            var page=Page(find);bool known=page==JournalPage.Studied;var cell=cells[find.Id];if(known)found++;
+            var page=Page(find);bool known=page==JournalPage.Studied;var cell=cells[find.Id];bool beach=find.Id.StartsWith("cove/",StringComparison.Ordinal);if(known){if(beach)onBeach++;else found++;}
             cell.Name.Text=known ? find.Title : page==JournalPage.Noticed ? "Seen from afar" : "?";cell.Name.AddThemeColorOverride("font_color",known ? Ink : Faint);
             if(pictures.TryGetValue(find.Id,out var picture))cell.Picture.Texture=picture;
             // A find nobody has come close to is only a shadow on the page.
             cell.Picture.Modulate=known ? Colors.White : new(.10f,.09f,.07f,page==JournalPage.Noticed ? .42f : .16f);
-            marks.Add(new(find.Id,MeadowDiscoveries.Spot(find),new(find.Spark),known));
+            if(!beach)marks.Add(new(find.Id,MeadowDiscoveries.Spot(find),new(find.Spark),known));
         }
-        foundCount=found;CountFinds();map.Marks=marks;
+        foundCount=found;beachCount=onBeach;CountFinds();map.Marks=marks;
         // Bushes somebody of the team has eaten from.
         map.Food=BerryBush.Places.Where(b=>owner!=null && owner.Expedition.Discoveries.Values.Any(m=>m.Find(b.Id)?.Visits>0)).Select(b=>(b.At,new Color(b.Kind.Color))).ToArray();
     }
     internal void Select(string id)
     {
         if(owner==null || Selected==id)return;
+        bool sea=BeachDiscoveries.Find(id)!=null;if(sea!=Beach || !cells[id].Button.Visible){Selected=id;ShowPlace(sea);}
         Selected=id;map.Selected=id;foreach(var (key,cell) in cells)cell.Button.SetPressedNoSignal(key==id);
         var find=MeadowDiscoveries.Find(id)!;var page=Page(find);bool known=page==JournalPage.Studied;
         if(shown!=null){stage.RemoveChild(shown);shown.QueueFree();}

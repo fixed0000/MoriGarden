@@ -14,6 +14,8 @@ internal sealed class ExpeditionTeam
     internal MeadowChase Chase { get; }
     internal MeadowRain Rain { get; }
     internal MeadowPuddlePlay Puddles { get; }
+    internal BeachWavePlay Waves { get; }
+    internal SandBuilding Sand { get; }
     internal MeadowWindPlay Wind { get; }
     internal MeadowStars Stars { get; }
     internal MeadowFish Fish { get; }
@@ -22,11 +24,14 @@ internal sealed class ExpeditionTeam
     internal TeamPhoto Photo { get; }
     internal HideAndSeek Hide { get; }
     // Null when the game has begun, otherwise why not.
-    internal string? StartHide(Vector3 player){if(Photo.Active || Ended)return "Not now.";string? refusal=Hide.Begin(player);if(refusal==null)Message="Hide and seek · Find everybody";return refusal;}
+    internal string? StartHide(Vector3 player){if(Photo.Active || Ended)return "Not now.";
+        // Like any other signal of the player, the invitation ends looking at finds: else nobody would be free among many of them.
+        if(!Hide.Active)Discoveries.CancelAll("hide and seek");
+        string? refusal=Hide.Begin(player);if(refusal==null)Message="Hide and seek · Find everybody";return refusal;}
     // Everybody who hears the call comes and poses.
     internal bool TakePhoto(Vector3 player,Vector3 from){if(!Photo.Begin(player,from))return false;Command("Call",player);Message="Photo · Everybody together!";return true;}
     // Off for a scene that follows one task only: nobody runs off to play in the middle of it.
-    internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=Wind.Enabled=Gifts.Enabled=Birds.Enabled=Stars.Enabled=Fish.Enabled=value; } }
+    internal bool Plays { set { Chase.Enabled=Rain.Enabled=Puddles.Enabled=Waves.Enabled=Sand.Enabled=Wind.Enabled=Gifts.Enabled=Birds.Enabled=Stars.Enabled=Fish.Enabled=value; } }
     internal ExpeditionOrder Order { get; private set; }
     internal string Message { get; private set; }="Following · Free to explore";
     private PetState owner;
@@ -46,13 +51,13 @@ internal sealed class ExpeditionTeam
     // trip lasts and the member is present (no garden update in between, no copy of PetState).
     internal TamagochiSimulationContext Physiology { get; }
     internal string EndReason { get; private set; }="";
-    internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player,ExpeditionNavigation? navigation=null)
+    internal ExpeditionTeam(Node3D world,PetState owner,Vector3 player,ExpeditionNavigation? navigation=null,IEnumerable<string>? members=null)
     {
         this.owner=owner; nav=navigation ?? new(world); lastPlayer=anchor=player;
         Physiology=new("expedition/"+nav.Area,TamagochiRestContext.Expedition);
         Reservations=(world.GetTree().CurrentScene as GardenGame)?.Reservations ?? new();
         Shared=new(Reservations.SessionId,Reservations){Concluded=SessionConcluded};
-        var selected=ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds);
+        var selected=ExpeditionRoster.Resolve(owner,members ?? owner.Expedition.LastTeamIds);
         foreach(var id in selected)
         {
             var entry=ExpeditionRoster.Free(owner).First(p=>p.Id==id);
@@ -68,7 +73,7 @@ internal sealed class ExpeditionTeam
         Discoveries=new(world,()=>this.owner,nav,Members,m=>m.SetIntent(m.Pet.State.Energy<15 ? ExpeditionIntent.Sleep : ExpeditionIntent.Observe,m.Body.Position,m.Pet.State.Energy<15 ? 30 : 2),
             Reservations,Shared);
         int seed=17+(int)(owner.Expedition.ExplorationSeconds*10%100000);
-        Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);Hide=new(world,nav,Members,Discoveries,seed+4);Wind=new(world,nav,Members,Discoveries,seed+5);Gifts=new(world,nav,Members,Discoveries,seed+6);Birds=new(world,nav,Members,Discoveries,seed+7);Stars=new(world,nav,Members,Discoveries,seed+8);Fish=new(world,nav,Members,Discoveries,seed+9);
+        Waves=new(world,nav,Members,Discoveries,seed+10){Taken=z=>Sand!.Works.Any(w=>Mathf.Abs(w.At.Z-z)<.55f)};Sand=new(world,nav,Members,Discoveries,seed+11);Chase=new(world,nav,Members,Discoveries,seed);Rain=new(world,nav,Members,Discoveries,seed+1);Puddles=new(world,nav,Members,Discoveries,seed+2);Photo=new(world,nav,Members,Discoveries,seed+3);Hide=new(world,nav,Members,Discoveries,seed+4);Wind=new(world,nav,Members,Discoveries,seed+5);Gifts=new(world,nav,Members,Discoveries,seed+6);Birds=new(world,nav,Members,Discoveries,seed+7);Stars=new(world,nav,Members,Discoveries,seed+8);Fish=new(world,nav,Members,Discoveries,seed+9);
     }
     private ExpeditionCompanion? MemberOf(string tamagochiId)=>Members.FirstOrDefault(m=>m.Pet.Id==tamagochiId);
     // U.7: sessions whose pair actually met (rested side by side, set off walking together). The trace of a
@@ -108,7 +113,7 @@ internal sealed class ExpeditionTeam
         if(Ended)return;
         Ended=true;EndReason=reason;
         Shared.Broadcast(()=>{foreach(var m in Members)m.Cancel(TamagochiActionOutcome.Cancelled,reason);});
-        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Photo.End();Hide.End();Wind.End();Gifts.End();Birds.End();Stars.End();Fish.End();
+        Discoveries.CancelAll(reason,restore:false);Chase.End();Rain.End();Puddles.End();Waves.End();Sand.End();Photo.End();Hide.End();Wind.End();Gifts.End();Birds.End();Stars.End();Fish.End();
         foreach(var session in Shared.Active.ToArray())session.Finish(TamagochiActionOutcome.Cancelled,reason);
         foreach(var member in Members)
             member.Pet.State.RestCycle.Release(member);
@@ -219,6 +224,8 @@ internal sealed class ExpeditionTeam
         Rain.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Wind.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         Puddles.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
+        Waves.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f && !Photo.Active && !Hide.Active);
+        Sand.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f && !Photo.Active && !Hide.Active);
         Chase.Step(dt,Order==ExpeditionOrder.Wait ? anchor : player,Order==ExpeditionOrder.Wait,playerSpeed<=1.6f);
         // By a burning fire everybody would rather sit down: nothing new calls them away.
         bool free=!Photo.Active && !Hide.Active && !Discoveries.Fires.Any(f=>f.Lit && ExpeditionCompanion.Flat(f.GlobalPosition,player)<6);

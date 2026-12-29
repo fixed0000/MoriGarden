@@ -63,7 +63,7 @@ public partial class GardenGame
     }
     private IEnumerable<(string Id,PetState State)> PetsOutside()
     {
-        if(expeditionTeam!=null){foreach(var m in expeditionTeam.Members)if(m.Pet.State.CanAct)yield return (m.Pet.Id,m.Pet.State);yield break;}
+        if(expeditionTeam!=null){foreach(var m in expeditionTeam.Members)if(m.Pet.State.CanAct)yield return (m.Pet.Id,m.Pet.State);}
         if(friend.Visible && petZone==zone && pet.CanAct)yield return ("main",pet);
         foreach(var egg in GardenResidents)if(egg.Visible && egg.Tamagochi is {CanAct:true} state)yield return (egg.Data.Id,state);
     }

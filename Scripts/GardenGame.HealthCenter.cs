@@ -283,7 +283,7 @@ public partial class GardenGame
         if(ill && !visit.Treated && t>=ExamCure)
         {
             var kind=TamagochiIllnessCatalog.Find(visit.Diagnosis!.Illness);
-            visit.Treated=TamagochiHealth.Cure(visit.State);
+            visit.Treated=TamagochiHealth.Cure(visit.State);if(visit.Treated)visit.State.ShiftAlignment(2); // being taken to the doctor is care
             visit.Result=$"{visit.State.Name} had {kind?.Title.ToLowerInvariant() ?? "an illness"}. Treated with {kind?.Treatment.TrimEnd('.').ToLowerInvariant() ?? "medicine"}. All better now!";
             Notify($"{DoctorName}: {visit.Result}",5);
         }

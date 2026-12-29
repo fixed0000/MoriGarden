@@ -8,6 +8,10 @@ internal static class CoastalCove
 {
     internal const float SeaLevel=.06f,MaxWadingDepth=.68f;
     internal static readonly NaturalWaterBody Water=new("CoastalWater",new Rect2(-120,-100,135,200),SeaLevel,Height,true,p=>p.X<Shore(p.Y)+2);
+    // The beach as a place to walk with a team: the same solid ground, and a few spots worth going to.
+    internal static readonly ExpeditionSite Site=new(new(-27,-21,55,42),Water.Bed,Water,new Vector2[]{
+        new(Shore(-12)+1.6f,-12),new(Shore(-4)+1.4f,-4),new(Shore(4)+1.4f,4),new(Shore(12)+1.6f,12),new(3,12.6f),new(6,-7.6f),new(14,16.4f),
+        new(9,8),new(18.6f,-9.6f),new(19.6f,13.4f),new(21,2)},Build,new(0,.03f,-14));
     internal static float Shore(float z)=>-10+5.4f*Mathf.Exp(-(z-3)*(z-3)/75)+1.1f*Mathf.Sin(z*.18f);
     internal static float Height(float x,float z)
     {
@@ -50,6 +54,7 @@ internal static class CoastalCove
     }
     internal static void Build(Node3D root)
     {
+        root.SetMeta("expedition_area",WorldCatalog.Cove);
         var random=new RandomNumberGenerator { Seed=209635 };
         var groundMaterial=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
@@ -117,8 +122,10 @@ internal static class CoastalCove
         {
             var p=new Vector2(random.RandfRange(-9,29),random.RandfRange(-22,22));float fromShore=p.X-Shore(p.Y);
             if(fromShore<.7f || Mathf.Abs(p.X)<3 && p.Y<-10)continue;
+            bool clear=BeachDiscoveries.Reserved(p,0);
             bool green=p.X>10 && i%4!=0 || trees.Any(t=>t.DistanceTo(p)<3.5f);
             var pose=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.7f,1.2f)),new(p.X,Height(p.X,p.Y)+.015f,p.Y));
+            if(clear)continue;
             if(green)
             {
                 int kind=i%9==0 ? 2 : i%17==0 ? 3 : 0;
@@ -134,7 +141,7 @@ internal static class CoastalCove
             models.Instance("BeachDriftwood",driftwood,wood,new(basis,at));
             var body=new StaticBody3D { Position=at,Rotation=new(0,.6f,1.4f) };body.AddChild(new CollisionShape3D { Shape=new CapsuleShape3D { Radius=.13f,Height=1.7f } });root.AddChild(body);
         }
-        models.Flush();
+        models.Flush();BeachDiscoveries.Build(root);BeachWaves.Build(root);SandPrints.Build(root);MeadowPuddles.Build(root);
         foreach(var (p,size) in new[]{(new Vector3(30,9,0),new Vector3(2,24,50)),(new Vector3(-31,7,0),new Vector3(2,24,50)),(new Vector3(0,9,-24),new Vector3(64,24,2)),(new Vector3(0,9,24),new Vector3(64,24,2))})
         { var body=new StaticBody3D { Name="CoastalBoundary",Position=p };body.SetMeta("no_step",true);body.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=size } });root.AddChild(body); }
         ZoneArt.Portal(root,new(0,0,-18),"PLAZA",new("a6a18a"));

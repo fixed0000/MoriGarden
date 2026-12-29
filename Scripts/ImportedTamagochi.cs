@@ -107,9 +107,9 @@ public partial class ImportedTamagochi : Node3D
         model.crawls=TamagochiWalkingPace.Crawls(state.Run);
         // Keep the current reach until the item executor releases its contact.
         if(TamagochiGrip.Owned(model))return;
-        float progress=state.Form=="seed" ? 0 : state.SecondEvolutionProgress;
-        model.development=new(1+progress*(state.Form=="stone" ? .12f : .025f),
-            1+progress*(state.Form=="comet" ? .10f : .035f),1+progress*.025f);
+        model.TakeFigure(TamagochiFigure.Of(state));
+        model.development=TamagochiFigure.Development(state);
+        if(!model.tracked && model.softBody!=null)model.softBody.Scale=model.development; // right from the first picture
         TamagochiBody.Apply(model,state,model.development);
     }
 
@@ -1079,7 +1079,7 @@ public partial class ImportedTamagochi : Node3D
 
     public static ImportedTamagochi Build(Node3D parent,string form)
     {
-        var model=new ImportedTamagochi { Scale=Vector3.One*(form=="seed" ? .91f : 1.06f) };
+        var model=new ImportedTamagochi();
         parent.AddChild(model);
         var document=new GltfDocument();
         var state=new GltfState();
@@ -1133,6 +1133,8 @@ public partial class ImportedTamagochi : Node3D
             model.restEyeHeight=model.restEyeLocal.Y;
             model.restHeadLocal=model.ToLocal(head.GlobalPosition);
         }
+        model.authoredEyeLocal=model.restEyeLocal;
+        var figure=TamagochiFigure.OfForm(form);model.TakeFigure(figure);model.development=model.softBody.Scale=figure.Body;
         var orb=new EmotionOrb { Name="MoodOrb", Position=new(0,.235f+EmotionOrb.OverHead,-.015f) };
         model.AddChild(orb);
         var orbColor=EmotionOrb.OrbColor;

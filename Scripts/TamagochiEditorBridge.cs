@@ -21,6 +21,8 @@ internal sealed class TamagochiEditorBridge
         .Where(p=>p.CanWrite && (p.PropertyType.IsPrimitive || p.PropertyType==typeof(string)) && p.Name!=nameof(PetState.SpecialFruitBag) && p.Name!=nameof(PetState.SeedBag) && p.Name!=nameof(PetState.GardenTrees) && p.Name!=nameof(PetState.Version) && p.Name!=nameof(PetState.ManualLocation) && p.Name!=nameof(PetState.GardenEggs)
             && p.Name!=nameof(PetState.SocialLinks) && p.Name!=nameof(PetState.Expedition) && p.Name!=nameof(PetState.CharacterRelationships) && p.Name!=nameof(PetState.GardenSeconds)
             && p.Name!=nameof(PetState.Stadium) && p.Name!=nameof(PetState.Athletics)
+            // Started by the "evolution" request only; the timer itself stays editable.
+            && p.Name!=nameof(PetState.ChaosCocoon)
             // The star balance belongs to the player, not to one Tamagochi: only the separate "player" request edits it.
             && p.Name!=nameof(PetState.Stars)
             && p.Name!=nameof(PetState.Statistics) && p.Name!=nameof(PetState.StatSchemaVersion) && p.Name!=nameof(PetState.StatReincarnations)
@@ -85,7 +87,7 @@ internal sealed class TamagochiEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "create" or "player")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "create" or "player")))
                         throw new ArgumentException("Unknown editor request section.");
                     if(request.ContainsKey("player"))
                     {
@@ -124,8 +126,13 @@ internal sealed class TamagochiEditorBridge
                         JsonObject Section(string key)=>!request.ContainsKey(key) || request[key]==null && key is "statistics" or "relationship" ? new() : request[key] as JsonObject ?? throw new ArgumentException("Invalid editor section: "+key);
                         var patch=Section("patch");var stats=Section("statistics");var personality=Section("personality");var relation=Section("relationship");
                         string? revision=request["personalityRevision"]?.GetValue<string>();
-                        foreach (var (key,value) in patch)
+                        // The stage first: it starts its own timers, which the same request may then set.
+                        foreach (var (key,value) in patch.OrderBy(p=>p.Key==nameof(PetState.Stage) ? 0 : 1).ToArray())
                         {
+                            if(key==nameof(PetState.Stage)){next.MoveToStage(value?.GetValue<string>() ?? "");continue;}
+                            if(key==nameof(PetState.Specialization) && !next.Grown)throw new ArgumentException("An egg or a child has no specialization yet: the first cocoon decides it.");
+                            if(key==nameof(PetState.Specialization) && string.IsNullOrEmpty(value?.GetValue<string>()))throw new ArgumentException("A grown Pet always has a specialization.");
+                            if(key==nameof(PetState.AlignmentValue) && value?.GetValue<double>() is not (>=-100 and <=100))throw new ArgumentException("Alignment must be between -100 and 100.");
                             if (!fields.Any(field=>field.Name==key)) throw new ArgumentException("Unknown parameter: "+key);
                             var field=fields.Single(f=>f.Name==key);
                             if(value==null && field.PropertyType!=typeof(string))throw new ArgumentException("Missing parameter: "+key);
@@ -172,6 +179,21 @@ internal sealed class TamagochiEditorBridge
                                 duration=(float)seconds;
                             }
                             TamagochiHealth.ApplyEditor(next,illnessValue.GetValue<string>(),duration);
+                        }
+                        // G.9A: the cocoons of evolution, started on request ("grow": a child's, "chaos": a grown Pet's).
+                        var evolution=Section("evolution");
+                        if(evolution.Count>0)
+                        {
+                            if(evolution.Count!=1 || evolution["cocoon"] is not JsonValue cocoon || cocoon.GetValueKind()!=JsonValueKind.String)throw new ArgumentException("Unknown evolution field.");
+                            switch(cocoon.GetValue<string>())
+                            {
+                                case "grow":if(!next.BeginGrowingCocoon())throw new ArgumentException("Only a child can grow up in a cocoon.");break;
+                                case "chaos":
+                                    var chaos=ChaosEvolution.Check(next,ChaosEvolutionSource.Editor);
+                                    if(!next.BeginChaosCocoon(ChaosEvolutionSource.Editor))throw new ArgumentException(chaos.Reason);
+                                    break;
+                                default:throw new ArgumentException("Unknown cocoon.");
+                            }
                         }
                         // Prepare shared relationships independently, including resident-target requests.
                         List<TamagochiRelationship>? preparedLinks=null;
@@ -229,7 +251,14 @@ internal sealed class TamagochiEditorBridge
                 secondsLeft=entry.Value.CourtshipBlooming ? entry.Value.CourtshipReadiness/TamagochiPhysiology.BloomDecayPerSecond : 0f,
                 secondsToReady=!entry.Value.CourtshipBlooming && entry.Value.CanAct ? Math.Max(0,100-entry.Value.CourtshipReadiness)/TamagochiPhysiology.CourtshipPerSecond : 0f,
                 bloomSeconds=TamagochiPhysiology.BloomSeconds,decayPerSecond=TamagochiPhysiology.BloomDecayPerSecond,accumulationPerSecond=TamagochiPhysiology.CourtshipPerSecond},
-            lifeCycle=new{stage=entry.Value.LifeStage,ageSeconds=entry.Value.AgeSeconds,ageYears=entry.Value.AgeYears,adultSeconds=entry.Value.AdultSeconds,secondEvolutionProgress=entry.Value.SecondEvolutionProgress},
+            lifeCycle=new{stage=entry.Value.LifeStage,ageSeconds=entry.Value.AgeSeconds,ageYears=entry.Value.AgeYears,adultSeconds=entry.Value.AdultSeconds,secondEvolutionProgress=entry.Value.SecondEvolutionProgress,
+                // G.9A: the independent parameters of evolution and what decides them.
+                form=entry.Value.Stage,cocoon=entry.Value.InCocoon ? entry.Value.ChaosCocoon ? "chaos" : "grow" : "",cocoonSecondsLeft=entry.Value.CocoonSeconds,
+                evolutionProgress=entry.Value.EvolutionProgress,specialization=entry.Value.Specialization,dominantAbility=entry.Value.DominantAbility,
+                development=PetState.Specializations.Skip(1).ToDictionary(name=>name,name=>entry.Value.Development(name)),
+                specializationRule=new{floor=PetState.SpecializationFloor,lead=PetState.SpecializationLead,share=PetState.SpecializationShare},
+                alignment=entry.Value.Alignment,alignmentValue=entry.Value.AlignmentValue,alignmentThreshold=PetState.AlignmentThreshold,
+                chaosEditor=ChaosEvolution.Check(entry.Value,ChaosEvolutionSource.Editor),chaosNatural=ChaosEvolution.Check(entry.Value,ChaosEvolutionSource.Natural)},
             parameters=fields.ToDictionary(field=>field.Name,field=>field.GetValue(entry.Value)),
             statistics=entry.Value.Statistics,
             personalitySchemaVersion=entry.Value.PersonalitySchemaVersion,

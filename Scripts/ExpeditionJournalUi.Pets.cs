@@ -71,12 +71,13 @@ internal sealed partial class ExpeditionJournalUi
         string first=SelectedPet is {} before && petRows.ContainsKey(before) ? before : petRows.Keys.First();
         SelectedPet=null;petRows[first].GrabFocus();SelectPet(first);
     }
+    private int StudiedOnBeach(string id)=>owner!.Expedition.Discoveries.TryGetValue(id,out var memory) ? BeachDiscoveries.Ids.Count(f=>memory.Find(f) is {Visits:>0}) : 0;
     internal void SelectPet(string id)
     {
         if(owner==null || SelectedPet==id || Household(owner).FirstOrDefault(p=>p.Id==id) is not {} pet)return;
         SelectedPet=id;foreach(var (key,row) in petRows)row.SetPressedNoSignal(key==id);
-        var profile=ExpeditionJournal.Profile(owner.Expedition,id,MeadowDiscoveries.Ids);
-        petName.Text=pet.State.Name;petRank.Text=profile.Found>0 ? $"{profile.Rank}  ·  {profile.Found} of {MeadowDiscoveries.All.Count} finds" : profile.Rank;
+        var profile=ExpeditionJournal.Profile(owner.Expedition,id,MeadowDiscoveries.Ids,BeachDiscoveries.Ids);int sea=StudiedOnBeach(id);
+        petName.Text=pet.State.Name;petRank.Text=profile.Found>0 ? $"{profile.Rank}  ·  {profile.Found} of {MeadowDiscoveries.All.Count} finds" : profile.Rank;if(sea>0)petRank.Text+=$"  ·  {sea} on the beach";
         ways.Text=string.Join("  ·  ",ExpeditionJournal.Ways(pet.State.History));
         foreach(var box in new[]{interests,tastes})foreach(var old in box.GetChildren()){box.RemoveChild(old);old.QueueFree();}
         foreach(var old in diary.GetChildren()){diary.RemoveChild(old);old.QueueFree();}
@@ -131,14 +132,14 @@ internal sealed partial class ExpeditionJournalUi
     }
 
     // ---- The way home: a card at the side for a while, nothing to click. ----
-    internal void TellStory(JournalStory story,int filled)
+    internal void TellStory(JournalStory story,int filled,bool beach=false)
     {
         HideStory();TakePictures();
         int fresh=story.Fresh.Count,shown=Math.Min(5,fresh);float y=52;
         card=new Panel { MouseFilter=Control.MouseFilterEnum.Ignore };AddChild(card);card.AddThemeStyleboxOverride("panel",Style(Paper,12,new("7a5236"),3));
-        Say(card,"BACK FROM WINDFALL MEADOW",17,new(18,12,330,26),Ink);
+        Say(card,beach ? "BACK FROM COASTAL COVE" : "BACK FROM WINDFALL MEADOW",17,new(18,12,330,26),Ink);
         int minutes=Math.Max(1,(int)Math.Round(story.Seconds/60));
-        Say(card,$"{minutes} min  ·  {(fresh>0 ? $"{fresh} new" : "no new")} {(fresh==1 ? "find" : "finds")}  ·  {filled} of {MeadowDiscoveries.All.Count} in the journal",14,new(18,36,340,22),Faint);y=66;
+        Say(card,$"{minutes} min  ·  {(fresh>0 ? $"{fresh} new" : "no new")} {(fresh==1 ? "find" : "finds")}  ·  {filled} of {(beach ? BeachDiscoveries.All : MeadowDiscoveries.All).Count} in the journal",14,new(18,36,340,22),Faint);y=66;
         if(shown>0)
         {
             var places=new List<(string Id,TextureRect At)>();

@@ -163,7 +163,7 @@ public partial class GardenGame : Node3D
         "--shell-equipment-check",
         "--genetics-check",
         "--individuality-check",
-        "--life-cycle-check",
+        "--life-cycle-check", "--evolution-check",
         "--garden-observation-check",
         "--perception-check",
         "--presentation-authority-check",
@@ -178,7 +178,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--garden-weather-check", "--wear-check", "--isle-check", "--sites-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -339,7 +339,7 @@ public partial class GardenGame : Node3D
         UpdateNeedsDebug((float)delta);
         expeditionTeam?.Discoveries.UpdateIndicator((float)delta,player.Position,camera,
             discoveryIndicatorsEnabled && !PhotoActive && !HidePlaying && !paused && transition<0 && !teamUi.Choosing);
-        var invitation=zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
+        var invitation=OnWalk && !paused && transition<0 && !teamUi.Choosing &&
             !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0
             ? expeditionTeam?.Discoveries.PlayerInvitationButton : null;
         discoveryInvitationButton.Visible=invitation!=null;
@@ -352,7 +352,7 @@ public partial class GardenGame : Node3D
         MeasureGardenPhase("editor",profileStart);
         teamUi.Update(expeditionTeam,!paused && transition<0 && !PhotoActive);
         if(transition>=0 && JournalOpen)journal.Close();
-        if(zone==GardenZone.Expedition && transition<0)WatchJournal(dt);
+        if(OnWalk && transition<0)WatchJournal(dt);
         if (paused || teamUi.Choosing) return;
         if (transition >= 0) { AdvanceTransition(dt); return; }
         // G.3A: the academy's clock runs in active game time in every area (not while paused,
@@ -425,6 +425,7 @@ public partial class GardenGame : Node3D
         StepMainTamagochi((float)delta);
         MeasureGardenPhase("mori",profileStart);
         expeditionTeam?.Step((float)delta,player.Position,camera);
+        MarkSand();
         if(expeditionTeam?.Photo.Shutter==true)photoPending=true;
         UpdateHeldCompanion();
         expeditionTeam?.PushPlayer(player);
@@ -472,14 +473,16 @@ public partial class GardenGame : Node3D
     private Node3D BuildLifeArt()
     {
         var art=pet.CanAct ? GardenArt.Creature(friend,false,pet.Form) : GardenArt.LifeShell(friend,pet.IsEgg);
-        ImportedTamagochi.ApplyDevelopment(art,pet);return art;
+        ImportedTamagochi.ApplyDevelopment(art,pet);
+        if(mainName?.GetParent() is Node3D sign && sign!=friend)sign.Position=new(0,TamagochiFigure.SignOver(pet),0);
+        return art;
     }
 
-    private static string FormName(string form) => form switch
-    {
-        "tide" => "Tide", "swift" => "Swift", "stone" => "Stone",
-        "comet" => "Comet", "bloom" => "Blossom", _ => "Sprout"
-    };
+    // What the player hears when a cocoon closes or opens, about Mori and every other Pet alike.
+    internal static string EvolutionNews(PetState state)=>state.InCocoon ? $"{state.Name} formed a cocoon{(state.ChaosCocoon ? " once more" : "")}. Give it a quiet moment to grow." :
+        state.InChaosForm ? $"{state.Name} took the Chaos form! {state.Specialization} type and {state.Alignment} stay with it." :
+        $"{state.Name} grew up! {state.Specialization} type{(state.Specialization==PetState.Normal ? ", good at a little of everything" : "")} · {state.Alignment}";
+    internal void TellEvolution(PetState state)=>Notify(EvolutionNews(state),8);
 
     private void OnLifeChanged()
     {
@@ -497,14 +500,14 @@ public partial class GardenGame : Node3D
         {
             friend.Position = KeepInGarden(friend.Position);
             moriAutonomy.Water.Hide();
-            Notify("Mori formed a cocoon. Give him a moment to grow.",8);
+            TellEvolution(pet);
         }
-        else if (pet.Form == "seed")
+        else if (!pet.Grown)
         {
             recentHatch=null; recentCardTime=8;
             Notify($"The egg hatched! Meet {pet.Name}.",8);
         }
-        else Notify($"Mori emerged as {FormName(pet.Form)}!",8);
+        else TellEvolution(pet);
         Save();
     }
 }

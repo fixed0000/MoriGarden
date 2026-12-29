@@ -16,6 +16,7 @@ public sealed class WorldCatalog
     public const string Greenhouse="forgotten-greenhouse";
     public const string Academy="tamagochi-academy";
     public const string Isle="marble-isle";
+    public const string Cove="coastal-cove";
     public const string Birches="whisper-birches";
     public const string SnowPass="first-snow-pass";
     public IReadOnlyDictionary<string,WorldArea> Areas { get; }
@@ -87,6 +88,8 @@ public sealed class ExpeditionProgress
         return memory;
     }
     public List<string> LastTeamIds { get; set; }=new();
+    // Who walks along the beach with the player right now; empty when the player went alone.
+    public List<string> BeachTeamIds { get; set; }=new();
     public HashSet<string> UnlockedAreas { get; set; }=new(StringComparer.Ordinal);
     public HashSet<string> VisitedAreas { get; set; }=new(StringComparer.Ordinal);
     // Future missions can record unlock facts here without introducing a mission runner now.
@@ -100,6 +103,7 @@ public sealed class ExpeditionProgress
         foreach(var memory in Discoveries.Values)memory.Validate();
         ExpeditionMoments.Validate(this);ExpeditionKeepsakes.Validate(this);
         LastTeamIds=(LastTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
+        BeachTeamIds=(BeachTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         UnlockedAreas??=new(); VisitedAreas??=new(); AreaFlags??=new();
         UnlockedAreas.RemoveWhere(string.IsNullOrWhiteSpace); VisitedAreas.RemoveWhere(string.IsNullOrWhiteSpace);
         foreach(var id in AreaFlags.Keys.ToArray())

@@ -6,7 +6,7 @@ namespace Mori;
 // The models of Tools/meadow_finds.py. "<name>" stands still, "<name>_sway" moves in the wind and bends under a paw.
 internal static class MeadowFindArt
 {
-    private static readonly string[] Files={"res://Assets/meadow-finds.glb","res://Assets/keepsakes.glb","res://Assets/meadow-birds.glb","res://Assets/meadow-fish.glb","res://Assets/tamagochi-wear.glb","res://Assets/birch-fawn.glb"};
+    private static readonly string[] Files={"res://Assets/meadow-finds.glb","res://Assets/beach-finds.glb","res://Assets/keepsakes.glb","res://Assets/meadow-birds.glb","res://Assets/meadow-fish.glb","res://Assets/tamagochi-wear.glb","res://Assets/birch-fawn.glb"};
     private static Dictionary<string,Mesh>? meshes;
     private static ShaderMaterial? matte,sway;
     private const string Code="""

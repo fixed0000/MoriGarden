@@ -61,7 +61,6 @@ public partial class GardenGame
                 if(art is ImportedTamagochi model)result[id]=model.ExpressionDiagnostics with{ActiveAction=action==null ? "None" : string.IsNullOrEmpty(action.ExecutionPhase) ? action.Type.ToString()! : $"{action.Type} · {action.ExecutionPhase}"};
             }
             if(expeditionTeam!=null){foreach(var member in expeditionTeam.Members)Add(member.Pet.Id,member.Art,member.Lifecycle.Current);}
-            else
             {
                 if(friend.Visible)Add("main",friendArt,IndividualActionFor(friend)?.Lifecycle.Current);
                 foreach(var egg in GardenResidents)if(egg.Tamagochi!=null)Add(egg.Data.Id,egg.Art,IndividualActionFor(egg)?.Lifecycle.Current);
@@ -72,7 +71,6 @@ public partial class GardenGame
     private void PauseIdleGesturePresentations(bool value)
     {
         if(expeditionTeam!=null){foreach(var member in expeditionTeam.Members)ImportedTamagochi.PauseIdleGestures(member.Art,value);}
-        else
         {
             if(friendArt!=null)ImportedTamagochi.PauseIdleGestures(friendArt,value);
             if(world!=null)foreach(var egg in GardenResidents)ImportedTamagochi.PauseIdleGestures(egg.Art,value);
@@ -97,7 +95,6 @@ public partial class GardenGame
         }
         if(expeditionTeam!=null)
         {foreach(var member in expeditionTeam.Members)Bind(member.Pet.State,member.Art,member.Body,false,member.Pet.Id);}
-        else
         {
             if(friend.Visible)Bind(pet,friendArt,friend,MainLayer.Held,"main");
             foreach(var egg in GardenResidents)if(egg.Tamagochi is {} state)Bind(state,egg.Art,egg,egg.IsCarried,egg.Data.Id);

@@ -22,7 +22,11 @@ public partial class ImportedTamagochi
     // Diagnostics for the checks: how far a foot was from its footprint after the limb limits (metres).
     internal float DanceFootError { get; private set; }
 
-    internal static float DanceScale(Node3D art)=>art is ImportedTamagochi {softBody:{} soft} ? soft.GlobalBasis.Scale.Y/Mathf.Max(.5f,soft.Scale.Y/Mathf.Max(.01f,((ImportedTamagochi)art).development.Y)) : Mathf.Max(.4f,art.GlobalBasis.Scale.Y);
+    // The size of the whole Pet without the stretch of its body, and the length of a step: a body may be longer than
+    // it is wide (TamagochiFigure), and its feet follow the ground by the narrower of its two widths.
+    private float WholeSize=>softBody is {} soft ? soft.GlobalBasis.Scale.Y/Mathf.Max(.5f,soft.Scale.Y) : GlobalBasis.Scale.Y;
+    private float DanceStep=>Mathf.Min(development.X,development.Z);
+    internal static float DanceScale(Node3D art)=>art is ImportedTamagochi {softBody:not null} model ? model.WholeSize*model.DanceStep : Mathf.Max(.4f,art.GlobalBasis.Scale.Y);
     // Where the Pet itself stands at a moment of the dance.
     internal static (Vector3 At,float Yaw) DancePlace(Node3D art,in DanceSample s,Vector3 origin,float heading)=>
         (origin+new Basis(Vector3.Up,heading)*new Vector3(s.X,0,s.Z)*DanceScale(art),heading+s.Yaw);
@@ -51,9 +55,9 @@ public partial class ImportedTamagochi
         else
         {
             // The body leans and turns over its hips, not over the ground: the hips stay above the feet.
-            float s=DanceScale(art),twist=art is ImportedTamagochi dancer ? dancer.TwistInReach(f.Sample,w,s) : g.Twist*w;
+            float twist=art is ImportedTamagochi dancer ? dancer.TwistInReach(f.Sample,w) : g.Twist*w;
             var lean=new Vector3(g.Pitch*w,twist,-g.Roll*w);
-            art.Position=(art is ImportedTamagochi hipped ? hipped.HipShift(lean,s) : Vector3.Zero) with{Y=g.Bob*w};
+            art.Position=(art is ImportedTamagochi hipped ? hipped.HipShift(lean,hipped.WholeSize) : Vector3.Zero) with{Y=g.Bob*w};
             art.Rotation=lean;
         }
         if(art.FindChild("HeadPivot",true,false) is Node3D head)head.Rotation=new Vector3(g.HeadPitch,g.HeadYaw,-g.HeadRoll)*w;
@@ -64,10 +68,10 @@ public partial class ImportedTamagochi
 
     // The middle between the two foot joints, as the model has them.
     private Vector3 Hips { get { EnsureSoles();var sum=Vector3.Zero;foreach(var home in feet.Values)sum+=home;return feet.Count==0 ? Vector3.Zero : sum/feet.Count; } }
-    private Vector3 HipShift(Vector3 lean,float scale){var h=Hips*scale;return h-Basis.FromEuler(lean)*h;}
+    private Vector3 HipShift(Vector3 lean,float scale){var h=Hips*development*scale;return h-Basis.FromEuler(lean)*h;}
     // The part of the wished turn of the body that both feet can follow on their marks (the limits of the
     // shared limb rules); a continuous function of the moment, so the turn never jumps.
-    private float TwistInReach(DanceSample sample,float w,float scale)
+    private float TwistInReach(DanceSample sample,float w)
     {
         EnsureSoles();
         float wished=sample.Body.Twist*w;
@@ -78,12 +82,12 @@ public partial class ImportedTamagochi
         float pitch=sample.Body.Pitch*w,roll=-sample.Body.Roll*w;
         bool Fits(float twist)
         {
-            var lean=new Vector3(pitch,twist,roll);var back=Basis.FromEuler(lean).Transposed();var shift=HipShift(lean,1) with{Y=sample.Body.Bob*w};
+            var lean=new Vector3(pitch,twist,roll);var back=Basis.FromEuler(lean).Transposed();var shift=HipShift(lean,1) with{Y=sample.Body.Bob*w*DanceStep};
             foreach(var (home,mark) in homes)
             {
                 if(!mark.Planted)continue;
-                var at=body*(new Vector3(mark.X,0,mark.Z)-middle)+new Basis(Vector3.Up,mark.Yaw-sample.Yaw)*new Vector3(home.X,0,home.Z)+Vector3.Up*home.Y;
-                var off=back*(at-shift)-home;
+                var foot=home*development;var at=body*(new Vector3(mark.X,0,mark.Z)-middle)*DanceStep+new Basis(Vector3.Up,mark.Yaw-sample.Yaw)*new Vector3(foot.X,0,foot.Z)+Vector3.Up*foot.Y;
+                var off=back*(at-shift)/development-home;
                 if(Mathf.Abs(off.X)>FootSide-.0010f || Mathf.Abs(off.Z)>FootReach-.0010f)return false;
             }
             return true;
@@ -130,9 +134,9 @@ public partial class ImportedTamagochi
         {
             // It sits on its own round bottom; the feet lie in front of it on the ground.
             EnsureSoles();
-            float sat=f.Seated<0 ? w : Mathf.Clamp(f.Seated,0,1),size=DanceScale(this);
+            float sat=f.Seated<0 ? w : Mathf.Clamp(f.Seated,0,1),span=DanceScale(this);
             float bottom=LowestOfBody();
-            if(bottom<float.MaxValue)GlobalPosition+=Vector3.Up*Mathf.Clamp((floor+.003f-bottom)*sat,-.09f*size,.02f*size);
+            if(bottom<float.MaxValue)GlobalPosition+=Vector3.Up*Mathf.Clamp((floor+.003f-bottom)*sat,-.09f*span,.02f*span);
             foreach(string name in new[]{"FootL","FootR"})
                 if(FindChild(name,true,false) is Node3D foot && feet.TryGetValue(foot,out var home))
                 {
@@ -144,13 +148,13 @@ public partial class ImportedTamagochi
             return;
         }
         EnsureSoles();
-        float s=DanceScale(this);
+        float s=DanceScale(this);var size=development*WholeSize;
         GlobalPosition=GlobalPosition with{Y=floor+.003f+f.Sample.Body.Bob*w*s};
         if(softBody is {} soft)
         {
             // The jelly of a moving body leans with the dance but never turns or carries the hips off the feet.
             soft.Rotation=soft.Rotation with{Y=0};
-            var hips=actor.GlobalPosition+new Basis(Vector3.Up,actor.GlobalRotation.Y)*new Vector3(Hips.X,0,Hips.Z)*s;
+            var hips=actor.GlobalPosition+new Basis(Vector3.Up,actor.GlobalRotation.Y)*new Vector3(Hips.X*size.X,0,Hips.Z*size.Z);
             var now=soft.GlobalTransform*Hips;
             GlobalPosition+=new Vector3(hips.X-now.X,0,hips.Z-now.Z);
         }
@@ -159,10 +163,10 @@ public partial class ImportedTamagochi
         {
             if(FindChild(name,true,false) is not Node3D foot || foot.GetParent() is not Node3D parent || !feet.TryGetValue(foot,out var home))continue;
             float yaw=f.Heading+mark.Yaw;
-            var at=f.Origin+new Basis(Vector3.Up,f.Heading)*new Vector3(mark.X,0,mark.Z)*s+new Basis(Vector3.Up,yaw)*new Vector3(home.X,0,home.Z)*s;
+            var at=f.Origin+new Basis(Vector3.Up,f.Heading)*new Vector3(mark.X,0,mark.Z)*s+new Basis(Vector3.Up,yaw)*new Vector3(home.X*size.X,0,home.Z*size.Z);
             foot.Quaternion=(parent.GlobalBasis.GetRotationQuaternion().Inverse()*new Quaternion(Vector3.Up,yaw)*new Quaternion(Vector3.Right,mark.Lift*7f)).Normalized();
             float ground=FloorUnder(at with{Y=actor.GlobalPosition.Y},f.Floor) ?? floor;
-            foot.GlobalPosition=new(at.X,ground+home.Y*s,at.Z);
+            foot.GlobalPosition=new(at.X,ground+home.Y*size.Y,at.Z);
             float sole=LowestSole(foot);
             if(sole<float.MaxValue)foot.GlobalPosition+=Vector3.Up*(ground+.003f+mark.Lift*s-sole);
         }
@@ -171,7 +175,7 @@ public partial class ImportedTamagochi
             if(FindChild(name,true,false) is Node3D foot && feet.TryGetValue(foot,out var home))
             {
                 float yaw=f.Heading+mark.Yaw;
-                var at=f.Origin+new Basis(Vector3.Up,f.Heading)*new Vector3(mark.X,0,mark.Z)*s+new Basis(Vector3.Up,yaw)*new Vector3(home.X,0,home.Z)*s;
+                var at=f.Origin+new Basis(Vector3.Up,f.Heading)*new Vector3(mark.X,0,mark.Z)*s+new Basis(Vector3.Up,yaw)*new Vector3(home.X*size.X,0,home.Z*size.Z);
                 DanceFootError=Mathf.Max(DanceFootError,new Vector2(foot.GlobalPosition.X-at.X,foot.GlobalPosition.Z-at.Z).Length());
                 blendedLimbs[foot]=foot.Transform; // whatever comes next eases on from here
             }

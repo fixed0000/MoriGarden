@@ -24,7 +24,7 @@ internal static class StatDevelopmentChecks
         check(hidden.Level==6 && hidden.Points==4000,"Hidden grade 255 uses its own domain and reaches its 4000 cap safely");
         var capped=new TamagochiStat{Grade=5,Level=98,Points=3260};capped.AddProgress(100,false,new(4));
         check(capped.Level==99 && capped.Points==3266,"Main points stop at the requested console-only ceiling");
-        var evolved=PetState.NewEgg();evolved.Hatch();evolved.ChildSeconds=PetState.FirstEvolutionSeconds;evolved.RecentAnimalSkill="Fly";evolved.Stat("Fly").Grade=4;evolved.Evolve();
+        var evolved=PetState.NewEgg();evolved.Hatch();evolved.ChildSeconds=PetState.FirstEvolutionSeconds;evolved.Stat("Fly").Level=2;evolved.Stat("Fly").Grade=4;evolved.Evolve();
         check(evolved.Stat("Fly").Grade==5 && !evolved.Evolve(),"The first Fly evolution promotes exactly once, at most to S");
         var normal=PetState.NewEgg();normal.Hatch();normal.Care=10;normal.Stat("Stamina").Grade=2;normal.Evolve();check(normal.Stat("Stamina").Grade==3,"Normal Bloom evolution promotes Stamina");
         var reborn=new TamagochiStatistics();reborn.Run=new(){Grade=5,Level=99,Points=2979,Progress=48};var next=reborn.Reborn();

@@ -305,7 +305,7 @@ public partial class GardenGame
             Check(chart.Abilities.All(x=>x.Points==A().Stat(x.Name).Points && x.Level==A().Stat(x.Name).Level && x.Progress==A().Stat(x.Name).Progress && labels.Contains(x.Points.ToString()) && labels.Contains($"Lv {x.Level}") && labels.Contains(x.GradeLetter)) &&
                   chartAbilities.GetChildren().OfType<ProgressBar>().Count()==5,
                 "Stats shows level, points, level progress and grade of the five abilities from the shared statistics");
-            Check(chartIdentity.Text.Contains(A().Name) && chartIdentity.Text.Contains(A().LifeStage) && chartIdentity.Text.Contains("Alignment: Not implemented"),"Stats names the Tamagochi, its stage and type and marks alignment as not implemented");
+            Check(chartIdentity.Text.Contains(A().Name) && chartIdentity.Text.Contains(A().LifeStage) && chartIdentity.Text.Contains("Alignment: "+A().Alignment),"Stats names the Tamagochi, its stage and type and marks alignment as not implemented");
             await Shot("health-04-chart-stats");
             chartTabs.CurrentTab=1;
             Check(chartPersonality.Text.Contains(chart.Character) && chartPersonality.Text.Contains("Favourite fruit: "+A().FavoriteFruit) && chartPersonality.Text.Contains("Reincarnations: 0 (reincarnation is not implemented yet)") &&

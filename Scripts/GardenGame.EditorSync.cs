@@ -34,7 +34,7 @@ public partial class GardenGame
                         var entry=pet.GardenEggs.Find(egg=>egg.Id==editor.EditedTarget);
                         if (entry!=null)
                         {
-                            bool changedArt=entry.Tamagochi?.Form!=edited.Form || entry.Tamagochi?.LifeStage!=edited.LifeStage;
+                            bool changedArt=entry.Tamagochi?.Form!=edited.Form || entry.Tamagochi?.LifeStage!=edited.LifeStage || entry.Tamagochi?.Stage!=edited.Stage;
                             bool preserve=entry.Tamagochi?.CanAct==true && edited.CanAct;
                             entry.Tamagochi=edited;
                             if (changedArt && GardenResidents.FirstOrDefault(egg=>egg.Data==entry) is {} resident)
@@ -43,7 +43,7 @@ public partial class GardenGame
                     }
                     else
                     {
-                        bool changedArt=pet.Form!=edited.Form || pet.LifeStage!=edited.LifeStage;
+                        bool changedArt=pet.Form!=edited.Form || pet.LifeStage!=edited.LifeStage || pet.Stage!=edited.Stage;
                         bool preserve=pet.CanAct && edited.CanAct;
                         pet=edited;
                         if (changedArt) ReplaceMoriModel(preserve);

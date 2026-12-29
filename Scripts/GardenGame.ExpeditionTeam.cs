@@ -10,7 +10,18 @@ public partial class GardenGame
     private void BuildTeamUi()
     {
         teamUi=new ExpeditionTeamUi();AddChild(teamUi);
-        teamUi.Order=command=>{if(zone==GardenZone.Expedition && !paused && transition<0)expeditionTeam?.Command(command,player.Position);};
+        teamUi.Order=command=>{if(OnWalk && !paused && transition<0)expeditionTeam?.Command(command,player.Position);};
+    }
+    // Walking with a team: every expedition, and the beach when somebody came along.
+    internal bool OnWalk=>zone==GardenZone.Expedition || zone==GardenZone.CoastalCove && expeditionTeam!=null;
+    // A walk along the beach works as in the forest, only that the player may also go alone.
+    private void ChooseBeachTeam()
+    {
+        teamUi.Show(pet,ids=>
+        {
+            pet.Expedition.BeachTeamIds=ExpeditionRoster.Resolve(pet,ids);
+            BeginTransition(GardenZone.CoastalCove);
+        },()=>{travel.Arrived();portalCooldown=1;Notify("Another time.");},"COASTAL COVE",alone:true);
     }
     private void ChooseExpeditionTeam()
     {
@@ -25,6 +36,12 @@ public partial class GardenGame
     {
         expeditionTeam?.End("Team replaced");
         expeditionTeam=null;
+        if(zone!=GardenZone.CoastalCove)pet.Expedition.BeachTeamIds.Clear();
+        else if((pet.Expedition.BeachTeamIds=ExpeditionRoster.Resolve(pet,pet.Expedition.BeachTeamIds)).Count>0)
+        {
+            if(pet.Expedition.BeachTeamIds.Contains("main"))friend.Visible=false;
+            expeditionTeam=new(world,pet,player.Position,members:pet.Expedition.BeachTeamIds);
+        }
         if(zone!=GardenZone.Expedition)return;
         pet.Expedition.LastTeamIds=ExpeditionRoster.Resolve(pet,pet.Expedition.LastTeamIds);
         // Stage-one saves did not have a party. Choose one existing eligible pet safely.

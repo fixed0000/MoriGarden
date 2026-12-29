@@ -53,7 +53,8 @@ internal static class MeadowDiscoveries
         new("meadow/old-statue","Old statue","Quiet ruins","It looks a little like someone you know.",DiscoveryKind.Unknown,new(81.5f,53),1.4f,Search,.62f,"b7b8ac",Yaw:-.7f,Near:.60f,Solid:()=>new (Shape3D,Vector3)[]{(new BoxShape3D{Size=new(.6f,.27f,.6f)},new(0,.135f,0)),(new CylinderShape3D{Radius=.18f,Height=.6f},new(0,.55f,0))})
     };
     private static readonly Dictionary<string,MeadowFind> byId=All.ToDictionary(f=>f.Id,StringComparer.Ordinal);
-    internal static MeadowFind? Find(string id)=>byId.GetValueOrDefault(id);
+    // Any find a Pet may remember, also one of the beach.
+    internal static MeadowFind? Find(string id)=>byId.GetValueOrDefault(id) ?? BeachDiscoveries.Find(id);
     // Trees and rocks leave room for what stands further out; the seven finds around the gate were placed after them.
     internal static bool Reserved(Vector2 at,float extra)=>All.Any(f=>f.Id.StartsWith("meadow/",StringComparison.Ordinal) && Spot(f).DistanceTo(at)<1.9f+extra);
     private static readonly Dictionary<string,Vector2> spots=new();
@@ -71,39 +72,44 @@ internal static class MeadowDiscoveries
     {
         foreach(var find in All)
         {
-            var p=Spot(find);var at=new Vector3(p.X,WindfallMeadow.Height(p.X,p.Y),p.Y);
-            var item=new DiscoveryInterest { Name="NaturalInterest",Position=at,Near=find.Near,Spark=new(find.Spark),Shines=MeadowNight.Shines(find.Model),
-                Definition=new(find.Id,find.Kind,new(at.X,at.Y,at.Z),find.Id.StartsWith("meadow/",StringComparison.Ordinal) ? 12 : 10,find.Appeal,find.Reactions,LookHeight:find.Look) };
-            world.AddChild(item);
-            var pose=Basis.FromEuler(new(0,find.Yaw,0));
-            if(find.Lies)
-            {
-                float h(float x,float z)=>WindfallMeadow.Height(at.X+x,at.Z+z);
-                var up=new Vector3(h(-.4f,0)-h(.4f,0),.8f,h(0,-.4f)-h(0,.4f)).Normalized();
-                pose=new Basis(new Quaternion(Vector3.Up,up))*pose;
-            }
-            var offset=Vector3.Zero;
+            var p=Spot(find);var offset=Vector3.Zero;
             if(find.Kind==DiscoveryKind.Water)
             {
                 // Leaves float on the water next to the bank.
                 if(find.Shore==null)offset=new(2.0f,0,-1.1f);
-                var q=p+new Vector2(offset.X,offset.Z);offset.Y=WindfallMeadow.Water.LevelAt(q)+.012f-at.Y;
+                var q=p+new Vector2(offset.X,offset.Z);offset.Y=WindfallMeadow.Water.LevelAt(q)+.012f-WindfallMeadow.Height(p.X,p.Y);
             }
-            MeadowFindArt.Attach(item,find.Model,new(pose,offset));
-            if(find.Solid?.Invoke() is {} solids)
-            {
-                // The shapes come first: the route map is made in the same frame and must already see them.
-                var body=new StaticBody3D { Transform=new(pose,Vector3.Zero) };
-                foreach(var (shape,place) in solids)
-                {
-                    var part=new CollisionShape3D { Shape=shape,Position=place };body.AddChild(part);
-                    if(find.Id=="windfall/hollow-timber")part.Rotation=new(0,0,Mathf.Pi/2);
-                    if(find.Id=="windfall/veined-stone")part.Scale=new(.65f,.5f,.58f);
-                }
-                item.AddChild(body);
-            }
-            if(MeadowNight.Lamp(find.Model) is {} lamp)item.AddChild(lamp);
-            if(find.Life!=FindLife.Kind.None)item.AddChild(new FindLife { Name="FindLife",Show=find.Life,Height=find.Look,Position=offset });
+            Put(world,find,p,WindfallMeadow.Height,WorldCatalog.Meadow,find.Id.StartsWith("meadow/",StringComparison.Ordinal) ? 12 : 10,offset);
         }
+    }
+    // One find where it belongs: what Pets notice, its model, and what they cannot walk through.
+    internal static void Put(Node3D world,MeadowFind find,Vector2 p,Func<float,float,float> height,string area,float radius,Vector3 offset)
+    {
+        var at=new Vector3(p.X,height(p.X,p.Y),p.Y);
+        var item=new DiscoveryInterest { Name="NaturalInterest",Position=at,Near=find.Near,Spark=new(find.Spark),Shines=MeadowNight.Shines(find.Model),
+            Definition=new(find.Id,find.Kind,new(at.X,at.Y,at.Z),radius,find.Appeal,find.Reactions,LookHeight:find.Look,AreaId:area) };
+        world.AddChild(item);
+        var pose=Basis.FromEuler(new(0,find.Yaw,0));
+        if(find.Lies)
+        {
+            float h(float x,float z)=>height(at.X+x,at.Z+z);
+            var up=new Vector3(h(-.4f,0)-h(.4f,0),.8f,h(0,-.4f)-h(0,.4f)).Normalized();
+            pose=new Basis(new Quaternion(Vector3.Up,up))*pose;
+        }
+        MeadowFindArt.Attach(item,find.Model,new(pose,offset));
+        if(find.Solid?.Invoke() is {} solids)
+        {
+            // The shapes come first: the route map is made in the same frame and must already see them.
+            var body=new StaticBody3D { Transform=new(pose,Vector3.Zero) };
+            foreach(var (shape,place) in solids)
+            {
+                var part=new CollisionShape3D { Shape=shape,Position=place };body.AddChild(part);
+                if(find.Id=="windfall/hollow-timber")part.Rotation=new(0,0,Mathf.Pi/2);
+                if(find.Id=="windfall/veined-stone")part.Scale=new(.65f,.5f,.58f);
+            }
+            item.AddChild(body);
+        }
+        if(MeadowNight.Lamp(find.Model) is {} lamp)item.AddChild(lamp);
+        if(find.Life!=FindLife.Kind.None)item.AddChild(new FindLife { Name="FindLife",Show=find.Life,Height=find.Look,Position=offset });
     }
 }

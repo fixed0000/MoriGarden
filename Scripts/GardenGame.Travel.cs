@@ -17,12 +17,18 @@ public partial class GardenGame
         // A carried companion may go on to another expedition area in the player's arms, but stays with the
         // expedition: leaving it means setting it down first.
         if (CarryBlocksRoute(route.To))
-        { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving the expedition."); return; }
+        { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving{(zone==GardenZone.CoastalCove ? "" : " the expedition")}."); return; }
         if (RefuseResidentRoute(route.To)) { travel.Arrived(); return; }
         if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldTamagochi || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Tamagochi and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
         { ChooseExpeditionTeam();return; }
+        if(route.To==WorldCatalog.Cove)
+        {
+            pet.Expedition.BeachTeamIds.Clear();
+            // With something in the hands the player goes on at once, as before.
+            if(!carrying && !HandsHoldTamagochi && heldShell==null && heldEgg==null && heldToy==null && heldAnimal==null && heldFruit==null && ExpeditionRoster.Free(pet).Count>0){ChooseBeachTeam();return;}
+        }
         BeginTransition(WorldTravel.Zone(route.To));
     }
 
@@ -144,7 +150,7 @@ public partial class GardenGame
         portalCooldown = 1.3f;
         travel.Arrived();
         travel.Detect(zone,player.Position,pet.Expedition);
-        Notify(travel.Title(zone) + (zone==GardenZone.Expedition ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
+        Notify(travel.Title(zone) + (OnWalk ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
         UpdateUi();
     }
 

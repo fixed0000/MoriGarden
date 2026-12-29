@@ -46,7 +46,7 @@ internal sealed class HideAndSeek : MeadowPlay
     internal string? Begin(Vector3 player)
     {
         if(Active)return null;
-        if(nav.Area!=WorldCatalog.Meadow)return "There is nowhere to hide here.";
+        if(nav.Area is not (WorldCatalog.Meadow or WorldCatalog.Cove))return "There is nowhere to hide here.";
         centre=player;Survey(player);hiders.Clear();News.Clear();Result=null;
         foreach(var pet in team)
         {
@@ -68,7 +68,7 @@ internal sealed class HideAndSeek : MeadowPlay
     private void Survey(Vector3 player)
     {
         covers.Clear();var from=Flat(player);var space=world.GetWorld3D().DirectSpaceState;
-        foreach(var (at,radius) in WindfallMeadow.Covers)if(at.DistanceTo(from) is >4.5f and <Farthest)covers.Add((at,radius,1.3f));
+        if(nav.Area==WorldCatalog.Meadow)foreach(var (at,radius) in WindfallMeadow.Covers)if(at.DistanceTo(from) is >4.5f and <Farthest)covers.Add((at,radius,1.3f));
         for(int i=0;i<72;i++)
             for(int far=9;far<=25;far+=8)
             {

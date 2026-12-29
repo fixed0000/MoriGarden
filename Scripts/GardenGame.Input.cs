@@ -9,7 +9,7 @@ public partial class GardenGame
 {
     private void ActivateDiscoveryInvitation()
     {
-        if(zone==GardenZone.Expedition && !paused && transition<0 && !teamUi.Choosing &&
+        if(OnWalk && !paused && transition<0 && !teamUi.Choosing &&
             !memoriesOpen && !albumOpen && !JournalOpen && relationshipSubject==null && thinkTime<=0 &&
             expeditionTeam?.Discoveries.TogglePlayerInvitation(player.Position) is {} invitation)
             Notify(invitation);
@@ -64,22 +64,23 @@ public partial class GardenGame
         }
         if (paused || transition >= 0 || thinkTime>0) return;
         if(PhotoActive){if(code is Key.Escape or Key.P)CancelPhoto();GetViewport().SetInputAsHandled();return;}
-        if(code==Key.P && zone==GardenZone.Expedition){TakeTeamPhoto();GetViewport().SetInputAsHandled();return;}
-        if(code==Key.O && zone==GardenZone.Expedition){ToggleHideAndSeek();GetViewport().SetInputAsHandled();return;}
+        if(code==Key.P && OnWalk){TakeTeamPhoto();GetViewport().SetInputAsHandled();return;}
+        if(code==Key.O && OnWalk){ToggleHideAndSeek();GetViewport().SetInputAsHandled();return;}
         if(code==Key.N && !racing){OpenJournal();GetViewport().SetInputAsHandled();return;}
-        if(zone==GardenZone.Expedition && code==Key.U)
+        if(OnWalk && code==Key.U)
         {
             ActivateDiscoveryInvitation();
             GetViewport().SetInputAsHandled();
             return;
         }
-        if(zone==GardenZone.Expedition && code is Key.Q or Key.T or Key.Y)
+        if(OnWalk && code is Key.Q or Key.T or Key.Y)
         {
             expeditionTeam?.Command(code==Key.Q ? "Call" : code==Key.T ? "Wait" : "Follow",player.Position);
+            if(code==Key.Q && friend.Visible)MainLayer.Call(player.Position); // Mori may live here without being in the team
             GetViewport().SetInputAsHandled();return;
         }
-        if(code==Key.T && zone!=GardenZone.Expedition){RemoveShell(true);return;}
-        if(code==Key.Y && zone!=GardenZone.Expedition){RemoveShell(false);return;}
+        if(code==Key.T && !OnWalk){RemoveShell(true);return;}
+        if(code==Key.Y && !OnWalk){RemoveShell(false);return;}
         if(heldShell!=null && code is Key.F or Key.Q)return;
         if (code == Key.B) { showBag=!showBag; bagCatalogKey=""; UpdateUi(); }
         if (code == Key.G && CanStoreFruit())

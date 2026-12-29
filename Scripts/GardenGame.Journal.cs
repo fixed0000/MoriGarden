@@ -24,7 +24,7 @@ public partial class GardenGame
     {
         if(memoriesOpen){memoriesOpen=false;memoriesPanel.Hide();}
         if(albumOpen)CloseAlbum();
-        journal.PhotoFolder=ExpeditionPhotos.Folder(savePath);journal.Show(pet,JournalParty,find);
+        journal.PhotoFolder=ExpeditionPhotos.Folder(savePath);journal.Show(pet,JournalParty,find,zone==GardenZone.CoastalCove);
     }
     private (IReadOnlyList<MeadowMap.Walker>,IReadOnlyList<ExpeditionCrossing>) JournalParty()
     {
@@ -35,20 +35,29 @@ public partial class GardenGame
     }
     // A walk lasts from the gate to the way home, whatever areas lie between; a loaded game starts a new one.
     private JournalWalk? walk;
+    // A walk along the beach with a team is a walk of its own.
+    private List<string>? beachWalkers;
     private void WatchWalk(GardenZone before,bool restoring)
     {
-        if(zone==GardenZone.Expedition){if(before!=GardenZone.Expedition || restoring || walk==null)walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);journal.HideStory();return;}
-        if(walk is not {} past)return;walk=null;if(restoring)return;
-        var team=ExpeditionJournalUi.Household(pet).Where(p=>pet.Expedition.LastTeamIds.Contains(p.Id)).Select(p=>(p.Id,p.State.Name));
-        var story=ExpeditionJournal.Story(pet.Expedition,past,MeadowDiscoveries.Ids,team);
-        if(!story.Empty)journal.TellStory(story,MeadowDiscoveries.Ids.Count(id=>ExpeditionJournal.Page(pet.Expedition,id)==JournalPage.Studied));
+        if(zone==GardenZone.CoastalCove && pet.Expedition.BeachTeamIds.Count>0)
+        {
+            if(before!=GardenZone.CoastalCove || restoring || walk==null)walk=ExpeditionJournal.Begin(pet.Expedition,BeachDiscoveries.Ids);
+            beachWalkers=pet.Expedition.BeachTeamIds.ToList();journal.HideStory();return;
+        }
+        if(zone==GardenZone.Expedition){beachWalkers=null;if(before!=GardenZone.Expedition || restoring || walk==null)walk=ExpeditionJournal.Begin(pet.Expedition,MeadowDiscoveries.Ids);journal.HideStory();return;}
+        if(walk is not {} past)return;walk=null;var strolled=beachWalkers;beachWalkers=null;if(restoring)return;
+        var ids=strolled!=null ? BeachDiscoveries.Ids : MeadowDiscoveries.Ids;
+        var team=ExpeditionJournalUi.Household(pet).Where(p=>(strolled ?? pet.Expedition.LastTeamIds).Contains(p.Id)).Select(p=>(p.Id,p.State.Name));
+        var story=ExpeditionJournal.Story(pet.Expedition,past,ids,team);
+        if(!story.Empty)journal.TellStory(story,ids.Count(id=>ExpeditionJournal.Page(pet.Expedition,id)==JournalPage.Studied),strolled!=null);
     }
     // Says once when a Pet has filled a new page.
     private readonly HashSet<string> momentsKnown=new(StringComparer.Ordinal);
+    private string[]? everyFind;
     private void WatchJournal(float dt)
     {
         if((journalCheckIn-=dt)>0)return;journalCheckIn=.5f;
-        var ids=MeadowDiscoveries.Ids;
+        var ids=everyFind??=MeadowDiscoveries.Ids.Concat(BeachDiscoveries.Ids).ToArray();
         if(!ReferenceEquals(journalOwner,pet)){journalOwner=pet;momentsKnown.Clear();momentsKnown.UnionWith(pet.Expedition.Moments.Keys);journalKnown.Clear();ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);return;}
         foreach(string id in pet.Expedition.Moments.Keys)if(momentsKnown.Add(id) && ExpeditionMoments.Find(id) is {} moment)
         {
@@ -56,8 +65,9 @@ public partial class GardenGame
             Notify(seen>=of ? $"{moment.Title}! Every moment of the meadow has its stamp." : $"A moment to keep: {moment.Title} ({seen} of {of})  ·  N to open",seen>=of ? 9 : 5);break;
         }
         var fresh=ExpeditionJournal.Fresh(pet.Expedition,ids,journalKnown);if(fresh.Count==0)return;
-        int all=MeadowDiscoveries.All.Count;string name=MeadowDiscoveries.Find(fresh[^1])!.Title;
-        Notify(journalKnown.Count>=all ? $"{name}! The journal is complete: all {all} finds of Windfall Meadow." : $"New in the journal: {name} ({journalKnown.Count} of {all})  ·  N to open",journalKnown.Count>=all ? 9 : 5);
+        bool sea=BeachDiscoveries.Find(fresh[^1])!=null;var place=sea ? BeachDiscoveries.Ids : MeadowDiscoveries.Ids;
+        int all=place.Count,known=place.Count(journalKnown.Contains);string name=MeadowDiscoveries.Find(fresh[^1])!.Title;
+        Notify(known>=all ? $"{name}! The journal is complete: all {all} finds of {(sea ? "Coastal Cove" : "Windfall Meadow")}." : $"New in the journal: {name} ({known} of {all})  ·  N to open",known>=all ? 9 : 5);
     }
 
     // --journal-check: the rules above and the real panel; --journal-review also takes pictures.

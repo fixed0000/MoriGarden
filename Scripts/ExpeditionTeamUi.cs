@@ -18,6 +18,7 @@ internal partial class ExpeditionTeamUi : CanvasLayer
     private readonly List<(Button Button,ExpeditionPet Pet)> cards=new();
     private Action<List<string>>? accept;
     private Action? cancel;
+    private bool mayGoAlone;
     internal Action<string>? Order;
     internal Action? OpenJournal,Photo,Hide;
     public override void _Ready()
@@ -45,17 +46,18 @@ internal partial class ExpeditionTeamUi : CanvasLayer
             CornerRadiusBottomLeft=12,CornerRadiusBottomRight=12,ContentMarginLeft=18,ContentMarginRight=18,ContentMarginTop=14,ContentMarginBottom=14 };
         panel.AddThemeStyleboxOverride("panel",style);
     }
-    internal void Show(PetState owner,Action<List<string>> chosen,Action dismissed)
+    // alone: the player may also set out without anybody.
+    internal void Show(PetState owner,Action<List<string>> chosen,Action dismissed,string place="WINDFALL MEADOW",bool alone=false)
     {
-        Close();accept=chosen;cancel=dismissed;selected.Clear();selected.AddRange(ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds));
+        Close();mayGoAlone=alone;accept=chosen;cancel=dismissed;selected.Clear();selected.AddRange(ExpeditionRoster.Resolve(owner,owner.Expedition.LastTeamIds));
         var available=ExpeditionRoster.Free(owner);if(selected.Count==0 && available.Count==1)selected.Add(available[0].Id);
         picker=new Control();AddChild(picker);picker.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var shade=new ColorRect { Color=new(0,0,0,.45f) };picker.AddChild(shade);shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var center=new CenterContainer();picker.AddChild(center);center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var panel=new PanelContainer { CustomMinimumSize=new(650,450) };center.AddChild(panel);Style(panel);
         var box=new VBoxContainer();panel.AddChild(box);
-        box.AddChild(new Label { Text="WINDFALL MEADOW · CHOOSE YOUR TEAM",HorizontalAlignment=HorizontalAlignment.Center });
-        box.AddChild(new Label { Text="Choose 1–3 Tamagochi. Their home gardens stay unchanged.\nArrow keys / Tab: navigate · Enter / Space: select · Esc: cancel" });
+        box.AddChild(new Label { Text=place+" · CHOOSE YOUR TEAM",HorizontalAlignment=HorizontalAlignment.Center });
+        box.AddChild(new Label { Text=(alone ? "Choose up to 3 Tamagochi, or go alone. Their" : "Choose 1–3 Tamagochi. Their")+" home gardens stay unchanged.\nArrow keys / Tab: navigate · Enter / Space: select · Esc: cancel" });
         var scroll=new ScrollContainer { CustomMinimumSize=new(610,295),SizeFlagsVertical=Control.SizeFlags.ExpandFill };box.AddChild(scroll);
         var rows=new VBoxContainer { SizeFlagsHorizontal=Control.SizeFlags.ExpandFill };scroll.AddChild(rows);cards.Clear();
         foreach(var pet in available)
@@ -80,9 +82,9 @@ internal partial class ExpeditionTeamUi : CanvasLayer
             button.Text=$"{(selected.Contains(pet.Id) ? "[x]" : "[ ]")} {s.Name} · {pet.Color} · {s.LifeStage}\nSwim {s.Stat("Swim").Level} ({s.Stat("Swim").Points} pts)   Fly {s.Stat("Fly").Level} ({s.Stat("Fly").Points} pts)\nRun {s.Stat("Run").Level} ({s.Stat("Run").Points} pts)   Power {s.Stat("Power").Level} ({s.Stat("Power").Points} pts)   Stamina {s.Stat("Stamina").Level} ({s.Stat("Stamina").Points} pts)";
         }
         count.Text=cards.Count==0 ? "No active, hatched Tamagochi are available." : $"Selected: {selected.Count}/3";
-        depart.Disabled=selected.Count==0;
+        depart.Disabled=selected.Count==0 && !mayGoAlone;depart.Text=selected.Count==0 && mayGoAlone ? "Go alone" : "Set out";
     }
-    internal void Confirm() { if(!Choosing || selected.Count==0)return;var ids=selected.ToList();var action=accept;Close();action?.Invoke(ids); }
+    internal void Confirm() { if(!Choosing || selected.Count==0 && !mayGoAlone)return;var ids=selected.ToList();var action=accept;Close();action?.Invoke(ids); }
     internal void Cancel() {var action=cancel;Close();action?.Invoke();}
     internal void Close() { if(picker!=null){RemoveChild(picker);picker.QueueFree();picker=null;}accept=null;cancel=null;cards.Clear(); }
     internal void Update(ExpeditionTeam? team,bool visible)

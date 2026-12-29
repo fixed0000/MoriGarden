@@ -786,7 +786,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         name = self.current_tab_name()
         texts = {
             "General": "General: name, age, life stage, location and happiness of the selected Tamagochi.",
-            "Stats": STAT_HELP, "Evolution": "Evolution: form, recent animal skill and the timers that drive evolution.",
+            "Stats": STAT_HELP, "Evolution": "Evolution: stage, specialization, Alignment, the progress of the present stage and the cocoons.",
             "Personality": "Innate personality traits (13). Changes are sent with their own Apply button.",
             "Experience": "Learned preferences and habits from real experience; biases are edited separately.",
             "Emotions": "Needs (hunger, fatigue, fun, social need) and the current mood (read-only).",
@@ -977,10 +977,87 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
         self.life_text = tk.StringVar()
         self.text_block(life, self.life_text)
         self.refresh_life_cycle()
+        self.build_evolution()
         mood = self.section("Emotions", "Mood (read-only)", open_=True)
         self.expression_text = tk.StringVar()
         self.text_block(mood, self.expression_text)
         self.refresh_expression()
+
+    def build_evolution(self):
+        """G.9A: progress of the present stage, what decides the specialization, and the two cocoons."""
+        if "Evolution" not in self.pages:
+            return
+        progress = self.section("Evolution", "Progress of evolution (live)", open_=True)
+        self.evolution_text = tk.StringVar()
+        self.text_block(progress, self.evolution_text)
+        self.evolution_bar = ttk.Progressbar(progress.body, maximum=100, length=320)
+        self.evolution_bar.grid(row=progress.next_row(), column=0, columnspan=4, sticky="w", pady=(2, 6))
+        line = progress.next_row()
+        self.grow_button = ttk.Button(progress.body, text="Start the growing-up cocoon…", command=lambda: self.apply_cocoon("grow"))
+        self.grow_button.grid(row=line, column=0, sticky="w", padx=(0, 8))
+        self.chaos_button = ttk.Button(progress.body, text="Start the Chaos cocoon…", command=lambda: self.apply_cocoon("chaos"))
+        self.chaos_button.grid(row=line, column=1, sticky="w")
+        self.refresh_evolution()
+
+    def refresh_evolution(self):
+        if not hasattr(self, "evolution_text") or not self.evolution_bar.winfo_exists():
+            return
+        data = getattr(self, "life_rows", {}).get(self.selected) or {}
+        if "evolutionProgress" not in data:
+            self.evolution_text.set("Unavailable: this game version publishes no evolution.")
+            self.evolution_bar.configure(value=0)
+            for button in (self.grow_button, self.chaos_button):
+                button.configure(state="disabled")
+            return
+        percent = data["evolutionProgress"] * 100
+        stage, cocoon = data["form"], data.get("cocoon")
+        now = {"Egg": "hatching", "Child": "growing up", "Adult": "adult development", "Chaos": "complete"}[stage]
+        if cocoon:
+            now = ("Chaos" if cocoon == "chaos" else "growing-up") + f" cocoon, {data['cocoonSecondsLeft']:.1f} s left"
+        practice = " · ".join(f"{name} {value}" for name, value in data["development"].items())
+        rule = data["specializationRule"]
+        lines = [f"Stage: {stage} · {now}: {percent:.1f}%",
+                 f"Specialization: {data['specialization'] or 'not decided yet'}"
+                 + ("" if data["specialization"] else f" (the cocoon would choose {data['dominantAbility']} now)"),
+                 f"Practice (100 = one level): {practice}",
+                 f"An ability stands out from {rule['floor']}, with a lead of {rule['lead']} and {rule['share'] * 100:.0f}%.",
+                 f"Alignment: {data['alignment']} ({data['alignmentValue']:+.1f}; Light from {data['alignmentThreshold']:.0f}, "
+                 f"Dark from −{data['alignmentThreshold']:.0f})",
+                 f"Chaos form in the garden: {data['chaosNatural']['Reason']}"]
+        self.evolution_text.set("\n".join(lines))
+        self.evolution_bar.configure(value=percent)
+        self.grow_button.configure(state="normal" if stage == "Child" and not cocoon else "disabled")
+        self.chaos_button.configure(state="normal" if data["chaosEditor"]["Available"] else "disabled")
+
+    def apply_cocoon(self, kind):
+        if self.selected not in self.roster or self.snapshot is None or self.pending is not None:
+            return
+        if not self.require_connection():
+            return
+        try:
+            current = self.read()
+            if current["session"] != self.snapshot["session"]:
+                self.status.set("The game restarted. Read the new values first.")
+                return
+            name = self.snapshot["parameters"].get("Name", "this Pet")
+            what = "take the Chaos form. It keeps its specialization and Alignment" if kind == "chaos" else \
+                "grow up. Its specialization is decided for good when the cocoon opens"
+            if not self.confirm("Start a cocoon", f"{name} will close in a cocoon and {what}. Start it now?"):
+                self.status.set("The cocoon was not started.")
+                return
+            request_id = uuid4().hex
+            command = self.directory / "tamagochi-editor-request.json"
+            temporary = command.with_suffix(".tmp")
+            request = {"session": current["session"], "id": request_id, "target": self.snapshot["target"], "evolution": {"cocoon": kind}}
+            temporary.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
+            temporary.replace(command)
+            self.pending_other_draft = None
+            self.pending_sections = set()
+            self.pending = request_id
+            self.status.set("Waiting for the game…")
+            self.window.after(400, lambda: self.check(16))
+        except (OSError, ValueError) as error:
+            self.status.set(f"Could not send changes: {error}")
 
     def refresh_summary(self):
         if not hasattr(self, "summary_text"):
@@ -1900,6 +1977,7 @@ class TamagochiEditor(MemoryEditorMixin, LearnedEditorMixin, PersonalityEditorMi
                 f"Active action: {data.get('ActiveAction') or 'None'}\n\n")
 
     def refresh_life_cycle(self):
+        self.refresh_evolution()
         if not hasattr(self, "life_text"):
             return
         data = getattr(self, "life_rows", {}).get(self.selected)

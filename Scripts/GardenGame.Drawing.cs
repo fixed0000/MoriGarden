@@ -45,7 +45,7 @@ public partial class GardenGame
         var state=id=="main" ? pet : pet.GardenEggs.FirstOrDefault(e=>e.Id==id)?.Tamagochi;
         if(state==null)return null;
         var art=id=="main" ? friendArt : GardenResidents.FirstOrDefault(e=>e.Data.Id==id)?.Art;
-        var look=PetLook.Plain(DrawingTint(id));look.Child=state.Form=="seed";look.Size=look.Child ? .91f : 1.06f;
+        var look=PetLook.Plain(DrawingTint(id));look.Child=!state.Grown;look.Size=TamagochiFigure.Of(state).Size;
         if(id!="main")look.Iris=ImportedTamagochi.IrisFor(pet.GardenEggs.First(e=>e.Id==id).Color).ToHtml(false);
         if(id=="main" && MainTamagochiColor=="White" && !ImportedTamagochi.FirstModel){look.Body=ImportedTamagochi.DefaultSkin.ToHtml(false);look.Paws=ImportedTamagochi.DefaultPaws.ToHtml(false);}
         ImportedTamagochi.ReadLook(art is {} shown && GodotObject.IsInstanceValid(shown) ? shown : null,look);

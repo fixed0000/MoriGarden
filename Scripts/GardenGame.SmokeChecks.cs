@@ -571,6 +571,8 @@ public partial class GardenGame
         RunOfferCheck();
         if (heldAnimal != null || bird.Available || pet.Stat("Fly").Level*100+pet.Stat("Fly").Progress != oldFly+40)
             throw new Exception("Training animal did not grant Fly XP");
+        // A climb begun by chance before this has the right of way over a swim: it does not belong to this scene.
+        MainLayer.Motion.StopCliffRoute();
         friend.Position = GardenArt.SwimExit;
         following = false;
         callTime = 0;
@@ -586,7 +588,7 @@ public partial class GardenGame
             sawWake |= wake.Visible;
         }
         if (!sawWake || swimmingTrip || pet.Stat("Swim").Level*100+pet.Stat("Swim").Progress <= oldSwim)
-            throw new Exception($"Mori did not complete a swim and return to shore: wake {sawWake}, trip {swimmingTrip}, leaving {leavingWater}, {swimTime:0.0} s at {friend.Position}, energy {pet.Energy:0}");
+            throw new Exception($"Mori did not complete a swim and return to shore: wake {sawWake}, trip {swimmingTrip}, leaving {leavingWater}, {swimTime:0.0} s at {friend.Position}, energy {pet.Energy:0}, on a rock route {MainLayer.Motion.OnCliffRoute}");
 
         var cameraWall = new Node3D();
         AddChild(cameraWall);
@@ -669,7 +671,7 @@ public partial class GardenGame
         for (int f=0;f<120 && moriInFlight;f++) MoveFriend(1f/60); // U.8.5в: set down the shared way, it hatches as it lands
         if (pet.IsEgg || !pet.CanAct) throw new Exception("Rocked egg did not hatch on placement");
         pet.Care = 10;
-        pet.TrainWithAnimal("Power");
+        for (int i=0;i<3;i++) pet.TrainWithAnimal("Power");
         if (!pet.AdvanceLife(PetState.FirstEvolutionSeconds) || !pet.InCocoon) throw new Exception("Cocoon did not form");
         OnLifeChanged();
         var cocoonSave = SaveStore.Load(savePath,out _);
@@ -1901,6 +1903,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--shell-equipment-check")){RunShellEquipmentChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--genetics-check")){RunGeneticsChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--individuality-check")){RunIndividualityChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--evolution-check")){RunEvolutionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--life-cycle-check")){RunLifeCycleChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--perception-check")){RunPerceptionChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--presentation-authority-check")){RunPresentationAuthorityChecks();return true;}
@@ -1941,6 +1944,8 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--isle-check")){RunIsleCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--sand-check")){RunSandCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--beach-check")){RunBeachCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--wear-check")){RunWearCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--garden-weather-check")){RunGardenWeatherCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--bath-check")){RunBathCheck();return true;}

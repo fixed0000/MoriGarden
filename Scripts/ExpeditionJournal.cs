@@ -34,11 +34,12 @@ public static class ExpeditionJournal
             .Select(p=>new JournalOpinion(p.Pet.Id,p.Pet.Name,p.Record!.Feeling,p.Record.Liking ?? 0,p.Record.Visits,p.Record.StudiedAt))
             .OrderByDescending(o=>o.Liking).ThenBy(o=>o.Name,StringComparer.Ordinal).ToArray();
     public static string Rank(int found,int all)=>found<=0 ? "Has not studied anything yet" : found*5<all ? "Newcomer" : found*2<all ? "Rambler" : found<all ? "Explorer" : "Pathfinder";
-    public static JournalProfile Profile(ExpeditionProgress progress,string pet,IReadOnlyCollection<string> ids)
+    // The rank counts the finds of the meadow; the tastes also know those of the beach ("also").
+    public static JournalProfile Profile(ExpeditionProgress progress,string pet,IReadOnlyCollection<string> ids,IReadOnlyCollection<string>? also=null)
     {
         if(!progress.Discoveries.TryGetValue(pet,out var memory))return new(0,Rank(0,ids.Count),Array.Empty<JournalTaste>(),Array.Empty<JournalTaste>(),Array.Empty<(DiscoveryKind,float)>());
         int found=ids.Count(id=>memory.Rewarded.Contains(id) || memory.Find(id) is {Visits:>0});
-        var tastes=memory.Objects.Where(r=>r.Visits>0 && r.Feeling!=null && ids.Contains(r.Id)).Select(r=>new JournalTaste(r.Id,r.Feeling!.Value,r.Liking ?? 0)).ToArray();
+        var tastes=memory.Objects.Where(r=>r.Visits>0 && r.Feeling!=null && (ids.Contains(r.Id) || also?.Contains(r.Id)==true)).Select(r=>new JournalTaste(r.Id,r.Feeling!.Value,r.Liking ?? 0)).ToArray();
         float most=Math.Max(.15f,memory.Affinity.Values.DefaultIfEmpty(0).Max());
         return new(found,Rank(found,ids.Count),
             tastes.Where(t=>t.Feeling is TamagochiFindFeeling.Loves or TamagochiFindFeeling.Likes or TamagochiFindFeeling.Amazed or TamagochiFindFeeling.Proud && t.Liking>0).OrderByDescending(t=>t.Liking).ThenBy(t=>t.Id,StringComparer.Ordinal).ToArray(),
@@ -76,7 +77,7 @@ public static class ExpeditionJournal
     private static readonly (string Source,string Says)[] ways=
     {
         ("rain-dance","Dances in the rain"),("rain-shelter","Waits for the rain to stop"),("wind-ride","Rides the wind"),("wind-smell","Smells the wind"),("wind-brace","Holds on in the wind"),
-        ("puddle-jump","Jumps in puddles"),("birds-rush","Runs at birds"),("birds-watch","Watches birds"),("birds-friend","Birds trust it"),("fish-leap","Leaps like a fish"),("fish-wave","Waves to fish"),("fish-watch","Looks for fish"),("star-wish","Wishes on falling stars"),("star-catch","Jumps after falling stars"),("chase-butterfly","Chases butterflies"),
+        ("puddle-jump","Jumps in puddles"),("wave-tag","Runs from the waves"),("sea-glow","Has seen the sea shine"),("sand-built","Builds in the sand"),("birds-rush","Runs at birds"),("birds-watch","Watches birds"),("birds-friend","Birds trust it"),("fish-leap","Leaps like a fish"),("fish-wave","Waves to fish"),("fish-watch","Looks for fish"),("star-wish","Wishes on falling stars"),("star-catch","Jumps after falling stars"),("chase-butterfly","Chases butterflies"),
         ("chase-firefly","Chases fireflies"),("hid-too-well","Hides very well"),("gift","Brings presents")
     };
     public static IReadOnlyList<string> Ways(TamagochiMemory memory,int most=2)=>memory.Events.OrderByDescending(e=>e.LastAt).ThenByDescending(e=>e.Importance)

@@ -161,7 +161,7 @@ internal sealed partial class ExpeditionCompanion
     internal int Rebinds { get; private set; }
     internal void Rebind(ExpeditionPet current)
     {
-        bool changedGeometry=Pet.State.Form!=current.State.Form || Pet.State.CanAct!=current.State.CanAct;
+        bool changedGeometry=Pet.State.Form!=current.State.Form || Pet.State.Stage!=current.State.Stage || Pet.State.CanAct!=current.State.CanAct;
         bool changed=changedGeometry || Pet.Color!=current.Color;
         Pet=current;Rebinds++;
         if(!changed)return;

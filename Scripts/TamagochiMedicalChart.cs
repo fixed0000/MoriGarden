@@ -34,7 +34,7 @@ public sealed record TamagochiMedicalChart(
         int Sum(string mode,Func<ChartRecord,int> value)=>records.Where(r=>r.Mode==mode).Sum(value);
         string diagnosis=health.Definition is {} kind ? kind.Title : "Healthy";
         return new(id,pet.Name,color,pet.LifeStage,EvolutionTypeOf(pet),
-            "Not implemented yet (Hero and Dark alignment are not part of MoriGarden's evolution so far)",
+            AlignmentOf(pet),
             abilities,CharacterOf(pet.Personality!,traits),traits,pet.FavoriteFruit,AgeText(pet),
             pet.StatReincarnations>0 ? pet.StatReincarnations.ToString() : "0 (reincarnation is not implemented yet)",
             diagnosis,TamagochiHealth.Status(pet),
@@ -43,9 +43,10 @@ public sealed record TamagochiMedicalChart(
             records,Sum("Race",r=>r.Wins),Sum("Race",r=>r.Losses),Sum("Karate",r=>r.Wins),Sum("Karate",r=>r.Losses),Sum("Karate",r=>r.BoutWins),history.KarateRank);
     }
 
-    public static string EvolutionTypeOf(PetState pet)=>pet.IsEgg ? "Egg" : pet.Form switch
+    public static string AlignmentOf(PetState pet)=>pet.IsEgg ? "Neutral (an egg)" : $"{pet.Alignment} ({MathF.Round(pet.AlignmentValue):+0;-0;0} on a scale from -100 to 100)";
+    public static string EvolutionTypeOf(PetState pet)=>pet.IsEgg ? "Egg" : (pet.InChaosForm ? "Chaos form · " : "")+pet.Form switch
     {
-        "seed"=>"Child (not evolved yet)",
+        "seed"=>pet.LeaningTo==PetState.Normal ? "Child (not evolved yet, no clear gift so far)" : $"Child (not evolved yet, growing towards {pet.LeaningTo})",
         "tide"=>"Tide · Swim type",
         "comet"=>"Comet · Fly type",
         "swift"=>"Swift · Run type",

@@ -157,6 +157,9 @@ public partial class GardenGame
                 float strength=Mathf.Clamp((speedNow-1)/4.5f,.15f,.9f);MeadowPuddles.Splash(contact,strength);
                 if(strength>.75f)expeditionTeam?.Puddles.Splashed(contact,null);
             }
+        if(zone==GardenZone.CoastalCove && !wetNow && grounded && speedNow>.2f && avatarWalk!=null)
+            for(int foot=0;foot<2;foot++)
+                if((avatarWalk.FootContacts & (1<<foot))!=0){var contact=avatarWalk.FootPosition(foot==1);SandPrints.Press(contact,player.Rotation.Y,.115f,.25f);}
         SwimAudio.Wade(wadeSound,wading ? FlatDistance(before,player.Position) : 0,wetNow && grounded,ref wadeStride);
         float waterImpactY=WaterArt.Level(zone,player.Position)+.021f;
         if (wetNow && before.Y>waterImpactY && player.Position.Y<=waterImpactY && fallingSpeed<-5.8f)
