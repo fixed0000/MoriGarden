@@ -136,9 +136,18 @@ public partial class GardenGame
         relationshipDetail=Text(relationshipPanel,"",15,new(24,301,526,55),GardenArt.Ink);
     }
 
+    // The card of a Pet has four sections; the one opened last is the only one open.
+    private void CloseCardSections()
+    {
+        CloseRelationships();if(albumOpen)CloseAlbum();
+        memoriesOpen=false;memoriesPanel.Hide();sportsCard.Hide();
+    }
+    // The Pet the card shows: the sections open on the same one.
+    private PetState CardPet=>heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
     private void OpenRelationships()
     {
-        relationshipSubject=heldTamagochi is {State:not null} held ? held.Id :
+        CloseCardSections();
+        relationshipSubject=heldTamagochi is {State:not null} held ? held.Id : heldCompanion is {} walking ? walking.Pet.Id :
             recentCardTime>0 && recentHatch?.Tamagochi!=null ? recentHatch.Data.Id : "main";
         var roster=RelationshipRoster().ToArray();
         string name=roster.FirstOrDefault(tamagochi=>tamagochi.Id==relationshipSubject).Tamagochi?.Name ?? pet.Name;
@@ -358,7 +367,7 @@ public partial class GardenGame
         if (formLabel == null) return;
         gardenHudRoot.Visible=!StadiumBlocking && !Camping && !PhotoActive && !ShowingScene;
         mainName.Text=pet.Name;
-        PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
+        PetState inspected=CardPet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
         controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : OnWalk ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   M Music   Esc Pause";
@@ -400,7 +409,8 @@ public partial class GardenGame
         if(zone==GardenZone.Stadium && FlatDistance(player.Position,new(0,0,5))<3)return "E: Tamagochi Race / Tamagochi Karate";
         if(Wildlife is {} wildlife && wildlife.Hint(player) is { Length:>0 } wildlifeHint)return wildlifeHint;
         if(SiteMission is {} mission && NearbyCamp()==null)return mission.Hint(player,expeditionTeam);
-        if(HandsAvailable && Place?.Hint(player,expeditionTeam) is { Length:>0 } placeHint)return placeHint;
+        if((HandsAvailable || GroveFood) && Place?.Hint(player,expeditionTeam) is { Length:>0 } placeHint)
+            return placeHint.StartsWith(FawnMission.InYourHand) ? $"Face a Pet to offer the {heldFruit?.Berry?.Name}   |   E: Set down or throw" : placeHint;
         string action = "";
         var pickup=NearestPickup();
         if (AcademyHint() is { Length:>0 } academyHint) return academyHint;

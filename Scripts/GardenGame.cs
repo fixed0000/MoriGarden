@@ -80,7 +80,9 @@ public partial class GardenGame : Node3D
     private TamagochiInteractionLayer? machineTamagochi;
     private PetState? machinePet=>machineTamagochi?.State;
     // U.8.5в: a held resident is what the hands hold (heldTamagochi) when it is a resident.
-    private GardenEgg? heldEgg { get=>heldTamagochi?.Owner as GardenEgg; set=>heldTamagochi=value?.Layer; }
+    private GardenEgg? heldEgg { get=>heldTamagochi?.Owner as GardenEgg; 
+        // No resident in the hands: whoever else they hold (the main Pet) stays there.
+        set{if(value!=null || heldTamagochi?.Owner is GardenEgg)heldTamagochi=value?.Layer;} }
     private float recentCardTime, groundHold;
     private Label3D mainName = null!;
     private bool machineOpen, machineOpening;
@@ -180,7 +182,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--opening-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--solid-check", "--academy-review", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--requests-check", "--tag-game-check", "--menu-check", "--opening-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--solid-check", "--academy-review", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -457,7 +459,7 @@ public partial class GardenGame : Node3D
         UpdateMachineLoad((float)delta);
         foreach (var tree in GardenTrees)
             foreach(var slot in tree.Slots) slot.UpdateFruit((float)delta);
-        PushEggShells((float)delta);SyncEggShells();
+        NotePlay();PushEggShells((float)delta);SyncEggShells();
         profileStart=PerformanceTimestamp();
         ResolveTamagochiContacts();
         MeasureGardenPhase("contacts",profileStart);

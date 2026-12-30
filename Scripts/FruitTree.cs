@@ -85,6 +85,21 @@ public partial class FruitTree : Node3D
         fruit.Visible=Bites<BiteCount;
     }
     public Vector3 FruitPosition => fruit.GlobalPosition;
+    // Half its width as it is now, bitten or whole: the paws lie on its sides.
+    private float girth;
+    internal float Girth
+    {
+        get
+        {
+            if(girth==0)
+            {
+                foreach(var mesh in fruit.FindChildren("*","MeshInstance3D",true,false))
+                    if(mesh is MeshInstance3D{Mesh:not null} part){var t=Transform3D.Identity;for(Node n=part;n!=fruit && n is Node3D at;n=n.GetParent())t=at.Transform*t;var box=t*part.GetAabb();girth=Mathf.Max(girth,Mathf.Min(-box.Position.X,box.End.X));}
+                if(girth<=0)girth=.12f;
+            }
+            return girth*fruit.Scale.X;
+        }
+    }
 
     public (float Growth, Vector3? GroundPosition, int Bites) CaptureGrowth() =>
         (dropped && !HasFruitOnGround ? 0 : ripening, HasFruitOnGround ? FruitPosition : null,Bites);

@@ -159,7 +159,12 @@ public partial class GardenGame
             }
         if(zone==GardenZone.CoastalCove && !wetNow && grounded && speedNow>.2f && avatarWalk!=null)
             for(int foot=0;foot<2;foot++)
-                if((avatarWalk.FootContacts & (1<<foot))!=0){var contact=avatarWalk.FootPosition(foot==1);SandPrints.Press(contact,player.Rotation.Y,.115f,.25f);}
+                if((avatarWalk.FootContacts & (1<<foot))!=0)
+                {
+                    var contact=avatarWalk.FootPosition(foot==1);
+                    // The whole shoe: 41 cm long, 18 wide, its middle before the ankle, the toes a little outward.
+                    float turn=player.Rotation.Y+(foot==1 ? -.14f : .14f);SandPrints.Press(contact+new Vector3(Mathf.Sin(turn),0,Mathf.Cos(turn))*.075f,turn,.27f,.46f);
+                }
         SwimAudio.Wade(wadeSound,wading ? FlatDistance(before,player.Position) : 0,wetNow && grounded,ref wadeStride);
         float waterImpactY=WaterArt.Level(zone,player.Position)+.021f;
         if (wetNow && before.Y>waterImpactY && player.Position.Y<=waterImpactY && fallingSpeed<-5.8f)

@@ -76,9 +76,9 @@ internal partial class EggShellBody : RigidBody3D
         mesh.Scale=homeScale.Lerp(TamagochiShellAttachment.Size(Top)*to.Basis.Scale,blend);
         GlobalTransform=new(new Basis(from.Basis.Orthonormalized().GetRotationQuaternion().Slerp(to.Basis.Orthonormalized().GetRotationQuaternion(),blend)),from.Origin.Lerp(to.Origin,blend));
     }
-    internal void Worn(string owner,double now,string area)
+    internal void Worn(string owner,double now,string area,string? stage=null)
     {
-        var state=State;state.OwnerId=owner;state.WornAtSeconds=now;Pair.Data.SetHalf(Top,state);
+        var state=State;state.WornAs=stage;state.OwnerId=owner;state.WornAtSeconds=now;Pair.Data.SetHalf(Top,state);
         Held=false;SetFree(false);Visible=false;
     }
     internal void Rebind(GardenEggShellState data){Pair.Data=data;}

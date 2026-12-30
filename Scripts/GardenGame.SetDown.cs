@@ -27,8 +27,12 @@ public partial class GardenGame
         private readonly ExpeditionNavigation nav;
         public ExpeditionSetDownArea(ExpeditionNavigation nav)=>this.nav=nav;
         public string Name=>"expedition area "+nav.Area;
-        // The area's own safety rule: walkable for its navigation, not deep water.
-        public bool Allowed(Vector3 floor,out string reason){bool ok=nav.Safe(floor);reason=ok ? "" : "not safe ground of the area (deep water or unwalkable)";return ok;}
+        // Walkable ground, a bridge or a stone in the river, or the water itself: there it swims, as in the garden.
+        public bool Allowed(Vector3 floor,out string reason)
+        {
+            bool ok=nav.Safe(floor) || nav.CrossingUnder(floor,floor.Y)!=null || nav.InWater(floor);
+            reason=ok ? "" : "not safe ground of the area";return ok;
+        }
         public Vector3 Nearest(Vector3 point)=>nav.Nearest(point);
     }
 
@@ -52,6 +56,9 @@ public partial class GardenGame
         var exclude=new Godot.Collections.Array<Rid>{player.GetRid()};
         if(body is CollisionObject3D collider)exclude.Add(collider.GetRid());
         var result=TamagochiSetDown.Choose(GetWorld3D().DirectSpaceState,TamagochiBodySize.Of(body),wanted,SetDownArea(),exclude,OtherTamagochi(body),player.Position);
+        // Into deep water it is laid on the surface, not on the bed.
+        if(OnWalk && expeditionTeam?.Navigation is {} nav && nav.InWater(result.Point) && nav.Water.LevelAt(new(result.Point.X,result.Point.Z))-.25f is var float_ && result.Point.Y<float_)
+            result=result with { Point=result.Point with { Y=float_ } };
         LastSetDown=result;
         if(!result.AsWanted)state?.Carry.Refused(result.Reason);
         return result.Point;

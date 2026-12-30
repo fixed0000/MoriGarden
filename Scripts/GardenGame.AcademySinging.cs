@@ -88,7 +88,7 @@ public partial class GardenGame
             if(s==null || pupils.GetNodeOrNull<Node3D>("Pupil_"+id) is not {} seat || seat.GetNodeOrNull<Node3D>("Art") is not {} art){pupilArrivals.Remove(id);continue;}
             float t=pupilArrivals[id]+=dt;
             var end=SeatPoint(s);var floor=AcademyArt.DeskExit;
-            float walk=floor.DistanceTo(end)/ArrivalSpeed;
+            var way=new[]{floor,AcademyArt.ClassDoor,AcademyArt.ClassInside,end};float walk=0;for(int i=1;i<way.Length;i++)walk+=way[i-1].DistanceTo(way[i])/ArrivalSpeed;
             if(t<ArrivalHop)
             {
                 float k=t/ArrivalHop;
@@ -97,9 +97,9 @@ public partial class GardenGame
             }
             else if(t<ArrivalHop+walk)
             {
-                float k=(t-ArrivalHop)/walk;
-                var from=floor;var to=end;
-                seat.Position=from.Lerp(to,k);
+                float gone=(t-ArrivalHop)*ArrivalSpeed;int part=1;while(part<way.Length-1 && gone>way[part-1].DistanceTo(way[part])){gone-=way[part-1].DistanceTo(way[part]);part++;}
+                var from=way[part-1];var to=way[part];
+                seat.Position=from.MoveToward(to,gone);
                 var heading=to-from;seat.Rotation=new(0,Mathf.Atan2(heading.X,heading.Z),0);
                 ImportedTamagochi.MovePose(art,t*7,true,false,false,false,false,false);
             }

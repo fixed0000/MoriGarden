@@ -136,7 +136,7 @@ public partial class GardenGame
             team.Plays=true;
             // ---- In the arms ----
             await Steps(60*6);var reed=team.Members[1];reed.Body.Position=nav.Nearest(player.Position+Vector3.Right);reed.Body.ResetPhysicsInterpolation();
-            Check(NearbyCompanion()!=null,"A Pet of the team can be picked up");PickUpCompanion(NearbyCompanion()!);await Steps(60*2);Check(heldCompanion!=null && CarryBlocksRoute("plaza"),"The way out waits until it is set down");
+            Check(NearbyCompanion()!=null,"A Pet of the team can be picked up");PickUpCompanion(NearbyCompanion()!);await Steps(60*2);Check(heldCompanion!=null && !CarryBlocksRoute("plaza"),"The way out is open with it in the arms");
             {
                 // Carried along at a run: the feet hang still, the body neither walks nor shakes, and it is drawn as smoothly as the player.
                 var art=heldCompanion!.Art;var left=(Node3D)art.FindChild("FootL",true,false);var right=(Node3D)art.FindChild("FootR",true,false);

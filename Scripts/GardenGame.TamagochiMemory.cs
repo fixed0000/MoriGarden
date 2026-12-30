@@ -25,10 +25,10 @@ public partial class GardenGame
     }
     private void OpenMemories()
     {
-        if(albumOpen)CloseAlbum();
+        CloseCardSections();
         memoryRoster.Clear();memoryRoster.AddRange(ExpeditionRoster.Available(pet));memoryPetPicker.Clear();
         foreach(var member in memoryRoster)memoryPetPicker.AddItem(member.State.Name);
-        int selected=heldEgg?.Tamagochi is {} held ? memoryRoster.FindIndex(m=>ReferenceEquals(m.State,held)) : 0;
+        int selected=memoryRoster.FindIndex(m=>ReferenceEquals(m.State,CardPet));
         if(memoryRoster.Count>0)memoryPetPicker.Select(Math.Max(0,selected));
         memoriesOpen=true;memoriesPanel.Show();RefreshMemories();memoryPetPicker.GrabFocus();
     }

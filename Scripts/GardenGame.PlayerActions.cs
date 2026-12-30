@@ -54,7 +54,7 @@ public partial class GardenGame
         if (heldCompanion!=null) { if(!pickingItem && releasePose<=0)ReleaseCompanion(PlayerThrows(heldCompanion.Pet.State.CanAct)); return; }
         if(Wildlife?.Interact(player)==true)return;
         if(SiteMission?.Interact(player)==true)return;
-        if(HandsAvailable && Place?.Interact(player)==true)return;
+        if((HandsAvailable || GroveFood) && Place?.Interact(player)==true)return;
         if (CanTakeMeal())
         {
             TakeMeal();

@@ -112,6 +112,8 @@ internal sealed partial class DiscoverySystem
         var actor=winner.Pet;
         Log(actor,item,"player invitation arrival");
         var plan=Choose(actor,item);
+        // It has come all the way because it was asked: it hardly ever turns away without a look.
+        for(int i=0;i<5 && plan.Choice==DiscoveryChoice.Ignore;i++)plan=Choose(actor,item);
         bool treat=item.Interaction is BerryBush;if(treat)plan=plan with { Choice=DiscoveryChoice.Approach };
         if(Start(actor,item,plan,Memory(actor).Find(item.Definition.Id)==null,forage:treat))
             playerStudy=sessions[actor.Pet.Id];

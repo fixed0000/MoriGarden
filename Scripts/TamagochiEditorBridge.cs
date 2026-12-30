@@ -149,12 +149,12 @@ internal sealed partial class TamagochiEditorBridge
                                 if(record is not JsonObject changes)throw new ArgumentException("Invalid stat update");
                                 foreach(var (field,value) in changes)
                                 {
-                                    if(field is not ("Grade" or "Level" or "Points" or "Progress"))throw new ArgumentException("Unknown stat field");
+                                    if(field is not ("Grade" or "Level" or "Points" or "Progress" or "Early"))throw new ArgumentException("Unknown stat field");
                                     old[field]=value?.DeepClone();
                                 }
                                 var updatedStat=old.Deserialize<TamagochiStat>() ?? throw new ArgumentException("Empty stat update");
                                 TamagochiStatistics.ValidateEditor(name,updatedStat,next.Stat(name));
-                                var destination=next.Stat(name);destination.Grade=updatedStat.Grade;destination.Level=updatedStat.Level;destination.Points=updatedStat.Points;destination.Progress=updatedStat.Progress;
+                                var destination=next.Stat(name);destination.Grade=updatedStat.Grade;destination.Level=updatedStat.Level;destination.Points=updatedStat.Points;destination.Progress=updatedStat.Progress;destination.Early=Math.Clamp(updatedStat.Early,0,updatedStat.Points);
                             }
                         TamagochiPersonalityEditor.Apply(next,current,personality,revision,patch);
                         TamagochiLearnedEditor.Apply(next,current,Section("learnedAdjustments"),request["learnedRevision"]?.GetValue<string>());

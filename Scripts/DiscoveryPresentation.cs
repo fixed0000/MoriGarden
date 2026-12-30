@@ -15,7 +15,7 @@ internal static class DiscoveryPresentation
         {
             PuzzleElementKind.Switch=>"Lever",PuzzleElementKind.Rotary=>"Valve wheel",PuzzleElementKind.Plate=>"Pressure plate",_=>"Reset button"
         };
-        return MeadowDiscoveries.Find(id)?.Title ?? item.Definition.Kind switch
+        return MeadowDiscoveries.Find(id)?.Title ?? BirchGrove.Title(id) ?? item.Definition.Kind switch
         {
             DiscoveryKind.Plant=>"Plant",DiscoveryKind.Stone=>"Stone",DiscoveryKind.Shelter=>"Hideout",DiscoveryKind.Vista=>"View",
             DiscoveryKind.Water=>"Water",DiscoveryKind.Sound=>"Sound",DiscoveryKind.Hidden=>"Hidden thing",DiscoveryKind.Animal=>"Animal",_=>"Find"

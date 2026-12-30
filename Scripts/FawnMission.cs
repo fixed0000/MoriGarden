@@ -71,6 +71,12 @@ internal sealed partial class FawnMission : PlaceMission
     private readonly List<Node3D> traceArt=new();
     internal void BuildParts()
     {
+        // Here already, not with the traces: the team looks round for things once, before the story knows its owner.
+        foreach(var (id,kind,at,height) in BirchGrove.Traces.Select(t=>(t.Id,DiscoveryKind.Unknown,t.At,1.1f)).Concat(BirchGrove.Finds.Select(f=>(f.Id,f.Kind,f.At,1.25f))))
+        {
+            var place=new Node3D { Name="Find-"+id,Position=BirchGrove.On(at) };AddChild(place);
+            place.AddChild(new DiscoveryInterest { Definition=new(WorldCatalog.Birches+"/"+id,kind,new(at.X,place.Position.Y,at.Y),9,.9f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.12f,AreaId:WorldCatalog.Birches),VisibilityRoot=place,LabelHeight=height });
+        }
         Fawn=new Node3D { Name="Fawn",Visible=false };AddChild(Fawn);
         if(DisplayServer.GetName()!="headless")
         {
@@ -89,8 +95,7 @@ internal sealed partial class FawnMission : PlaceMission
         foreach(var (id,at) in BirchGrove.Traces)
         {
             var place=new Node3D { Name="Trace-"+id,Position=BirchGrove.On(at),Scale=Vector3.One*(id=="supper" ? 1.75f : id=="wool" ? 1.35f : 1) };AddChild(place);traceArt.Add(place);
-            var interest=new DiscoveryInterest { Definition=new("whisper-birches/"+id,DiscoveryKind.Unknown,new(at.X,place.Position.Y,at.Y),9,.9f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.12f,AreaId:WorldCatalog.Birches),VisibilityRoot=place,LabelHeight=1.1f };
-            place.AddChild(interest);if(id=="wool")Barrier.Round(this,place.Position,.13f,1.6f);
+            if(id=="wool")Barrier.Round(this,place.Position,.13f,1.6f);
             MeshInstance3D Ball(Vector3 p,Vector3 size,string color){var ball=GardenArt.Ball(place,p,size,new(color));ball.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;return ball;}
             if(id=="prints")
             {
@@ -128,6 +133,7 @@ internal sealed partial class FawnMission : PlaceMission
     }
 
     // ---- The keys ----
+    internal const string InYourHand="In your hand: ";
     private static Vector3 Spot(Vector2 at)=>BirchGrove.On(at);
     private string? TraceAt(Vector3 p)=>BirchGrove.Traces.Where(t=>Flat(p,Spot(t.At))<1.75f).Select(t=>t.Id).FirstOrDefault();
     private Food FoodAt(Vector3 p)=>BirchGrove.Foods.Where(f=>Flat(p,Spot(f.At))<2.5f).Select(f=>f.Kind).FirstOrDefault();
@@ -141,12 +147,13 @@ internal sealed partial class FawnMission : PlaceMission
         {
             bool first=!Read(trace);Progress.Element("read-"+trace).Value=1;Message(Title(trace)+" · "+Tells(trace),14);if(first)SaveRequested();return true;
         }
-        if(Progress.Completed)return false;
+        // Its food can always be picked, for the Pets too, also when the story is over.
         if(FoodAt(p) is var food && food!=Food.None)
         {
             if(InHand==food)return false;
             Take(food);Message("You take a handful of "+Name(food)+".",4);return true;
         }
+        if(Progress.Completed)return false;
         if(ClearingAt(p) is var where && where!=Clearing.None)
         {
             if(Laid.Where==where)
@@ -174,10 +181,13 @@ internal sealed partial class FawnMission : PlaceMission
             GardenArt.Ball(heap,new(Mathf.Cos(a)*r*1.3f,(name=="Meal" ? .095f : 0)+(kind==Food.Apple ? .05f : .02f),Mathf.Sin(a)*r*1.3f),kind==Food.Apple ? new(.075f,.07f,.075f) : kind==Food.Acorn ? new(.028f,.04f,.028f) : Vector3.One*.033f,new(color));
         }
     }
+    // In the game the handful is a real thing in the hands (GardenGame.SiteMission): it can be offered, thrown and set down.
+    internal bool RealHands;
+    internal void EmptyHand()=>Take(Food.None);
     private void Take(Food kind)
     {
         InHand=kind;handful?.QueueFree();handful=null;
-        if(kind!=Food.None){Show(this,kind,"Handful");handful=GetNode<Node3D>("Handful");handful.Name="HandfulOf"+kind;}
+        if(kind!=Food.None && !RealHands){Show(this,kind,"Handful");handful=GetNode<Node3D>("Handful");handful.Name="HandfulOf"+kind;}
     }
     internal override bool Ask(CharacterBody3D player,ExpeditionTeam team)
     {
@@ -191,8 +201,8 @@ internal sealed partial class FawnMission : PlaceMission
     {
         var p=player.Position;
         if(TraceAt(p) is {} trace)return $"E: Look closely · {Title(trace)}   |   F: Ask a Pet to sniff";
-        if(Progress.Completed)return Now==Doing.Home && Flat(p,At)<5 ? "It knows you. Walk slowly." : "";
         if(FoodAt(p) is var food && food!=Food.None && food!=InHand)return "E: Take "+Name(food);
+        if(Progress.Completed)return Now==Doing.Home && Flat(p,At)<5 ? "It knows you. Walk slowly." : InHand!=Food.None ? InYourHand+Name(InHand) : "";
         if(ClearingAt(p) is var where && where!=Clearing.None)
         {
             if(Laid.Where==where && InHand==Food.None)return $"{Name(where)}   |   E: Take the {Name(Laid.What)} back";
@@ -203,7 +213,7 @@ internal sealed partial class FawnMission : PlaceMission
             if(Now is Doing.Away && Flat(p,Meal)<8)return "Step back";
             if(Now is Doing.Away or Doing.Peek or Doing.Come or Doing.Listen or Doing.Eat or Doing.Look or Doing.Meet or Doing.Touch)return Alarm>.35f ? "It is frightened..." : Seen ? "Quiet now" : "Stand still and listen";
         }
-        return InHand!=Food.None ? "In your hand: "+Name(InHand) : "";
+        return InHand!=Food.None ? InYourHand+Name(InHand) : "";
     }
     internal string State(ExpeditionTeam t)=>$"{Now} wait {wait:0.0} alarm {Alarm:0.00} frights {Frights} at {At} meal {Laid} watch "+string.Join(",",Watch?.Runners.Select(r=>r.Pet.Pet.State.Name+" "+r.Stage+" "+r.Time.ToString("0")) ?? Array.Empty<string>())+" | "+string.Join(", ",t.Members.Select(m=>m.Pet.State.Name+" "+m.BusyWith+" "+m.Body.Position));
     private Vector3 Meal=>Laid.Where==Clearing.None ? Vector3.Zero : plates[(int)Laid.Where].GlobalPosition;

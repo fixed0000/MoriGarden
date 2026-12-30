@@ -3,17 +3,16 @@ using Godot;
 namespace Mori;
 
 // G.3A Tamagochi Academy: a compact timber school reached from Garden Plaza. South to north: the entrance
-// with the plaza arch, a small hall (benches, notice board, two closed doors for rooms of later stages:
-// the doctor's office of G.3B on the west, a spare room on the east), the class desk where pupils are
-// left and taken, and the classroom: four Tamagochi-sized seats facing the teacher and the board, with an
+// with the plaza arch, a small hall (benches, notice board, the class desk where pupils are left and taken,
+// the doctor's office of G.3B on the west, a spare room on the east), and the classroom: four Tamagochi-sized seats facing the teacher and the board, with an
 // observation bench at the back. Warm wood, plants and daylight through the windows and the open roof
 // beams; furniture is built for Tamagochi height (a Tamagochi is about half a metre tall).
 internal static class AcademyArt
 {
     internal static readonly Vector3 ExitGate=new(0,0,-9.3f);
-    internal static readonly Vector3 ClassDesk=new(-3.3f,0,.25f);
+    internal static readonly Vector3 ClassDesk=new(2.35f,0,-4.6f);
     internal static readonly Vector3 TeacherSpot=new(0,0,6.15f);
-    internal static readonly Vector3 ObservationSpot=new(0,0,.15f);
+    internal static readonly Vector3 ObservationSpot=new(-3.6f,0,.15f);
     internal static readonly Vector3 ObserveEye=new(0,2.35f,-.05f), ObserveTarget=new(0,.45f,5.0f);
     internal static readonly Vector3[] Seats={new(-2.25f,0,3.25f),new(-.75f,0,3.25f),new(.75f,0,3.25f),new(2.25f,0,3.25f)};
     internal const float SeatHeight=.07f;
@@ -25,7 +24,9 @@ internal static class AcademyArt
     internal const float DoctorStep=.66f, ExamTableTop=.56f;
     internal static readonly Vector3 ExamEye=new(-4.35f,1.42f,-3.95f), ExamTarget=new(-5.6f,.86f,-2.95f);
     // G.4: the class desk's assistant stands on a step behind the desk; a handed pupil waits on the desk top.
-    internal static readonly Vector3 DeskStaff=new(-3.3f,DeskStep,1.0f), DeskDrop=ClassDesk+new Vector3(.25f,.90f,.05f), DeskExit=new(-2.25f,0,1.05f);
+    internal static readonly Vector3 DeskStaff=ClassDesk+new Vector3(0,DeskStep,.75f), DeskDrop=ClassDesk+new Vector3(.25f,.90f,.05f), DeskExit=ClassDesk+new Vector3(-1.10f,0,.80f);
+    // The way of a new pupil from the desk through the doorway into the class.
+    internal static readonly Vector3 ClassDoor=new(0,0,-1.25f), ClassInside=new(0,0,.6f);
     internal const float DeskStep=.40f;
     internal static readonly Color Oak=new("8a6a4c"), Honey=new("c99a62"), Cream=new("f4e6c6"), Plank=new("b88a5a"), Moss=new("6f8f58");
 
@@ -186,6 +187,7 @@ internal static class AcademyArt
         Color white=new("f6f2ea"), mint=new("9fd3c0"), red=new("d9534f"), wood=Oak;
         // Doctor's desk at the north end, Tamagochi height, with a chart folder, a jar and a lamp.
         box(DoctorDesk+new Vector3(0,.3f,0),new(1.6f,.6f,.62f),wood,true);
+        Barrier.Box(root,DoctorDesk+new Vector3(1.1f,0,0),new(.6f,.62f)); // the slit beside the wall is exactly as wide as the hero, who got stuck in it
         box(DoctorDesk+new Vector3(0,.62f,0),new(1.7f,.05f,.7f),Honey,false);
         box(DoctorDesk+new Vector3(-.45f,.68f,-.05f),new(.36f,.05f,.26f),mint,false);                 // medical chart folder
         GardenArt.Cylinder(root,DoctorDesk+new Vector3(.25f,.74f,.05f),.07f,.18f,new("e9c46a"));      // honey syrup jar

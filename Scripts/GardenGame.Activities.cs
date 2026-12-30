@@ -149,8 +149,13 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         SocialCandidates(true,false).Where(c=>
         {
             var selector=AdapterFor(c.Actor).Coordinator;
-            return selector.CanJoinSocial || selector.Interruptibility==ActivityInterruptibility.LongOptional;
+            return c.Pet.WantsPlay(pet.GardenSeconds) && (selector.CanJoinSocial || selector.Interruptibility==ActivityInterruptibility.LongOptional);
         }).ToArray();
+    // Whoever plays now will want something else for a while afterwards (PetState.WantsPlay).
+    private void NotePlay()
+    {
+        foreach(var layer in GardenTamagochi())if(layer.State is {} state && (tag.Uses(layer.Body) || ballGame.Uses(layer.Body) || together.Uses(layer.Body) || GardenToys.Any(t=>t.PlayedBy(layer.Body))))state.PlayedAt=pet.GardenSeconds;
+    }
     private bool SocialLeaseable(TamagochiIntroductions.Candidate c)=>AdapterFor(c.Actor).Coordinator.CanJoinSocial && socialReactions.Policy.CanReceive(c.Id);
     private int SocialActivityTargets(CharacterBody3D actor)
     {
@@ -170,7 +175,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         return count;
     }
     private bool TagAvailable(TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b)=>
-        a.Actor!=b.Actor && tag.Available(pet,a,b) && InvitationAvailable(a,b) && CasualReady(a,initiator:true) && CasualReady(b);
+        a.Actor!=b.Actor && a.Pet.WantsPlay(pet.GardenSeconds) && b.Pet.WantsPlay(pet.GardenSeconds) && tag.Available(pet,a,b) && InvitationAvailable(a,b) && CasualReady(a,initiator:true) && CasualReady(b);
 
     private bool InviteTag(TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b)
     {
@@ -205,9 +210,9 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         }
         var props=GardenToys.Where(t=>activityClaims.Free(t,actor)).ToArray();
         var socialBall=props.Where(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)).ToArray();
-        if(with==null && socialBall.Length>0 && TamagochiToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
+        if(with==null && socialBall.Length>0 && self.Pet.WantsPlay(pet.GardenSeconds) && TamagochiToyAutonomy.For(self.Pet).Random.NextDouble()<.30 && AdapterFor(actor).TrySocialBall())return true;
         if(with==null && musicGroup.TryJoin(pet,BallParticipants(),new[]{self},props)){musicJoinStarts++;return true;}
-        if(with==null && together.Due(pet.GardenSeconds) && together.Feels() && StartTogether(self,raw))return true;
+        if(with==null && self.Pet.WantsPlay(pet.GardenSeconds) && together.Due(pet.GardenSeconds) && together.Feels() && StartTogether(self,raw))return true;
         var players=raw.Where(c=>TagAvailable(self,c)).ToList();
         bool StartTag()
         {

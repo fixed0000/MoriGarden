@@ -70,7 +70,7 @@ public partial class GardenGame
             if(review)foreach(var layer in GetChildren().OfType<CanvasLayer>())layer.Visible=false;
 
             Check(BeachWavePlay.Wish(loverId,lover)>.4f && BeachWavePlay.Wish(haterId,hater)==0,"Fern would like to play with the waves, Pip would not");
-            Check(await Until(()=>play.Runners.Any(r=>r.Pet==fern),70),"Fern begins by itself");
+            Check(await Until(()=>play.Runners.Any(r=>r.Pet==fern),420),"Fern begins by itself");float glad=lover.Fun;
             float nearest=9,farthest=0;bool wet=false;int seen=0;
             async System.Threading.Tasks.Task<bool> Game(ExpeditionCompanion who,float seconds)
             {
@@ -88,7 +88,7 @@ public partial class GardenGame
                 await Until(()=>play.Runners.Any(r=>r.Pet==fern && r.Stage==MeadowPlay.Stage.Run && r.Time>.45f),40);p=fern.Body.Position;await Shot("sand-run",p+new Vector3(2.3f,1.25f,1.9f),p+new Vector3(-.5f,.1f,0));}
             Check(await Game(fern,90) && lover.History.Events.Any(e=>e.Source=="wave-tag") && play.Escapes+play.Caught>=2,$"It runs after the water and away from it: {play.Escapes} escapes, caught {play.Caught}");
             Check(nearest<1.1f && farthest>nearest+.7f && !wet,$"It goes as far as {nearest:0.0} m from the sea, runs up to {farthest:0.0} m and stays out of the deep");
-            Check(lover.Fun>48 && ExpeditionJournal.Ways(lover.History).Contains("Runs from the waves"),$"It was fun ({lover.Fun:0}), and the journal knows it: {string.Join(", ",ExpeditionJournal.Ways(lover.History))}");
+            Check(lover.Fun>glad+2 && ExpeditionJournal.Ways(lover.History).Contains("Runs from the waves"),$"It was fun ({glad:0} -> {lover.Fun:0}), and the journal knows it: {string.Join(", ",ExpeditionJournal.Ways(lover.History))}");
             Fresh();var mori=team.Members[0];await Until(()=>play.Send(mori),25);bool friendJoins=await Until(()=>play.Send(fern),25);
             Check(friendJoins && play.Runners.Count==2 && Mathf.Abs(play.Runners[0].Spot.Z-play.Runners[1].Spot.Z)>.7f,"Two play side by side, not on the same spot");
             await Until(()=>play.Runners.Any(r=>r.Stage==MeadowPlay.Stage.Creep),40);player.Position=team.Navigation.Nearest(player.Position+new Vector3(16,0,0))+Vector3.Up*.03f;

@@ -80,7 +80,10 @@ internal sealed class FruitMeal
         float leanIn=pause ? 0 : Mathf.SmoothStep(0,.42f,chewTime);
         float leanBack=fruit.Bites>startBites ? 1-Mathf.SmoothStep(0,.42f,elapsedPause) : 0;
         float lean=Mathf.Max(leanIn,leanBack);
-        var bite=mouth+forward*Mathf.Lerp(.175f,.112f,lean)+Vector3.Up*Mathf.Lerp(-.106f,-.079f,lean);
+        // Everything in the measure of this body: a small one holds its fruit lower and closer.
+        var actor=(Node3D)art.GetParent();var size=ToyCar.BodySize(art);
+        mouth=actor.GlobalPosition+actor.GlobalBasis.Orthonormalized()*(new Vector3(0,.225f,.135f)*size);
+        var bite=mouth+forward*(Mathf.Lerp(.175f,.112f,lean)*size.Z)+Vector3.Up*(Mathf.Lerp(-.106f,-.079f,lean)*size.Y);
         float reach=Mathf.Clamp(elapsed/.28f,0,1);
         fruit.Hold(reach>=1 ? bite : from.Lerp(bite,reach)+forward*(Mathf.Sin(reach*Mathf.Pi)*.10f));
         while (fruit.Bites<plannedBites && elapsed>=bitesAt[fruit.Bites])
@@ -114,6 +117,7 @@ internal sealed class FruitMeal
         // Holding the fruit: one grip from the first bite to the last (or until the meal ends).
         var grip=(mealGrip??=new(this)).Hold(art);
         bool posed=grip!=null && ImportedTamagochi.ApplyEatPose(art,pause ? 0 : chewTime,grip);
+        if (posed && reach>=1)LayPaws(fruit,actor,art,forward,grip!);
         if (posed && art.FindChild("HeadPivot",true,false) is Node3D head)
             head.Rotation=new(0,pause ? Mathf.Sin(elapsedPause*1.75f)*.33f : 0,0);
         if (art.FindChild("MoodOrb",true,false) is EmotionOrb orb)
@@ -124,6 +128,20 @@ internal sealed class FruitMeal
             orb.SetMealUpset(pause && tamagochi.Fullness>=75 && elapsedPause>.35f && elapsedPause<1.24f);
         }
         if(elapsed>=Duration || Rejected || fruit.Bites>=FruitTree.BiteCount)ReleaseGrip();
+    }
+
+    // Both paws on the sides of the fruit; where the arms are too short, the fruit comes to them.
+    internal float Gap { get; private set; }
+    private void LayPaws(FruitTree fruit,Node3D actor,Node3D art,Vector3 forward,TamagochiGrip.Lease grip)
+    {
+        var side=actor.GlobalBasis.X.Normalized();var centre=fruit.FruitPosition;float r=fruit.Girth*.92f;
+        if(!TamagochiGrip.Shoulder(art,false,out var l,out _) || !TamagochiGrip.Shoulder(art,true,out var right,out _))return;
+        if((l-right).Dot(side)>0)side=-side;
+        (Vector3,Vector3) Sides(Vector3 at){var back=-forward*.55f-Vector3.Up*.25f;return (at+(-side+back).Normalized()*r,at+(side+back).Normalized()*r);}
+        var (a,b)=Sides(centre);var chest=(l+right)*.5f+forward*r*.8f-Vector3.Up*r*.35f;
+        for(int i=0;i<8 && TamagochiGrip.Shortfall(art,a,b)>TamagochiGrip.ContactTolerance;i++){centre=centre.Lerp(chest,.16f);(a,b)=Sides(centre);}
+        if(centre!=fruit.FruitPosition)fruit.Hold(centre);
+        Gap=TamagochiGrip.TwoPaws(art,a,b,1,grip);
     }
 
     public void ThrowBehind(FruitTree fruit,CharacterBody3D tamagochi,Node3D art)

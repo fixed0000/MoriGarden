@@ -27,6 +27,7 @@ internal sealed class TamagochiMotion
     private bool walking;
     private bool balconyTrip, nextBalcony=true, climbing, balconyJump;
     private int cliffLeg=-1;
+    private bool pastStone;
     private float cliffTime, approachTime;
     private float climbGoalY;
     private bool clearLedgeBeforeMoving;
@@ -436,7 +437,7 @@ internal sealed class TamagochiMotion
         if (begin && cliffLeg<0)
         {
             balconyExitLeg=-1;
-            cliffLeg=0; balconyTrip=nextBalcony; nextBalcony=!nextBalcony;
+            cliffLeg=0; pastStone=false; balconyTrip=nextBalcony; nextBalcony=!nextBalcony;
             cliffTime=balconyTrip ? 80 : 34; approachTime=0; summitLaunched=false; summitPause=0;
             routeStall=0; routeAnchor=at; RouteFailure="";CliffRouteCompleted=false;
         }
@@ -450,11 +451,13 @@ internal sealed class TamagochiMotion
         // Route progress: standing still (not a jump in flight) for long means the way is blocked.
         if (airborne || at.DistanceTo(routeAnchor)>.25f) { routeAnchor=at; routeStall=0; } else routeStall+=dt;
         if (routeStall>RouteGiveUp) { RouteFailure="no progress on the climb"; StopCliffRoute(); return null; }
+        if (cliffLeg==1 && SteppingStone(at) is {} stone) { climbGoalY=stone.Y; rampApproach=false; return stone; }
         if (balconyTrip) return BalconyTarget(at);
         rampApproach=false;
         Vector3 target=cliffLeg switch
         {
             0=>new(1.6f,0,-9.4f),
+            1=>GardenArt.FirstRockStep,
             5=>new(-6.2f,0,-13.1f),
             _=>GardenArt.Ledges[cliffLeg-1].Center+Vector3.Up*GardenArt.Ledges[cliffLeg-1].Size.Y*.5f
         };
@@ -468,6 +471,36 @@ internal sealed class TamagochiMotion
         return target;
     }
 
+    // From the shore to the first rock over the flat stone; who swims there climbs out at the rock itself.
+    private Vector3? SteppingStone(Vector3 at)
+    {
+        var way=GardenArt.SteppingStone-at;way.Y=0;
+        if (!airborne && (at.Y>.55f || at.Y>.16f && way.Length()<.33f)) pastStone=true;
+        return pastStone || GardenPond && !airborne && GardenArt.IsPondWater(at) ? null : GardenArt.SteppingStone;
+    }
+
+    // Down from a high place: over open water, never onto the island or the rocks below, or else on wings to free ground.
+    // Turns the wanted direction (and quickens a plain jump) only as far as needed.
+    private static Vector3 OpenDescent(CharacterBody3D body,Vector3 wanted,PetState pet,bool glide,ref float pace)
+    {
+        if (body.Position.Y<2.2f || MarbleIsle.Here) return wanted;
+        wanted.Y=0;wanted=wanted.Normalized();
+        bool Water(Vector3 at)=>GardenArt.IsPondWater(at-Vector3.Up*.03f);
+        bool ClearOfIsland(Vector3 at)=>new Vector2(at.X-Island.X,at.Z-Island.Z).Length()>3.35f;
+        Vector3? ground=null;float groundPace=pace;
+        foreach(float speed in glide ? new[]{pace} : new[]{pace,pace+.7f,pace+1.4f})
+            foreach(float turned in new[]{0f,.3f,-.3f,.6f,-.6f,.9f,-.9f,1.2f,-1.2f})
+            {
+                var heading=wanted.Rotated(Vector3.Up,turned);
+                bool dry=glide ? TryFlightLanding(body,TamagochiTraversalProfile.Flight(pet),heading,1f/30,out var landing,Water) :
+                    TryJumpLanding(body,new(TamagochiTraversalProfile.EdgeHop(speed).Impulse,speed),heading,1f/30,out landing,Water);
+                if (!dry && Water(landing) && ClearOfIsland(landing)) { pace=speed; return heading; }
+                if (dry && glide && landing.Y<.6f && ClearOfIsland(landing) && ground==null) { ground=heading; groundPace=speed; }
+            }
+        pace=groundPace;
+        return ground ?? wanted;
+    }
+
     private Vector3? BalconyTarget(Vector3 at)
     {
         var ledges=GardenArt.Ledges;
@@ -476,6 +509,7 @@ internal sealed class TamagochiMotion
         Vector3 target=cliffLeg switch
         {
             0=>new(1.6f,0,-9.4f),
+            1=>GardenArt.FirstRockStep,
             _ when cliffLeg<=ledges.Length=>ledges[cliffLeg-1].Center+
                 Vector3.Up*ledges[cliffLeg-1].Size.Y*.5f,
             _ when cliffLeg==rail-3=>GardenArt.BalconyRampStart,
@@ -722,7 +756,7 @@ internal sealed class TamagochiMotion
         Sprinting=!water && TamagochiWalkingPace.Sprints(pet.Run,pet.RunAbility,speed) && distance>.32f;
         float jumpSpeed=TamagochiTraversalProfile.JumpImpulse(pet,allowPower:cliffLeg>=0);
         bool jumpFromWater=water && !shoreExit && !struggling && !airborne && ledges && cliffLeg>0 && !summitLaunched &&
-            climbGoalY-body.Position.Y is >.42f and <1.5f && distance is >.18f and <2.1f;
+            climbGoalY-body.Position.Y is >.42f and <1.5f && distance>.18f && distance<(cliffLeg==1 ? 1.25f : 2.1f);
         if (water && !airborne && !jumpFromWater)
         {
             bankTime=Mathf.Max(0,bankTime-dt);
@@ -788,21 +822,23 @@ internal sealed class TamagochiMotion
         if (!airborne && supported && balconyJump)
         {
             balconyJump=false; summitLaunched=true; summitLaunchY=body.Position.Y;
-            if (summitFlight) GlideFromPerch(body,Vector3.Back,pet);
-            else { Launch(body,Vector3.Back,false,2.2f); lockedHeading=.35f; }
+            float leap=2.2f;
+            var open=OpenDescent(body,Vector3.Back,pet,summitFlight,ref leap);
+            if (summitFlight) GlideFromPerch(body,open,pet);
+            else { Launch(body,open,false,leap); lockedHeading=2; }
         }
         if (TraceClimb && cliffLeg>=0) ClimbDebug=$"sup {supported} trip {(balconyTrip ? 'B' : 'L')} leg {cliffLeg} goalY {climbGoalY:0.00} y {body.Position.Y:0.00} dist {distance:0.00} jump {jumpSpeed:0.0} ramp {rampApproach} air {airborne}";
-        // Strong Tamagochi (Power, jumpSpeed>7) jump up to the next ledge on every route. The first rock
-        // stands in the pond, so it is reached by a leap from the shore, not by swimming to it.
-        // The first rock stands in the pond: every Tamagochi leaps to it from the shore (stronger ones
-        // higher). Low steps on the route (the balcony railing) are hopped onto the same way; taller
-        // faces are climbed (see the stone contact below), not jumped.
-        bool leapToFirstRock=cliffLeg==1 && !water || cliffLeg>1 && !water && climbGoalY-body.Position.Y<=TamagochiTraversalProfile.HopLedgeHeight+.05f;
+        // Low steps on the route (the balcony railing) are hopped onto; taller faces are climbed
+        // (see the stone contact below), not jumped.
+        // Over the flat stone: two short hops, no more than any Tamagochi can do.
+        if (!airborne && supported && !water && cliffLeg==1 && !rampApproach && distance>.18f && distance<(pastStone ? 1.55f : 1.25f) && climbGoalY-body.Position.Y>.12f)
+            LaunchHop(body,new(body.Position.X+direction.X,climbGoalY+StandOffset(body),body.Position.Z+direction.Z),pastStone ? 5.3f : 4.3f,dt);
+        bool leapToFirstRock=cliffLeg>1 && !water && climbGoalY-body.Position.Y<=TamagochiTraversalProfile.HopLedgeHeight+.05f;
         if (!airborne && supported && !rampApproach && (jumpFromWater || leapToFirstRock) &&
-            climbGoalY-body.Position.Y>.40f && distance>.18f && distance<(jumpFromWater ? 2.85f : cliffLeg==1 ? 3.9f : 1.2f))
+            climbGoalY-body.Position.Y>.40f && distance>.18f && distance<(jumpFromWater ? 2.85f : 1.2f))
         {
             float rise=climbGoalY+.08f-body.Position.Y;
-            var jump=TamagochiTraversalProfile.LedgeJump(jumpSpeed,rise,cliffLeg==1,jumpFromWater);
+            var jump=TamagochiTraversalProfile.LedgeJump(jumpSpeed,rise,jumpFromWater && cliffLeg==1,jumpFromWater);
             if(jump.Apex(dt)>=rise)
             {
                 airborne=climbing=true; flying=false; peak=body.Position.Y;
@@ -822,11 +858,15 @@ internal sealed class TamagochiMotion
             var heading=upper ? WaterfallHeading(body.Position) : forward;
             // The end of a rock route: retain ownership until the chosen landing finishes.
             if (cliffLeg>=0) { summitLaunched=true; summitLaunchY=body.Position.Y; }
+            bool wings=cliffLeg>=0 ? summitFlight : TamagochiTraversalProfile.CanGlideFromGardenEdge(pet) && GD.Randf()<.68f;
+            float leap=Mathf.Clamp(speed,1.55f,3.75f);
+            bool high=body.Position.Y>=2.2f;
+            if (high) heading=OpenDescent(body,heading,pet,wings,ref leap);
             if (cliffLeg>=0 && summitFlight) GlideFromPerch(body,heading,pet);
             else
             {
-                Launch(body,heading,cliffLeg<0 && TamagochiTraversalProfile.CanGlideFromGardenEdge(pet) && GD.Randf()<.68f,Mathf.Clamp(speed,1.55f,3.75f));
-                lockedHeading=upper ? .55f : 0;
+                Launch(body,heading,cliffLeg<0 && wings,leap);
+                lockedHeading=high ? wings ? 60 : 2 : 0;
             }
         }
         rampContact=false;

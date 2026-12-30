@@ -50,13 +50,13 @@ public partial class GardenGame
             // (on a tie the first listed, the main Tamagochi). A temporarily unwilling nearest receiver
             // does not send the gift past it.
             var candidate=(heldFruit!=null ? PlayerCareTamagochi() : GardenTamagochi())
-                .Where(tamagochi=>(!Camping || tamagochi==campGuest?.Layer) && tamagochi.State is { CanAct:true } && tamagochi.CanReceive && !introductions.Uses(tamagochi.Body) &&
+                .Where(tamagochi=>(!Camping || tamagochi==campGuest?.Layer) && tamagochi.State is { CanAct:true } && tamagochi.CanReceive &&
                     Faces(tamagochi.Body.Position,1.25f))
                 .OrderBy(tamagochi=>player.Position.DistanceSquaredTo(tamagochi.Body.Position)).FirstOrDefault();
-            if (heldFruit is { IsHeartFruit:false } && candidate!=null && zone==GardenZone.Garden &&
-                !UsingItem(candidate.Body) && !candidate.CanAcceptFruit) candidate=null;
-            if (heldShell!=null && candidate!=null && (UsingItem(candidate.Body) || GardenSocialUses(candidate.Body) ||
-                candidate.Autonomy.Perch.Active || candidate.Autonomy.Leisure.Active || candidate.Motion.OnCliffRoute)) candidate=null;
+            // Whoever is awake answers, busy or not: a game, a meal or a stroll stops for it. Only up on a perch or on the
+            // rocks nobody can put on a shell.
+            if (heldShell!=null && candidate!=null && (candidate.Autonomy.Perch.Active || candidate.Motion.OnCliffRoute)) candidate=null;
+            if (candidate==null) LookAtGift(dt);
             if (candidate!=null)
             {
                 offeredTamagochi=candidate;
@@ -68,7 +68,7 @@ public partial class GardenGame
                 CharacterBody3D receiver=candidate.Body;
                 tamagochiGreeting.Begin(candidate.Art); preparingGift=true; offerLean=0;
                 foreach(var item in GardenToys) item.CancelPlay(receiver);
-                CancelSharedFor(receiver,"Player offered an item"); CanInGarden?.Cancel(receiver);
+                CancelSharedFor(receiver,"Player offered an item"); introductions.Cancel(receiver,"Player offered an item"); CanInGarden?.Cancel(receiver);
                 candidate.ReserveForOffer();
             }
         }
@@ -199,11 +199,11 @@ public partial class GardenGame
                 if (heldAnimal!=null)
                 {
                     ConsumeBagAnimal(heldAnimal);
-                    recipient.TrainWithSpecies(heldAnimal.SpeciesId);
+                    string gained=recipient.TrainWithSpecies(heldAnimal.SpeciesId);
                     recipient.History.Record(TamagochiMemoryKind.AnimalSeen,"animal-"+heldAnimal.SpeciesId,recipient.History.LastArea,$"Became acquainted with a {heldAnimal.AnimalName.ToLowerInvariant()}.",.7f,.75f);
                     GardenEgg.ShellBurst(subject,Colors.White,sparkles:true);
                     heldAnimal.ReturnToHabitat(); heldAnimal=null;
-                    Notify($"{recipient.Name} learned from the animal.");
+                    Notify(gained.Length>0 ? $"{recipient.Name} learned from the animal: {gained} points." : $"{recipient.Name} learned from the animal.");
                 }
                 FinishOffer(true);
                 Save();
@@ -279,6 +279,25 @@ public partial class GardenGame
         offeredTamagochi=null;
     }
 
+    // Awake, but unable to take anything just now (it swims, is being comforted, is falling in love): it looks at the gift
+    // and the player is told why nothing happens. A sleeping one does not notice.
+    private float giftNotice;
+    private bool InFrontOfPlayer(Vector3 at)
+    {
+        var way=(at-player.Position) with{Y=0};
+        return player.Position.DistanceTo(at)<1.5f && way.LengthSquared()>.04f && way.Normalized().Dot(Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y))>.45f;
+    }
+    private void LookAtGift(float dt)
+    {
+        giftNotice=Math.Max(0,giftNotice-dt);
+        var near=GardenTamagochi().Where(t=>t.State is {CanAct:true} && !t.CanReceive && !t.Asleep && !t.Autonomy.IslandNap.IsNapping && !t.Held && !t.InFlight && InFrontOfPlayer(t.Body.Position))
+            .OrderBy(t=>player.Position.DistanceSquaredTo(t.Body.Position)).FirstOrDefault();
+        if(near==null)return;
+        ImportedTamagochi.Attend(near.Art,this,HandPosition(),70,.4f);
+        if(giftNotice>0 || near.Autonomy.Rising.Active || near.Autonomy.Touch.Active)return;
+        giftNotice=6;
+        Notify(near.Motion.IsSwimmingAt(near.Body) ? $"{near.State!.Name} looks at it, but needs its paws to swim." : $"{near.State!.Name} looks at it, but cannot take it just now.");
+    }
     private bool UsingItem(CharacterBody3D actor) =>
         GardenToys.Any(toy=>toy.PlayedBy(actor)) ||
         CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) ||

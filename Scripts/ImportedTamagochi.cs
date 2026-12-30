@@ -83,6 +83,8 @@ public partial class ImportedTamagochi : Node3D
         bool newHold=model.PoseKind!=TamagochiPoseKind.Held;
         if(newHold){HalfEyes(art,false);SmileEyes(art,false);}
         StandForAction(art);
+        // Whoever carries it turns: that is not the turning of its own feet.
+        if(art.GetParent() is Node3D carried)model.poseHeading=carried.Rotation.Y;
         MovePose(art,0,false,false,false,false,false,false);
         if(!Pose(art,TamagochiPoseKind.Held))return;
         var state=model.personality;var p=state?.Personality;

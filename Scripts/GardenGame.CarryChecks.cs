@@ -113,7 +113,7 @@ public partial class GardenGame
             player.Position=pal.Body.Position+Vector3.Forward*1.0f;player.ResetPhysicsInterpolation();Face(pal.Body.Position);await Frames(5);
             Interact();await Frames((int)(PickupDuration/dt)+10);
             Check(pal.Held,"picked up again before travelling");
-            Check(CarryBlocksRoute("plaza") && !CarryBlocksRoute(WorldCatalog.Greenhouse),"leaving the expedition with a companion is blocked, the next expedition area is not");
+            Check(!CarryBlocksRoute("plaza") && !CarryBlocksRoute(WorldCatalog.Greenhouse),"a companion in the arms may be carried home and to the next expedition area");
             string id=pal.Pet.Id;
             travel.ExpeditionArea=WorldCatalog.Greenhouse;SwitchZone(GardenZone.Expedition);await Frames(30);
             team=expeditionTeam!;

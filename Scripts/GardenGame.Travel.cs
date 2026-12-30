@@ -17,9 +17,9 @@ public partial class GardenGame
         // A carried companion may go on to another expedition area in the player's arms, but stays with the
         // expedition: leaving it means setting it down first.
         if (CarryBlocksRoute(route.To))
-        { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before leaving{(zone==GardenZone.CoastalCove ? "" : " the expedition")}."); return; }
+        { travel.Arrived(); if(releasePose<=0 && !pickingItem)Notify($"Set {heldCompanion.Pet.State.Name} down before going there."); return; }
         if (RefuseResidentRoute(route.To)) { travel.Arrived(); return; }
-        if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldTamagochi || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
+        if (WorldCatalog.Default.IsExpedition(route.To) && (HandsHoldTamagochi && heldCompanion==null || heldShell!=null || heldEgg!=null || heldToy!=null || heldAnimal!=null || heldFruit!=null))
         { travel.Arrived(); Notify("Leave Tamagochi and carried items in the garden before exploring."); return; }
         if(zone==GardenZone.Lobby && WorldCatalog.Default.IsExpedition(route.To))
         { ChooseExpeditionTeam();return; }
@@ -83,7 +83,7 @@ public partial class GardenGame
         RemoveChild(world); world.QueueFree();
         expeditionTeam=null;
         heldAnimal = null;
-        if (!restoring && heldFruit is { SingleUse:true,Bites:0 } && eatTime<=0) pet.AddFruit(heldFruit.Kind,1);
+        if (!restoring && heldFruit is { SingleUse:true,Bites:0,Berry:null } && eatTime<=0) pet.AddFruit(heldFruit.Kind,1);
         heldFruit = null;
         heldEgg = null; recentHatch=null; recentCardTime=0; shopOpen=false; machineLoad=0; moriAutonomy.Rest.Cancel(); moriAutonomy.Leisure.Cancel(friendArt);
         EndPetSession(); moriAutonomy.Touch.Cancel(); moriAutonomy.Rising.Cancel(); moriAutonomy.LeapAfterRising=false;

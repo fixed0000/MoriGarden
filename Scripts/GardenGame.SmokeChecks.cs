@@ -1943,6 +1943,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--find-reactions-check")){RunFindReactionCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--requests-check")){RunRequestsCheck();return false;}
         if(OS.GetCmdlineUserArgs().Contains("--sites-check")){RunSitesCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--jewel-review")){try{ReviewJewels((float)delta);}catch(Exception ex){GD.PushError("JEWEL_REVIEW_FAILED: "+ex);GetTree().Quit(1);}return true;}
         if(OS.GetCmdlineUserArgs().Contains("--characters-check")){RunCharacterCheck();return true;}
@@ -2045,7 +2046,7 @@ public partial class GardenGame
     // Scripted --smoke-test frames (screenshots, zone hops). Returns false when the frame must stop.
     private bool AdvanceSmokeFrame()
     {
-        if(menuCheckStarted || openingCheckStarted)return true;
+        if(menuCheckStarted || openingCheckStarted || requestsCheckStarted)return true;
         if (testMode && ++frame == 12)
         {
             try { RunSmokeChecks(); }

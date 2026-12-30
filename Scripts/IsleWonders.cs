@@ -54,7 +54,7 @@ internal partial class IsleWonders : Node3D
     // They pass along the shore, never towards it.
     internal void LeapNow(float angle)
     {
-        float far=26+Random.NextSingle()*7;from=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*far+Vector3.Up*(MarbleIsle.SeaLevel-.35f);
+        float far=MarbleIsle.Edge+7.6f+Random.NextSingle()*7;from=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*far+Vector3.Up*(MarbleIsle.SeaLevel-.35f);
         along=new Vector3(Mathf.Cos(angle),0,-Mathf.Sin(angle))*(Random.Next(2)*2-1);leap=0;foreach(var d in pod)d.In=d.Out=false;
     }
     private void Fly(float dt)
@@ -70,7 +70,7 @@ internal partial class IsleWonders : Node3D
         if(!over)return;
         // Often they come up once more, a little further on.
         Leaps++;leap=-1;wait=22+Random.NextSingle()*30;from+=along*(Reach+2.6f);
-        if(Random.Next(3)==0 || new Vector2(from.X,from.Z).Length()>46)return;
+        if(Random.Next(3)==0 || new Vector2(from.X,from.Z).Length()>MarbleIsle.Edge+27.6f)return;
         leap=0;foreach(var d in pod)d.In=d.Out=false;
     }
     private static void Splash(Swimmer d,Vector3 at){d.Foam.Position=at with{Y=MarbleIsle.SeaLevel};d.Foam.Restart();}

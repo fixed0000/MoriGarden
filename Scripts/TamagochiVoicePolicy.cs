@@ -63,7 +63,8 @@ internal sealed class TamagochiVoicePolicy
         TamagochiEmotion.Happy=>TamagochiVocalKind.Happy,TamagochiEmotion.Excited=>TamagochiVocalKind.Excited,TamagochiEmotion.Curious=>TamagochiVocalKind.Curious,
         TamagochiEmotion.Sad or TamagochiEmotion.Lonely=>TamagochiVocalKind.Sad,TamagochiEmotion.Frustrated=>TamagochiVocalKind.Frustrated,TamagochiEmotion.Afraid=>TamagochiVocalKind.Startled,
         TamagochiEmotion.Sleepy=>null,_=>TamagochiVocalKind.Neutral};
-    internal static float Duration(TamagochiVocalKind kind)=>kind switch {TamagochiVocalKind.Startled=>.24f,TamagochiVocalKind.SleepBreath or TamagochiVocalKind.Snore=>.82f,TamagochiVocalKind.Frustrated=>.55f,TamagochiVocalKind.Grumble=>.62f,TamagochiVocalKind.Scold=>.66f,TamagochiVocalKind.Huff=>.30f,TamagochiVocalKind.Yelp=>.26f,TamagochiVocalKind.Coo=>.52f,TamagochiVocalKind.Cheer=>.58f,TamagochiVocalKind.Sigh=>.60f,TamagochiVocalKind.Sad=>.36f,_=>.36f};
+    internal const float SnoreSeconds=1.65f;
+    internal static float Duration(TamagochiVocalKind kind)=>kind switch {TamagochiVocalKind.Startled=>.24f,TamagochiVocalKind.SleepBreath=>.82f,TamagochiVocalKind.Snore=>SnoreSeconds,TamagochiVocalKind.Frustrated=>.55f,TamagochiVocalKind.Grumble=>.62f,TamagochiVocalKind.Scold=>.66f,TamagochiVocalKind.Huff=>.30f,TamagochiVocalKind.Yelp=>.26f,TamagochiVocalKind.Coo=>.52f,TamagochiVocalKind.Cheer=>.58f,TamagochiVocalKind.Sigh=>.60f,TamagochiVocalKind.Sad=>.36f,_=>.36f};
     internal TamagochiVoiceDecision? Request(TamagochiVocalKind kind,TamagochiVocalPriority priority,string source,TamagochiPersonality? p)
     {
         Profile=TamagochiVoiceProfile.For(Id,p);

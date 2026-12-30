@@ -50,9 +50,28 @@ public partial class GardenGame
             uint layer=!held && actor.Visible && state.CanAct ? EggShellBody.TamagochiContactLayer : 0;
             if(contact.CollisionLayer!=layer)contact.CollisionLayer=layer;
         }
+        foreach(var layer in GardenTamagochi())if(layer.Distress.TakeStrike() is {} side)KnockShellsOff(layer,side);
         if(friendArt!=null)Bind("main",pet,friendArt,friend,MainLayer.Held || MainLayer.InFlight);
         foreach(var egg in GardenResidents)if(egg.Tamagochi is {} tamagochi)Bind(egg.Data.Id,tamagochi,egg.Art,egg,egg.IsCarried || egg.InFlight);
         if(expeditionTeam!=null)foreach(var member in expeditionTeam.Members)Bind(member.Pet.Id,member.Pet.State,member.Art,member.Body,false);
+    }
+    // A thrown Tamagochi has struck a thing: what it wears of the egg flies off, unless it has grown up in it.
+    private void KnockShellsOff(TamagochiInteractionLayer layer,Vector3 side)
+    {
+        if(layer.State is not {} state)return;var lost=new List<string>();
+        foreach(bool top in new[]{true,false})
+        {
+            if(WornShell(layer.Id,top) is not {} data)continue;
+            var half=data.Half(top);if(!TamagochiShellPolicy.FallsOff(half,state,pet.GardenSeconds))continue;
+            if(ShellBodies.FirstOrDefault(s=>s.Pair.Data.Id==data.Id && s.Top==top) is not {} body)continue;
+            var (owner,at,stage)=(half.OwnerId,half.WornAtSeconds,half.WornAs);
+            half.OwnerId=null;half.WornAtSeconds=null;half.WornAs=null;data.SetHalf(top,half);body.ResetHeldMesh();
+            var away=(side with{Y=0}).Normalized();
+            if(body.Release(layer.Body.Position+away*.22f+Vector3.Up*(top ? .46f : .24f),away*(top ? 1.5f : 1.1f)+Vector3.Up*(top ? 2.4f : 1.6f),travel.AreaId(zone)))lost.Add(body.ItemName);
+            else {half.OwnerId=owner;half.WornAtSeconds=at;half.WornAs=stage;data.SetHalf(top,half);body.Visible=false;}
+        }
+        if(lost.Count==0)return;
+        Notify($"The {string.Join(" and the ",lost)} flew off {state.Name}.");Save();
     }
     private void PushEggShells(float dt)
     {
@@ -97,7 +116,7 @@ public partial class GardenGame
         string id=offeredTamagochi!.Id;
         if(shellAccepted && WornShell(id,heldShell.Top)==null && recipient.CanAct)
         {
-            heldShell.Worn(id,pet.GardenSeconds,travel.AreaId(zone));SyncEggShells();
+            heldShell.Worn(id,pet.GardenSeconds,travel.AreaId(zone),recipient.LifeStage);SyncEggShells();
             Notify($"{recipient.Name} put on the {heldShell.ItemName}.");
         }
         else
@@ -125,7 +144,7 @@ public partial class GardenGame
         var state=data.Half(top);
         if(!TamagochiShellPolicy.CanRemove(state,pet.GardenSeconds,ShellRemovalSeconds)){Notify("This shell has settled in and can no longer be removed normally.");return;}
         var half=ShellBodies.Single(s=>s.Pair.Data.Id==data.Id && s.Top==top);
-        var point=HandPosition();state.OwnerId=null;state.WornAtSeconds=null;data.SetHalf(top,state);
+        var point=HandPosition();state.OwnerId=null;state.WornAtSeconds=null;state.WornAs=null;data.SetHalf(top,state);
         half.ResetHeldMesh();half.Hold(point);heldShell=half;
         SyncEggShells();BeginPickup(point);Save();Notify($"Removed the {half.ItemName}. E: set down; face another Tamagochi to offer.");
     }

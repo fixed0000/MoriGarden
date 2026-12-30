@@ -44,7 +44,7 @@ for(int i=0;i<60*20 && !began;i++){pet.Energy=90;pet.GardenSeconds+=dt;_PhysicsP
                 if(kind==PastimeKind.Dandelion){Check(seeds==1,"the seeds fly");Check(friend.GetParent().GetChildren().OfType<Dandelion>().All(d=>d.IsQueuedForDeletion()),"the stalk is thrown away");}
             }
             // Something else comes: the pose ends and nothing remains.
-            pastime.Asked=PastimeKind.Dandelion;for(int i=0;i<60*20 && !pastime.Active;i++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);if(i%10==0){layer.Owner.AdapterIfCreated?.CancelAction("Something else");leisure.Cancel(art);pastime.MaybeBegin(friend,art,pet);}}Check(pastime.Active,"once more");
+            pastime.Asked=PastimeKind.Dandelion;for(int i=0;i<60*20 && !pastime.Active;i++){pet.GardenSeconds+=dt;_PhysicsProcess(dt);if(i%10==0 && !pastime.Active){layer.Owner.AdapterIfCreated?.CancelAction("Something else");leisure.Cancel(art);pastime.MaybeBegin(friend,art,pet);}}if(!pastime.Active)throw new Exception($"once more: {pastime.LastReason}, energy {pet.Energy:0} fullness {pet.Fullness:0}, {layer.Owner.AdapterIfCreated?.Coordinator.Lifecycle?.Current?.Type} {layer.Owner.AdapterIfCreated?.Coordinator.SelectedActivity}, asleep {layer.Asleep}, flying {layer.InFlight}, {friend.Position}, social {GardenSocialUses(friend)}, item {layer.Autonomy.Interests.HasMeal}");checks++;
             for(int i=0;i<100;i++)_PhysicsProcess(dt);leisure.Step(friend,art,pet,layer.Motion,dt,false);Check(!pastime.Active && !leisure.Active && friend.GetParent().GetChildren().OfType<Dandelion>().All(d=>d.IsQueuedForDeletion()),"an interruption ends it at once");
             // The player calls.
             foreach(var (bond,name) in new[]{(90,"friend"),(10,"stranger")})

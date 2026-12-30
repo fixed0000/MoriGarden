@@ -140,10 +140,14 @@ internal partial class GardenSky : Node3D
         sky.SetShaderParameter("arch_dir",RainbowDirection(sunDirection));
         sky.SetShaderParameter("sun_dir",sunDirection);
         sky.SetShaderParameter("moon_dir",moonDirection);
-        sun.LookAt(-sunDirection);
+        // Near the horizon the light still comes a little from above: a sun lying on the lawn would draw every shadow
+        // across the whole garden in hard moving stripes. They grow out of the dawn softly and go into the dusk so.
+        float high=Mathf.SmoothStep(.02f,.34f,altitude);
+        sun.LookAt(-(sunDirection with{Y=Mathf.Lerp(.40f,Mathf.Max(.40f,sunDirection.Y),high)}).Normalized());
+        if(!natureAtmosphere)sun.ShadowBlur=Mathf.Lerp(2.6f,1,high);
         moon.LookAt(-moonDirection);
         sun.LightEnergy=.46f*light*Mathf.SmoothStep(-.025f,.065f,altitude);
-        sun.LightEnergy*=1-.72f*cloud;sun.ShadowOpacity=1-.78f*cloud;sun.LightSpecular=.18f;
+        sun.LightEnergy*=1-.72f*cloud;sun.ShadowOpacity=(1-.78f*cloud)*Mathf.Lerp(.25f,1,Mathf.SmoothStep(0,.30f,altitude));sun.LightSpecular=.18f;
         moon.LightEnergy=(natureAtmosphere ? .30f : .19f)*(1-light);
         if(natureAtmosphere){environment.FogLightColor=new Color("22304e").Lerp(new Color("899d99").Lerp(new Color("8b979c"),cloud),light);environment.FogDensity=.0022f+.0075f*cloud;environment.FogSkyAffect=.10f+.25f*cloud;}
         else

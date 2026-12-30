@@ -143,7 +143,7 @@ public partial class TrainingAnimal : CharacterBody3D
             {
                 inFlight = false;
                 habitat = Position;
-                roamAge = 0;
+                BeginRoaming();
                 releaseTime = DropDuration;
             }
             return;
@@ -161,27 +161,13 @@ public partial class TrainingAnimal : CharacterBody3D
             Position = releaseFrom.Lerp(habitat,t*t);
             return;
         }
-        roamAge += dt;
-        float phase = roamAge*.65f + (int)Skill;
-        float radius = Mathf.Min(.65f,roamAge*.2f);
-        Position = habitat + new Vector3(Mathf.Sin(phase)*radius,0,Mathf.Cos(phase)*radius);
-        Rotation = new(0,phase+Mathf.Pi/2,0);
-        var fromPond=Position-GardenArt.Pond; fromPond.Y=0;
-        bool swimming=fromPond.LengthSquared()<GardenArt.PondRadius*GardenArt.PondRadius;
-        float stroke=Mathf.Sin(roamAge*(swimming ? 12 : 16));
-        if (swimming) Position=new(Position.X,-.04f,Position.Z);
-        art.Position=new(0,swimming ? Mathf.Sin(roamAge*5)*.017f : Mathf.Abs(stroke)*.025f,0);
-        art.Rotation=new(swimming ? .33f : 0,0,swimming ? stroke*.09f : 0);
-        feet[0].Rotation=new(stroke*(swimming ? .93f : .62f),0,0);
-        feet[1].Rotation=new(-feet[0].Rotation.X,0,0);
-        if (IsGorilla) for(int i=0;i<2;i++) arms[i].Rotation=new((i==0 ? stroke : -stroke)*(swimming ? .7f : .28f),0,0);
-        if (IsParrot)
-            for(int side=0;side<2;side++) wings[side].Rotation=new(swimming ? stroke*.55f : .05f*Mathf.Sin(roamAge*3),0,(side==0 ? -1 : 1)*(swimming ? .42f : .08f));
+        Roam(dt);
     }
 
     internal void PushAside(Vector3 travel)
     {
         if (!Available) return;
+        shoved=.6f;
         Vector3 before=Position;
         GardenContact.Move(this,travel);
         habitat+=Position-before;
@@ -199,7 +185,7 @@ public partial class TrainingAnimal : CharacterBody3D
         releaseFrom = Position;
         habitat = new Vector3(Position.X,groundHeight,Position.Z);
         releaseTime = 0;
-        roamAge = 0;
+        BeginRoaming();
     }
 
     public void ReturnToHabitat()

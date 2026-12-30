@@ -11,12 +11,14 @@ public sealed class TamagochiStat
     public int Level {get;set;}
     public int Points {get;set;}
     public int Progress {get;set;}
+    // Points of the next level that training has already given (EarnEarly).
+    public int Early {get;set;}
     public void Validate(bool hidden)
     {
         Grade=Math.Clamp(Grade,0,hidden ? 255 : 5);
         Level=Math.Clamp(Level,0,99);
         Points=Math.Clamp(Points,0,hidden ? 4000 : 3266);
-        Progress=Math.Clamp(Progress,0,99);
+        Progress=Math.Clamp(Progress,0,99);Early=Math.Clamp(Early,0,Points);
     }
     public int AddProgress(int amount,bool hidden,Random random)
     {
@@ -24,9 +26,17 @@ public sealed class TamagochiStat
         while(bar>=100 && Level<99)
         {
             bar-=100;Level++;levels++;
-            Points=Math.Min(hidden ? 4000 : 3266,Points+13+Grade*3+random.Next(-2,3));
+            Points=Math.Min(hidden ? 4000 : 3266,Points+Math.Max(0,13+Grade*3+random.Next(-2,3)-Early));Early=0;
         }
         Progress=(int)Math.Min(99,bar);return levels;
+    }
+    // The share of the next level's points that the bar has earned is given at once; the level itself brings the rest.
+    // What has been given is never taken back.
+    public int EarnEarly(bool hidden)
+    {
+        if(Level>=99)return 0;
+        int more=Math.Min((11+Grade*3)*Progress/100-Early,(hidden ? 4000 : 3266)-Points);if(more<=0)return 0;
+        Early+=more;Points+=more;return more;
     }
     public TamagochiStat Reborn()=>new(){Grade=Grade,Level=1,Points=Points/10,Progress=0};
 }
@@ -85,7 +95,7 @@ public sealed class TamagochiStatistics
     public static void ValidateEditor(string name,TamagochiStat value,TamagochiStat? previous=null)
     {
         int cap=Hidden(name) ? 4000 : 3266,grade=Hidden(name) ? 255 : 5;
-        if(!Names.Contains(name) || value.Grade<0 || value.Grade>grade || value.Level<0 || value.Level>99 || value.Points<0 || value.Points>cap || value.Progress<0 || value.Progress>99 || value.Level==0 && value.Points!=0)
+        if(!Names.Contains(name) || value.Grade<0 || value.Grade>grade || value.Level<0 || value.Level>99 || value.Points<0 || value.Points>cap || value.Progress<0 || value.Progress>99 || value.Level==0 && value.Points-value.Early!=0)
             throw new ArgumentException($"Invalid {name}: grade 0–{grade}, level 0–99, points 0–{cap}, progress 0–99; level 0 has no points.");
         bool importedUnchanged=previous!=null && previous.Grade==value.Grade && previous.Level==value.Level && previous.Points==value.Points;
         int minimum=Math.Max(0,value.Level-1)*11;

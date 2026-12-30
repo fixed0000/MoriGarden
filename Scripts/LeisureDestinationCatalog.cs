@@ -49,8 +49,14 @@ public static class LeisureDestinationCatalog
         D("marble-isle/leisure/fountain-round",LeisureDestinationType.Route,0,new WorldPoint(0,0,-5.8f),new WorldPoint(5.8f,0,0),new WorldPoint(0,0,5.8f),new WorldPoint(-5.8f,0,0)),
         D("marble-isle/leisure/colonnade",LeisureDestinationType.Route,1,new WorldPoint(0,0,9.6f),new WorldPoint(0,0,6.4f),new WorldPoint(6.2f,0,0),new WorldPoint(14.5f,0,0)),
         D("marble-isle/leisure/west-walk",LeisureDestinationType.Route,2,new WorldPoint(0,0,-9),new WorldPoint(-4.4f,0,-4.4f),new WorldPoint(-9,0,0),new WorldPoint(-15.5f,0,0)),
-        D("marble-isle/leisure/sea-view-0",LeisureDestinationType.View,0,new WorldPoint(17,0,0)),
-        D("marble-isle/leisure/sea-view-1",LeisureDestinationType.View,1,new WorldPoint(-17,0,0)),
+        D("marble-isle/leisure/sea-view-0",LeisureDestinationType.View,0,new WorldPoint(26,0,0)),
+        D("marble-isle/leisure/sea-view-1",LeisureDestinationType.View,1,new WorldPoint(-26,0,0)),
+        D("marble-isle/leisure/ring-north",LeisureDestinationType.Route,3,new WorldPoint(19.4f,0,0),new WorldPoint(16.8f,0,9.7f),new WorldPoint(9.7f,0,16.8f),new WorldPoint(0,0,19.4f)),
+        D("marble-isle/leisure/ring-south",LeisureDestinationType.Route,4,new WorldPoint(-19.4f,0,0),new WorldPoint(-16.8f,0,-9.7f),new WorldPoint(-9.7f,0,-16.8f),new WorldPoint(0,0,-19.4f)),
+        D("marble-isle/leisure/lily-pond",LeisureDestinationType.Route,5,new WorldPoint(13.7f,0,13.7f),new WorldPoint(15,0,15)),
+        D("marble-isle/leisure/sundial",LeisureDestinationType.Route,6,new WorldPoint(13.7f,0,-13.7f),new WorldPoint(15.8f,0,-15.8f)),
+        D("marble-isle/leisure/orchard",LeisureDestinationType.Route,7,new WorldPoint(-13.7f,0,-13.7f),new WorldPoint(-16.7f,0,-16.7f)),
+        D("marble-isle/leisure/bower",LeisureDestinationType.Route,8,new WorldPoint(-13.7f,0,13.7f),new WorldPoint(-15.9f,0,15.9f)),
         D("marble-isle/leisure/sky-0",LeisureDestinationType.Sky,0,new WorldPoint(0,0,8.6f)),
         D("marble-isle/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(8.6f,0,.4f))});
     public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).Concat(Isle).ToArray());

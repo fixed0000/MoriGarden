@@ -15,6 +15,19 @@ internal static class BirchGrove
     internal static readonly (Clearing Kind,Vector2 At,string Name)[] Clearings=
     { (Clearing.Ferns,new(-17,-10),"Fern Hollow"),(Clearing.Stones,new(13,-15),"Ring of Stones"),(Clearing.OldBirch,new(16,12),"Fallen Birch") };
     internal static readonly (string Id,Vector2 At)[] Traces={("supper",new(-5,12)),("wool",new(7,3)),("prints",new(-7,0))};
+    // What the Pets may look into here besides the three traces: the fallen fruit and the quiet corners.
+    internal static readonly (string Id,DiscoveryKind Kind,Vector2 At,string Title)[] Finds=
+    { ("rowan",DiscoveryKind.Plant,new(-11.7f,9.7f),"Rowan berries"),("acorns",DiscoveryKind.Plant,new(16.4f,-.2f),"Acorns"),("apples",DiscoveryKind.Plant,new(-1.7f,-9.2f),"Golden apples"),
+      ("ferns",DiscoveryKind.Shelter,new(-15.5f,-9.2f),"Fern Hollow"),("ring",DiscoveryKind.Stone,new(11.5f,-13.8f),"Ring of Stones"),("fallen-birch",DiscoveryKind.Shelter,new(14.3f,12.6f),"Fallen Birch") };
+    internal static readonly System.Collections.Generic.Dictionary<Food,BerryKind> InHands=new()
+    { [Food.Rowan]=new("rowan","rowan berries","Rowan","d8402f","8a1f1a"),[Food.Acorn]=new("acorn","acorns","Oak","b98246","6f4a22"),[Food.Apple]=new("golden-apple","golden apples","Apple tree","f6c044","c07f1e") };
+    internal static string? Title(string id)
+    {
+        if(!id.StartsWith(WorldCatalog.Birches+"/"))return null;
+        string name=id[(WorldCatalog.Birches.Length+1)..];
+        foreach(var f in Finds)if(f.Id==name)return f.Title;
+        return FawnMission.Title(name);
+    }
     private static readonly Vector2[][] Paths=
     {
         NatureTerrain.SmoothPath(new(0,24),new(0,17),new(-2,9),new(0,2),new(3,-5),new(8,-11),new(13,-15)),

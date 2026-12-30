@@ -152,6 +152,7 @@ internal sealed class TamagochiWeatherPlay
                 Pose(TamagochiFindGesture.ShakeOff,time,1.4f);if(time>=1.4f)Finish(art,state);break;
         }
     }
+    private bool Drenched=>!AtRainbow && feeling<-.18f && (sky is SkyKind.Rain or SkyKind.Storm) && !Over;
     private bool Over=>sky is SkyKind.Rain or SkyKind.Storm && MeadowWeather.Rain<.3f;
     private static void Turn(CharacterBody3D actor,Vector3 way,float dt){way.Y=0;if(way.LengthSquared()>.01f)actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(way.X,way.Z),1-Mathf.Exp(-4*dt)),0);}
     private void Again(Node3D art){time=0;ImportedTamagochi.EndFindPose(art,this);}
@@ -161,10 +162,12 @@ internal sealed class TamagochiWeatherPlay
         Completed++;LastReason="Succeeded";nextTry=now+(feeling>.5f && sky is SkyKind.Rain or SkyKind.Fog or SkyKind.Wind ? 40 : 12);
         // Whoever loves it comes out to it again.
         if(feeling>.5f && !Over)answered=-1;
+        // And whoever hates to be wet looks for a roof again while it goes on pouring.
+        else if(Drenched){answered=-1;nextTry=now+20;}
         End(art,TamagochiActionOutcome.Success,"Had enough of the weather");
     }
     internal void Cancel(Node3D art,string reason="Interrupted",TamagochiActionOutcome result=TamagochiActionOutcome.Cancelled)
-    {if(!Active)return;LastReason=reason;nextTry=archFrom=now+15;End(art,result,reason);}
+    {if(!Active)return;LastReason=reason;nextTry=archFrom=now+15;if(Drenched)answered=-1;End(art,result,reason);}
     private void End(Node3D art,TamagochiActionOutcome result,string reason)
     {
         Active=false;route.ClearRoute();

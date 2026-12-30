@@ -5,6 +5,9 @@ namespace Mori;
 internal sealed class TamagochiDistress
 {
     private bool bounced, wokeWhileHeld, thrown;
+    // The side of a thing a thrown one has struck (a wall, a tree, a stone; not the ground), until it is asked for.
+    private Vector3? struck;
+    internal Vector3? TakeStrike(){var side=struck;struck=null;return side;}
     private float lying, reacting, wakeUpset, sulking, waterUpset;
 
     public bool Upset => bounced || lying>0 || reacting>0 || wakeUpset>0 || sulking>0 || waterUpset>0;
@@ -82,6 +85,7 @@ internal sealed class TamagochiDistress
         var hit=body.MoveAndCollide(travel);
         if (hit==null) return false;
         var normal=hit.GetNormal();
+        if(normal.Y<.6f && -velocity.Dot(normal)>1.2f)struck=normal;
         if (!bounced)
         {
             bounced=true;

@@ -72,8 +72,10 @@ internal sealed partial class AvatarWalk
         amplitude=Mathf.MoveToward(amplitude,grounded ? Mathf.Clamp(stepSpeed/2.4f+pivot,0,1) : 0,dt*5);
         jumpArms=Mathf.MoveToward(jumpArms,grounded ? 0 : 1,dt*7);
         runBlend=Mathf.MoveToward(runBlend,Mathf.SmoothStep(3.6f,5.4f,stepSpeed),dt*4);
-        // One gait cycle advances by its actual two-foot stride distance.
-        float cycleStride=Mathf.Lerp(.38f,.60f,runBlend)*amplitude*(carrying ? .76f : 1)*Mathf.Lerp(1,.82f,waterBlend);
+        // One gait cycle advances by its actual two-foot stride distance: calm steps when walking (about 4.5 in a second),
+        // quick ones when running (6.6), and long leaps in a dash (8). In water the legs push slowly and far.
+        float stride=Mathf.Lerp(Mathf.Lerp(.47f,.48f,runBlend),.72f,Mathf.SmoothStep(6,9.5f,stepSpeed));
+        float cycleStride=Mathf.Lerp(stride*(carrying ? .84f : 1),.46f,waterBlend)*amplitude;
         if(grounded) phase+=Mathf.Tau*(speed*dt+turnTravel)/(2*Mathf.Max(.18f,cycleStride)/.58f);
         Phrasing(dt,speed,grounded,verticalSpeed,carrying || busy || wading);
         Balance(dt,carrying);
@@ -96,7 +98,7 @@ internal sealed partial class AvatarWalk
                 Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,progress))-tangent*progress*(1-progress)*(1-2*progress);
             float roll=cycle<Contact ? Mathf.Lerp(-.065f,.13f,Mathf.Pow(cycle/Contact,2)) :
                 .13f-.195f*progress+Mathf.Sin(progress*Mathf.Tau)*Mathf.Lerp(.16f,.35f,runBlend);
-            Vector3 offset=new(0,lift*Mathf.Lerp(Mathf.Lerp(.12f,.34f,runBlend),.43f,waterBlend)*LegScale*amplitude,
+            Vector3 offset=new(0,lift*Mathf.Lerp(Mathf.Lerp(.12f,.34f,runBlend),.42f,waterBlend)*LegScale*amplitude,
                 travel*cycleStride*Contact/.58f);
             var sole=feet[side<0 ? 0 : 1];
             offset=Support(sole,body,suffix,offset,grounded && cycle<Contact && amplitude>.75f,dt);

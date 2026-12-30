@@ -44,6 +44,9 @@ public static class GardenArt
         (new(-6.95f,2.365f,-20.375f),new(2.1f,4.73f,2.55f)),
         (new(-9.05f,2.73f,-20.0f),new(2.1f,5.46f,3.3f)),
     };
+    // A flat stone in the water between the shore and the first rock: one short hop to it, one to the rock.
+    public static readonly Vector3 SteppingStone=new(.40f,.28f,-9.55f);
+    internal static readonly Vector3 FirstRockStep=new(-1.05f,.8f,-9.75f);
     // The incline keeps its endpoints; its tread is widened toward the mountain (away from the
     // balcony slab and the waterfall shelf above its north edge).
     public const float BalconyRampWidth=2.53f, BalconyRampSouthShift=.30f;
@@ -284,6 +287,10 @@ public static class GardenArt
             new(-11,7.13f,-17.48f),Vector3.One,WaterfallArt.InletMaterial());
         inlet.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         WaterfallArt.Build(root,new(-11,0,-16.64f),WaterfallArt.SheetMaterial());
+        {
+            var step=Surface(root,new CylinderMesh { TopRadius=.47f,BottomRadius=.60f,Height=.72f,RadialSegments=11,Rings=1 },SteppingStone+Vector3.Down*.36f,Vector3.One,strata);
+            step.Name="SteppingStone";step.Rotation=new(0,.4f,0);StoneCollision(step,climbable:true);
+        }
         foreach (var (center,size) in Ledges)
         {
             var terrace=Surface(root,TerraceMesh(size),center,Vector3.One,strata);
@@ -313,6 +320,16 @@ public static class GardenArt
             RockMass(root,new SphereMesh { RadialSegments=7,Rings=5 },at,scale,
                 new(0,shoulderIndex*57,0),strata,shoulderIndex++ +3);
         MountainInterior.Build(root,strata);
+        // The rock round the landing is cut open there and hollow: the stone guard goes on along the cut, and behind it
+        // nobody gets into the rock. The gap under the balcony rail is closed to small ones too.
+        foreach(var (at,size) in new[]{(new Vector3(-13.73f,BalconyLanding.Y+.275f,-20.95f),new Vector3(.50f,.55f,.66f)),(new Vector3(-12.83f,BalconyLanding.Y+.275f,-21.436f),new Vector3(2.30f,.55f,.40f))})
+            StoneCollision(Surface(root,new BoxMesh(),at,size,strata));
+        foreach(var (at,size) in new[]{(new Vector3(-13.73f,BalconyLanding.Y+1.2f,-20.95f),new Vector3(.50f,2.4f,.76f)),(new Vector3(-12.83f,BalconyLanding.Y+1.2f,-21.43f),new Vector3(2.30f,2.4f,.40f)),
+            (BalconyRail+Vector3.Down*.32f,new Vector3(4.08f,.40f,.50f))})
+        {
+            var guard=new StaticBody3D { Name="BalconyGuard",Position=at };guard.SetMeta("stone",true);guard.SetMeta("unclimbable",true);
+            guard.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=size } });root.AddChild(guard);
+        }
         // Shore reeds: one MultiMesh, same blades (and dragonfly perches) as before.
         var details = new RandomNumberGenerator { Seed = 731 };
         reedTips.Clear();

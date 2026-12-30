@@ -64,8 +64,8 @@ internal static class TamagochiSounds
             .22f*Mathf.Sin(Mathf.Tau*291*t))+.18f*n*Mathf.Exp(-t*95));
     private static readonly AudioStreamWav Angry=Render(.55f,(t,n)=>Mathf.Sin(Mathf.Pi*t/.55f)*(.38f*Mathf.Sin(Mathf.Tau*(350*t+10*Mathf.Sin(t*20)))+.08f*n));
     private static readonly AudioStreamWav Sniff=Render(.32f,(t,n)=>Mathf.Sin(Mathf.Pi*t/.32f)*(.45f*n+.18f*Mathf.Sin(Mathf.Tau*630*t)));
-    private static readonly AudioStreamWav Breath=SleepSound(false);
-    private static readonly AudioStreamWav Snore=SleepSound(true);
+    private static readonly AudioStreamWav Breath=SleepSound();
+    private static readonly AudioStreamWav Snore=SnoreSound();
 
     public static void Play(Node3D owner,string cue,float start=0)
     {
@@ -163,13 +163,56 @@ internal static class TamagochiSounds
     }
     private static readonly AudioStreamWav Stomp=Render(.16f,(t,n)=>Mathf.Exp(-t*38)*(.62f*Mathf.Sin(Mathf.Tau*(118*t-190*t*t))+.24f*n));
 
-    private static AudioStreamWav SleepSound(bool snore) => Render(.82f,(t,noise)=>
+    private static AudioStreamWav SleepSound() => Render(.82f,(t,noise)=>Mathf.Pow(Mathf.Sin(Mathf.Pi*t/.82f),1.6f)*noise*.20f);
+    // A small one snores: "khrrr" in, the palate fluttering faster and faster over a rising voice, a short stop, and a
+    // thin whistle out, "fyuu".
+    private const float SnoreSeconds=TamagochiVoicePolicy.SnoreSeconds;
+    internal static AudioStreamWav SnoreSound()
     {
-        float envelope=Mathf.Pow(Mathf.Sin(Mathf.Pi*t/.82f),1.6f);
-        float buzz=snore ? Mathf.Sin(Mathf.Tau*(109*t+18*t*t))*.29f+
-            Mathf.Sin(Mathf.Tau*214*t)*.12f : 0;
-        return envelope*(buzz+noise*(snore ? .13f : .20f));
-    });
+        float flutter=0,voice=0,whistle=0,last=0,low=0,band=0;
+        return Render(SnoreSeconds,(t,noise)=>
+        {
+            float dt=t-last;last=t;const float inEnds=.86f,outBegins=.98f;
+            if(t<inEnds)
+            {
+                float u=t/inEnds,loud=Mathf.SmoothStep(0,.22f,u)*(1-Mathf.SmoothStep(.86f,1,u))*(.55f+.45f*u);
+                flutter+=dt*(24+13*u);voice+=dt*(235+95*u);
+                // Every beat of the palate opens quickly and falls shut slowly; the rush of air is heard through it.
+                float beat=flutter-Mathf.Floor(flutter),open=Mathf.Exp(-beat*4.2f)*Mathf.SmoothStep(0,.07f,beat);
+                band+=dt*Mathf.Tau*1050*low;low+=dt*Mathf.Tau*1050*(noise*1.9f-band-.55f*low);
+                float throat=Mathf.Sin(Mathf.Tau*voice)*.42f+Mathf.Sin(Mathf.Tau*voice*2)*.26f+Mathf.Sin(Mathf.Tau*voice*3)*.17f+Mathf.Sin(Mathf.Tau*voice*5)*.08f;
+                return loud*(open*(throat*.95f+low*.85f)+noise*.05f);
+            }
+            if(t<outBegins)return 0;
+            float v=(t-outBegins)/(SnoreSeconds-outBegins),soft=Mathf.SmoothStep(0,.18f,v)*(1-Mathf.SmoothStep(.45f,1,v));
+            whistle+=dt*(1180-420*v+18*Mathf.Sin(t*38));
+            return soft*(Mathf.Sin(Mathf.Tau*whistle)*.17f+noise*.13f);
+        });
+    }
+
+    // A garden fountain: many small drops falling into a basin, each a short round "plip", over a light airy spray.
+    internal static AudioStreamWav FountainLoop=>fountainLoop??=LoopFountain();
+    private static AudioStreamWav? fountainLoop;
+    private static AudioStreamWav LoopFountain()
+    {
+        const int rate=22050;const float length=9;int count=(int)(rate*length);var random=new System.Random(4242);var sound=new float[count];
+        for(int d=0;d<1150;d++)
+        {
+            // A bubble closing under the water rings upwards; small ones are high and gone at once.
+            float size=(float)System.Math.Pow(random.NextDouble(),2.2),hz=2900-2150*size+260*(float)random.NextDouble(),fade=62-36*size,loud=(.035f+.15f*size)*(.4f+.6f*(float)random.NextDouble());
+            int at=random.Next(count),n=(int)(rate*.13f);float phase=0;
+            for(int i=0;i<n;i++){float t=i/(float)rate;phase+=Mathf.Tau*hz*(1+2.6f*t)/rate;sound[(at+i)%count]+=loud*Mathf.Min(1,t*900)*Mathf.Exp(-t*fade)*Mathf.Sin(phase);}
+        }
+        // The spray: bright noise without any low rumble, breathing slowly; it is worked through twice, so the end meets the beginning.
+        var noise=new float[count];for(int i=0;i<count;i++)noise[i]=(float)random.NextDouble()*2-1;
+        float low=0,slow=0;for(int pass=0;pass<2;pass++)for(int i=0;i<count;i++)
+        {
+            low+=(noise[i]-low)*.62f;slow+=(low-slow)*.30f;if(pass==0)continue;
+            float turn=i*Mathf.Tau/count;sound[i]+=(low-slow)*(.050f+.012f*Mathf.Sin(turn*3)+.008f*Mathf.Sin(turn*7+1));
+        }
+        var data=new byte[count*2];for(int i=0;i<count;i++){short v=(short)(Mathf.Clamp(sound[i],-1,1)*24000);data[2*i]=(byte)v;data[2*i+1]=(byte)(v>>8);}
+        return new AudioStreamWav{MixRate=rate,Format=AudioStreamWav.FormatEnum.Format16Bits,Data=data,LoopMode=AudioStreamWav.LoopModeEnum.Forward,LoopEnd=count};
+    }
 
     // A fire: a soft low rush and dry wood snapping now and then. The end runs into the beginning.
     internal static AudioStreamWav FireLoop=>fireLoop??=LoopFire();

@@ -61,16 +61,18 @@ public static class TamagochiSetDown
         return null;
     }
 
-    // The wanted point, else the area's nearest valid point, else the fallback (the player's own
-    // spot, the existing safe refusal). Never a point inside an obstacle when a valid one exists.
+    // The wanted point, else the area's nearest valid point if it is close by, else the player's own spot, else the
+    // nearest valid point however far it is. Never a point inside an obstacle when a valid one exists.
     public static TamagochiSetDownResult Choose(PhysicsDirectSpaceState3D space,TamagochiBodySize body,Vector3 wanted,ITamagochiSetDownArea area,
         Godot.Collections.Array<Rid> exclude,IReadOnlyList<Other> others,Vector3 fallback)
     {
         string? first=Check(space,body,wanted,area,exclude,others,out var floor);
         if(first==null)return new(floor,true,"");
         var near=area.Nearest(wanted);
-        if(Check(space,body,near,area,exclude,others,out var nearFloor)==null)return new(nearFloor,false,first+"; nearest valid point of "+area.Name);
+        bool valid=Check(space,body,near,area,exclude,others,out var nearFloor)==null,close=new Vector2(near.X-wanted.X,near.Z-wanted.Z).Length()<1.6f;
+        if(valid && close)return new(nearFloor,false,first+"; nearest valid point of "+area.Name);
         string? last=Check(space,body,fallback,area,exclude,others,out var fallbackFloor);
+        if(valid && last!=null)return new(nearFloor,false,first+"; nearest valid point of "+area.Name);
         return new(last==null ? fallbackFloor : fallback,false,first+(last==null ? "; set down at the player's spot" : "; no valid point, player's spot ("+last+")"));
     }
 }

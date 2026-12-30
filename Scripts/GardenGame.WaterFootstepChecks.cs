@@ -66,10 +66,11 @@ public partial class GardenGame
             await Shot("running");
             before=playerWaterSteps.Emitted;await Drive(40,Key.W);await Drive(40,Key.A);
             Check(playerWaterSteps.Emitted>before,"direction changes preserve footfall generation");await Shot("turning");
-            player.Position=GardenArt.Pond+new Vector3(GardenArt.PondRadius+1,0,0);verticalSpeed=0;
+            player.Position=GardenArt.Pond+new Vector3(GardenArt.PondRadius+.3f,0,4);verticalSpeed=0; // the open bank, beside the stepping stone
             await Drive(60);before=playerWaterSteps.Emitted;await Drive(55,Key.D);
             Check(playerWaterSteps.Emitted==before,"walking on dry ground generates no water rings");
             await Drive(180,Key.A);
+            GD.Print($"WATER_STEP at {player.Position}, wet {WaterArt.PlayerWet(zone,player.Position)}, rings {playerWaterSteps.Emitted-before}");
             Check(WaterArt.PlayerWet(zone,player.Position) && playerWaterSteps.Emitted>before,"entering from the bank starts effects only after real water footfalls");
             await Shot("entry");await Drive(190,Key.D);
             Check(!WaterArt.PlayerWet(zone,player.Position),"unchanged movement walks out of the pond normally");

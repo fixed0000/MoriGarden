@@ -105,12 +105,21 @@ internal partial class SandPrints : MultiMeshInstance3D
             shader_type spatial;
             render_mode unshaded,blend_mul,cull_disabled,shadows_disabled,depth_draw_never;
             varying float left;
-            void vertex(){left=INSTANCE_CUSTOM.x;}
+            varying flat float shoe;
+            void vertex(){left=INSTANCE_CUSTOM.x;shoe=INSTANCE_CUSTOM.y;}
             void fragment(){
                 vec2 p=(UV-.5)*2.0;
                 float r=length(p*vec2(1.0+.22*p.y,1.0));
                 float hollow=1.0-smoothstep(.50,.80,r);
                 float rim=smoothstep(.66,.82,r)*(1.0-smoothstep(.84,1.0,r));
+                if(shoe>.5){
+                    // A sole: the broad front, the heel, a narrower waist between them, and the grooves across.
+                    float front=length((p-vec2(0,.30))/vec2(.94,.66)),heel=length((p-vec2(0,-.58))/vec2(.74,.38)),waist=length((p-vec2(0,-.22))/vec2(.60,.42));
+                    float sole=min(front,min(heel,waist));
+                    hollow=1.0-smoothstep(.86,.97,sole);
+                    rim=smoothstep(.90,.98,sole)*(1.0-smoothstep(1.0,1.12,sole));
+                    hollow*=1.0-.34*smoothstep(.35,.75,sin(p.y*17.0))*(1.0-smoothstep(.62,.80,sole));
+                }
                 ALBEDO=mix(vec3(1.0),vec3(.66,.60,.52),hollow*left)+vec3(.10,.09,.07)*rim*left;
             }
             """}};
@@ -134,7 +143,7 @@ internal partial class SandPrints : MultiMeshInstance3D
             float strength=p.Age>=Lasts ? 0 : (1-Mathf.SmoothStep(Lasts*.55f,Lasts,p.Age))*(p.Washed<0 ? 1 : 1-p.Washed/.5f);if(strength<=0)continue;
             var up=new Vector3(CoastalCove.Height(p.At.X-.1f,p.At.Z)-CoastalCove.Height(p.At.X+.1f,p.At.Z),.2f,CoastalCove.Height(p.At.X,p.At.Z-.1f)-CoastalCove.Height(p.At.X,p.At.Z+.1f)).Normalized();
             Multimesh.SetInstanceTransform(live,new(new Basis(new Quaternion(Vector3.Up,up))*Basis.FromEuler(new(0,p.Yaw,0))*Basis.FromScale(new(p.Wide,1,p.Long)),p.At));
-            Multimesh.SetInstanceCustomData(live++,new(strength,0,0));
+            Multimesh.SetInstanceCustomData(live++,new(strength,p.Long>.4f ? 1 : 0,0));
         }
         Multimesh.VisibleInstanceCount=live;Live=live;
     }

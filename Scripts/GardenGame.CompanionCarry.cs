@@ -81,9 +81,10 @@ public partial class GardenGame
         smoothlyHeld=now;if(now!=null){now.PhysicsInterpolationMode=PhysicsInterpolationModeEnum.On;now.ResetPhysicsInterpolation();}
     }
 
-    // Leaving the expedition (or moving mid pickup/set-down) with a companion in the arms is not allowed.
+    // A companion in the arms comes along through every gate, home as well. Not in the middle of a pickup or a
+    // set-down, and not where a carried Pet may not go at all.
     private bool CarryBlocksRoute(string to) =>
-        heldCompanion!=null && (pickingItem || releasePose>0 || !WorldCatalog.Default.IsExpedition(to));
+        heldCompanion is {} member && (pickingItem || releasePose>0 || to is WorldCatalog.Cove or WorldCatalog.Shrine || to==WorldCatalog.Isle && !MarbleIsle.Welcomes(member.Pet.State));
 
     // A move between expedition areas keeps the same companion in the player's arms (the team is rebuilt
     // from the same roster, so the Tamagochi is found again by its id: no copy, no lost state).
@@ -92,6 +93,15 @@ public partial class GardenGame
     private void RestoreCarriedCompanion()
     {
         heldCompanion=null;
+        // Home from the expedition: the same Pet, no longer of a team, stays in the arms as what it is there.
+        if (carriedCompanionId is {} home && expeditionTeam==null && zone is GardenZone.Lobby or GardenZone.Garden or GardenZone.Academy or GardenZone.MarbleIsle)
+        {
+            carriedCompanionId=null;
+            if(home!="main"){carriedResidentId=home;return;}
+            petZone=zone;friend.Visible=true;MainLayer.Motion.Reset();heldTamagochi=MainLayer;MainLayer.PickUp();pickupTime=PickupDuration;pickingItem=false;
+            friend.Position=HandPosition()-Vector3.Up*TamagochiBody.CarryOffset(friend,true);friend.ResetPhysicsInterpolation();
+            return;
+        }
         if (carriedCompanionId is not {} id || expeditionTeam?.Members.FirstOrDefault(m=>m.Pet.Id==id) is not {} member) { carriedCompanionId=null; return; }
         carriedCompanionId=null;
         expeditionTeam.Hold(member);

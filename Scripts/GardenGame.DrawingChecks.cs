@@ -847,7 +847,7 @@ public partial class GardenGame
             Check(enrol is {LessonId:TamagochiLessonCatalog.Drawing,Level:3,Status:AcademyStudentStatus.Learning} && GardenResidents.All(e=>e.Data.Id!=b.Id),
                 "the Tamagochi is enrolled in drawing (booked level 3) and goes to its seat");
             CloseAcademyDesk();Notify("",0);
-            for(int i=0;i<160;i++)AcademyFrames(.05f);
+            for(int i=0;i<480 && pupilArrivals.ContainsKey(b.Id);i++)AcademyFrames(.05f); // from the desk at the entrance it is a longer way
             Check(!pupilArrivals.ContainsKey(b.Id),"the pupil reached its seat");
             int levelBefore=TamagochiAcademy.Level(B,TamagochiLessonCatalog.Drawing);
             StopDrawingClass(); // the class began while the pupil sat down: measure one whole round from its start

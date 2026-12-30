@@ -21,7 +21,7 @@ public partial class GardenGame
         sportsRecords=new RichTextLabel{Position=new(24,166),Size=new(568,280),ScrollActive=true};sportsRecords.AddThemeColorOverride("default_color",GardenArt.Ink);sportsRecords.AddThemeFontSizeOverride("normal_font_size",16);sportsCard.AddChild(sportsRecords);
         sportsMedals=new MedalShelf{Position=new(24,110),Size=new(272,46)};sportsCard.AddChild(sportsMedals);sportsMedals.Changed+=()=>{Save();SyncEggShells();};
         Text(sportsCard,"Click a jewel medal to wear it on the chest.",14,new(304,120,290,24),GardenArt.Ink);
-        button.Pressed+=()=>{var roster=ExpeditionRoster.Available(pet);sportsPetIds=roster.Select(p=>p.Id).ToArray();sportsPetPicker.Clear();foreach(var member in roster)sportsPetPicker.AddItem(member.State.Name);int selected=heldEgg?.Tamagochi is {} held ? roster.ToList().FindIndex(p=>ReferenceEquals(p.State,held)) : 0;if(roster.Count>0)sportsPetPicker.Select(Math.Max(0,selected));RefreshSportsCard();sportsCard.Show();sportsPetPicker.GrabFocus();};
+        button.Pressed+=()=>{CloseCardSections();var roster=ExpeditionRoster.Available(pet);sportsPetIds=roster.Select(p=>p.Id).ToArray();sportsPetPicker.Clear();foreach(var member in roster)sportsPetPicker.AddItem(member.State.Name);int selected=roster.ToList().FindIndex(p=>ReferenceEquals(p.State,CardPet));if(roster.Count>0)sportsPetPicker.Select(Math.Max(0,selected));RefreshSportsCard();sportsCard.Show();sportsPetPicker.GrabFocus();};
     }
     private void RefreshSportsCard()
     {

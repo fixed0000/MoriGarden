@@ -58,7 +58,7 @@ internal sealed class DiscoverySession
             ? TamagochiActionPhase.Approaching : TamagochiActionPhase.Executing,"Discovery: "+phase);
     }
     // From far away there is nothing to think about yet: first it comes nearer, though not right up to the thing.
-    internal const float ThinksWithin=3,WatchesWithin=4.2f;
+    internal const float ThinksWithin=3,WatchesWithin=2.2f;
     private Vector3 near;
     private void BeginThought(DiscoverySystem system)
     {

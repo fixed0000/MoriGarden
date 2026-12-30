@@ -348,7 +348,7 @@ public partial class GardenGame
                 "the Tamagochi is enrolled in singing (booked level 2) and leaves the player's world for its seat");
             CloseAcademyDesk();Notify("",0);
             // Its walk to the seat, then the class.
-            for(int i=0;i<160;i++)AcademyFrames(.05f);
+            for(int i=0;i<480 && pupilArrivals.ContainsKey(b.Id);i++)AcademyFrames(.05f);
             Check(!pupilArrivals.ContainsKey(b.Id),"the pupil reached its seat");
             int levelBefore=TamagochiAcademy.Level(B,TamagochiLessonCatalog.Singing);
             var classPhases=new List<string>();int maxVoices=0;bool attemptVoice=false;

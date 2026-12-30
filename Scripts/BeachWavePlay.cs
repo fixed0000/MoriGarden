@@ -10,6 +10,7 @@ namespace Mori;
 internal sealed class BeachWavePlay : MeadowPlay
 {
     private const float Dry=2.15f,Nearest=.42f,Gap=.34f;
+    // Now and then on a long afternoon, not again and again.
     private readonly Dictionary<string,float> readyAt=new(StringComparer.Ordinal);
     private readonly HashSet<string> told=new(StringComparer.Ordinal);
     private float clock,tick;
@@ -21,7 +22,7 @@ internal sealed class BeachWavePlay : MeadowPlay
     internal int Wonders { get; private set; }
     private readonly HashSet<string> wondered=new(StringComparer.Ordinal);
     internal BeachWavePlay(Node3D world,ExpeditionNavigation nav,IReadOnlyList<ExpeditionCompanion> team,DiscoverySystem finds,int seed):base(world,nav,team,finds,seed)
-    { foreach(var pet in team)readyAt[pet.Pet.Id]=8+10*(float)random.NextDouble(); }
+    { foreach(var pet in team)readyAt[pet.Pet.Id]=45+90*(float)random.NextDouble(); }
     // 0 = never by itself.
     internal static float Wish(string id,PetState pet)=>MeadowPuddlePlay.Wish(id,pet);
     private static float From(Vector3 at)=>at.X-CoastalCove.Shore(at.Z);
@@ -39,7 +40,7 @@ internal sealed class BeachWavePlay : MeadowPlay
                     string id=pet.Pet.Id;if(runners.Any(r=>r.Pet==pet) || clock<readyAt.GetValueOrDefault(id) || !Free(pet))continue;
                     // Once on a walk everybody stops before the shining sea, also who would never go near the water.
                     if(BeachWaves.Glow>.6f && !wondered.Contains(id) && random.NextDouble()<.10f && Place(pet) is {} view){Marvel(pet,view);break;}
-                    float wish=Wish(id,pet.Pet.State);if(random.NextDouble()<wish*(runners.Count>0 ? .35f : .12f) && Place(pet) is {} spot){Join(pet,spot);break;}
+                    float wish=Wish(id,pet.Pet.State);if(random.NextDouble()<wish*(runners.Count>0 ? .06f : .015f) && Place(pet) is {} spot){Join(pet,spot);break;}
                 }
         }
         foreach(var runner in runners.ToArray())Play(runner,dt);
@@ -49,7 +50,7 @@ internal sealed class BeachWavePlay : MeadowPlay
     private void Join(ExpeditionCompanion pet,Vector3 spot)
     {
         var runner=Begin(pet,"playing with the waves","Play","waves","The waves run up the sand","Wants to run from them");
-        runner.Stage=Stage.Notice;runner.Spot=spot;runner.Turn=2+random.Next(3);Visits++;
+        runner.Stage=Stage.Notice;runner.Spot=spot;runner.Turn=2+random.Next(2);Visits++;
     }
     internal bool SendToGlow(ExpeditionCompanion pet){if(!Free(pet) || Place(pet) is not {} spot)return false;Marvel(pet,spot);return true;}
     private void Marvel(ExpeditionCompanion pet,Vector3 spot)
@@ -152,6 +153,6 @@ internal sealed class BeachWavePlay : MeadowPlay
     {
         var pet=runner.Pet;var state=pet.Pet.State;string id=pet.Pet.Id;state.EnjoyPlay(9,"waves",EventId("waves",pet));
         if(told.Add(id)){state.History.Record(TamagochiMemoryKind.Pleasant,"wave-tag",nav.Area,"Played tag with the waves.",.65f,.45f);finds.Tell(state.Name+" · Played tag with the waves!",TamagochiFindFeeling.Loves);}
-        readyAt[id]=clock+30+30*(float)random.NextDouble();Finish(runner,"Played tag with the waves",1);
+        readyAt[id]=clock+240+240*(float)random.NextDouble();Finish(runner,"Played tag with the waves",1);
     }
 }

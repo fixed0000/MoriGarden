@@ -115,6 +115,8 @@ internal sealed class ExpeditionNavigation : ITamagochiRoutePlanner
         for(int i=1;i<path.Count;i++)if(CrossingBetween(path[i-1],path[i],.1f) is {} link)return link.Way;
         return null;
     }
+    // In the water, deep enough to float, with nothing standing there.
+    internal bool InWater(Vector3 at)=>at.IsFinite() && bounds.HasPoint(new(at.X,at.Z)) && water.Depth(new(at.X,at.Z))>.015f && ClearWaterLine(at with { Y=water.LevelAt(new(at.X,at.Z))-.08f });
     // Standing on a structure above the water.
     internal ExpeditionCrossing? CrossingUnder(Vector3 at,float feet)
     {

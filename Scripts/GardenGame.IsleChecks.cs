@@ -54,7 +54,7 @@ public partial class GardenGame
             GD.Print($"ISLE LIFE: walked {walked:0} m, farthest {worst:0.0}, height {lowest:0.00}..{highest:0.00}, places {string.Join(" ",been.Select(b=>b.Key+" "+b.Value.Count))}, together {social}, does {string.Join(", ",does.OrderBy(d=>d))}");
             Check(worst<MarbleIsle.Edge+.4f && lowest>-.2f,"In two and a half minutes nobody left the island");Check(been.Values.All(b=>b.Count>=4) && walked>60,"Everybody moves about");Check(social,"They meet each other here too");
             // Somebody hungry finds a fruit under one of the two small trees and eats it.
-            var trees=GardenTrees;Check(trees.Length==2 && trees.All(t=>t.CanShake),"Two fruit trees bear fruit");foreach(var t in trees)t.Shake();
+            var trees=GardenTrees;Check(trees.Length==4 && trees.All(t=>t.CanShake),"The four fruit trees bear fruit");foreach(var t in trees)t.Shake();
             foreach(var n in names){Node(n).Tamagochi!.Fullness=22;Node(n).Tamagochi!.Energy=90;}
             bool dropped=false,meal=false;float before=names.Sum(n=>Node(n).Tamagochi!.Fullness);string eater="";
             for(int i=0;i<120*60 && eater=="";i++)
@@ -69,11 +69,11 @@ public partial class GardenGame
             var wonders=world.GetNode<IsleWonders>("IsleWonders");wonders.SetProcess(false);int leaps=wonders.Leaps;float top=-9,close=99;
             for(int i=0;i<90*30;i++){wonders.Advance(1/30f,0);if(wonders.Dolphin is {} d){top=Math.Max(top,d.Y);close=Math.Min(close,Far(d));}}
             Check(wonders.Leaps>leaps && top>.6f && close>MarbleIsle.Edge+3 && wonders.Lights==0,$"By day dolphins leap ({wonders.Leaps-leaps} times, {top:0.0} m high, never nearer than {close:0} m)");
-            var rail=new Vector3(17.4f,0,0);bool Sees(Vector3 p)=>TamagochiPerception.Check(Node("Fern"),p,observerPosition:rail).Visible;Check(Sees(MarbleIsle.SeaFocus(rail)),"The sea can be seen between the posts of the balustrade");
-            var gazer=Node("Fern");gazer.Position=new(16.6f,.02f,.6f);var watch=new TamagochiGardenObservation();watch.Bind(world,WorldCatalog.Isle,"check",1000);watch.Bind(world,WorldCatalog.Isle,"check",1100);Check(watch.Targets(gazer).Any(t=>t.Kind==GardenObservationKind.Sea),"The Pets find the sea worth watching");
+            var rail=new Vector3(MarbleIsle.Edge-1,0,0);bool Sees(Vector3 p)=>TamagochiPerception.Check(Node("Fern"),p,observerPosition:rail).Visible;Check(Sees(MarbleIsle.SeaFocus(rail)),"The sea can be seen between the posts of the balustrade");
+            var gazer=Node("Fern");gazer.Position=new(MarbleIsle.Edge-1.8f,.02f,.6f);var watch=new TamagochiGardenObservation();watch.Bind(world,WorldCatalog.Isle,"check",1000);watch.Bind(world,WorldCatalog.Isle,"check",1100);Check(watch.Targets(gazer).Any(t=>t.Kind==GardenObservationKind.Sea),"The Pets find the sea worth watching");
 wonders.LeapNow(Mathf.Pi/2);for(int i=0;i<20;i++)wonders.Advance(1/30f,0);Check(wonders.Catch(rail) is {} eye && eye.DistanceTo(wonders.Dolphin!.Value)<.01f && Sees(eye) && wonders.Catch(-rail)==null,"Whoever looks out over the sea there follows the dolphin with the eyes");
             for(int i=0;i<12*30;i++)wonders.Advance(1/30f,0);leaps=wonders.Leaps;for(int i=0;i<60*30;i++)wonders.Advance(1/30f,1);
-            Check(wonders.Catch(rail) is {} far && far.Y<0 && Sees(far),"and at night the nearest light");Check(wonders.Lights==4 && wonders.LightPlaces.All(p=>Far(p)>MarbleIsle.Edge+3 && Far(p)<45) && wonders.Leaps<=leaps+4,"By night a light drifts out for each of the four who live here");
+            Check(wonders.Catch(rail) is {} far && far.Y<0 && Sees(far),"and at night the nearest light");Check(wonders.Lights==4 && wonders.LightPlaces.All(p=>Far(p)>MarbleIsle.Edge+3 && Far(p)<MarbleIsle.Edge+26.6f) && wonders.Leaps<=leaps+4,"By night a light drifts out for each of the four who live here");
             for(int i=0;i<10*30;i++)wonders.Advance(1/30f,0);Check(wonders.Lights==0,"In the morning the lights are gone");wonders.SetProcess(true);
             Save();var saved=SaveStore.Load(savePath,out _);Check(saved.GardenEggs.Count(e=>e.Home==WorldCatalog.Isle)==4 && saved.GardenEggs.Single(e=>e.Id=="isle-e").Home==null,"The save remembers who lives where");
             Go("isle-plaza");await Steps(2);Go("plaza-garden");await Steps(4);Check(GardenResidents.Select(e=>e.Tamagochi!.Name).SequenceEqual(new[]{"Grim"}) && NavigationContext.Garden.GardenPond,"Back in Mori Garden its own rules hold and Lily has moved out");

@@ -52,4 +52,6 @@ public sealed class EggShellHalfState
     public WorldPoint Rotation {get;set;}
     public string? OwnerId {get;set;}
     public double? WornAtSeconds {get;set;}
+    // How grown its owner was when putting it on; once grown further in it, it belongs to them.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? WornAs {get;set;}
 }
