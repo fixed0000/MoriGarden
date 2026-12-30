@@ -19,7 +19,7 @@ internal partial class StadiumBroadcast : Control
     private static readonly Color Navy=new("15395a"),Gold=new("f6c445"),White=new("fff8df");
     private void Caption(string text,Vector2 at,int size,Color color,HorizontalAlignment alignment=HorizontalAlignment.Left,float width=-1)
     {
-        var font=ThemeDB.FallbackFont;DrawStringOutline(font,at,text,alignment,width,size,3,new("10243c"));DrawString(font,at,text,alignment,width,size,color);
+        text=Words.In(text);var font=ThemeDB.FallbackFont;DrawStringOutline(font,at,text,alignment,width,size,3,new("10243c"));DrawString(font,at,text,alignment,width,size,color);
     }
     private void Bar(Rect2 rect,float value,Color fill)
     {

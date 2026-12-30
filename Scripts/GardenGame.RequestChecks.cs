@@ -52,6 +52,7 @@ public partial class GardenGame
             else if(part is "gait")await AskGait();
             else if(part is "sounds"){TamagochiSounds.SnoreSound().SaveToWav(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"snore.wav"));TamagochiSounds.FountainLoop.SaveToWav(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"fountain.wav"));Asked(true,"Written");}
             else if(part is "prints")await AskPrints();
+            else if(part is "words")await AskWords();
             else if(part is "dawn")await AskDawn();
             else if(part is "isle")await AskIsle();
             else if(part is "busy")await AskBusy();

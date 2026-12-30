@@ -1,0 +1,2238 @@
+# ---- The film at the beginning (its words are Russian in the code) ----
+Опоздал. Мама будет злиться…	おそくなった。母さん、怒るだろうな…
+Ну и морока…	めんどくさい…
+И каникулы кончились. Завтра в школу.	休みも終わりか。明日から学校だ。
+Всё-таки как уезжаешь из Токио, за окном ничего не видно.	やっぱり東京を出ると、窓の外、なんにも見えないな。
+Почему не объявили станцию?	なんで駅のアナウンスがないんだ？
+Мне же не до конечной!	終点まで行くつもりじゃないのに！
+Где я?..	ここ、どこ…？
+Esc   Skip	Esc   スキップ
+# ---- Menu ----
+Mori: Garden Adventure	モリ：庭のぼうけん
+Mori · Garden Adventure	モリ · 庭のぼうけん
+Continue	つづきから
+New Garden	あたらしい庭
+Load Game	ロード
+Save Game	セーブ
+Settings	設定
+Controls	操作
+Exit Game	ゲームを終わる
+Resume	つづける
+Title Screen	タイトルへ
+Paused	ひとやすみ
+Back	もどる
+Close	とじる
+Cancel	やめる
+Exit	出る
+Today in the garden	きょうの庭
+A new garden	あたらしい庭
+Keep it and Begin Anew	いまの庭を残して、はじめる
+Overall Volume	全体の音量
+Music Volume	音楽の音量
+Gardener	庭のひと
+Hero	男の子
+Heroine	女の子
+the hero	男の子
+the heroine	女の子
+Render Distance	見える距離
+Low	低い
+Medium	ふつう
+High	高い
+Ultra	最高
+Exploration indicators	発見のしるし
+Fullscreen	フルスクリーン
+Language	ことば
+Moving	うごく
+Things	もの
+Always	いつでも
+On an expedition	おでかけのとき
+Walk	あるく
+Run	はしる
+Jump	ジャンプ
+Dash	ダッシュ
+Space	Space
+Right mouse, I J K L	右クリック・IJKL
+Look around	見まわす
+Mouse wheel	ホイール
+Come closer	近づく
+Look ahead again	正面を向く
+Pick up, put down, use	持つ・置く・つかう
+Stroke, ask for help	なでる・たのむ
+Call	よぶ
+X (hold)	X（長押し）
+Rock an egg	たまごをゆらす
+About Mori	モリのこと
+Inventory	もちもの
+Put fruit in the bag	くだものをしまう
+Offer fruit	くだものをあげる
+Offer Heart Fruit	ハートの実をあげる
+Take eggshells off	からをはずす
+Call, wait, follow	よぶ・まつ・ついてくる
+Look at a find together	いっしょに見る
+Journal and map	日記と地図
+Photo	写真
+Hide and seek	かくれんぼ
+Music on or off	音楽 オン・オフ
+Pause	ポーズ
+Every save slot is in use, and your present garden would be lost. Save over a slot you no longer need first, then come back.	セーブの場所がいっぱいで、このままではいまの庭が消えてしまいます。いらない場所に上書きしてから、もう一度どうぞ。
+One egg, an empty field and a whole life ahead.	たまごがひとつ、まっさらな野原、これからはじまる毎日。
+Your present garden with {0} is not lost: it is kept in slot {1:d}, and Load Game brings it back.	{0}のいるいまの庭はなくなりません。スロット{1}に残り、「ロード」でいつでももどれます。
+Your present garden could not be written to a slot, so nothing was changed.	いまの庭をセーブできなかったので、何も変えていません。
+A new garden. The old one is kept in slot {0:d}.	あたらしい庭です。前の庭はスロット{0}にあります。
+Garden time {0}	庭の時間 {0}
+Garden {0:d}	庭 {0}
+Tamagochi Academy {0:d}	タマゴチ学園 {0}
+{0:d} Pets	ペット{0}匹
+{0:d} Pet	ペット{0}匹
+{0:d} stars	スター{0}
+{0:d} star	スター{0}
+An egg	たまご
+Egg	たまご
+Waiting to be rocked	ゆらしてほしそう
+An egg is waiting for you	たまごがまっています
+Slot {0:d}	スロット{0}
+Empty	からっぽ
+Load Slot	ここをロード
+Save to Slot	ここにセーブ
+Saved to slot {0:d}.	スロット{0}にセーブしました。
+Could not write this save slot.	ここにはセーブできませんでした。
+This save slot could not be loaded.	このデータはロードできませんでした。
+Loaded slot {0:d}.	スロット{0}をロードしました。
+Could not save the game. Check access to the save folder.	セーブできませんでした。セーブ用フォルダーを確かめてください。
+Could not save display settings.	画面の設定を保存できませんでした。
+This model could not be loaded.	このモデルは読みこめませんでした。
+Exit safely	安全に終わる
+SAVE PROTECTED	セーブを守りました
+No garden was replaced. Autosave is disabled.	庭は何も変わっていません。オートセーブは止まっています。
+Keep the original files and recover a verified copy.	元のファイルを残し、確かめたコピーから復元してください。
+The main save could not be read. A backup was loaded.	セーブが読めなかったので、予備のデータをロードしました。
+The garden could not be loaded. Original files were kept; no replacement Tamagochi was created. Recover a verified copy before saving.	庭をロードできませんでした。元のファイルはそのままで、代わりのタマゴチも作っていません。セーブの前に、確かめたコピーから復元してください。
+# ---- Hints at the edge ----
+Right mouse drag / IJKL: Camera	右ドラッグ・IJKL：カメラ
+C: Recenter	C：正面へ
+WASD Move	WASD いどう
+Shift Run	Shift はしる
+Space Jump	Space ジャンプ
+Ctrl Dash	Ctrl ダッシュ
+B Inventory	B もちもの
+N Journal	N 日記
+M Music	M 音楽
+P Photo	P 写真
+O Hide and seek	O かくれんぼ
+Esc Pause	Esc ポーズ
+Q Cheer	Q おうえん
+Esc Leave competition	Esc 大会を出る
+Between bouts: Enter to continue	試合の合間：Enterでつぎへ
+Choose a Tamagochi and competition	タマゴチと競技をえらんでください
+Tab / arrows Navigate	Tab・矢印 えらぶ
+Enter Choose	Enter きめる
+Esc Back	Esc もどる
+Tab / arrows  move     Enter  choose     Esc  back	Tab・矢印 えらぶ     Enter きめる     Esc もどる
+Explore freely	自由に歩けます
+Your Pets wait at the gate	ペットたちは門でまっています
+Mori is here	モリはここ
+Mori is in another area	モリは別の場所
+To {0}	{0}へ
+{0:d} FPS	{0} FPS
+# ---- What E does ----
+E: Take fruit	E：くだものをとる
+E: Tamagochi Race / Tamagochi Karate	E：タマゴチレース・タマゴチからて
+E: Set {0} down	E：{0}をおろす
+E: Set {0} down or throw while moving	E：{0}をおろす・動きながら投げる
+Carrying {0}: take them home or to the Tamagochi Academy	{0}をだっこ中：家か、タマゴチ学園へ
+E: Set down or throw {0}	E：{0}をおろす・投げる
+E: Set down or throw	E：おろす・投げる
+E: Set down	E：おろす
+E: Release	E：はなす
+Hold X: Rock egg ({0})	X長押し：たまごをゆらす（{0}）
+Face a free Tamagochi to offer the eggshell	手のあいたタマゴチに向くと、からをあげられます
+Face a Tamagochi to offer the {0}	タマゴチに向くと、{0}をあげられます
+Face a Tamagochi to offer the {0}.	タマゴチに向くと、{0}をあげられます。
+E: Egg Shop	E：たまごや
+E: Open Tamagochi Machine	E：タマゴチマシンをひらく
+E: Take {0}	E：{0}をもらう
+E: Take the {0} back	E：{0}をとりもどす
+E: Lay the {0} down here	E：{0}をここにおく
+E: Add wood	E：まきをくべる
+E: Light the campfire	E：たき火をつける
+R: Make camp	R：キャンプする
+E: Pick {0}	E：{0}をつむ
+E: Pick up {0}	E：{0}を持ちあげる
+E: Pick up egg	E：たまごを持ちあげる
+E: Pick up fruit	E：くだものをひろう
+E: Release fruit	E：くだものをはなす
+G: Store in bag	G：かばんにしまう
+Face a Tamagochi to hand over animal	タマゴチに向くと、動物をわたせます
+E: Release animal	E：動物をはなす
+E: Start race	E：レースをはじめる
+E: Shake tree	E：木をゆらす
+F: Pet {0}	F：{0}をなでる
+V: Take Heart Fruit	V：ハートの実を出す
+H: Take fruit from bag	H：かばんからくだものを出す
+Q: Call Mori	Q：モリをよぶ
+E: Class desk ({0}: enrol {1})	E：教室のうけつけ（{0}：{1}を入学させる）
+E: Talk to {0} at the class desk	E：うけつけの{0}と話す
+E: Observe class	E：授業を見る
+E: {0} ({1} is on the exam table)	E：{0}（{1}は診察台の上）
+E: {0} (hand {1} over for an exam)	E：{0}（{1}をみてもらう）
+E: Talk to {0}	E：{0}と話す
+Observing the class. E or Escape: stop observing.	授業を見ています。EかEscでやめます。
+T: Remove head shell	T：頭のからをはずす
+Y: Remove lower shell	Y：下のからをはずす
+Head shell settled	頭のからはなじんでいる
+Lower shell settled	下のからはなじんでいる
+E: Befriend {0}	E：{0}となかよくなる
+Animal bag {0}/{1}	動物のかばん {0}/{1}
+E: Greet {0}	E：{0}にあいさつ
+Approach slowly and stay nearby	ゆっくり近づいて、そばにいてください
+F: Ask a Tamagochi	F：タマゴチにたのむ
+Let the animal settle	落ちつくまでまってください
+# ---- What is told ----
+Welcome back to the garden.	庭へおかえりなさい。
+Pick up the egg with E. Hold X to rock it, then set it down.	Eでたまごを持ちあげ、Xの長押しでゆらしてから、おろしてください。
+Press E near a Tamagochi to pick it up. Walk through an arch to change areas.	タマゴチのそばでEを押すと、だっこできます。アーチをくぐると、別の場所へ行けます。
+{0} formed a cocoon. Give it a quiet moment to grow.	{0}がまゆになりました。育つあいだ、そっとしておいてください。
+{0} formed a cocoon once more. Give it a quiet moment to grow.	{0}がもう一度まゆになりました。育つあいだ、そっとしておいてください。
+{0} took the Chaos form! {1} type and {2} stay with it.	{0}がカオスのすがたになりました！ {1}タイプと{2}はそのままです。
+{0} grew up! {1} type	{0}がおとなになりました！ {1}タイプ
+{0} grew up! {1} type, good at a little of everything	{0}がおとなになりました！ {1}タイプ、なんでもすこしずつ得意
+The egg hatched! Meet {0}.	たまごがかえりました！ {0}です、よろしくね。
+The shell cracked. A new Tamagochi hatched!	からがわれて、あたらしいタマゴチが生まれました！
+{0} reached second evolution.	{0}が二度目の進化をしました。
+{0} was thrown.	{0}を投げました。
+You set {0} down.	{0}をおろしました。
+You picked up {0}. E: set down.	{0}をだっこしました。E：おろす
+You picked up {0}. E: set down, or throw while moving.	{0}をだっこしました。E：おろす・動きながら投げる
+Hold X to rock the egg. E to set it down or throw while moving.	Xの長押しでたまごをゆらします。Eでおろす・動きながら投げる。
+{0} bumped into a rock and is upset.	{0}は岩にぶつかって、しょんぼりしています。
+Animal thrown.	動物を投げました。
+Fruit thrown.	くだものを投げました。
+You set down the fruit.	くだものをおきました。
+Race cancelled.	レースをやめました。
+You set the animal down here.	動物をここにおろしました。
+Picked up {0}. Bring it to Mori and press E.	{0}をだっこしました。モリのところへ行ってEを押してください。
+Face Mori to offer the fruit.	モリに向くと、くだものをあげられます。
+Fruit stored in the bag.	くだものをかばんにしまいました。
+Face a Tamagochi to offer the Heart Fruit.	タマゴチに向くと、ハートの実をあげられます。
+Face a Tamagochi to offer the bag fruit.	タマゴチに向くと、くだものをあげられます。
+{0} heard your call.	{0}に声がとどきました。
+The Tamagochi heard your call.	タマゴチに声がとどきました。
+{0} is wary of you and keeps away. Be kind to it for a while.	{0}はあなたを警戒して、近づきません。しばらくやさしくしてあげてください。
+{0} is not ready to come when called. Try feeding or hugging it.	{0}はまだ、よんでも来てくれません。ごはんをあげたり、だきしめたりしてみてください。
+{0} pulls it back. Not so fast!	{0}がひっこめました。あわてない、あわてない！
+{0} gave you {1}!	{0}が{1}をくれました！
+N: Gifts {0:d} of {1:d}	N：おくりもの {0}/{1}
+The fire is burning. Stay near it and the Pets will gather around.	火がつきました。そばにいると、ペットたちが集まってきます。
+You added some wood.	まきをくべました。
+You picked {0}. Face a Pet to offer them.	{0}をつみました。ペットに向くと、あげられます。
+{0} is playing with the {1}.	{0}は{1}で遊んでいます。
+{0} threw the {1} away.	{0}は{1}をぽいっとしました。
+{0} learned from the animal.	{0}は動物からまなびました。
+{0} does not like this fruit.	{0}はこのくだものが好きではありません。
+{0} is full and threw the fruit away.	{0}はおなかいっぱいで、くだものをぽいっとしました。
+{0} ate the {1}.	{0}は{1}を食べました。
+{0} ate the fruit. Stamina progress increased.	{0}はくだものを食べました。スタミナがすこし育ちました。
+There is not enough room to put the shell down here.	ここはせまくて、からをおけません。
+Face a free Tamagochi to offer the shell. E: set down or throw.	手のあいたタマゴチに向くと、からをあげられます。E：おろす・投げる
+{0} did not want the meal interrupted.	{0}は食事のじゃまをされたくなかったようです。
+{0} is wary of you, but held still.	{0}は警戒しながらも、じっとしていました。
+{0} enjoyed being petted.	{0}はなでられて、うれしそうです。
+Name saved: {0}	名前をつけました：{0}
+{0} put on the {1}.	{0}は{1}をかぶりました。
+{0} decided not to wear the {1}.	{0}は{1}をつけないことにしました。
+That half is not being worn.	そのからは、つけていません。
+This shell has settled in and can no longer be removed normally.	このからはすっかりなじんで、もうふつうにははずせません。
+Removed the {0}. E: set down; face another Tamagochi to offer.	{0}をはずしました。E：おろす。ほかのタマゴチに向くと、あげられます。
+Set {0} down before leaving.	出る前に、{0}をおろしてください。
+Set {0} down before leaving the expedition.	おでかけを終える前に、{0}をおろしてください。
+Leave Tamagochi and carried items in the garden before exploring.	おでかけの前に、タマゴチと持っているものを庭においてください。
+Leave {0} at the class desk, or carry them home.	{0}は教室のうけつけにあずけるか、家へつれて帰ってください。
+Carry {0} back to the garden before setting them down.	{0}は庭へつれて帰ってから、おろしてください。
+{0} stops before the gate. The island waits for a kinder heart.	{0}は門の前で立ちどまりました。島は、もっとやさしい心をまっています。
+{0} can only be carried between the garden, the plaza and the Tamagochi Academy.	{0}をつれて行けるのは、庭と広場とタマゴチ学園だけです。
+This Tamagochi	このタマゴチ
+the Tamagochi	タマゴチ
+{0} seems unwell ({1}). The doctor at the Tamagochi Academy can help.	{0}は具合が悪そうです（{1}）。タマゴチ学園のお医者さんにみてもらいましょう。
+{0} got over the {1}.	{0}の{1}がなおりました。
+Another time.	またこんど。
+Expedition cancelled.	おでかけをやめました。
+You stay here for now.	しばらくここにいます。
+{0} finds no way to you. Go back for it: call from nearer, or carry it.	{0}は道がわかりません。むかえに行って、近くでよぶか、だっこしてあげてください。
+Waiting for {0}	{0}をまっています
+Waiting for everybody	みんなをまっています
+Not now.	いまはだめ。
+# ---- The academy ----
+GARDEN PLAZA	ガーデン広場
+TAMAGOCHI ACADEMY	タマゴチ学園
+Doctor's Office	お医者さん
+Open · Health Center	ほけん室 · あいてます
+Lesson board	じかんわり
+CLASS DESK	うけつけ
+Observe class	授業を見学
+Exam spot	しんさつ台
+HEALTH CENTER	ほけん室
+In class	授業中
+TAMAGOCHI ACADEMY · CLASS DESK	タマゴチ学園 · うけつけ
+Pupils	生徒
+Talk	話す
+Schedule	じかんわり
+Seats	せき
+Observe Class	授業を見学
+Check Lesson	授業をしらべる
+Hand Tamagochi Over	タマゴチをあずける
+Take Tamagochi	おむかえ
+Now teaching: {0} ({1}, up to level {2:d}).	いまの授業：{0}（{1}、レベル{2}まで）。
+The schedule changes in {0}. Free seats: {1:d} of {2:d}. Lessons are free.	あと{0}で授業が変わります。あいているせき：{1}／{2}。授業はむりょうです。
+Hello! Would {0} like to join the {1} lesson? Check Lesson tells you, Hand Tamagochi Over enrols.	こんにちは！{0}も{1}の授業を受けてみますか？「授業をしらべる」でたしかめて、「タマゴチをあずける」で入学です。
+Hello! I keep the class register. Ask me about the schedule, the seats or our pupils.	こんにちは！出席簿の係です。じかんわり、せき、生徒のこと、なんでもきいてください。
+Current lesson: {0}	いまの授業：{0}
+next change in {0}	あと{0}で交代
+Seats: {0:d} of {1:d} taken	せき：{1}のうち{0}がうまっています
+Seat {0:d}: {1}	せき{0}：{1}
+{0} level {1:d}	{0} レベル{1}
+learning {0:d}% ({1} left)	勉強中 {0}%（あと{1}）
+finished, ready to go home	おわりました。おむかえをどうぞ
+No pupils at the moment.	いま生徒はいません。
+Confirm Enrolment	入学をきめる
+Carry a Tamagochi to the desk first.	まずタマゴチをうけつけまでだっこしてきてください。
+{0} will learn {1} (level {2:d}) for {3:d} minutes.	{0}は{1}（レベル{2}）を{3}分間ならいます。
+Pupils stay until the lesson ends. Confirm Enrolment to hand them over.	生徒は授業がおわるまでのこります。「入学をきめる」であずけられます。
+Thank you! {0} is coming to class.	ありがとう！{0}は教室へ行きます。
+The lesson changed just now. Please check the new lesson.	ちょうど授業が変わりました。新しい授業をたしかめてください。
+{0} goes to seat {1:d} for {2} (level {3:d}). Come back in {4:d} minutes.	{0}は{1}番のせきで{2}（レベル{3}）を受けます。{4}分後に来てください。
+{0} joined the {1} lesson.	{0}が{1}の授業に入りました。
+All right, maybe another time.	わかりました。また今度ですね。
+Carry a Tamagochi to the desk to check the lesson for it.	授業をしらべるには、タマゴチをうけつけまでだっこしてきてください。
+Yes! {0} can join {1} now and will learn level {2:d} of {3:d}.	はい！{0}はいま{1}を受けられます。全{3}レベルのうち、レベル{2}です。
+No pupil selected.	生徒がえらばれていません。
+Your hands are full.	手がふさがっています。
+{0} learned {1}! Carry them home to the garden.	{0}は{1}をおぼえました！庭までだっこして帰りましょう。
+a lesson	授業
+{0} finished the {1} lesson! Collect them at the Tamagochi Academy.	{0}の{1}の授業がおわりました！タマゴチ学園へおむかえに行きましょう。
+Teacher Lumi	ルミ先生
+Lesson finished!	授業はおしまい！
+Today: {0}	きょう：{0}
+Class in session	授業中
+{0:d} learning	{0}匹が勉強中
+Waiting for pupils	生徒をまっています
+Now: {0}\nNext change {1}\nSeats {2:d}/{3:d}	いま：{0}\n交代まで {1}\nせき {2}／{3}
+The examination was stopped.	しんさつを中止しました。
+Lessons are free. Every finished lesson teaches one level.	授業はむりょうです。1回おわるごとに、レベルが1つ上がります。
+Flute, Singing, Drawing and Dancing take turns: the lesson changes every thirty minutes.	ふえ、うた、おえかき、ダンスのじゅんばんで、30分ごとに変わります。
+A pupil stays in class until the lesson is over, then you can take it home.	生徒は授業がおわるまで教室にいます。そのあとつれて帰れます。
+Singing, Drawing and Dancing have five levels. A Tamagochi can come back until it reaches level five.	うた、おえかき、ダンスは5レベルまで。レベル5になるまで、何度でも通えます。
+You can watch the class from the bench at the back.	うしろのベンチから授業を見学できます。
+Now: {0} (up to level {1:d}). Next: {2} in {3}.	いま：{0}（レベル{1}まで）。つぎは{3}後に{2}。
+The lessons take turns every {0:d} minutes; each lesson lasts {1:d} minutes.	授業は{0}分ごとに交代で、1回{1}分です。
+The class is full right now ({0:d} pupils).	いまは満員です（生徒{0}匹）。
+{0:d} of {1:d} seats are free.	{1}のせきのうち{0}があいています。
+{0} learns {1} level {2:d} ({3:d}%).	{0}は{1}レベル{2}を勉強中（{3}%）。
+{0} finished {1} and is ready to go home.	{0}は{1}をおえて、おむかえをまっています。
+Flute	ふえ
+Singing	うた
+Drawing	おえかき
+Dancing	ダンス
+Gymnastics	たいそう
+Music	おんがく
+Art	びじゅつ
+This Tamagochi is not in your garden.	このタマゴチは、あなたの庭にいません。
+{0} is already in a lesson.	{0}はもう授業中です。
+{0} is waiting to be taken home.	{0}はおむかえをまっています。
+An egg cannot attend lessons.	たまごは授業を受けられません。
+{0} cannot attend lessons right now ({1}).	{0}はいま授業を受けられません（{1}）。
+The class is full ({0:d} pupils).	満員です（生徒{0}匹）。
+{0} lessons are not available yet.	{0}の授業はまだありません。
+{0} has already learned {1}.	{0}はもう{1}をおぼえました。
+{0} already knows {1} at the top level ({2:d}).	{0}の{1}は、もういちばん上のレベル（{2}）です。
+This Tamagochi is not at the academy.	このタマゴチは学園にいません。
+{0} is still learning ({1:d} min left).	{0}はまだ勉強中です（あと{1}分）。
+# ---- The Health Center ----
+TAMAGOCHI ACADEMY · HEALTH CENTER	タマゴチ学園 · ほけん室
+About the Office	ほけん室のこと
+Illness Guide	びょうきガイド
+Examine	しんさつ
+Medical Chart	カルテ
+Take Tamagochi Back	タマゴチをつれて帰る
+MEDICAL CHART	カルテ
+Personality & Health	せいかくとけんこう
+Records	きろく
+{0} is on the exam table. Shall I examine {1}?	{0}はしんさつ台の上です。{1}をみましょうか？
+Hello! Is {0} feeling unwell? Hand {1} over to me and I will take a look.	こんにちは！{0}は具合が悪いのかな？あずけてくれたら、{1}をみますよ。
+Hello and welcome to the Health Center! How can I help?	こんにちは、ほけん室へようこそ！どうしましたか？
+A Tamagochi that eats well, plays and sleeps enough rarely gets ill.	よく食べて、よく遊んで、よくねむるタマゴチは、めったにびょうきになりません。
+If a Tamagochi coughs, sneezes or holds its tummy, bring it to me. Treatment is always free.	せきやくしゃみをしたり、おなかをおさえていたら、つれてきてください。ちりょうはいつでもむりょうです。
+Most little illnesses pass on their own, but medicine makes them go away at once.	小さなびょうきはたいてい自然になおりますが、おくすりならすぐです。
+After a treatment a Tamagochi is protected for a while.	ちりょうのあとは、しばらくびょうきになりにくくなります。
+I work up on this step so I can see my patients eye to eye!	この台にのると、患者さんと同じ高さで目が合うんですよ！
+This is the Health Center of the Tamagochi Academy. Hand your Tamagochi over to me: I examine it on the table,	ここはタマゴチ学園のほけん室です。タマゴチをあずけてください。台の上でしんさつして、
+treat an illness with one free visit and keep its medical chart. When we are done, you take your Tamagochi back.	びょうきは1回むりょうでなおし、カルテもつけます。おわったら、つれて帰ってください。
+Illness guide:	びょうきガイド：
+I already have {0} on the table.	いまは{0}をみています。
+Carry a Tamagochi to the doctor first.	まずタマゴチをお医者さんのところまでだっこしてきてください。
+{0} is in class and cannot leave before the lesson ends.	{0}は授業中です。おわるまで出られません。
+Thank you. Let me put {0} on the table.	ありがとう。{0}を台にのせますね。
+You took {0} back.	{0}をだっこしました。
+You took {0} back as you left the office.	ほけん室を出るので、{0}をだっこしました。
+You took {0} back from {1}.	{1}から{0}を返してもらいました。
+Hand a Tamagochi over to the doctor first.	まずタマゴチをお医者さんにあずけてください。
+{0} is still being put on the table.	{0}を台にのせているところです。
+{0} cannot be examined right now.	{0}はいま、しんさつできません。
+The doctor is already examining a Tamagochi.	お医者さんは、ほかのタマゴチをみています。
+{0} examines {1}. Escape: stop the examination.	{0}が{1}をみています。Esc：しんさつをやめる。
+The Tamagochi left the examination.	タマゴチがしんさつからいなくなりました。
+{0} had {1}. Treated with {2}. All better now!	{0}は{1}でした。{2}でちりょうしました。もう元気です！
+an illness	びょうき
+The examination ended.	しんさつがおわりました。
+You can take {0} back now.	{0}をつれて帰れます。
+{0} was not treated.	{0}はちりょうしていません。
+Hand a Tamagochi to the doctor (or carry one) to see its medical chart.	カルテを見るには、タマゴチをお医者さんにあずけるか、だっこしてください。
+Name: {0}	なまえ：{0}
+Life stage: {0}	成長：{0}
+Evolution type: {0}	進化タイプ：{0}
+Alignment: {0}	こころ：{0}
+Health: {0}	けんこう：{0}
+Ability	のうりょく
+Level	レベル
+Points	ポイント
+Level progress	つぎのレベルまで
+Grade	ランク
+none marked (all scales within ±40)	とくになし（どれも±40以内）
+treated by the doctor	お医者さんがちりょう
+got well on its own	自然になおった
+none on record	きろくなし
+Character	せいかく
+Marked traits	めだつところ
+Favourite fruit: {0}	すきなくだもの：{0}
+Age: {0}	ねんれい：{0}
+Reincarnations: {0}	生まれかわり：{0}
+Current diagnosis: {0}	しんだん：{0}
+Status: {0}	ようす：{0}
+Last illness: {0}	まえのびょうき：{0}
+Examinations: {0:d}	しんさつ：{0}回
+Tamagochi Race: {0:d} won	タマゴチレース：{0}勝
+{0:d} not won	負け{0}
+Tamagochi Karate: {0:d} tournaments won	タマゴチからて：大会で{0}回ゆうしょう
+{0:d} lost	負け{0}
+{0:d} bouts won	しあい{0}勝
+Karate rank: {0}	からてランク：{0}
+none yet	まだなし
+Medals:	メダル：
+Cups:	カップ：
+Competitions entered:	出場した競技：
+Karate	からて
+{0:d} entered	出場{0}
+{0:d} won	勝ち{0}
+best {0:d} bouts in a row	最高{0}連勝
+best place {0:d}	最高{0}位
+best time {0:d} s	ベスト{0}秒
+Cough	せき
+Coughs now and then, with small nods of the head and body.	ときどきコンコンと、からだをゆらしてせきをする
+A little cough. The throat is a bit sore.	かるいせきですね。のどがすこしいたいようです。
+A spoon of warm honey syrup.	あたたかいはちみつシロップをひとさじ
+A spoon of warm honey syrup	あたたかいはちみつシロップをひとさじ
+Cold	かぜ
+Sneezes and shivers for a moment.	くしゃみをして、ぶるっとふるえる
+A cold. Sneezing and a little chill.	かぜですね。くしゃみと、すこし寒気があります。
+A warm herbal drop and a cosy rest.	あたたかいハーブのしずくと、ゆっくりおやすみ
+A warm herbal drop and a cosy rest	あたたかいハーブのしずくと、ゆっくりおやすみ
+Rash	しっしん
+Tries to scratch an itchy spot.	かゆいところをかこうとする
+A rash. The skin is itchy.	しっしんですね。ひふがかゆいようです。
+A cooling ointment on the itchy spot.	かゆいところに、ひんやりぬりぐすり
+A cooling ointment on the itchy spot	かゆいところに、ひんやりぬりぐすり
+Runny Nose	はなみず
+Wipes its nose with a paw.	前足ではなをふく
+A runny nose.	はなみずですね。
+Nose drops and a soft tissue.	てんびやくと、やわらかいティッシュ
+Nose drops and a soft tissue	てんびやくと、やわらかいティッシュ
+Hiccups	しゃっくり
+Jumps with short, rhythmic hiccups.	ヒック、ヒックと小さくはねる
+Hiccups.	しゃっくりですね。
+A sip of water, slowly.	水をひとくち、ゆっくりと
+A sip of water, slowly	水をひとくち、ゆっくりと
+Stomach Ache	おなかいた
+Holds its tummy with both paws and frowns.	両手でおなかをおさえて、顔をしかめる
+A stomach ache.	おなかがいたいようですね。
+A spoon of mint syrup for the tummy.	おなかにやさしいミントシロップをひとさじ
+A spoon of mint syrup for the tummy	おなかにやさしいミントシロップをひとさじ
+Healthy	けんこう
+{0} is perfectly healthy. No illness found.	{0}はとっても元気。びょうきは見つかりません。
+Recently recovered, so extra resistant for a while.	なおったばかりなので、しばらくびょうきに強いです。
+{0} (ill for {1}, about {2} left without treatment)	{0}（{1}前から。ちりょうしなければ、あと{2}くらい）
+recovered recently ({0})	さいきんなおった（{0}）
+treated	ちりょう
+got well	自然に
+{0:d} s	{0}秒
+{0:d} min	{0}分
+{0:d} h {1:d} min	{0}時間{1}分
+Unknown	ふめい
+Race	レース
+Neutral (an egg)	ニュートラル（たまご）
+{0} ({1:d} on a scale from -100 to 100)	{0}（-100から100のうち{1}）
+Child (not evolved yet, no clear gift so far)	こども（まだ進化前。とくいはまだわからない）
+Child (not evolved yet, growing towards {0})	こども（まだ進化前。{0}にのびている）
+Tide · Swim type	タイド · およぎタイプ
+Comet · Fly type	コメット · ひこうタイプ
+Swift · Run type	スイフト · はしりタイプ
+Stone · Power type	ストーン · パワータイプ
+Bloom · Normal type	ブルーム · ノーマルタイプ
+{0:d} Tamagochi year ({1} of life)	タマゴチ年{0}さい（生まれて{1}）
+{0:d} Tamagochi years ({1} of life)	タマゴチ年{0}さい（生まれて{1}）
+Curious	こうきしんおうせい
+Uninterested	むかんしん
+Kind	やさしい
+Mean	いじわる
+Energetic	げんきいっぱい
+Naive	すなお
+Shrewd	ぬけめない
+Solitude	ひとり好き
+Loner	ひとり好き
+Sociable	人なつっこい
+Vitality	たいりょく
+Vigorous	たくましい
+Easily tired	つかれやすい
+BigEater	くいしんぼう
+Big eater	くいしんぼう
+Small eater	小食
+Regain	かいふく
+Quick to recover	かいふくが早い
+Slow to recover	かいふくがおそい
+Skillful	きよう
+Clumsy	ぶきよう
+Charm	みりょく
+Charming	かわいらしい
+Plain	ひかえめ
+Chatty	おしゃべり
+Quiet	しずか
+Carefree	のんき
+Serious	まじめ
+Fickle	きまぐれ
+Steady	おちついている
+Even-tempered: no trait stands out, so moods and habits decide the day.	おだやか：とくに目立つところはなく、気分とくせで一日がきまる。
+{0}: the {1} side shows {2} in what this Tamagochi chooses to do.	{0}：{1}なところが、えらぶことに{2}あらわれている。
+very clearly	とてもはっきり
+clearly	はっきり
+a little	すこし
+# ---- Bag, shop, wardrobe ----
+EGGS	たまご
+SHINY EGGS	キラキラたまご
+FRUIT	くだもの
+SEEDS	たね
+SHOES	くつ
+HATS	ぼうし
+WARDROBE	きせかえ
+GARDEN SHOP	ガーデンショップ
+INVENTORY	もちもの
+Put on	きせる
+Hat off	ぼうしをぬぐ
+Shoes off	くつをぬぐ
+{0}\nHat   {1}      Shoes   {2}	{0}\nぼうし　{1}　　くつ　{2}
+Got the {0} and loves it.	{0}をもらって大よろこび。
+Had to put on the {0}.	{0}を、しぶしぶ身につけた。
+Got the {0}.	{0}をもらった。
+loves it!	だいすき！
+likes it.	気に入った。
+would rather not.	あんまり気が進まない。
+looks it over.	じっくり見ている。
+Your bag is full of these.	これはもう、いっぱい持っています。
+You need {0:d} stars for this.	スターが{0}必要です。
+{0} added to your bag. B beside a Pet opens the wardrobe.	{0}をもちものに入れました。ペットのそばでBを押すと、きせかえられます。
+Teal Sneakers	あおみどりのスニーカー
+Light shoes for somebody who never stands still.	じっとしていられない子のための、かるいくつ。
+Rain Boots	ながぐつ
+Puddles are no longer a reason to go round.	もう水たまりをよけなくていい。
+Daisy Sandals	デイジーのサンダル
+Air for the toes, a flower for the eyes.	つま先には風を、目には花を。
+Bunny Slippers	うさぎのスリッパ
+They look where they are going themselves.	行き先は、スリッパが自分で見ている。
+Snow Boots	スノーブーツ
+Fur at the top, warm at the bottom.	上はふわふわ、下はぽかぽか。
+Straw Hat	むぎわらぼうし
+A piece of shade to take along.	もちはこべる、小さなひかげ。
+Bobble Hat	ぼんぼんぼうし
+The bobble does the nodding.	うなずくのは、ぼんぼんの係。
+Lily Leaf	はすの葉
+Borrowed from the pond. One drop is still on it.	池からかりてきた。しずくがまだひとつぶ。
+Flower Crown	花かんむり
+Smells of the whole meadow.	草原まるごとのかおり。
+Explorer Hat	たんけんぼうし
+The feather points to where nobody has been yet.	羽根がさすのは、まだだれも行っていないところ。
+Party Hat	パーティーぼうし
+Today is certainly somebody's birthday.	きょうはきっと、だれかの誕生日。
+A {0} egg appeared!	{0}のたまごがあらわれました！
+A shiny {0} egg appeared!	キラキラの{0}のたまごがあらわれました！
+Free your hands first.	まず手をあけてください。
+Buy this fruit in the Garden Shop.	このくだものは、ガーデンショップで買えます。
+You took out {0}.	{0}を取り出しました。
+Stand on grass in the garden with free hands.	手をあけて、庭の草の上に立ってください。
+Buy this seed in the Garden Shop.	このたねは、ガーデンショップで買えます。
+Wait until this tree's fruit is no longer being used.	この木の実をだれかが使っています。おわるまでまってください。
+All 7 tree places are occupied. Stand beside a tree to replant it.	木は7本でいっぱいです。植えかえるなら、木のそばに立ってください。
+Find a clear, level patch of grass.	平らで、なにもない草地をさがしてください。
+Plant on clear grass away from water and other objects.	水やほかのものから、はなれた草地に植えてください。
+This tree cannot be replanted.	この木は植えかえられません。
+{0} seed planted. Trees {1:d}/7.	{0}のたねを植えました。木 {1}／7。
+{0} Seed	{0}のたね
+(in bag {0:d})	（もちもの {0}）
+Heart Fruit	ハートの実
+{0} egg	{0}のたまご
+Shiny {0}	キラキラ{0}
+Your bag is full of this seed.	このたねは、もういっぱいです。
+You need 3 stars for this seed.	このたねには、スターが3つ必要です。
+Seed added to your bag. B opens planting.	たねをもちものに入れました。Bで植えられます。
+Your bag is full of this fruit.	このくだものは、もういっぱいです。
+You need 2 stars for this fruit.	このくだものには、スターが2つ必要です。
+Fruit added to your bag. B opens the fruit selection.	くだものをもちものに入れました。Bでえらべます。
+Your bag is full of Heart Fruit.	ハートの実は、もういっぱいです。
+You need 2 stars to buy Heart Fruit.	ハートの実には、スターが2つ必要です。
+Heart Fruit added to your bag. Press V to take one out.	ハートの実をもちものに入れました。Vで取り出せます。
+The garden is full.	庭はもういっぱいです。
+Earn stars in the stadium to buy an egg.	スタジアムでスターをあつめると、たまごが買えます。
+{0} egg delivered to the garden.	{0}のたまごが庭にとどきました。
+Take Selected Fruit	えらんだくだものを取り出す
+Plant / Replant Selected Seed	えらんだたねを植える・植えかえる
+Stand beside a tree to replace it.	木のそばに立つと、植えかえられます。
+Trees per garden   7 maximum	庭の木は7本まで
+Balance: {0:d} stars	もっているスター：{0}
+Left / Right: Item	← →：しなもの
+Up / Down: Shelf	↑ ↓：たな
+Enter: Buy	Enter：買う
+Esc: Close	Esc：とじる
+Garden fruit   {0}	庭のくだもの　{0}
+Race stars   {0:d}	レースのスター　{0}
+# ---- The card of a Pet, the machine ----
+Relationships	なかよし
+TAMAGOCHI MACHINE	タマゴチマシン
+Rename Tamagochi	なまえをかえる
+Return to garden	庭にもどる
+New Tamagochi name	あたらしいなまえ
+Save name	このなまえにする
+Hate	きらい
+Neutral	ニュートラル
+Love	すき
+Details	くわしく
+{0} · Relationships	{0} · なかよし
+Stranger	しらない子
+No other hatched Tamagochi.	ほかに生まれたタマゴチはいません。
+Hide Details	とじる
+✓ Introduced	✓ しりあい
+☐ Introduced	☐ しりあい
+Age {0:d}y	{0}さい
+Favorite toy   {0}	すきなおもちゃ　{0}
+Favorite fruit   {0}	すきなくだもの　{0}
+Favorite instrument   {0}	すきながっき　{0}
+Sociability   {0:d}/100	人なつっこさ　{0}／100
+learned from the animal	動物から教わった
+{0} learned from the animal: {1} points.	{0}は動物から教わりました：{1}ポイント。
+# ---- The camp ----
+Meadow camp	草原のキャンプ
+Forest camp	森のキャンプ
+South camp	南のキャンプ
+Mountain camp	山のキャンプ
+Birch camp	白樺のキャンプ
+Snow camp	雪のキャンプ
+Beach camp	浜辺のキャンプ
+Camp in the ruins	遺跡のキャンプ
+Nobody to talk to	話し相手がいない
+Nobody to play with	遊び相手がいない
+The eyes fall shut	まぶたがおもい
+Wide awake	目がぱっちり
+{0} sleeps. Let it rest.	{0}はねむっています。そっとしておきましょう。
+{0} is wary of you and keeps away.	{0}はあなたをけいかいして、近づきません。
+{0} tells of a shell that wanted to hear the sea.	{0}が、海の音をききたかった貝がらの話をする。
+It asked every wave. Nobody had time to answer.	どの波にもたずねたけれど、みんないそがしくて答えてくれない。
+Then the biggest wave of all came up, dark as the night…	そこへ、夜のように暗い、いちばん大きな波がやってきて…
+…and it only wanted to say good night.	…ただ「おやすみ」を言いたかっただけでした。
+{0} tells of a cloud that was afraid of heights.	{0}が、高いところがこわい雲の話をする。
+It held on to the top of the mountain all day.	雲は一日じゅう、山のてっぺんにしがみついていた。
+In the evening the wind pulled, and the cloud let go…	夕方、風がひっぱって、雲は手をはなし…
+…and found out that it could fly.	…飛べることに気がつきました。
+{0} tells of somebody who followed footprints in the snow.	{0}が、雪の足あとを追いかけただれかの話をする。
+Round one tree, and round the next, further and further.	ひとつの木をまわり、つぎの木をまわり、どんどん先へ。
+There was somebody walking right behind them…	すぐうしろを、だれかが歩いている…
+…it was the same one, all the way round.	…ぐるっと一周してきた、自分でした。
+{0} tells of a seed that slept under the old glass.	{0}が、古いガラスの下でねむっていた種の話をする。
+The house got empty, and still the seed waited.	家にはだれもいなくなり、それでも種はまっていた。
+One night the roof cracked, and something cold fell in…	ある夜、屋根がわれて、つめたいものが落ちてきて…
+…rain. In the morning there was a flower.	…雨でした。朝には、花がさいていました。
+{0} tells of a very small light in a very big wood.	{0}が、大きな森の小さな小さな光の話をする。
+It asked every tree the way. The trees only rustled.	どの木に道をきいても、ざわざわいうだけ。
+Then something big moved between the trunks…	そのとき、木のあいだで大きななにかがうごいて…
+…and it was a friend, looking for the same light.	…おなじ光をさがしていた、友だちでした。
+{0} claps the time, and somebody begins.	{0}が手びょうしをとると、だれかがうたいはじめる。
+Everybody joins in as well as they can.	みんな、できるだけの声でうたう。
+Off for wood and water!	まきと水をとりに、しゅっぱつ！
+The bucket goes along, too.	バケツもいっしょ。
+Here they come, everybody with an armful.	みんな、うでいっぱいにかかえて帰ってきた。
+Who finds something to eat?	食べものを見つけるのはだれかな？
+They look under every leaf.	葉っぱの下まで、くまなくさがす。
+Something good for the bag!	いいものが手に入った！
+The pot hangs over the fire.	おなべが火にかかった。
+{0} stirs, and it smells good.	{0}がかきまぜると、いいにおい。
+Everybody gets a bowl.	みんなにおわんがいきわたる。
+Warm and full.	ぽかぽか、おなかいっぱい。
+{0} shows it: hands up, turn round, clap, jump!	{0}のおてほん：手をあげて、まわって、パチン、ジャンプ！
+Again, and faster!	もういちど、もっとはやく！
+All lie quiet and look up.	みんな、しずかにねころんで空を見る。
+So many stars.	星がいっぱい。
+The clouds go slowly by.	雲がゆっくりながれていく。
+One of them looks like a fruit.	ひとつ、くだものみたいな雲がある。
+by the fire	火のそば
+beside you	あなたのとなり
+looking around	あたりをながめ中
+nodding off	うとうと
+playing together	いっしょに遊び中
+with you	あなたといっしょ
+For the chosen one	えらんだ子と
+H  Feed	H　ごはん
+F  Cuddle	F　だっこ
+All together	みんなで
+T  Tell a story	T　おはなし
+G  Sing together	G　うたう
+P  Play a game	P　ゲーム
+L  Look at the sky	L　空を見る
+W  Wood and water	W　まきと水
+O  Look for food	O　食べものさがし
+C  Cook a meal	C　りょうり
+B  Go to sleep	B　ねる
+N  Journal	N　日記
+R  Leave	R　たちさる
+H  Put away	H　しまう
+H  Feed  ({0})	H　ごはん（{0}）
+Wood {0:d}	まき {0}
+Water {0:d}	水 {0}
+No camp can be made here now.	いまは、ここでキャンプできません。
+The evening is yours. What do you do together?	夕べのひととき。いっしょに、なにをする？
+Everybody is tired. Time to sleep.	みんなつかれた。もうねる時間。
+Rested in the {0} with {1}	{0}で{1}と休んだ
+On the way again.	また、しゅっぱつ。
+Good morning! Everybody has slept well.	おはよう！みんなよくねむれました。
+Good morning. It was a cold night.	おはよう。さむい夜でした。
+The eyes fall shut everywhere. Time to sleep.	みんなのまぶたがおちてきた。もうねる時間。
+It is late. One more thing, and then to bed.	もうおそい。あとひとつだけして、ねよう。
+The first ones are yawning.	だれかがあくびをしはじめた。
+Everybody is too sleepy for that. Time to sleep.	みんなねむくて、それはもうむり。ねる時間です。
+A good log for the night. Good night.	夜のあいだの、いいまきを一本。おやすみ。
+No wood is left. Move closer together. Good night.	まきがもうない。みんなでくっついて、おやすみ。
+Everybody is too sleepy to walk on. Sleep first.	みんなねむくて歩けません。まずねましょう。
+Everybody is too sleepy to eat. Time to sleep.	みんなねむくて食べられません。ねる時間です。
+There is no fruit in the bag.	くだものを持っていません。
+Everybody is too sleepy now. Time to sleep.	みんなもうねむい。ねる時間です。
+{0} comes to you.	{0}がそばに来ました。
+# ---- Titles of the places ----
+Garden Plaza	ガーデン広場
+Six gates, and a road behind every one of them.	六つの門。どの門の先にも、道がある。
+Star Stadium	スタースタジアム
+Race, spar, and come home with a medal.	走って、たたかって、メダルを持って帰ろう。
+Coastal Cove	入り江の浜
+The tide leaves something new every day.	潮は毎日、なにか新しいものをおいていく。
+Tamagochi Academy	タマゴチ学園
+Songs, dances, drawings, and a doctor who listens.	うた、ダンス、おえかき、そしてやさしいお医者さん。
+Marble Isle	大理石の島
+Old stone, clear water, dolphins at dusk.	古い石、すんだ水、夕ぐれのイルカ。
+Windfall Meadow	風の草原
+The wind decides what you find here.	ここで見つかるものは、風がきめる。
+Forgotten Greenhouse	わすれられた温室
+Somebody left in a hurry. The plants did not.	だれかがいそいで出ていった。草木はのこった。
+Whisper Birches	ささやきの白樺林
+Walk softly. Somebody small lives here.	そっと歩いて。小さなだれかがすんでいる。
+First Snow Pass	初雪の峠
+It is always the first snow up here.	ここにふるのは、いつも初雪。
+Hidden Shrine	かくれ神社
+Nobody has swept these steps for a hundred years.	この石段は、百年だれも掃いていない。
+Mori Garden	モリの庭
+MORI GARDEN	モリの庭
+Light	ひかり
+Dark	やみ
+Chaos	カオス
+Hello, {0}!	はじめまして、{0}！
+{0}, Chaos form	{0}、カオスのすがた
+{0} has grown up	{0}は大きくなりました
+The first thing it sees is you.	さいしょに見たのは、あなた。
+Good at {0}	{0}がとくい
+Good at a little of everything	なんでもすこしずつとくい
+The way behind the gate	門のむこうの道
+The fox lights are home.	きつね火がおうちに帰った。
+{0:d} metres	{0}メートル
+{0:d} racers	{0}匹が出走
+{0} against {1}	{0} 対 {1}
+# ---- Finds of the meadow and the beach ----
+Tide pool	潮だまり
+North rocks	北の岩場
+The sea left a little of itself behind, with everybody in it.	海が自分のかけらをおいていった。住んでいるみんなもいっしょに。
+Old anchor	古いいかり
+North shore	北の岸
+It has not held a ship for a very long time.	もう長いこと、船をつないでいない。
+Crab house	カニの家
+Middle of the beach	浜のまんなか
+Somebody is at home, and is looking back at you.	おうちにだれかいて、こっちを見ている。
+Sand castle	砂のお城
+The king has gone home for supper. The door is open.	王さまは晩ごはんに帰った。とびらはあいたまま。
+Singing shell	うたう貝
+South shore	南の岸
+Put an ear to it. It sings the same song as the sea.	耳をあててごらん。海とおなじうたをうたっている。
+Sea glass	シーグラス
+Broken bottles once. The waves have polished them for years.	むかしは、われたびん。波が何年もみがいた。
+Sprouting coconut	芽の出たヤシの実
+Under the palms	ヤシの木の下
+It came over the sea and decided to stay.	海をわたってきて、ここにいることにした。
+Meadow gate	草原の門
+They nod when the wind comes from the river.	川から風がくると、うなずく。
+Veined stone	すじのある石
+Warm in the morning, and it glows a little at dusk.	朝はあたたかく、夕ぐれにはすこし光る。
+Hollow log	空っぽの丸太
+Forest edge	森のはし
+Say something into one end and it comes out of the other.	こっちで話すと、むこうから出てくる。
+Pond ripples	池のさざ波
+Mill pond	水車の池
+Something small lives under the biggest leaf.	いちばん大きな葉の下に、小さななにかがすんでいる。
+Woodland view	森のながめ
+Old hill	古い丘
+Somebody stacked these stones one by one.	だれかが石をひとつずつつんだ。
+Rustling grass	ざわめく草
+It whispers even when there is no wind.	風がなくても、ひそひそ言っている。
+Fern nest	シダの巣
+Three speckled eggs. The parents are never far away.	まだらのたまごが三つ。親はいつも近くにいる。
+Mushroom ring	きのこの輪
+West forest	西の森
+Nobody planted it, and it grew in a perfect circle.	だれも植えていないのに、まんまるに生えた。
+Dandelion clocks	たんぽぽのわた毛
+One breath and the whole meadow gets new flowers.	ひと息ふけば、草原じゅうに新しい花。
+Buzzing hive	ブンブンうなる巣
+Sunny clearing	日だまりの空き地
+Careful with the nose. The bees do not mind quiet guests.	鼻に気をつけて。しずかなお客なら、ハチも気にしない。
+Acorn hoard	どんぐりのたくわえ
+South path	南の小道
+Somebody is getting ready for a very long winter.	だれかが、とても長い冬のしたくをしている。
+Crystal cluster	水晶のかたまり
+High ridge	高い尾根
+They hum when you hold your ear close.	耳をよせると、かすかに鳴っている。
+Highland view	高台のながめ
+Two signs, and both have lost their words.	道しるべが二つ。どちらも文字をなくしている。
+Big footprints	大きな足あと
+North woods	北の森
+Four toes. Whoever it was, it was not in a hurry.	指は四本。だれにせよ、いそいではいなかった。
+Lantern plant	ちょうちん草
+It lights itself when the sun goes down.	日がしずむと、ひとりで灯る。
+Lake shore	湖のほとり
+Every hello comes back twice.	「こんにちは」が、いつも二回かえってくる。
+Lake lilies	湖のすいれん
+The pink ones open first.	ピンクの花がさきにひらく。
+Wind chimes	風鈴
+East hills	東の丘
+Someone hung them here so the wind would have something to say.	風がなにか言えるように、だれかがここにつるした。
+Message in a bottle	びんの手紙
+River bank	川べり
+The paper only says: hello to whoever finds this.	紙にはひとことだけ。「見つけてくれた人へ、こんにちは」
+Giant snail shell	巨大なかたつむりのから
+The snail moved out. There is plenty of room.	かたつむりは引っこした。中はひろびろ。
+South fields	南の野原
+They turn their heads together, like a choir.	合唱団みたいに、いっしょに頭をまわす。
+Lost kite	まいごの凧
+Its string is still long enough for one more flight.	糸はまだ、もう一回とべるだけのこっている。
+Old statue	古い像
+Quiet ruins	しずかな遺跡
+It looks a little like someone you know.	しっているだれかに、すこしにている。
+Old well	古い井戸
+Sunflowers	ひまわり
+Echo stone	こだまの石
+Fresh flowers	みずみずしい花
+# ---- Looking into a find ----
+Valve wheel	バルブ
+Pressure plate	ふみ板
+Reset button	リセットボタン
+Hidden thing	かくれたもの
+Says hello	あいさつしている
+Tries the mechanism	しくみをためしている
+Studies it	しらべている
+Came because you asked	たのまれたから来た
+Noticed something new!	なにか見つけた！
+Noticed it	気がついた
+Comes a little nearer	すこし近づいた
+Thinks about it	考えている
+Goes to look	見に行く
+Watches from a distance	はなれて見ている
+Nothing came of it	なにもなかった
+Cancel invitation · U	さそうのをやめる · U
+Invite to explore · U	いっしょにしらべる · U
+Invitation cancelled	さそうのをやめました
+Exploration cancelled	しらべるのをやめました
+Nobody could reach it	だれも行けませんでした
+On the way: {0}	むかっています：{0}
+{0} · Not interested	{0} · 興味なし
+On the way · {0}	むかっています · {0}
+U · Cancel	U · やめる
+# ---- The journal ----
+EXPEDITION JOURNAL	たんけん日記
+Every find your Pets have studied is marked here.\n\nChoose a mark to open its page.	ペットたちがしらべたものに、しるしがつきます。\n\nしるしをえらぶと、ページがひらきます。
+{0:d} of {1:d} found	{1}のうち{0}発見
+Seen from afar	とおくから見た
+Not found yet	まだ見つかっていない
+Look around: {0}	さがしてみよう：{0}
+One of your Pets has seen something there, but nobody came close.	ペットがなにか見かけたけれど、だれも近づいていません。
+Walk there with your Pets. What do they think of it?	ペットたちと行ってみよう。どう思うかな？
+Nobody remembers what they thought of it.	どう思ったか、だれもおぼえていません。
+Has not studied anything yet	まだなにもしらべていない
+Has not studied it	まだしらべていない
+loves it	だいすき
+likes it	すき
+cannot stop wondering	気になってしかたない
+has not decided yet	まだ決めかねている
+wants nothing to do with it	かかわりたくない
+is afraid of it	こわがっている
+finds it boring	つまらないと思っている
+is proud of it	じまんに思っている
+is still puzzled	まだふしぎに思っている
+took a look	ちょっと見た
+{0:d} visits	{0}回
+{0:d} visit	{0}回
+Dances in the rain	雨の中でおどる
+Waits for the rain to stop	雨やどりする
+Rides the wind	風にのる
+Smells the wind	風のにおいをかぐ
+Holds on in the wind	風の中でふんばる
+Jumps in puddles	水たまりにとびこむ
+Runs from the waves	波からにげて遊ぶ
+Has seen the sea shine	光る海を見た
+Builds in the sand	砂でなにか作る
+Runs at birds	鳥を追いかける
+Watches birds	鳥をながめる
+Birds trust it	鳥にしんらいされている
+Leaps like a fish	魚みたいにはねる
+Waves to fish	魚に手をふる
+Looks for fish	魚をさがす
+Wishes on falling stars	流れ星にねがう
+Jumps after falling stars	流れ星にとびつく
+Chases butterflies	ちょうを追いかける
+Chases fireflies	ほたるを追いかける
+Hides very well	かくれるのが上手
+Brings presents	プレゼントを持ってくる
+DRAWN TO	すきなもの
+{0:d} of {1:d} finds	発見 {0}／{1}
+{0:d} on the beach	浜で{0}
+Nothing has won its heart yet.	まだ心をつかんだものはない。
+Take it along to Windfall Meadow.	風の草原へつれて行こう。
+KEEPS AWAY FROM	さけているもの
+Nothing so far.	いまのところなし。
+Nothing about the meadow yet.	草原のことはまだなにも。
+Hidden things	かくれたもの
+BACK FROM COASTAL COVE	入り江の浜から帰った
+BACK FROM WINDFALL MEADOW	風の草原から帰った
+{0:d} new finds	新発見 {0}
+{0:d} new find	新発見 {0}
+no new finds	新発見なし
+{0:d} of {1:d} in the journal	日記 {0}／{1}
+{0:d} new moment	新しい思い出 {0}
+{0:d} new moments	新しい思い出 {0}
+{0:d} new gift	新しいおくりもの {0}
+{0:d} new gifts	新しいおくりもの {0}
+{0} fell in love with the {1}	{0}は{1}がだいすきになった
+Finds	発見
+Moments	思い出
+Gifts	ギフト
+Map	地図
+{0}! Every moment of the meadow has its stamp.	{0}！草原の思い出のスタンプが、ぜんぶそろいました。
+A moment to keep: {0} ({1:d} of {2:d})	たいせつな思い出：{0}（{1}／{2}）
+N to open	Nでひらく
+{0}! The journal is complete: all {1:d} finds of {2}.	{0}！日記がかんせいしました。{2}の{1}の発見がぜんぶそろいました。
+New in the journal: {0} ({1:d} of {2:d})	日記に追加：{0}（{1}／{2}）
+{0:d} times	{0}回
+{0:d} of {1:d}	{0}／{1}
+# ---- Little things they bring ----
+Blue feather	青い羽根
+a blue feather	青い羽根
+Which bird has lost it?	どの鳥がおとしたのかな？
+Four-leaf clover	四つ葉のクローバー
+a four-leaf clover	四つ葉のクローバー
+One in ten thousand.	一万本に一本。
+Heart stone	ハートの石
+a stone like a heart	ハートみたいな石
+The river needed a hundred years for it.	川が百年かけて作った。
+Acorn	どんぐり
+an acorn	どんぐり
+It still wears its hat.	まだぼうしをかぶっている。
+Pine cone	まつぼっくり
+a pine cone	まつぼっくり
+It opens when the weather is dry.	空気がかわくと、ひらく。
+Maple leaf	もみじの葉
+a red maple leaf	赤いもみじの葉
+The most beautiful one of the whole tree.	その木でいちばんきれいな一枚。
+Striped pebble	しましまの小石
+a striped pebble	しましまの小石
+Nice and smooth in the paw.	手の中でつるつる。
+Snail shell	かたつむりのから
+an empty snail shell	空っぽのかたつむりのから
+Hold it to your ear!	耳にあててみて！
+River glass	川のガラス
+a piece of river glass	川のガラスのかけら
+Once it was a bottle.	むかしはびんだった。
+Red button	赤いボタン
+a red button	赤いボタン
+Somebody's coat misses it.	だれかのコートがさがしている。
+Glass marble	ビー玉
+a glass marble	ビー玉
+A whole sky is inside.	空がまるごと入っている。
+Little bell	小さな鈴
+a little bell	小さな鈴
+It rings very quietly.	とても小さな音で鳴る。
+Under the trees	木の下
+Near the water	水のそば
+By the trails	小道のわき
+In the grass	草の中
+# ---- Moments ----
+Under the rainbow	虹の下で
+When the rain is over...	雨がやんだら…
+{0} looked up at the rainbow	{0}が虹を見上げた
+Dancing in the rain	雨の中のダンス
+Some Pets love a shower	雨がすきなペットもいる
+{0} danced in the rain	{0}が雨の中でおどった
+A dry place	雨やどり
+Others would rather stay dry	ぬれたくないペットもいる
+{0} waited under a tree	{0}が木の下でまった
+Both feet!	りょうあしで！
+The trails are wet after rain	雨のあと、道はぬれている
+{0} jumped in a puddle	{0}が水たまりにとびこんだ
+A guest on the head	頭の上のお客さん
+Something flutters by in the daytime	昼間、ひらひらとんでくるもの
+A butterfly sat down on {0}	ちょうが{0}にとまった
+A light on the head	頭の上の灯り
+Something glows by at night	夜、光りながらとんでくるもの
+A firefly sat down on {0}	ほたるが{0}にとまった
+A song by the fire	たき火のうた
+Sit down with a Pet that can sing	うたえるペットとすわってみよう
+{0} sang for everybody	{0}がみんなのためにうたった
+A story by the fire	たき火のおはなし
+Sit down together after some finds	なにか発見したら、みんなですわろう
+{0} told about a find	{0}が発見の話をした
+First berries	はじめての木の実
+A hungry Pet looks at the bushes	おなかのすいたペットは、しげみを見る
+{0} picked berries	{0}が木の実をつんだ
+It glows!	光ってる！
+Some finds are different after dark	暗くなると、ようすのちがうものがある
+{0} found something shining	{0}が光るものを見つけた
+Over the gap	すきまをこえて
+The old bridge has a hole in it	古い橋には穴がある
+{0} jumped over the gap	{0}がすきまをとびこえた
+From stone to stone	石から石へ
+There is another way over the river	川をわたる道は、もうひとつある
+{0} hopped across the river	{0}がぴょんぴょん川をわたった
+Dared at last	ついに勇気を出した
+Give a timid Pet time at the river	こわがりなペットには、川で時間をあげよう
+{0} was scared and jumped	{0}はこわかったけれど、とんだ
+Somebody lives here	だれかすんでいる
+Walk quietly near the wild animals	野生の動物のそばは、しずかに
+{0} met an animal	{0}が動物に出会った
+Come and see!	見にきて！
+Go along when a Pet calls you	ペットによばれたら、ついていこう
+{0} showed you a find	{0}が発見を見せてくれた
+Two heads are better	ふたりなら
+Friends like to look together	友だちどうしで見るのがすき
+{0} studied a find with a friend	{0}が友だちと発見をしらべた
+Riding the wind	風にのって
+A gust runs over the meadow	草原を風がかけぬける
+{0} spread its arms in the wind	{0}が風の中でうでを広げた
+All in one picture	みんなで一枚
+Press P and call everybody	Pを押して、みんなをよぼう
+{0} was in a picture with you	{0}がいっしょに写った
+Found you!	みーつけた！
+Press O and close your eyes	Oを押して、目をとじよう
+You found {0}	{0}を見つけた
+Where can it be?	どこにいるの？
+Some Pets hide very, very well	かくれるのが、とてもとても上手なペットがいる
+Nobody could find {0}	だれも{0}を見つけられなかった
+A Pet	ペット
+# ---- The team ----
+Hide and seek · Find everybody	かくれんぼ · みんなを見つけよう
+Photo · Everybody together!	写真 · みんなあつまれ！
+Following · Free to explore	ついてくる · 自由にたんけん
+Come here · Calling the team	おいで · みんなをよんでいます
+Come here · {0:d}/{1:d} responded	おいで · {0}／{1}匹がこたえた
+EXPEDITION TEAM	たんけん隊
+Q · Call	Q · よぶ
+T · Wait	T · まて
+Y · Follow	Y · ついてきて
+P · Photo	P · 写真
+O · Hide and seek	O · かくれんぼ
+WINDFALL MEADOW	風の草原
+CHOOSE YOUR TEAM	なかまをえらぼう
+Choose up to 3 Tamagochi, or go alone. Their home gardens stay unchanged.	タマゴチを3匹までえらぶか、ひとりで行きます。庭はそのままです。
+Choose 1–3 Tamagochi. Their home gardens stay unchanged.	タマゴチを1～3匹えらんでください。庭はそのままです。
+Arrow keys / Tab: navigate	やじるし・Tab：うごかす
+Enter / Space: select	Enter・Space：えらぶ
+Esc: cancel	Esc：やめる
+{0} {1:d} ({2:d} pts)	{0} {1}（{2}pt）
+Set out	しゅっぱつ
+Go alone	ひとりで行く
+No active, hatched Tamagochi are available.	つれて行けるタマゴチがいません。
+Selected: {0:d}/3	えらんだ数：{0}／3
+There is nowhere to hide here.	ここには、かくれる場所がありません。
+Nobody wants to hide right now.	いまはだれもかくれたくないようです。
+The game is over	おしまい
+{0} and {1}	{0}と{1}
+Both are found in {0:d} seconds!	{0}秒でふたりとも見つけた！
+All three are found in {0:d} seconds!	{0}秒で三匹とも見つけた！
+{0} found in {1:d} seconds!	{0}を{1}秒で見つけた！
+{0} hid too well!	{0}はかくれるのが上手すぎた！
+You found {0}!	{0}を見つけた！
+Played hide and seek with the player.	いっしょにかくれんぼをした。
+Hid so well that nobody found it.	上手にかくれて、だれにも見つからなかった。
+# ---- The birches ----
+What is left of a supper	晩ごはんのあと
+White wool	白い毛
+Small prints	小さな足あと
+Somebody has eaten here. The mushrooms are bitten once and spat out, the caps of the acorns are still closed. Only small round stones lie in a neat heap, and the moss is stained red.	だれかがここで食べた。きのこはひと口かじってはき出され、どんぐりのぼうしはとじたまま。小さなまるい種だけがきちんとつまれ、こけが赤くそまっている。
+Somebody has eaten here. An apple was rolled aside by a nose, the red berries are trodden into the moss. But every little cap on the ground is empty.	だれかがここで食べた。りんごは鼻でころがされ、赤い実はこけにふみつけられている。でも、地面の小さなぼうしは、どれも空っぽ。
+Somebody has eaten here. Red berries and acorns lie untouched where the wind left them. Between them a thin brown stalk with two pips, and nothing else.	だれかがここで食べた。赤い実もどんぐりも、風がおいたまま手つかず。そのあいだに、細い茶色のじくと種が二つ。それだけ。
+A tuft of white wool, low on a branch. Fine brown dust falls out of it, the kind that sits under green feathers in the shade. It is damp, as if from low ground.	低い枝に、白い毛のふさ。細かい茶色の粉がこぼれる。日かげの緑の羽根のうらにつく、あの粉だ。低い土地のように、しめっている。
+A tuft of white wool, low on a branch. It is rubbed flat, with grey grit and a crumb of dry moss in it. Somebody likes to have its back against something that holds the sun.	低い枝に、白い毛のふさ。こすれて平らになり、灰色の砂とかわいたこけがついている。日のぬくもりをためるものに、背中をあずけるのがすきらしい。
+A tuft of white wool, low on a branch. Curls of thin white bark have caught in it, on the upper side: as if there were a roof where it sleeps.	低い枝に、白い毛のふさ。上のほうに、うすくて白い木の皮がからんでいる。まるで、ねる場所に屋根があるみたいに。
+Two rows of prints. One leaps away from the path, four steps in one: somebody came running. The other comes back slowly, and ends beside the marks of a Pet that sat there for a long, long time.	足あとが二れつ。ひとつは道からとびのいている。四歩ぶんをひととび。だれかが走ってきたのだ。もうひとつはゆっくりもどってきて、長い長いあいだすわっていたペットのあとのとなりで、おわっている。
+You take a handful of {0}.	{0}をひとつかみ取った。
+You take the {0}.	{0}を取った。
+The {0} lie on the flat stone. It will not come while somebody stands beside them.	平たい石の上に{0}をおいた。だれかがそばに立っているうちは、来ないだろう。
+Nothing lies there any more	もうなにもおかれていない
+Nobody is free to have a sniff right now.	いま、においをかげる子がいません。
+E: Look closely · {0}	E：よく見る · {0}
+F: Ask a Pet to sniff	F：ペットににおいをかいでもらう
+It knows you. Walk slowly.	あなたのことをおぼえている。ゆっくり歩こう。
+Step back	はなれよう
+It is frightened...	こわがっている…
+Quiet now	しずかに
+Stand still and listen	じっとして、耳をすまそう
+In your hand: {0}	手の中：{0}
+Nothing stirs. The {0} lie there untouched. Perhaps nobody feels safe in this place.	なにもうごかない。{0}は手つかずのまま。ここでは安心できないのかもしれない。
+There, between the trunks...	ほら、木のあいだに…
+White ears between the trunks!	木のあいだに、白い耳！
+It sniffs, shakes its head and goes. That is not its supper.	においをかいで、首をふって、行ってしまった。これは晩ごはんではないらしい。
+It has eaten and looks round. Nobody is there who would sit still with it. It will come again.	食べおわって、見まわした。いっしょにじっとしてくれる子がいない。また来るだろう。
+You were too quick.	うごきが速すぎた。
+You moved too close to it.	近づきすぎた。
+You stood too near.	近くに立ちすぎた。
+{0} could not keep still. Ask the Pets to wait (T).	{0}がじっとしていられなかった。ペットたちに「まて」（T）をたのもう。
+That was too loud.	音が大きすぎた。
+It leaps away! {0}	とんでにげた！{0}
+It has gone	行ってしまった
+It touches {0} with its nose. Nobody says a word. From now on it lives here without hiding.	{0}に、そっと鼻でふれた。だれもなにも言わない。これからは、かくれずにここでくらす。
+It touches your hand with its nose. From now on it lives here without hiding.	あなたの手に、そっと鼻でふれた。これからは、かくれずにここでくらす。
+rowan berries	ななかまどの実
+acorns	どんぐり
+golden apples	金色のりんご
+Fern Hollow	シダのくぼ地
+Fallen Birch	たおれた白樺
+Standing Stones	立ち石
+# ---- The shrine ----
+Old gate	古い門
+Two bows. Two claps. One more bow.	おじぎを二回。手を二回たたく。もう一回おじぎ。
+On the tablet, almost washed away: “Three lights have run off from here. The first is quick, the second is high, the third is three. They do not come to somebody who waits.”	消えかけた板の文字：「三つの灯りが、ここからにげた。一つめは速く、二つめは高く、三つめは三つ。まっているだけの者のところへは、来ない」
+One lantern is still dark. {0}	灯籠がまだ一つ暗い。{0}
+Two lanterns are still dark. {0}	灯籠がまだ二つ暗い。{0}
+The quick one runs along the forest path east of here. It only tires when somebody keeps up with it.	速い灯りは、ここの東の森の道を走っている。だれかがついていけば、やっとつかれる。
+The high one dances over the clearing in the west forest. Three times it wants to be touched, and it never comes down.	高い灯りは、西の森の空き地の上でおどっている。三回さわってほしがるけれど、けっしておりてこない。
+The third plays beside the path that leads home, with two that are not real. Two of them give no light to the grass, and a Pet is not fooled at all.	三つめは、家へ帰る道のそばで、にせものふたつと遊んでいる。にせものは草をてらさない。それに、ペットはちっともだまされない。
+E: Bow twice, clap twice	E：二礼二拍手
+E: Read the old tablet	E：古い板を読む
+Keep up with it!	ついていこう！
+It is getting away. Run!	にげられる。走って！
+It is out of breath. Touch it	息をきらしている。さわろう
+Jump and touch it · {0:d}/3	とんでさわろう · {0}／3
+Watch closely...	よく見て…
+Touch the real one · {0:d}/2	本物にさわろう · {0}／2
+The bamboo bows back.	竹がおじぎをかえした。
+The fox lights went home, and the bamboo opened a way.	きつね火がおうちに帰り、竹が道をあけた。
+Behind the gate a path climbs through the bamboo. It smells of rain and old wood.	門の先に、竹の中をのぼる道がある。雨と古い木のにおいがする。
+Off it goes!	にげた！
+It crackles with laughter in your hands, and flies home.	手の中でパチパチわらって、おうちへとんでいった。
+The third time it lets itself fall into your hands, and flies home.	三回めに、手の中へふわりとおちて、おうちへとんでいった。
+It tickles. Again!	くすぐったい。もういちど！
+Once more!	もういっかい！
+That was it. The other two go out like breath on glass, and it flies home.	あたり。ほかの二つは、ガラスの息のように消え、灯りはおうちへとんでいった。
+That was the real one! It wants to see whether you can do it again.	本物だった！もういちどできるか、見たいらしい。
+Your hand goes right through it. All three laugh.	手がすりぬけた。三つともわらっている。
+All three lanterns burn again.	三つの灯籠に、また火がともった。
+The quick one	すばしっこい子
+The sleepy one	ねむたい子
+The hungry one	はらぺこの子
+The one at the water	水辺の子
+The one behind you	うしろの子
+The one that dances	おどる子
+A ripe persimmon. Whoever stands still with it may be asked for a piece.	じゅくした柿。持ってじっとしていると、だれかがねだりに来るかも。
+Run!	走れ！
+E: Stroke · {0}	E：なでる · {0}
+E: Pick a persimmon	E：柿をとる
+E: Ring the bell	E：鈴を鳴らす
+E: Splash some water	E：水をかける
+E: Read the wooden tablets	E：絵馬を読む
+Fast asleep. Stand still with it for a while	ぐっすり。しばらく、じっとそばにいよう
+Fast asleep. Walk softly	ぐっすり。そっと歩こう
+Small steps behind you...	うしろで小さな足音…
+In your hand: a persimmon	手の中：柿
+On the newest tablet are six paw prints. There is room for a hand beside them.	いちばん新しい絵馬に、小さな手形が六つ。となりに、手ひとつぶんのすきまがある。
+I want one who does not give up after the first round.	一周であきらめない人がいい。
+I want somebody to sit by me and not say a word.	なにも言わずに、そばにすわってくれる人がいい。
+I wish the sweet ones did not hang so high.	甘いのが、あんなに高くなければいいのに。
+More rain. Or somebody with a ladle.	もっと雨を。それか、ひしゃくを持った人を。
+I like you. Do not turn round.	すき。ふりむかないで。
+I wish somebody would ring the bell again, and stay to the end.	また鈴を鳴らして、おわりまでいてくれる人がいたらいいな。
+Too quick. They are wild here.	速すぎた。ここの子は野生なのだ。
+It started out of its sleep.	びくっと目をさました。
+It opens one eye. You are still there. Nobody has ever just stayed.	かた目をあけた。あなたはまだいる。ただそばにいてくれた人なんて、いままでいなかった。
+It moves over a little, as if the place beside it were yours.	すこし横にずれた。となりはあなたの場所、というように。
+It puts its head on your foot and goes on sleeping there. That is what a friend is.	あなたの足に頭をのせて、そのままねむった。友だちって、こういうこと。
+It wanted to come. Hold still.	来ようとしていたのに。じっとして。
+Half a persimmon is gone at once. The other half it carries round the corner.	柿の半分はあっというまに消えた。のこり半分は、かどのむこうへ持っていった。
+This time it eats beside you. It leaves you the stones.	こんどはとなりで食べた。種はあなたにくれた。
+It holds its half up to you. For somebody who is always hungry, that is the greatest gift there is.	自分の半分を、さし出してくれた。いつもはらぺこの子の、いちばんのおくりもの。
+It shakes itself from the ears to the feet, all over you. Now you are even.	耳から足までぶるぶるっ。あなたもびしょぬれ。これでおあいこ。
+It has filled its paws already before you touched the ladle.	ひしゃくにさわる前から、もう両手に水をためている。
+It stands with you in the rain you have made, and is happy like a whole pond.	あなたがふらせた雨の中、いっしょに立って、池まるごとぶんうれしそう。
+Something touches your back, very lightly. When you look, there is only a shadow that waves.	背中に、そっとなにかがふれた。ふりむくと、手をふる影だけ。
+It touches your back and does not run away at once.	背中にさわって、すぐにはにげなかった。
+It steps out from behind you and stands beside you, where everybody can see it.	うしろから出てきて、みんなに見えるところで、となりに立った。
+It hops, looks at you and runs. That was an invitation.	ぴょんとはねて、こっちを見て、走りだした。おさそいだ。
+It stops so suddenly that you nearly fall over it. It is out of breath, and so are you.	きゅうに止まるから、つまずきそうになった。息がきれている。あなたも。
+Side by side for a whole round! It shows you its favourite corner.	ぐるっと一周、ならんで走った！お気に入りの場所を見せてくれた。
+It slows down and runs beside you instead of in front of you.	スピードをおとして、前ではなく、となりを走った。
+Something dark was behind you. It does not like to be looked at.	うしろに、なにか黒いものがいた。見られるのはにがてらしい。
+It has danced to the end. Nobody was watching any more.	さいごまでおどった。でも、もうだれも見ていなかった。
+The dance is over. It bows to the bell, and then, a little, to you.	おどりがおわった。鈴におじぎをして、それから、あなたにもすこし。
+It looks for you first, and only then begins to dance.	まずあなたをさがして、それからおどりはじめた。
+At the end it takes your hand and turns you round once. Now you have danced here too.	さいごにあなたの手をとって、くるりとひと回し。これで、あなたもここでおどった。
+It leaves something in your hand: a seed ({0}). One more lantern is burning.	手の中になにかおいていった。たねだ（{0}）。灯籠がまたひとつともった。
+# ---- The greenhouse ----
+INTAKE\nOpen the water supply	取水口\n水をひらく
+DISTRIBUTOR\n0: Closed   1: Side bed   2: Central bed	分配器\n0：とじる　1：わきの花だん　2：まんなかの花だん
+FILTER LIFT\nWeight lifts the grate	フィルター\nおもみで格子が上がる
+MAINTENANCE\nReset unfinished mechanisms	整備\nとちゅうのしくみをもとにもどす
+THE CENTRAL BED\nSupply → Distributor → Weighted filter	まんなかの花だん\n取水口 → 分配器 → おもりのフィルター
+Mechanisms reset. Your Tamagochi and inventory are unchanged.	しくみをもとにもどしました。タマゴチともちものはそのままです。
+A steady weight lifts the filter. Stand here or push the counterweight onto the plate.	おもさがかかると、フィルターが上がります。ここに立つか、おもりを板の上まで押してください。
+Your Tamagochi need time or rest. You can operate this mechanism yourself.	タマゴチたちには、時間か休みが必要です。あなたが自分でうごかすこともできます。
+Operating {0} · Move away to cancel	{0}をうごかしています · はなれると中止
+Examine filter plate	フィルターの板をしらべる
+Reset unfinished mechanisms	とちゅうのしくみをもとにもどす
+Operate {0}	{0}をうごかす
+INTAKE	取水口
+DISTRIBUTOR	分配器
+FILTER LIFT	フィルター
+MAINTENANCE	整備
+F: Ask a Tamagochi to help	F：タマゴチに手つだってもらう
+Greenhouse restored! The Moonblossoms are growing again.	温室がよみがえった！ムーンブロッサムがまたそだちはじめた。
+Greenhouse restored	温室がよみがえった
+Moonblossom Seed added to your bag.	ムーンブロッサムのたねをもちものに入れました。
+Moonblossom	ムーンブロッサム
+# ---- The snow pass ----
+Only one of you had to be brave to come up here. For the others it was a walk.	ここへのぼるのに、勇気がいったのはひとりだけ。ほかのみんなには、ただの散歩。
+I counted your tracks. One of you walked twice as far as the way is long.	足あとをかぞえた。ひとりだけ、道の二倍も歩いている。
+In deep snow one of you keeps turning round to see whether the last one is still there.	深い雪の中、さいごの子がちゃんといるか、何度もふりかえる子がいる。
+I have stood still for a thousand years. Bring me the one who could not do it until noon.	わたしは千年じっとしている。昼までもじっとしていられない子を、つれておいで。
+Up here nobody answers. One of you calls that peace.	ここではだれもこたえない。それをやすらぎとよぶ子がいる。
+The wind smells of nothing but snow. One of you has already noticed, and is sad about it.	風は雪のにおいしかしない。もう気がついて、がっかりしている子がいる。
+It has been silent here all winter. One of you has been holding its breath since the gate.	ここは冬じゅうしずかだった。門からずっと、話したくてがまんしている子がいる。
+The storm shakes everything that shakes. One of you it simply walks round.	あらしは、ゆれるものをみんなゆらす。でもひとりだけ、あらしがよけていく子がいる。
+{0} trembles and leaves its paw there all the same. The stone grows warm.	{0}はふるえながらも、手をはなさなかった。石があたたかくなった。
+{0} has already looked behind the stone. It grows warm.	{0}は、もう石のうらまで見てきた。石があたたかくなった。
+{0} wipes the snow off the stone first. It grows warm.	{0}は、まず石の雪をはらってあげた。石があたたかくなった。
+{0} keeps hopping from foot to foot. The stone almost laughs, and grows warm.	{0}はずっとぴょんぴょん。石はわらいそうになって、あたたかくなった。
+{0} leans on the stone, and both are silent. It grows warm.	{0}は石によりかかって、ふたりでだまっている。石があたたかくなった。
+{0} sighs for its supper. The stone understands, and grows warm.	{0}は晩ごはんを思ってためいき。石はわかってくれて、あたたかくなった。
+{0} tells the stone everything at once. It grows warm.	{0}は石にぜんぶいっぺんに話した。石があたたかくなった。
+{0} breathes out slowly. So does the wind. The stone grows warm.	{0}がゆっくり息をはいた。風も。石があたたかくなった。
+The stone is warm. The snow around it has melted a little.	石はあたたかい。まわりの雪がすこしとけている。
+Nobody is near enough. Call the Pets (Q) or carry one here.	近くにだれもいません。ペットをよぶか（Q）、だっこしてつれてきてください。
+E: Feel the stone	E：石にさわる
+E: Brush the snow off and read	E：雪をはらって読む
+F: Ask {0} to lay a paw on it	F：{0}に手をあててもらう
+Q: Call the Pets	Q：ペットをよぶ
+{0} has something else on its mind.	{0}は、ほかのことを考えている。
+{0} lays a paw on it. The stone stays cold.	{0}が手をあてた。石はつめたいまま。
+The stone stays cold. {0} thinks of somebody else, and looks round.	石はつめたいまま。{0}はだれかを思いうかべて、見まわした。
+The storm lay down, and the sky over the pass began to shine.	あらしがやみ、峠の空が光りはじめた。
+The wind lies down like an old dog. And then the sky begins to shine.	風が、年とった犬のようにねそべった。それから、空が光りはじめた。
+# ---- The stadium ----
+Jewel medals	宝石メダル
+STAR STADIUM	スタースタジアム
+Tamagochi Stadium	タマゴチスタジアム
+Tamagochi Race	タマゴチレース
+Tamagochi Karate	タマゴチからて
+COMPETITION RESULTS	競技のけっか
+Return to Stadium	スタジアムへもどる
+Crab Pool	カニのプール
+A swim across the warm pool.	あたたかいプールをおよいでわたる。
+Stump Valley	切り株の谷
+One leap from stump to stump.	切り株から切り株へ、ひとっとび。
+Mushroom Forest	きのこの森
+A run between the great mushrooms.	大きなきのこのあいだを走る。
+Block Canyon	ブロックの峡谷
+Two walls and the way between them.	二つの壁と、そのあいだの道。
+Aquamarine	アクアマリン
+Topaz	トパーズ
+Peridot	ペリドット
+Garnet	ガーネット
+Onyx	オニキス
+Diamond	ダイヤモンド
+Drowned ruins. The stream is against you first and with you later; the islands are the only rest.	しずんだ遺跡。流れは、はじめは向かい、あとでは追い風。休めるのは島の上だけ。
+Terraces with broken bridges. Whoever cannot fly across takes the long road through the valley.	こわれた橋のある段々の地。とびこえられない者は、谷の遠回り。
+An old forest road: bends, hills and fallen trees.	古い森の道。まがり道、坂、たおれた木。
+A red canyon. Walls to climb, blocks to push out of the way.	赤い峡谷。壁をのぼり、岩を押しのける。
+A temple of questions: forks, altars, bells — and a floor that does not hold everywhere.	問いの神殿。分かれ道、祭壇、鐘。そして、ところどころ抜ける床。
+All abilities	すべての力
+The longest race: forest, lagoon, canyon, temple and sky, one after the other.	いちばん長いレース。森、入り江、峡谷、神殿、空をつぎつぎに。
+{0} race	{0}レース
+{0} Karate	{0}からて
+Beginner	ビギナー
+Standard	スタンダード
+Expert	エキスパート
+Master	マスター
+Super	スーパー
+Jewel	ジュエル
+Previous {0}	まえの{0}
+Clear Beginner, Standard and Expert with this Pet to unlock Super.	このペットでビギナー、スタンダード、エキスパートに勝つと、スーパーがひらきます。
+Win level {0:d} of this course with any Pet of the garden.	庭のどのペットでも、このコースのレベル{0}に勝とう。
+Win level 3 on all four Beginner courses, with any Pets of the garden.	庭のペットたちで、ビギナー4コースすべてのレベル3に勝とう。
+Win level 5 on all six Jewel courses, with any Pets of the garden.	庭のペットたちで、ジュエル6コースすべてのレベル5に勝とう。
+{0} Championship	{0}選手権
+Championships	選手権
+Championship	選手権
+Sprout Championship	めばえ選手権
+Four short races for young racers.	小さな選手のための、短いレース4本。
+Meadow Championship	草原選手権
+The same four courses against trained rivals.	おなじ4コースを、きたえた相手と。
+Valley Championship	谷の選手権
+The best racers of the four Beginner courses.	ビギナー4コースの強豪たち。
+Lagoon Championship	入り江選手権
+Water, forest and sky: three long races.	水、森、空。長いレースが3本。
+Canyon Championship	峡谷選手権
+Five races. Whoever spends everything in the first will miss it in the last.	レースは5本。さいしょに力を使いきると、さいごに足りなくなる。
+Grand Jewel Championship	グランドジュエル選手権
+The five hardest races, with Diamond at the end.	いちばんむずかしい5本。さいごはダイヤモンド。
+Open level {0:d} of {1}.	{1}のレベル{0}をひらこう。
+Open level {0:d} of all four Beginner courses.	ビギナー4コースすべてのレベル{0}をひらこう。
+Choose an eligible Tamagochi and a championship.	出られるタマゴチと選手権をえらんでください。
+Choose an eligible Tamagochi and an unlocked competition.	出られるタマゴチと、ひらいている競技をえらんでください。
+Finish the {0} first.	まず{0}をおわらせてください。
+{0} needs a rest before the start.	{0}は、出る前に休みが必要です。
+{0} needs a rest first.	{0}は、まず休みが必要です。
+{0} needs a rest in the garden first.	{0}は、まず庭で休みましょう。
+needs a rest first	まず休みが必要
+needs a rest	休みが必要
+{0} cannot compete just now.	{0}は、いま出られません。
+{0} cannot race just now.	{0}は、いま走れません。
+{0} cannot fight just now.	{0}は、いまたたかえません。
+Won the {0}.	{0}でゆうしょうした。
+Stood on the podium of the {0}.	{0}で表彰台に立った。
+Took part in the {0}.	{0}に出場した。
+Stars +{0:d}	スター+{0}
+Gold Cup of the {0}	{0}の金カップ
+Silver Cup of the {0}	{0}の銀カップ
+Bronze Cup of the {0}	{0}の銅カップ
+Gold	金
+Silver	銀
+Bronze	銅
+Grand Master	グランドマスター
+{0:d} Kyu	{0}級
+{0:d} Dan	{0}段
+{0} Medal	{0}メダル
+{0} Cup	{0}カップ
+Champion Rattle	チャンピオンのガラガラ
+Karate Beach Ball	からてビーチボール
+Canyon Toy Car	峡谷のミニカー
+Took part in Tamagochi Race.	タマゴチレースに出場した。
+Took part in Tamagochi Karate.	タマゴチからてに出場した。
+Won a first Tamagochi Race.	タマゴチレースではじめて勝った。
+Won a first Tamagochi Karate tournament.	タマゴチからての大会ではじめて勝った。
+Faced a difficult competition and kept trying.	むずかしい競技にいどみ、あきらめなかった。
+← / → Watch Tamagochi	← ／ → 見るタマゴチ
+Q / Space · Cheer	Q・スペース · おうえん
+Esc · Leave	Esc · やめる
+GO!	ゴー！
+FINISH!	ゴール！
+WINNER	勝者
+DRAW	引き分け
+LAP	周
+OUT OF ENERGY	スタミナぎれ
+ROUND {0:d} / {1:d}	ラウンド {0}／{1}
+FIGHT!	はじめ！
+Health	体力
+Zeal	気合い
+Race {0:d} of {1:d}	レース {0}／{1}
+{0} left the race: no points.	{0}はレースをやめた：0ポイント。
+{0} did not finish: no points.	{0}はゴールできなかった：0ポイント。
+{0}: {1}, +{2:d} points.	{0}：{1}、+{2}ポイント。
+{0} of eight	8匹中{0}
+{0:d} points	{0}ポイント
+Next: {0}	つぎ：{0}
+Next:  {0}	つぎ：{0}
+Stamina {0:d}% left	スタミナのこり{0}%
+{0:d}% at the next start	つぎのスタートは{0}%
+Energy {0:d}	元気 {0}
+Energy {0:d} / 100	元気 {0}／100
+{0} is the new Karate Champion!	{0}が新しいからてチャンピオン！
+{0} left the mat.	{0}は試合場をおりた。
+{0} wins.	{0}の勝ち。
+A draw: the bout is fought again.	引き分け：もう一度たたかいます。
+{0} won. Next: {1} against {2}, {3}.	{0}に勝った。つぎは{1}、相手は{2}（{3}）。
+You may go on now or later.	いますぐでも、あとでもつづけられます。
+Fight again	もう一度たたかう
+Next bout	つぎの試合
+Retry bout	試合をやりなおす
+Next race	つぎのレース
+Esc again: leave this race without points	もう一度Esc：0ポイントでレースをやめる
+Esc again: leave the mat and lose the bout	もう一度Esc：試合場をおりて負けになる
+Starting in {0:d}	スタートまで {0}
+{0}: place {1:d}	{0}：{1}位
+Entry closed.	うけつけは終わりました。
+New personal record!	自己新記録！
+Tournament victories: {0:d}/{1:d}	大会の勝ち：{0}／{1}
+Next bout is ready. You may continue or leave.	つぎの試合のじゅんびができました。つづけても、やめてもかまいません。
+Eight fighters, three rounds, and the champion of the stadium at the end.	選手は8匹、3回戦。さいごに待つのは、スタジアムのチャンピオン。
+Every fighter has a style of its own	選手には、それぞれの型がある
+{0:d} races	レース{0}本
+eight racers	8匹が出走
+Eight racers	8匹が出走
+Races:  {0}	レース：{0}
+Next:  race {0:d} of {1:d}	つぎ：レース {0}／{1}
+Stamina at the start:  {0:d}%	スタートのスタミナ：{0}%
+Against {0}, {1}	相手は{0}（{1}）
+{0} fights {1}	{0}の型は{1}
+Best:  {0}	最高：{0}
+cups {0:d} gold	カップ 金{0}
+{0:d} silver	銀{0}
+{0:d} bronze	銅{0}
+Best:  not entered yet	最高：まだ出ていない
+For the first three:  a cup and stars	3位まで：カップとスター
+Really give it up?	ほんとうにやめますか？
+Give up	やめる
+Championships of this garden	この庭の選手権
+Nobody has finished a championship yet.	まだだれも選手権を終えていません。
+Podium:	表彰台：
+Podium	表彰台
+Day {0:d}	{0}日目
+Quarter-final	準々決勝
+Semi-final	準決勝
+Final	決勝
+Title Bout	王座戦
+Champion	チャンピオン
+Racer	選手
+Wears the {0} Medal. Click it to take it off.	{0}メダルをつけています。クリックするとはずれます。
+Click a medal to wear it in the garden.	メダルをクリックすると、庭でもつけられます。
+Win level 5 of a Jewel course to earn its medal.	ジュエルコースのレベル5に勝つと、メダルがもらえます。
+{0} Races	{0}レース
+Your garden has been invited. The gates of these races are not open yet: they will come later.	あなたの庭が招待されました。このレースの門はまだひらいていません。もうすこし先です。
+Won so far: {0:d} of 6.	勝った数：{0}／6。
+Not open yet	まだひらいていない
+Good at:  {0}	力になるもの：{0}
+Five bouts, one after the other. Health, Zeal, defence and evasion decide.	つづけて5試合。体力、気合い、まもり、みのこなしで決まる。
+Nobody in the garden can compete just now.	いま出られるペットが庭にいません。
+Locked.  {0}	とじています。{0}
+rivals of about {0:d}	相手の力はおよそ{0}
+Best result:  not entered yet	最高記録：まだ出ていない
+Best result:  {0}	最高記録：{0}
+not finished	ゴールなし
+{0:d} wins	{0}勝
+{0:d} win	{0}勝
+a toy	おもちゃ
+For a win:  {0}	勝つと：{0}
+Level {0:d} gives the {1} and a Cup.	レベル{0}で{1}とカップがもらえる。
+In progress	とちゅう
+Races	レース
+Results	けっか
+History	きろく
+Start	スタート
+1st	1位
+2nd	2位
+3rd	3位
+4th	4位
+5th	5位
+6th	6位
+7th	7位
+8th	8位
+{0:d}th	{0}位
+Attacker	せめ型
+Defender	まもり型
+Counter	カウンター型
+Fast	スピード型
+Heavy	パワー型
+Careful	しんちょう型
+Balanced	バランス型
+Attacks without a pause and hardly guards.	休まずせめて、ほとんどまもらない。
+Keeps its paws up and lets the blows come.	ガードをかためて、相手をまつ。
+Stays out of reach and waits for an opening.	とどかない所で、すきをまつ。
+Quick light blows and many sidesteps.	はやくてかるい手と、よく動く足。
+Goes forward with heavy blows.	おもい一発で前に出る。
+Lets the other one miss and answers at once.	相手に空ぶりさせて、すぐかえす。
+No habit of its own: a little of everything.	くせはなく、なんでもすこしずつ。
+SPORTING ACHIEVEMENTS	競技の記録
+Click a jewel medal to wear it on the chest.	宝石メダルをクリックすると、むねにつけられます。
+Medals {0:d}	メダル {0}
+Cups {0:d}	カップ {0}
+Past competition	むかしの競技
+Entries {0:d}	出場 {0}
+Wins {0:d}	勝ち {0}
+Best place {0:d}	最高 {0}位
+Best {0}	最高 {0}
+Gold {0:d}	金{0}
+Silver {0:d}	銀{0}
+Bronze {0:d}	銅{0}
+Cup won	カップ獲得
+Unlocked competitions	ひらいた競技
+Visit Tamagochi Stadium to begin a sporting journey.	タマゴチスタジアムへ行って、競技をはじめよう。
+# ---- The weather ----
+MORI NEWS	モリニュース
+Weather	てんき
+MORI NEWS  ·  Weather	モリニュース · てんき
+Birches, Snow Pass and Greenhouse: always a clear sky	白樺林、雪の峠、温室は、いつも晴れ
+{0}: a clear sky for the rest of the day.	{0}は、このあとずっと晴れ。
+{0}: a clear sky all day tomorrow.	{0}は、あした一日晴れ。
+{0} this morning	けさは{0}
+{0} this afternoon	午後は{0}
+{0} this evening	夕方は{0}
+{0} tonight	今夜は{0}
+{0} in the morning	朝は{0}
+{0} in the afternoon	昼は{0}
+{0} in the evening	夕方は{0}
+{0} in the night	夜は{0}
+{0} tomorrow	あしたの{0}
+Rain	雨
+Drizzle	小雨
+Storm	あらし
+Thunderstorm	雷雨
+Snow	雪
+Fog	きり
+Wind	風
+Strong wind	強い風
+Clear	晴れ
+Clouds	くもり
+Rainbow	虹
+Mor	朝
+Aft	昼
+Eve	夕
+Ngt	夜
+Morning	朝
+Afternoon	昼
+Evening	夕方
+Night	夜
+Today	きょう
+Tomorrow	あした
+Good morning from Mori News.	おはようございます、モリニュースです。
+# ---- What a Pet thinks of a find ----
+Sniffs it	においをかいでいる
+Pokes it carefully	そっとつついている
+Feels it with a paw	手でさわっている
+Knocks on it	コンコンたたいている
+Takes a close look	じっくり見ている
+Calls inside	中によびかけている
+Dips a paw in	手をつけてみる
+Takes in the view	ながめている
+Loves the smell!	いいにおい！
+Loves this stone!	この石、すき！
+What a cosy place!	いごこちいい！
+Loves the water!	水だいすき！
+Loves the sound!	いい音！
+What a view!	いいながめ！
+A treasure!	たからものだ！
+Best friends!	なかよし！
+Loves it!	だいすき！
+Smells nice	いいにおい
+Nice and cool	ひんやり
+Sounds nice	きれいな音
+A pretty view	きれいなながめ
+Likes it	気に入った
+Wow! What is that?	わあ！これなに？
+Not sure about it	うーん、どうかな
+Yuck! It stinks	うわ、くさい
+Too cold and hard	つめたくてかたい
+Ugh, it is musty	なんだかカビくさい
+Brr! Wet paw	ひゃっ、手がぬれた
+Too loud!	うるさい！
+Dizzy from the view	高くてくらくら
+Keeps its distance	はなれていたい
+Does not like it	きらい
+Scared of it!	こわい！
+Nothing special	ふつう
+It worked!	うごいた！
+Nothing happens...	なにもおこらない…
+Fell in love with the {0}.	{0}がだいすきになった。
+Was amazed by the {0}.	{0}におどろいた。
+Liked the {0}.	{0}が気に入った。
+Could not make up its mind about the {0}.	{0}のことは、まだよくわからない。
+Did not like the {0} at all.	{0}はぜんぜんすきじゃなかった。
+Got scared of the {0}.	{0}がこわかった。
+Found the {0} rather boring.	{0}はちょっとつまらなかった。
+Made the {0} work.	{0}をうごかした。
+Wondered how the {0} works.	{0}のしくみをふしぎに思った。
+Eggs cannot join an expedition.	たまごは、たんけんに行けません。
+# ---- Album, memories, drawings ----
+DRAWING ALBUM	おえかきアルバム
+Drawings made in the garden are kept here.	庭でかいた絵が、ここにのこります。
+{0:d} / {1:d} drawings	{0}／{1}まい
+Page {0:d} / {1:d}	{0}／{1}ページ
+By {0}	{0} 作
+Theme: {0}	テーマ：{0}
+Drawing level {0:d}	おえかきレベル {0}
+Drawn at garden time {0}	庭の時間 {0} にかいた
+Remembering: {0}	思い出：{0}
+{0} has not learned to draw yet. Drawing lessons are held at the Academy.	{0}はまだ絵をかけません。おえかきの授業は学園でやっています。
+{0} has not finished a drawing yet.	{0}は、まだ絵をかきあげていません。
+Finished the drawing (album full)	絵をかきあげた（アルバムはいっぱい）
+Finished the drawing	絵をかきあげた
+TAMAGOCHI MEMORIES	タマゴチの思い出
+Memories will grow through life together.	いっしょにくらすうちに、思い出がふえていきます。
+Close friends: {0}	なかよし：{0}
+Favorite places: {0}	すきな場所：{0}
+Important moments	たいせつなできごと
+Recent experiences	さいきんのこと
+Your Tamagochi will remember meaningful moments as you spend time together.	いっしょにすごすと、タマゴチはたいせつなできごとをおぼえていきます。
+Enjoyed a quiet rest in {0}.	{0}でのんびり休んだ。
+A happy scribble.	たのしいらくがき。
+Flowers, as big as they feel.	気もちのぶんだけ大きな花。
+The fruit tree.	くだものの木。
+A favourite fruit, very big.	だいすきなくだもの、特大。
+A fish from the pond.	池の魚。
+Itself with a ball.	ボールと自分。
+The best toy.	いちばんのおもちゃ。
+A portrait of {0}.	{0}の絵。
+A portrait of a {0}.	{0}の絵。
+A portrait of the gardener.	庭の人の絵。
+In the gardener's arms.	庭の人にだっこ。
+A fruit from the gardener.	庭の人がくれたくだもの。
+Something it dreamed of.	夢で見たもの。
+Together with {0}.	{0}といっしょ。
+Together with the gardener.	庭の人といっしょ。
+A thing remembered from the trip.	おでかけの思い出。
+A drawing.	絵。
+Happy scribbles all over.	いちめんの、たのしいらくがき。
+One big thing, drawn with love.	心をこめて、大きくひとつ。
+{0} looks at the flowers.	{0}が花を見ている。
+{0} sits under a tree and eats a fruit.	{0}が木の下でくだものを食べる。
+{0} and a very big favourite fruit.	{0}と、とても大きなすきなくだもの。
+{0} swims in the pond with the fish.	{0}が池で魚とおよぐ。
+friends play together in the garden.	友だちが庭でいっしょに遊ぶ。
+{0} plays with the {1}.	{0}が{1}で遊ぶ。
+{0} and {1} go for a walk.	{0}と{1}のおさんぽ。
+The gardener spends time with {0}.	庭の人が{0}とすごす。
+{0} meets a {1}.	{0}が{1}と出会う。
+{0} dreams.	{0}の夢。
+{0} and {1} rest together.	{0}と{1}がいっしょに休む。
+{0} and {1} play ball.	{0}と{1}のボール遊び。
+{0} and {1} make music.	{0}と{1}の音楽。
+{0} and {1} share a fruit.	{0}と{1}がくだものを分けあう。
+{0} and {1} are friends.	{0}と{1}はなかよし。
+{0} walks with the gardener.	{0}が庭の人とさんぽする。
+{0} remembers the trip.	{0}がおでかけを思い出す。
+# ---- Names of things ----
+Woodland edge	森のはし
+Woodland	森
+Grassland	草地
+Pond shore	池のほとり
+Warm woodland	あたたかい森
+Dense woodland	ふかい森
+Rabbit	うさぎ
+Songbird	小鳥
+Bear cub	こぐま
+Bear Cub	こぐま
+Penguin	ペンギン
+Cheetah	チーター
+Gorilla	ゴリラ
+Fawn	こじか
+Fox	きつね
+Swim	およぎ
+Fly	ひこう
+Power	パワー
+Stamina	スタミナ
+Luck	うん
+Intelligence	かしこさ
+Normal	ノーマル
+Toy Car	ミニカー
+Beach Ball	ビーチボール
+Rattle	ガラガラ
+Teddy Bear	くまのぬいぐるみ
+Building Blocks	つみ木
+Drum	たいこ
+Maracas	マラカス
+Tambourine	タンバリン
+Electric Guitar	エレキギター
+Second evolution	第二進化
+Child	こども
+Adult	おとな
+Garden Fruit	庭のくだもの
+Blue Square Fruit	青い四角の実
+Yellow Triangle Fruit	黄色い三角の実
+Red Round Fruit	赤い丸い実
+Green Diamond Fruit	緑のひし形の実
+Moonblossom Fruit	ムーンブロッサムの実
+Blue Square	青い四角の実
+Yellow Triangle	黄色い三角の実
+Red Round	赤い丸い実
+Green Diamond	緑のひし形の実
+Garden	庭
+Mono-tone	単色
+Two-tone	二色
+Sky Blue	空色
+Yellow	黄色
+White	白
+Brown	茶色
+Pink	ピンク
+Blue	青
+Grey	灰色
+Green	緑
+Red	赤
+Purple	むらさき
+Orange	オレンジ
+Black	黒
+Rose	バラ色
+Mint	ミント色
+Lime	ライム色
+{0:d} pts	{0}pt
+FORGOTTEN GREENHOUSE	わすれられた温室
+MARBLE ISLE	大理石の島
+WHISPER BIRCHES	ささやきの白樺林
+FIRST SNOW PASS	初雪の峠
+HIDDEN SHRINE	かくれ神社
+COASTAL COVE	入り江の浜
+Set {0} down before going there.	そこへ行く前に、{0}をおろしてください。
+Cannot dance yet.	まだおどれない。
+Sways, pats its paws and tries a step or two, with shy pauses.	ゆれて、手をたたいて、はずかしそうに一歩二歩。
+Joins a few steps together, a little steadier.	いくつかのステップを、すこしじょうずにつなげる。
+Dances a whole simple phrase: side steps, changes of direction and paws that go along.	かんたんなひとつづきをおどる。横ステップに、向きの変化、手もいっしょに。
+Confident combinations with flowing changes and a bow.	なめらかな変化とおじぎの、自信のあるおどり。
+A little performance of several phrases with a variation and a clear ending.	変化とりっぱなおわりのある、小さなぶたい。
+Pebble Path	小石の道
+Meadow Sway	草原のゆらゆら
+# ---- Small things on a walk ----
+Saw the sea shine in the dark.	暗い海が光るのを見た。
+Saw the sea shine!	海が光った！
+Looked at the shining sea	光る海を見た
+Played tag with the waves.	波とおいかけっこをした。
+Played tag with the waves!	波とおいかけっこした！
+Finished a standing tower	つみ木の塔ができた
+no way	行けない
+{0:d} m	{0} m
+From {0}	{0}から
+a Pet	ペット
+Sometimes a Pet brings you something	ペットがときどき、なにか持ってきてくれます
+{0:d} of {1:d} gifts	おくりもの {0}／{1}
+{0:d} of {1:d} moments	思い出 {0}／{1}
+Once so far	いままでに1回
+No pictures yet.\n\nPress P on a walk: the whole team comes and looks into the camera.	まだ写真がありません。\n\nおでかけ中にPを押すと、みんながあつまってカメラを見ます。
+One picture	写真1まい
+{0:d} pictures	写真{0}まい
+{0:d} / {1:d}	{0}／{1}
+Remove	けす
+Remove for good?	ほんとうにけしますか？
+A walk alone	ひとりのおでかけ
+{0} and I	{0}とわたし
+in the rain	雨の中
+after the rain	雨あがり
+at night	夜
+at sundown	夕ぐれ
+a fine day	よい天気
+Everybody together!	みんなあつまれ！
+Esc Never mind	Esc やっぱりやめる
+There is no room for a picture here.	ここは写真をとるにはせまいです。
+It could not be saved	保存できませんでした
+The picture could not be saved: {0}	写真を保存できませんでした：{0}
+No Tamagochi	タマゴチなし
+The shell of {0} fell off.	{0}のからがはずれました。
+head shell	頭のから
+lower shell	下のから
+Head Shell	頭のから
+Lower Shell	下のから
+Take Selected Animal	えらんだ動物を出す
+Bring animals to a Tamagochi in the garden.	動物を庭のタマゴチのところへつれて行こう。
+ANIMALS   {0}	動物　{0}
+Face a Tamagochi to offer the {0}. Unused animals return to your bag when you leave.	タマゴチに向くと、{0}をわたせます。わたさなかった動物は、出るときにもどってきます。
+Loves   {0}	すき　{0}
+Dislikes   {0}	にがて　{0}
+Spring	春
+Summer	夏
+Autumn	秋
+Winter	冬
+Watched the birds until they flew away.	鳥がとんでいくまで見ていた。
+They all flew up!	みんなとんだ！
+Watched the gulls for a long time.	長いことカモメを見ていた。
+Watched the little birds for a long time.	長いこと小鳥を見ていた。
+Such big birds!	大きな鳥！
+Such little birds!	ちいさい鳥！
+Watched the birds	鳥を見ていた
+A gull came quite near.	カモメがすぐそばまで来た。
+A little bird came quite near.	小鳥がすぐそばまで来た。
+A bird came to me!	鳥が来てくれた！
+A bird came near	鳥がそばに来た
+Leapt like a fish.	魚みたいにはねた。
+Leapt like a fish	魚みたいにはねた
+Waved to a fish.	魚に手をふった。
+Hello, fish!	こんにちは、おさかなさん！
+Waved to it	手をふった
+Wondered where the fish had gone.	魚はどこへ行ったのかと思った。
+Where has it gone?	どこ行ったの？
+{0} gave you {1}	{0}が{1}をくれた
+Gave you {0}	{0}をあげた
+Jumped in the puddles after the rain.	雨あがりの水たまりにとびこんだ。
+Jumped in a puddle!	水たまりにジャンプ！
+Jumped in a puddle	水たまりにとびこんだ
+Danced in the rain!	雨の中でおどった！
+Danced in the rain.	雨の中でおどった。
+Danced in the rain	雨の中でおどった
+Waited out the rain under a tree.	木の下で雨やどりした。
+Waited out the rain under a tree	木の下で雨やどりした
+Saw a rainbow over the meadow.	草原の虹を見た。
+Saw a rainbow!	虹を見た！
+Saw a rainbow	虹を見た
+Made a wish on a falling star.	流れ星にねがいごとをした。
+Made a wish	ねがいごとをした
+Tried to catch a falling star.	流れ星をつかまえようとした。
+Nearly had it!	もうちょっとだった！
+Nearly had it	もうちょっとだった
+Rode on the wind.	風にのった。
+Rode on the wind!	風にのった！
+Rode on the wind	風にのった
+Wondered what the wind had brought.	風がなにをはこんできたのか考えた。
+What does the wind bring?	風はなにをはこんでくる？
+Smelled the wind	風のにおいをかいだ
+Held on until the gust was over.	風がやむまでふんばった。
+Did not like that gust	あの風はいやだった
+Built a castle of sand.	砂のお城を作った。
+Made a turtle of sand.	砂のかめを作った。
+Built a sand castle!	砂のお城を作った！
+Made a sand turtle!	砂のかめを作った！
+Built something of sand	砂でなにか作った
+Laughed at the wave	波を見てわらった
+Was sorry for it	ざんねんだった
+# ---- Memories of a Pet ----
+a quiet place	しずかな場所
+Explored a discovery with {0}'s guidance.	{0}におしえてもらって、しらべた。
+Studied something interesting in {0} with your encouragement.	あなたにはげまされて、{0}でおもしろいものをしらべた。
+Explored something interesting in {0} independently.	{0}で、自分からおもしろいものをしらべた。
+{0} showed the way.	{0}が道をおしえた。
+You asked for it.	あなたのおねがい。
+Climbed up high and flew back down.	高い所にのぼって、とんでおりた。
+Climbed up high and looked around.	高い所にのぼって、まわりを見た。
+Landed hard after a fall.	おちて、いたい着地をした。
+Bumped into a rock while flying.	とんでいて岩にぶつかった。
+Became acquainted with {0}.	{0}としりあいになった。
+Became acquainted with a {0}.	{0}としりあいになった。
+Became friends with {0}.	{0}と友だちになった。
+Returned to {0}.	また{0}へ行った。
+Visited {0} for the first time.	はじめて{0}へ行った。
+Visited {0}.	{0}へ行った。
+{0} showed the way to a discovery.	{0}が発見の場所をおしえてくれた。
+Helped {0} explore a discovery.	{0}がしらべるのを手つだった。
+Went over and made up with {0}.	自分から行って、{0}となかなおりした。
+{0} came to make up.	{0}がなかなおりに来た。
+Friend	友だち
+Good friend	なかよし
+Best friend	大のなかよし
+Acquaintance	しりあい
+Rival	ライバル
+Does not like	にがて
+Morning Meadow	朝の草原
+Pond Ripples	池のさざ波
+Little Cloud	小さな雲
+Sunny Steps	日だまりの足音
+MoriGarden — Save protected	MoriGarden — セーブ保護中
+once more	もう一度
+{0} type	{0}タイプ
+the player	あなた
+You	あなた
+Yes	はい
+No	いいえ
+OK	OK
+# ---- Left over ----
+Tab	Tab
+Esc	Esc
+Stats	のうりょく
+SOUTH TERRACE	南のテラス
+RUINED COURTYARD	くずれた中庭
+REMEMBERS	おぼえていること
+Photos	写真
+Pets	ペット
+PLAZA	広場
+Plaza	広場
+No peeking!	見ちゃだめ！
+N · Journal	N · 日記
+Mori	モリ
+Memories	思い出
+Meadow	草原
+Beach	浜辺
+Competitions	競技
+Any key  Skip	なにかキーを押すとスキップ
+Album	アルバム
+ANIMALS	動物
+FAVOURITES	お気に入り
+Egg Shop	たまごやさん
+{0} Tamagochi	{0}のタマゴチ
+Yellow Tamagochi	黄色のタマゴチ
+White Tamagochi	白のタマゴチ
+Black Tamagochi	黒のタマゴチ
+Loves   {0}\nDislikes   {1}	すき　{0}\nにがて　{1}
+{0} · {1}\nDislikes	{0} · {1}\nにがて
+Sunshine	日ざし
+Thunderstorms	雷雨
+Garden {0}	庭 {0}
+Ran into the middle of the birds.	鳥のまんなかに走りこんだ。
+ready	おわった
+learning	勉強中
+Wood +{0:d}, water +{1:d}.	まき +{0}、水 +{1}。
+Wood +{0:d}	まき +{0}
+water +{0:d}	水 +{0}
+{0:d} fruit for the bag.	くだもの{0}こを手に入れた。
+Everybody has eaten well.	みんなおなかいっぱい食べました。
+The pot needs 2 fruit from the bag.	おなべには、くだものが2こ必要です。
+Snow pass	雪の峠
+Birches	白樺林
+Greenhouse	温室
+Newcomer	しんいり
+Hideouts	かくれ家
+Hideout	かくれ家
+Dr. Sana	サナ先生
+Nori	ノリ
+Hero:  {0}	男の子：{0}
+Heroine:  {0}	女の子：{0}
+strangers	まだ知らない人
+friends	友だち
+Enjoyed spending time with the hero.	男の子とたのしくすごした。
+Enjoyed spending time with the heroine.	女の子とたのしくすごした。
+Visited Mori Garden for the first time.	はじめてモリの庭へ行った。
+{0} · Waiting for {1}	{0} · {1}をまっています
+{0} fell in love with the {1}.	{0}は{1}がだいすきになった。
+{0} got scared of the {1}.	{0}は{1}がこわかった。
+Unranked	ランクなし
+Lv {0:d}  {1:d} pts  {2:d}%	Lv {0}　{1}pt　{2}%
+Swim  {0}	およぎ　{0}
+Fly  {0}	ひこう　{0}
+Power  {0}	パワー　{0}
+Run  {0}	はしり　{0}
+Stamina  {0}	スタミナ　{0}
+{0} → {1}	{0} → {1}
+sleeping	ねむっている
+asleep	ねむっている
+resting	休んでいる
+playing	遊んでいる
+dancing	おどっている
+singing	うたっている
+hungry	おなかがすいた
+tired	つかれた
+Shift	Shift
+Ctrl	Ctrl
+-- FPS	-- FPS
+Pupils stay until the lesson ends.	授業がおわるまで、生徒は教室にいます。
+Confirm Enrolment to hand them over.	「入学をきめる」であずけます。
+Hello!	こんにちは！
+Thank you!	ありがとうございます！
+I keep the class register.	わたしは出席簿の係です。
+Ask me about the schedule, the seats or our pupils.	時間わりや席、生徒のことをきいてくださいね。
+Would {0} like to join the {1} lesson?	{0}は{1}の授業に出ますか？
+Check Lesson tells you, Hand Tamagochi Over enrols.	「授業をしらべる」でたしかめて、「タマゴチをあずける」で入学です。
+{0} is coming to class.	{0}が教室へ行きます。
+wind this afternoon.	午後は風がふくでしょう。
+wind this morning.	朝は風がふくでしょう。
+• {0}	• {0}
+MoriGarden — Isolated camp check	MoriGarden — Isolated camp check
+MoriGarden — Isolated journal check	MoriGarden — Isolated journal check
+Hero:	男の子：
+Heroine:	女の子：
+Lv {0:d}	Lv {0}
+Crab Pool {0:d}	カニのプール {0}
+Stump Valley {0:d}	切り株の谷 {0}
+Mushroom Forest {0:d}	きのこの森 {0}
+Block Canyon {0:d}	ブロックの峡谷 {0}
+# ---- Camp, birches, water, races ----
+Raspberry bush	キイチゴのしげみ
+Blueberry bush	ブルーベリーのしげみ
+Cloudberry bush	ホロムイイチゴのしげみ
+Yum! Loves {0}!	おいしい！{0}がだいすき！
+Tasty {0}	おいしい{0}
+Hm, a strange taste	うーん、ふしぎな味
+Too sour!	すっぱい！
+Not hungry now	いまはおなかがすいていない
+Ring of Stones	石の輪
+There is no water for the pot.	おなべに入れる水がありません。
+There is no wood for the fire.	たき火のまきがありません。
+The pot needs {0:d} fruit from the bag.	おなべには、くだものが{0}こ必要です。
+{0} is with you already.	{0}はもういっしょにいます。
+{0} told a story by the fire.	{0}がたき火のそばで話をした。
+Told a story by the fire.	たき火のそばで話をした。
+Sang by the fire with {0}.	{0}と、たき火のそばでうたった。
+Played in the camp with {0}.	{0}と、キャンプで遊んだ。
+Brought wood and water for the camp.	キャンプに、まきと水をはこんだ。
+Looked for food round the camp.	キャンプのまわりで食べ物をさがした。
+Ate from the pot by the fire with {0}.	{0}と、火のそばでおなべを食べた。
+Looked at the sky from the camp with {0}.	{0}と、キャンプから空を見た。
+Sat by the fire beside {0}.	{0}のとなりで、たき火にあたった。
+Watched the stars from the camp.	キャンプから星を見た。
+Watched the country round the camp.	キャンプのまわりの景色を見た。
+Rested by the fire	火のそばで休んだ
+Wood {0:d}  ·  Water {1:d}	まき {0}  ·  水 {1}
+{0} sings	{0}がうたう
+{0} nods off	{0}がうとうと
+Warm and cosy together	いっしょで、ぽかぽか
+Warm and cosy	ぽかぽか
+{0} wants to see it too	{0}も見たがっている
+{0} thinks otherwise	{0}はそう思っていない
+Not interested	きょうみなし
+On the way	むかっています
+Player requested a reachable study	あなたのおねがい
+Invited to a discovery	発見にさそわれた
+Studying together	いっしょにしらべています
+Finished exploring	しらべおわった
+Stopped exploring	しらべるのをやめた
+Could not reach something interesting.	おもしろいものの所へ行けなかった。
+It glows in the dark!	暗い所で光る！
+Finished watching	見おわった
+Was glad when the gardener came out of the water.	あなたが水から出てきて、ほっとした。
+Watched the gardener in the water.	水の中のあなたを見ていた。
+Splashed at the edge of the water.	水ぎわでぱしゃぱしゃ遊んだ。
+Swam together with the gardener.	あなたといっしょにおよいだ。
+Hopped across the river on the {0}.	{0}をとびとびにわたって、川をこえた。
+Was scared, but jumped over the gap in the {0}.	こわかったけれど、{0}のすきまをとびこえた。
+Jumped over the gap in the {0}.	{0}のすきまをとびこえた。
+Dared to jump!	勇気を出してとんだ！
+Made it across!	わたれた！
+Across again	またわたった
+Fell into the river from the {0}.	{0}から川におちた。
+Went onto the {0}	{0}にのった
+Watched a companion cross the water.	なかまが水をわたるのを見た。
+Saw a companion struggle in the water.	なかまが水でこまっているのを見た。
+Followed the player to safety.	あなたについて、安全な所へ行った。
+Crossed water with another Tamagochi.	ほかのタマゴチといっしょに水をわたった。
+Crossed the water safely.	ぶじに水をわたった。
+Had trouble crossing the water and sought the bank.	水をわたれず、岸へもどった。
+Tried the crossing again despite an earlier bad experience.	前にこわい思いをしたけれど、もう一度わたってみた。
+{0} visits	{0}が遊びに来ている
+{0} on the beach	浜辺に{0}
+{0:d} new	新しい発見 {0}
+Follow	ついてくる
+Wait	まつ
+Follow · Travelling together	ついてくる · いっしょにおでかけ
+Wait here · Exploring nearby	ここでまつ · 近くを見てまわる
+Come here	おいで
+Choose up to 3 Tamagochi, or go alone.	タマゴチを3匹まで、えらべます。ひとりでも行けます。
+Choose 1–3 Tamagochi.	タマゴチを1〜3匹えらんでください。
+It leaps away!	にげちゃった！
+A white fawn came out of the birches, because everybody was quiet.	みんながしずかにしていたので、白樺の中から白い子鹿が出てきた。
+The white fawn touched my nose.	白い子鹿がわたしの鼻にふれた。
+They are friends now	もう友だち
+Met its friend again	また友だちに会えた
+Nose to nose	鼻と鼻
+One lantern is lit.	ちょうちんがひとつ、ついた。
+Two lanterns are lit.	ちょうちんがふたつ、ついた。
+Jump and touch it · {0:d}/{1:d}	とんでさわる · {0}／{1}
+Touch the real one · {0:d}/{1:d}	本物にさわる · {0}／{1}
+We caught a blue light, and it laughed.	青い光をつかまえたら、わらった。
+Courtship: {0} and {1}	なかよしダンス：{0}と{1}
+Egg laid by {0} and {1}	{0}と{1}のたまご
+Lime Green	ライムグリーン
+Class in session · {0:d} learning	授業中 · 生徒{0}
+in bag {0:d}	もちもの {0}
+Rested in the {0}	{0}で休んだ
+Come out, the game is over!	出ておいで、もうおしまい！
+Player called the Tamagochi	よばれた
+The new player model could not be loaded.	新しいキャラクターを読みこめませんでした。
+Deep water beyond the reef. Stay in the lagoon.	岩のむこうは深い海です。入り江の中にいましょう。
+Empty slot	からのスロット
+Garden is full.	庭がいっぱいです。
+Choose New Tamagochi or New Egg.	「新しいタマゴチ」か「新しいたまご」をえらんでください。
+Both are {0}	ふたりとも{0}
+All three are {0}	三人とも{0}
+Win Expert Karate with this Pet to be invited.	このペットでエキスパートからてに勝つと、しょうたいされます。
+Choose an eligible Tamagochi.	出られるタマゴチをえらんでください。
+{0} needs a rest before the bout.	{0}は試合の前に休みが必要です。
+A {0} sat down on its head after a long chase.	長い追いかけっこのあと、{0}が頭にとまった。
+A {0} sat down on its head!	{0}が頭にとまった！
+Ran after a {0} until it flew away.	{0}がとんでいくまで追いかけた。
+Ran after a {0}	{0}を追いかけた
+It flew away	とんでいった
+Enjoyed spending time with {0}.	{0}とたのしくすごした。
+Had an upsetting moment with {0}.	{0}とのことで、いやな思いをした。
+On the stone, under the snow: “{0}”	雪の下、石の上に：「{0}」
+The cold stone knew who I am.	つめたい石が、わたしのことを知っていた。
+Touch the cairn	石の塔にさわる
+Look up	見上げる
+The stone is warm	石があたたかい
+The stone stayed cold	石はつめたいまま
+Looked at the lights	光を見ていた
+{0} Medal. Click it to take it off.	{0}のメダル。クリックするとはずします。
+rivals of about {0}	あいては{0}くらい
+Level {0:d} gives the {1} Medal and a Cup.	レベル{0}では、{1}メダルとカップがもらえます。
+{0} is not implemented yet.	{0}はまだありません。
+Already in a cocoon.	もうまゆの中です。
+Not started	まだ
+Not learned	まだおぼえていない
+{0} not learned	{0}はまだ
+Too tired	つかれすぎ
+Too hungry	おなかがすきすぎ
+Watching a dance	ダンスを見ている
+Watching a drawing	おえかきを見ている
+Finished the dance	おどりおわった
+Looking at the drawing	絵を見ている
+Smoothing the ground	地面をならしている
+Getting ready to dance	おどるじゅんび
+Feels like dancing	おどりたい気分
+Feels like drawing	おえかきしたい気分
+# ---- Dances ----
+Grass sway	草のゆらゆら
+Paw pats	前足ぱたぱた
+Little knocks	ちいさなノック
+Toe tries	つま先ためし
+Stream rock	小川のゆらり
+Side steps	よこステップ
+Paw mill	前足ぐるぐる
+Long side walk	長いよこ歩き
+Look-around steps	きょろきょろステップ
+Stepping stones	とび石
+Little round	ちいさなひとまわり
+Shy nod	はにかみのおじぎ
+Open paws	前足ひらいて
+Flourish and bow	くるりとおじぎ
+# ---- Drawings ----
+A Flower	花
+A Tree	木
+The Pond	池
+The Garden	庭
+A Fruit	くだもの
+A Friend	友だち
+My Gardener	わたしの庭師さん
+An Animal	動物
+Me and {0}	わたしと{0}
+Our Walk	いっしょのおさんぽ
+A Trip	おでかけ
+A Drawing	絵
+A Rainbow	虹
+A Happy Sun	にこにこお日さま
+A Star	星
+The Moon and Stars	月と星
+A Cloud Friend	雲の友だち
+A Dream	夢
+A friend	友だち
+The gardener	庭師さん
+A walk	おさんぽ
+A trip	おでかけ
+A Day at {0}	{0}の一日
+{0} has not learned to draw yet.	{0}はまだおえかきをならっていません。
+Has not learned to draw yet.	まだおえかきをならっていません。
+Drawing lessons are held at the Academy.	おえかきの授業は、タマゴチ学園であります。
+Scribbles: circles, lines and blobs of colour.	なぐりがき：まるや線や色のかたまり。
+Recognisable things with funny proportions.	なにかわかる絵。形はちょっとおかしい。
+Confident simple pictures.	しっかりした、かんたんな絵。
+Pictures with details and careful colours.	こまかい所まで、ていねいにぬった絵。
+Whole little scenes, still a child's drawing.	ちいさな場面をまるごと。それでも子どもの絵。
+Flowers are everywhere	花がいっぱいだから
+The garden's trees	庭の木
+Its home garden	じぶんの庭
+The pond	池
+Its favourite fruit	だいすきなくだもの
+A fruit it learned to love	すきになったくだもの
+A toy it often plays with	よく遊ぶおもちゃ
+Its favourite toy	いちばんすきなおもちゃ
+Fond of {0}	{0}がすき
+A good time with {0}	{0}とのたのしい時間
+Attached to the gardener	庭師さんがすき
+An outing with the gardener	庭師さんとのおでかけ
+drawn lately	さいきんかいた
+The artist	かいた本人
+Met a {0}.	{0}に会った。
+All better now!	もう元気です！
+Zephyr	ゼファー
+Ripple	リップル
+Pipkin	ピプキン
+Pebble	ペブル
+Moss	モス
+Luma	ルーマ
+Ember	エンバー
+Reed	リード
+Hand your Tamagochi over to me: I examine it on the table, treat an illness with one free visit and keep its medical chart.	あなたのタマゴチをあずけてくださいね。台の上でしんさつして、びょうきなら一回でなおします。お金はいりません。カルテもつけます。
+This is the Health Center of the Tamagochi Academy.	ここはタマゴチ学園のけんこうセンターです。
+When we are done, you take your Tamagochi back.	おわったら、タマゴチをおかえしします。
+{0} is perfectly healthy.	{0}はとても元気です。
+No illness found.	びょうきは見つかりませんでした。
+{0} had {1}.	{0}は{1}でした。
+Treated with {0}.	{0}でちりょうしました。
+nose drops and a soft tissue	てんびやくと、やわらかいティッシュ
+a warm herbal drop and a cosy rest	あたたかいハーブのしずくと、ゆっくりおやすみ
+a spoon of warm honey syrup	あたたかいはちみつシロップひとさじ
+a spoon of mint syrup for the tummy	おなかにやさしいミントシロップひとさじ
+a sip of water, slowly	ゆっくり飲むお水ひとくち
+a cooling ointment on the itchy spot	かゆいところにぬる、ひんやりぬりぐすり
+The throat is a bit sore.	のどがすこしいたいようです。
+The skin is itchy.	かゆみがありますね。
+Sneezing and a little chill.	くしゃみと、すこしさむけがあります。
+Thank you.	ありがとう。
+Yes!	はい！
+{0} can join {1} now and will learn level {2:d} of {3:d}.	{0}はいま{1}の授業に出られます。レベル{2}（{3}まで）をならいます。
+{0} (up to level {1:d}).	{0}（レベル{1}まで）。
+Let me put {0} on the table.	{0}を台にのせますね。
+Is {0} feeling unwell?	{0}はぐあいがわるいのですか？
+Hand {0} over to me and I will take a look.	{0}をあずけてください。みてみましょう。
+How can I help?	どうしましたか？
+Hello and welcome to the Health Center!	こんにちは、けんこうセンターへようこそ！
+{0} — treated by the doctor	{0} — 先生がなおしました
+Now	いま
+Medals	メダル
+Cups	カップ
+Age	年れい
+Competitions entered	出た競技
+{0:d} (reincarnation is not implemented yet)	{0}（生まれかわりは、まだありません）
+stars	スター
+Lessons are free.	授業はむりょうです。
+Every finished lesson teaches one level.	授業がひとつおわるごとに、レベルがひとつ上がります。
+{0} in {1:d}.	{0}まで{1}。
+Face a Pet to offer the {0}	ペットのほうを向くと{0}をあげられます
+FINISH	ゴール
+Enter	出場
+Challenge	ちょうせん
+CONGRATULATIONS!	おめでとう！
+{0} place	{0}位
+{0:d}st place	{0}位
+{0:d}nd place	{0}位
+{0:d}rd place	{0}位
+{0:d}th place	{0}位
+race {0:d} of {1:d}	レース {0}／{1}
+Kite	カイト
+Valley	バレー
+Sprout	スプラウト
+Lagoon	ラグーン
+Canyon	キャニオン
+Grand Jewel	グランドジュエル
+TIME	タイム
+Balanced:	バランス：
+A rash.	しっしんですね。
+A little cough.	すこしせきが出ますね。
+A cold.	かぜですね。
+the plaza	広場
+the next place	つぎの場所
+To {0} · Waiting for {1}	{0}へ · {1}をまっています
+A scene · Waiting for {0}	できごと · {0}をまっています
+A scene	できごと
+everybody	みんな
+Championship:	選手権：
+{0:d}st place of eight	8匹中{0}位
+{0:d}nd place of eight	8匹中{0}位
+{0:d}rd place of eight	8匹中{0}位
+{0:d}th place of eight	8匹中{0}位
+IRRIGATION HOUSE\nTrace the channels. Restore the central bed.	水やりの家\n水路をたどって、まん中の花だんをよみがえらせよう。
+IRRIGATION HOUSE	水やりの家
+Energy {0:d} / {1:d}.	元気 {0}／{1}。
+Swift	スイフト
+Briar	ブライアー
+WIN	勝ち
+LOSE	負け
+WEIGHT	重さ
+RETIRED	リタイア
+KNOCKOUT	ノックアウト
+CLIMB	のぼり
+Cup	カップ
+{0} style	{0}
+Swift style	スピード型
+Power style	パワー型
+Defensive style	まもり型
+Counter style	カウンター型
+Balanced style	バランス型
+Defensive	まもり型
+Cautious	しんちょう型
+Aggressive	せめ型
+the next	つぎ
+Trees	木
+Level {0:d}	レベル{0}
+talking	おしゃべり中
+✓ {0}	✓ {0}
+? {0}	? {0}

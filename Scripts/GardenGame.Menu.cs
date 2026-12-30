@@ -41,7 +41,7 @@ public partial class GardenGame
         }
         overviewPage=Page("Today in the garden");pagePlace=GameMenu.Say(overviewPage,"",16,new(32,64,676,26),GameMenu.Faint);pageNumbers=GameMenu.Say(overviewPage,"",16,new(32,90,676,26),GameMenu.Faint);
         pagePets=new GridContainer { Columns=2,Position=new(32,136),Size=new(676,400) };pagePets.AddThemeConstantOverride("h_separation",14);pagePets.AddThemeConstantOverride("v_separation",9);overviewPage.AddChild(pagePets);
-        settingsPage=Page("Settings");AddSoundSettings();AddFullscreenSetting();AddRenderDistanceSetting();AddDiscoveryIndicatorSetting();AddHeroSetting();
+        settingsPage=Page("Settings");AddSoundSettings();AddFullscreenSetting();AddRenderDistanceSetting();AddDiscoveryIndicatorSetting();AddHeroSetting();AddLanguageSetting();
         foreach(var child in settingsPage.GetChildren())
             switch(child)
             {

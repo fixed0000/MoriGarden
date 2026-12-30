@@ -70,9 +70,9 @@ internal sealed partial class CompanionCompass : Control
             if(s.Stage==FollowStage.Waiting){DrawRect(new Rect2(s.At+new Vector2(-4.5f,-5),new Vector2(3,10)),ink);DrawRect(new Rect2(s.At+new Vector2(1.5f,-5),new Vector2(3,10)),ink);}
             else if(s.Stage==FollowStage.Cut){DrawLine(s.At+new Vector2(-4,-4),s.At+new Vector2(4,4),ink,2.6f,true);DrawLine(s.At+new Vector2(4,-4),s.At+new Vector2(-4,4),ink,2.6f,true);}
             else{DrawLine(s.At+new Vector2(0,-6),s.At+new Vector2(0,1.5f),ink,3,true);DrawCircle(s.At+new Vector2(0,5.5f),1.9f,ink,true,-1,true);}
-            float wide=font.GetStringSize(s.Words,HorizontalAlignment.Left,-1,14).X;var view=GetViewportRect().Size;
+            float wide=font.GetStringSize(Mori.Words.In(s.Words),HorizontalAlignment.Left,-1,14).X;var view=GetViewportRect().Size;
             float x=Mathf.Clamp(s.At.X-wide/2,14,view.X-wide-14),y=s.At.Y+(s.Way.Y>.5f ? -r-10 : r+(s.Seen ? 30 : 20));
-            DrawStringOutline(font,new(x,y),s.Words,HorizontalAlignment.Left,-1,14,5,new Color(.04f,.08f,.10f,.75f*a));DrawString(font,new(x,y),s.Words,HorizontalAlignment.Left,-1,14,new Color(1,.98f,.9f,a));
+            DrawStringOutline(font,new(x,y),Mori.Words.In(s.Words),HorizontalAlignment.Left,-1,14,5,new Color(.04f,.08f,.10f,.75f*a));DrawString(font,new(x,y),Mori.Words.In(s.Words),HorizontalAlignment.Left,-1,14,new Color(1,.98f,.9f,a));
         }
     }
 }

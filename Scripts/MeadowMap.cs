@@ -90,7 +90,7 @@ internal partial class MeadowMap : Control
         var font=GetThemeDefaultFont();
         void Say(string text,Vector2 at,int size,Color color)
         {
-            float wide=font.GetStringSize(text,HorizontalAlignment.Left,-1,size).X;var p=new Vector2(Mathf.Clamp(at.X-wide/2,6,Size.X-wide-6),at.Y);
+            text=Words.In(text);float wide=font.GetStringSize(text,HorizontalAlignment.Left,-1,size).X;var p=new Vector2(Mathf.Clamp(at.X-wide/2,6,Size.X-wide-6),at.Y);
             DrawStringOutline(font,p,text,HorizontalAlignment.Left,-1,size,5,new(Paper,.8f));DrawString(font,p,text,HorizontalAlignment.Left,-1,size,color);
         }
         foreach(var (name,at) in Places)Say(name,Place(at),13,new(Ink,.8f));

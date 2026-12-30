@@ -211,9 +211,9 @@ internal partial class StadiumCard : Button
             DrawTextureRectRegion(Picture,window,new((size-part)*.5f,part),Open ? Colors.White : new Color(.55f,.58f,.60f));
         }
         else DrawRect(window,new("cfd9c4"));
-        var font=ThemeDB.FallbackFont;float y=Size.Y-strip;DrawString(font,new(14,y+24),Title,HorizontalAlignment.Left,Size.X-60,18,Open ? GameMenu.Ink : GameMenu.Faint);
+        var font=ThemeDB.FallbackFont;float y=Size.Y-strip;DrawString(font,new(14,y+24),Words.In(Title),HorizontalAlignment.Left,Size.X-60,18,Open ? GameMenu.Ink : GameMenu.Faint);
         for(int i=0;i<Levels.Length;i++){var at=new Vector2(21+i*19,y+42);DrawCircle(at,6.5f,Levels[i] ? GameMenu.Sun : new Color(GameMenu.Line,.9f));DrawArc(at,6.5f,0,Mathf.Tau,24,Levels[i] ? new("b9852a") : new Color(GameMenu.Faint,.5f),1.2f,true);}
-        if(Running){DrawStyleBox(GameMenu.Style(GameMenu.Leaf,8),new(12,12,92,24));DrawString(font,new(12,29),"In progress",HorizontalAlignment.Center,92,13,GameMenu.Cream);}
+        if(Running){DrawStyleBox(GameMenu.Style(GameMenu.Leaf,8),new(12,12,92,24));DrawString(font,new(12,29),Words.In("In progress"),HorizontalAlignment.Center,92,13,GameMenu.Cream);}
         if(HasCup)CupArt.Draw(this,new(Size.X-29,y+27),Cup,1.15f);
         else if(Medal.Length>0)JewelMedalArt.Draw(this,Medal,new(Size.X-29,y+30),15,Own);
         else if(Own){var c=new Vector2(Size.X-28,y+24);DrawColoredPolygon(new[]{c+new Vector2(-11,-11),c+new Vector2(11,-11),c+new Vector2(6,6),c+new Vector2(-6,6)},GameMenu.Sun);DrawRect(new(c+new Vector2(-2,6),new(4,6)),new("d9a52f"));DrawRect(new(c+new Vector2(-8,12),new(16,4)),new("d9a52f"));DrawArc(c+new Vector2(-11,-5),5,Mathf.Pi*.5f,Mathf.Pi*1.5f,12,GameMenu.Sun,2.5f,true);DrawArc(c+new Vector2(11,-5),5,-Mathf.Pi*.5f,Mathf.Pi*.5f,12,GameMenu.Sun,2.5f,true);}
@@ -238,7 +238,7 @@ internal partial class AbilityTable : Control
         {
             float y=row++*27;bool hidden=name is "Luck" or "Intelligence",good=wanted.Contains(name) || wanted.Contains("All abilities");var stat=state.Stat(name);float share=TamagochiStatistics.Ability(stat.Points,hidden)/990f;
             if(good)DrawStyleBox(GameMenu.Style(new("e3efd6"),7),new(0,y,Size.X,25));
-            DrawString(font,new(8,y+17),name,HorizontalAlignment.Left,92,14,good ? GameMenu.Leaf : GameMenu.Ink);
+            DrawString(font,new(8,y+17),Words.In(name),HorizontalAlignment.Left,92,14,good ? GameMenu.Leaf : GameMenu.Ink);
             DrawStyleBox(GameMenu.Style(new("e2d6b6"),5),new(98,y+8,98,10));if(share>.02f)DrawStyleBox(GameMenu.Style(good ? GameMenu.Leaf : new("8fae93"),5),new(98,y+8,Mathf.Max(10,98*share),10));
             DrawString(font,new(200,y+17),hidden ? "" : "EDCBAS"[Math.Clamp(stat.Grade,0,5)].ToString(),HorizontalAlignment.Center,20,14,GameMenu.Faint);
             DrawString(font,new(220,y+17),TamagochiStatistics.Ability(stat.Points,hidden).ToString(),HorizontalAlignment.Right,46,14,GameMenu.Ink);

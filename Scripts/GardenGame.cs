@@ -243,6 +243,7 @@ public partial class GardenGame : Node3D
         courtship.States=actor=>actor is GardenEgg egg ? egg.Tamagochi : actor==friend ? pet : null;
         BindDrawingWorld();
         GetWindow().Title = "Mori: Garden Adventure";
+        Words.DressLetters();if(OS.HasEnvironment("MORI_LANGUAGE"))Words.Speak(OS.GetEnvironment("MORI_LANGUAGE"));
         music = new WorldMusicController { Name="WorldMusic" };
         AddChild(music);
         meadowReview=OS.GetCmdlineUserArgs().Contains("--meadow-review") || OS.GetCmdlineUserArgs().Contains("--water-review");

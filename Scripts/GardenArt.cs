@@ -118,7 +118,7 @@ public static class GardenArt
         parent.AddChild(sign);
         const int size=52;
         const float pixels=.0045f;
-        float width=ThemeDB.FallbackFont.GetStringSize(text,fontSize:size).X*pixels+.095f;
+        float width=Words.Strong.GetStringSize(Words.In(text),fontSize:size).X*pixels+.095f;
         var plate = Shape(sign,new QuadMesh { Size=new(width,.26f) },Vector3.Zero,Vector3.One,Colors.White);
         plate.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         var background=new ShaderMaterial { RenderPriority=-1, Shader=new Shader { Code="""

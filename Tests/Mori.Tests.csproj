@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Scripts/WordBook.cs" Link="WordBook.cs" />
     <Compile Include="../Scripts/TamagochiPhysiology.cs" Link="TamagochiPhysiology.cs" />
     <Compile Include="../Scripts/TamagochiImpact.cs" Link="TamagochiImpact.cs" />
     <Compile Include="../Scripts/PetState.Physiology.cs" Link="PetState.Physiology.cs" />

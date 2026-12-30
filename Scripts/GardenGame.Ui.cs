@@ -341,7 +341,7 @@ public partial class GardenGame
     {
         toastPanel.Visible=toast.Visible && toast.Text.Length>0;if(!toastPanel.Visible)return;
         int lines=Math.Max(1,toast.GetLineCount());float high=lines*23+16;
-        float wide=lines>1 ? 940 : Math.Min(940,toast.GetThemeFont("font").GetStringSize(toast.Text,fontSize:16).X+2);
+        float wide=lines>1 ? 940 : Math.Min(940,toast.GetThemeFont("font").GetStringSize(Words.In(toast.Text),fontSize:16).X+2);
         toast.Position=new(170,656-high+8);toast.Size=new(940,lines*23);
         toastPanel.Position=new(150,656-high);toastPanel.Size=new(wide+40,high);
     }

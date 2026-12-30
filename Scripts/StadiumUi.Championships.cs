@@ -117,8 +117,8 @@ internal partial class HistoryList : Control
         for(int i=0;i<Entries.Length && (i+1)*line<=Size.Y;i++)
         {
             var e=Entries[i];float y=i*line;DrawStyleBox(GameMenu.Style(i%2==0 ? new("fbf4de") : new("f2e8cd"),8),new(0,y,Size.X,line-3));CupArt.Draw(this,new(22,y+19),e.Place<=3 ? e.Place : 0,.85f);
-            DrawString(font,new(46,y+17),SportsChampionships.Title(e.Id),HorizontalAlignment.Left,330,15,GameMenu.Ink);DrawString(font,new(46,y+33),"Podium:  "+string.Join(", ",e.Podium),HorizontalAlignment.Left,380,12,GameMenu.Faint);
-            DrawString(font,new(Size.X-160,y+17),$"{e.Pet}  ·  {StadiumUi.Place(e.Place)}",HorizontalAlignment.Right,150,14,GameMenu.Leaf);DrawString(font,new(Size.X-160,y+33),$"Day {e.Day}",HorizontalAlignment.Right,150,12,GameMenu.Faint);
+            DrawString(font,new(46,y+17),Words.In(SportsChampionships.Title(e.Id)),HorizontalAlignment.Left,330,15,GameMenu.Ink);DrawString(font,new(46,y+33),Words.In("Podium:")+"  "+string.Join(", ",e.Podium.Select(Words.In)),HorizontalAlignment.Left,380,12,GameMenu.Faint);
+            DrawString(font,new(Size.X-160,y+17),$"{e.Pet}  ·  {Words.In(StadiumUi.Place(e.Place))}",HorizontalAlignment.Right,150,14,GameMenu.Leaf);DrawString(font,new(Size.X-160,y+33),Words.In($"Day {e.Day}"),HorizontalAlignment.Right,150,12,GameMenu.Faint);
         }
     }
 }

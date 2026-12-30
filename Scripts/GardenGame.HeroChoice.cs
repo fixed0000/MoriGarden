@@ -16,7 +16,16 @@ public partial class GardenGame
         if(settings.Load(DisplaySettingsPath)==Error.Ok)gardener=HeroModels.Known(settings.GetValue("hero","look",PersonLooks.Boy).AsString());
         // A test run can ask for either of them.
         if(OS.GetEnvironment("MORI_TEST_DIRECTORY").Length>0 && OS.HasEnvironment("MORI_HERO"))gardener=HeroModels.Known(OS.GetEnvironment("MORI_HERO"));
+        if(!OS.HasEnvironment("MORI_LANGUAGE"))Words.Speak(settings.GetValue("game","language",Words.English).AsString());
         PlayAs(gardener);
+    }
+    private void AddLanguageSetting()
+    {
+        GameMenu.Say(settingsPage,"Language",16,new(32,437,240,38),GameMenu.Ink);
+        var options=new OptionButton { Name="Language",Position=new(288,432),Size=new(260,38),AutoTranslateMode=AutoTranslateModeEnum.Disabled };
+        foreach(var (_,title) in Words.Choices)options.AddItem(title);
+        options.Select(Math.Max(0,Array.FindIndex(Words.Choices,c=>c.Id==Words.Language)));settingsPage.AddChild(options);
+        options.ItemSelected+=index=>{Words.Speak(Words.Choices[(int)index].Id);SaveDisplaySetting("game","language",Words.Language);UpdateUi();};
     }
     // From here on everything a Pet goes through with the player belongs to this person.
     private static void PlayAs(string id){TamagochiDrawing.Gardener=id;GameContext.Activate(id);}

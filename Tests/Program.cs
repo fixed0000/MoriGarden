@@ -273,5 +273,5 @@ GreenhouseChecks.Run(Check);
 WildlifeChecks.Run(Check);
 MemoryChecks.Run(Check);
 SportsChecks.Run(Check);
-RaceStaminaChecks.Run(Check);StadiumStatChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);
+RaceStaminaChecks.Run(Check);StadiumStatChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);WordBookChecks.Run(Check);
 Console.WriteLine($"{checks} checks passed.");

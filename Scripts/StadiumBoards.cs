@@ -16,7 +16,7 @@ internal partial class ChampionshipTable : Control
     public override void _Draw()
     {
         if(rows.Length==0)return;var font=ThemeDB.FallbackFont;float line=Size.Y/(Lines+1),column=30,name=34,first=Size.X-58-races*column;
-        void Say(string text,float x,float y,float width,Color color,HorizontalAlignment side=HorizontalAlignment.Center,int size=15)=>DrawString(font,new(x,y+line*.68f),text,side,width,size,color);
+        void Say(string text,float x,float y,float width,Color color,HorizontalAlignment side=HorizontalAlignment.Center,int size=15)=>DrawString(font,new(x,y+line*.68f),Words.In(text),side,width,size,color);
         Say("Racer",name,0,first-name,GameMenu.Faint,HorizontalAlignment.Left,13);for(int r=0;r<races;r++)Say("R"+(r+1),first+r*column,0,column,GameMenu.Faint,size:13);Say("Points",Size.X-58,0,56,GameMenu.Faint,size:13);
         var shown=rows.Take(Lines).ToList();var me=rows.First(r=>r.Id==own);if(!shown.Contains(me))shown[^1]=me;
         for(int i=0;i<shown.Count;i++)
@@ -40,14 +40,14 @@ internal partial class KarateTree : Control
     public override void _Draw()
     {
         if(run==null)return;var font=ThemeDB.FallbackFont;float column=Size.X/5,width=column-22,top=24,room=Size.Y-top,height=Math.Min(30,room/8-3);
-        var heads=new[]{"Quarter-final","Semi-final","Final","Title Bout","Champion"};for(int c=0;c<5;c++)DrawString(font,new(c*column,14),heads[c],HorizontalAlignment.Center,width,13,run.Round==c && title.Length==0 ? GameMenu.Leaf : GameMenu.Faint);
+        var heads=new[]{"Quarter-final","Semi-final","Final","Title Bout","Champion"};for(int c=0;c<5;c++)DrawString(font,new(c*column,14),Words.In(heads[c]),HorizontalAlignment.Center,width,13,run.Round==c && title.Length==0 ? GameMenu.Leaf : GameMenu.Faint);
         float Middle(int round,int i)=>top+room*(i+.5f)/(8>>round);
         void Name(float x,float y,string id,bool won,bool lost)
         {
             bool mine=id==run.PetId;var box=new Rect2(x,y-height/2,width,height);DrawStyleBox(GameMenu.Style(mine ? new("dcecc6") : new("fbf4de"),7,won ? GameMenu.Sun : mine ? GameMenu.Leaf : GameMenu.Line,won ? 2 : 1),box);
             string style=mine ? "" : KarateChampionship.Find(id)?.Style.ToString() ?? "";var ink=lost ? new Color(GameMenu.Faint,.65f) : mine ? GameMenu.Leaf : GameMenu.Ink;
-            DrawString(font,new(x+8,y+5),id.Length==0 ? "…" : KarateChampionship.NameOf(run,id),HorizontalAlignment.Left,width-12,14,ink);
-            if(style.Length>0)DrawString(font,new(x+6,y+4),style,HorizontalAlignment.Right,width-13,10,new Color(ink,.7f));
+            DrawString(font,new(x+8,y+5),id.Length==0 ? "…" : Words.In(KarateChampionship.NameOf(run,id)),HorizontalAlignment.Left,width-12,14,ink);
+            if(style.Length>0)DrawString(font,new(x+6,y+4),Words.In(style),HorizontalAlignment.Right,width-13,10,new Color(ink,.7f));
         }
         var link=new Color(GameMenu.Faint,.5f);
         for(int round=0;round<3;round++)

@@ -127,13 +127,13 @@ internal sealed partial class PlazaNews : Node3D
         private static readonly Color Paper=new("f4efdf"),Ink=new("26414a"),Faint=new("6b7f80"),Gold=new("e2ab4d"),Coral=new("d5654f");
         internal void Advance(float dt)
         {
-            if(said<Line.Length)said=Mathf.Min(Line.Length,said+dt*21);else if((wait-=dt)<=0){at++;if(at>=lines.Count){lines=Lines(Seed,Clock());at=0;}Line=lines[at];said=0;wait=2.6f;}
+            if(said<Line.Length)said=Mathf.Min(Line.Length,said+dt*21);else if((wait-=dt)<=0){at++;if(at>=lines.Count){lines=Lines(Seed,Clock());at=0;}Line=Words.In(lines[at]);said=0;wait=2.6f;}
             QueueRedraw();
         }
         public override void _Draw()
         {
             var font=ThemeDB.FallbackFont;double now=Clock();long day=WeatherPlan.DayOf(now);int part=(int)WeatherPlan.PartOf(now);
-            void Say(string text,Vector2 p,int size,Color color,float wide=-1,HorizontalAlignment align=HorizontalAlignment.Left)=>DrawString(font,p,text,align,wide,size,color);
+            void Say(string text,Vector2 p,int size,Color color,float wide=-1,HorizontalAlignment align=HorizontalAlignment.Left)=>DrawString(font,p,Words.In(text),align,wide,size,color);
             DrawRect(new(20,18,330,44),Coral);Say("MORI NEWS  ·  Weather",new(36,49),25,Colors.White);
             var box=new StyleBoxFlat { BgColor=Paper,CornerRadiusTopLeft=16,CornerRadiusTopRight=16,CornerRadiusBottomLeft=16,CornerRadiusBottomRight=16 };DrawStyleBox(box,new(384,18,622,452));
             const float left=558,cell=52,gap=16;string[] letters={ "Mor","Aft","Eve","Ngt" };
@@ -146,7 +146,7 @@ internal sealed partial class PlazaNews : Node3D
             for(int i=0;i<Places.Length;i++)
             {
                 float y=92+i*82;if(i>0)DrawLine(new(400,y-2),new(990,y-2),new(Faint,.35f),1.5f);
-                string[] name=GardenGame.PlaceName(Places[i]).Split(' ');Say(name[0],new(404,y+34),22,Ink);if(name.Length>1)Say(string.Join(' ',name[1..]),new(404,y+59),22,Ink);
+                string place=GardenGame.PlaceName(Places[i]),other=Words.In(place);string[] name=other!=place ? new[]{other} : place.Split(' ');Say(name[0],new(404,y+34),22,Ink);if(name.Length>1)Say(string.Join(' ',name[1..]),new(404,y+59),22,Ink);
                 for(int d=0;d<2;d++){var plan=WeatherPlan.Of(Seed,Places[i],day+d);for(int p=0;p<4;p++)Icon(new(left+d*(cell*4+gap)+(p+.5f)*cell,y+40),plan[p].Kind,p==3,d==0 && p<part ? .32f : 1);}
             }
             Say("Birches, Snow Pass and Greenhouse: always a clear sky",new(384,449),17,Faint,622,HorizontalAlignment.Center);

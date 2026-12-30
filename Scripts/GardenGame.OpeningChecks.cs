@@ -37,7 +37,7 @@ public partial class GardenGame
             foreach(var (from,to,text) in OpeningFilm.Lines)
             {
                 film.GoTo(from+.4);for(int i=0;i<40 && film.At<from+.3;i++)await Wait(.05);await Wait(.4);
-                Check(film.Words==text,$"{from:0.0} s: {text}");await Look($"2-words-{from:00}");
+                Check(film.Words==text,$"{from:0.0} s: {text}");Check(!Words.In(text).Any(c=>c is >='\u0400' and <='\u04ff'),$"in the chosen language: {Words.In(text)}");await Look($"2-words-{from:00}");
             }
             Check(pet.GardenSeconds==garden,"No garden time has gone by");
             Press(Key.Escape);Check(!film.Running && openingFilm==null,"Esc ends it at once");
