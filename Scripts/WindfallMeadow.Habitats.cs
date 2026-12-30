@@ -52,7 +52,7 @@ internal static partial class WindfallMeadow
         void Place(string key,Mesh mesh,Material material,Vector2 p,Vector3 size,float bury=0)
         {
             var basis=Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(size);
-            models.Instance(key,mesh,material,new(basis,new(p.X,Water.Bed(p.X,p.Y)-bury,p.Y)));
+            var pose=new Transform3D(basis,new(p.X,Water.Bed(p.X,p.Y)-bury,p.Y));models.Instance(key,mesh,material,pose);if(key=="MeadowDetailShrub")Barrier.Bush(models.Root,pose);
         }
         // Silhouettes beside the trails leave a clear apron facing the object.
         foreach(var (hint,kind) in new (Vector2,int)[] {

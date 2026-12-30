@@ -85,7 +85,7 @@ public static class GardenLandscape
             }
         Column(courtyard,new(68,.23f,-1),3.8f,.42f,rock).CreateConvexCollision();
         WaterArt.Ellipse(courtyard,new(68,.525f,-1),new(3.45f,3.45f),"CourtyardWater");
-        Column(courtyard,new(68,1.08f,-1),.51f,1.4f,rock);
+        Column(courtyard,new(68,1.08f,-1),.51f,1.4f,rock).CreateConvexCollision();
         GardenArt.Ball(courtyard,new(68,1.8f,-1),new(.58f,.38f,.58f),new("568c9b")).MaterialOverride=WaterArt.Material(true,false);
         for (int i=0;i<4;i++)
             Palm(courtyard,new(42+i*7.5f,0,17+Mathf.Sin(i)*3));

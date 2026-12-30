@@ -38,7 +38,7 @@ internal sealed class ExpeditionNavigation : ITamagochiRoutePlanner
         return world.GetWorld3D().DirectSpaceState.IntersectShape(probe,1).Count==0;
     }
     internal float Height(float x,float z)=>height(x,z);
-    private readonly PhysicsShapeQueryParameters3D probe=new() { Shape=new SphereShape3D { Radius=.25f },CollisionMask=1 };
+    private readonly PhysicsShapeQueryParameters3D probe=new() { Shape=new SphereShape3D { Radius=.25f },CollisionMask=Barrier.Walkers };
     public ExpeditionNavigation(Node3D world) : this(world,ExpeditionArt.Area(world)) {}
     private ExpeditionNavigation(Node3D world,string area) : this(world,area,ExpeditionArt.Bounds(area),
         ExpeditionArt.Water(area),(x,z)=>ExpeditionArt.Height(x,z,area)) {}
@@ -197,18 +197,31 @@ internal sealed class ExpeditionNavigation : ITamagochiRoutePlanner
         }
 
         OpenCrossings(actor);
-        graph.Blocked=blocked;
+        // A link too narrow for this body is left out and the way is looked for again, round the bush.
+        var narrow=new HashSet<(long,long)>();
+        graph.Blocked=(a,b)=>narrow.Contains((Math.Min(a,b),Math.Max(a,b))) || blocked?.Invoke(a,b)==true;
         graph.NeighborFilterEnabled=blocked!=null;
         try
         {
             foreach(long start in starts)
                 foreach(long end in ends)
                 {
-                    var path=graph.GetPointPath(start,end);
-                    if(path.Length==0)continue;
+                    var ids=graph.GetIdPath(start,end);
+                    if(ids.Length==0)continue;
+                    var path=Array.ConvertAll(ids,id=>graph.GetPointPosition(id));
                     // Validate the adjoining edges where the body's size and
                     // current blockers can differ from the shared graph sample.
-                    if(path.Length>1 && (!Joined(path[0],path[1]) || !Joined(path[^2],path[^1])))continue;
+                    bool fits=true;
+                    for(int tries=0;path.Length>1;tries++)
+                    {
+                        int bad=!Joined(path[0],path[1]) ? 0 : !Joined(path[^2],path[^1]) ? path.Length-2 : -1;
+                        if(bad<0)break;
+                        narrow.Add((Math.Min(ids[bad],ids[bad+1]),Math.Max(ids[bad],ids[bad+1])));graph.NeighborFilterEnabled=true;
+                        ids=tries<6 ? graph.GetIdPath(start,end) : Array.Empty<long>();
+                        if(ids.Length==0){fits=false;break;}
+                        path=Array.ConvertAll(ids,id=>graph.GetPointPosition(id));
+                    }
+                    if(!fits)continue;
                     // The nearest point of the graph is often behind the walker: go straight to the first
                     // point it can reach on its own, never past a bridge or stones.
                     int skip=0;

@@ -59,7 +59,7 @@ public partial class GardenGame
     private void BuildDeskStaff(Node3D root)
     {
         var staff=new Node3D{Name="DeskStaff",Position=AcademyArt.DeskStaff,Rotation=new(0,Mathf.Pi,0)};root.AddChild(staff);
-        var art=ImportedTamagochi.Build(staff,"stone");art.Name="DeskStaffArt";
+        var art=ImportedTamagochi.Build(staff,"stone");art.Name="DeskStaffArt";Barrier.Round(staff,Vector3.Zero,.20f);
         ClassLabel(staff,DeskStaffName,new(0,.72f,0),new Color("ffe7b0"));
     }
     private void StepDeskStaff(Node3D root,float dt)

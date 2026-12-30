@@ -180,7 +180,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--solid-check", "--academy-review", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -282,7 +282,7 @@ public partial class GardenGame : Node3D
         world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
         PopulateEggs();
         RestoreEggShells();
-        player = new CharacterBody3D { Position = new(0,0,5), Rotation = new(0,Mathf.Pi,0), CollisionLayer = 2 };
+        player = new CharacterBody3D { Position = new(0,0,5), Rotation = new(0,Mathf.Pi,0), CollisionLayer = 2, CollisionMask = Barrier.Walkers|Barrier.HeroLayer };
         PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Off;
         player.PhysicsInterpolationMode=PhysicsInterpolationModeEnum.On;
         player.AddChild(new CollisionShape3D { Position = new(0,.85f,0),
@@ -307,7 +307,7 @@ public partial class GardenGame : Node3D
         impactSpray.InitialVelocityMax=5.2f;
         wadeSound=SwimAudio.Attach(player);
         impactSound=SwimAudio.Attach(player,impact:true);
-        friend = new CharacterBody3D { Position = new(1.8f,0,3), CollisionLayer = 0 };
+        friend = new CharacterBody3D { Position = new(1.8f,0,3), CollisionLayer = 0, CollisionMask = Barrier.Walkers };
         friend.AddToGroup("GardenTamagochi");
         friend.AddChild(TamagochiBodyShape.For(pet,Vector3.One).Collider());
         AddChild(friend);

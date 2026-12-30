@@ -1956,6 +1956,8 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--following-check")){RunFollowingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Any(a=>a is "--camp-check" or "--camp-review")){RunCampCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--forecast-check")){RunForecastCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--solid-check")){RunSolidChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--academy-review")){RunAcademyReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sprout-check")){RunSproutCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pastime-check")){RunPastimeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}

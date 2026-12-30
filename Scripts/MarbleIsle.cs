@@ -310,7 +310,7 @@ internal static class MarbleIsle
             if(walk<1.75f || p.DistanceTo(Temple)<3.4f || Trees.Any(t=>t.DistanceTo(p)<.75f))continue;float quarter=Mathf.PosMod(a,Mathf.Pi/2)/(Mathf.Pi/2);
             bool bed=r is >14.0f and <15.4f || r is >10.9f and <11.6f && quarter is >.2f and <.8f;
             var pose=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.65f,1.05f)),p);
-            if(bed){int c=(int)(quarter*6+random.Randf()*.6f)%3;models.Instance("IsleBloom"+blooms[c].Item1,flower,blooms[c].Item2,pose);if(i%3==0)models.Instance("IsleShrub",shrub,green,pose);}
+            if(bed){int c=(int)(quarter*6+random.Randf()*.6f)%3;models.Instance("IsleBloom"+blooms[c].Item1,flower,blooms[c].Item2,pose);if(i%3==0){models.Instance("IsleShrub",shrub,green,pose);Barrier.Bush(root,pose);}}
             else if(i%2==0)models.Instance("IsleGrass",grass,green,pose);
         }
         models.Flush();

@@ -70,7 +70,7 @@ public static class ZoneArt
                 GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(side*.71f,.46f,-.21f),
                     new(.23f,.81f,.90f),new("647d77")).CreateConvexCollision();
             var hatch=new Node3D { Name="MachineHatch",Position=TamagochiMachine+new Vector3(0,.25f,.39f) };
-            root.AddChild(hatch);
+            root.AddChild(hatch);Barrier.Add(root,new BoxShape3D { Size=new(1.2f,2.4f,1.0f) },new(Basis.Identity,TamagochiMachine+new Vector3(0,1.2f,-.05f)),heroOnly:true);
             GardenArt.Shape(hatch,new BoxMesh(),new(0,.34f,0),new(1.20f,.68f,.10f),new("91b7a9"));
             GardenArt.Shape(root,new BoxMesh(),TamagochiMachine+new Vector3(0,1.51f,-.61f),
                 new(.15f,.49f,.18f),new("556357"));

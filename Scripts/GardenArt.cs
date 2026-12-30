@@ -348,7 +348,7 @@ public static class GardenArt
         var boardText=new Label3D { Text="MORI GARDEN",Position=new(2,1.4f,-4.927f),
             FontSize=54,PixelSize=.0018f,Modulate=Cream,OutlineSize=0 };
         root.AddChild(boardText);
-        ZoneArt.Solid(root,new(2,.72f,-5.15f),new(.15f,1.44f,.15f));
+        ZoneArt.Solid(root,new(2,.72f,-5.15f),new(.15f,1.44f,.15f));Barrier.Box(root,new(2,0,-5),new(.96f,.14f));
         MeshInstance3D Disc(Vector3 at,float radius,float height,string color) =>
             Surface(root,new CylinderMesh { TopRadius=radius,BottomRadius=radius,Height=height,RadialSegments=48 },at,Vector3.One,
                 GardenSurfaceMaterials.Decor(new(color)));

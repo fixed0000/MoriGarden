@@ -51,7 +51,7 @@ public static class TamagochiSetDown
         if(((Vector3)ground["normal"]).Y<MinimumSupportNormal)return "surface too steep";
         if(!area.Allowed(floor,out string why))return why;
         using var probe=new SphereShape3D{Radius=body.Radius};
-        using var query=new PhysicsShapeQueryParameters3D{Shape=probe,CollisionMask=1,Transform=new(Basis.Identity,floor+Vector3.Up*(body.Radius+.04f)),Exclude=exclude};
+        using var query=new PhysicsShapeQueryParameters3D{Shape=probe,CollisionMask=Barrier.Walkers,Transform=new(Basis.Identity,floor+Vector3.Up*(body.Radius+.04f)),Exclude=exclude};
         if(space.IntersectShape(query,1).Count>0)return "inside a wall, rock or log";
         foreach(var other in others)
         {

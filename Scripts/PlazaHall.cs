@@ -125,7 +125,7 @@ internal sealed partial class PlazaHall : Node3D
         }
         // The cloth before the counter, and a basket beside it.
         for(int i=0;i<7;i++){var piece=Put(Post(.175f,.175f,.02f),new((i-3)*.35f,.86f,.60f),i%2==0 ? Coral : Cream,new(Mathf.Pi/2,0,0),shop);piece.Scale=new(1,1,1.25f);}
-        Put(Post(.26f,.20f,.30f),new(1.75f,.15f,.35f),new("b98a4d"),null,shop);for(int i=0;i<5;i++)GardenArt.Ball(shop,new(1.75f+Mathf.Sin(i*1.3f)*.12f,.33f+i%2*.03f,.35f+Mathf.Cos(i*1.3f)*.12f),new(.13f,.16f,.13f),new(shells[(i*3)%7]));
+        Put(Post(.26f,.20f,.30f),new(1.75f,.15f,.35f),new("b98a4d"),null,shop);Barrier.Round(shop,new(1.75f,0,.35f),.25f);for(int i=0;i<5;i++)GardenArt.Ball(shop,new(1.75f+Mathf.Sin(i*1.3f)*.12f,.33f+i%2*.03f,.35f+Mathf.Cos(i*1.3f)*.12f),new(.13f,.16f,.13f),new(shells[(i*3)%7]));
     }
 
     private void Seats()

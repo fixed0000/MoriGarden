@@ -71,7 +71,7 @@ internal static class GreenhouseArt
         foreach(var (x,turn) in new[]{(doorL,.42f),(doorR,-.42f)})
         {
             var leaf=new Node3D { Position=new(x,0,-deep),Rotation=new(0,turn,0) };facade.AddChild(leaf);
-            var glass=Box(leaf,new(0,1.45f,-.62f),new(.05f,2.7f,1.16f),Stone);glass.MaterialOverride=pane;
+            var glass=Box(leaf,new(0,1.45f,-.62f),new(.05f,2.7f,1.16f),Stone);glass.MaterialOverride=pane;Barrier.Box(leaf,new(0,0,-.62f),new(.10f,1.20f));
             foreach(float y in new[]{.14f,1.2f,2.76f})Beam(leaf,new(0,y,-.04f),new(0,y,-1.2f),.035f,Frame);foreach(float z in new[]{-.04f,-1.2f})Beam(leaf,new(0,.1f,z),new(0,2.8f,z),.04f,Frame);
         }
         foreach(int side in new[]{-1,1})
@@ -228,7 +228,7 @@ internal static class GreenhouseArt
             foreach(int corner in new[]{-1,1})
             {
                 var pose=new Transform3D(Basis.FromEuler(new(0,row+corner,0)).Scaled(Vector3.One*.25f),at+new Vector3(corner*.95f,.4f,corner*.7f));
-                batches.Instance("OvergrownShrubWood",tree.Trunk,wood,pose);batches.Instance("OvergrownShrubLeaves",tree.Crown,leaves,pose);
+                batches.Instance("OvergrownShrubWood",tree.Trunk,wood,pose);batches.Instance("OvergrownShrubLeaves",tree.Crown,leaves,pose);Barrier.Round(root,pose.Origin,.45f);
             }
             for(int i=0;i<16;i++)
             {

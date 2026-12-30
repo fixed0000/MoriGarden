@@ -145,7 +145,7 @@ internal sealed partial class StadiumHall : Node3D
             }
         }
         // Clipped hedges behind the boards.
-        foreach(int side in new[]{-1,1})for(int i=0;i<6;i++){var hedge=GardenArt.Ball(this,new(side*11.4f,.42f,-6.6f+i*3.9f),new(1.2f,1.15f,3.7f),new("4c7d3e"));hedge.MaterialOverride=new StandardMaterial3D { AlbedoColor=new("4c7d3e"),Roughness=1 };}
+        foreach(int side in new[]{-1,1})for(int i=0;i<6;i++){var hedge=GardenArt.Ball(this,new(side*11.4f,.42f,-6.6f+i*3.9f),new(1.2f,1.15f,3.7f),new("4c7d3e"));hedge.MaterialOverride=new StandardMaterial3D { AlbedoColor=new("4c7d3e"),Roughness=1 };Barrier.Box(this,hedge.Position with { Y=0 },new(.86f,3.3f));}
     }
 
     // A picture of a course on two posts; below it one star for every level.

@@ -204,7 +204,7 @@ internal static class MeadowObstacles
             var high=floor+Vector3.Up*(rise+1.36f);
             RoundStone("MeadowClimbShelf",low,1.18f,water.Bed(low.X,low.Z)-.5f);
             RoundStone("MeadowClimbCrown",high,1.62f,floor.Y-.46f);
-            models.Instance("MeadowCragFoot",roots,rock,new(Basis.FromScale(new(1.22f,.43f,.72f)),floor+new Vector3(.71f,-.06f,.93f)));
+            models.Instance("MeadowCragFoot",roots,rock,new(Basis.FromScale(new(1.22f,.43f,.72f)),floor+new Vector3(.71f,-.06f,.93f)));Barrier.Box(models.Root,floor+new Vector3(.71f,0,.93f),new(1.9f,1.0f),0,1.2f);
             var start=Ground(p+new Vector2(-3.4f,.3f));var other=Ground(p+new Vector2(2.8f,-.15f));
             Site(new($"windfall/obstacle/crag-{i+1}",MeadowObstacleKind.ClimbableRock,start,start,new[]{start,other},
                 new[]{start},new[]{high},new(4,high.Y-start.Y,3.4f),0,

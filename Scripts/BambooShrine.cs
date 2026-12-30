@@ -276,7 +276,7 @@ internal static class BambooShrine
         var fern=NatureModels.Foliage(new("4f7a33"));for(int i=0;i<330;i++)
         {
             var p=new Vector2(random.RandfRange(-23,23),random.RandfRange(-33,24));if(NatureTerrain.PathDistance(p,Paths)<1.35f || Open(p)<1.0f)continue;
-            models.Instance("ShrineGrass"+i%3,NatureModels.Understory(i%3),fern,new(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.45f,.95f)),On(p)));
+            var pose=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.45f,.95f)),On(p));models.Instance("ShrineGrass"+i%3,NatureModels.Understory(i%3),fern,pose);if(i%3==2)Barrier.Bush(root,pose);
         }
         var rocks=Enumerable.Range(0,4).Select(i=>NatureModels.Rock(720+i)).ToArray();
         void Rock(Vector2 p,Vector3 size,int kind){var pose=new Transform3D(Basis.FromEuler(new(.05f,p.X*2,.04f)).Scaled(size),On(p,size.Y*.3f));models.Instance("ShrineRocks"+kind,rocks[kind],stone,pose);ExpeditionSite.Solid(root,new CylinderShape3D{Radius=Mathf.Max(size.X,size.Z)*.92f,Height=size.Y*2},new(Basis.Identity,pose.Origin));}
@@ -296,6 +296,8 @@ internal static class BambooShrine
             var foot=On(new(at.X,z));Torii(root,foot,Mathf.Atan2(next.X-at.X,-1.2f)+Mathf.Pi+(i==4 ? .06f : 0),2.55f,2.62f+.06f*Mathf.Sin(i*2.3f),Vermilion(foot.Y),top);
         }
         var broken=new Node3D{Name="FallenTorii",Position=On(new(-3.9f,.4f),.12f),Rotation=new(Mathf.Pi/2-.12f,.5f,0)};root.AddChild(broken);Post(broken,new(-1.1f,0,0),2.4f,.13f,red);Post(broken,new(1.1f,0,0),1.5f,.13f,red);
+        // Two posts on the ground: walked round, not through.
+        foreach(var (x,length) in new[]{(-1.1f,2.4f),(1.1f,1.5f)})Barrier.Add(broken,new BoxShape3D{Size=new(.30f,length,3)},new(Basis.Identity,new(x,length/2,0)));
         // Two foxes keep the court; lanterns stand along the way.
         foreach(int side in new[]{-1,1})StoneFox(root,On(Fox with{X=side*Fox.X}),-side*.35f,stone);
         foreach(var p in new Vector2[]{new(2.6f,13.2f),new(-2.6f,13.2f),new(-3.2f,-9.0f),new(3.2f,-9.0f),new(-5.6f,-22.0f),new(5.6f,-22.0f)})fires.Add(StoneLantern(root,On(p),p.Y>0 ? 1 : 1.08f,stone));
@@ -326,6 +328,7 @@ internal static class BambooShrine
         Box(place,new(0,.22f,0),new(1.5f,.7f,1.3f),stone);Box(place,new(0,1.02f,-.05f),new(.95f,.92f,.80f),wood);Box(place,new(0,1.02f,.36f),new(.62f,.72f,.04f),Plain("c8b58c"));Box(place,new(0,1.02f,.385f),new(.03f,.72f,.03f),wood);
         place.AddChild(new MeshInstance3D{Mesh=Roof(1.9f,.95f,.75f,.55f,.12f),Position=new(0,1.42f,0),MaterialOverride=Bark()});ExpeditionSite.Solid(place,new BoxShape3D{Size=new(1.6f,3,1.4f)},new(Basis.Identity,Vector3.Zero));
         // Little gates and little foxes, left with a wish.
+        Barrier.Box(place,new(-.98f,0,1.10f),new(1.05f,.55f));Barrier.Box(place,new(.90f,0,.93f),new(.60f,.55f));
         var top=Plain("25211d");for(int i=0;i<5;i++)Torii(place,new(-1.35f+.18f*i,-.02f,.95f+.16f*(i%3)),.3f-.12f*i,.24f,.36f+.05f*(i%2),red,top,false);
         for(int i=0;i<4;i++)StoneFox(place,new(.75f+.30f*(i%2),-.02f,.78f+.30f*(i/2)),-.4f+.2f*i,Plain("e6e1d4",.6f),.26f,false);
     }

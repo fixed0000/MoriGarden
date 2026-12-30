@@ -39,7 +39,7 @@ internal static class CampRoof
         // The rucksack leans against a pole, a rolled mat on top; the firewood lies under the edge of the cloth.
         var pack=new Vector3(-1.50f,0,-1.42f);var lean=new Basis(Vector3.Up,.75f)*new Basis(Vector3.Right,-.16f);
         Piece(new CapsuleMesh { Radius=.18f,Height=.50f,RadialSegments=14,Rings=6 },Skin("6f5a3c"),new(lean.Scaled(new(1,1,.8f)),pack+Vector3.Up*.25f));Piece(new BoxMesh { Size=new(.22f,.15f,.09f) },Skin("87704c"),new(lean,pack+new Vector3(.11f,.18f,.10f)));
-        Piece(new CylinderMesh { TopRadius=.075f,BottomRadius=.075f,Height=.42f,RadialSegments=12 },Skin("5f6b62"),new(lean*new Basis(Vector3.Back,Mathf.Pi/2),pack+Vector3.Up*.53f));
+        Piece(new CylinderMesh { TopRadius=.075f,BottomRadius=.075f,Height=.42f,RadialSegments=12 },Skin("5f6b62"),new(lean*new Basis(Vector3.Back,Mathf.Pi/2),pack+Vector3.Up*.53f));Barrier.Round(roof,pack,.20f,1.2f);
         for(int i=0;i<6;i++)Piece(new CylinderMesh { TopRadius=.045f,BottomRadius=.05f,Height=.48f,RadialSegments=8 },Skin(i%2==0 ? "6b4f35" : "7c5f41"),new(new Basis(Vector3.Up,.75f+.1f*(i%3))*new Basis(Vector3.Back,Mathf.Pi/2),new Vector3(-1.48f,.05f+(i/3)*.085f,1.40f+(i%3)*.10f)));
     }
 }

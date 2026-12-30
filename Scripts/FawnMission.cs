@@ -90,7 +90,7 @@ internal sealed partial class FawnMission : PlaceMission
         {
             var place=new Node3D { Name="Trace-"+id,Position=BirchGrove.On(at),Scale=Vector3.One*(id=="supper" ? 1.75f : id=="wool" ? 1.35f : 1) };AddChild(place);traceArt.Add(place);
             var interest=new DiscoveryInterest { Definition=new("whisper-birches/"+id,DiscoveryKind.Unknown,new(at.X,place.Position.Y,at.Y),9,.9f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.12f,AreaId:WorldCatalog.Birches),VisibilityRoot=place,LabelHeight=1.1f };
-            place.AddChild(interest);
+            place.AddChild(interest);if(id=="wool")Barrier.Round(this,place.Position,.13f,1.6f);
             MeshInstance3D Ball(Vector3 p,Vector3 size,string color){var ball=GardenArt.Ball(place,p,size,new(color));ball.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;return ball;}
             if(id=="prints")
             {

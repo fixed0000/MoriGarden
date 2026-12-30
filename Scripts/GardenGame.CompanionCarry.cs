@@ -34,7 +34,7 @@ public partial class GardenGame
     private bool Overlaps(Vector3 center,float radius)
     {
         using var probe=new SphereShape3D { Radius=radius };
-        using var query=new PhysicsShapeQueryParameters3D { Shape=probe,CollisionMask=1,Transform=new(Basis.Identity,center),
+        using var query=new PhysicsShapeQueryParameters3D { Shape=probe,CollisionMask=Barrier.Walkers,Transform=new(Basis.Identity,center),
             Exclude=new() { player.GetRid() } };
         return GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count>0;
     }

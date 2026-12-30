@@ -36,6 +36,8 @@ internal static class AcademyArt
         {
             var mesh=GardenArt.Shape(root,new BoxMesh(),at,size,color);
             if(solid)ZoneArt.Solid(root,at,size);
+            // Furniture is not a staircase: whatever is low enough to be stepped or jumped on is closed above as well.
+            if(solid && at.Y+size.Y/2<1.6f)Barrier.Box(root,at with { Y=0 },new(size.X,size.Z));
             return mesh;
         }
         // Fixed signs face -Z by default (yaw π), the way a visitor coming in from the entrance reads them.
@@ -110,7 +112,7 @@ internal static class AcademyArt
             else
             {
                 // G.3B: the doctor's door stands open, swung back against the room's inner wall.
-                Box(new(-4.7f,1.2f,-5.68f),new(1.3f,2.4f,.12f),new("8e6a49"));
+                Box(new(-4.7f,1.2f,-5.68f),new(1.3f,2.4f,.12f),new("8e6a49"),true);
                 GardenArt.Cylinder(root,new(-5.25f,1.15f,-5.6f),.04f,.05f,new("e2c27a")).RotationDegrees=new(90,0,0);
             }
             Box(new(side*5.55f,.015f,-5.5f),new(2.8f,.01f,8.6f),new(side<0 ? "c7b48f" : "a98a64"));      // room floors (west: Health Center)
@@ -154,6 +156,7 @@ internal static class AcademyArt
             GardenArt.Cylinder(root,seat+Vector3.Up*.035f,.23f,.07f,cushion.Darkened(.06f*(i%2)));
             Box(seat+new Vector3(0,.17f,.42f),new(.56f,.04f,.3f),Honey,true);           // little desk
             foreach(int side in new[]{-1,1})Box(seat+new Vector3(side*.23f,.08f,.42f),new(.05f,.16f,.26f),trim);
+            Barrier.Box(root,seat+new Vector3(0,0,.17f),new(.60f,.80f));                       // cushion and desk are one place
         }
         foreach(int side in new[]{-1,1})
         {
@@ -222,6 +225,7 @@ internal static class AcademyArt
     internal static void Plant(Node3D root,Vector3 at,float scale)
     {
         GardenArt.Cylinder(root,at+Vector3.Up*.2f*scale,.22f*scale,.4f*scale,new("a5674a")).CreateConvexCollision();
+        Barrier.Round(root,at,.24f*scale);
         for(int leaf=0;leaf<7;leaf++)
         {
             float angle=leaf*Mathf.Tau/7;

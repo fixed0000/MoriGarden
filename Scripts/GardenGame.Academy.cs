@@ -22,7 +22,7 @@ public partial class GardenGame
     private readonly List<string> academyPupilIds=new();
     private bool academyObserving;
     private Camera3D? academyCamera;
-    private string academySceneKey="";
+    private string? academySceneKey; // null: build the class anew (an empty class has the key "")
     private float academyBoardClock;
     private GardenZone moriHome=GardenZone.Garden;
     private string? carriedResidentId;
@@ -172,7 +172,7 @@ public partial class GardenGame
             world.RemoveChild(node);node.QueueFree();
         }
         state.Physiology.Enter(AcademyPhysiology,()=>TamagochiAcademy.AtSchool(pet,id));
-        academySceneKey="";
+        academySceneKey=null;
         pupilArrivals[id]=0;
         Save();
         var lesson=TamagochiLessonCatalog.Find(enrollment.LessonId)!;
@@ -212,7 +212,7 @@ public partial class GardenGame
         tamagochi!.Physiology.Leave(AcademyPhysiology);
         var layer=CarryOutOfSchool(id);
         if(layer!=null){heldTamagochi=layer;layer.PickUp();BeginPickup(layer.Body.Position);}
-        academySceneKey="";
+        academySceneKey=null;
         Save();
         var lesson=TamagochiLessonCatalog.Find(finished.LessonId);
         Notify($"{tamagochi.Name} learned {lesson?.Title ?? "a lesson"}! Carry them home to the garden.",6);
@@ -301,7 +301,7 @@ public partial class GardenGame
         {
             var lesson=TamagochiLessonCatalog.Find(grant.Enrollment.LessonId);
             Notify($"{grant.Tamagochi.Name} finished the {lesson?.Title ?? "lesson"} lesson! Collect them at the Tamagochi Academy.",7);
-            academySceneKey="";
+            academySceneKey=null;
         }
         if(grants.Count>0)Save();
         AnnounceHealthEvents();
@@ -332,11 +332,11 @@ public partial class GardenGame
             root=new Node3D{Name="AcademyClass"};world.AddChild(root);
             var teacher=new Node3D{Name="Teacher",Position=AcademyArt.TeacherSpot,Rotation=new(0,Mathf.Pi,0)};root.AddChild(teacher);
             var art=ImportedTamagochi.Build(teacher,"bloom");art.Name="TeacherArt";
-            var flute=GardenArt.Cylinder(teacher,new(0,.25f,.2f),.02f,.28f,new("d5bd81"));flute.RotationDegrees=new(0,0,90);flute.Name="TeacherFlute";
-            ClassLabel(teacher,"Teacher Lumi",new(0,.7f,0),GardenArt.Cream);
+            DressTeacher(teacher,art);Barrier.Round(teacher,Vector3.Zero,.20f);
+            ClassLabel(teacher,"Teacher Lumi",new(0,.80f,0),GardenArt.Cream);
             BuildDoctor(root);
             BuildDeskStaff(root);
-            academySceneKey="";
+            academySceneKey=null;
         }
         if(key!=academySceneKey)
         {
@@ -351,7 +351,7 @@ public partial class GardenGame
                 string color=s.TamagochiId=="main" ? "Default" : pet.GardenEggs.FirstOrDefault(e=>e.Id==s.TamagochiId)?.Color ?? "Default";
                 var art=GardenEgg.BuildTamagochiArt(seat,tamagochi,color);
                 if(s.TamagochiId=="main")ImportedTamagochi.ApplyDevelopment(art,tamagochi);
-                art.Name="Art";
+                art.Name="Art";Barrier.Round(seat,Vector3.Zero,.18f);
                 ClassLabel(seat,tamagochi.Name,new(0,.66f,0),GardenArt.Cream);
                 if(s.Status==AcademyStudentStatus.Completed)ClassLabel(seat,"Lesson finished!",new(0,.82f,0),new Color("ffe7b0"));
             }
@@ -366,7 +366,7 @@ public partial class GardenGame
         bool drawingClass=pupilsRoot!=null && teacherArt!=null && !singingClass && StepDrawingClass(root,teacherArt,pupilsRoot,dt);
         bool dancingClass=pupilsRoot!=null && teacherArt!=null && !singingClass && !drawingClass && StepDancingClass(root,teacherArt,pupilsRoot,dt);
         if(root.GetNodeOrNull<Node3D>("Teacher/TeacherFlute") is {} teacherFlute)
-            teacherFlute.Visible=!singingClass && !drawingClass && !dancingClass;
+            StepTeacherFlute(teacherArt!,teacherFlute,!singingClass && !drawingClass && !dancingClass);
         if(pupilsRoot!=null)
             foreach(var s in pet.Academy.Students)
             {
@@ -472,7 +472,7 @@ public partial class GardenGame
         if(doctorVisit!=null)CancelDoctorVisit("The examination was stopped.");
         if(chartPanel.Visible)CloseMedicalChart();
         doctorPanel.Hide();
-        academySceneKey="";
+        academySceneKey=null;
     }
 
     // On load: a pupil has no body outside the school.

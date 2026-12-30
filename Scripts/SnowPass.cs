@@ -48,6 +48,8 @@ internal static class SnowPass
             stand.Add(p);int kind=random.RandiRange(0,2);float size=random.RandfRange(.75f,1.3f);var pose=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*size),On(p));
             models.Instance("PineWood"+kind,pines[kind].Wood,bark,pose);models.Instance("PineNeedles"+kind+i%2,pines[kind].Green,needles[i%2],pose);models.Instance("PineSnow"+kind,pines[kind].Snow,white,pose);
             if(inside)ExpeditionSite.Solid(root,new CylinderShape3D { Radius=.36f*size,Height=4 },new(Basis.Identity,On(p,2)));
+            // The lowest boughs: one can brush past them, not walk through the tree.
+            if(inside)Barrier.Round(root,On(p),.85f*size);
         }
         var stone=NatureModels.StoneMaterial();var rocks=Enumerable.Range(0,4).Select(i=>NatureModels.Rock(520+i)).ToArray();
         for(int i=0;i<46;i++)
@@ -157,6 +159,7 @@ internal sealed partial class CairnMission : PlaceMission
             // A flat stone leans against it, with old strokes cut into it and snow along its upper edge.
             var plate=new Node3D { Position=new(.30f,.36f,.82f),Rotation=new(-.42f,.18f,0) };place.AddChild(plate);var slab=GardenArt.Surface(plate,NatureModels.Rock(650+i),Vector3.Zero,new(.50f,.40f,.075f),stone);
             GardenArt.Surface(plate,NatureModels.Rock(660+i),new(.02f,.36f,-.01f),new(.36f,.075f,.10f),new StandardMaterial3D { AlbedoColor=new("c8d2df"),Roughness=.95f });
+            Barrier.Box(place,new(.30f,0,.78f),new(.90f,.30f),.18f);
             for(int row=0;row<3;row++)for(int k=0;k<5-row%2;k++)
             {var cut=GreenhouseArt.Box(plate,new(-.23f+k*.115f+.02f*row,.16f-row*.14f,.092f),new(.014f,.085f,.012f),new("cfd6dc"));cut.Rotation=new(0,0,.55f*Mathf.Sin(k*2.3f+row*1.7f+i));}
             place.AddChild(new DiscoveryInterest { Definition=new("first-snow-pass/cairn-"+i,DiscoveryKind.Unknown,new(place.Position.X,place.Position.Y,place.Position.Z),9,1.2f,DiscoveryReaction.Inspect|DiscoveryReaction.Share,LookHeight:.8f,AreaId:WorldCatalog.SnowPass),VisibilityRoot=place });

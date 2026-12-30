@@ -43,7 +43,7 @@ internal sealed partial class PlazaNews : Node3D
         Put(new BoxMesh(),new(-.02f,.055f,.27f),new(.84f,.14f,.20f),new("8a5f40"));Put(new BoxMesh(),new(-.02f,.133f,.27f),new(.90f,.02f,.25f),new("d8b27c"));Put(new BoxMesh(),new(-.02f,.06f,.374f),new(.60f,.05f,.008f),new("cfa04c"));
         foreach(var (x,turn) in new[]{(.20f,.2f),(.23f,-.1f)})Put(new BoxMesh(),new(x,.147f,.27f),new(.11f,.004f,.14f),new("f6f1e2"),new(0,turn,0));
         var stand=new Node3D { Position=new(-.02f,.02f,.02f) };port.AddChild(stand);
-        art=GardenEgg.BuildTamagochiArt(stand,new PetState { Stage="Adult",Name="Skye" },"Cyan");Suit(art);
+        art=GardenEgg.BuildTamagochiArt(stand,new PetState { Stage="Adult",Name="Skye" },"Yellow");Suit(art);
     }
 
     // The suit is painted on a skin a hair wider than the body: jacket, white shirt, lapels, a tie and three buttons.

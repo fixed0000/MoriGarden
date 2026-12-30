@@ -130,7 +130,7 @@ public partial class GardenEgg : CharacterBody3D, ITamagochiLayerOwner
     {
         rest.Actor=this;
         rest.TamagochiId=Data.Id;
-        CollisionLayer=0;
+        CollisionLayer=0;CollisionMask=Barrier.Walkers;
         AddToGroup("GardenTamagochi");
         AddChild(TamagochiBodyShape.For(Data.Tamagochi,Vector3.One).Collider());
         swimSound=SwimAudio.Attach(this);

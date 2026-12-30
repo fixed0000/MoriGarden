@@ -129,7 +129,7 @@ internal static class CoastalCove
             if(green)
             {
                 int kind=i%9==0 ? 2 : i%17==0 ? 3 : 0;
-                models.Instance($"CoastalGrass{kind}",kind==2 ? shrubs : kind==3 ? flowers : grass,kind==2 ? shrubMaterial : kind==3 ? flowerMaterial : grassMaterial,pose);
+                models.Instance($"CoastalGrass{kind}",kind==2 ? shrubs : kind==3 ? flowers : grass,kind==2 ? shrubMaterial : kind==3 ? flowerMaterial : grassMaterial,pose);if(kind==2)Barrier.Bush(root,pose);
             }
             else if(i%5==0)models.Instance("BeachShells",shell,shellMaterial,pose);
             else if(i%13==0)Rock(p,new(.11f,.055f,.14f),i%4,false);

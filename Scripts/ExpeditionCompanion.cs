@@ -114,7 +114,7 @@ internal sealed partial class ExpeditionCompanion
         Pet=pet;int seed=17;foreach(char letter in pet.Id)seed=unchecked(seed*31+letter);Random=new Random(seed);
         AssessmentRandom=new Random(seed^0x31A82D);ChoiceVariation=new Random(seed^0x427B91);
         InitLifecycle(seed,session ?? Guid.NewGuid());
-        Body=new CharacterBody3D { Name="ExpeditionTamagochi"+slot,Position=at,CollisionLayer=0,CollisionMask=1,FloorSnapLength=.18f };
+        Body=new CharacterBody3D { Name="ExpeditionTamagochi"+slot,Position=at,CollisionLayer=0,CollisionMask=Barrier.Walkers,FloorSnapLength=.18f };
         Body.AddChild(TamagochiBodyShape.For(pet.State,Vector3.One).Collider());
         parent.AddChild(Body); Body.AddToGroup("GardenTamagochi");
         Art=GardenEgg.BuildTamagochiArt(Body,pet.State,pet.Color); ImportedTamagochi.ApplyDevelopment(Art,pet.State);

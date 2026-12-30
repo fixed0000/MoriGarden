@@ -389,7 +389,7 @@ public partial class GardenGame
     private void BuildDoctor(Node3D root)
     {
         var doctor=new Node3D{Name="Doctor",Position=AcademyArt.DoctorSpot,Rotation=new(0,Mathf.Pi,0)};root.AddChild(doctor);
-        var art=ImportedTamagochi.Build(doctor,"tide");art.Name="DoctorArt";
+        var art=ImportedTamagochi.Build(doctor,"tide");art.Name="DoctorArt";Barrier.Round(doctor,Vector3.Zero,.20f);
         FitHeadMirror(art);
         var glass=new Node3D{Name="Magnifier"};doctor.AddChild(glass);
         GardenArt.Cylinder(glass,new(0,.045f,0),.011f,.09f,new("6b4b32"));                               // handle (grip at the origin)

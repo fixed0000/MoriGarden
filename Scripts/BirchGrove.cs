@@ -114,7 +114,7 @@ internal static class BirchGrove
         for(int i=0;i<520;i++)
         {
             var p=new Vector2(random.RandfRange(-27,27),random.RandfRange(-27,27));if(NatureTerrain.PathDistance(p,Paths)<1.25f || Clearings.Any(c=>c.At.DistanceTo(p)<2.6f) || Traces.Any(t=>t.At.DistanceTo(p)<1.1f))continue;
-            models.Instance("GroveGrass"+i%3,NatureModels.Understory(i%3),i%4==0 ? green : fern,new(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.5f,.95f)),On(p)));
+            var bush=new Transform3D(Basis.FromEuler(new(0,random.Randf()*Mathf.Tau,0)).Scaled(Vector3.One*random.RandfRange(.5f,.95f)),On(p));models.Instance("GroveGrass"+i%3,NatureModels.Understory(i%3),i%4==0 ? green : fern,bush);if(i%3==2)Barrier.Bush(root,bush);
         }
         for(int i=0;i<46;i++)
         {
