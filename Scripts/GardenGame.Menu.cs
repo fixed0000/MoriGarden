@@ -184,6 +184,15 @@ public partial class GardenGame
         foreach(var entry in pet.GardenEggs)yield return (entry is {Hatched:true,Tamagochi:{} state} ? state : new PetState { IsEgg=true },entry.Color);
     }
 
+    // ---- The film before the title ----
+    // For now it runs at every start of the game. The title is already open below it.
+    private OpeningFilm? openingFilm;
+    private void PlayOpeningFilm()
+    {
+        if(!OpeningFilm.Exists)return;
+        openingFilm=new OpeningFilm { WaitsForFocus=!testMode };openingFilm.Ended+=()=>openingFilm=null;AddChild(openingFilm);
+    }
+
     // ---- The title screen ----
     private void OpenTitle(bool whole=false)
     {
