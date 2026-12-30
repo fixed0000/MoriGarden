@@ -191,6 +191,7 @@ public partial class GardenGame
     {
         if(!OpeningFilm.Exists)return;
         openingFilm=new OpeningFilm { WaitsForFocus=!testMode };openingFilm.Ended+=()=>openingFilm=null;AddChild(openingFilm);
+        music.Request(""); // it plays on through a pause of the game; the title asks for its own music afterwards
     }
 
     // ---- The title screen ----
