@@ -63,6 +63,21 @@ public partial class GardenGame
             }
             if(review){await ReviewCrossing(bridge,stones,Place,p=>observer=p,()=>observer);GD.Print("CROSSING_REVIEW_OK");GetTree().Quit();return;}
 
+            // The player itself: up to both bridge ends, straight and slanting, walking, running and with a Pet in the arms' pace.
+            {
+                int walks=0;string stuck="";
+                foreach(bool east in new[]{true,false})foreach(float aside in new[]{-1.05f,-.6f,-.2f,0,.3f,.7f,1.05f})foreach(float slant in new[]{-.45f,-.2f,0,.2f,.45f})
+                {
+                    var from=east ? bridge.West : bridge.East;float side=east ? 1 : -1;var start=new Vector2(from.X-side*1.6f,from.Z+aside-slant*1.6f);
+                    if(Mathf.Abs(start.Y-from.Z)>1.35f)continue;
+                    player.Position=new(start.X,WindfallMeadow.Height(start.X,start.Y)+.05f,start.Y);verticalSpeed=0;var way=new Vector3(side,0,slant).Normalized();walks++;
+                    for(int i=0;i<30;i++)MovePlayer(dt,Vector3.Zero);
+                    var trail=new List<Vector3>();
+                    for(int i=0;i<150 && (player.Position.X-from.X)*side<1.9f && Mathf.Abs(player.Position.Z-from.Z)<1.02f;i++){MovePlayer(dt,way);trail.Add(player.Position);if(i>=12 && trail[i].DistanceTo(trail[i-12])<.30f){stuck+=$" [{(east ? "west" : "east")} {aside:0.0} {slant:0.0} at x+{(player.Position.X-from.X)*side:0.00} z{player.Position.Z-from.Z:+0.00;-0.00} y{player.Position.Y-from.Y:+0.00;-0.00}]";break;}}
+                }
+                Check(stuck=="",$"The player walks onto the bridge {walks} times without being held:{stuck}");
+                if(OS.GetCmdlineUserArgs().Contains("--hero-only")){GD.Print($"CROSSING_CHECK_OK: {checks}");GetTree().Quit();return;}
+            }
             var first=team.Members[0];Place(bridge.West+Vector3.Left*2);var target=nav.Nearest(bridge.East+Vector3.Right*2.4f);
             float over=Walk(first,target);nav.CrossingCost=null;float round=Walk(first,target);
             nav.CrossingCost=(body,way)=>team.Members.FirstOrDefault(m=>m.Body==body)?.CrossingCost(way,nav.Area);

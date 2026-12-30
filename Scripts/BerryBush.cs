@@ -56,7 +56,7 @@ internal partial class BerryBush : Node3D,IDiscoveryInteraction
         }
         MeadowFindArt.Attach(Interest,"berry-bush",new(Basis.FromEuler(new(0,(float)random.NextDouble()*6,0)),Vector3.Zero));
         drawn=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=Cluster(Kind),InstanceCount=Full };
-        AddChild(new MultiMeshInstance3D { Multimesh=drawn,MaterialOverride=Skin,VisibilityRangeEnd=45 });Draw();
+        var berries=new MultiMeshInstance3D { Name="BerriesOnBush",Multimesh=drawn,MaterialOverride=Skin,VisibilityRangeEnd=45 };AddChild(berries);Interest.Along.Add(berries);Draw(); // they shake with the bush
     }
     private static StandardMaterial3D? skin;
     private static StandardMaterial3D Skin=>GodotObject.IsInstanceValid(skin) ? skin! : skin=new(){VertexColorUseAsAlbedo=true,Roughness=.42f};

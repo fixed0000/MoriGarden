@@ -43,7 +43,9 @@ internal partial class GardenSky : Node3D
                 vec3 outer=vec3(smoothstep(.45,.80,u),smoothstep(.12,.42,u)*(1.0-smoothstep(.62,.95,u)),1.0-smoothstep(.18,.50,u))*smoothstep(-.12,.12,u)*(1.0-smoothstep(.90,1.15,u));
                 float seen=rainbow*smoothstep(-.02,.10,EYEDIR.y);
                 float band=smoothstep(-.10,.16,t)*(1.0-smoothstep(.88,1.14,t)),faint=smoothstep(-.10,.16,u)*(1.0-smoothstep(.88,1.14,u));
-                COLOR=mix(COLOR,COLOR*.45+inner*.72+.10,band*seen*.62);COLOR=mix(COLOR,COLOR*.6+outer*.5+.06,faint*seen*.22);
+                // Light in the haze, not paint: the colours are pale and the sky stays visible through them.
+                inner=mix(vec3(dot(inner,vec3(.34))),inner,.62);outer=mix(vec3(dot(outer,vec3(.34))),outer,.5);
+                COLOR=mix(COLOR,COLOR*.80+inner*.30+.07,band*seen*.66);COLOR=mix(COLOR,COLOR*.86+outer*.18+.04,faint*seen*.30);
             }
             vec2 stars=SKY_COORDS*vec2(490,245);
             float star=(1.0-smoothstep(.07,.19,length(fract(stars)-.5)))*step(.993,hash(floor(stars)));

@@ -16,7 +16,9 @@ public partial class GardenGame : Node3D
     private AvatarWalk? avatarWalk;
     private CpuParticles3D playerSplashes = null!;
     private WaterFootsteps playerWaterSteps = null!;
-    private bool showStats, showBag;
+    private bool showBag;
+    // The card belongs to the Pet in the arms (or just hatched); only the checks open it without one.
+    private bool showStats;
     private float pettingTime, treeReachTime;
     // U.8.5г: the Tamagochi the player's hands are petting (the session itself is the Tamagochi's, PetSession).
     private TamagochiInteractionLayer? pettedTamagochi;
@@ -178,14 +180,14 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--tag-game-check", "--menu-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
         "--courtyard-check",
         "--flight-pose-check",
         "--mountain-check",
-        "--carry-check",
+        "--carry-check","--shore-check",
         "--physiology-check",
         "--social-memory-check",
         "--player-actions-check",
@@ -435,7 +437,7 @@ public partial class GardenGame : Node3D
         expeditionTeam?.Step((float)delta,player.Position,camera);
         MarkSand();
         if(expeditionTeam?.Photo.Shutter==true)photoPending=true;
-        UpdateHeldCompanion();
+        UpdateHeldCompanion();SmoothHeld();
         if(!Camping)expeditionTeam?.PushPlayer(player);
         AdvanceSiteMission((float)delta);
         TamagochiGroundDrawings.Advance((float)delta);

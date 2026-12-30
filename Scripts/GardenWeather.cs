@@ -49,7 +49,10 @@ internal partial class GardenWeather : Node3D
 public partial class GardenGame
 {
     // Checks run under the clear sky they were written for; the weather has its own.
-    private static readonly bool GardenWeatherRuns=OS.GetCmdlineUserArgs() is var args && (args.Length==0 || args.Contains("--garden-weather-check") || args.Contains("--garden-weather-review"));
+    private static readonly bool GardenWeatherRuns=OS.GetCmdlineUserArgs() is var args && (args.Length==0 || args.Contains("--garden-weather-check") || args.Contains("--forecast-check") || args.Contains("--garden-weather-review"));
+    private static readonly bool WeatherPlanned=OS.GetCmdlineUserArgs() is var args && (args.Length==0 || args.Contains("--forecast-check"));
+    private int WeatherSeed { get { if(pet.WeatherSeed==0)pet.WeatherSeed=Random.Shared.Next(1,int.MaxValue);return pet.WeatherSeed; } }
+    private void PlanWeather(){string area=travel.AreaId(zone);if(WeatherPlanned && WeatherPlan.Changes(area))MeadowWeather.Follow(s=>WeatherPlan.At(WeatherSeed,area,s),()=>camp?.Clock ?? pet.GardenSeconds);else MeadowWeather.Follow(null,null);}
     private bool OutdoorGarden=>zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle;
     private float weatherTick;
     private void AdvanceGardenWeather(float dt)

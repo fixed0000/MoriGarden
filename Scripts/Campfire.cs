@@ -34,7 +34,7 @@ internal partial class Campfire : Node3D,IDiscoveryInteraction
         foreach(var site in CampSites.In(area))if(site.OwnFire)Put(world,site.Id,site.Title,new(site.X,site.Z),site.Yaw,area);
     }
     private static void Put(Node3D world,string id,string name,Vector2 at,float turn,string area)=>
-        Make(world,id,name,new(at.X,area==WorldCatalog.Cove ? CoastalCove.Height(at.X,at.Y) : ExpeditionArt.Height(at.X,at.Y,area),at.Y),turn,area);
+        CampRoof.Raise(Make(world,id,name,new(at.X,area==WorldCatalog.Cove ? CoastalCove.Height(at.X,at.Y) : ExpeditionArt.Height(at.X,at.Y,area),at.Y),turn,area),CampSites.Find(id)?.Kind ?? CampKind.Forest);
     // The fire on the stage of a camp: nobody has to find it.
     internal static Campfire Stand(Node3D stage,CampSite site)=>Make(stage,site.Id+"/stage",site.Title,Vector3.Zero,1.047f,site.Area);
     private static Campfire Make(Node3D world,string id,string name,Vector3 at,float turn,string area)

@@ -106,7 +106,6 @@ public partial class GardenGame
             Notify(heart ? "Face a Tamagochi to offer the Heart Fruit." : "Face a Tamagochi to offer the bag fruit.");
             Save();
         }
-        if (code == Key.Tab) showStats = !showStats;
         if (code == Key.C) cameraRig.Yaw = player.Rotation.Y - Mathf.Pi;
         if (code == Key.Space && verticalSpeed <= 0)
         {

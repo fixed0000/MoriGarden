@@ -40,13 +40,13 @@ internal static class PlazaArt
             }
         }
         var limestone=new PortalArt.Style(3.25f,3.8f,.50f,.86f,new("b9ae92"),new("80afa0"));
-        PortalArt.Build(root,new(0,0,-10),0,"Mori Garden",limestone with{View="garden"});
-        PortalArt.Build(root,ZoneArt.PlazaCoastalGate,0,"Coastal Cove",limestone with{Masonry=new("d9c69c"),Tint=new("74aeb6"),View="coastal-cove"});
-        PortalArt.Build(root,new(0,0,10),Mathf.Pi,"Marble Isle",limestone with{Masonry=new("efece4"),Tint=new("8fc4d6"),View=WorldCatalog.Isle});
-        PortalArt.Build(root,ZoneArt.PlazaStadiumPad,0,"Star Stadium",
+        PortalArt.Build(root,ZoneArt.PlazaGardenGate,0,"Mori Garden",limestone with{View="garden"});
+        PortalArt.Build(root,ZoneArt.PlazaCoastalGate,-Mathf.Pi/2,"Coastal Cove",limestone with{Masonry=new("d9c69c"),Tint=new("74aeb6"),View="coastal-cove"});
+        PortalArt.Build(root,ZoneArt.PlazaIsleGate,Mathf.Pi,"Marble Isle",limestone with{Masonry=new("efece4"),Tint=new("8fc4d6"),View=WorldCatalog.Isle});
+        PortalArt.Build(root,ZoneArt.PlazaStadiumPad,-Mathf.Pi/2,"Star Stadium",
             limestone with{Masonry=new("8d4a3c"),Tint=new("e0b65a"),CrownRatio=.78f,View="stadium"});
         // G.3A: the Tamagochi Academy, a warm timber arch on the west side.
-        PortalArt.Build(root,ZoneArt.PlazaAcademyGate,0,"Tamagochi Academy",
+        PortalArt.Build(root,ZoneArt.PlazaAcademyGate,Mathf.Pi/2,"Tamagochi Academy",
             limestone with{Masonry=new("8a6a4c"),Tint=new("d8b77c"),CrownRatio=.86f,View=WorldCatalog.Academy});
         Piece(ZoneArt.PlazaShop+new Vector3(0,.47f,0),new(2.45f,.92f,1.16f),oak,true);
         Piece(ZoneArt.PlazaShop+new Vector3(0,.98f,0),new(2.55f,.13f,1.27f),trim);

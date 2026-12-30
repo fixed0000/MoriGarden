@@ -71,7 +71,7 @@ public partial class GardenGame
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;
         float speed = inWater ? 3.7f*.63f : dashTime > 0 ? 10 : Held(Key.Shift) ? 5.5f : 3.7f;
-        if (HandsHoldTamagochi) speed *= .7f;
+        if (HandsHoldTamagochi) speed *= OnWalk ? .92f : .7f; // On a walk a slow or tired one may be carried along without holding everybody up.
         playerWaterSteps.SetArea(zone);
         pushResistance=Mathf.MoveToward(pushResistance,0,dt);
         if (pushResistance>0) speed*=.965f;
@@ -92,7 +92,8 @@ public partial class GardenGame
             bool noStep=wall.GetCollider() is GodotObject body && body.HasMeta("no_step");
             bool jumpable=wall.GetCollider() is GodotObject obstacle && obstacle.HasMeta("jumpable");
             if (jumpable && (verticalSpeed>0 || player.Position.Y>.16f) && TryStepUp(wall.GetRemainder())) wall=null;
-            if (wall!=null && noStep) normal=new Vector3(normal.X,0,normal.Z).Normalized();
+            // A wall that must not be climbed pushes back level; a ramp of the same body (the ends of the old bridge) is walked up.
+            if (wall!=null && noStep && normal.Y<.6f) normal=new Vector3(normal.X,0,normal.Z).Normalized();
             if (wall!=null && (noStep || normal.Y>=.6f || !TryStepUp(wall.GetRemainder())))
                 player.MoveAndCollide(wall.GetRemainder().Slide(normal));
         }

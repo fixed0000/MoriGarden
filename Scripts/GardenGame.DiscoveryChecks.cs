@@ -73,6 +73,8 @@ public partial class GardenGame
                             team.Discoveries.Reservations.Owns(reservation) && team.Discoveries.Reservations.Count==1;
                         if(!rebound)throw new Exception("Discovery rebind lost the reserved spot or active thought");
                     }
+                    if(first?.Phase==DiscoveryPhase.Think && first.PhaseTime<.02f && ExpeditionCompanion.Flat(first.Pet.Body.Position,flower.GlobalPosition)>DiscoverySession.ThinksWithin+.8f)
+                        throw new Exception($"It thinks from {ExpeditionCompanion.Flat(first.Pet.Body.Position,flower.GlobalPosition):0.0} m away instead of coming nearer first");
                     if(first?.Phase==DiscoveryPhase.AwaitPlayer)called=true;
                     team.Step(1f/60,called ? flower.Position+Vector3.Back*2 : observer,camera);
                     if(team.Discoveries.Sessions.Any(s=>s.Phase==DiscoveryPhase.Acknowledge))acknowledged=true;

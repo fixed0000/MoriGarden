@@ -40,7 +40,7 @@ public partial class GardenGame
             }
 
             SwitchZone(GardenZone.Lobby,restoring:true);
-            Enter(new(-8,0,6));
+            Enter(ZoneArt.PlazaMeadowGate);
             var team=expeditionTeam!;
             if(travel.ExpeditionArea!=WorldCatalog.Meadow || team.Members.Count!=3)throw new Exception("Meadow entry lost the team");
             await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);

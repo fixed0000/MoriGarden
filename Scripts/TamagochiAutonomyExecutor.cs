@@ -41,6 +41,7 @@ internal sealed class TamagochiAutonomyExecutor
     internal readonly TamagochiDanceWatcher DanceWatcher=new();
     // How it takes the person the player is when they come close.
     internal readonly TamagochiCharacterReaction People=new();
+    internal readonly TamagochiShoreCompany Shore=new();
 
     // U.8.3г: one construction order for every Tamagochi (the resident's): the perch draws, then the leisure.
     internal TamagochiAutonomyExecutor(bool gardenPlaces=true)
@@ -105,10 +106,11 @@ internal sealed class TamagochiAutonomyExecutor
     // Who called: the answer belongs to that person, whoever the player is when the Pet arrives.
     internal string Caller { get; private set; }=GameCharacters.Hero;
     internal void BeginCall(Vector3 at,float seconds=CallSeconds){Caller=GameContext.ActiveCharacter;CallRemaining=seconds;Following=true;WanderTarget=at;Roam=2;}
+    internal void KeepCall(float seconds)=>CallRemaining=Mathf.Max(CallRemaining,seconds);
     internal void ClearCall(){CallRemaining=0;Following=false;}
     // Petting ends the call (not a planned swim); picking up ends the call and the swim.
     internal void Petted(Vector3 at){WanderTarget=at;Roam=0;ClearCall();}
-    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Symptom.Cancel(null,"picked up");SongListener.Cancel(null);DrawingWatcher.Cancel(null);DanceWatcher.Cancel(null);}
+    internal void PickedUp(){SwimRequested=false;SwimOuting.End("picked up");ClearCall();Shore.Cancel(null);Symptom.Cancel(null,"picked up");SongListener.Cancel(null);DrawingWatcher.Cancel(null);DanceWatcher.Cancel(null);}
     internal void SetLeapAfterRising(bool leap)=>LeapAfterRising=leap;
     // The night in a camp: the sleep goes on until the morning comes.
     internal void SleepOn(PetState state){if(!IsAsleep(state))FallAsleep(state);NapRemaining=Mathf.Max(NapRemaining,3);}
@@ -171,6 +173,8 @@ internal sealed class TamagochiAutonomyExecutor
         bool mayChoose=!c.Motion.Airborne && !c.Motion.WallClimbing && !c.Motion.LeavingPond && !inWater && !Called && !env.Rehearsed;
         // 8a. Somebody comes close: a look, a smile, or a step aside; nothing is cancelled.
         if(c.FrameEnvironment!=null || c.Location!=null)People.Step(c,this,Leader(c),dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"});
+        // 8a'. The player is in the pond: a called Pet waits on the bank, others may come and look.
+        if(Shore.Step(c,this,Leader(c),dt,called,inWater,mayChoose && env.SymptomAllowed && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 8b. A symptom of an illness: a short gesture in place while the body is free (G.3B).
         if(Symptom.Step(c,env,dt,mayChoose && !c.State.Carry.Recovering && c.State.Deliberation is not {State:"Thinking"}))return false;
         // 8c. A song nearby: maybe a short pause to listen (G.4); never cancels an action.

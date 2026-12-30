@@ -243,10 +243,32 @@ public partial class GardenGame
             Check(worstKnee<=145.1f && worstChange<60,$"diagonal, reverse, stop: peak knee {worstKnee:0.0} degrees, peak delta {worstChange:0.0} degrees/frame");
             Stand(open,0);
             float scan=0,wait=0,narrow=0,raised=-9,hips=9;
+            // The fingers: how far each closes and opens while the hero only stands there, and how fast it moves.
+            Check(walk.FingerJoints==30,$"all thirty finger joints are moved, {walk.FingerJoints}");
+            var widest=new float[2,5];var tightest=new float[2,5];for(int s=0;s<2;s++)for(int f=0;f<5;f++){widest[s,f]=9;tightest[s,f]=-9;}
+            float quickest=0,joined=9;var before=new float[2,5];int shown=0;
+            async Task Hand(string name,bool right)
+            {
+                if(DisplayServer.GetName()=="headless")return;
+                var at=At(right ? "f_middle.01.R" : "f_middle.01.L");HideNameTags();foreach(var layer in FindChildren("*","CanvasLayer",true,false).OfType<CanvasLayer>())layer.Visible=false;
+                var outward=(at-At("spine")) with{Y=0};camera.GlobalPosition=at+(outward.Normalized()*.55f+Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y)*.75f).Normalized()*.55f+Vector3.Up*.08f;camera.LookAt(at);
+                for(int k=0;k<3;k++)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);GetViewport().GetTexture().GetImage().SavePng(Path.Combine(directory,name+".png"));
+            }
             walk.ClearSupport();
             for(int i=0;i<1490;i++)
             {
                 UpdatePlayerForCheck(dt);
+                for(int s=0;s<2;s++)for(int f=0;f<5;f++)
+                {
+                    float now=walk.FingerBend(s==1,f);if(i>10)quickest=Mathf.Max(quickest,Mathf.Abs(now-before[s,f]));before[s,f]=now;
+                    widest[s,f]=Mathf.Min(widest[s,f],now);tightest[s,f]=Mathf.Max(tightest[s,f],now);
+                }
+                if(shown==0 && i>60){shown=1;await Hand("hand-loose",false);}
+                if(shown==1 && walk.FingerBend(false,1)<-.18f){shown=2;await Hand("hand-open",false);}
+                if(shown==2 && walk.FingerBend(false,1)>.5f && walk.FingerBend(false,4)<.45f){shown=3;await Hand("hand-closing",false);}
+                if(shown==3 && walk.FingerBend(false,4)>.66f){shown=4;await Hand("hand-fist",false);}
+                if(shown==4 && walk.ScanWeight>.97f){shown=5;await Hand("hand-shade",true);}
+                if(shown==5 && walk.WaitingWeight>.97f && i%8==0){shown=6;await Hand("hand-hip",true);}
                 if(walk.ScanWeight>.8f && walk.BlinkClosure<.01f)narrow=Mathf.Max(narrow,walk.LidAmount);
                 if(i>=390 && i<720 && i%2==0 && OS.HasEnvironment("MORI_LID_FILM") && DisplayServer.GetName()!="headless")
                 {
@@ -269,6 +291,8 @@ public partial class GardenGame
                 wait=Mathf.Max(wait,walk.WaitingWeight);
             }
             Check(narrow>.26f && narrow<.5f,$"scan narrows lids independently of blinking: {narrow:0.00}");
+            bool live=true;for(int s=0;s<2;s++)for(int f=0;f<5;f++){live&=tightest[s,f]>.45f && widest[s,f]<0;joined=Mathf.Min(joined,tightest[s,f]-widest[s,f]);}
+            Check(live && quickest<.12f,$"while waiting every finger opens and closes (range at least {joined:0.00}) without a jerk ({quickest:0.000} a frame)");
             Check(scan>.95f && wait>.95f && walk.WaitingWeight>.8f,"both long idle variations play");
             Check(raised<-.08f && hips>.04f,$"while waiting the hands rest on the hips: {-raised:0.00} m under the shoulders, {hips:0.00} m outside the legs");
             for(int i=0;i<15;i++){MovePlayer(dt,Vector3.Right);UpdatePickupPose(dt);}

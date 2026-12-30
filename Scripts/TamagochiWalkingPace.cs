@@ -13,9 +13,9 @@ internal static class TamagochiWalkingPace
     {
         float crawl=CrawlPace(ability);
         if(Crawls(run))return crawl;
-        if(running)return 2.2f+ability*.0042f;
         float t=Math.Clamp((run-50)/350f,0,1);t=t*t*(3-2*t);
-        return crawl+(.95f+ability*.0042f-crawl)*t;
+        // A beginner cannot suddenly run like a grown walker either: running is learned over the same 350 points.
+        return crawl+((running ? 2.2f : .95f)+ability*.0042f-crawl)*t;
     }
 }
 

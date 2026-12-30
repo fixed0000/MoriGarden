@@ -3,7 +3,7 @@ using Godot;
 
 namespace Mori;
 
-internal enum DiscoveryPhase { Notice, Think, Travel, Inspect, Observe, React, CallPlayer, AwaitPlayer, Acknowledge, Settle }
+internal enum DiscoveryPhase { Notice, Near, Think, Travel, Inspect, Observe, React, CallPlayer, AwaitPlayer, Acknowledge, Settle }
 internal sealed class DiscoverySession
 {
     internal ExpeditionCompanion Pet { get; }
@@ -53,9 +53,18 @@ internal sealed class DiscoverySession
     private void Enter(DiscoveryPhase phase)
     {
         DiscoveryPresentation.Clear(this);Phase=phase;PhaseTime=0;
-        Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : Pet.Body.Position);
-        Pet.ReportPhase(Action,phase is DiscoveryPhase.Notice or DiscoveryPhase.Think or DiscoveryPhase.Travel
+        Pet.UpdateGoal(phase==DiscoveryPhase.Travel ? Spot : phase==DiscoveryPhase.Near ? near : Pet.Body.Position);
+        Pet.ReportPhase(Action,phase is DiscoveryPhase.Notice or DiscoveryPhase.Near or DiscoveryPhase.Think or DiscoveryPhase.Travel
             ? TamagochiActionPhase.Approaching : TamagochiActionPhase.Executing,"Discovery: "+phase);
+    }
+    // From far away there is nothing to think about yet: first it comes nearer, though not right up to the thing.
+    internal const float ThinksWithin=3,WatchesWithin=4.2f;
+    private Vector3 near;
+    private void BeginThought(DiscoverySystem system)
+    {
+        if(!TamagochiDecisionEngine.BeginThought(Pet.Pet.State,this,Plan.Thought)){system.Cancel(Pet,"another decision owns the thought");return;}
+        if(Plan.ThoughtSeconds>0)Enter(DiscoveryPhase.Think);
+        else FinishThought(system);
     }
     private void FinishThought(DiscoverySystem system)
     {
@@ -75,11 +84,13 @@ internal sealed class DiscoverySession
             case DiscoveryPhase.Notice:
                 if(PhaseTime>=1.5f)
                 {
-                    if(!TamagochiDecisionEngine.BeginThought(Pet.Pet.State,this,Plan.Thought))
-                    {system.Cancel(Pet,"another decision owns the thought");return false;}
-                    if(Plan.ThoughtSeconds>0)Enter(DiscoveryPhase.Think);
-                    else FinishThought(system);
+                    if(system.Nearer(this) is {} place){near=place;Enter(DiscoveryPhase.Near);}
+                    else BeginThought(system);
                 }
+                break;
+            case DiscoveryPhase.Near:
+                // Something in the way, or a long road: then it thinks where it has come to.
+                if(ExpeditionCompanion.Flat(Pet.Body.Position,near)<.35f || PhaseTime>25 || Pet.NavigationFailure>2)BeginThought(system);
                 break;
             case DiscoveryPhase.Think:
                 if(TamagochiDecisionEngine.AdvanceThought(Pet.Pet.State,this,dt))

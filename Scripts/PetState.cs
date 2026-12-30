@@ -62,6 +62,8 @@ public sealed partial class PetState
     };
     public int BestScore { get; set; }
     public double GardenSeconds { get; set; }
+    // From this number the weather of every day is made (WeatherPlan); 0 = not drawn yet.
+    public int WeatherSeed { get; set; }
     public double AgeSeconds { get; set; }
     public const int SecondsPerTamagochiYear = 192 * 60;
     public int AgeYears => (int)Math.Min(int.MaxValue,AgeSeconds/SecondsPerTamagochiYear);

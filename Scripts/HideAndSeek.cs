@@ -60,21 +60,22 @@ internal sealed class HideAndSeek : MeadowPlay
         Now=Phase.Count;Time=0;lastFind=told=0;Peeks=Tips=0;return null;
     }
     private static Vector2 Flat(Vector3 p)=>new(p.X,p.Z);
+    private Godot.Collections.Array<Rid> Thin=>new(world.GetTree().GetNodesInGroup(CampRoof.Thin).OfType<CollisionObject3D>().Select(b=>b.GetRid()));
     private bool Hides(Vector3 eye,Vector3 at)
     {
-        using var ray=PhysicsRayQueryParameters3D.Create(eye+Vector3.Up*1.15f,at+Vector3.Up*.30f,1);return world.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0;
+        using var ray=PhysicsRayQueryParameters3D.Create(eye+Vector3.Up*1.15f,at+Vector3.Up*.30f,1);ray.Exclude=Thin;return world.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count>0;
     }
     // Everything that stands on the meadow can hide a Pet: trunks and rocks are known, logs, walls and gates are felt for.
     private readonly List<(Vector2 At,float Radius,float Deep)> covers=new();
     private void Survey(Vector3 player)
     {
-        covers.Clear();var from=Flat(player);var space=world.GetWorld3D().DirectSpaceState;
+        covers.Clear();var from=Flat(player);var thin=Thin;var space=world.GetWorld3D().DirectSpaceState;
         if(nav.Area==WorldCatalog.Meadow)foreach(var (at,radius) in WindfallMeadow.Covers)if(at.DistanceTo(from) is >4.5f and <Farthest)covers.Add((at,radius,1.3f));
         for(int i=0;i<72;i++)
             for(int far=9;far<=25;far+=8)
             {
                 var way=Vector2.Right.Rotated(i*Mathf.Tau/72);var p=from+way*far;
-                using var ray=PhysicsRayQueryParameters3D.Create(player+Vector3.Up*1.15f,new(p.X,nav.Height(p.X,p.Y)+.35f,p.Y),1);using var hit=space.IntersectRay(ray);
+                using var ray=PhysicsRayQueryParameters3D.Create(player+Vector3.Up*1.15f,new(p.X,nav.Height(p.X,p.Y)+.35f,p.Y),1);ray.Exclude=thin;using var hit=space.IntersectRay(ray);
                 if(hit.Count==0 || ((Vector3)hit["normal"]).Y>.6f)continue;
                 var at=Flat((Vector3)hit["position"])+way*.3f;
                 if(at.DistanceTo(from)>4.5f && covers.All(c=>c.At.DistanceTo(at)>1.2f+c.Radius))covers.Add((at,.05f,3.2f));

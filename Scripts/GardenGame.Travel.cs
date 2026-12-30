@@ -106,7 +106,7 @@ public partial class GardenGame
         // Pond fish shy away from Tamagochi swimming nearby (Mori and the residents).
         if (world.FindChild("GardenPondLife",true,false) is GardenPondLife pondLife)
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
-        MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,GardenWeatherRuns && OutdoorGarden);if(OutdoorGarden)GardenWeather.Build(world,zone);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);
+        MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,GardenWeatherRuns && OutdoorGarden);if(OutdoorGarden)GardenWeather.Build(world,zone);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);PlanWeather();if(zone==GardenZone.Lobby)PlazaNews.Build(world,WeatherSeed,()=>pet.GardenSeconds);
         MeadowWind.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,(int)(pet.Expedition.ExplorationSeconds*10%1e6)+23);
         gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle);
@@ -123,7 +123,7 @@ public partial class GardenGame
         RestoreEggShells();
         player.Position = zone == GardenZone.Garden
             ? ZoneArt.GardenLobbyGate + new Vector3(0,0,3)
-            : zone==GardenZone.CoastalCove ? new(0,0,-14) : previous==GardenZone.CoastalCove && zone==GardenZone.Lobby ? ZoneArt.PlazaCoastalGate+Vector3.Back*3 : new(0,0,-7);
+            : zone==GardenZone.CoastalCove ? new(0,0,-14) : previous==GardenZone.CoastalCove && zone==GardenZone.Lobby ? ZoneArt.PlazaCoastalGate+Vector3.Left*3.5f : new(0,0,-7);
         player.Rotation = Vector3.Zero; verticalSpeed = 0;
         if (arrival!=null && WorldTravel.Zone(arrival.To)==next)
         { player.Position=WorldTravel.Point(arrival.Arrival); player.Rotation=new(0,arrival.ArrivalYaw,0); }

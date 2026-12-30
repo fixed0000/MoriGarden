@@ -68,6 +68,9 @@ internal partial class DiscoveryInterest : Node3D
             if(!mesh.HasMeta("rest_at"))mesh.SetMeta("rest_at",mesh.Position);
             mesh.Position=tilt*mesh.GetMeta("rest_at").AsVector3();
         }
+        foreach(var part in Along)if(IsInstanceValid(part))part.Quaternion=tilt;
         if(still)SetProcess(false);
     }
+    // Whatever else hangs on the plant (berries drawn on their own) and stands on the same root bends with it.
+    internal readonly System.Collections.Generic.List<Node3D> Along=new();
 }

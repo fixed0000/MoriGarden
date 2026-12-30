@@ -71,6 +71,16 @@ public partial class GardenGame
         member.Body.Rotation=player.Rotation;
     }
 
+    // The player is drawn smoothly between two physics steps; what it carries must be drawn the same way, or it trembles in the arms.
+    private CharacterBody3D? smoothlyHeld;
+    private void SmoothHeld()
+    {
+        CharacterBody3D? now=heldCompanion?.Body ?? (MainLayer.Held ? friend : heldEgg);
+        if(now==smoothlyHeld)return;
+        if(smoothlyHeld!=null && IsInstanceValid(smoothlyHeld)){smoothlyHeld.PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Inherit;smoothlyHeld.ResetPhysicsInterpolation();}
+        smoothlyHeld=now;if(now!=null){now.PhysicsInterpolationMode=PhysicsInterpolationModeEnum.On;now.ResetPhysicsInterpolation();}
+    }
+
     // Leaving the expedition (or moving mid pickup/set-down) with a companion in the arms is not allowed.
     private bool CarryBlocksRoute(string to) =>
         heldCompanion!=null && (pickingItem || releasePose>0 || !WorldCatalog.Default.IsExpedition(to));

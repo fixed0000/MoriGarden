@@ -26,7 +26,8 @@ public partial class GardenGame
         cameraHint=Text(ui, "Right mouse drag / IJKL: Camera   ·   C: Recenter", 14, new(800, 39, 465, 28), GardenArt.Ink);
         details = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }; ui.AddChild(details);
         Panel(details, new(24,112,254,465),new("f9f3e5"));
-        formLabel=Text(details,"Mori",23,new(43,130,210,34),GardenArt.Ink);
+        cardName=Text(details,"Mori",22,new(43,119,220,30),GardenArt.Ink);cardName.ClipText=true;
+        formLabel=Text(details,"",13,new(43,150,220,22),GardenArt.Ink);formLabel.ClipText=true;
         stats=Text(details,"",15,new(43,176,205,124),new("50685c"));
         favoritesLabel=Text(details,"",12,new(43,367,217,77),new("50685c"));
         weatherLabel=Text(details,"",12,new(43,322,217,40),new("50685c"));
@@ -91,9 +92,10 @@ public partial class GardenGame
         BuildAnimalBag();
         Text(bagPanel,"Stand beside a tree to replace it.\nTrees per garden   7 maximum",12,new(904,454,330,50),GardenArt.Ink);
         hint = Text(ui, "", 16, new(190, 680, 910, 28), GardenArt.Ink);
+        toastPanel = Panel(ui, new(150, 612, 980, 44), new(.976f,.953f,.898f,.93f));toastPanel.Visible=false;
         toast = Text(ui, "", 16, new(170, 617, 940, 42), GardenArt.Ink); toast.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Panel(ui, new(24, 741, 1232, 40), new("304e49"));
-        controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause", 14,
+        controlsHint=Text(ui, "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   M Music   Esc Pause", 14,
             new(40, 752, 1205, 28), new("f3ecd8"));
         fade = new ColorRect { Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(fade); fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -323,6 +325,18 @@ public partial class GardenGame
         UpdateUi();
     }
 
+    // What is told stands on paper, not on the picture behind it: as wide and as high as its text, above the line of actions.
+    private Panel toastPanel=null!;
+    private Label cardName=null!;
+    private void PlaceToast()
+    {
+        toastPanel.Visible=toast.Visible && toast.Text.Length>0;if(!toastPanel.Visible)return;
+        int lines=Math.Max(1,toast.GetLineCount());float high=lines*23+16;
+        float wide=lines>1 ? 940 : Math.Min(940,toast.GetThemeFont("font").GetStringSize(toast.Text,fontSize:16).X+2);
+        toast.Position=new(170,656-high+8);toast.Size=new(940,lines*23);
+        toastPanel.Position=new(150,656-high);toastPanel.Size=new(wide+40,high);
+    }
+
     private static Panel Panel(Control parent, Rect2 rect, Color color)
     {
         var panel = new Panel { Position = rect.Position, Size = rect.Size, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -347,10 +361,11 @@ public partial class GardenGame
         PetState inspected=heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;
         details.Visible=!StadiumBlocking && (heldTamagochi?.State!=null || heldCompanion!=null || showStats || recentCardTime>0);
         cameraHint.Visible=!StadiumBlocking;
-        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : OnWalk ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   Tab Mori   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   Tab Mori   M Music   Esc Pause";
+        controlsHint.Text=StadiumBlocking ? racing ? "Q Cheer   ·   Esc Leave competition   ·   Between bouts: Enter to continue" : "Choose a Tamagochi and competition   ·   Tab / arrows Navigate   ·   Enter Choose   ·   Esc Back" : OnWalk ? "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   P Photo   O Hide and seek   M Music   Esc Pause" : "WASD Move   Shift Run   Space Jump   Ctrl Dash   B Inventory   N Journal   M Music   Esc Pause";
         if (details.Visible)
         {
-            formLabel.Text=$"{inspected.Name} · {inspected.LifeStage}{(inspected.Grown ? " · "+inspected.Specialization : inspected.LeaningTo is "" or PetState.Normal ? "" : " → "+inspected.LeaningTo)}{(inspected.IsEgg ? "" : " · "+inspected.Alignment)} · Age {inspected.AgeYears}y";
+            cardName.Text=inspected.Name;
+            formLabel.Text=$"{inspected.LifeStage}{(inspected.Grown ? " · "+inspected.Specialization : inspected.LeaningTo is "" or PetState.Normal ? "" : " → "+inspected.LeaningTo)}{(inspected.IsEgg ? "" : " · "+inspected.Alignment)} · Age {inspected.AgeYears}y";
             stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
             favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
             weatherLabel.Text=WeatherCard(inspected);
@@ -373,7 +388,7 @@ public partial class GardenGame
         }
         hint.Text = ContextActions();
         hint.Visible = hintPanel.Visible = !paused && hint.Text.Length>0;
-        toast.Visible = messageTime > 0 && !StadiumBlocking; ShowMenu();
+        toast.Visible = messageTime > 0 && !StadiumBlocking; PlaceToast(); ShowMenu();
     }
 
     private string ContextActions()

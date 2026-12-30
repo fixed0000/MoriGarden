@@ -469,6 +469,7 @@ internal sealed partial class ExpeditionCompanion
     private void WalkGround(float dt,ExpeditionNavigation nav,Vector3 player,PetState state,Vector3 delta)
     {
         var aim=steering.NextPlanned(Body,Goal,nav,clock,reopenAfterBlock:Intent==ExpeditionIntent.Follow,player);
+        if(FollowOnWings(dt,nav,player,state,aim))return;
         var toward=aim-Body.Position;toward.Y=0;
         // The next step leads over a bridge or stones: from here on its own feet and jumps carry it.
         if(route.Status==TamagochiRouteStatus.Moving && nav.CrossingBetween(Body.Position,aim) is {} link && BeginCrossing(link.Way,link.Eastward))return;

@@ -137,7 +137,22 @@ public partial class GardenGame
             // ---- In the arms ----
             await Steps(60*6);var reed=team.Members[1];reed.Body.Position=nav.Nearest(player.Position+Vector3.Right);reed.Body.ResetPhysicsInterpolation();
             Check(NearbyCompanion()!=null,"A Pet of the team can be picked up");PickUpCompanion(NearbyCompanion()!);await Steps(60*2);Check(heldCompanion!=null && CarryBlocksRoute("plaza"),"The way out waits until it is set down");
+            {
+                // Carried along at a run: the feet hang still, the body neither walks nor shakes, and it is drawn as smoothly as the player.
+                var art=heldCompanion!.Art;var left=(Node3D)art.FindChild("FootL",true,false);var right=(Node3D)art.FindChild("FootR",true,false);
+                var home=player.Position;float gapped=0,tilt=0,tremble=0,before=0,swing=0;
+                for(int i=0;i<150;i++)
+                {
+                    player.Position=nav.Nearest(home)+Vector3.Right*(i*2.2f/60);await Steps(1);if(i<20){before=ImportedTamagochi.Lean(art).X;continue;}
+                    gapped=Mathf.Max(gapped,Mathf.Abs(left.Rotation.X-right.Rotation.X));tilt=Mathf.Max(tilt,ImportedTamagochi.Lean(art).Length());swing=Mathf.Max(swing,Mathf.Abs(left.Rotation.X-.32f));tremble=Mathf.Max(tremble,Mathf.Abs(ImportedTamagochi.Lean(art).X-before));before=ImportedTamagochi.Lean(art).X;
+                }
+                Check(gapped<.02f && swing<.06f,$"In the arms the feet do not walk ({gapped:0.000} apart, {swing:0.000} swing)");
+                Check(tilt<.05f && tremble<.01f,$"and it does not shake ({tilt:0.000} lean, {tremble:0.0000} in a step)");
+                Check(heldCompanion.Body.PhysicsInterpolationMode==PhysicsInterpolationModeEnum.On,"It is drawn as smoothly as the player who carries it");
+                player.Position=home;await Steps(5);
+            }
             SetCompanionDown();await Steps(60*2);Check(heldCompanion==null && team.Members.All(m=>!m.Held),"And it is set down on the sand");
+            Check(team.Members.All(m=>m.Body.PhysicsInterpolationMode!=PhysicsInterpolationModeEnum.On),"On its own feet it is drawn as before");
 
             // ---- Home and back ----
             SwitchZone(GardenZone.Lobby);await Steps(2);

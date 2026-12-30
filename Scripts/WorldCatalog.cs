@@ -44,16 +44,16 @@ public sealed class WorldCatalog
         new WorldArea(Meadow,"WINDFALL MEADOW",WorldAreaKind.ExpeditionRegion,InitiallyOpen:true),
         new WorldArea(Greenhouse,"FORGOTTEN GREENHOUSE",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true)
     },new[]{
-        new WorldRoute("garden-plaza","garden","plaza",new(-18.45f,.43f,-16.85f),new(0,0,-7)),
-        new WorldRoute("plaza-garden","plaza","garden",new(0,0,-10),new(-18.45f,.43f,-13.85f)),
-        new WorldRoute("plaza-coast","plaza","coastal-cove",new(8,0,6),new(0,0,-14)),
-        new WorldRoute("coast-plaza","coastal-cove","plaza",new(0,0,-18),new(8,0,9)),
-        new WorldRoute("plaza-stadium","plaza","stadium",new(6,0,-4),new(0,0,-7),Radius:1.35f),
-        new WorldRoute("stadium-plaza","stadium","plaza",new(0,0,-10),new(6,0,-1)),
-        new WorldRoute("plaza-academy","plaza",Academy,new(-9,0,-4),new(0,0,-6.2f),Radius:1.35f),
-        new WorldRoute("academy-plaza",Academy,"plaza",new(0,0,-9.3f),new(-9,0,-1)),
-        new WorldRoute("plaza-meadow","plaza",Meadow,new(-8,0,6),new(0,0,23),MathF.PI),
-        new WorldRoute("meadow-plaza",Meadow,"plaza",new(0,0,27),new(-8,0,9)),
+        new WorldRoute("garden-plaza","garden","plaza",new(-18.45f,.43f,-16.85f),new(0,0,-7.5f)),
+        new WorldRoute("plaza-garden","plaza","garden",new(0,0,-11),new(-18.45f,.43f,-13.85f)),
+        new WorldRoute("plaza-coast","plaza","coastal-cove",new(11.7f,0,6),new(0,0,-14)),
+        new WorldRoute("coast-plaza","coastal-cove","plaza",new(0,0,-18),new(8.2f,0,6),-MathF.PI/2),
+        new WorldRoute("plaza-stadium","plaza","stadium",new(11.7f,0,-6),new(0,0,-7),Radius:1.35f),
+        new WorldRoute("stadium-plaza","stadium","plaza",new(0,0,-10),new(8.2f,0,-6),-MathF.PI/2),
+        new WorldRoute("plaza-academy","plaza",Academy,new(-11.7f,0,-6),new(0,0,-6.2f),Radius:1.35f),
+        new WorldRoute("academy-plaza",Academy,"plaza",new(0,0,-9.3f),new(-8.2f,0,-6),MathF.PI/2),
+        new WorldRoute("plaza-meadow","plaza",Meadow,new(-11.7f,0,6),new(0,0,23),MathF.PI),
+        new WorldRoute("meadow-plaza",Meadow,"plaza",new(0,0,27),new(-8.2f,0,6),MathF.PI/2),
         new WorldRoute("meadow-greenhouse",Meadow,Greenhouse,new(3,0,-21),new(0,0,17),MathF.PI),
         new WorldRoute("greenhouse-meadow",Greenhouse,Meadow,new(0,0,21),new(3,0,-17))
     });
@@ -65,8 +65,8 @@ public sealed class WorldCatalog
         // Shut until the three fox lights are back in their lanterns (FoxfireMission).
         new WorldArea(Shrine,"HIDDEN SHRINE",WorldAreaKind.ExpeditionSite,Meadow)
     }),Flat.Routes.Concat(new[]{
-        new WorldRoute("plaza-isle","plaza",Isle,new(0,0,10),new(0,0,-13.6f),Radius:1.35f),
-        new WorldRoute("isle-plaza",Isle,"plaza",new(0,0,-17.2f),new(0,0,6.8f),MathF.PI),
+        new WorldRoute("plaza-isle","plaza",Isle,new(0,0,11),new(0,0,-13.6f),Radius:1.35f),
+        new WorldRoute("isle-plaza",Isle,"plaza",new(0,0,-17.2f),new(0,0,7.5f),MathF.PI),
         new WorldRoute("meadow-birches",Meadow,Birches,new(-44,1.69f,30),new(0,.03f,18),MathF.PI),
         new WorldRoute("birches-meadow",Birches,Meadow,new(0,0,22.4f),new(-40.5f,1.42f,25.5f),1.2f),
         new WorldRoute("meadow-pass",Meadow,SnowPass,new(-61,16.45f,-51),new(0,.03f,18),MathF.PI),

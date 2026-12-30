@@ -80,7 +80,7 @@ internal sealed partial class DiscoverySystem
         {
             if(!pet.Lifecycle.Owns(session.Action)) { Cancel(pet,"action replaced",false);return; }
             if(pet.Intent!=ExpeditionIntent.Investigate || !pet.Pet.State.CanAct) { Cancel(pet,"priority",false);return; }
-            if(session.Phase is DiscoveryPhase.Notice or DiscoveryPhase.Think && Pressed(pet.Pet.State,session.Item))
+            if(session.Phase is DiscoveryPhase.Notice or DiscoveryPhase.Near or DiscoveryPhase.Think && Pressed(pet.Pet.State,session.Item))
             { Cancel(pet,"Critical physiological need");return; }
             if(!GodotObject.IsInstanceValid(session.Item) || !session.Item.Usable(owner()) ||
                 session.Reservation is {} lease && !Reservations.HeldBy(lease,session.Action)) { Cancel(pet,"unavailable");return; }
@@ -264,6 +264,23 @@ internal sealed partial class DiscoverySystem
             pet.Random.NextDouble()>=Daring(pet.Pet.State) || Reservations.Reserve(item,pet,nav,team,out var lease) is not {} spot)return false;
         if(lease==null || Reservations.Adopt(lease,pet,session.Action!) is not {} held){Reservations.Release(lease);return false;}
         session.Reservation=held;session.Dare(spot);Log(pet,item,"dared");return true;
+    }
+    // The place on the way from which it can see the thing well enough to think about it; null when it stands near enough already.
+    internal Vector3? Nearer(DiscoverySession session)
+    {
+        var item=session.Item.GlobalPosition;var from=session.Pet.Body.Position;
+        float reach=session.Plan.Choice==DiscoveryChoice.Approach ? DiscoverySession.ThinksWithin : DiscoverySession.WatchesWithin;
+        if(ExpeditionCompanion.Flat(from,item)<=reach+.4f)return null;
+        foreach(var next in nav.Plan(session.Pet.Body,session.Plan.Choice==DiscoveryChoice.Approach ? session.Spot : nav.Nearest(item),null,out _))
+        {
+            for(float length=ExpeditionCompanion.Flat(from,next),along=0;along<=length;along+=.25f)
+            {
+                var at=nav.Nearest(from.Lerp(next,length<.01f ? 1 : along/length));
+                if(ExpeditionCompanion.Flat(at,item)<=reach && nav.Safe(at))return at;
+            }
+            from=next;
+        }
+        return null;
     }
     internal bool CanReach(DiscoverySession session)=>nav.Safe(session.Spot) &&
         nav.Plan(session.Pet.Body,session.Spot,null,out _).Length>0;

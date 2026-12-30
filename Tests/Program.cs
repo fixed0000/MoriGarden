@@ -108,6 +108,7 @@ if(Array.IndexOf(args,"--character-check")>=0){CharacterChecks.Run(Check);Consol
 if(Array.IndexOf(args,"--evolution-check")>=0){EvolutionChecks.Run(Check);Console.WriteLine($"EVOLUTION_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--following-check")>=0){FollowingChecks.Run(Check);Console.WriteLine($"FOLLOWING_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--camp-check")>=0){CampChecks.Run(Check);Console.WriteLine($"CAMP_PURE_OK {checks}");return;}
+if(Array.IndexOf(args,"--weather-check")>=0){WeatherPlanChecks.Run(Check);Console.WriteLine($"WEATHER_PURE_OK {checks}");return;}
 if(Array.IndexOf(args,"--genetics-check")>=0){GeneticsChecks.Run(Check);Console.WriteLine($"GENETICS_PURE_OK {checks}");return;}
 ToyAutonomyChecks.Run(Check);
 GeneticsChecks.Run(Check);
@@ -141,6 +142,7 @@ TamagochiPlayerActionsChecks.Run(Check);
 EvolutionChecks.Run(Check);
 FollowingChecks.Run(Check);
 CampChecks.Run(Check);
+WeatherPlanChecks.Run(Check);
 PersonalityModelChecks.Run(Check);
 PersonalityEditorChecks.Run(Check);
 LearnedEditorChecks.Run(Check);

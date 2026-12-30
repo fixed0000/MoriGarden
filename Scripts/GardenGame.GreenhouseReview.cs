@@ -38,16 +38,22 @@ public partial class GardenGame
         avatarWalk?.Arms(false,0,0);MissionPlayerPose();UpdateUi();
         if(greenhouseReviewStage==1)
         {
-            camera.GlobalPosition=new(3,4,-8);camera.LookAt(new Vector3(3,2,-23));
-            if(greenhouseReviewTime>3)
+            // From the path, from both sides, from behind among the trees, and from afar.
+            var views=new[]{new Vector3(3,4,-8),new(14,3,-14),new(-9,3,-15),new(16,3,-31),new(-9,3,-33),new(3,3,-38),new(3,7,8),new(3,2.4f,-17.5f)};
+            int view=Mathf.Min(views.Length-1,(int)(greenhouseReviewTime/.6f));var from=views[view];from.Y+=WindfallMeadow.Height(from.X,from.Z);
+            camera.GlobalPosition=from;camera.LookAt(new Vector3(3,WindfallMeadow.Height(3,-21)+2,-23));
+            if(greenhouseReviewTime%.6f>.45f && view<views.Length)Shot("outside-"+view);
+            if(greenhouseReviewTime>5.4f)
             {
                 Shot("entrance");portalCooldown=0;player.Position=new(3,0,-21);CheckPortals();greenhouseReviewStage=2;
             }
         }
+        // Everybody comes to the gate first.
+        else if(greenhouseReviewStage==2 && travel.ExpeditionArea==WorldCatalog.Meadow && transition<0){if(GatheringTeam){expeditionTeam!.Step(dt,player.Position,camera);AdvanceGathering();}greenhouseReviewTime=5.4f;}
         else if(greenhouseReviewStage==2 && zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Greenhouse && transition<0)
         {
             camera.GlobalPosition=new(11,4.4f,18);camera.LookAt(new Vector3(-1,1,-3));
-            if(greenhouseReviewTime>8)
+            if(greenhouseReviewTime>10.4f)
             {
                 Shot("interior");player.Position=new(-7.7f,.02f,8.6f);player.Rotation=new(0,Mathf.Pi,0);Interact();greenhouseReviewStage=3;
             }
@@ -55,7 +61,7 @@ public partial class GardenGame
         else if(greenhouseReviewStage==3)
         {
             camera.GlobalPosition=new(-4.3f,1.8f,9.5f);camera.LookAt(new Vector3(-7.7f,.55f,7));
-            if(greenhouseReviewTime>11){Shot("intake");greenhouseReviewStage=4;}
+            if(greenhouseReviewTime>13.4f){Shot("intake");greenhouseReviewStage=4;}
         }
         else if(greenhouseReviewStage==4)
         {

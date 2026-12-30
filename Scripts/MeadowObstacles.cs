@@ -121,7 +121,9 @@ internal static class MeadowObstacles
             var end=new Vector3(x,level,BridgeZ);
             var delta=end-ground;
             var rotation=Basis.FromEuler(new(0,0,Mathf.Atan2(delta.Y,delta.X)));
-            Box("BridgeApproach",ground.Lerp(end,.5f)-Vector3.Up*.12f,new(delta.Length(),.24f,width),rotation,wood);
+            // It begins under the ground: no edge stands up where the first step is made.
+            var foot=ground-delta.Normalized()*.45f-Vector3.Up*.02f;delta=end-foot;rotation=Basis.FromEuler(new(0,0,Mathf.Atan2(delta.Y,delta.X)));
+            Box("BridgeApproach",foot.Lerp(end,.5f)-rotation.Y*.12f*Mathf.Sign(rotation.Y.Y),new(delta.Length(),.24f,width),rotation,wood);
         }
         Deck(left.X+.8f,gapWest,true);
         Deck(gapEast,right.X-.8f,false);

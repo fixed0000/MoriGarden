@@ -8,6 +8,7 @@
     <Compile Include="../Scripts/TamagochiSprout.cs" Link="TamagochiSprout.cs" />
     <Compile Include="../Scripts/ExpeditionFollowing.cs" Link="ExpeditionFollowing.cs" />
     <Compile Include="../Scripts/CampPlan.cs" Link="CampPlan.cs" />
+    <Compile Include="../Scripts/WeatherPlan.cs" Link="WeatherPlan.cs" />
     <Compile Include="../Scripts/CampScript.cs" Link="CampScript.cs" />
     <Compile Include="../Scripts/TamagochiTraversalProfile.cs" Link="TamagochiTraversalProfile.cs" />
     <Compile Include="../Scripts/TamagochiToyAutonomy.cs" Link="TamagochiToyAutonomy.cs" />

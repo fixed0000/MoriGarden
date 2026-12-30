@@ -248,7 +248,7 @@ public partial class GardenGame
         bonusEgg.Release(Vector3.Zero,false);
         for(int i=0;i<180 && bonusEgg.InFlight;i++) UpdateEggs(1f/60);
         UpdateUi();
-        if (!details.Visible || bonusEgg.Tamagochi==null || !formLabel.Text.Contains(bonusEgg.Tamagochi.Name))
+        if (!details.Visible || bonusEgg.Tamagochi==null || !cardName.Text.Contains(bonusEgg.Tamagochi.Name))
             throw new Exception("Hatchling did not get its card");
         StandBesideForPickup(bonusEgg,bonusEgg.Position);
         Interact();
@@ -1923,6 +1923,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--flight-pose-check")){RunFlightPoseChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--mountain-check")){RunMountainChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--carry-check")){RunCarryChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--shore-check")){RunShoreCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--physiology-check")){RunPhysiologyChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-memory-check")){RunSocialMemoryChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--player-actions-check")){RunPlayerActionsChecks();return true;}
@@ -1954,6 +1955,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--firefly-check")){RunFireflyCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--following-check")){RunFollowingCheck();return true;}
         if(OS.GetCmdlineUserArgs().Any(a=>a is "--camp-check" or "--camp-review")){RunCampCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--forecast-check")){RunForecastCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sprout-check")){RunSproutCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pastime-check")){RunPastimeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}

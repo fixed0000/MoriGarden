@@ -8,12 +8,15 @@ public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academ
 public static class ZoneArt
 {
     public static readonly Vector3 GardenLobbyGate = new(-18.45f,.43f,-16.85f);
-    public static readonly Vector3 PlazaStadiumPad = new(6,0,-4);
+    public static readonly Vector3 PlazaStadiumPad = new(11.7f,0,-6);
     public static readonly Vector3 TamagochiMachine = new(-23.25f,0,-16.0f);
     public static Vector3 MachineStep => TamagochiMachine+Vector3.Back*1.42f;
-    public static readonly Vector3 PlazaCoastalGate=new(8,0,6);
-    public static readonly Vector3 PlazaShop = new(-5,0,-2);
-    public static readonly Vector3 PlazaAcademyGate = new(-9,0,-4);
+    public static readonly Vector3 PlazaCoastalGate=new(11.7f,0,6);
+    public static readonly Vector3 PlazaMeadowGate=new(-11.7f,0,6);
+    public static readonly Vector3 PlazaGardenGate=new(0,0,-11);
+    public static readonly Vector3 PlazaIsleGate=new(0,0,11);
+    public static readonly Vector3 PlazaShop = new(-6,0,10);
+    public static readonly Vector3 PlazaAcademyGate = new(-11.7f,0,-6);
     public static string Title(GardenZone zone) => zone switch
     {
         GardenZone.Garden => "MORI GARDEN",

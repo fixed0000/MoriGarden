@@ -32,8 +32,9 @@ public sealed class ExpeditionFollowing
         return new(Math.Max(5.5f,catchUp),Math.Max(9,catchUp+9-3.0f*slow-1.0f*child-2.0f*tired));
     }
     // On the way a call lasts until even a slow one can be there: half as long again as the straight way takes it.
+    // The call is answered at a walk (TamagochiPlayerCall.Runs), so its walk is what counts.
     public static float CallSeconds(PetState pet,float distance)=>
-        Math.Clamp(distance*1.5f/Math.Max(.3f,TamagochiWalkingPace.Evaluate(pet.Run,pet.RunAbility,true)),12,45);
+        Math.Clamp(distance*1.5f/Math.Max(.3f,TamagochiWalkingPace.Evaluate(pet.Run,pet.RunAbility,false)),12,80);
     // Too tired to run after anybody: it walks.
     public static bool Tired(PetState pet)=>pet.Energy<14;
     public float RetryAfter=>Math.Min(RetryLongest,RetryFirst*(1+Failures));

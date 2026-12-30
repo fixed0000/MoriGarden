@@ -33,6 +33,7 @@ internal static class DiscoveryPresentation
         string phase=session.Phase switch
         {
             DiscoveryPhase.Notice=>session.Requested ? "Came because you asked" : session.Novel ? "Noticed something new!" : "Noticed it",
+            DiscoveryPhase.Near=>"Comes a little nearer",
             DiscoveryPhase.Think=>"Thinks about it",
             DiscoveryPhase.Travel=>"Goes to look",
             DiscoveryPhase.Inspect=>Doing(session),
@@ -62,7 +63,7 @@ internal static class DiscoveryPresentation
         if(!GodotObject.IsInstanceValid(item))return;
         var orb=pet.Art.GetNodeOrNull<EmotionOrb>(NodeNames.MoodOrb);
         if(session.Phase!=DiscoveryPhase.Inspect)item.Interaction?.EndPose(pet);
-        if(session.Phase==DiscoveryPhase.Travel)
+        if(session.Phase is DiscoveryPhase.Near or DiscoveryPhase.Travel)
         {
             ImportedTamagochi.Express(pet.Art,session,TamagochiExpression.Curious,.3f,action:session.Action);
             ImportedTamagochi.Attend(pet.Art,session.AttentionOwner,item.LookPoint,80,action:session.Action);

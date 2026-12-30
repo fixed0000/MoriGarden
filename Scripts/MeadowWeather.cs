@@ -5,7 +5,7 @@ using Godot;
 namespace Mori;
 
 // The weather of the meadow: clear for a while, clouds gather, a shower, and after it wet grass and a rainbow. Its time
-// is the time of the walk; nothing is saved, and every other place keeps its clear sky.
+// is the time of the garden: WeatherPlan writes it down for every day. Every other place keeps its clear sky.
 internal static class MeadowWeather
 {
     internal enum Phase { Clear,Gathering,Rain,Clearing,Overcast,Fog,Windy }
@@ -47,6 +47,26 @@ internal static class MeadowWeather
     internal static int Thunders { get; private set; }
     internal static float Clock { get; private set; }
     internal static ShaderMaterial? Ground { get; set; }
+    // In the game the weather follows the plan of the day (WeatherPlan): Plan tells what the sky does at a second of the garden's
+    // clock. Without a plan (the checks) it goes its own way.
+    private static Func<double,(WeatherSpell Kind,float Gone,float Left)>? plan;private static Func<double>? clock;private static double planned;
+    internal static void Follow(Func<double,(WeatherSpell Kind,float Gone,float Left)>? spells,Func<double>? seconds){plan=spells;clock=seconds;if(plan!=null && here)CatchUp();}
+    // Somewhere else, or after a night: the sky is as it would be if one had been there the whole time.
+    private static void CatchUp()
+    {
+        double now=clock!();Now=Phase.Clear;cloud=rain=wet=rainbow=flash=mist=breeze=0;Stormy=false;
+        for(double t=Math.Max(0,now-260);t<now;t+=1){planned=t;Keep(plan!(t));Drift(1);}
+        planned=now;flash=0;seen=Sky;
+    }
+    private static void Keep((WeatherSpell Kind,float Gone,float Left) spell)
+    {
+        var phase=spell.Kind switch
+        {
+            WeatherSpell.Rain or WeatherSpell.Storm=>spell.Gone<WeatherPlan.GatherSeconds ? Phase.Gathering : spell.Left>WeatherPlan.ClearSeconds ? Phase.Rain : Phase.Clearing,
+            WeatherSpell.Overcast=>Phase.Overcast,WeatherSpell.Fog=>Phase.Fog,WeatherSpell.Wind=>Phase.Windy,_=>Phase.Clear
+        };
+        if(phase!=Now)Turn(phase,spell.Left);left=spell.Left;if(phase==Phase.Rain){Stormy=spell.Kind==WeatherSpell.Storm;left-=WeatherPlan.ClearSeconds;}
+    }
     // Called with every change of the place.
     internal static void Enter(bool meadow,bool overGarden=false)
     {
@@ -62,7 +82,13 @@ internal static class MeadowWeather
     internal static void Advance(float dt)
     {
         if(!here)return;
-        Clock+=dt;left-=dt;
+        Clock+=dt;
+        if(plan!=null)
+        {
+            double now=clock!();if(Math.Abs(now-planned)>6){CatchUp();return;}
+            planned=now;Keep(plan(now));Drift(dt);return;
+        }
+        left-=dt;
         if(left<=0)
             switch(Now)
             {
@@ -73,6 +99,11 @@ internal static class MeadowWeather
                 case Phase.Rain: Turn(Phase.Clearing,18);break;
                 case Phase.Clearing: Turn(Phase.Clear,300+240*(float)random.NextDouble());break;
             }
+        Drift(dt);
+    }
+    // The sky moves slowly towards what the weather is now.
+    private static void Drift(float dt)
+    {
         static float To(float value,float goal,float step)=>Mathf.MoveToward(value,goal,step);
         cloud=To(cloud,Now is Phase.Gathering or Phase.Rain ? 1 : Now==Phase.Overcast ? .78f : Now==Phase.Fog ? .45f : 0,dt/15);
         mist=To(mist,Now==Phase.Fog ? 1 : 0,dt/14);breeze=To(breeze,Now==Phase.Windy || Now==Phase.Rain && Stormy ? 1 : 0,dt/7);gust=.5f+.5f*Mathf.Sin(Clock*.55f)*Mathf.Sin(Clock*.23f+1.3f);
@@ -95,6 +126,7 @@ internal partial class MeadowRainfall : Node3D
     private const int Streaks=1900,Rings=90;
     private MultiMeshInstance3D? fall;
     private MultiMesh? rings;
+    private bool sheltered;private float coverAt;
     private readonly Vector3[] ringAt=new Vector3[Rings];
     private readonly float[] ringAge=new float[Rings],ringSize=new float[Rings];
     private readonly ShaderMaterial skin=new(){ Shader=new Shader { Code="""
@@ -103,6 +135,7 @@ internal partial class MeadowRainfall : Node3D
         uniform float amount=0.0;
         uniform float clock=0.0;
         uniform vec3 tint=vec3(.80,.88,.95);
+        uniform vec4 covers[24];
         varying float fade;
         void vertex() {
             vec3 box=vec3(17.0,11.0,17.0);
@@ -112,7 +145,10 @@ internal partial class MeadowRainfall : Node3D
             vec3 from=at-eye; float far=length(from);
             vec3 side=normalize(cross(way,from));
             vec3 v=at+way*VERTEX.y*.42+side*VERTEX.x*(.0065+.0014*far);
-            fade=smoothstep(.7,2.0,far)*(1.0-smoothstep(6.0,8.4,far))*step(fract(INSTANCE_CUSTOM.w*7.31),amount);
+            // Under a crown or a roof no drop falls: it has stopped on top.
+            float open=1.0;
+            for(int i=0;i<24;i++)if(at.y<covers[i].y+.12*sin(at.x*5.0+at.z*7.0) && distance(at.xz,covers[i].xz)<covers[i].w)open=0.0;
+            fade=open*smoothstep(.7,2.0,far)*(1.0-smoothstep(6.0,8.4,far))*step(fract(INSTANCE_CUSTOM.w*7.31),amount);
             VERTEX=(VIEW_MATRIX*vec4(v,1.0)).xyz;
             NORMAL=vec3(0.0,0.0,1.0);
         }
@@ -135,7 +171,9 @@ internal partial class MeadowRainfall : Node3D
     public override void _Process(double delta)
     {
         if(fall==null || GetViewport().GetCamera3D() is not {} camera)return;
-        float rain=MeadowWeather.Rain,dt=(float)delta;fall.Visible=rain>.01f;rings!.VisibleInstanceCount=rain>.05f ? Rings : 0;if(!fall.Visible)return;
+        float rain=MeadowWeather.Rain,dt=(float)delta;fall.Visible=rain>.01f;rings!.VisibleInstanceCount=rain>.05f ? Rings : 0;if(!fall.Visible){sheltered=false;return;}
+        if(!sheltered){sheltered=true;RainCover.Gather(GetParent<Node3D>());coverAt=0;}
+        if((coverAt-=dt)<=0){coverAt=.25f;skin.SetShaderParameter("covers",RainCover.Near(camera.GlobalPosition));}
         float light=Mathf.Lerp(1,.34f,MeadowNight.Dark);
         skin.SetShaderParameter("amount",rain);skin.SetShaderParameter("clock",MeadowWeather.Clock);skin.SetShaderParameter("tint",new Vector3(.80f,.88f,.95f)*light);
         var eye=camera.GlobalPosition;var ahead=-camera.GlobalBasis.Z;
@@ -146,7 +184,7 @@ internal partial class MeadowRainfall : Node3D
             {
                 float a=GD.Randf()*Mathf.Tau,r=Mathf.Sqrt(GD.Randf())*7.5f;var p=new Vector2(eye.X+ahead.X*5+Mathf.Sin(a)*r,eye.Z+ahead.Z*5+Mathf.Cos(a)*r);
                 bool pool;float ground;if(MeadowWeather.Surface is {} surface)(ground,pool)=surface(new(p.X,eye.Y+3,p.Y));else{pool=WindfallMeadow.Water.Depth(p)>.02f;ground=pool ? WindfallMeadow.Water.LevelAt(p) : WindfallMeadow.Height(p.X,p.Y);}ringAge[i]=0;ringSize[i]=pool ? .30f+.16f*GD.Randf() : .07f+.06f*GD.Randf();
-                ringAt[i]=new(p.X,ground+.018f,p.Y);
+                ringAt[i]=new(p.X,RainCover.Over(new(p.X,ground+.02f,p.Y)) ? -500 : ground+.018f,p.Y);
             }
             float k=Mathf.Clamp(ringAge[i]/life,0,1),size=ringSize[i]*Mathf.Lerp(.25f,1,k);
             rings.SetInstanceTransform(i,new(Basis.Identity.Scaled(new(size,1,size)),ringAt[i]));rings.SetInstanceColor(i,new(light,light,light,rain*(1-k)*.55f));

@@ -41,22 +41,91 @@ internal static class GreenhouseArt
     }
     private static StandardMaterial3D Glass()=>new() { AlbedoColor=new(.58f,.77f,.72f,.26f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,
         CullMode=BaseMaterial3D.CullModeEnum.Disabled,Roughness=.3f,Metallic=.05f };
+    // The way in from the meadow: a whole little glasshouse, seen from every side. The gate stands before its open front;
+    // the trail to the woods leaves it again by the back door.
     internal static void MeadowEntrance(Node3D root)
     {
+        const float wide=6.6f,deep=4.05f,eave=4.75f,ridge=6.05f,foot=2,mid=-deep*.5f;const float doorL=2.1f,doorR=4.9f,doorTop=2.9f;
         var facade=new Node3D { Name="GreenhouseEntrance",Position=new(3,WindfallMeadow.Height(3,-21),-23) };root.AddChild(facade);
+        var pane=Glass();pane.AlbedoColor=new(.60f,.80f,.74f,.34f);
+        void Pane(Vector3 at,Vector3 size,Vector3 turn=default){var glass=Box(facade,at,size,Stone);glass.MaterialOverride=pane;glass.Rotation=turn;glass.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;}
+        // A wall along the front or the back between two places: a stone foot down into the ground, glass in a frame above it.
+        void Wall(float from,float to,float z,bool footed=true)
+        {
+            float middle=(from+to)*.5f,length=to-from;
+            if(footed){Box(facade,new(middle,foot*.5f-.4f,z),new(length,foot+.8f,.42f),Stone);Box(facade,new(middle,foot+.03f,z),new(length+.06f,.08f,.52f),Frame);Solid(facade,new(middle,eave*.5f-.3f,z),new(length,eave+.6f,.42f));}
+            float low=footed ? foot : doorTop;
+            Pane(new(middle,(low+eave)*.5f,z),new(length,eave-low,.05f));
+            int parts=Math.Max(1,Mathf.RoundToInt(length/1.35f));
+            for(int i=0;i<=parts;i++)Beam(facade,new(from+length*i/parts,low,z),new(from+length*i/parts,eave,z),i is 0 || i==parts ? .07f : .04f,Frame);
+            float bar=low+(eave-low)*.52f;Beam(facade,new(from,bar,z),new(to,bar,z),.035f,Frame);
+        }
+        void Door(float from,float to,float z)
+        {
+            foreach(float x in new[]{from,to})Beam(facade,new(x,-.4f,z),new(x,doorTop,z),.09f,Frame);
+            Beam(facade,new(from,doorTop,z),new(to,doorTop,z),.09f,Frame);Wall(from,to,z,footed:false);
+        }
+        Wall(-wide,-2.7f,0);Door(-2.7f,2.7f,0);Wall(2.7f,wide,0);
+        Wall(-wide,doorL,-deep);Door(doorL,doorR,-deep);Wall(doorR,wide,-deep);
+        // The leaves of the back door stand open; nobody has closed them for years.
+        foreach(var (x,turn) in new[]{(doorL,.42f),(doorR,-.42f)})
+        {
+            var leaf=new Node3D { Position=new(x,0,-deep),Rotation=new(0,turn,0) };facade.AddChild(leaf);
+            var glass=Box(leaf,new(0,1.45f,-.62f),new(.05f,2.7f,1.16f),Stone);glass.MaterialOverride=pane;
+            foreach(float y in new[]{.14f,1.2f,2.76f})Beam(leaf,new(0,y,-.04f),new(0,y,-1.2f),.035f,Frame);foreach(float z in new[]{-.04f,-1.2f})Beam(leaf,new(0,.1f,z),new(0,2.8f,z),.04f,Frame);
+        }
         foreach(int side in new[]{-1,1})
         {
-            Box(facade,new(side*4.7f,1,0),new(4,2,.45f),Stone,true);
-            // The side wall: a stone foot, glass in a frame, and the slope of the roof above it.
-            float x=side*6.6f;Solid(facade,new(x,2.5f,-2),new(.25f,5,4));Box(facade,new(x,1,-2.1f),new(.36f,2,3.8f),Stone);Box(facade,new(x,2.03f,-2.1f),new(.46f,.08f,3.9f),Frame);
-            var wall=Box(facade,new(x,3.4f,-2),new(.06f,2.7f,3.9f),Stone);wall.MaterialOverride=Glass();
-            for(int z=0;z>=-4;z--)Beam(facade,new(x,z%2==0 ? 0 : 2,z),new(x,4.75f,z),z%2==0 ? .075f : .04f,Frame);
-            Beam(facade,new(x,3.4f,0),new(x,3.4f,-4),.04f,Frame);Beam(facade,new(x,4.75f,.05f),new(x,4.75f,-4.05f),.085f,Frame);
-            var glass=Box(facade,new(side*4.5f,3.3f,0),new(4,2.4f,.07f),Stone);glass.MaterialOverride=Glass();
+            float x=side*wide;
+            Solid(facade,new(x,eave*.5f-.3f,mid),new(.36f,eave+.6f,deep));Box(facade,new(x,foot*.5f-.4f,mid),new(.42f,foot+.8f,deep+.4f),Stone);Box(facade,new(x,foot+.03f,mid),new(.52f,.08f,deep+.5f),Frame);
+            Pane(new(x,(foot+eave)*.5f,mid),new(.05f,eave-foot,deep));
+            for(int i=0;i<=3;i++)Beam(facade,new(x,i is 0 or 3 ? -.4f : foot,-deep*i/3),new(x,eave,-deep*i/3),i is 0 or 3 ? .09f : .04f,Frame);
+            Beam(facade,new(x,3.45f,0),new(x,3.45f,-deep),.035f,Frame);Beam(facade,new(x,eave,.05f),new(x,eave,-deep-.05f),.085f,Frame);
+            // The gable: two sloping edges, a post and the glass between them.
+            foreach(float z in new[]{0f,-deep})Beam(facade,new(x,eave,z),new(x,ridge,mid),.075f,Frame);
+            Beam(facade,new(x,eave,mid),new(x,ridge,mid),.04f,Frame);
+            var gable=new SurfaceTool();gable.Begin(Mesh.PrimitiveType.Triangles);
+            foreach(var corner in new Vector3[]{new(x,eave,0),new(x,ridge,mid),new(x,eave,-deep)}){gable.SetNormal(Vector3.Right*side);gable.AddVertex(corner);}
+            facade.AddChild(new MeshInstance3D { Name="Gable",Mesh=gable.Commit(),MaterialOverride=pane,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         }
-        for(int x=-6;x<=6;x+=2)Beam(facade,new(x,1.6f,0),new(x,5.3f,0),.06f,Frame);
-        Beam(facade,new(-7,4.6f,0),new(0,6,-2),.09f,Frame);Beam(facade,new(7,4.6f,0),new(0,6,-2),.09f,Frame);
-        Plaque(facade,new(0,5.05f,.3f),"FORGOTTEN GREENHOUSE",5.2f);
+        // The roof: both slopes in panes from ridge to eaves. Two panes have been gone for a long time.
+        float slope=Mathf.Atan2(ridge-eave,deep*.5f),run=Mathf.Sqrt(Mathf.Pow(ridge-eave,2)+Mathf.Pow(deep*.5f,2));const int bays=8;
+        foreach(int side in new[]{-1,1})
+        {
+            float edge=side>0 ? 0 : -deep;Beam(facade,new(-wide-.05f,eave,edge),new(wide+.05f,eave,edge),.09f,Frame);
+            for(int i=0;i<=bays;i++){float x=-wide+2*wide*i/bays;Beam(facade,new(x,ridge,mid),new(x,eave,edge),i is 0 or bays ? .075f : .045f,Frame);}
+            for(int i=0;i<bays;i++)
+                if(!(side>0 && i==5 || side<0 && i==2))
+                    Pane(new(-wide+2*wide*(i+.5f)/bays,(ridge+eave)*.5f+.02f,(mid+edge)*.5f),new(2*wide/bays-.05f,.035f,run),new(side*slope,0,0));
+        }
+        Beam(facade,new(-wide-.1f,ridge,mid),new(wide+.1f,ridge,mid),.11f,Frame);
+        // Inside: worn flags, two long tables with pots left to themselves, and ivy that has found the way out.
+        Box(facade,new(0,-.16f,mid),new(2*wide-.4f,.36f,deep-.3f),new("7b7763"));
+        var batches=new NatureModels(facade);var leaves=NatureModels.Foliage(new("547849"));var pale=NatureModels.Foliage(new("8a9560"));
+        foreach(var (from,to,z) in new[]{(-6.1f,-3f,-.62f),(-6.1f,1.6f,-3.45f),(3.1f,6.1f,-.62f)})
+        {
+            float middle=(from+to)*.5f;Box(facade,new(middle,.84f,z),new(to-from,.08f,.62f),Wood);Solid(facade,new(middle,.44f,z),new(to-from,.88f,.62f));
+            foreach(float x in new[]{from+.15f,to-.15f})Box(facade,new(x,.42f,z),new(.10f,.80f,.5f),Frame);
+            for(float x=from+.35f;x<to-.2f;x+=.62f)
+            {
+                int kind=Mathf.Abs(Mathf.RoundToInt(x*7+z*3));Box(facade,new(x,1.00f,z),new(.26f,.24f,.26f),new(kind%2==0 ? "a5694a" : "8c5b44"));
+                batches.Instance("EntranceFerns",NatureModels.Understory(kind%3),kind%3==0 ? pale : leaves,new(Basis.FromEuler(new(0,kind,0)).Scaled(Vector3.One*(.42f+.08f*(kind%4))),new(x,1.10f,z)));
+            }
+        }
+        // It climbs from four roots at the walls: thick below, thinner and wider the higher it goes.
+        var vine=new RandomNumberGenerator { Seed=5521 };
+        foreach(var (root0,normal) in new (Vector3,Vector3)[]{(new(-5.6f,0,.25f),Vector3.Back),(new(-wide-.25f,0,-2.9f),Vector3.Left),(new(wide+.25f,0,-.9f),Vector3.Right),(new(-2.6f,0,-deep-.25f),Vector3.Forward)})
+        {
+            var along=Vector3.Up.Cross(normal);
+            for(int i=0;i<34;i++)
+            {
+                float h=Mathf.Pow(vine.Randf(),1.5f)*3.5f,off=vine.RandfRange(-1,1)*(.55f+.16f*h);
+                var at=root0+along*off+Vector3.Up*(h+.05f);
+                var turn=new Basis(new Quaternion(Vector3.Up,(normal+Vector3.Up*.25f).Normalized()))*new Basis(Vector3.Up,vine.Randf()*Mathf.Tau);
+                batches.Instance("EntranceIvy",NatureModels.Understory(1),i%5==0 ? pale : leaves,new(turn.Scaled(Vector3.One*(.50f-.07f*h)),at));
+            }
+        }
+        batches.Flush();
     }
     internal static void Build(Node3D root)
     {

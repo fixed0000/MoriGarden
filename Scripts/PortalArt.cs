@@ -18,6 +18,8 @@ internal static class PortalArt
         else if(ResourceLoader.Exists(path))picture=ResourceLoader.Load<Texture2D>(path);
         return views[area]=picture;
     }
+    // The view in a gate is no window: the camera stays on the player's side of it (ThirdPersonCamera).
+    internal const uint CameraLayer=1u<<19;
     internal static void Build(Node3D parent,Vector3 position,float yaw,string title,Style style)
     {
         var root=new Node3D{Name="Portal",Position=position,Rotation=new(0,yaw,0)};
@@ -84,6 +86,8 @@ internal static class PortalArt
         if(style.View!=null && GateView(style.View) is {} view){material.SetShaderParameter("scene",view);material.SetShaderParameter("shown",1f);}
         root.AddChild(new MeshInstance3D{Mesh=new QuadMesh{Size=new(style.Width,style.Height)},
             Position=new(0,style.Height/2,0),MaterialOverride=material,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        var veil=new StaticBody3D{Name="CameraVeil",CollisionLayer=CameraLayer,CollisionMask=0,Position=new(0,style.Height/2,0)};
+        veil.AddChild(new CollisionShape3D{Shape=new BoxShape3D{Size=new(style.Width+style.Frame,style.Height+style.Frame,.10f)}});root.AddChild(veil);
         root.AddChild(new Label3D{Text=title,Position=new(0,style.Height+style.Frame+.35f,0),
             Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,FontSize=52,PixelSize=.009f,
             OutlineSize=10,Modulate=GardenArt.Cream,OutlineModulate=new("293e35")});

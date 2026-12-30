@@ -68,6 +68,19 @@ public partial class GardenGame
             Check(player.Position.Y-low>4 && team.Members.All(m=>FlatDistance(m.Body.Position,player.Position)<9.5f && m.Body.Position.Y>low+2),$"Everybody is up, {player.Position.Y-low:0} m higher: "+Where());
             Check(jump<.35f,$"Nobody jumps through space: {jump:0.00} m in one step at most ({jumped})");
 
+            // ---- On wings ----
+            {
+                var flier=quick;int run=flier.Pet.State.Run,fly=flier.Pet.State.Fly;flier.Pet.State.Run=120;flier.Pet.State.Fly=2600;var way=nav.Path(nav.Nearest(new(0,0,18)),nav.Nearest(new(-24,0,18)));
+                async Task<float> Trip(){Place(new(0,0,18));player.Position=way[^1];float from=time;await Run(3);GD.Print($"WING {flier.LastWing} fly {flier.Pet.State.FlyAbility} {flier.Intent} {flier.Body.Position} {player.Position}");await Run(120,()=>FlatDistance(flier.Body.Position,player.Position)<6);return time-from;}
+                float winged=await Trip();int flights=flier.Flights;flier.Pet.State.Fly=0;float afoot=await Trip();
+                Check(flights>0 && flier.Flights==flights && winged<afoot*.7f,$"Who can fly ({flights} flights) is there after {winged:0} s, on its slow feet after {afoot:0} s");
+                flier.Pet.State.Run=run;flier.Pet.State.Fly=fly;
+            }
+            // ---- Nobody is faster than its legs allow ----
+            foreach(int points in new[]{0,60,120,200,300,420})
+            {
+                float walk=TamagochiWalkingPace.Evaluate(points,points,false),hurry=TamagochiWalkingPace.Evaluate(points,points,true);Check(hurry>=walk && hurry-walk<=1.26f && (points>120 || hurry<1.2f),$"Running with {points} points: {walk:0.00} m/s walking, {hurry:0.00} m/s in a hurry");
+            }
             // ---- The way is lost ----
             Place(new(-7,0,15));await Run(2);var pen=new Node3D { Name="Pen" };world.AddChild(pen);var stay=small.Body.Position;
             foreach(var (side,turned) in new[]{(Vector3.Left,true),(Vector3.Right,true),(Vector3.Forward,false),(Vector3.Back,false)})
@@ -81,14 +94,14 @@ public partial class GardenGame
             Check(small.Follow.Calls>cried && compass.Signs.Any(s=>s.Id==small.Pet.Id && s.Wanted),"It goes on calling and the sign shows it");
             bool gone=false,dropped=false;GatherTeam("To the next place",()=>gone=true,()=>dropped=true);await Run(3);Check(!gone && GatheringTeam && toast.Text.Contains("Pip"),"No change of place without it: "+toast.Text);
             // Going back for it: the player takes it up.
-            player.Position=nav.Nearest(stay+new Vector3(1.4f,0,0));await Run(.5f);PickUpCompanion(small);await Run(3,()=>!pickingItem);Check(small.Held && dropped && !gone && !GatheringTeam,"The player comes back and takes it on the arm; the change of place is off");
+            player.Position=nav.Nearest(stay+new Vector3(1.4f,0,0));await Run(.5f);PickUpCompanion(small);await Run(3,()=>!pickingItem);Check(small.Held && dropped && !gone && !GatheringTeam,$"The player comes back and takes it on the arm; the change of place is off (held {small.Held}, dropped {dropped}, gone {gone}, gathering {GatheringTeam}; {toast.Text} {small.BusyWith} {FlatDistance(small.Body.Position,player.Position):0.0} m)");
             pen.QueueFree();await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);SetCompanionDown();await Run(3,()=>!small.Held && releasePose<=0);
             Check(!small.Held && small.Follow.Stage!=FollowStage.Cut,"Set down, it walks along again: "+small.Follow.Stage);
 
             // ---- The call from a place it can reach, and the order to wait ----
-            foreach(var m in team.Members)last[m]=m.Body.Position;team.Command("Wait",player.Position);await Run(1);await Go(nav.Path(player.Position,nav.Nearest(player.Position+new Vector3(16,0,-3))),3);await Run(8);
+            foreach(var m in team.Members)last[m]=m.Body.Position;team.Command("Wait",player.Position);await Run(1);await Go(nav.Path(player.Position,nav.Nearest(player.Position+new Vector3(11,0,-2))),3);await Run(4);
             Check(team.Members.All(m=>m.Follow.Stage==FollowStage.Waiting) && team.Members.Any(m=>FlatDistance(m.Body.Position,player.Position)>9),"Told to wait, they wait: "+Where());
-            team.Command("Call",player.Position);await Run(90,()=>team.Members.All(m=>FlatDistance(m.Body.Position,player.Position)<6));Check(team.Members.All(m=>FlatDistance(m.Body.Position,player.Position)<9),"Called, they come: "+Where());
+            GD.Print("FOLLOWING_CALL "+Where());team.Command("Call",player.Position);Check(team.Message.Contains("3/3"),"Everybody hears the call: "+team.Message);await Run(90,()=>team.Members.All(m=>FlatDistance(m.Body.Position,player.Position)<6));Check(team.Members.All(m=>FlatDistance(m.Body.Position,player.Position)<9),"Called, they come: "+Where());
 
             // ---- Gathering ----
             Place(new(2,0,20));small.Body.Position=last[small]=nav.Nearest(player.Position+new Vector3(-13,0,-2));tired.Body.Position=last[tired]=nav.Nearest(player.Position+new Vector3(-9,0,3));team.Command("Wait",player.Position);await Run(1);

@@ -69,6 +69,7 @@ public partial class ImportedTamagochi : Node3D
     private TamagochiExpression heldFace;
     internal TamagochiExpression HeldFace=>heldFace;
     private float heldIntensity;
+    internal static Vector3 Lean(Node3D art)=>art is ImportedTamagochi { softBody:{} body } ? body.Rotation : Vector3.Zero;
     private (string Who,float Relation,float Trust,int Bond,int Joy,int Kindness,int Charm,int Solitude)? heldInputs;
     private float heldComfortAt;
     internal string HeldReason { get; private set; }="";
@@ -93,13 +94,14 @@ public partial class ImportedTamagochi : Node3D
         }
         model.alignSoles=false;
         art.Position=Vector3.Zero;
-        float sway=Mathf.Sin(time*2.2f);
+        // The feet hang and swing a little, both the same way: one after the other would look like walking.
+        float sway=Mathf.Sin(time*1.5f);
         foreach (var (suffix,side) in new[]{("L",-1),("R",1)})
         {
             if (art.FindChild("Foot"+suffix,true,false) is Node3D foot)
-                foot.Rotation=new(.32f+side*sway*.10f,0,side*.06f);
+                foot.Rotation=new(.32f+sway*.035f,0,side*.06f);
             if (art.FindChild("Paddle"+suffix,true,false) is Node3D paw)
-                paw.Rotation=new(-.35f,0,side*(.38f+sway*.05f));
+                paw.Rotation=new(-.35f,0,side*(.38f+sway*.02f));
         }
     }
     public static void ApplyDevelopment(Node3D art,PetState state)
@@ -125,14 +127,16 @@ public partial class ImportedTamagochi : Node3D
         Vector3 shift=at-lastPosition;
         Vector3 velocity=tracked && shift.Length()<.5f ? shift/dt : Vector3.Zero;
         if(!tracked || shift.Length()>.5f) { lastVelocity=velocity; softness=softnessVelocity=Vector3.Zero; lastHeading=actor.Rotation.Y; bodyTwist=twistVelocity=0; }
-        softnessVelocity+=actor.GlobalBasis.Inverse()*(lastVelocity-velocity).LimitLength(3)*.48f;
+        // In the arms it is carried, it does not walk: no steps in its body, and the steps of the carrier only softly.
+        bool carried=PoseKind==TamagochiPoseKind.Held;
+        softnessVelocity+=actor.GlobalBasis.Inverse()*(lastVelocity-velocity).LimitLength(carried ? .6f : 3)*(carried ? .16f : .48f);
         softnessVelocity+=(-softness*58-softnessVelocity*12)*dt;
         softness=(softness+softnessVelocity*dt).LimitLength(.10f);
         float yawRate=tracked ? Mathf.Clamp(Mathf.AngleDifference(lastHeading,actor.Rotation.Y)/dt,-5,5) : 0;
         twistVelocity+=(-yawRate*.9f-bodyTwist*48-twistVelocity*11)*dt;
         bodyTwist=Mathf.Clamp(bodyTwist+twistVelocity*dt,-.075f,.075f);
-        softPhase+=velocity.Length()*dt*13;
-        float walkingSoftness=Mathf.Min(.007f,velocity.Length()*.003f)*Mathf.Sin(softPhase);
+        if(!carried)softPhase+=velocity.Length()*dt*13;
+        float walkingSoftness=carried ? 0 : Mathf.Min(.007f,velocity.Length()*.003f)*Mathf.Sin(softPhase);
         softBody.Rotation=new(softness.Z,bodyTwist,-softness.X);
         float stretch=Mathf.Clamp(softness.Y*.65f+walkingSoftness,-.045f,.045f);
         softBody.Scale=new Vector3(1-stretch*.45f,1+stretch,1-stretch*.45f)*development;

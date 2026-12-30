@@ -95,6 +95,8 @@ public partial class GardenGame : ITamagochiAutonomyLocation
             point=new(Mathf.Clamp(point.X,-29,29),0,Mathf.Clamp(point.Z,-22,22));
             return allowWater ? point : CoastalCove.LandPoint(point);
         }
+        // The plaza is a rectangular hall: free up to its walls and the pots, so every corner can be walked into.
+        if (area==GardenZone.Lobby) return new(Mathf.Clamp(point.X,-12.2f,12.2f),0,Mathf.Clamp(point.Z,-11.5f,11.5f));
         if (area != GardenZone.Garden)
             return point.Length() > 11.7f ? point.Normalized()*11.7f : point;
         point.X = Mathf.Clamp(point.X,GardenArt.GardenMinX,GardenArt.GardenHalfWidth);

@@ -145,6 +145,8 @@ internal static partial class WindfallMeadow
 
     // Where the trees of this visit stand; the map draws them.
     private static readonly List<(Vector2 At,float Size)> trees=new();
+    // Where the crowns keep the rain off, and from which height down.
+    internal static readonly List<(Vector3 At,float Radius)> Crowns=new();
     internal static IReadOnlyList<(Vector2 At,float Size)> Trees=>trees;
     // Trunks and rocks a Pet can hide behind.
     private static readonly List<(Vector2 At,float Radius)> covers=new();
@@ -163,7 +165,7 @@ internal static partial class WindfallMeadow
     internal static void Build(Node3D root)
     {
         var rng=new RandomNumberGenerator { Seed=386271 };
-        trees.Clear();covers.Clear();
+        trees.Clear();covers.Clear();Crowns.Clear();
         var footprint=new Rect2I(-110,-90,220,180);
         var ground=NatureTerrain.CreateMaterial(p=>new Color(
             1-Mathf.SmoothStep(.72f,1.72f,RouteDistance(p)+Mathf.Sin(p.X*3+p.Y)*.12f),
@@ -206,7 +208,7 @@ internal static partial class WindfallMeadow
             if(MeadowObstacles.Reserved(p,.9f) || MeadowDiscoveries.Reserved(p,type==2 ? .6f : 1) || BerryBush.Reserved(p,type==2 ? .5f : .8f) || Campfire.Reserved(p,type==2 ? .3f : 1) || ExpeditionSite.Reserved(p,type==2 ? .3f : 1))return;
             models.Instance($"TreeWood{variant}",mesh.Trunk,bark,new(basis,at));
             models.Instance($"TreeLeaves{variant}",mesh.Crown,leafMaterials[type],new(basis,at));
-            occupied.Add((p,scale));trees.Add((p,scale));
+            occupied.Add((p,scale));trees.Add((p,scale));{var crown=new Transform3D(basis,at)*mesh.Crown.GetAabb();Crowns.Add((new(crown.GetCenter().X,crown.Position.Y+crown.Size.Y*.42f,crown.GetCenter().Z),(crown.Size.X+crown.Size.Z)*.23f));}
             if(!solid)return;
             covers.Add((p,(type==2 ? .18f : .43f)*scale));
             AddObstacle(new CapsuleShape3D { Radius=(type==2 ? .18f : .43f)*scale,Height=(type==2 ? 3 : 5.5f)*scale },

@@ -365,6 +365,14 @@ internal sealed class TamagochiMotion
         return true;
     }
 
+    // Off the flat ground on its own wings: a stronger beat than the step off a ledge.
+    internal static TamagochiFlight TakeOff(PetState pet)=>TamagochiTraversalProfile.Flight(pet) with { Impulse=3.6f+2.0f*TamagochiTraversalProfile.FlightSkill(pet) };
+    internal bool LaunchFlight(CharacterBody3D actor,Vector3 heading,PetState tamagochi)
+    {
+        if(!LaunchWaterJump(actor,heading,tamagochi,true))return false;
+        vertical=TakeOff(tamagochi).Impulse;return true;
+    }
+
     // A measured hop to one place, for a gap in a bridge or the next stone.
     internal bool LaunchHop(CharacterBody3D actor,Vector3 target,float impulse,float dt)
     {

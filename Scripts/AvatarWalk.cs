@@ -27,6 +27,7 @@ internal sealed partial class AvatarWalk
         this.skeleton=skeleton;
         eyes[0]=skeleton.FindBone("eye.L");eyes[1]=skeleton.FindBone("eye.R");
         leftHand=skeleton.FindBone("hand.L"); rightHand=skeleton.FindBone("hand.R");
+        FindFingers();
         foreach (string name in new[]{"spine","spine.001","spine.005","toe.L","toe.R"})
         {
             int index=skeleton.FindBone(name);
@@ -76,6 +77,7 @@ internal sealed partial class AvatarWalk
         if(grounded) phase+=Mathf.Tau*(speed*dt+turnTravel)/(2*Mathf.Max(.18f,cycleStride)/.58f);
         Phrasing(dt,speed,grounded,verticalSpeed,carrying || busy || wading);
         Balance(dt,carrying);
+        Fingers(dt);
         if (grounded && speed>.2f)
             for(int foot=0;foot<2;foot++)
                 if(Mathf.Floor((previousPhase+foot*Mathf.Pi)/Mathf.Tau)<Mathf.Floor((phase+foot*Mathf.Pi)/Mathf.Tau)) FootContacts|=1<<foot;
@@ -133,7 +135,7 @@ internal sealed partial class AvatarWalk
 
     public void Arms(bool holding,float reach,float stroke,float shake=0,float toss=0,float gripWeight=1)
     {
-        float hold=holding ? gripWeight : 0;
+        float hold=holding ? gripWeight : 0;handsHold=holding;handsReach=Mathf.Max(reach,toss);
         for(int side=-1;side<=1;side+=2)
         {
             string suffix=side<0 ? "_L" : "_R";

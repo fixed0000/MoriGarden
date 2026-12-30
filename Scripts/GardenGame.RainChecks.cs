@@ -72,6 +72,10 @@ public partial class GardenGame
             Check(pets.Count(p=>p.History.Events.Any(e=>e.Source=="rainbow"))>=2 && lover.History.Events.Any(e=>e.Source=="rain-dance") && hater.History.Events.Any(e=>e.Source=="rain-shelter"),$"They remember it; {rain.Dances} dances, {rain.Shelters} shelters, {rain.Arches} looked at the rainbow");
             Check(team.Members.All(m=>m.CancelConflicts==0 && m.PlanRefusals==0),"No action is left behind");
 
+            // Where it is dry.
+            RainCover.Gather(world);Check(WindfallMeadow.Trees.All(t=>RainCover.Over(new(t.At.X,WindfallMeadow.Height(t.At.X,t.At.Y)+.3f,t.At.Y))),$"Under every tree the drops stop ({RainCover.All.Count} covers)");
+            Check(team.Discoveries.Fires.Length>=3 && team.Discoveries.Fires.All(f=>RainCover.Over(f.GlobalPosition+Vector3.Up*.6f) && f.FindChild("CampCloth",true,false)!=null),"Every fire burns under a cloth");
+            Check(!RainCover.Over(new(0,1,14)) && !RainCover.Over(team.Discoveries.Fires[0].GlobalPosition+Vector3.Up*4),"In the open it rains, and it rains on the cloth");
             // Every way out.
             Fresh();Gather();MeadowWeather.Clear();MeadowWeather.Turn(MeadowWeather.Phase.Rain,200);await Until(()=>fern.Play!=null && pip.Play!=null,40);
             Check(fern.Play=="enjoying the rain" && pip.Play=="sheltering" && pip.Busy,"A new shower starts it again");

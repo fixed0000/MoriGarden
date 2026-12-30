@@ -24,6 +24,8 @@ public partial class GardenGame
     {
         if(gathering is not {} plan)return;
         if(expeditionTeam is not {} team || team.Ended){gathering=null;return;}
+        // First of all: who has walked away from the gate does not go through it any more.
+        if(FlatDistance(player.Position,plan.At)>5){gathering=null;team.EndGathering(false);plan.Dropped?.Invoke();Notify("You stay here for now.",3);return;}
         var missing=team.Missing(player.Position).ToArray();
         if(missing.Length==0)
         {
@@ -31,7 +33,6 @@ public partial class GardenGame
             if(pickingItem || releasePose>0)return;
             gathering=null;team.EndGathering(true);plan.Then();return;
         }
-        if(FlatDistance(player.Position,plan.At)>5){gathering=null;team.EndGathering(false);plan.Dropped?.Invoke();Notify("You stay here for now.",3);return;}
         var stuck=missing.Where(m=>m.Follow.Stage==FollowStage.Cut).ToArray();
         string text=stuck.Length>0 ? $"{stuck[0].Pet.State.Name} finds no way to you. Go back for it: call from nearer, or carry it." :
             "Waiting for "+string.Join(", ",missing.Select(m=>$"{m.Pet.State.Name} · {FlatDistance(m.Body.Position,player.Position):0} m"));

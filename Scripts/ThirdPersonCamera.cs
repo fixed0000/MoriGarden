@@ -64,7 +64,10 @@ public partial class ThirdPersonCamera : Node3D
             Transform = new Transform3D(Basis.Identity, focus), Motion = offset
         };
         var safe = GetWorld3D().DirectSpaceState.CastMotion(sweep);
-        float distance = Mathf.Max(.06f, wanted * safe[0] - .04f);
+        float free=safe[0];
+        // Not through a gate either: behind it there is only the back of its picture. In the gate itself this does not count.
+        sweep.CollisionMask=PortalArt.CameraLayer;float gate=GetWorld3D().DirectSpaceState.CastMotion(sweep)[0];if(gate>.02f)free=Mathf.Min(free,gate);
+        float distance = Mathf.Max(.06f, wanted * free - .04f);
         cameraDistance=cut || distance<cameraDistance ? distance :
             Mathf.Lerp(cameraDistance,distance,1-Mathf.Exp(-13*dt));
         View.GlobalPosition = focus + offset.Normalized()*cameraDistance;

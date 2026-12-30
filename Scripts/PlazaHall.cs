@@ -21,8 +21,8 @@ internal sealed partial class PlazaHall : Node3D
     {
         var hall=new PlazaHall { Name="PlazaHall" };root.AddChild(hall);hall.Floor();hall.Lights();hall.Ivy();hall.Shop();hall.Seats();
         // Where a wall is free between the gates; until there is something of one's own, pictures of the places hang there.
-        (Vector3 At,float Yaw,string Place)[] walls={(new(-12.52f,3.05f,0),Mathf.Pi/2,"garden"),(new(-12.52f,3.05f,6),Mathf.Pi/2,WorldCatalog.Meadow),(new(12.52f,3.05f,0),-Mathf.Pi/2,"coastal-cove"),(new(12.52f,3.05f,-6),-Mathf.Pi/2,"stadium"),(new(12.52f,3.05f,6),-Mathf.Pi/2,WorldCatalog.Isle),
-            (new(-6,3.35f,-11.62f),0,WorldCatalog.Academy),(new(6,3.35f,-11.62f),0,"garden"),(new(6,3.35f,11.62f),Mathf.Pi,"coastal-cove")};
+        (Vector3 At,float Yaw,string Place)[] walls={(new(-12.52f,3.05f,0),Mathf.Pi/2,"garden"),(new(12.52f,3.05f,0),-Mathf.Pi/2,"coastal-cove"),(new(-6,3.35f,-11.62f),0,WorldCatalog.Academy),(new(6,3.35f,-11.62f),0,WorldCatalog.Meadow),
+            (new(-11,3.35f,-11.62f),0,"stadium"),(new(11,3.35f,-11.62f),0,WorldCatalog.Isle),(new(-11,3.35f,11.62f),Mathf.Pi,WorldCatalog.Meadow),(new(11,3.35f,11.62f),Mathf.Pi,"garden")};
         foreach(var (at,yaw,place) in walls)hall.Hang(at,yaw,place);
         return hall;
     }
@@ -52,11 +52,11 @@ internal sealed partial class PlazaHall : Node3D
                 float tone=hash(cell); vec3 c=mix(vec3(.72,.70,.60),vec3(.79,.77,.67),tone)*(.95+.08*noise(p*6.0));
                 // Every second slab carries a small diamond.
                 float dia=abs(fract(g.x)-.5)+abs(fract(g.y)-.5); c=mix(c,vec3(.55,.62,.55),inside(dia-.13)*step(.5,fract((cell.x+cell.y)*.5))*.8); c=mix(c,c*.70,joint);
-                way(c,p,vec2(0.0,-9.4),vec3(.45,.66,.38)); way(c,p,vec2(0.0,9.4),vec3(.62,.79,.88)); way(c,p,vec2(8.0,6.0),vec3(.42,.70,.76));
-                way(c,p,vec2(-8.0,6.0),vec3(.66,.72,.36)); way(c,p,vec2(6.0,-4.0),vec3(.86,.62,.30)); way(c,p,vec2(-9.0,-4.0),vec3(.80,.55,.36));
+                way(c,p,vec2(0.0,-10.4),vec3(.45,.66,.38)); way(c,p,vec2(0.0,10.4),vec3(.62,.79,.88)); way(c,p,vec2(11.2,5.75),vec3(.42,.70,.76));
+                way(c,p,vec2(-11.2,5.75),vec3(.66,.72,.36)); way(c,p,vec2(11.2,-5.75),vec3(.86,.62,.30)); way(c,p,vec2(-11.2,-5.75),vec3(.80,.55,.36));
                 // The compass: a ring, and a ray for each of the six gates.
                 float r=length(p); c=mix(c,vec3(.17,.36,.36)*(.92+.14*noise(p*14.0)),inside(r-3.0)); c=mix(c,vec3(.83,.64,.30),max(line(r-3.0,.055),line(r-2.62,.022)));
-                vec2 to[6]=vec2[](vec2(0.0,-1.0),vec2(0.0,1.0),vec2(.8,.6),vec2(-.8,.6),vec2(.832,-.555),vec2(-.914,-.406));
+                vec2 to[6]=vec2[](vec2(0.0,-1.0),vec2(0.0,1.0),vec2(.8896,.4567),vec2(-.8896,.4567),vec2(.8896,-.4567),vec2(-.8896,-.4567));
                 vec3 tint[6]=vec3[](vec3(.49,.72,.40),vec3(.70,.85,.93),vec3(.45,.76,.82),vec3(.74,.80,.38),vec3(.93,.68,.32),vec3(.85,.58,.38));
                 for(int i=0;i<6;i++){ vec2 q=vec2(dot(p,vec2(-to[i].y,to[i].x)),dot(p,to[i])); float w=.36*(1.0-q.y/2.5); float ray=max(abs(q.x)-w,-q.y); c=mix(c,tint[i]*(q.x>0.0 ? 1.0 : .74),inside(ray)*step(q.y,2.5)); }
                 c=mix(c,vec3(.93,.80,.48),inside(r-.46)); c=mix(c,vec3(.17,.36,.36),line(r-.46,.03));
@@ -108,7 +108,7 @@ internal sealed partial class PlazaHall : Node3D
 
     private void Shop()
     {
-        var shop=new Node3D { Position=ZoneArt.PlazaShop };AddChild(shop);
+        var shop=new Node3D { Position=ZoneArt.PlazaShop,Rotation=new(0,Mathf.Pi,0) };AddChild(shop);
         foreach(int x in new[]{-1,1})foreach(float z in new[]{-.62f,.62f})Put(Post(.045f,.05f,2.4f),new(x*1.34f,1.2f,z),Oak,null,shop);
         for(int i=0;i<9;i++)
         {
@@ -130,16 +130,16 @@ internal sealed partial class PlazaHall : Node3D
 
     private void Seats()
     {
-        foreach(var (at,yaw,tint) in new[]{(new Vector3(-12,0,1.9f),Mathf.Pi/2,Coral),(new Vector3(12,0,-2),-Mathf.Pi/2,new Color("6f9fb8")),(new Vector3(12,0,2),-Mathf.Pi/2,new Color("e0b352")),(new Vector3(-5.4f,0,-11),0f,new Color("7fae8c")),(new Vector3(5.4f,0,11),Mathf.Pi,new Color("b893c4"))})
+        foreach(var (at,yaw,tint) in new[]{(new Vector3(-11.9f,0,0),Mathf.Pi/2,Coral),(new Vector3(11.9f,0,0),-Mathf.Pi/2,new Color("6f9fb8")),(new Vector3(6,0,7.4f),0f,new Color("e0b352")),(new Vector3(-6,0,-11),0f,new Color("7fae8c")),(new Vector3(6,0,-11),0f,new Color("b893c4"))})
         {
             var bench=new Node3D { Position=at,Rotation=new(0,yaw,0) };AddChild(bench);Put(Box(2,.09f,.52f),new(0,.42f,0),Oak.Lightened(.10f),null,bench);foreach(int x in new[]{-1,1})Put(Box(.12f,.40f,.44f),new(x*.82f,.20f,0),Oak,null,bench);
             Put(Box(2,.38f,.07f),new(0,.72f,-.24f),Oak.Lightened(.10f),new(-.12f,0,0),bench);Put(new CapsuleMesh { Radius=.09f,Height=1.75f,RadialSegments=10,Rings=4 },new(0,.50f,.02f),tint,new(0,0,Mathf.Pi/2),bench).Scale=new(1,1,2.6f);ZoneArt.Solid(bench,new(0,.45f,-.04f),new(2,.9f,.55f));
         }
         // Small trees in painted pots, where the round planters stood.
         var (trunk,crown)=NatureModels.Tree(2,907);var bark=NatureModels.Stiff(new("7a5a41"));int n=0;
-        foreach(int side in new[]{-1,1})foreach(float z in new[]{-10.2f,10.1f})
+        foreach(int side in new[]{-1,1})foreach(float z in new[]{-2.75f,2.75f})
         {
-            var at=new Vector3(side*10.6f,0,z);var tint=new[]{new Color("c4694f"),new Color("4f8a86"),new Color("d3a045"),new Color("7a78ad")}[n];var pot=Put(Post(.66f,.46f,.70f,24),at+Vector3.Up*.35f,tint);pot.CreateConvexCollision();Put(Post(.72f,.72f,.12f,24),at+Vector3.Up*.68f,tint.Lightened(.16f));Put(Post(.60f,.60f,.03f,24),at+Vector3.Up*.745f,new("4a3a2c"));
+            var at=new Vector3(side*11.6f,0,z);var tint=new[]{new Color("c4694f"),new Color("4f8a86"),new Color("d3a045"),new Color("7a78ad")}[n];var pot=Put(Post(.66f,.46f,.70f,24),at+Vector3.Up*.35f,tint);pot.CreateConvexCollision();Put(Post(.72f,.72f,.12f,24),at+Vector3.Up*.68f,tint.Lightened(.16f));Put(Post(.60f,.60f,.03f,24),at+Vector3.Up*.745f,new("4a3a2c"));
             for(int i=0;i<12;i++){float a=i*Mathf.Tau/12;Put(Box(.10f,.10f,.02f),at+new Vector3(Mathf.Sin(a)*.575f,.40f,Mathf.Cos(a)*.575f),Cream,new(0,a,Mathf.Pi/4));}
             var leaf=NatureModels.Foliage(new(n%2==0 ? "6da553" : "88b04e"));foreach(var (mesh,material) in new[]{(trunk,bark),(crown,leaf)})AddChild(new MeshInstance3D { Mesh=mesh,Position=at+Vector3.Up*.72f,Scale=Vector3.One*.62f,Rotation=new(0,n*1.3f,0),MaterialOverride=material });n++;
         }

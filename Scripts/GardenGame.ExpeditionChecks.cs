@@ -6,6 +6,7 @@ namespace Mori;
 
 public partial class GardenGame
 {
+    private static Vector3 HomeFromMeadow(){var at=WorldCatalog.Default.Routes.First(r=>r.From==WorldCatalog.Meadow && r.To=="plaza").Arrival;return new(at.X,at.Y,at.Z);}
     private void CheckExpeditionFoundation()
     {
         carrying=false; heldEgg=null; heldFruit=null; heldToy=null; heldAnimal=null;
@@ -24,9 +25,9 @@ public partial class GardenGame
         }
         carrying=true;
         portalCooldown=0; player.Position=Vector3.Zero; CheckPortals();
-        player.Position=new(-8,0,6); CheckPortals(); carrying=false;
+        player.Position=ZoneArt.PlazaMeadowGate; CheckPortals(); carrying=false;
         if(transition>=0 || teamUi.Choosing) throw new Exception("Carried items bypassed the expedition entry guard");
-        Enter(new(-8,0,6));
+        Enter(ZoneArt.PlazaMeadowGate);
         if(zone!=GardenZone.Expedition || travel.ExpeditionArea!=WorldCatalog.Meadow ||
             player.Position.DistanceTo(new(0,0,23))>.01f || friend.Visible ||
             world.GetChildren().Any(n=>n is GardenEgg or ToyCar || n is TrainingAnimal and not WildAnimal) ||
@@ -65,17 +66,17 @@ public partial class GardenGame
             throw new Exception("Expedition save lost its stable area or progress");
         paused=false; slotMode=SlotMode.Closed;
         Enter(new(0,0,27));
-        if(zone!=GardenZone.Lobby || player.Position.DistanceTo(new(-8,0,9))>.01f) throw new Exception("Expedition return point is wrong");
+        if(zone!=GardenZone.Lobby || FlatDistance(player.Position,HomeFromMeadow())>.01f) throw new Exception("Expedition return point is wrong");
         paused=true; slotMode=SlotMode.Load; RefreshSaveSlots(); saveSlots.Select(18); LoadFromSlot();
         if(zone!=GardenZone.Expedition || player.Position.DistanceTo(new(0,.02f,19))>.04f ||
             !pet.Expedition.AreaFlags[WorldCatalog.Meadow].Contains("test-visited")) throw new Exception("Loading an expedition slot failed");
         Enter(new(0,0,27));
-        Enter(new(0,0,-10));
+        Enter(ZoneArt.PlazaGardenGate);
         if(zone!=GardenZone.Garden) throw new Exception("Original garden portal no longer works");
         // Also test the data-driven stadium route and its return, not only direct scene switches.
         Enter(ZoneArt.GardenLobbyGate); Enter(ZoneArt.PlazaStadiumPad);
         if(zone!=GardenZone.Stadium) throw new Exception("Original stadium portal no longer works");
-        Enter(new(0,0,-10)); Enter(new(0,0,-10));
+        Enter(ZoneArt.PlazaGardenGate); Enter(ZoneArt.PlazaGardenGate);
         if(zone!=GardenZone.Garden) throw new Exception("Original route back to the garden failed");
         GD.Print("EXPEDITION_OK: round trip, legacy portals, save/load, isolation, terrain, boundaries, camera");
     }
