@@ -257,12 +257,13 @@ public sealed partial class PetState
         ValidateEvolution();
         Name = string.IsNullOrWhiteSpace(Name) ? "Mori" : Name.Trim();
         if (Name.Length>18) Name=Name[..18];
-        FavoriteToy=FavoriteToy is "Toy Car" or "Rattle" or "Beach Ball" ? FavoriteToy : "";
+        FavoriteToy=FavoriteToy is "Toy Car" or "Rattle" or "Beach Ball" or "Building Blocks" ? FavoriteToy : "";
         EnsureFavoriteFruit();
         FavoriteInstrument=FavoriteInstrument is "None" or "Drums" or "Electric Guitar" or "Synthesizer" ? FavoriteInstrument : "Flute";
         ActivityPreference=Math.Clamp(ActivityPreference,1,5);
         if (!float.IsFinite(AdultSeconds) || AdultSeconds<0 || !float.IsFinite(EvolutionFoodSeconds) || EvolutionFoodSeconds<0) throw new ArgumentException("Invalid evolution time");
         History ??=new();History.Validate();
+        ValidateSpecialMarks();
         Athletics ??=new();Athletics.Validate();Stadium ??=new();Stadium.Validate();
         Wildlife ??=new();Wildlife.Validate();
         SpecialFruitBag ??= new();

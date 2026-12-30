@@ -332,6 +332,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         self.wanted_looks = {}
         self.live_session = None
         self.dna_rows, self.dna_catalogue, self.dna_vars = {}, None, {}
+        self.special_mark_rows = {}
         self.summary_rows = {}
         self.courtship_rows = {}
         self.help_name = None
@@ -670,6 +671,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             present = {key for key,_ in names}
             names += [(key, values["Name"]) for key,values in roster.items() if key not in present]
         rows_by_id = {tamagochi["id"]: tamagochi for tamagochi in snapshot.get("tamagochi", [])}
+        self.special_mark_rows = {key: row.get("specialMarks") or [] for key, row in rows_by_id.items()}
         self.summary_rows = {key: row.get("summary") or {} for key, row in rows_by_id.items()}
         self.courtship_rows = {key: row.get("courtship") for key, row in rows_by_id.items()}
         self.dna_rows = {key: row.get("genome") for key, row in rows_by_id.items()}
@@ -1803,6 +1805,32 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         except (OSError, ValueError) as error:
             self.status.set(str(error))
 
+    def build_special_marks(self, panel):
+        scrollbar = ttk.Scrollbar(panel)
+        scrollbar.pack(side="right", fill="y")
+        body = tk.Text(panel, wrap="word", height=12, relief="flat",
+                       yscrollcommand=scrollbar.set, padx=8, pady=6)
+        body.pack(fill="both", expand=True)
+        scrollbar.config(command=body.yview)
+        rows = getattr(self, "special_mark_rows", {}).get(self.selected, [])
+        for mark in rows:
+            body.insert("end", f"{mark['Name']}  |  {mark['Category']}\n", "title")
+            body.insert("end", f"{mark['Description']}\n")
+            pet_id = mark.get("RelatedPetId")
+            if pet_id:
+                name = self.roster.get(pet_id, {}).get("Name")
+                body.insert("end", f"Pet: {name} ({pet_id})\n" if name else f"Pet: {pet_id}\n")
+            if mark.get("RelatedCharacterId"):
+                body.insert("end", f"Character: {mark['RelatedCharacterId']}\n")
+            if mark.get("EventOrMissionId"):
+                body.insert("end", f"Event or mission: {mark['EventOrMissionId']}\n")
+            body.insert("end", f"Recorded at {mark['EarnedAtSeconds']:,.0f} s of active life\n"
+                               f"{mark['Circumstances']}\n\n")
+        if not rows:
+            body.insert("end", "No special marks yet.")
+        body.tag_configure("title", font=("TkDefaultFont", 11, "bold"))
+        body.config(state="disabled")
+
     def build_learned_preferences(self):
         page = ttk.Frame(self.tabs, padding=12)
         # Its own place at once (see order_tabs).
@@ -1839,6 +1867,9 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         rhythm = ttk.Frame(sections, padding=6)
         sections.add(rhythm, text="Daily rhythm")
         self.build_daily_rhythm(rhythm)
+        marks = ttk.Frame(sections, padding=10)
+        sections.add(marks, text="Special Marks")
+        self.build_special_marks(marks)
         # G.2B: the read-only executor views live in Diagnostics.
         diagnostics = self.diagnostic_sections
         decisions = ttk.Frame(diagnostics, padding=6)

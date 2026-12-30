@@ -153,6 +153,7 @@ public partial class ToyCar : CharacterBody3D
         if(playTamagochi==null || preferenceSession.Length==0 || !IsInstanceValid(player) || !player!.IsInsideTree() || player.IsQueuedForDeletion() ||
             !IsBeachBall && player.Position.DistanceTo(playOrigin)>1)return;
         playTamagochi.LearnedPreferences.Credit(LearnedItemGroup.Toy,PreferenceId,playTamagochi.History.Seconds,preferenceSession);
+        TamagochiToyAutonomy.For(playTamagochi).FinishedToy(playTamagochi,PreferenceId);
         preferenceSession="";
     }
     private System.Collections.Generic.HashSet<ToyCar>? ensemble;

@@ -23,6 +23,25 @@ internal sealed class TamagochiToyAutonomy
     private bool bound;
     internal void Bind(string id)
     {if(bound)return;bound=true;uint seed=2166136261;foreach(char c in id){seed^=c;seed*=16777619;}Random=new(unchecked((int)seed));VariantRandom=new(unchecked((int)(seed^0x5bd1e995u)));AssessmentRandom=new(unchecked((int)(seed^0x3284ce1fu)));}
+    internal const float ToyRepeatInterval = 20;
+    private string? lastToy;
+    private double repeatAfter;
+    internal void FinishedToy(PetState pet, string id)
+    {
+        lastToy = id;
+        repeatAfter = pet.History.Seconds + ToyRepeatInterval;
+    }
+    internal bool CanRepeatToy(PetState pet, string id) => lastToy != id || pet.History.Seconds >= repeatAfter;
+
+    internal static float ToyMotivation(PetState pet, bool ball, bool instrument)
+    {
+        var personality = TamagochiPersonalityActivityWeights.Normalize(pet.Personality);
+        var mood = pet.Mood.Snapshot;
+        return ball ? 1 + .16f * personality.Energetic + .15f * mood.Arousal
+            : instrument ? 1 + .14f * personality.Skillful - .12f * mood.Arousal
+            : 1 + .12f * personality.Curious + .08f * mood.Valence;
+    }
+
     internal double InstrumentUntil {get;private set;}
     internal double InvitationUntil {get;private set;}
     internal bool CanChooseMusic(PetState pet)=>pet.History.Seconds>=InstrumentUntil;

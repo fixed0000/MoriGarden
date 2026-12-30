@@ -135,6 +135,8 @@ public partial class GardenGame
             // ---- 5. Cancel: picked up mid-build ----
             {
                 for(int w=0;w<30;w++)kit.Advance(.5f);
+                // This fixture steps the blocks directly; advance the active clock too before starting the next build.
+                pet.History.Advance(TamagochiToyAutonomy.ToyRepeatInterval);
                 friend.Position=kit.Position+new Vector3(0,0,.35f);friend.Rotation=new(0,Mathf.Pi,0);pet.Fun=20;
                 MainActivity.Reset();moriInterests.Cancel(friend,friendArt);
                 // Started the way the game starts it: TamagochiInterests in its Play stage holds the set.

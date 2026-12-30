@@ -137,6 +137,8 @@ internal sealed partial class TamagochiEditorBridge
                             if(key==nameof(PetState.Specialization) && !next.Grown)throw new ArgumentException("An egg or a child has no specialization yet: the first cocoon decides it.");
                             if(key==nameof(PetState.Specialization) && string.IsNullOrEmpty(value?.GetValue<string>()))throw new ArgumentException("A grown Pet always has a specialization.");
                             if(key==nameof(PetState.AlignmentValue) && value?.GetValue<double>() is not (>=-100 and <=100))throw new ArgumentException("Alignment must be between -100 and 100.");
+                            if(key==nameof(PetState.FavoriteToy) && value?.GetValue<string>() is not ("" or "Toy Car" or "Rattle" or "Beach Ball" or "Building Blocks"))
+                                throw new ArgumentException("Select a supported favorite toy.");
                             if (!fields.Any(field=>field.Name==key)) throw new ArgumentException("Unknown parameter: "+key);
                             var field=fields.Single(f=>f.Name==key);
                             if(value==null && field.PropertyType!=typeof(string))throw new ArgumentException("Missing parameter: "+key);
@@ -292,6 +294,7 @@ internal sealed partial class TamagochiEditorBridge
             companionWalk=walks?.GetValueOrDefault(entry.Key),
             navigation=navigation?.GetValueOrDefault(entry.Key),
             learnedPreferences=entry.Value.LearnedPreferenceDiagnostics(),
+            specialMarks=entry.Value.SpecialMarkDiagnostics().ToArray(),
             activityHabits=entry.Value.ActivityHabitDiagnostics(),
             dailyRhythm=TamagochiDailyRhythmScorer.Capture(entry.Value,RhythmFor(entry.Key,worldRhythm)),
             placePreferences=entry.Value.PlacePreferenceDiagnostics(),

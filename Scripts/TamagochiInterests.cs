@@ -71,7 +71,7 @@ internal sealed class TamagochiInterests
         if(Busy)return false;LastFailureReason="";delay=0;Choose(actor,state,fruits,toys,category,usable);return Busy;
     }
     internal static int CountTargets(TamagochiActivity category,CharacterBody3D actor,PetState state,IEnumerable<FruitTree> fruits,IEnumerable<ToyCar> toys,System.Func<Node3D,bool> usable)=>
-        category==TamagochiActivity.Play ? toys.Count(t=>t.Available(actor,state) && usable(t)) : fruits.Count(f=>(FoodAvailable(f,actor,state) || CanShake(f,actor,state)) && usable(f));
+        category==TamagochiActivity.Play ? toys.Count(t=>t.Available(actor,state) && usable(t) && TamagochiToyAutonomy.For(state).CanRepeatToy(state,t.PreferenceId)) : fruits.Count(f=>(FoodAvailable(f,actor,state) || CanShake(f,actor,state)) && usable(f));
     private static bool CanShake(FruitTree food,CharacterBody3D actor,PetState tamagochi)=>
         (!food.IsSpecial || IsFavorite(food,tamagochi)) && !FoodAvailable(food,actor,tamagochi) && tamagochi.PowerAbility>=100 && tamagochi.Fullness<72 && food.CanShake && actor.Position.DistanceTo(food.Position)<7;
 
@@ -259,18 +259,19 @@ internal sealed class TamagochiInterests
         foreach(var item in toys)
         {
             if(category==TamagochiActivity.Eat)break;
-            bool available=item.Available(actor,tamagochi) && usable?.Invoke(item)!=false && tamagochi.Fun<100;
+            bool available=item.Available(actor,tamagochi) && usable?.Invoke(item)!=false && tamagochi.Fun<100 &&
+                TamagochiToyAutonomy.For(tamagochi).CanRepeatToy(tamagochi,item.PreferenceId);
             Add(targets,item,TamagochiActivity.Play,item.PreferenceId,available,item.IsFavorite(tamagochi),
                 100-tamagochi.Fun,actor.Position.DistanceTo(item.Position),
-                TamagochiToyAutonomy.TargetMultiplier(tamagochi,item.IsInstrument,item.IsBeachBall),
+                TamagochiToyAutonomy.TargetMultiplier(tamagochi,item.IsInstrument,item.IsBeachBall) *
+                    TamagochiToyAutonomy.ToyMotivation(tamagochi,item.IsBeachBall,item.IsInstrument),
                 tamagochi.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,item.PreferenceId,tamagochi.History.Seconds));
         }
-        float high=targets.Select(t=>t.Row.FinalScore).DefaultIfEmpty(0).Max();
-        var close=targets.Where(t=>t.Row.FinalScore>0 && t.Row.FinalScore>=high*.45f).ToArray();
-        int instruments=Math.Max(1,close.Count(t=>t.Node is ToyCar { IsInstrument:true }));
+        var eligible=targets.Where(t=>t.Row.FinalScore>0).ToArray();
+        int instruments=Math.Max(1,eligible.Count(t=>t.Node is ToyCar { IsInstrument:true }));
         float Weight(ItemCandidate t)=>t.Row.FinalScore*t.Row.FinalScore/(t.Node is ToyCar {IsInstrument:true} ? instruments : 1);
-        var selected=TamagochiDecisionEngine.PickRelative(close,t=>Weight(t),TamagochiToyAutonomy.For(tamagochi).Random.NextDouble,
-            close.Sum(Weight),inclusive:true);
+        var selected=TamagochiDecisionEngine.PickRelative(eligible,t=>Weight(t),TamagochiToyAutonomy.For(tamagochi).Random.NextDouble,
+            eligible.Sum(Weight),inclusive:true);
         foreach(var food in fruits)
         {
             if(category==TamagochiActivity.Play)break;
@@ -286,10 +287,10 @@ internal sealed class TamagochiInterests
         toy=selected.Node as ToyCar;fruit=selected.Node as FruitTree;favorite=selected.Favorite;tree=selected.Shake;
         var weights=new Dictionary<string,float>();
         foreach(var candidate in targets)
-            weights[candidate.Row.Option.TargetId!]=candidate.Row.FinalScore>0 && candidate.Row.FinalScore>=high*.45f
+            weights[candidate.Row.Option.TargetId!]=candidate.Row.FinalScore>0
                 ? Weight(candidate) : 0;
         tamagochi.RecordGardenDecision(GardenDecisionStage.Item,new("Garden item target",
-            new(selected.Row.Option,selected.Node is ToyCar ? "Weighted draw among close toys" : "Highest fruit score"),
+            new(selected.Row.Option,selected.Node is ToyCar ? "Weighted draw among eligible toys" : "Highest fruit score"),
             Array.AsReadOnly(targets.Concat(foods).Select(t=>t.Row).ToArray()),
             Measure:"Toy draw weight or maximum fruit score",UsedWeights:new System.Collections.ObjectModel.ReadOnlyDictionary<string,float>(weights)));
         Next(Stage.Approach);

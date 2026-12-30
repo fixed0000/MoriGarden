@@ -28,7 +28,7 @@ def P(tab, section, kind, label, help, rng=None, choices=None, readonly=False, s
 STAGES = ("Egg", "Child", "Adult", "Chaos")
 SPECIALIZATIONS = ("Normal", "Swim", "Fly", "Run", "Power")
 SKILLS = ("", "Swim", "Fly", "Run", "Power")
-TOYS = ("", "Toy Car", "Rattle", "Beach Ball")
+TOYS = ("", "Toy Car", "Rattle", "Beach Ball", "Building Blocks")
 FRUITS = ("Blue Square Fruit", "Yellow Triangle Fruit", "Red Round Fruit", "Green Diamond Fruit")
 INSTRUMENTS = ("Flute", "Electric Guitar", "Synthesizer", "Drums", "None")
 
@@ -132,7 +132,7 @@ PARAMETERS = {
                         "Old save field, migrated into the readiness on load; always 0 now.", readonly=True, source="Legacy save"),
 
     # ---- Toys ----
-    "FavoriteToy": P("Toys", "Favourites", "choice", "Favourite toy", "The toy this Tamagochi prefers (blank = none).", choices=TOYS),
+    "FavoriteToy": P("Toys", "Favourites", "choice", "Favourite toy", "The toy this Tamagochi prefers (blank uses the inherited Toy Car or Rattle preference).", choices=TOYS),
     "FavoriteInstrument": P("Toys", "Favourites", "choice", "Favourite instrument", "Preferred instrument for music.", choices=INSTRUMENTS),
     "LikesToyCars": P("Toys", "Favourites", "bool", "Likes toy cars", "Whether the toy car is attractive at all."),
     "BagFruit": P("Toys", "Player bag (stored on Mori)", "int", "Fruit in the bag", "Ordinary fruit in the player's bag (0–12).", rng=(0, 12)),

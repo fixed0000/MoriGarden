@@ -1516,7 +1516,7 @@ public partial class GardenGame
         if (!relationshipDetail.Text.StartsWith("✓") || relationshipMeter.Value!=link.Score)
             throw new Exception("Relationship details did not show the saved introduction");
         CloseRelationships();
-        memoriesOpen=false;if(memoriesPanel!=null)memoriesPanel.Hide();
+        memoriesOpen=false;if(memoriesPanel!=null)memoriesPanel.Hide();specialMarksPanel?.Hide();
         if(albumOpen)CloseAlbum();
 
         string folder=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(savePath)!,"social-editor");
@@ -1939,6 +1939,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--race-stamina-audit")){RunRaceStaminaAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--karate-audit")){RunKarateAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--pet-preferences-check")){RunPetPreferenceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--tag-game-check")){RunTagCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--reconciliation-check")){RunReconciliationCheck();return true;}

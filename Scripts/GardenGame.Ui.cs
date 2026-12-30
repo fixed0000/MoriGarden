@@ -25,7 +25,7 @@ public partial class GardenGame
         zoneLabel = Text(ui, "", 13, new(40, 65, 320, 25), new("50685c"));
         cameraHint=Text(ui, "Right mouse drag / IJKL: Camera   ·   C: Recenter", 14, new(800, 39, 465, 28), GardenArt.Ink);
         details = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }; ui.AddChild(details);
-        Panel(details, new(24,112,254,465),new("f9f3e5"));
+        Panel(details, new(24,112,254,505),new("f9f3e5"));
         cardName=Text(details,"Mori",22,new(43,119,220,30),GardenArt.Ink);cardName.ClipText=true;
         formLabel=Text(details,"",13,new(43,150,220,22),GardenArt.Ink);formLabel.ClipText=true;
         stats=Text(details,"",15,new(43,176,205,124),new("50685c"));
@@ -36,6 +36,7 @@ public partial class GardenGame
         details.AddChild(relationshipsButton);
         BuildRelationships(ui);
         BuildMemoriesUi(ui);
+        BuildSpecialMarksUi(ui);
         BuildAlbumUi(ui);
         BuildSportsCard(ui);
         BuildAcademyDesk(ui);
@@ -140,7 +141,7 @@ public partial class GardenGame
     private void CloseCardSections()
     {
         CloseRelationships();if(albumOpen)CloseAlbum();
-        memoriesOpen=false;memoriesPanel.Hide();sportsCard.Hide();
+        memoriesOpen=false;memoriesPanel.Hide();sportsCard.Hide();specialMarksPanel.Hide();
     }
     // The Pet the card shows: the sections open on the same one.
     private PetState CardPet=>heldTamagochi?.State ?? heldCompanion?.Pet.State ?? (recentCardTime>0 ? recentHatch?.Tamagochi : null) ?? pet;

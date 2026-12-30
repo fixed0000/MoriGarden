@@ -49,6 +49,7 @@
     <Compile Include="../Scripts/TamagochiStatistics.cs" Link="TamagochiStatistics.cs" />
     <Compile Include="../Scripts/TamagochiEditorBridge.cs" Link="TamagochiEditorBridge.cs" />
     <Compile Include="../Scripts/PetState.Statistics.cs" Link="PetState.Statistics.cs" />
+    <Compile Include="../Scripts/PetState.SpecialMarks.cs" Link="PetState.SpecialMarks.cs" />
     <Compile Include="../Scripts/PetState.cs" Link="PetState.cs" />
     <Compile Include="../Scripts/PetState.Characters.cs" Link="PetState.Characters.cs" />
     <Compile Include="../Scripts/TamagochiEditorCharacters.cs" Link="TamagochiEditorCharacters.cs" />

@@ -679,6 +679,7 @@ internal sealed class TamagochiBallGame
                 if(socialRoot!=null)TamagochiSocial.SpentTimeTogether(socialRoot,TamagochiSocialActivity.Ball,new[]{(a.Id,a.Pet),(b.Id,b.Pet)},"shared-ball","garden","ball-"+contactSession,contactSession);
                 else TamagochiSocialPartnerScorer.CompleteShared("shared-ball",new[]{(a.Id,a.Pet),(b.Id,b.Pet)},contactSession);
                 b.Pet.LearnedPreferences.Credit(LearnedItemGroup.Toy,"beach-ball",b.Pet.History.Seconds,contactSession+":peer");
+                TamagochiToyAutonomy.For(b.Pet).FinishedToy(b.Pet,"beach-ball");
                 b.Pet.ObserveEvent(TamagochiStateEvent.PlayFinished,"shared-ball");SharedCompleted++;
             }
             else{ball!.CompleteSoloHabit();SoloCompleted++;}

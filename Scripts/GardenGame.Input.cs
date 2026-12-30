@@ -25,6 +25,7 @@ public partial class GardenGame
         if(StadiumBlocking){stadium!.Key(code);return;}
         if(AcademyKey(code))return;
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
+        if(specialMarksPanel.Visible){if(code==Key.Escape)specialMarksPanel.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}
         if(albumOpen){if(code==Key.Escape)CloseAlbum();return;}
         if(JournalOpen){if(code is Key.Escape or Key.N){journal.Close();GetViewport().SetInputAsHandled();}return;}
