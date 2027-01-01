@@ -8,7 +8,7 @@ internal static class WaterArt
     internal static string CurrentExpeditionArea { get; set; }=WorldCatalog.Meadow;
     internal static NaturalWaterBody? SiteWater { get; set; }
     internal static NaturalWaterBody? Body(GardenZone zone)=>zone switch {
-        GardenZone.Expedition=>CurrentExpeditionArea==WorldCatalog.Greenhouse ? SiteWater : ExpeditionSite.Of(CurrentExpeditionArea)?.Water ?? WindfallMeadow.Water, GardenZone.CoastalCove=>CoastalCove.Water,GardenZone.Village=>VillagePlan.Water,GardenZone.FloodedStation=>FloodedStation.Water,_=>null };
+        GardenZone.Expedition=>CurrentExpeditionArea==WorldCatalog.Greenhouse ? SiteWater : ExpeditionSite.Of(CurrentExpeditionArea)?.Water ?? WindfallMeadow.Water, GardenZone.CoastalCove=>CoastalCove.Water,GardenZone.Village=>VillagePlan.Water,GardenZone.FloodedStation or GardenZone.ForgottenHillside=>ArrivalSites.Of(zone)!.Water,_=>null };
     internal static float Level(GardenZone zone)=>Body(zone)?.Level ?? .004f;
     internal static float Level(GardenZone zone,Vector3 at)=>Body(zone)?.LevelAt(new(at.X,at.Z)) ?? .004f;
     internal static bool PlayerWet(GardenZone zone,Vector3 at)=>zone switch {

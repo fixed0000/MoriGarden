@@ -2252,3 +2252,7 @@ Research Centre	研究センター
 Village Office	村役場
 Laboratory	研究室
 Flooded Station	水没駅
+Forgotten Hillside	忘れられた斜面
+Arrival test, variant A	到着地テスト A案
+Arrival test, variant B	到着地テスト B案
+F6 other variant   F7 back to the train   F8 hide this text	F6 もう一方の案　F7 電車に戻る　F8 この表示を隠す

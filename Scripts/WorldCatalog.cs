@@ -13,6 +13,7 @@ public sealed record WorldRoute(string Id,string From,string To,WorldPoint Entra
 public sealed class WorldCatalog
 {
     public const string Station="flooded-station";
+    public const string Hillside="forgotten-hillside";
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
     public const string Academy="tamagochi-academy";
@@ -62,6 +63,7 @@ public sealed class WorldCatalog
     // The whole world of the game.
     public static WorldCatalog Default { get; }=new(Flat.Areas.Values.Concat(new[]{
         new WorldArea(Station,"Flooded Station",WorldAreaKind.Story,InitiallyOpen:true),
+        new WorldArea(Hillside,"Forgotten Hillside",WorldAreaKind.Story,InitiallyOpen:true),
         new WorldArea(Village,"Tamagochi Village",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Isle,"MARBLE ISLE",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Birches,"WHISPER BIRCHES",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),

@@ -124,8 +124,24 @@ internal partial class GardenSky : Node3D
         Advance(0,true);
     }
 
+    // The arrival places stand in one fixed hour; their stones carry baked light, so here the sun is stronger and the
+    // ambient light is only for those who walk there.
+    private ArrivalSite? arrival;private Color arrivalLight=new(.5f,.6f,.7f);private float arrivalExposure=.5f;
+    internal void SetArrival(ArrivalSite? site)
+    {
+        if(arrival==site)return;arrival=site;bool on=site!=null;
+        environment.TonemapMode=on ? Environment.ToneMapper.Filmic : Environment.ToneMapper.Linear;environment.TonemapWhite=on ? 3.2f : 1;environment.TonemapExposure=1;environment.BackgroundEnergyMultiplier=on ? 1.5f : 1;
+        sun.DirectionalShadowMaxDistance=on ? 78 : 70;sun.DirectionalShadowPancakeSize=on ? 70 : 20;sun.DirectionalShadowBlendSplits=on;sun.ShadowBias=on ? .06f : .1f;sun.ShadowNormalBias=on ? 1.4f : 2;
+    }
+    internal void SetArrivalLight(Color light,float exposure){arrivalLight=light;arrivalExposure=exposure;if(arrival!=null)Lit();}
+    private void Lit()
+    {
+        environment.FogEnabled=false;environment.AmbientLightColor=arrivalLight;environment.AmbientLightEnergy=1;environment.TonemapExposure=arrivalExposure;
+        sun.LightEnergy=2.35f*arrival!.SunStrength;sun.LightColor=new("ffeccd");sun.ShadowOpacity=1;sun.ShadowBlur=1.1f;sun.LightSpecular=.5f;moon.LightEnergy=0;
+    }
     public void Advance(double seconds,bool garden)
     {
+        if(arrival!=null){seconds=arrival.Seconds;garden=false;}
         var day=GardenDayCycle.Evaluate(seconds);
         float angle=day.Angle,altitude=day.Altitude;
         var sunDirection=new Vector3(Mathf.Cos(angle),altitude*.76f,-.25f).Normalized();
@@ -159,6 +175,7 @@ internal partial class GardenSky : Node3D
         sun.LightColor=new Color("fff3dd").Lerp(new Color("ffad7a"),dusk*.55f);
         environment.AmbientLightColor=new Color("9dabdd").Lerp(new Color("eaf3ff"),light);
         environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0)+.05f*cloud*light+.9f*flash;
+        if(arrival!=null)Lit();
         float flight=Mathf.PosMod((float)seconds+51,83);
         for (int i=0;i<gulls.Length;i++)
         {

@@ -108,7 +108,7 @@ public partial class GardenGame
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
         MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,GardenWeatherRuns && OutdoorGarden);if(OutdoorGarden)GardenWeather.Build(world,zone);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);PlanWeather();if(zone==GardenZone.Lobby)PlazaNews.Build(world,WeatherSeed,()=>pet.GardenSeconds);
         MeadowWind.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,(int)(pet.Expedition.ExplorationSeconds*10%1e6)+23);
-        gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove or GardenZone.Village or GardenZone.FloodedStation);
+        gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove or GardenZone.Village);gardenSky.SetArrival(ArrivalSites.Of(zone));
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle or GardenZone.Village);
         if (zone is GardenZone.Expedition or GardenZone.Village) pet.Expedition.VisitedAreas.Add(travel.AreaId(zone));
         if (LivingGarden)
@@ -121,8 +121,7 @@ public partial class GardenGame
         if(carriedShellId!=null && pet.GardenEggShells.FirstOrDefault(s=>s.Id==carriedShellId) is {} carriedPair)
         {var half=carriedPair.Half(carriedShellTop);half.Area=travel.AreaId(zone);carriedPair.SetHalf(carriedShellTop,half);}
         RestoreEggShells();
-        stationSafePosition=FloodedStation.Arrival;
-        player.Position = zone == GardenZone.FloodedStation ? FloodedStation.Arrival : zone == GardenZone.Garden
+        player.Position = ArrivalSites.Of(zone) is {} arrivalSite ? arrivalSite.Arrival : zone == GardenZone.Garden
             ? ZoneArt.GardenLobbyGate + new Vector3(0,0,3)
             : zone==GardenZone.Village ? VillagePlan.Arrival : zone==GardenZone.CoastalCove ? new(0,0,-14) : previous==GardenZone.CoastalCove && zone==GardenZone.Lobby ? ZoneArt.PlazaCoastalGate+Vector3.Left*3.5f : new(0,0,-7);
         player.Rotation = zone==GardenZone.Village ? new(0,Mathf.Pi,0) : Vector3.Zero; verticalSpeed = 0;
@@ -153,7 +152,7 @@ public partial class GardenGame
         travel.Arrived();
         travel.Detect(zone,player.Position,pet.Expedition);
         cinema.Close();if(!restoring)ShowArrival(travel.AreaId(zone));
-        if(zone==GardenZone.FloodedStation)Notify(FloodedStationTitle(),5);
+        if(ArrivalSites.Is(zone))Notify(ArrivalTitle(zone),5);
         else Notify(travel.Title(zone) + (zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Shrine ? " · Your Pets wait at the gate" : OnWalk ? " · Explore freely" : friend.Visible ? " · Mori is here" : " · Mori is in another area"), 5);
         UpdateUi();
     }

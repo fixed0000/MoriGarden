@@ -11,7 +11,7 @@ internal sealed record GroundPlace(string Id,int Node,Vector3 Spot,bool Bed,bool
 // or round one obstacle, as always. Where there are houses, the same walkers go from node to node through the doors.
 internal sealed record GroundMap(Vector3[] Nodes,(int A,int B)[] Ways,GroundPlace[] Places,IReadOnlyDictionary<string,int> Names)
 {
-    internal static GroundMap? For(string? area)=>area switch { WorldCatalog.Village=>VillagePlan.Map,WorldCatalog.Station=>FloodedStation.Map,_=>null };
+    internal static GroundMap? For(string? area)=>area switch { WorldCatalog.Village=>VillagePlan.Map,WorldCatalog.Station=>FloodedStation.Site.Place.Map,WorldCatalog.Hillside=>ForgottenHillside.Site.Place.Map,_=>null };
     private List<int>[]? next;
     private List<int>[] Next
     {

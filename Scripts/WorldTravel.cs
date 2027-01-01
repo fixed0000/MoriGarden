@@ -11,11 +11,11 @@ internal sealed class WorldTravel
     private bool armed=true;
     public string AreaId(GardenZone zone) => zone switch {
         GardenZone.Garden=>"garden",GardenZone.Lobby=>"plaza",GardenZone.Stadium=>"stadium",
-        GardenZone.CoastalCove=>"coastal-cove",GardenZone.MarbleIsle=>WorldCatalog.Isle,GardenZone.FloodedStation=>WorldCatalog.Station,GardenZone.Academy=>WorldCatalog.Academy,GardenZone.Village=>WorldCatalog.Village,_=>ExpeditionArea };
+        GardenZone.CoastalCove=>"coastal-cove",GardenZone.MarbleIsle=>WorldCatalog.Isle,GardenZone.FloodedStation=>WorldCatalog.Station,GardenZone.ForgottenHillside=>WorldCatalog.Hillside,GardenZone.Academy=>WorldCatalog.Academy,GardenZone.Village=>WorldCatalog.Village,_=>ExpeditionArea };
     public static Vector3 Point(WorldPoint p) => new(p.X,p.Y,p.Z);
     public static GardenZone Zone(string id) => id switch {
         "garden"=>GardenZone.Garden,"plaza"=>GardenZone.Lobby,"stadium"=>GardenZone.Stadium,
-        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Isle=>GardenZone.MarbleIsle,WorldCatalog.Station=>GardenZone.FloodedStation,WorldCatalog.Academy=>GardenZone.Academy,WorldCatalog.Village=>GardenZone.Village,_=>GardenZone.Expedition };
+        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Isle=>GardenZone.MarbleIsle,WorldCatalog.Station=>GardenZone.FloodedStation,WorldCatalog.Hillside=>GardenZone.ForgottenHillside,WorldCatalog.Academy=>GardenZone.Academy,WorldCatalog.Village=>GardenZone.Village,_=>GardenZone.Expedition };
     public WorldRoute? Detect(GardenZone zone,Vector3 at,ExpeditionProgress progress)
     {
         WorldRoute? found=null;
