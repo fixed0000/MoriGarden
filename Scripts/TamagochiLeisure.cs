@@ -17,7 +17,7 @@ internal static class LeisureAreas
     // at the coast from the beach itself (not on a rock and not in the water).
     internal static bool OnGround(string? area,Vector3 at)=>Coastal(area)
         ? at.Y-CoastalCove.Height(at.X,at.Z)<.2f && CoastalCove.Water.Depth(new(at.X,at.Z))<.02f
-        : area==WorldCatalog.Village ? Mathf.Abs(at.Y-VillagePlan.Floor(at.X,at.Z))<.15f : at.Y<=.15f;
+        : area==WorldCatalog.Village ? Mathf.Abs(at.Y-VillagePlan.Floor(at.X,at.Z,at.Y))<.15f : at.Y<=.15f;
     // Straight out across the water from this point of the beach.
     internal static Vector3 SeaFocus(Vector3 from)=>MarbleIsle.Here ? MarbleIsle.SeaFocus(from) : VillagePlan.Here ? VillagePlan.Look(from) : new(CoastalCove.Shore(from.Z)-8,CoastalCove.SeaLevel+.15f,from.Z);
 }

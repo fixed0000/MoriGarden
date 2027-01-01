@@ -23,13 +23,14 @@ internal sealed record GroundMap(Vector3[] Nodes,(int A,int B)[] Ways,GroundPlac
         }
     }
     private static float Flat(Vector3 a,Vector3 b)=>new Vector2(a.X-b.X,a.Z-b.Z).Length();
+    private static bool Same(Vector3 a,Vector3 b)=>Flat(a,b)<.3f && Mathf.Abs(a.Y-b.Y)<.8f;
     private static bool Straight(CharacterBody3D actor,Vector3 from,Vector3 to,NavigationContext context)=>TamagochiGroundNavigation.CheckSegment(actor,from,to,context)==GroundRejection.None;
     // Everything from the nearest node it can walk to: how far, and where from. Empty when it stands in no man's land.
     private (float[] Far,int[] From) Spread(CharacterBody3D actor,NavigationContext context)
     {
         var far=Enumerable.Repeat(float.PositiveInfinity,Nodes.Length).ToArray();var from=Enumerable.Repeat(-1,Nodes.Length).ToArray();int found=0;
-        foreach(int i in Enumerable.Range(0,Nodes.Length).Where(i=>Flat(Nodes[i],actor.Position)<14).OrderBy(i=>Flat(Nodes[i],actor.Position)).Take(9))
-            if(Flat(Nodes[i],actor.Position)<.3f || Straight(actor,actor.Position,Nodes[i],context)){far[i]=Flat(Nodes[i],actor.Position);if(++found==3)break;}
+        foreach(int i in Enumerable.Range(0,Nodes.Length).Where(i=>Flat(Nodes[i],actor.Position)<14 && Mathf.Abs(Nodes[i].Y-actor.Position.Y)<1.3f).OrderBy(i=>Flat(Nodes[i],actor.Position)).Take(9))
+            if(Same(Nodes[i],actor.Position) || Straight(actor,actor.Position,Nodes[i],context)){far[i]=Flat(Nodes[i],actor.Position);if(++found==3)break;}
         var open=new PriorityQueue<int,float>();for(int i=0;i<far.Length;i++)if(float.IsFinite(far[i]))open.Enqueue(i,far[i]);
         while(open.TryDequeue(out int at,out float cost))
         {
@@ -64,8 +65,8 @@ internal sealed record GroundMap(Vector3[] Nodes,(int A,int B)[] Ways,GroundPlac
     private Vector3[]? Way(CharacterBody3D actor,Vector3 to,NavigationContext context,(float[] Far,int[] From) spread)
     {
         var (far,from)=spread;
-        foreach(int i in Enumerable.Range(0,Nodes.Length).Where(i=>float.IsFinite(far[i]) && Flat(Nodes[i],to)<10).OrderBy(i=>far[i]+Flat(Nodes[i],to)*1.2f).Take(6))
-            if(Flat(Nodes[i],to)<.3f || Straight(actor,Nodes[i],to,context))return Trail(from,i,to);
+        foreach(int i in Enumerable.Range(0,Nodes.Length).Where(i=>float.IsFinite(far[i]) && Flat(Nodes[i],to)<10 && Mathf.Abs(Nodes[i].Y-to.Y)<1.3f).OrderBy(i=>far[i]+Flat(Nodes[i],to)*1.2f).Take(6))
+            if(Same(Nodes[i],to) || Straight(actor,Nodes[i],to,context))return Trail(from,i,to);
         return null;
     }
     // Nobody else lies there or stands in front of it.

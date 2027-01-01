@@ -41,7 +41,7 @@ public partial class GardenGame
             locals[3].Tamagochi!.Stage=PetState.Adult;ImportedTamagochi.ApplyDevelopment(locals[3].Art,locals[3].Tamagochi!);
             var seen=new HashSet<string>();var walked=locals.ToDictionary(l=>l,_=>0f);var before=locals.ToDictionary(l=>l,l=>l.Position);int lost=0,below=0;
             void Watch(){foreach(var l in locals){walked[l]+=new Vector2(l.Position.X-before[l].X,l.Position.Z-before[l].Z).Length();before[l]=l.Position;if(l.ActivityAdapter.Coordinator.SelectedActivity is {} a)seen.Add(a.ToString());if(l.Layer.Autonomy.Leisure.CurrentDestinationId is {} d)seen.Add(d);
-                if(new Vector2(l.Position.X,l.Position.Z).Length()>34 && Mathf.Abs(l.Position.X)>4)lost++;if(l.Position.Y<VillagePlan.Floor(l.Position.X,l.Position.Z)-.25f)below++;}}
+                if(new Vector2(l.Position.X,l.Position.Z).Length()>34 && Mathf.Abs(l.Position.X)>4)lost++;if(l.Position.Y<VillagePlan.Floor(l.Position.X,l.Position.Z,l.Position.Y)-.25f)below++;}}
             MeadowWeather.Clear();await Seconds(100,each:Watch);
             Check(lost==0 && below==0 && walked.Values.All(w=>w>4),"All walk about and stay in the village: "+string.Join(", ",walked.Select(w=>$"{w.Key.Tamagochi!.Name} {w.Value:0} m"))+" :: "+All()+" "+string.Join("/",locals.Select(l=>l.Tamagochi!.Stage+l.Tamagochi.CanAct)));
             Check(seen.Count>=4,"They choose different things: "+string.Join(", ",seen));
@@ -63,10 +63,14 @@ public partial class GardenGame
             MeadowWeather.Clear();
             // Tired in the evening: each finds its own place, in the houses as well as in the old corners.
             pet.GardenSeconds=Math.Ceiling(pet.GardenSeconds/600)*600+310;gardenSky.Advance(pet.GardenSeconds,true);
-            starts=new[]{new Vector3(0,0,-7),new(-10,0,8),new(-11.6f,0,-3.4f),new(8.4f,0,-3)};for(int i=0;i<4;i++){var l=locals[i];l.Layer.Autonomy.Leisure.Cancel(l.Art,"Checks");l.Layer.Autonomy.Rest.Cancel();l.Position=VillagePlan.On(starts[i].X,starts[i].Z);l.Tamagochi!.Energy=14;l.Tamagochi.Fullness=90;}
+            starts=new[]{new Vector3(0,0,-7),new(-10,0,8),new(-11.6f,0,-3.4f),VillagePlan.In(VillagePlan.Centre,2.6f,-.8f)};
+            // Somebody already lies in both beds downstairs in the research centre: the fourth one has to climb the stair.
+            var taken=new[]{"centre-hall","centre-lab"}.Select(id=>{var body=new CharacterBody3D{Position=map.Places.Single(p=>p.Id==id).Spot};body.AddChild(new CollisionShape3D{Shape=new SphereShape3D{Radius=.3f},Position=Vector3.Up*.35f});world.AddChild(body);return body;}).ToArray();await Seconds(.2f);
+            for(int i=0;i<4;i++){var l=locals[i];l.Layer.Autonomy.Leisure.Cancel(l.Art,"Checks");l.Layer.Autonomy.Rest.Cancel();l.Position=VillagePlan.On(starts[i].X,starts[i].Z);l.Tamagochi!.Energy=14;l.Tamagochi.Fullness=90;}
             bool Asleep(GardenEgg l)=>l.Layer.Autonomy.IsAsleep(l.Tamagochi);var nests=new Dictionary<GardenEgg,string>();
             await Seconds(75,()=>locals.All(l=>nests.ContainsKey(l)),()=>{foreach(var l in locals)if(Asleep(l) && l.Layer.Autonomy.Rest.NestId is {} id)nests[l]=id;});
             Check(nests.Count==4 && nests.Values.Distinct().Count()==4,"Tired ones walk to a nest or a low bed and sleep, each in its own: "+string.Join(", ",nests.Select(n=>n.Key.Tamagochi!.Name+" "+n.Value))+" :: "+All());
+            Check(nests[locals[3]]=="centre-home" && locals[3].Position.Y>VillageCentre.Up-.1f,"With both beds below taken, a grown one climbs the stair to the home: "+nests[locals[3]]);foreach(var body in taken)body.QueueFree();
             Check(nests.All(n=>map.Places.Single(p=>p.Id==n.Value).Spot is var spot && new Vector2(n.Key.Position.X-spot.X,n.Key.Position.Z-spot.Z).Length()<.6f && Mathf.Abs(n.Key.Position.Y-spot.Y)<.15f),"They lie in the nests, not beside them");
             foreach(var (l,id) in nests)
             {

@@ -61,12 +61,15 @@ public static class LeisureDestinationCatalog
         D("marble-isle/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(8.6f,0,.4f))});
     // The village: round the old square, to the spring, under the fruit trees, in through the high door; a seat at a
     // low window or by the water. The heights come from the real floors.
+    // Hall and laboratory of the research centre, in its own coordinates (see VillagePlan.Centre).
+    private static WorldPoint CentrePoint(float x,float z){const float yaw=-2.837f;return new(11+x*System.MathF.Cos(yaw)+z*System.MathF.Sin(yaw),0,22.5f-x*System.MathF.Sin(yaw)+z*System.MathF.Cos(yaw));}
     public static IReadOnlyList<LeisureDestination> Village { get; }=Array.AsReadOnly(new[]{
         D("tamagochi-village/leisure/square-round",LeisureDestinationType.Route,0,new WorldPoint(0,0,-7.4f),new WorldPoint(7.4f,0,0),new WorldPoint(0,0,7.6f),new WorldPoint(-7.6f,0,-1)),
         D("tamagochi-village/leisure/spring-walk",LeisureDestinationType.Route,1,new WorldPoint(10.4f,0,1.2f),new WorldPoint(11.2f,0,6.4f),new WorldPoint(9.4f,0,14.6f),new WorldPoint(0,0,14)),
         D("tamagochi-village/leisure/grove-walk",LeisureDestinationType.Route,2,new WorldPoint(-7.2f,0,18.6f),new WorldPoint(-13.4f,0,18.2f),new WorldPoint(-20.9f,0,17.8f)),
         D("tamagochi-village/leisure/old-walls",LeisureDestinationType.Route,3,new WorldPoint(-11.8f,0,-4.1f),new WorldPoint(-8.6f,0,-11.6f),new WorldPoint(-10.8f,0,-16.9f)),
         D("tamagochi-village/leisure/long-hall",LeisureDestinationType.Route,4,new WorldPoint(1.6f,0,-13.2f),new WorldPoint(1.6f,0,-15.6f),new WorldPoint(1.2f,0,-18.4f)),
+        D("tamagochi-village/leisure/research-centre",LeisureDestinationType.Route,5,CentrePoint(0,6.9f),CentrePoint(0,3.0f),CentrePoint(-2.45f,.75f),CentrePoint(-6.0f,-.05f)),
         D("tamagochi-village/leisure/hall-window",LeisureDestinationType.View,0,new WorldPoint(6.0f,0,-17.9f)),
         D("tamagochi-village/leisure/tower-window",LeisureDestinationType.View,1,new WorldPoint(-17.5f,0,-8.6f)),
         D("tamagochi-village/leisure/spring-bank",LeisureDestinationType.View,2,new WorldPoint(11.9f,0,8)),

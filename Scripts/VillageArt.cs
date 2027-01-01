@@ -17,7 +17,7 @@ internal static class VillageArt
         NatureTerrain.SmoothPath(new(0,35),new(0,28),new(.9f,21),new(-.3f,14),new(0,7)),NatureTerrain.SmoothPath(new(0,-6),new(-1.0f,-8),new(-1.6f,-10)),NatureTerrain.SmoothPath(new(1,-7),new(4.2f,-8),new(5.2f,-10)),
         NatureTerrain.SmoothPath(new(-6.5f,-1.4f),new(-9.6f,-2.5f),new(-12.3f,-4.2f)),NatureTerrain.SmoothPath(new(6.5f,-1),new(9.6f,-3.2f),new(12.2f,-5.6f)),NatureTerrain.SmoothPath(new(-5,4.6f),new(-9.5f,7),new(-14.2f,7.6f)),
         NatureTerrain.SmoothPath(new(6,3.2f),new(9.4f,5.2f),new(12.2f,6.4f)),NatureTerrain.SmoothPath(new(-13,10.4f),new(-14.4f,16),new(-17.4f,18.0f),new(-21.4f,18.4f)),NatureTerrain.SmoothPath(new(-14.4f,16.6f),new(-9,18.2f),new(-3.8f,16.2f),new(-.2f,14.2f)),
-        NatureTerrain.SmoothPath(new(-7.6f,-3),new(-8.8f,-10),new(-10.6f,-15.4f)),NatureTerrain.SmoothPath(new(.4f,14),new(6,14.6f),new(11.4f,15.8f),new(18,15.4f),new(24.4f,15.4f)),NatureTerrain.SmoothPath(new(5.4f,-8.2f),new(10.4f,-13.4f),new(17.6f,-16.6f),new(24,-14.8f))
+        NatureTerrain.SmoothPath(new(-7.6f,-3),new(-8.8f,-10),new(-10.6f,-15.4f)),NatureTerrain.SmoothPath(new(.4f,14),new(6,14.6f),new(11.4f,15.8f),new(18,15.4f),new(24.4f,15.4f)),NatureTerrain.SmoothPath(new(9.3f,15.0f),new(9.5f,16.4f),new(9.1f,17.6f)),NatureTerrain.SmoothPath(new(5.4f,-8.2f),new(10.4f,-13.4f),new(17.6f,-16.6f),new(24,-14.8f))
     };
     private static float Trail(Vector2 p)=>NatureTerrain.PathDistance(p,Trails);
     // Distance to the nearest wall or floor: nothing grows nearer than that.
@@ -26,6 +26,7 @@ internal static class VillageArt
         static float Box(Transform3D t,Vector2 p,float x0,float x1,float z0,float z1){var l=t.AffineInverse()*new Vector3(p.X,0,p.Y);float dx=MathF.Max(MathF.Max(x0-l.X,l.X-x1),0),dz=MathF.Max(MathF.Max(z0-l.Z,l.Z-z1),0);return MathF.Sqrt(dx*dx+dz*dz);}
         float d=Box(VillagePlan.Hall,p,-7.9f,7.9f,-5.6f,7.1f);d=MathF.Min(d,MathF.Max(0,p.DistanceTo(new(VillagePlan.Tower.X,VillagePlan.Tower.Z))-4.9f));d=MathF.Min(d,Box(VillagePlan.Half,p,-4.9f,4.9f,-3.7f,3.7f));d=MathF.Min(d,Box(VillagePlan.OldWall,p,-6.8f,6.8f,-1.1f,1.5f));
         d=MathF.Min(d,Box(VillagePlan.Ruin,p,-3.4f,3.4f,-3,3));d=MathF.Min(d,Box(VillagePlan.Slab,p,-1.9f,2.1f,-1.3f,1.3f));d=MathF.Min(d,Box(VillagePlan.Workshop,p,-2.9f,4.6f,-2.3f,2.3f));d=MathF.Min(d,MathF.Max(0,p.DistanceTo(new(VillagePlan.GreatTree.X+1,VillagePlan.GreatTree.Z))-2.9f));
+        d=MathF.Min(d,MathF.Max(0,p.DistanceTo(new(VillagePlan.Centre.Origin.X,VillagePlan.Centre.Origin.Z))-5.1f));d=MathF.Min(d,Box(VillagePlan.Centre,p,-11.4f,-3,-4.1f,2.5f));d=MathF.Min(d,Box(VillagePlan.Centre,p,-1.7f,1.7f,4,6.5f));
         return d;
     }
     private static float Clear(Vector2 p)=>MathF.Min(MathF.Min(Built(p),Trail(p)-.9f),MathF.Min(p.Length()-8.4f,p.DistanceTo(VillagePlan.Pool)-4.6f));
@@ -35,12 +36,12 @@ internal static class VillageArt
         VillageHomes.Lamps.Clear();
         var village=new Node3D{Name="TamagochiVillage"};world.AddChild(village);
         Ground(village);Plaza(village);Aqueduct(village);Spring(village);
-        VillageHomes.Hall(village);VillageHomes.Tower(village);VillageHomes.Half(village);VillageHomes.OldWall(village);VillageHomes.Ruin(village);VillageHomes.Slab(village);VillageHomes.Roots(village);VillageHomes.Workshop(village);
+        VillageHomes.Hall(village);VillageHomes.Tower(village);VillageHomes.Half(village);VillageHomes.OldWall(village);VillageHomes.Ruin(village);VillageHomes.Slab(village);VillageHomes.Roots(village);VillageHomes.Workshop(village);VillageCentre.Build(village);
         Plots(village);Gate(village);Growth(village);Edge(village);
         // Real trees with real fruit, close to where they sleep; fruit that waits on the low steps indoors.
         foreach(var (at,dwarf) in VillagePlan.Orchard)world.AddChild(new FruitTree{Position=new(at.X,0,at.Y),Rotation=new(0,at.X,0),Dwarf=dwarf});
         village.AddChild(new VillageLarder{Name="VillageLarder",Field=world});
-        Toy(world,new ToyCar{Name="VillageBall",IsBeachBall=true},new(10.2f,.05f,19.4f));Toy(world,new ToyCar{Name="VillageRattle",IsRattle=true},VillagePlan.In(VillagePlan.Hall,-1.6f,-.9f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageCar"},VillagePlan.Round(-.35f,1.5f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageDrums",IsDrums=true},new(4.2f,.03f,4.4f));
+        Toy(world,new ToyCar{Name="VillageBall",IsBeachBall=true},new(4.1f,.05f,18.9f));Toy(world,new ToyCar{Name="VillageRattle",IsRattle=true},VillagePlan.In(VillagePlan.Hall,-1.6f,-.9f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageCar"},VillagePlan.Round(-.35f,1.5f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageDrums",IsDrums=true},new(4.2f,.03f,4.4f));
         world.AddChild(new BuildingBlocks{Site=VillagePlan.In(VillagePlan.Hall,3.3f,.9f)});
         village.AddChild(new VillageCaretaker{Name="VillageCaretaker",Position=VillagePlan.Keeper,Rotation=new(0,-.9f,0)});
         village.AddChild(new VillageEvening{Name="VillageEvening"});
@@ -53,7 +54,7 @@ internal static class VillageArt
         {
             // The floors lie exactly on the walking ground; the grass is taken away under them.
             var p=new Vector2(x,z);var h=p-new Vector2(VillagePlan.Hall.Origin.X,VillagePlan.Hall.Origin.Z);if(MathF.Abs(h.X)<7 && h.Y is >-4.8f and <5.4f)return .3f;
-            if(p.DistanceTo(new(VillagePlan.Tower.X,VillagePlan.Tower.Z))<4)return .25f;foreach(var (t,x0,x1,z1) in new[]{(VillagePlan.Half,4.2f,4.2f,3f),(VillagePlan.Ruin,2.7f,2.7f,2.4f)}){var l=t.AffineInverse()*new Vector3(x,0,z);if(l.X>-x0 && l.X<(t==VillagePlan.Half ? .4f : x1) && MathF.Abs(l.Z)<z1)return .12f;}
+            if(p.DistanceTo(new(VillagePlan.Tower.X,VillagePlan.Tower.Z))<4)return .25f;var c=VillagePlan.Centre.AffineInverse()*new Vector3(x,0,z);if(new Vector2(c.X,c.Z).Length()<4.45f || c.X is >-10.95f and <-3 && c.Z is >-3.65f and <2.05f)return .25f;foreach(var (t,x0,x1,z1) in new[]{(VillagePlan.Half,4.2f,4.2f,3f),(VillagePlan.Ruin,2.7f,2.7f,2.4f)}){var l=t.AffineInverse()*new Vector3(x,0,z);if(l.X>-x0 && l.X<(t==VillagePlan.Half ? .4f : x1) && MathF.Abs(l.Z)<z1)return .12f;}
             return 0;
         }
         const int n=160;const float step=.5f,half=n*step*.5f;var at=new Vector3[(n+1)*(n+1)];var normal=new Vector3[at.Length];var paint=new Color[at.Length];var index=new List<int>();
@@ -68,7 +69,7 @@ internal static class VillageArt
         {
             float x=i*step-half,z=j*step-half;int k=j*(n+1)+i;var p=new Vector2(x,z);float h=High(x,z);at[k]=new(x,h-Dip(x,z),z);normal[k]=new Vector3(High(x-step,z)-High(x+step,z),2*step,High(x,z-step)-High(x,z+step)).Normalized();
             float wave=.22f*MathF.Sin(x*1.7f+z*.9f)+.16f*MathF.Sin(x*.8f-z*2.1f),path=1-Mathf.SmoothStep(.55f,1.55f,Trail(p)+wave);
-            foreach(var (place,inner,outer) in new[]{(new Vector2(-14.2f,7.4f),.6f,3.2f),(new(-21.8f,18.4f),.4f,2.2f),(new(-6.2f,13.6f),.3f,2.0f),(new(10.2f,19.4f),1.2f,5.0f),(new(0,0),6.6f,9.6f),(new(16.9f,-17.4f),.8f,3.0f),(new(12.9f,-5.6f),.8f,3.2f)})path=MathF.Max(path,(1-Mathf.SmoothStep(inner,outer,p.DistanceTo(place)+wave*1.4f))*.85f);
+            foreach(var (place,inner,outer) in new[]{(new Vector2(-14.2f,7.4f),.6f,3.2f),(new(-21.8f,18.4f),.4f,2.2f),(new(-6.2f,13.6f),.3f,2.0f),(new(4.1f,18.9f),.6f,3.0f),(new(8.9f,16.6f),.6f,2.4f),(new(0,0),6.6f,9.6f),(new(16.9f,-17.4f),.8f,3.0f),(new(12.9f,-5.6f),.8f,3.2f)})path=MathF.Max(path,(1-Mathf.SmoothStep(inner,outer,p.DistanceTo(place)+wave*1.4f))*.85f);
             float sand=1-Mathf.SmoothStep(VillagePlan.PoolRadius+.1f,VillagePlan.PoolRadius+1.5f,p.DistanceTo(VillagePlan.Pool)+wave);
             paint[k]=new(path*(1-sand),Mathf.SmoothStep(.35f,.72f,1-normal[k].Y+.25f),sand);
         }
@@ -191,7 +192,7 @@ internal static class VillageArt
         var grass=NatureModels.Foliage(new("84a04c"));var pale=NatureModels.Foliage(new("a3a95a"));var fern=NatureModels.Foliage(new("648a3f"));var shrub=NatureModels.Foliage(new("57793a"));var flowers=new[]{"f1ead2","e9b7c6","e8cf6a","b9a6dc"}.Select(c=>NatureModels.Foliage(new(c))).ToArray();
         for(int i=0;i<5200;i++)
         {
-            float a=random.Randf()*MathF.Tau,q=MathF.Sqrt(random.Randf())*37;var p=new Vector2(MathF.Cos(a)*q,MathF.Sin(a)*q);float free=Clear(p);if(free<.12f)continue;if(p.DistanceTo(new(10.2f,19.4f))<3.4f)continue;
+            float a=random.Randf()*MathF.Tau,q=MathF.Sqrt(random.Randf())*37;var p=new Vector2(MathF.Cos(a)*q,MathF.Sin(a)*q);float free=Clear(p);if(free<.12f)continue;if(p.DistanceTo(new(4.1f,18.9f))<1.8f)continue;
             models.Instance("VillageGrass"+i%2,NatureModels.Understory(0),i%4==0 ? pale : grass,new(Turn(random.RandfRange(.6f,1.25f)*(free<.8f ? 1.15f : .85f)),new(p.X,VillagePlan.Relief(p.X,p.Y)-.01f,p.Y)));
         }
         // Between the stones of the square and along every old wall.
@@ -209,6 +210,7 @@ internal static class VillageArt
         {for(int i=0;i<strands;i++){float x=random.RandfRange(x0,x1),y=top;for(int k=0;k<(int)(down*7);k++){y-=random.RandfRange(.08f,.16f);x+=random.RandfRange(-.07f,.07f);if(y<.25f)break;var at=wall*new Vector3(x,y,z+random.RandfRange(.0f,.07f));models.Instance("IvyGrass",Leaf(),shrub,new(Basis.FromEuler(new(random.RandfRange(.9f,1.5f),random.Randf()*.8f-.4f,0)).Scaled(Vector3.One*random.RandfRange(.10f,.19f)),at));}}}
         Ivy(VillagePlan.OldWall,-5.6f,-2.2f,3.9f,.99f,16,2.2f);Ivy(VillagePlan.OldWall,2.4f,5.4f,3.3f,.99f,13,2.1f);Ivy(VillagePlan.Ruin,-3.2f,.5f,2.9f,-.0f,0,1);Ivy(VillagePlan.Half,1.1f,4.2f,2.3f,-2.95f,9,1.4f);
         foreach(float z in new[]{-17f,-12f,8f,13f,18f})Ivy(new(new Basis(Vector3.Up,-MathF.PI/2),new(VillagePlan.Aqueduct-.97f,0,z)),-.5f,.5f,5.3f,0,7,3.4f);
+        Ivy(VillagePlan.Centre,-11.2f,-9.9f,4.5f,2.43f,9,2.4f);Ivy(VillagePlan.Centre,-6.4f,-4.9f,4.4f,2.43f,7,1.5f);
         // Reeds and lilies at the spring, mushrooms with a faint light in the damp corners.
         for(int i=0;i<46;i++){float a=random.RandfRange(-1.9f,1.7f),q=VillagePlan.PoolRadius+random.RandfRange(-.25f,.55f);var p=VillagePlan.Pool+new Vector2(MathF.Cos(a),MathF.Sin(a))*q;if(MathF.Abs(p.Y-8)<.8f && p.X>18.5f)continue;models.Instance("SpringGrass",NatureModels.Understory(0),grass,new(Turn(1).Scaled(new(1.3f,random.RandfRange(1.9f,2.9f),1.3f)),new(p.X,-.1f,p.Y)));}
         var glow=new StandardMaterial3D{AlbedoColor=new("a9d8c6"),EmissionEnabled=true,Emission=new("7fe0c0"),EmissionEnergyMultiplier=.35f,Roughness=.7f};var stem=GardenSurfaceMaterials.Decor(new("e6e0cc"));

@@ -2248,3 +2248,6 @@ Caretaker: Every house is for everybody. They sleep wherever they like, and the 
 Enjoyed a walk through the village.	村をさんぽして、たのしかった。
 Enjoyed watching the sky over the village.	村の空をながめて、たのしかった。
 Enjoyed sitting quietly and looking around the village.	しずかにすわって、村をながめて、たのしかった。
+Research Centre	研究センター
+Village Office	村役場
+Laboratory	研究室

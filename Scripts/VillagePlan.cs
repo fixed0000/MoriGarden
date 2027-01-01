@@ -24,13 +24,15 @@ internal static class VillagePlan
     internal static readonly Transform3D Slab=new(new Basis(Vector3.Up,.9f),new(-7.6f,0,14.6f));
     internal static readonly Vector3 GreatTree=new(-25.2f,0,19.4f);
     internal static readonly Transform3D Workshop=new(new Basis(Vector3.Up,-.35f),new(19.4f,0,-20.6f));
+    // The people's own house: the round hall is its middle, the door looks at the square.
+    internal static readonly Transform3D Centre=new(new Basis(Vector3.Up,-2.837f),new(11,0,22.5f));
     internal const float Aqueduct=27;
     internal static readonly (float X,float Wide,float High)[] Niches={(-4.5f,1.25f,.95f),(-1.5f,1.1f,.85f),(1.5f,1.5f,1.05f),(4.5f,1.15f,.9f)};
     internal static readonly (float X,float Wide)[] HallNiches={(-5.0f,1.25f),(-3.2f,1.1f),(-1.0f,1.35f),(1.2f,1.15f),(3.2f,1.3f),(5.1f,1.1f)};
     internal static readonly (Vector2 At,float Dwarf)[] Orchard={(new(-9.2f,20.4f),0.64f),(new(-13.4f,20.8f),0.58f),(new(-17.2f,22.6f),0.67f),(new(-5.4f,24.2f),0.56f),(new(-10.4f,25.0f),0.69f),
         (new(-15,26.8f),0.59f),(new(-6.8f,28.6f),0.62f),(new(-20.4f,26.0f),0.55f),(new(-10.4f,13.0f),0.51f)};
     // Ground kept free for what the people may build one day.
-    internal static readonly (Vector2 At,Vector2 Size,float Yaw)[] Plots={(new(-27.2f,-9),new(7.5f,9),.25f),(new(20.5f,24),new(9,6.5f),.5f)};
+    internal static readonly (Vector2 At,Vector2 Size,float Yaw)[] Plots={(new(-27.2f,-9),new(7.5f,9),.25f)};
 
     internal static Vector3 In(Transform3D house,float x,float z)=>house*new Vector3(x,0,z);
     internal static Vector3 Round(float turn,float far)=>Tower+new Vector3(MathF.Sin(TowerDoor+turn),0,MathF.Cos(TowerDoor+turn))*far;
@@ -46,8 +48,9 @@ internal static class VillagePlan
     }
     internal static readonly NaturalWaterBody Water=new("VillageSpring",new(Pool.X-7,Pool.Y-7,14,14),-.10f,Relief,Area:p=>p.DistanceTo(Pool)<PoolRadius+1.4f);
     // The floor under a point: the hall stands on its old plinth, two ramps lead up to it.
-    internal static float Floor(float x,float z)
+    internal static float Floor(float x,float z,float y=0)
     {
+        if(x>0 && z>14){var l=Centre.AffineInverse()*new Vector3(x,0,z);if(l.X is >-11.4f and <5 && MathF.Abs(l.Z)<5)return VillageCentre.Floor(l,y);}
         float hx=x-Hall.Origin.X,hz=z-Hall.Origin.Z;
         if(MathF.Abs(hx)<7.7f && hz is <6.1f and >-5.4f)return Plinth;
         foreach(var r in Ramps)if(MathF.Abs(x-r.X)<r.Wide*.5f && z>=RampTop && z<r.Foot)return Plinth*(r.Foot-z)/(r.Foot-RampTop);
@@ -55,12 +58,12 @@ internal static class VillagePlan
     }
     internal const float RampTop=-12.4f;
     internal static readonly (float X,float Wide,float Foot)[] Ramps={(-1.6f,2.5f,-9.5f),(5.2f,1.5f,-9.9f)};
-    internal static Vector3 On(float x,float z)=>new(x,Floor(x,z),z);
+    internal static Vector3 On(float x,float z,float y=0)=>new(x,Floor(x,z,y),z);
     internal static Vector3 Keep(Vector3 at)
     {
-        if(at.Z>0 && MathF.Abs(at.X)<3.4f)return On(at.X,MathF.Min(at.Z,35.5f));
+        if(at.Z>0 && MathF.Abs(at.X)<3.4f)return On(at.X,MathF.Min(at.Z,35.5f),at.Y);
         var flat=new Vector2(at.X,at.Z);if(flat.Length()>Radius)flat=flat.Normalized()*Radius;
-        return On(flat.X,flat.Y);
+        return On(flat.X,flat.Y,at.Y);
     }
     internal static readonly NavigationContext Ground=new(false,new Rect2(-31,-31,62,66),Water:p=>Water.Depth(new(p.X,p.Z))>.05f || new Vector2(p.X,p.Z).Length()>Radius+1 && MathF.Abs(p.X)>3.4f);
 
@@ -100,6 +103,15 @@ internal static class VillagePlan
         N("east-out",new(10.4f,0,1.2f));W("east","east-out","bank","meadow","south");W("meadow","meadow-far","arch-south");P("arch-south","arch-south",new(27.2f,0,15.5f));
         N("yard",new(11.6f,0,-14.4f));N("workshop",In(Workshop,1.2f,3.6f));N("behind",new(23.9f,0,-14.6f));W("half-low-out","yard","workshop","behind");W("plank","yard");P("arch-north","behind",new(27.2f,0,-14.5f));P("workshop","workshop",In(Workshop,1.2f,.7f),bed:false);
         N("path",new(0,0,14));N("path-south",new(.5f,0,21));N("arrival",new(0,0,28.5f));W("south","path","path-south","arrival");W("path","meadow");W("path","slab");W("path-south","grove-east");
+        // The research centre: hall, laboratory, and up the stair to the small home.
+        void L(string name,float x,float z,float y=0){names[name]=nodes.Count;nodes.Add(On(In(Centre,x,z).X,In(Centre,x,z).Z,y));}
+        void S(string id,string node,float x,float z,float y=0){var at=In(Centre,x,z);places.Add(new(id,names[node],On(at.X,at.Z,y),true,true));}
+        L("centre-out",0,6.9f);L("centre-door",0,3.0f);L("centre-east",2.2f,1.5f);L("centre-low-out",3.7f,4.9f);L("centre-low-in",1.75f,2.4f);L("centre-west",-2.45f,.75f);L("lab-door",-3.5f,0);L("lab",-6.0f,-.05f);L("lab-west",-8.6f,.45f);L("lab-back",-7.0f,-2.1f);L("lab-low-in",-5.7f,1.15f);L("lab-low-out",-5.7f,3.6f);
+        W("meadow","centre-out","centre-door","centre-east","centre-low-in","centre-low-out");W("centre-low-in","centre-door","centre-west","lab-door","lab","lab-west");W("lab","lab-back");W("lab","lab-low-in","lab-low-out");
+        var foot=VillageCentre.At(2.08f,3.35f);L("stair-foot",foot.X,foot.Z);W("centre-east","stair-foot");string last="stair-foot";
+        foreach(int turn in new[]{141,158,175,192,209,226,243,257}){var at=VillageCentre.At(turn*MathF.PI/180,3.55f);L("stair-"+turn,at.X,at.Z,VillageCentre.Up*.8f);W(last,"stair-"+turn);last="stair-"+turn;}
+        L("balcony",-3.45f,.0f,VillageCentre.Up);L("home-door",-5.35f,0,VillageCentre.Up);L("home",-6.35f,-1.35f,VillageCentre.Up);W(last,"balcony","home-door","home");
+        var rest=VillageCentre.At(73*MathF.PI/180,3.35f);S("centre-hall","centre-east",rest.X,rest.Z);S("centre-lab","lab-back",-8.9f,-2.25f);S("centre-home","home",-6.35f,-2.55f,VillageCentre.Up);
         return new(nodes.ToArray(),ways.ToArray(),places.ToArray(),names);
     }
     // Who sits down to look about looks out of the window, or over the spring, or back to the open place.
@@ -117,6 +129,7 @@ internal static class VillagePlan
         for(int i=0;i<4;i++)yield return (In(Hall,-4.5f+i*3,0)+Vector3.Up*6.2f,4.8f);
         yield return (Tower+Vector3.Up*6.4f,4.9f);yield return (In(Half,-2.3f,0)+Vector3.Up*4.9f,3.3f);
         yield return (In(Ruin,-1.4f,-1.2f)+Vector3.Up*2.9f,1.8f);yield return (Slab.Origin+Vector3.Up*1,1.4f);yield return (In(Workshop,0,0)+Vector3.Up*3.2f,2.7f);
+        yield return (Centre.Origin+Vector3.Up*9.0f,5.4f);foreach(float x in new[]{-5.6f,-7.6f,-9.6f})yield return (In(Centre,x,-.8f)+Vector3.Up*6.8f,3.2f);
         foreach(var n in Niches)yield return (In(OldWall,n.X,.3f)+Vector3.Up*3.4f,.8f);
         yield return (new(27,5.4f,15.5f),1.9f);yield return (new(27,5.4f,-14.5f),1.9f);yield return (new(-23.4f,1.3f,18.8f),1.3f);
     }

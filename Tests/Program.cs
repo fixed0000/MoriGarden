@@ -235,7 +235,7 @@ var villageRoundTrip=SaveStore.Snapshot(villageState);
 Check(villageIds.Length==4 && villageState.GardenEggs.Count==originalEggSlots &&
     villageRoundTrip.VillageResidents!.Select(local=>local.Id).SequenceEqual(villageIds),
     "Village resident IDs survive a snapshot without taking player roster slots");
-Check(LeisureDestinationCatalog.Village.Count==10 && LeisureDestinationCatalog.Village.All(d=>d.Area==WorldCatalog.Village && LeisureDestinationCatalog.Find(d.Id)==d) &&
+Check(LeisureDestinationCatalog.Village.Count==11 && LeisureDestinationCatalog.Village.All(d=>d.Area==WorldCatalog.Village && LeisureDestinationCatalog.Find(d.Id)==d) &&
     LeisureDestinationCatalog.HasArea(WorldCatalog.Village) && LeisureDestinationCatalog.All.Count==8,
     "The village has its own walks and seats; those of Mori Garden are unchanged");
 var villageWalk=new TamagochiMemory();
