@@ -60,6 +60,13 @@ public partial class GardenGame
             for (int i=0;i<3;i++)
                 world.AddChild(new FruitTree { IsFeeder=true,Position=new(-5.46f+i*.46f,.37f,4) });
         if (!LivingGarden) return;
+        if(zone==GardenZone.Village)
+        {
+            foreach(var local in TamagochiVillage.Residents(pet))
+                AddResidentNode(local, VillageArt.Keep(new(local.X, 0, local.Z)));
+            world.GetNode<VillageCaretaker>("TamagochiVillage/VillageCaretaker").Watch(GardenResidents);
+            return;
+        }
         foreach (var egg in pet.GardenEggs)
             if (LivesHere(egg) && !TamagochiAcademy.AtSchool(pet,egg.Id)) // G.3A: a pupil has no garden body until collected
                 AddResidentNode(egg,zone==GardenZone.MarbleIsle ? MarbleIsle.Keep(new(egg.X,0,egg.Z),strict:true) : GardenArt.RelocateFromRear(new(egg.X,egg.Y,egg.Z)));
@@ -82,11 +89,13 @@ public partial class GardenGame
         residentsToPlace.Add((node,2));
         return node;
     }
-    // The two gardens with residents, and who lives in the one around the player.
-    private bool LivingGarden=>zone is GardenZone.Garden or GardenZone.MarbleIsle;
+    // Each residential area supplies its own roster.
+    private bool LivingGarden=>zone is GardenZone.Garden or GardenZone.MarbleIsle or GardenZone.Village;
     private bool LivesHere(GardenEggState record)=>record.Home==(zone==GardenZone.MarbleIsle ? WorldCatalog.Isle : null);
     private static Vector3 ResidentHome(PetState owner,GardenEggState record)
     {
+        if(TamagochiVillage.Homes.FirstOrDefault(home=>home.Id==record.Id) is {} villageHome)
+            return WorldTravel.Point(TamagochiVillage.Threshold(villageHome));
         if(MarbleIsle.Here){float turn=.35f+(record.Slot ?? Math.Max(0,owner.GardenEggs.IndexOf(record)))*.52f;return new(MathF.Sin(turn)*8.7f,0,MathF.Cos(turn)*8.7f);}
         int slot=record.Slot ?? Math.Max(0,owner.GardenEggs.IndexOf(record));
         return new(-2-(slot%4)*.85f,0,6+(slot/4)*.95f);
@@ -112,7 +121,7 @@ public partial class GardenGame
 
     // U.8.5в: the Tamagochi the hands can take: one that acts or an egg (not a cocoon), not in flight, paired
     // or in the machine, within reach (an egg a little farther). The same rule for every Tamagochi.
-    private TamagochiInteractionLayer? NearbyTamagochi() => GardenTamagochi().Where(tamagochi=>!tamagochi.InMachine && tamagochi.Handoff==null)
+    private TamagochiInteractionLayer? NearbyTamagochi() => GardenTamagochi().Where(tamagochi=>!TamagochiVillage.Owns(tamagochi.Id) && !tamagochi.InMachine && tamagochi.Handoff==null)
         .Where(tamagochi=>(tamagochi.State?.CanAct==true || !tamagochi.Hatched) && !tamagochi.InFlight && !courtship.IsPaired(tamagochi.Body) &&
             player.Position.DistanceTo(tamagochi.Body.Position)<(tamagochi.Hatched ? 2.2f : 2.6f))
         .OrderBy(tamagochi=>player.Position.DistanceSquaredTo(tamagochi.Body.Position)).FirstOrDefault();

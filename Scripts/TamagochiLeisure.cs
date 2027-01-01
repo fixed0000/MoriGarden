@@ -10,16 +10,16 @@ internal static class LeisureAreas
 {
     internal static bool Coastal(string? area)=>area==LeisureDestinationCatalog.CoastalArea;
     // Mori Garden with its pond, trees and landmarks.
-    internal static bool Landmarks(string? area)=>!Coastal(area) && area!=WorldCatalog.Isle;
+    internal static bool Landmarks(string? area)=>!Coastal(area) && area is not (WorldCatalog.Isle or WorldCatalog.Village);
     internal static NavigationContext Context(string? area)=>Coastal(area) ? NavigationContext.Coast : NavigationContext.Garden;
-    internal static Vector3 Ground(string area,WorldPoint p)=>Coastal(area) ? new(p.X,CoastalCove.Height(p.X,p.Z),p.Z) : new(p.X,p.Y,p.Z);
+    internal static Vector3 Ground(string area,WorldPoint p)=>Coastal(area) ? new(p.X,CoastalCove.Height(p.X,p.Z),p.Z) : area==WorldCatalog.Village ? VillagePlan.On(p.X,p.Z) : new(p.X,p.Y,p.Z);
     // Leisure starts from ordinary ground: in the garden not from ledges or the mountain,
     // at the coast from the beach itself (not on a rock and not in the water).
     internal static bool OnGround(string? area,Vector3 at)=>Coastal(area)
         ? at.Y-CoastalCove.Height(at.X,at.Z)<.2f && CoastalCove.Water.Depth(new(at.X,at.Z))<.02f
-        : at.Y<=.15f;
+        : area==WorldCatalog.Village ? Mathf.Abs(at.Y-VillagePlan.Floor(at.X,at.Z))<.15f : at.Y<=.15f;
     // Straight out across the water from this point of the beach.
-    internal static Vector3 SeaFocus(Vector3 from)=>MarbleIsle.Here ? MarbleIsle.SeaFocus(from) : new(CoastalCove.Shore(from.Z)-8,CoastalCove.SeaLevel+.15f,from.Z);
+    internal static Vector3 SeaFocus(Vector3 from)=>MarbleIsle.Here ? MarbleIsle.SeaFocus(from) : VillagePlan.Here ? VillagePlan.Look(from) : new(CoastalCove.Shore(from.Z)-8,CoastalCove.SeaLevel+.15f,from.Z);
 }
 
 // These are behavioral destinations only; no signs or markers are spawned.
@@ -107,6 +107,7 @@ internal sealed class TamagochiLeisure
         if(owner!=null){scores=TamagochiLeisurePreferenceScorer.Candidates(owner.History,area,allowed,recentRoute,recentSky);Publish();}
         return allowed.Length+(owner!=null && TamagochiObservationPolicy.Probability(owner)>0 ? Observation.Targets(actor).Count : 0)+(owner!=null ? Singing.Targets(owner)+Drawing.Targets(owner)+Dancing.Targets(owner) : 0);
     }
+    private int lead;
     private static bool Supported(CharacterBody3D actor,Vector3 at)
     {
         var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.6f,at-Vector3.Up*.3f,1));
@@ -127,10 +128,12 @@ internal sealed class TamagochiLeisure
         if(double.IsFinite(now) && reachability.TryGetValue(id,out var cached) && cached.Area==zone && now>=cached.Seconds &&
             now-cached.Seconds<ReachabilityCacheSeconds && cached.At.DistanceTo(actor.Position)<2.5f)return cached.Ids;
         var context=LeisureAreas.Context(zone);
+        // Where there are houses the way to the first stop leads from node to node through the doors.
+        var ways=GroundMap.For(zone)?.From(actor,context);
         var ids=LeisureDestinationCatalog.For(zone).Where(d=>
         {
             var at=d.Points.Select(p=>LeisureAreas.Ground(zone,p)).ToArray();
-            return at.All(p=>Supported(actor,p)) && Passable(actor,at,context);
+            return at.All(p=>Supported(actor,p)) && (ways!=null ? ways(at[0])!=null : Passable(actor,at,context));
         }).Select(d=>d.Id).ToArray();
         reachability[id]=(now,actor.Position,zone,ids);
         return ids;
@@ -209,7 +212,7 @@ internal sealed class TamagochiLeisure
             lifecycle!.AddCleanup(action,()=>Cleanup(currentArt!()));
             binding.Confirm(action,TamagochiActionPhase.Approaching);
         }
-        kind=type;destinationArea=destinationZone;points=at;waypoint=0;goal=points[0];pause=elapsed=restTime=0;steer.ClearRoute("leisure action changed");
+        kind=type;destinationArea=destinationZone;points=at;waypoint=lead=0;goal=points[0];pause=elapsed=restTime=0;steer.ClearRoute("leisure action changed");
         habitSession=System.Guid.NewGuid().ToString("N");currentId=id;startArea=area;LastFailureReason="";Publish();
         return true;
     }
@@ -328,6 +331,7 @@ internal sealed class TamagochiLeisure
             Publish();
             if(choice==null)return false;
             if(!Begin(LeisureDestinationCatalog.Find(choice.Id)!,decision.Decision))return false;
+            if(GroundMap.For(Zone)?.Way(actor,points[0],LeisureAreas.Context(Zone)) is {Length:>1} way){lead=way.Length-1;points=way[..^1].Concat(points).ToArray();goal=points[0];}
         }
         elapsed+=dt;
         if (elapsed>300) { LastFailureReason="Leisure route timed out";Cancel(art); return false; }
@@ -353,10 +357,12 @@ internal sealed class TamagochiLeisure
         }
         // The authored itinerary owns its stops and pauses. The shared
         // walker handles each leg and any intermediate obstacle detour.
-        if(Flat(goal-actor.Position)<.24f && Mathf.Abs(goal.Y-actor.Position.Y)<.6f)
+        if(Flat(goal-actor.Position)<(waypoint<lead ? .32f : .24f) && Mathf.Abs(goal.Y-actor.Position.Y)<.6f)
         {
+            // A corner on the way to the first stop: no pause there.
+            if(waypoint<lead){goal=points[++waypoint];steer.ClearRoute("leisure waypoint reached");return true;}
             pause=sky ? 24 : view ? ViewDuration(state) : 1.3f+GD.Randf()*1.4f;
-            individual?.Progress(routeAction,TamagochiActionPhase.Executing,sky ? "Watching the sky" : view ? "Resting by the sea" : "Itinerary stop",Interruptibility);
+            individual?.Progress(routeAction,TamagochiActionPhase.Executing,sky ? "Watching the sky" : view ? area==WorldCatalog.Village ? "Sitting and looking around" : "Resting by the sea" : "Itinerary stop",Interruptibility);
             if(view){look=LeisureAreas.SeaFocus(actor.Position);restTime=0;}
             steer.ClearRoute("leisure waypoint reached");
             return true;

@@ -57,6 +57,7 @@
     <Compile Include="../Scripts/PetState.Wear.cs" Link="PetState.Wear.cs" />
     <Compile Include="../Scripts/SaveIntegrity.cs" Link="SaveIntegrity.cs" />
     <Compile Include="../Scripts/SaveStore.cs" Link="SaveStore.cs" />
+    <Compile Include="../Scripts/TamagochiVillage.cs" Link="TamagochiVillage.cs" />
     <Compile Include="../Scripts/WorldCatalog.cs" Link="WorldCatalog.cs" />
     <Compile Include="../Scripts/ExpeditionRoster.cs" Link="ExpeditionRoster.cs" />
     <Compile Include="../Scripts/ExpeditionJournal.cs" Link="ExpeditionJournal.cs" />

@@ -39,7 +39,7 @@ internal sealed class TamagochiRest
     // U.6: this executor reports its logical phase to the shared rest cycle of the Tamagochi it serves;
     // the cycle alone decides whether that Tamagochi is physiologically asleep.
     private PetState? sleeper;
-    private void Report(PetState tamagochi,TamagochiRestPhase phase){sleeper=tamagochi;tamagochi.RestCycle.Enter(this,TamagochiRestKind.Sleep,phase,GroundRest ? "ground" : "bed slot "+slot);}
+    private void Report(PetState tamagochi,TamagochiRestPhase phase){sleeper=tamagochi;tamagochi.RestCycle.Enter(this,TamagochiRestKind.Sleep,phase,NestId!=null ? "nest "+NestId : GroundRest ? "ground" : "bed slot "+slot);}
     // Natural wake: the place is released at once, the action ends after the rising (FinishWake).
     internal void Wake(PetState? tamagochi=null)
     {
@@ -76,7 +76,7 @@ internal sealed class TamagochiRest
     public void Request(Vector3 actor,TamagochiDecision? decision=null)
     {
         if (Requested || spotReservation!=null) return;
-        GroundRest=false;LastFailureReason="";
+        GroundRest=false;LastFailureReason="";detour.GardenLandmarks=true;detour.ContextOverride=null;
         float nearest=float.MaxValue;
         for (int i=0;i<Slots.Length;i++)
         {
@@ -115,6 +115,26 @@ internal sealed class TamagochiRest
         GroundRest=true;LastFailureReason="";approach=destination=actor.Position;hop=0;landed=true;settling.Cancel();timeout=35;Requested=true;ConfirmApproach();return true;
     }
 
+    // A place to sleep in an area with houses: a nest or a low bed it can walk to, mostly the nearest, a little
+    // the one it likes best. Nobody has to sleep alone and no place belongs to anybody.
+    private System.Collections.Generic.Queue<Vector3>? way;
+    private string spoiled="";
+    internal string? NestId { get; private set; }
+    internal bool RequestNest(CharacterBody3D actor,string area,TamagochiDecision? decision=null)
+    {
+        if(Requested || spotReservation!=null || GroundMap.For(area) is not {} map)return false;
+        ResourceKey Key(string id)=>Spaces.Key(area,"Nest",id);
+        string me=TamagochiId ?? "rest fixture";
+        var choice=map.Reach(actor,LeisureAreas.Context(area),p=>p.Bed && p.Id!=spoiled && Spaces.Find(Key(p.Id))==null,34)
+            .OrderBy(p=>p.Far-7*TamagochiCreativeSkills.Individual(me,"nest/"+p.Place.Id)).FirstOrDefault(p=>GroundMap.Free(actor,p.Place.Spot));
+        if(choice.Place==null || !Plan("Nest "+choice.Place.Id,decision))return false;
+        var request=new ResourceRequest(Key(choice.Place.Id),Valid:()=>GodotObject.IsInstanceValid(actor) && actor.IsInsideTree() && !actor.IsQueuedForDeletion());
+        spotReservation=action==null ? Spaces.Acquire(request,Spaces.Begin(me,nameof(TamagochiRest))) : Spaces.AcquireForAction(request,individual!.Lifecycle,action);
+        if(spotReservation==null){FailStart();return false;}
+        groundRegistry=Spaces;NestId=choice.Place.Id;way=new(choice.Way);
+        detour.GardenLandmarks=false;detour.ContextOverride=LeisureAreas.Context(area);GroundRest=false;LastFailureReason="";approach=way.Dequeue();destination=choice.Place.Spot;hop=0;landed=true;settling.Cancel();walk.Reset();timeout=30+choice.Far*2.2f;Requested=true;ConfirmApproach();return true;
+    }
+
     public void Cancel(TamagochiActionOutcome outcome=TamagochiActionOutcome.Cancelled,string reason="Rest interrupted")
     {
         Requested=false; hop=0; settling.Cancel(); fallingFromRest=false; detour.ClearRoute("rest released");
@@ -125,7 +145,7 @@ internal sealed class TamagochiRest
     private void ReleasePlace()
     {
         if(spotReservation!=null)(groundRegistry ?? Spaces).Release(spotReservation);
-        spotReservation=null;groundRegistry=null;
+        spotReservation=null;groundRegistry=null;way=null;NestId=null;
         slot=-1;
     }
 
@@ -194,10 +214,17 @@ internal sealed class TamagochiRest
             walk.Step(actor,route,tamagochi,false,water,dt,true,out _);
             Report(tamagochi,TamagochiRestPhase.Approaching);
             if(ground && detour.Track(actor,target,true,dt,TamagochiWalkingPace.Evaluate(tamagochi.Run,tamagochi.RunAbility,false),.19f)==WanderStatus.Failed)
-            {LastFailureReason="Rest approach blocked";Cancel(TamagochiActionOutcome.ExecutionFailed,LastFailureReason);return false;}
+            {LastFailureReason="Rest approach blocked";if(NestId is {} id)spoiled=id;Cancel(TamagochiActionOutcome.ExecutionFailed,LastFailureReason);return false;}
             if (route.LengthSquared()>.01f)
                 actor.Rotation=new(0,Mathf.LerpAngle(actor.Rotation.Y,Mathf.Atan2(route.X,route.Z),1-Mathf.Exp(-9*dt)),0);
             return true;
+        }
+        if(way!=null)
+        {
+            detour.ClearRoute("nest way");
+            if(way.Count>0){approach=way.Dequeue();return true;}
+            // In the nest it lies down where it stands.
+            way=null;spoiled="";GroundRest=true;return true;
         }
         if (hop<=0)
         {

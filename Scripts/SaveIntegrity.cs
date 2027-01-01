@@ -52,11 +52,24 @@ internal static class SaveIntegrity
                 throw new ArgumentException("Invalid saved lineage. Existing Tamagochi were kept.");
             if(egg.Tamagochi!=null)Validate(egg.Tamagochi,depth+1);
         }
+        if(pet.VillageResidents!=null)
+        {
+            if(depth!=0 || pet.VillageResidents.Count>TamagochiVillage.Homes.Length)
+                throw new ArgumentException("Invalid village roster. Existing Pets were kept.");
+            foreach(var local in pet.VillageResidents)
+            {
+                if(local==null || !TamagochiVillage.Owns(local.Id) || !ids.Add(local.Id) ||
+                    local.Home!=WorldCatalog.Village || !local.Hatched || local.Tamagochi==null ||
+                    !float.IsFinite(local.X) || !float.IsFinite(local.Y) || !float.IsFinite(local.Z))
+                    throw new ArgumentException("Invalid village resident. Existing Pets were kept.");
+                Validate(local.Tamagochi,depth+1);
+            }
+        }
         if(depth==0)TamagochiGenome.Settle(pet);
         foreach(var shell in pet.GardenEggShells)
         foreach(var half in new[]{shell.Lower,shell.Upper})
             if(half?.OwnerId is {} owner && (!ids.Contains(owner) || half.WornAtSeconds>pet.GardenSeconds ||
-                (owner=="main" ? pet.IsEgg : pet.GardenEggs.First(e=>e.Id==owner).Tamagochi is not {IsEgg:false})))
+                (owner=="main" ? pet.IsEgg : pet.GardenEggs.Concat(pet.VillageResidents ?? new()).First(e=>e.Id==owner).Tamagochi is not {IsEgg:false})))
                 throw new ArgumentException("Invalid eggshell owner or equipped time. Existing garden was kept.");
     }
 }

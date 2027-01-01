@@ -32,6 +32,7 @@ public partial class GardenGame
         ["coastal-cove"]=("Coastal Cove","The tide leaves something new every day.",new[]{Take(-16,8.5f,-18,0,0,4,-10,5.4f,-14,2,0,6,3.4f),Take(-6,1.1f,2,4,.5f,14,0,1.3f,4,6,.5f,16,2.8f)}),
         [WorldCatalog.Academy]=("Tamagochi Academy","Songs, dances, drawings, and a doctor who listens.",new[]{Take(3.6f,2.6f,-7.4f,-1,1,3,1.4f,2.2f,-5,0,1,5,3.2f),Take(2.6f,1.7f,.6f,-1,.9f,5,.6f,1.6f,1.4f,-.6f,.95f,6,2.6f)}),
         [WorldCatalog.Isle]=("Marble Isle","Old stone, clear water, dolphins at dusk.",new[]{Take(-17,14,-21,0,0,1,-10,8,-19,0,1,1,3.6f),Take(4.6f,2.2f,-7.4f,0,2.1f,0,7.4f,2.4f,-3.4f,0,1.9f,1,2.8f,50)}),
+        [WorldCatalog.Village]=("Tamagochi Village","Small footprints lead in under the old walls.",new[]{Take(4,15,31,0,0,-4,1.5f,7.5f,22,0,.5f,-8,3.8f),Take(-8.4f,1.5f,5.4f,-17,.7f,9,-9.8f,1.3f,7.0f,-18,.6f,9.6f,2.8f)}),
         [WorldCatalog.Meadow]=("Windfall Meadow","The wind decides what you find here.",new[]{Take(14,16,44,-10,4,-8,4,11,36,-14,5,-14,3.8f),Take(-6,2.2f,18,-3,1.5f,-6,0,1.9f,15,3,2,-16,2.8f)}),
         [WorldCatalog.Greenhouse]=("Forgotten Greenhouse","Somebody left in a hurry. The plants did not.",new[]{Take(3.4f,3.4f,14,0,1.4f,0,1.6f,2.4f,10,0,1.6f,-4,3.4f),Take(-3,1.2f,3,0,1.6f,-5,-1.4f,1.5f,1,.6f,1.8f,-7,2.6f)}),
         [WorldCatalog.Birches]=("Whisper Birches","Walk softly. Somebody small lives here.",new[]{Take(1.6f,2.3f,20.5f,0,1.6f,8,.6f,1.9f,15.5f,-.6f,1.5f,2,3.4f),Take(-1.6f,1.5f,7.5f,2,1.4f,-4,-.4f,1.6f,3.8f,2.6f,1.6f,-8,2.8f)}),

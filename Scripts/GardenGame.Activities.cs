@@ -89,6 +89,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
     {
         point.Y = 0;
         if (area==GardenZone.Expedition) return point; // Physical cliffs bound expedition terrain.
+        if (area==GardenZone.Village) return VillageArt.Keep(point);
         if (area==GardenZone.MarbleIsle)return MarbleIsle.Keep(point);
         if (area==GardenZone.CoastalCove)
         {
@@ -118,7 +119,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         Vector3 offset = point-center; offset.Y=0;
         return offset.Length() >= radius ? point : center + (offset.LengthSquared() < .001f ? Vector3.Right : offset.Normalized()) * radius;
     }
-    private bool GardenActivitiesEnabled=>!navigationWanderOnly && zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle;
+    private bool GardenActivitiesEnabled=>!navigationWanderOnly && zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle or GardenZone.Village;
     private void RebindGardenExecutors(string id,PetState updated)
     {
         if(!GardenActivitiesEnabled)return;

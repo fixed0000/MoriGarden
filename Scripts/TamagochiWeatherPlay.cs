@@ -60,10 +60,19 @@ internal sealed class TamagochiWeatherPlay
     }
     private static float Flat(Vector3 v)=>new Vector2(v.X,v.Z).Length();
     // Under a tree close by, on the side it comes from.
+    private Queue<Vector3>? way;private float walk;
     private Vector3? Roof(CharacterBody3D actor)
     {
+        way=null;walk=0;
         if(world==null || !GodotObject.IsInstanceValid(world))return null;
         var context=LeisureAreas.Context(area);
+        // Among houses: in under the nearest roof, through the door.
+        if(GroundMap.For(area) is {} map)
+        {
+            var dry=map.Reach(actor,context,p=>p.Roof,26).OrderBy(p=>p.Far-4*TamagochiCreativeSkills.Individual(id,"roof/"+p.Place.Id)).FirstOrDefault(p=>p.Far<.3f || GroundMap.Free(actor,p.Place.Spot));
+            if(dry.Place==null)return null;
+            way=new(dry.Way);walk=dry.Far;return dry.Place.Spot;
+        }
         foreach(var at in Roofs(world).Where(p=>Flat(p-actor.Position)<17).OrderBy(p=>Flat(p-actor.Position)).Take(4))
             for(int i=0;i<5;i++)
             {
@@ -85,16 +94,17 @@ internal sealed class TamagochiWeatherPlay
     {
         if(!Active)return;
         time+=dt;total+=dt;
-        if(total>95 || state.Energy<=15 || motion.Airborne || motion.IsSwimmingAt(actor)){Cancel(art,"Something more important",TamagochiActionOutcome.ExecutionFailed);return;}
+        if(total>95+walk*.8f || state.Energy<=15 || motion.Airborne || motion.IsSwimmingAt(actor)){Cancel(art,"Something more important",TamagochiActionOutcome.ExecutionFailed);return;}
         if(Now==Part.Go)
         {
             if(Flat(goal-actor.Position)<.28f){Enter(art,Part.Bear);Shelters++;}
             else
             {
-                var aim=route.Next(actor,goal);var toward=aim-actor.Position;toward.Y=0;toward=TamagochiMotion.AvoidNeighbors(actor,route.Steer(actor,toward,dt));
+                while(way is {Count:>0} && Flat(way.Peek()-actor.Position)<.3f){way.Dequeue();route.ClearRoute("next corner");}
+                var aim=route.Next(actor,way is {Count:>0} ? way.Peek() : goal);var toward=aim-actor.Position;toward.Y=0;toward=TamagochiMotion.AvoidNeighbors(actor,route.Steer(actor,toward,dt));
                 bool moved=motion.Step(actor,toward,state,true,false,dt,false,out _);gait+=dt*Mathf.Clamp(motion.GroundSpeed*9,4,19);
                 ImportedTamagochi.MovePose(art,gait,moved,false,false,motion.Sprinting,false,false);
-                if(time>16 || route.Track(actor,aim,true,dt,TamagochiWalkingPace.Evaluate(state.Run,state.RunAbility,true))==WanderStatus.Failed)Enter(art,Part.Bear);
+                if(time>16+walk*.8f || route.Track(actor,aim,true,dt,TamagochiWalkingPace.Evaluate(state.Run,state.RunAbility,true))==WanderStatus.Failed)Enter(art,Part.Bear);
                 return;
             }
         }
@@ -145,7 +155,7 @@ internal sealed class TamagochiWeatherPlay
                     _=>new[]{TamagochiFindGesture.Yawn,TamagochiFindGesture.Shrug}
                 };
                 Pose(list[turn%list.Length],time,2.3f);
-                if(time>=2.3f){turn++;Again(art);if(Over || total>=(roofed ? 70 : length)){if(roofed)Enter(art,Part.After);else Finish(art,state);}}
+                if(time>=2.3f){turn++;Again(art);if(Over || total>=(roofed ? 70+walk*.8f : length)){if(roofed)Enter(art,Part.After);else Finish(art,state);}}
                 break;
             }
             default:

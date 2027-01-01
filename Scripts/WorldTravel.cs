@@ -11,11 +11,11 @@ internal sealed class WorldTravel
     private bool armed=true;
     public string AreaId(GardenZone zone) => zone switch {
         GardenZone.Garden=>"garden",GardenZone.Lobby=>"plaza",GardenZone.Stadium=>"stadium",
-        GardenZone.CoastalCove=>"coastal-cove",GardenZone.MarbleIsle=>WorldCatalog.Isle,GardenZone.Academy=>WorldCatalog.Academy,_=>ExpeditionArea };
+        GardenZone.CoastalCove=>"coastal-cove",GardenZone.MarbleIsle=>WorldCatalog.Isle,GardenZone.Academy=>WorldCatalog.Academy,GardenZone.Village=>WorldCatalog.Village,_=>ExpeditionArea };
     public static Vector3 Point(WorldPoint p) => new(p.X,p.Y,p.Z);
     public static GardenZone Zone(string id) => id switch {
         "garden"=>GardenZone.Garden,"plaza"=>GardenZone.Lobby,"stadium"=>GardenZone.Stadium,
-        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Isle=>GardenZone.MarbleIsle,WorldCatalog.Academy=>GardenZone.Academy,_=>GardenZone.Expedition };
+        "coastal-cove"=>GardenZone.CoastalCove,WorldCatalog.Isle=>GardenZone.MarbleIsle,WorldCatalog.Academy=>GardenZone.Academy,WorldCatalog.Village=>GardenZone.Village,_=>GardenZone.Expedition };
     public WorldRoute? Detect(GardenZone zone,Vector3 at,ExpeditionProgress progress)
     {
         WorldRoute? found=null;
@@ -34,6 +34,7 @@ internal sealed class WorldTravel
     public void Build(Node3D world,GardenZone zone,PetState save)
     {
         MarbleIsle.Here=zone==GardenZone.MarbleIsle;
+        VillagePlan.Here=zone==GardenZone.Village;GardenArt.PondEnabled=!VillagePlan.Here;
         WaterArt.CurrentExpeditionArea=ExpeditionArea;WaterArt.SiteWater=null;
         if (zone==GardenZone.Expedition) ExpeditionArt.Build(world,ExpeditionArea);
         else ZoneArt.Build(world,zone,save.GardenTrees);

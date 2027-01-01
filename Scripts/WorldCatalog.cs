@@ -15,6 +15,7 @@ public sealed class WorldCatalog
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
     public const string Academy="tamagochi-academy";
+    public const string Village="tamagochi-village";
     public const string Isle="marble-isle";
     public const string Cove="coastal-cove";
     public const string Birches="whisper-birches";
@@ -59,12 +60,15 @@ public sealed class WorldCatalog
     });
     // The whole world of the game.
     public static WorldCatalog Default { get; }=new(Flat.Areas.Values.Concat(new[]{
+        new WorldArea(Village,"Tamagochi Village",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Isle,"MARBLE ISLE",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Birches,"WHISPER BIRCHES",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),
         new WorldArea(SnowPass,"FIRST SNOW PASS",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),
         // Shut until the three fox lights are back in their lanterns (FoxfireMission).
         new WorldArea(Shrine,"HIDDEN SHRINE",WorldAreaKind.ExpeditionSite,Meadow)
     }),Flat.Routes.Concat(new[]{
+        new WorldRoute("plaza-village","plaza",Village,new(11.7f,0,0),new(0,0,28.5f),MathF.PI,1.30f),
+        new WorldRoute("village-plaza",Village,"plaza",new(0,0,34),new(8,0,0),-MathF.PI/2,1.30f),
         new WorldRoute("plaza-isle","plaza",Isle,new(0,0,11),new(0,0,-13.6f),Radius:1.35f),
         new WorldRoute("isle-plaza",Isle,"plaza",new(0,0,-17.2f),new(0,0,7.5f),MathF.PI),
         new WorldRoute("meadow-birches",Meadow,Birches,new(-44,1.69f,30),new(0,.03f,18),MathF.PI),

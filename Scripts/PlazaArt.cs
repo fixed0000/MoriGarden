@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 namespace Mori;
@@ -43,6 +44,8 @@ internal static class PlazaArt
         PortalArt.Build(root,ZoneArt.PlazaGardenGate,0,"Mori Garden",limestone with{View="garden"});
         PortalArt.Build(root,ZoneArt.PlazaCoastalGate,-Mathf.Pi/2,"Coastal Cove",limestone with{Masonry=new("d9c69c"),Tint=new("74aeb6"),View="coastal-cove"});
         PortalArt.Build(root,ZoneArt.PlazaIsleGate,Mathf.Pi,"Marble Isle",limestone with{Masonry=new("efece4"),Tint=new("8fc4d6"),View=WorldCatalog.Isle});
+        PortalArt.Build(root,WorldTravel.Point(WorldCatalog.Default.Routes.Single(route=>route.Id=="plaza-village").Entrance),
+            -Mathf.Pi/2,"Tamagochi Village",limestone with{Masonry=new("b29a74"),Tint=new("a7ad76")});
         PortalArt.Build(root,ZoneArt.PlazaStadiumPad,-Mathf.Pi/2,"Star Stadium",
             limestone with{Masonry=new("8d4a3c"),Tint=new("e0b65a"),CrownRatio=.78f,View="stadium"});
         // G.3A: the Tamagochi Academy, a warm timber arch on the west side.

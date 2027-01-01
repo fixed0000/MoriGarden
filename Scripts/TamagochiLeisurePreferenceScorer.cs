@@ -72,9 +72,9 @@ public static class TamagochiLeisurePreferenceScorer
         if(d==null || d.Area!=area)return false;
         string text=d.Type switch
         {
-            LeisureDestinationType.Route=>area==LeisureDestinationCatalog.Area ? "Enjoyed completing a garden walk." : area==WorldCatalog.Isle ? "Enjoyed a walk between the white columns." : "Enjoyed a walk along the shore.",
-            LeisureDestinationType.Sky=>"Enjoyed watching the sky in the garden.",
-            _=>"Enjoyed resting with a view of the sea.",
+            LeisureDestinationType.Route=>area==LeisureDestinationCatalog.Area ? "Enjoyed completing a garden walk." : area==WorldCatalog.Isle ? "Enjoyed a walk between the white columns." : area==WorldCatalog.Village ? "Enjoyed a walk through the village." : "Enjoyed a walk along the shore.",
+            LeisureDestinationType.Sky=>area==WorldCatalog.Village ? "Enjoyed watching the sky over the village." : "Enjoyed watching the sky in the garden.",
+            _=>area==WorldCatalog.Village ? "Enjoyed sitting quietly and looking around the village." : "Enjoyed resting with a view of the sea.",
         };
         return memory.Record(TamagochiMemoryKind.Pleasant,id,area,text,.55f,.55f,place:d.End);
     }

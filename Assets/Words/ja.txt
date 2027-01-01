@@ -2236,3 +2236,15 @@ Level {0:d}	レベル{0}
 talking	おしゃべり中
 ✓ {0}	✓ {0}
 ? {0}	? {0}
+Tamagochi Village	タマゴチの村
+TAMAGOCHI VILLAGE	タマゴチの村
+Small footprints lead in under the old walls.	ちいさな足あとが、古いかべの下へつづいている。
+Talk to the caretaker	村の世話人と話す
+E: Talk to the caretaker	E：村の世話人と話す
+Caretaker: Nobody built this for them. They found the old walls themselves: fruit, clean water and a dry corner.	世話人：だれかが建ててあげたんじゃない。古いかべは、あの子たちが自分で見つけたんだ。くだものと、きれいな水と、ぬれないすみっこをね。
+Caretaker: They carried in grass and leaves, and everything they liked. Look into the low niches, they still sleep there.	世話人：草や葉っぱや、すきなものを自分で運びこんだ。ひくいくぼみをのぞいてごらん。今もあそこでねているよ。
+Caretaker: We came much later. We mend a roof, clear a path, lay a ramp where the steps are too high.	世話人：わたしたちが来たのは、ずっとあと。屋根をなおして、道をあけて、段が高いところには坂をつけている。
+Caretaker: Every house is for everybody. They sleep wherever they like, and the village belongs to them.	世話人：どの家もみんなのもの。すきなところでねむる。村は、あの子たちのものだよ。
+Enjoyed a walk through the village.	村をさんぽして、たのしかった。
+Enjoyed watching the sky over the village.	村の空をながめて、たのしかった。
+Enjoyed sitting quietly and looking around the village.	しずかにすわって、村をながめて、たのしかった。

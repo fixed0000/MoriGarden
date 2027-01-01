@@ -20,7 +20,7 @@ public static class WeatherPlan
     public static DayPart PartOf(double seconds)=>(DayPart)Math.Clamp((int)(Since(seconds)/PartSeconds),0,Parts-1);
     // The gardens know every weather, the meadow its showers; the other places keep their clear sky.
     public static bool Changes(string area)=>Garden(area) || area==WorldCatalog.Meadow;
-    private static bool Garden(string area)=>area is "garden" or WorldCatalog.Cove or WorldCatalog.Isle;
+    private static bool Garden(string area)=>area is "garden" or WorldCatalog.Cove or WorldCatalog.Isle or WorldCatalog.Village;
 
     public static IReadOnlyList<PlannedSpell> Of(int seed,string area,long day)
     {

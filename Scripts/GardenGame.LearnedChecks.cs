@@ -53,6 +53,8 @@ public partial class GardenGame
             int[,] counts=new int[3,2],expected=new int[3,2];bool weightsMatch=true;string worstWeight="";
             string beforeRanking=JsonSerializer.Serialize(states.Select(s=>s.LearnedPreferences).ToArray());
             float Factor(int actor,string id)=>MathF.Pow(states[actor].LearnedPreferences.Multiplier(LearnedItemGroup.Toy,id,states[actor].History.Seconds),2);
+            // Since G.16 the mood of the moment has a say too; the sessions above changed it, so it is counted exactly.
+            float Mood(int actor,string id)=>MathF.Pow(TamagochiToyAutonomy.ToyMotivation(states[actor],false,id=="flute"),2);
             // Weights come from the real chooser's decision record; the draw is controlled (u=(seed+.5)/200),
             // so each choice must be exactly the one those weights give.
             (float Rattle,float Flute) ChooseTrial(int actor,int seed)
@@ -74,10 +76,10 @@ public partial class GardenGame
             for(int seed=0;seed<200;seed++)
             {
                 var w=new (float Rattle,float Flute)[3];for(int i=0;i<3;i++)w[i]=ChooseTrial(i,seed);
-                // Same geometry, personality and favourites: only the learned Bias may differ.
+                // Same geometry, personality and favourites: only the learned Bias and the mood may differ.
                 foreach(var (actor,id,mine,neutral,factor) in new[]{(0,"rattle",w[0].Rattle,w[2].Rattle,Factor(0,"rattle")),(0,"flute",w[0].Flute,w[2].Flute,Factor(0,"flute")),
                     (1,"flute",w[1].Flute,w[2].Flute,Factor(1,"flute")),(1,"rattle",w[1].Rattle,w[2].Rattle,Factor(1,"rattle"))})
-                    if(neutral<=0 || Math.Abs(mine/neutral-factor/Factor(2,id))>1e-3f){weightsMatch=false;worstWeight=$"{actor}/{id} {mine}/{neutral} vs {factor}";}
+                    if(neutral<=0 || Math.Abs(mine/neutral-factor/Factor(2,id)*Mood(actor,id)/Mood(2,id))>1e-3f){weightsMatch=false;worstWeight=$"{actor}/{id} {mine}/{neutral} vs {factor}";}
             }
             GD.Print($"LEARNED_CONTROLLED: counts {counts[0,0]}/{counts[0,1]} {counts[1,0]}/{counts[1,1]} {counts[2,0]}/{counts[2,1]} expected {expected[0,0]}/{expected[0,1]} {expected[1,0]}/{expected[1,1]} {expected[2,0]}/{expected[2,1]} factors rattle x{Factor(0,"rattle"):0.000} flute x{Factor(1,"flute"):0.000}");
             bool choicesMatch=Enumerable.Range(0,3).All(i=>counts[i,0]==expected[i,0] && counts[i,1]==expected[i,1]);
@@ -142,7 +144,7 @@ public partial class GardenGame
             float loadedFactor=MathF.Pow(loaded.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,"rattle",loaded.History.Seconds),2);
             if(!loadedChose || afterLoad.Target!=rattle || loadedFactor<=1 || loadedWeights==null ||
                 Math.Abs(loadedWeights.Single(x=>x.Key.StartsWith("rattle/")).Value/loadedWeights.Single(x=>x.Key.StartsWith("flute/")).Value-
-                    loadedFactor*MathF.Pow(2.15f/(2.15f*TamagochiToyAutonomy.TargetMultiplier(loaded,true,false)),2)/MathF.Pow(loaded.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,"flute",loaded.History.Seconds),2))>1e-3f)
+                    loadedFactor*MathF.Pow(TamagochiToyAutonomy.ToyMotivation(loaded,false,false)/TamagochiToyAutonomy.ToyMotivation(loaded,false,true),2)*MathF.Pow(2.15f/(2.15f*TamagochiToyAutonomy.TargetMultiplier(loaded,true,false)),2)/MathF.Pow(loaded.LearnedPreferences.Multiplier(LearnedItemGroup.Toy,"flute",loaded.History.Seconds),2))>1e-3f)
                 throw new Exception("Loaded experience did not affect the real target chooser");
             afterLoad.Cancel(friend,friendArt);
             string directory=Path.GetDirectoryName(savePath)!;

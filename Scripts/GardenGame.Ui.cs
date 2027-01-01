@@ -320,7 +320,7 @@ public partial class GardenGame
         friendArt=BuildLifeArt();
         var at=noExpeditionTeam ? new Vector3(-8,0,9) : new Vector3(location.PlayerX,location.PlayerY,location.PlayerZ);
         if (at.IsFinite()) player.Position=zone==GardenZone.Garden ? GardenArt.RelocateFromRear(at) :
-            zone==GardenZone.Expedition ? ExpeditionArt.RestorePosition(at,player,travel.ExpeditionArea) : zone==GardenZone.CoastalCove ? CoastalCove.Restore(at) : at;
+            zone==GardenZone.Expedition ? ExpeditionArt.RestorePosition(at,player,travel.ExpeditionArea) : zone==GardenZone.CoastalCove ? CoastalCove.Restore(at) : zone==GardenZone.Village ? VillageArt.Keep(at) : at;
         expeditionTeam?.Reposition(player.Position);RestoreParty(party);
         if (friend.Visible && petZonePosition.IsFinite()) friend.Position=zone==GardenZone.CoastalCove ? CoastalCove.LandPoint(petZonePosition) : petZonePosition;
         player.ResetPhysicsInterpolation();
@@ -412,6 +412,7 @@ public partial class GardenGame
         if(SiteMission is {} mission && NearbyCamp()==null)return mission.Hint(player,expeditionTeam);
         if((HandsAvailable || GroveFood) && Place?.Hint(player,expeditionTeam) is { Length:>0 } placeHint)
             return placeHint.StartsWith(FawnMission.InYourHand) ? $"Face a Pet to offer the {heldFruit?.Berry?.Name}   |   E: Set down or throw" : placeHint;
+        if(NearbyCaretaker()!=null)return "E: Talk to the caretaker";
         string action = "";
         var pickup=NearestPickup();
         if (AcademyHint() is { Length:>0 } academyHint) return academyHint;

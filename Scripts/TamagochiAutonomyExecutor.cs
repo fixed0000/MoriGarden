@@ -565,7 +565,7 @@ internal sealed class TamagochiAutonomyExecutor
         if (c.Place.CoveLand) goal=CoastalCove.LandPoint(goal);
         var exit=c.Place.HomeGarden ? motion.RouteOffUpperPlatform(body.Position,goal) : goal;
         usingGroundRoute=(ordinaryWalk || called && !inWater && !motion.LeavingPond && !motion.Airborne && cliff==null) && exit==goal;
-        Wander.GardenLandmarks=c.Place.GardenLandmarks; // U.8.3а: environment of the zone
+        Wander.GardenLandmarks=c.Place.GardenLandmarks;Wander.ContextOverride=c.Place.Zone==GardenZone.Village ? VillagePlan.Ground : null; // U.8.3а: environment of the zone
         Vector3 target=usingGroundRoute ? Wander.Next(body,goal,called ? .55f : .05f,retryAfterCooldown:called) : exit;
         // The step target passes the area's filter (water allowed when swimming, in water, on a rock route or called).
         Vector3 offset=Keep(c,target,inWater || cliff!=null || called)-body.Position;

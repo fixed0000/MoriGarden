@@ -21,6 +21,7 @@ internal static class RainCover
     {
         covers.Clear();
         if(world.FindChild("MeadowRainfall",false,false)!=null && !MeadowWeather.OverGarden)foreach(var (at,radius) in WindfallMeadow.Crowns)Add(at,radius);
+        if(VillagePlan.Here && world.HasNode("TamagochiVillage"))foreach(var (at,radius) in VillagePlan.Covers())Add(at,radius);
         foreach(var node in world.GetChildren().OfType<Node3D>().ToArray())
             if(node is FruitTree {IsFeeder:false,IsBranchSlot:false} || node.HasMeta("rain_roof") || node.HasMeta("coastal_palm") || node.Name.ToString().StartsWith("GreenhouseEntrance",System.StringComparison.Ordinal))Measure(node);
             else if(node.FindChild("CampCloth",true,false) is Node3D cloth)Add(cloth.GlobalPosition,CampRoof.Dry);

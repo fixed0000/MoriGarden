@@ -282,19 +282,21 @@ internal sealed class GardenActivityAdapter : ITamagochiAutonomyActivities
     {
         if(context.MainGarden && rest.FreeSlots>0 && actor.Position.DistanceTo(TamagochiRest.Bed)<10)
         {rest.Request(actor.Position,Coordinator.LastDecision);return rest.Requested;}
-        return context.Claims.RestFree(actor) && rest.RequestGround(actor,context.Claims,Coordinator.LastDecision);
+        if(LeisureAreas.OnGround(context.AreaId,actor.Position) && rest.RequestNest(actor,context.AreaId,Coordinator.LastDecision))return true;
+        return SafeRestFloor(actor) && context.Claims.RestFree(actor) && rest.RequestGround(actor,context.Claims,Coordinator.LastDecision);
     }
     private ActivityAvailability[] Probe()
     {
-        bool isle=context.AreaId==WorldCatalog.Isle,dry=isle || (context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f);
-        int food=dry && (context.MainGarden || isle) ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
+        bool isle=context.AreaId==WorldCatalog.Isle,village=context.AreaId==WorldCatalog.Village;
+        bool dry=isle || village || (context.MainGarden ? !motion.IsSwimmingAt(actor) : CoastalCove.Water.Depth(new(actor.Position.X,actor.Position.Z))<.02f);
+        int food=dry && (context.MainGarden || isle || village) ? TamagochiInterests.CountTargets(TamagochiActivity.Eat,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         int toys=dry && pet.WantsPlay(context.GardenSeconds) ? TamagochiInterests.CountTargets(TamagochiActivity.Play,actor,pet,context.Fruits,context.Toys,Usable) : 0;
         bool ground=dry && SafeRestFloor(actor) && context.Claims.RestFree(actor) && (!context.MainGarden || actor.Position.DistanceTo(TamagochiRest.Bed)>1.2f || actor.Position.Y<.15f);
         int beds=context.MainGarden && actor.Position.DistanceTo(TamagochiRest.Bed)<10 ? rest.FreeSlots : 0;
         var eligibility=TamagochiDailyRhythmScorer.RestEligibility(pet.Energy,Rhythm);
-        int sleep=dry && eligibility.Allowed ? beds>0 ? beds : ground ? 1 : 0 : 0;
-        pet.GardenSleepAvailability=!eligibility.Allowed ? eligibility.Reason : !dry ? "Swimming: no dry rest surface" : beds==0 && !ground ? "No safe free rest place" : eligibility.Reason+"; safe free rest place available";
-        int peers=dry && (context.MainGarden || isle) ? context.SocialTargets(actor) : 0;
+        int sleep=dry && eligibility.Allowed ? beds>0 ? beds : ground || village ? 1 : 0 : 0;
+        pet.GardenSleepAvailability=!eligibility.Allowed ? eligibility.Reason : !dry ? "Swimming: no dry rest surface" : beds==0 && !ground && !village ? "No safe free rest place" : eligibility.Reason+"; safe free rest place available";
+        int peers=dry && (context.MainGarden || isle || village) ? context.SocialTargets(actor) : 0;
         // Leisure places exist per area (Mori Garden, Coastal Cove); each area judges its own ground.
         int routes=dry && LeisureDestinationCatalog.HasArea(context.AreaId) && LeisureAreas.OnGround(context.AreaId,actor.Position) && (!context.MainGarden || actor.Position.Y<.15f) ? leisure.InspectTargets(actor) : 0;
         return new[]{A(TamagochiActivity.Eat,food,"No reachable usable food",35,ActivityInterruptibility.Atomic),A(TamagochiActivity.Sleep,sleep,pet.GardenSleepAvailability,35,ActivityInterruptibility.Atomic),

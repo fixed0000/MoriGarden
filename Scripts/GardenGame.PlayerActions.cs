@@ -61,7 +61,7 @@ public partial class GardenGame
             return;
         }
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
-        if (AcademyInteract()) return;
+        if (SpeakToCaretaker() || AcademyInteract()) return;
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldTamagochi is {Hatched:true,State:not null});
         // U.8.5в: any held Tamagochi (the main one too) is set down or thrown the same way.
@@ -151,7 +151,7 @@ public partial class GardenGame
         }
         if(pickup is Campfire fire){TendFire(fire);return;}
         if(pickup is BerryBush bush){PickBerries(bush);return;}
-        if (zone is GardenZone.Garden or GardenZone.Expedition or GardenZone.MarbleIsle && !HandsHoldTamagochi && pickup is FruitTree tree)
+        if (zone is GardenZone.Garden or GardenZone.Expedition or GardenZone.MarbleIsle or GardenZone.Village && !HandsHoldTamagochi && pickup is FruitTree tree)
         {
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)

@@ -65,7 +65,7 @@ public partial class GardenGame
             Press(Key.Escape);await Shot(Words.Language+"-pause");Press(Key.Escape);
             Press(Key.B);await Shot(Words.Language+"-inventory");Press(Key.Escape);if(paused)Press(Key.Escape);
             OpenJournal();await Shot(Words.Language+"-journal");Press(Key.Escape);if(paused)Press(Key.Escape);
-            foreach(var place in new[]{GardenZone.Lobby,GardenZone.Academy,GardenZone.CoastalCove,GardenZone.MarbleIsle,GardenZone.Stadium})
+            foreach(var place in new[]{GardenZone.Lobby,GardenZone.Academy,GardenZone.CoastalCove,GardenZone.MarbleIsle,GardenZone.Stadium,GardenZone.Village})
             {
                 SwitchZone(place);await Live(.8f);await Shot(Words.Language+"-place-"+place);
             }

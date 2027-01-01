@@ -59,8 +59,21 @@ public static class LeisureDestinationCatalog
         D("marble-isle/leisure/bower",LeisureDestinationType.Route,8,new WorldPoint(-13.7f,0,13.7f),new WorldPoint(-15.9f,0,15.9f)),
         D("marble-isle/leisure/sky-0",LeisureDestinationType.Sky,0,new WorldPoint(0,0,8.6f)),
         D("marble-isle/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(8.6f,0,.4f))});
-    public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).Concat(Isle).ToArray());
-    public static IReadOnlyList<LeisureDestination> For(string? area)=>area==Area ? All : area==CoastalArea ? Coastal : area==WorldCatalog.Isle ? Isle : Array.Empty<LeisureDestination>();
+    // The village: round the old square, to the spring, under the fruit trees, in through the high door; a seat at a
+    // low window or by the water. The heights come from the real floors.
+    public static IReadOnlyList<LeisureDestination> Village { get; }=Array.AsReadOnly(new[]{
+        D("tamagochi-village/leisure/square-round",LeisureDestinationType.Route,0,new WorldPoint(0,0,-7.4f),new WorldPoint(7.4f,0,0),new WorldPoint(0,0,7.6f),new WorldPoint(-7.6f,0,-1)),
+        D("tamagochi-village/leisure/spring-walk",LeisureDestinationType.Route,1,new WorldPoint(10.4f,0,1.2f),new WorldPoint(11.2f,0,6.4f),new WorldPoint(9.4f,0,14.6f),new WorldPoint(0,0,14)),
+        D("tamagochi-village/leisure/grove-walk",LeisureDestinationType.Route,2,new WorldPoint(-7.2f,0,18.6f),new WorldPoint(-13.4f,0,18.2f),new WorldPoint(-20.9f,0,17.8f)),
+        D("tamagochi-village/leisure/old-walls",LeisureDestinationType.Route,3,new WorldPoint(-11.8f,0,-4.1f),new WorldPoint(-8.6f,0,-11.6f),new WorldPoint(-10.8f,0,-16.9f)),
+        D("tamagochi-village/leisure/long-hall",LeisureDestinationType.Route,4,new WorldPoint(1.6f,0,-13.2f),new WorldPoint(1.6f,0,-15.6f),new WorldPoint(1.2f,0,-18.4f)),
+        D("tamagochi-village/leisure/hall-window",LeisureDestinationType.View,0,new WorldPoint(6.0f,0,-17.9f)),
+        D("tamagochi-village/leisure/tower-window",LeisureDestinationType.View,1,new WorldPoint(-17.5f,0,-8.6f)),
+        D("tamagochi-village/leisure/spring-bank",LeisureDestinationType.View,2,new WorldPoint(11.9f,0,8)),
+        D("tamagochi-village/leisure/sky-0",LeisureDestinationType.Sky,0,new WorldPoint(6,0,17)),
+        D("tamagochi-village/leisure/sky-1",LeisureDestinationType.Sky,1,new WorldPoint(3,0,-3))});
+    public static IReadOnlyList<LeisureDestination> Every { get; }=Array.AsReadOnly(All.Concat(Coastal).Concat(Isle).Concat(Village).ToArray());
+    public static IReadOnlyList<LeisureDestination> For(string? area)=>area==Area ? All : area==CoastalArea ? Coastal : area==WorldCatalog.Isle ? Isle : area==WorldCatalog.Village ? Village : Array.Empty<LeisureDestination>();
     public static bool HasArea(string? area)=>For(area).Count>0;
     static LeisureDestinationCatalog()
     {

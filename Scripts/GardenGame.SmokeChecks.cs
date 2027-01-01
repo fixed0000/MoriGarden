@@ -1939,6 +1939,9 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--race-stamina-audit")){RunRaceStaminaAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--karate-audit")){RunKarateAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--village-check")){RunVillageCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--village-views")){RunVillageViews();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--village-life-check")){RunVillageLifeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pet-preferences-check")){RunPetPreferenceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--tag-game-check")){RunTagCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--social-conflict-check")){RunConflictCheck();return true;}

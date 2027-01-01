@@ -15,8 +15,8 @@ internal readonly record struct GroundProbe(bool Ok,GroundRejection Reason,Vecto
 // Water: optional area-specific rule for ground that is too wet for this context (e.g. the sea).
 internal sealed record NavigationContext(bool GardenPond,Rect2? Bounds,float MinNormalY=.7f,System.Func<Vector3,bool>? Water=null)
 {
-    // The garden the Pets live in right now: Mori Garden, or the marble island.
-    internal static NavigationContext Garden=>MarbleIsle.Here ? MarbleIsle.Ground : Home;
+    // The garden the Pets live in right now: Mori Garden, the marble island or the village.
+    internal static NavigationContext Garden=>MarbleIsle.Here ? MarbleIsle.Ground : VillagePlan.Here ? VillagePlan.Ground : Home;
     private static readonly NavigationContext Home=new(true,new Rect2(GardenArt.GardenMinX+1,GardenArt.RearBoundary+.7f,
         GardenArt.GardenHalfWidth-GardenArt.GardenMinX-2,GardenArt.GardenHalfDepth-GardenArt.RearBoundary-1.7f));
     // Coastal Cove, expedition terrain and other areas are bounded by their real colliders.

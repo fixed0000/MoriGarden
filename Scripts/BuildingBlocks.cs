@@ -15,6 +15,8 @@ public partial class BuildingBlocks : ToyCar
     internal const int Count=6;
     internal const float Size=.075f;
     internal static readonly Vector3 KitHome=new(13.5f,0,6.8f);
+    // Where this set is laid out.
+    internal Vector3 Site { get; init; }=KitHome;
     private static readonly string[] Colors={"e0483e","f2c23a","3f86d9","4fae5a","f08a2c","f3efe2"};
     private readonly Node3D[] blocks=new Node3D[Count];
     private readonly Vector3[] velocity=new Vector3[Count];
@@ -50,7 +52,7 @@ public partial class BuildingBlocks : ToyCar
 
     public override void _Ready()
     {
-        Name="BuildingBlocks";Position=KitHome;CollisionLayer=0;
+        Name="BuildingBlocks";Position=Site;CollisionLayer=0;
         AddChild(new CollisionShape3D{Position=Vector3.Up*.04f,Shape=new BoxShape3D{Size=new(.2f,.08f,.2f)}});
         for(int i=0;i<Count;i++)
         {
@@ -66,10 +68,10 @@ public partial class BuildingBlocks : ToyCar
     {
         for(int i=0;i<Count;i++)
         {
-            var at=KitHome+new Vector3((i%3-1)*.11f,Size*.5f,(i/3-.5f)*.11f);
+            var at=Site+new Vector3((i%3-1)*.11f,Size*.5f,(i/3-.5f)*.11f);
             blocks[i].GlobalPosition=at;blocks[i].Rotation=new(0,(i*37%20-10)*.02f,0);velocity[i]=spin[i]=Vector3.Zero;falling[i]=false;
         }
-        settle=true;Position=KitHome;
+        settle=true;Position=Site;
     }
 
     public override bool Available(CharacterBody3D actor,PetState tamagochi)=>
@@ -266,8 +268,8 @@ public partial class BuildingBlocks : ToyCar
         // flew too far are put back beside it so the set stays usable.
         var center=blocks.Aggregate(Vector3.Zero,(a,b)=>a+b.GlobalPosition)/Count;center.Y=Floor(center,center.Y+.3f);
         for(int i=0;i<Count;i++)
-            if(Flat(blocks[i].GlobalPosition,center)>.7f || Flat(blocks[i].GlobalPosition,KitHome)>3)
-            {var home=KitHome+new Vector3((i%3-1)*.11f,Size*.5f,(i/3-.5f)*.11f);blocks[i].GlobalPosition=home;falling[i]=false;}
+            if(Flat(blocks[i].GlobalPosition,center)>.7f || Flat(blocks[i].GlobalPosition,Site)>3)
+            {var home=Site+new Vector3((i%3-1)*.11f,Size*.5f,(i/3-.5f)*.11f);blocks[i].GlobalPosition=home;falling[i]=false;}
         center=blocks.Aggregate(Vector3.Zero,(a,b)=>a+b.GlobalPosition)/Count;center.Y=Floor(center,center.Y+.3f);
         Position=center;settle=true;
     }

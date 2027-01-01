@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.IO;
 using Mori;
@@ -221,6 +222,27 @@ var oldSave=System.Text.Json.JsonSerializer.Deserialize<PetState>("{\"Version\":
 oldSave.Validate();
 Check(oldSave.Expedition.VisitedAreas.Count==0 && oldSave.ManualLocation!.AreaId==null && oldSave.Name=="Old Mori", "Old garden saves load without expedition fields");
 var catalog=WorldCatalog.Default;
+Check(catalog.IsOpen(WorldCatalog.Village,oldSave.Expedition) &&
+    !WorldCatalog.Flat.Areas.ContainsKey(WorldCatalog.Village) &&
+    catalog.Exits("plaza",oldSave.Expedition).Any(r=>r.To==WorldCatalog.Village) &&
+    catalog.Exits(WorldCatalog.Village,oldSave.Expedition).Single().To=="plaza",
+    "The village is a round-trip link in the 3D world only");
+var villageState=new PetState();
+int originalEggSlots=villageState.GardenEggs.Count;
+var villageIds=TamagochiVillage.Residents(villageState).Select(local=>local.Id).ToArray();
+SaveIntegrity.Validate(villageState);
+var villageRoundTrip=SaveStore.Snapshot(villageState);
+Check(villageIds.Length==4 && villageState.GardenEggs.Count==originalEggSlots &&
+    villageRoundTrip.VillageResidents!.Select(local=>local.Id).SequenceEqual(villageIds),
+    "Village resident IDs survive a snapshot without taking player roster slots");
+Check(LeisureDestinationCatalog.Village.Count==10 && LeisureDestinationCatalog.Village.All(d=>d.Area==WorldCatalog.Village && LeisureDestinationCatalog.Find(d.Id)==d) &&
+    LeisureDestinationCatalog.HasArea(WorldCatalog.Village) && LeisureDestinationCatalog.All.Count==8,
+    "The village has its own walks and seats; those of Mori Garden are unchanged");
+var villageWalk=new TamagochiMemory();
+Check(TamagochiLeisurePreferenceScorer.RecordSuccess(villageWalk,WorldCatalog.Village,"tamagochi-village/leisure/grove-walk") &&
+    !TamagochiLeisurePreferenceScorer.RecordSuccess(villageWalk,"garden","tamagochi-village/leisure/grove-walk"),
+    "A walk through the village is remembered as a walk there");
+Check(WeatherPlan.Changes(WorldCatalog.Village),"The village has weather of its own");
 Check(catalog.IsOpen(WorldCatalog.Meadow,oldSave.Expedition) && !catalog.IsExpedition("garden") && catalog.IsExpedition(WorldCatalog.Meadow), "Expeditions are available separately from permanent gardens");
 var extension=new WorldCatalog(new[]{new WorldArea("region-a","Region A",WorldAreaKind.ExpeditionRegion,InitiallyOpen:true),
     new WorldArea("region-b","Region B",WorldAreaKind.ExpeditionRegion),new WorldArea("site-a","Site A",WorldAreaKind.ExpeditionSite,"region-a")},
