@@ -8,7 +8,7 @@ internal static class WaterArt
     internal static string CurrentExpeditionArea { get; set; }=WorldCatalog.Meadow;
     internal static NaturalWaterBody? SiteWater { get; set; }
     internal static NaturalWaterBody? Body(GardenZone zone)=>zone switch {
-        GardenZone.Expedition=>CurrentExpeditionArea==WorldCatalog.Greenhouse ? SiteWater : ExpeditionSite.Of(CurrentExpeditionArea)?.Water ?? WindfallMeadow.Water, GardenZone.CoastalCove=>CoastalCove.Water,GardenZone.Village=>VillagePlan.Water,_=>null };
+        GardenZone.Expedition=>CurrentExpeditionArea==WorldCatalog.Greenhouse ? SiteWater : ExpeditionSite.Of(CurrentExpeditionArea)?.Water ?? WindfallMeadow.Water, GardenZone.CoastalCove=>CoastalCove.Water,GardenZone.Village=>VillagePlan.Water,GardenZone.FloodedStation=>FloodedStation.Water,_=>null };
     internal static float Level(GardenZone zone)=>Body(zone)?.Level ?? .004f;
     internal static float Level(GardenZone zone,Vector3 at)=>Body(zone)?.LevelAt(new(at.X,at.Z)) ?? .004f;
     internal static bool PlayerWet(GardenZone zone,Vector3 at)=>zone switch {
@@ -34,7 +34,7 @@ internal static class WaterArt
         return 0;
     }
 
-    internal static ShaderMaterial Material(bool waterfall=false,bool transparent=true,bool gardenCutout=false)
+    internal static ShaderMaterial Material(bool waterfall=false,bool transparent=true,bool gardenCutout=false,bool refractive=false)
     {
         var material=new ShaderMaterial { Shader=new Shader { Code="""
             shader_type spatial;
@@ -50,6 +50,7 @@ internal static class WaterArt
             uniform vec2 pond_center=vec2(0.0);
             uniform float pond_radius=100000.0;
             varying vec3 world;
+            """+(refractive ? "uniform sampler2D coast_screen : hint_screen_texture, filter_linear;" : "")+"""
             void vertex() {
                 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
                 if(natural_surface) VERTEX.y+=(sin(world.x*.9+TIME*.75)+sin(world.z*1.3-TIME*.55))*(sea ? .006 : .002)*smoothstep(.01,.20,COLOR.r);
@@ -84,6 +85,19 @@ internal static class WaterArt
                 ALBEDO=mix(ALBEDO,vec3(.23,.51,.55)+shimmer*.17,underside*.54);
                 EMISSION=ALBEDO*underside*(.16+shimmer*.14);
                 ALPHA=mix(ALPHA,max(ALPHA,.43+shimmer*.10),underside);
+            """+(refractive ? """
+                if(natural_surface && underside<.1) {
+                    float coast_depth=texture(depth_map,(world.xz-water_origin)/water_size).r*8.0;
+                    vec2 ripple_offset=vec2(sin(world.z*2.1+TIME*.75),cos(world.x*2.4-TIME*.6))*.0016;
+                    float clear_water=(1.0-smoothstep(.25,2.5,coast_depth));
+                    vec3 behind=texture(coast_screen,clamp(SCREEN_UV+ripple_offset*clear_water,vec2(.001),vec2(.999))).rgb;
+                    float grazing=pow(1.0-clamp(dot(normalize(NORMAL),normalize(VIEW)),0.0,1.0),4.0);
+                    EMISSION+=behind*vec3(.72,.93,.91)*clear_water*.24*(1.0-grazing);
+                    ROUGHNESS=mix(.20,.42,clear_water);
+                    SPECULAR=.42;
+                    ALPHA=mix(ALPHA,max(ALPHA,.66),grazing*.58);
+                }
+            """ : "")+"""
             }
             """ } };
         material.SetShaderParameter("waterfall",waterfall);
@@ -151,7 +165,7 @@ internal static class WaterArt
         material.SetShaderParameter("fall_center",fallLanding);
         return material;
     }
-    internal static MeshInstance3D Build(Node3D root,NaturalWaterBody body)
+    internal static MeshInstance3D Build(Node3D root,NaturalWaterBody body,bool refractive=false)
     {
         var mesh=new SurfaceTool(); mesh.Begin(Mesh.PrimitiveType.Triangles);
         void Triangle(Vector2 a,Vector2 b,Vector2 c)
@@ -179,7 +193,7 @@ internal static class WaterArt
             var p=body.Bounds.Position+body.Bounds.Size*new Vector2((float)x/(map.GetWidth()-1),(float)y/(map.GetHeight()-1));
             map.SetPixel(x,y,new Color(body.Depth(p)/8,0,0));
         }
-        var material=Material(); material.SetShaderParameter("natural_surface",true); material.SetShaderParameter("sea",body.Sea);
+        var material=Material(refractive:refractive); material.SetShaderParameter("natural_surface",true); material.SetShaderParameter("sea",body.Sea);
         material.SetShaderParameter("water_origin",body.Bounds.Position); material.SetShaderParameter("water_size",body.Bounds.Size);
         material.SetShaderParameter("depth_map",ImageTexture.CreateFromImage(map));
         var water=new MeshInstance3D { Name=body.Id,Mesh=mesh.Commit(),MaterialOverride=material,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };

@@ -24,6 +24,7 @@ internal sealed partial class WorldMusicController : Node
 
     internal static string TrackPath(string context) => context switch
     {
+        WorldCatalog.Station => "", // The abandoned station uses the environmental mix.
         "garden" or WorldCatalog.Village => "res://Audio/garden-loop.wav",
         "race" or "karate" or "jewel-race" or "podium" or "title" or "garden-night" => $"res://Audio/Music/{context}.ogg",
         _ when WorldCatalog.Default.Areas.ContainsKey(context) => $"res://Audio/Music/{context}.ogg",

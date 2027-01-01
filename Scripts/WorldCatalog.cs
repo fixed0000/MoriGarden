@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Mori;
 
-public enum WorldAreaKind { Garden, Plaza, Stadium, ExpeditionRegion, ExpeditionSite, Academy }
+public enum WorldAreaKind { Garden, Plaza, Stadium, ExpeditionRegion, ExpeditionSite, Academy, Story }
 public readonly record struct WorldPoint(float X,float Y,float Z);
 public sealed record WorldArea(string Id,string Title,WorldAreaKind Kind,string? Region=null,bool InitiallyOpen=false);
 public sealed record WorldRoute(string Id,string From,string To,WorldPoint Entrance,WorldPoint Arrival,float ArrivalYaw=0,float Radius=1.3f);
@@ -12,6 +12,7 @@ public sealed record WorldRoute(string Id,string From,string To,WorldPoint Entra
 // Stable IDs are save keys. Regions and sites share a travel graph, never a garden population.
 public sealed class WorldCatalog
 {
+    public const string Station="flooded-station";
     public const string Meadow="windfall-meadow";
     public const string Greenhouse="forgotten-greenhouse";
     public const string Academy="tamagochi-academy";
@@ -60,6 +61,7 @@ public sealed class WorldCatalog
     });
     // The whole world of the game.
     public static WorldCatalog Default { get; }=new(Flat.Areas.Values.Concat(new[]{
+        new WorldArea(Station,"Flooded Station",WorldAreaKind.Story,InitiallyOpen:true),
         new WorldArea(Village,"Tamagochi Village",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Isle,"MARBLE ISLE",WorldAreaKind.Garden,InitiallyOpen:true),
         new WorldArea(Birches,"WHISPER BIRCHES",WorldAreaKind.ExpeditionSite,Meadow,InitiallyOpen:true),

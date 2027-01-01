@@ -117,6 +117,7 @@ public partial class GardenGame
                 verticalSpeed=0;
             }
         }
+        if(zone==GardenZone.FloodedStation && RecoverAtStation(grounded))return;
         if (direction.LengthSquared() > 0 && speed>0)
             player.Rotation = new(0, Mathf.LerpAngle(player.Rotation.Y, Mathf.Atan2(direction.X, direction.Z), 1-Mathf.Exp(-15*dt)), 0);
         if (zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle or GardenZone.Village) PushGardenObjects(before);

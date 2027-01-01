@@ -3,7 +3,7 @@ using Godot;
 namespace Mori;
 
 // Saved as numbers (GardenSaveLocation): new zones are only appended.
-public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academy, MarbleIsle, Village }
+public enum GardenZone { Garden, Lobby, Stadium, CoastalCove, Expedition, Academy, MarbleIsle, Village, FloodedStation }
 
 public static class ZoneArt
 {
@@ -24,6 +24,7 @@ public static class ZoneArt
         GardenZone.CoastalCove => "COASTAL COVE",
         GardenZone.Academy => "TAMAGOCHI ACADEMY",
         GardenZone.MarbleIsle => "MARBLE ISLE",
+        GardenZone.FloodedStation => "FLOODED STATION",
         GardenZone.Village => "TAMAGOCHI VILLAGE",
         _ => "TAMAGOCHI STADIUM"
     };
@@ -45,6 +46,7 @@ public static class ZoneArt
         if(zone==GardenZone.Stadium){StadiumArt.Build(root);return;}
         if(zone==GardenZone.Academy){AcademyArt.Build(root);return;}
         if (zone==GardenZone.CoastalCove) { GardenLandscape.BuildCoastal(root); return; }
+        if (zone==GardenZone.FloodedStation) { FloodedStation.Build(root); return; }
         if (zone==GardenZone.Village) { VillageArt.Build(root); return; }
         if (zone==GardenZone.MarbleIsle) { MarbleIsle.Build(root); return; }
         if (zone != GardenZone.Garden) Solid(root,new(0,-.25f,0),new(76,.5f,76));

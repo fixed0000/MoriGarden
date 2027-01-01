@@ -2251,3 +2251,4 @@ Enjoyed sitting quietly and looking around the village.	しずかにすわって
 Research Centre	研究センター
 Village Office	村役場
 Laboratory	研究室
+Flooded Station	水没駅

@@ -87,6 +87,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
     // the trees and the kitchen; Coastal Cove on its land; other areas inside their circle.
     internal Vector3 KeepInZone(GardenZone area,Vector3 point,bool allowWater=false,bool allowFeeder=false)
     {
+        if (area==GardenZone.FloodedStation) return FloodedStation.Constrain(point);
         point.Y = 0;
         if (area==GardenZone.Expedition) return point; // Physical cliffs bound expedition terrain.
         if (area==GardenZone.Village) return VillageArt.Keep(point);
