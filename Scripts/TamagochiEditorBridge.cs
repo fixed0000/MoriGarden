@@ -143,6 +143,7 @@ internal sealed partial class TamagochiEditorBridge
                             var field=fields.Single(f=>f.Name==key);
                             if(value==null && field.PropertyType!=typeof(string))throw new ArgumentException("Missing parameter: "+key);
                             field.SetValue(next,value?.Deserialize(field.PropertyType));
+                            if(key==nameof(PetState.Specialization))next.SpecializationByHand=next.Specialization!=PetState.Normal;
                         }
                         if(patch.ContainsKey(nameof(PetState.AlignmentValue)))next.SettleLook(); // set by hand: shown at once
                         foreach(var (name,record) in stats)
@@ -371,7 +372,7 @@ internal sealed partial class TamagochiEditorBridge
                     if(!File.Exists(file))
                     {
                         Directory.CreateDirectory(folder);
-                        var png=DrawingCanvas.Render(TamagochiDrawingComposer.Compose(r),192,144).Png();
+                        var png=DrawingCanvas.Render(TamagochiDrawingComposer.Present(r),192,144).Png();
                         File.WriteAllBytes(file+".tmp",png);File.Move(file+".tmp",file,true);
                     }
                     writtenPreviews.Add(file);

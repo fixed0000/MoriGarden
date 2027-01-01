@@ -389,7 +389,7 @@ internal sealed class VillageBuilder
     // A drawing on a piece of bark paper, leaning on or hanging at a wall; the same hand as in the album.
     internal void Drawing(Vector3 at,float yaw,string theme,int level,int seed,float wide=.34f,float tilt=0,string subject="")
     {
-        var record=new TamagochiDrawingRecord{Id="village-"+seed,Theme=theme,Level=level,Seed=seed,Version=3,Subject=subject,AuthorTint=new[]{"Green","Yellow","Blue","Pink"}[seed%4]};
+        var record=new TamagochiDrawingRecord{Id="village-"+seed,Theme=theme,Level=level,Seed=seed,Version=TamagochiDrawingComposer.Version,Subject=subject,AuthorTint=new[]{"Green","Yellow","Blue","Pink"}[seed%4]};
         var composition=TamagochiDrawingComposer.Compose(record);
         var canvas=DrawingCanvas.Render(composition,192,144);
         var picture=ImageTexture.CreateFromImage(Image.CreateFromData(canvas.Width,canvas.Height,false,Image.Format.Rgba8,canvas.Pixels));

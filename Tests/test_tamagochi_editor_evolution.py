@@ -59,7 +59,9 @@ class EditorEvolutionTests(unittest.TestCase):
     def test_progress_and_buttons_follow_the_selected_pet(self):
         e = self.editor
         text = e.evolution_text.get()
-        self.assertIn("growing up: 50.0%", text)
+        self.assertIn("growing up", text)
+        self.assertNotIn("%", text)
+        self.assertEqual(float(e.evolution_bar.cget("value")), 50)
         self.assertIn("would choose Fly", text)
         self.assertIn("Fly 220", text)
         self.assertEqual(self.buttons(), ["normal", "disabled"])

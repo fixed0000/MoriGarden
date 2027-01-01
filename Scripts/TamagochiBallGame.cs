@@ -498,8 +498,12 @@ internal sealed class TamagochiBallGame
         if(b==null)
         {
             var aside=thrower.Actor.GlobalBasis.X*(random.NextDouble()<.5 ? -1 : 1);
-            var drift=wide ? (aside*.55f+thrower.Actor.GlobalBasis.Z*.35f)*(float)(.8+.4*random.NextDouble()) : thrower.Actor.GlobalBasis.Z*.02f;
-            velocity=Vector3.Up*Mathf.Sqrt(2*12*Mathf.Clamp(energy,.16f,.4f))+drift;
+            float up=Mathf.Sqrt(2*12*Mathf.Clamp(energy,.16f,.4f));
+            // A good throw comes down where the paws hold it with ease, a little nearer than where it left them: the arms of
+            // an ordinary body are shorter than those of a runner.
+            var home=ToyCar.HoldCentre(thrower.Actor,thrower.Art,true)-thrower.Actor.GlobalBasis.Z*.008f-prop.BallCentre;home.Y=0;
+            var drift=wide ? (aside*.55f+thrower.Actor.GlobalBasis.Z*.35f)*(float)(.8+.4*random.NextDouble()) : home*(12/(2*up));
+            velocity=Vector3.Up*up+drift;
         }
         else
         {

@@ -50,7 +50,7 @@ internal static class PersonalityModelChecks
         string file=Path.Combine(directory,"pet.json");
         try
         {
-            var owner=new PetState{Name="Mori",Form="swift",AgeSeconds=4321,Curiosity=-33,Kindness=22};owner.GardenEggs.Clear();
+            var owner=new PetState{Name="Mori",Form="swift",Run=120,AgeSeconds=4321,Curiosity=-33,Kindness=22};owner.GardenEggs.Clear();
             owner.Personality=personality.Copy();owner.PersonalitySchemaVersion=1;owner.History.Record(TamagochiMemoryKind.Pleasant,"memory","garden","Kept memory",.7f,.6f);
             for(int i=0;i<2;i++)owner.GardenEggs.Add(new(){Id="friend-"+i,Color=i==0?"Black":"Yellow",Hatched=true,Tamagochi=new(){Name="Friend "+i,Curiosity=30+i*25,Kindness=-30-i*25}});
             owner.SocialLink("main","friend-0",true)!.Met=true;owner.SocialLink("main","friend-0")!.Score=18;

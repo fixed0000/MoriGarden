@@ -259,6 +259,19 @@ public static partial class TamagochiDrawingComposer
         return b.Finish(seconds);
     }
 
+    // What the player is shown. The Tamagochi have one look in the whole game: a page of an older version with a pet on
+    // it is drawn with the pets of today. The record stays as it is, and pages without a pet keep every line.
+    public static DrawingComposition Present(TamagochiDrawingRecord record,float? seconds=null)
+    {
+        if(record.Version>=4)return Compose(record,seconds);
+        var b=new Builder(record);
+        if(record.Version>=3)b.ComposePortrait();else if(record.Version==2)b.ComposeStory();else b.Compose();
+        if(!b.FormerPet)return b.Finish(seconds);
+        return Compose(new TamagochiDrawingRecord{Id=record.Id,AuthorId=record.AuthorId,AuthorName=record.AuthorName,Theme=record.Theme,Subject=record.Subject,SubjectName=record.SubjectName,Tint=record.Tint,
+            AuthorTint=record.AuthorTint,Level=record.Level,CreatedAt=record.CreatedAt,AuthorSeconds=record.AuthorSeconds,Seed=record.Seed,Version=4,Memory=record.Memory,MemoryText=record.MemoryText,
+            AuthorLook=record.AuthorLook,SubjectLook=record.SubjectLook,Person=record.Person,PersonEdition=record.PersonEdition},seconds);
+    }
+
     // The level's hand on one straight line (checks): how far the drawn line strays from the ideal one,
     // on average, in paper widths. The same function draws every line of every picture.
     public static float LineError(int level,int seed)
@@ -280,6 +293,7 @@ public static partial class TamagochiDrawingComposer
         private readonly List<DrawPart> parts=new();
         private readonly List<string> used=new();
         private readonly int level;
+        internal bool FormerPet { get; private set; }
         internal Builder(TamagochiDrawingRecord record)
         {
             r=record;level=Math.Clamp(record.Level,1,5);hand=DrawingHand.For(level);
@@ -611,6 +625,7 @@ public static partial class TamagochiDrawingComposer
         // eyes, later small wings and feet, a smile, cheeks.
         private void TamagochiFigure(DrawPoint c,float s,DrawColor colour,string part,bool wave=false)
         {
+            FormerPet=true;
             // A page of the drawing lesson (never kept) names the look: today's pet on the lesson's simple page.
             if(r.SubjectLook!=null && level>=2){Pet(c+new DrawPoint(0,s*.27f),s*.62f,FriendLook,part,wave:wave);return;}
             float rx=Vary(s*.2f)/Aspect,ry=Vary(s*.22f);

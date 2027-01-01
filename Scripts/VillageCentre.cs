@@ -8,7 +8,7 @@ namespace Mori;
 
 // The research centre: an old round tower the people finished anew. The round hall is the village office, a door leads on
 // to the laboratory, and the stair along the wall goes up to the small home over it. Nobody lives there yet.
-internal static class VillageCentre
+internal static partial class VillageCentre
 {
     internal const float Ring=4.5f,Thick=.7f,Up=3f,High=6.9f,In=2.95f,Out=4.2f;
     internal const float Foot=135*MathF.PI/180,Head=248*MathF.PI/180,End=292*MathF.PI/180;
@@ -30,12 +30,12 @@ internal static class VillageCentre
     {
         // Two builders: the renderer allows eight lights on one mesh, so the tower and the long house are lit apart.
         var tower=new VillageBuilder(root,"ResearchCentre",VillagePlan.Centre,6101);var wing=new VillageBuilder(root,"ResearchCentreWing",VillagePlan.Centre,6102);var glass=new PieceMesh();var top=new PieceMesh();
-        Walls(tower,wing);Floors(tower,wing);Stair(tower);Roofs(tower,wing,top);Office(tower);Laboratory(wing,glass);Home(wing,glass);
+        Walls(tower,wing);Floors(tower,wing);Stair(tower);Roofs(tower,wing,top);Office(tower);MoreOffice(tower);Laboratory(wing,glass);MoreLaboratory(wing,glass);Home(wing,glass);MoreHome(wing,glass);
         foreach(var (pane,b) in new[]{(glass,wing),(top,tower)})pane.Put(b.Root,"Glass",new StandardMaterial3D{VertexColorUseAsAlbedo=true,Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.08f,MetallicSpecular=.7f,CullMode=BaseMaterial3D.CullModeEnum.Disabled},false);
         foreach(var (b,layer) in new[]{(tower,1u<<17),(wing,1u<<18)})
         {
             b.Finish();
-            foreach(var child in b.Root.GetChildren()){if(child is MeshInstance3D mesh)mesh.Layers=layer;else if(child is OmniLight3D light)light.LightCullMask=1u|layer;}
+            foreach(var child in b.Root.GetChildren()){if(child is MeshInstance3D mesh)mesh.Layers=layer;else if(child is OmniLight3D light)light.LightCullMask=1u|layer;else if(child.Name.ToString().Contains("PlushTamagochi"))foreach(var part in child.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)part).Layers=layer;}
         }
     }
     // A piece of a ring: from one turn to another, between two distances from the middle.
@@ -244,7 +244,7 @@ internal static class VillageCentre
         Sign(b,T(0,2.10f,-.0f)*T(0,0,0),"Village Office",1.25f,.25f);foreach(int s in new[]{-1,1})b.Wood.Stick(new(s*.52f,2.2f,0),new(s*.52f,3.55f,0),.009f,.009f,b.OldWood(),6);b.Wood.Beam(new(-.75f,3.58f,0),new(.75f,3.58f,0),.07f,.07f,b.NewWood());foreach(int s in new[]{-1,1})b.Wood.Stick(new(s*.7f,3.6f,0),new(s*.5f,7.3f,0),.010f,.010f,b.OldWood(),6);
         {var d=At(-MathF.PI/2,4.12f,2.62f);Sign(b,new(new Basis(Vector3.Up,MathF.PI/2),d),"Laboratory",.95f,.20f);}
         // A resting place for visitors under the window, and the drawings they left.
-        b.Bed(At(Deg(73),3.35f),.50f,"5f7f88","ecdcb6");b.Cushion(At(Deg(52),3.55f),.27f,"c98a8f",.8f);b.Toy(At(Deg(58),2.85f),1,2.2f);
+        b.Bed(At(Deg(73),3.35f),.50f,"5f7f88","ecdcb6");b.Cushion(At(Deg(52),3.55f),.27f,"c98a8f",.8f);b.Toy(At(Deg(62),2.75f),1,2.2f);
         int seed=0;foreach(var (t,y) in new[]{(-63f,.72f),(-68f,1.15f),(55f,1.25f),(22f,1.35f),(93f,1.5f)}){var at=At(Deg(t),4.10f,y);b.Drawing(at,Deg(t)+MathF.PI,new[]{"flower","fruit","imagination","garden","pond"}[seed%5],2+seed%3,900+seed++,.33f,0,"sun");}
         foreach(float h in new[]{2.3f,5.2f})b.Root.AddChild(new OmniLight3D{Position=new(.3f,h,.6f),LightColor=new("fff0d6"),LightEnergy=1.25f,OmniRange=7f,OmniAttenuation=.7f,ShadowEnabled=false});
         VillageHomes.Lamps.Add(b.Lamp(new(1.9f,3.3f,.9f),3.6f,7));VillageHomes.Lamps.Add(b.Lamp(new(-1.5f,3.7f,-1.1f),3.2f,7));VillageHomes.Lamps.Add(b.Lamp(new(1.1f,2.45f,5.6f),.55f,5));
@@ -310,9 +310,10 @@ internal static class VillageCentre
         foreach(int s in new[]{-1,1}){var q=p*new Vector3(s*.165f,.335f+s*.01f,0);for(int i=0;i<3;i++){float a=i*MathF.Tau/3;b.Clay.Stick(q,q+new Vector3(MathF.Cos(a)*.055f,-.18f,MathF.Sin(a)*.055f),.0025f,.0025f,brass,5);}b.Clay.Turned(T(q.X,q.Y-.195f,q.Z),new[]{(0f,0f),(.045f,.005f),(.066f,.018f),(.060f,.020f),(0,.008f)},brass,16);b.Pebble(q+Vector3.Down*.188f,.022f+.006f*s,"8fb1b5");}
     }
 
-    // A stuffed friend: 0 bear, 1 rabbit, 2 little Pet, 3 whale, 4 star, 5 fox.
+    // A stuffed friend: 0 bear, 1 rabbit, 2 Tamagochi, 3 whale, 4 star, 5 fox.
     private static void Plush(VillageBuilder b,Vector3 at,int kind,float s,string tint,float yaw,float lie=0)
     {
+        if(kind==2){PlushTamagochi(b,at,s,tint,yaw,lie);return;}
         var p=T(at.X,at.Y,at.Z,yaw)*new Transform3D(new Basis(Vector3.Right,-lie),new(0,lie>0 ? .08f*s : 0,0));var c=new Color(tint);var pale=c.Lerp(new("fff4e0"),.62f);var eye=new Color("2e2622");var m=b.Cloth;
         void Lump(float x,float y,float z,float rx,float ry,float rz,Color k,float sq=1,float turn=0)=>m.Lump(p*T(x*s,y*s,z*s,0,0,turn),new(rx*s,ry*s,rz*s),k,16,9,sq);
         void Eye(float x,float y,float z,float r=.0125f)=>b.Clay.Lump(p*T(x*s,y*s,z*s),new(r*s,r*s*1.15f,r*s*.6f),eye,9,6);
@@ -326,11 +327,6 @@ internal static class VillageCentre
         }
         Lump(0,.115f,0,.098f,.112f,.086f,c);Lump(0,.11f,.030f,.068f,.082f,.066f,pale);
         foreach(int q in new[]{-1,1}){Lump(q*.108f,.145f,.030f,.032f,.062f,.034f,c,1,q*.5f);Lump(q*.060f,.036f,.085f,.040f,.038f,.064f,c);Lump(q*.060f,.040f,.145f,.026f,.026f,.008f,pale);}
-        if(kind==2)
-        {
-            Lump(0,.285f,.005f,.108f,.098f,.098f,c);m.Turned(p*new Transform3D(new Basis(Vector3.Right,-.25f).Scaled(Vector3.One*s),new(0,.35f*s,-.01f*s)),new[]{(.070f,-.02f),(.048f,.035f),(.022f,.085f),(0,.115f)},c,14);b.Cloth.Lump(p*T(0,.52f*s,-.02f*s),new(.030f*s,.030f*s,.030f*s),new("f3d160"),10,7);b.Wood.Stick(p*new Vector3(0,.45f*s,-.03f*s),p*new Vector3(0,.50f*s,-.02f*s),.003f*s,.003f*s,new("d8c48a"),5);
-            foreach(int q in new[]{-1,1}){Eye(q*.040f,.295f,.095f,.015f);Lump(q*.070f,.265f,.078f,.016f,.010f,.010f,new("f0a08f"));}return;
-        }
         Lump(0,.272f,.008f,.096f,.088f,.086f,c);Lump(0,.250f,.072f,.042f,.032f,.030f,pale);b.Clay.Lump(p*T(0,.262f*s,.102f*s),new(.012f*s,.009f*s,.007f*s),eye,8,5);
         foreach(int q in new[]{-1,1})
         {
@@ -374,7 +370,7 @@ internal static class VillageCentre
         // The biggest bear of all keeps the corner; the others lean against it.
         Plush(b,P(-5.95f,1.18f),0,2.5f,"c79a68",MathF.PI+.55f);Plush(b,P(-6.42f,.92f),1,1.25f,"f0e2d0",MathF.PI+.2f);Plush(b,P(-5.62f,.72f),2,1.2f,"f0b9c4",MathF.PI+.9f);Plush(b,P(-6.15f,.62f),5,.95f,"d98a55",MathF.PI+.5f);b.Furniture(P(-5.98f,1.05f),new(.95f,.72f));
         // A soft place for whoever comes up the stair, a heap of cushions, more friends.
-        b.Bed(P(-6.35f,-2.55f),.60f,"c98a8f","f3ecdc");Plush(b,P(-5.62f,-3.0f),3,1.5f,"8fa8c9",.5f);Plush(b,P(-7.25f,-3.05f),4,1.35f,"f0cf6a",.1f);Plush(b,P(-7.62f,-3.0f),1,1.1f,"c9b2ea",-.1f);b.Cushion(P(-8.15f,-2.85f),.27f,"6f8f86",.3f);
+        b.Bed(P(-6.35f,-2.55f),.60f,"c98a8f","f3ecdc");Plush(b,P(-5.62f,-3.0f),3,1.5f,"8fa8c9",.5f);Plush(b,P(-7.08f,-3.12f),4,1.2f,"f0cf6a",.1f);
         // A hat and a white coat on the stand, slippers by the bed, plants on the sill.
         {var s=P(-10.25f,1.25f);b.Wood.Stick(s,s+Vector3.Up*1.55f,.024f,.018f,b.NewWood(),9);b.Wood.Turned(new(Basis.Identity,s),new[]{(.22f,0f),(.20f,.04f),(0,.06f)},b.NewWood(),18);b.Cloth.Turned(new(Basis.Identity,s+new Vector3(0,.62f,0)),new[]{(.20f,0f),(.19f,.30f),(.15f,.60f),(.06f,.74f)},new("f1eee4"),20,(a,h)=>.02f*MathF.Sin(a*5)*(1-h));foreach(int q in new[]{-1,1})b.Cloth.Stick(s+new Vector3(.02f,1.25f,q*.15f),s+new Vector3(.03f,.78f,q*.23f),.055f,.045f,new("f1eee4"),10);b.Straw.Turned(new(Basis.FromEuler(new(.12f,0,.1f)),s+Vector3.Up*1.50f),new[]{(.24f,0f),(.22f,.018f),(.12f,.03f),(.11f,.11f),(.05f,.14f),(0,.14f)},new("d9bd7c"),22);b.Furniture(s,new(.42f,.42f));}
         foreach(int q in new[]{-1,1})b.Cloth.Lump(T(-8.75f+q*.06f,y+.03f,-1.95f,.1f*q),new(.045f,.035f,.11f),new("c98a8f"),12,6);
@@ -383,7 +379,7 @@ internal static class VillageCentre
         var (light,glow)=b.Lamp(new(-7.9f,y+2.15f,-.8f),1.15f,7);VillageHomes.Lamps.Add((light,glow));
         for(int k=0;k<2;k++)for(int i=0;i<15;i++){float u=(i+.5f)/15,x=Mathf.Lerp(West+.1f,-5.2f,u),z=k==0 ? -2.15f : .55f,sag=.22f*MathF.Sin(u*MathF.PI*3)*MathF.Sin(u*MathF.PI*3);float h=Ridge-.24f-MathF.Abs(z-Middle)*Pitch-sag;b.Root.AddChild(new MeshInstance3D{Mesh=Bulb,Position=new(x,h,z),MaterialOverride=glow,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});if(i<14){float u2=(i+1.5f)/15,x2=Mathf.Lerp(West+.1f,-5.2f,u2),sag2=.22f*MathF.Sin(u2*MathF.PI*3)*MathF.Sin(u2*MathF.PI*3);b.Wood.Stick(new(x,h+.02f,z),new(x2,Ridge-.22f-MathF.Abs(z-Middle)*Pitch-sag2,z),.004f,.004f,new("6b5a3c"),4);}}
         for(int i=0;i<6;i++){float x=-9.9f+i*.9f,h=Ridge-.45f-.12f*(i%3);var p=T(x,h,Middle+.35f*MathF.Sin(i*2.1f),i);b.Wood.Stick(p*new Vector3(0,.07f,0),new(x,Ridge-.1f,p.Origin.Z),.003f,.003f,new("d8c48a"),4);for(int k=0;k<5;k++){float a=k*MathF.Tau/5;b.Straw.Blade(p*new Vector3(0,0,-.012f),p*new Vector3(MathF.Sin(a)*.05f,MathF.Cos(a)*.05f,.014f),p*new Vector3(MathF.Sin(a)*.12f,MathF.Cos(a)*.12f,0),.05f,new(i%2==0 ? "f0cf6a" : "e9dfc6"));}}
-        int seed=0;foreach(var (x,z,yaw,h) in new[]{(-8.7f,Back+.03f,0f,1.05f),(-7.75f,Back+.03f,0f,1.1f)})b.Drawing(new(x,y+h,z),yaw,seed==0 ? "imagination" : "garden",4,970+seed++,.42f,0,"sun");
+        int seed=0;foreach(var (x,z,yaw,h) in new[]{(-9.15f,Back+.03f,0f,.84f)})b.Drawing(new(x,y+h,z),yaw,seed==0 ? "imagination" : "garden",4,970+seed++,.42f,0,"sun");
         b.Root.AddChild(new OmniLight3D{Position=P(-7.8f,-.8f,2.0f),LightColor=new("ffe6c4"),LightEnergy=1.0f,OmniRange=5.5f,OmniAttenuation=.8f,ShadowEnabled=false});
     }
     private static Mesh Bulb=>GodotObject.IsInstanceValid(bulb) ? bulb! : bulb=new SphereMesh{Radius=.026f,Height=.056f,RadialSegments=10,Rings=5};

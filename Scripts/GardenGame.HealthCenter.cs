@@ -459,8 +459,7 @@ public partial class GardenGame
         foreach(var a in chart.Abilities)
         {
             Cell(a.Name);Cell($"Lv {a.Level}");Cell(a.Points.ToString());
-            static StyleBoxFlat Paper(string colour){var box=new StyleBoxFlat{BgColor=new(colour)};box.SetCornerRadiusAll(6);return box;}
-            var bar=new ProgressBar{MinValue=0,MaxValue=100,Value=a.Progress,CustomMinimumSize=new(200,24),ShowPercentage=true,Name="Progress_"+a.Name};bar.AddThemeStyleboxOverride("background",Paper("cfdccb"));bar.AddThemeStyleboxOverride("fill",Paper("7fb58a"));bar.AddThemeColorOverride("font_color",new("24433f"));
+            var bar=SkillBar(a.Name,new(200,18));bar.Value=a.Progress;bar.SizeFlagsVertical=Control.SizeFlags.ShrinkCenter;
             chartAbilities.AddChild(bar);
             Cell(a.GradeLetter,18);
         }

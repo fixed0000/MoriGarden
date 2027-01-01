@@ -492,6 +492,7 @@ public static partial class TamagochiDrawingComposer
             // Two together: as different in size as they really are.
             if(Models && part=="friend" && r.Theme==TamagochiDrawingThemes.Friends && level>=3)h*=Math.Clamp(FriendLook.Size/MyLook.Size,.82f,1.18f);
             if(Models){Pet(feet,h,part=="me" ? MyLook : FriendLook,part,doing,look,right,left,wave,joy,holds);return;}
+            FormerPet=true;
             float u=h*(1+hand.Proportion*.22f*rnd.Signed());var ink=level>=3 ? Crayon("black") : colour;
             float drop=doing switch{Doing.Sit=>.07f*u,Doing.Sleep=>.10f*u,Doing.Swim=>.30f*u,_=>0};
             var body=feet+P(0,-.22f*u+drop*.6f);var head=feet+P((doing==Doing.Sleep ? .05f*u : 0)+look*.012f,-.53f*u+drop);

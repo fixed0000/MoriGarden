@@ -184,7 +184,7 @@ internal sealed partial class PlazaHall : Node3D
             else GD.PushWarning("A drawing could not be hung: "+chalk.Exception?.GetBaseException().Message);
             chalk=null;
         }
-        if(chalk==null && waiting.TryDequeue(out var next)){var (at,record)=next;chalk=System.Threading.Tasks.Task.Run(()=>(at,record.Id,DrawingCanvas.Render(TamagochiDrawingComposer.Compose(record),512,384)));}
+        if(chalk==null && waiting.TryDequeue(out var next)){var (at,record)=next;chalk=System.Threading.Tasks.Task.Run(()=>(at,record.Id,DrawingCanvas.Render(TamagochiDrawingComposer.Present(record),512,384)));}
     }
     public override void _Process(double delta){HangDrawings();time+=(float)delta;for(int i=0;i<lanterns.Count;i++)lanterns[i].Rotation=new(.035f*Mathf.Sin(time*.9f+i*1.7f),0,.045f*Mathf.Sin(time*.7f+i*2.3f));}
 }

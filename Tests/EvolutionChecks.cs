@@ -51,9 +51,18 @@ internal static class EvolutionChecks
                 string path=Path.Combine(dir,"old-"+form+".json");
                 File.WriteAllText(path,"{\"Name\":\"Old\",\"Form\":\""+form+"\",\"Power\":700,\"AdultSeconds\":50,\"GardenEggs\":[{\"Id\":\"r1\",\"Hatched\":true,\"Color\":\"Red\",\"Tamagochi\":{\"Name\":\"Res\",\"Form\":\""+form+"\",\"Swim\":600}}]}");
                 var old=SaveStore.Load(path,out string warning);var r=old.GardenEggs[0].Tamagochi!;
-                check(warning=="" && old.Stage==stage && old.Specialization==type && r.Stage==stage && r.Specialization==type && old.Form==form && old.Alignment=="Neutral" && old.AlignmentValue==0,$"an older save with the form {form} opens as {stage} {type}, whatever its abilities are");
+                string mine=type is "Swim" or "Fly" or "Run" ? "Normal" : type,theirs=type is "Power" or "Fly" or "Run" ? "Normal" : type; // Power 70 and Swim 60: the other types were never earned
+                check(warning=="" && old.Stage==stage && old.Specialization==mine && r.Stage==stage && r.Specialization==theirs && old.Alignment=="Neutral" && old.AlignmentValue==0,$"an older save with the form {form} opens as {stage}: {mine} and {theirs}, a type only where the ability has its ten levels");
                 SaveStore.Save(path,old);var again=JsonNode.Parse(File.ReadAllText(path))!;
-                check(again["Form"]!.GetValue<string>()==form && again["Stage"]!.GetValue<string>()==stage && again["ChaosCocoon"]==null,"the older field is still written for older versions");
+                check(again["Form"]!.GetValue<string>()==old.Form && again["Stage"]!.GetValue<string>()==stage && again["ChaosCocoon"]==null,"the older field is still written for older versions");
+            }
+            // A type without its ten levels is taken back when the garden is opened; one that was earned, or set in the Editor, stays.
+            foreach(var (level,hand,kept) in new[]{(2,false,false),(9,false,false),(10,false,true),(40,false,true),(2,true,true)})
+            foreach(string stage in new[]{"Adult","Chaos"})
+            {
+                string path=Path.Combine(dir,"earned.json");var p=Child();p.Stat("Run").Level=level;p.Stat("Swim").Level=50;p.Stage=stage;p.Specialization="Run";p.SpecializationByHand=hand;string stats=JsonSerializer.Serialize(p.Statistics);
+                SaveStore.Save(path,p);var back=SaveStore.Load(path,out string warning);
+                check(warning=="" && back.Specialization==(kept ? "Run" : "Normal") && back.Stage==stage && back.Name==p.Name && JsonSerializer.Serialize(back.Statistics)==stats,$"{stage} with Run at level {level}{(hand ? ", set by hand" : "")}: the type {(kept ? "stays" : "goes back to Normal")}, the abilities stay");
             }
             foreach(string bad in new[]{"\"Form\":\"dragon\"","\"Form\":\"tide\",\"IsEgg\":true","\"Form\":\"tide\",\"CocoonSeconds\":4","\"Stage\":\"Elder\"","\"Form\":\"tide\",\"Specialization\":\"Stamina\""})
             {

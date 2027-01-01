@@ -236,7 +236,7 @@ internal static class VillageHomes
     // The picture itself, without paper: straight on an old wall.
     private static void Chalk(VillageBuilder b,Vector3 at,float yaw,int seed)
     {
-        var record=new TamagochiDrawingRecord{Id="village-wall-"+seed,Theme=Themes[seed%Themes.Length],Level=2,Seed=seed,Version=3,Subject="sun"};var canvas=new DrawingCanvas(256,192,transparent:true);canvas.Begin(TamagochiDrawingComposer.Compose(record));canvas.Complete();
+        var record=new TamagochiDrawingRecord{Id="village-wall-"+seed,Theme=Themes[seed%Themes.Length],Level=2,Seed=seed,Version=TamagochiDrawingComposer.Version,Subject="sun"};var canvas=new DrawingCanvas(256,192,transparent:true);canvas.Begin(TamagochiDrawingComposer.Compose(record));canvas.Complete();
         var picture=ImageTexture.CreateFromImage(Image.CreateFromData(canvas.Width,canvas.Height,false,Image.Format.Rgba8,canvas.Pixels));
         b.Root.AddChild(new MeshInstance3D{Name="ChalkOnStone",Mesh=new QuadMesh{Size=new(.62f,.465f)},Transform=T(at.X,at.Y,at.Z+.055f,yaw),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,MaterialOverride=new StandardMaterial3D{AlbedoTexture=picture,AlbedoColor=new(1,.98f,.92f,.78f),Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=1}});
     }

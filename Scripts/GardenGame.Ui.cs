@@ -28,7 +28,7 @@ public partial class GardenGame
         Panel(details, new(24,112,254,505),new("f9f3e5"));
         cardName=Text(details,"Mori",22,new(43,119,220,30),GardenArt.Ink);cardName.ClipText=true;
         formLabel=Text(details,"",13,new(43,150,220,22),GardenArt.Ink);formLabel.ClipText=true;
-        stats=Text(details,"",15,new(43,176,205,124),new("50685c"));
+        BuildSkillRows(details);
         favoritesLabel=Text(details,"",12,new(43,367,217,77),new("50685c"));
         weatherLabel=Text(details,"",12,new(43,322,217,40),new("50685c"));
         var relationshipsButton=new Button { Text="Relationships",Position=new(43,452),Size=new(215,34) };
@@ -361,7 +361,23 @@ public partial class GardenGame
         parent.AddChild(label); return label;
     }
 
-    private static string SkillLine(string name, PetState state) { state.EnsureStatistics();return state.Statistics!.Summary(name); }
+    // The five abilities on the card: the level in a number, the way to the next one as a bar.
+    private static readonly string[] CardSkills={"Fly","Power","Run","Stamina","Swim"};
+    private readonly Dictionary<string,(Label Level,ProgressBar Way)> skillRows=new();
+    internal static ProgressBar SkillBar(string name,Vector2 size)
+    {
+        static StyleBoxFlat Paper(string colour,int edge=0){var box=new StyleBoxFlat{BgColor=new(colour),BorderColor=new("8fa694")};box.SetCornerRadiusAll(5);box.SetBorderWidthAll(edge);return box;}
+        var bar=new ProgressBar{MinValue=0,MaxValue=100,ShowPercentage=false,Size=size,CustomMinimumSize=size,Name="Progress_"+name,MouseFilter=Control.MouseFilterEnum.Ignore};
+        bar.AddThemeStyleboxOverride("background",Paper("dfe6d6",1));bar.AddThemeStyleboxOverride("fill",Paper(name switch{"Swim"=>"5fa9c9","Fly"=>"a487dc","Run"=>"6db567","Power"=>"de7f55",_=>"e6b04f"}));return bar;
+    }
+    private void BuildSkillRows(Control card)
+    {
+        for(int i=0;i<CardSkills.Length;i++)
+        {
+            string name=CardSkills[i];float y=176+i*25;Text(card,name,15,new(43,y,70,24),new("50685c"));
+            var level=Text(card,"",15,new(113,y,52,24),new("50685c"));var way=SkillBar(name,new(88,13));way.Position=new(168,y+5);card.AddChild(way);skillRows[name]=(level,way);
+        }
+    }
 
     private void UpdateUi()
     {
@@ -376,7 +392,7 @@ public partial class GardenGame
         {
             cardName.Text=inspected.Name;
             formLabel.Text=$"{inspected.LifeStage}{(inspected.Grown ? " · "+inspected.Specialization : inspected.LeaningTo is "" or PetState.Normal ? "" : " → "+inspected.LeaningTo)}{(inspected.IsEgg ? "" : " · "+inspected.Alignment)} · Age {inspected.AgeYears}y";
-            stats.Text=$"{SkillLine("Fly",inspected)}\n{SkillLine("Power",inspected)}\n{SkillLine("Run",inspected)}\n{SkillLine("Stamina",inspected)}\n{SkillLine("Swim",inspected)}";
+            inspected.EnsureStatistics();foreach(var (name,row) in skillRows){var s=inspected.Stat(name);row.Level.Text=$"Lv {s.Level}";row.Way.Value=s.Progress;}
             favoritesLabel.Text=$"Favorite toy   {inspected.PreferredToy}\nFavorite fruit   {inspected.FavoriteFruit.Replace(" Fruit","")}\nFavorite instrument   {inspected.FavoriteInstrument}\nSociability   {inspected.Sociability}/100";
             weatherLabel.Text=WeatherCard(inspected);
         }

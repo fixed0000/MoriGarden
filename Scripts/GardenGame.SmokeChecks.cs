@@ -1317,7 +1317,7 @@ public partial class GardenGame
             if (i>2 && (Mathf.Abs(friend.Position.Y)>.04f || Mathf.Abs(((ImportedTamagochi)friendArt).LowestSole()-.003f)>.014f))
                 throw new Exception($"Walking Tamagochi lost contact with flat grass: origin={friend.Position.Y}, sole={((ImportedTamagochi)friendArt).LowestSole()}");
         }
-        if (stats.Text.Contains("readiness",StringComparison.OrdinalIgnoreCase))
+        if (details.FindChildren("*","Label",true,false).OfType<Label>().Any(l=>l.Text.Contains("readiness",StringComparison.OrdinalIgnoreCase)))
             throw new Exception("Hidden courtship readiness leaked into the card");
     }
 

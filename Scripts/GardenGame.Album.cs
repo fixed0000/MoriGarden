@@ -110,7 +110,7 @@ public partial class GardenGame
     }
     internal static ImageTexture DrawingTexture(TamagochiDrawingRecord record,int width,int height)
     {
-        var canvas=DrawingCanvas.Render(TamagochiDrawingComposer.Compose(record),width,height);
+        var canvas=DrawingCanvas.Render(TamagochiDrawingComposer.Present(record),width,height);
         return ImageTexture.CreateFromImage(Image.CreateFromData(canvas.Width,canvas.Height,false,Image.Format.Rgba8,canvas.Pixels));
     }
     private void RefreshAlbumPreview()

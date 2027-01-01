@@ -21,6 +21,12 @@ STAGE_SHORT = {"Second evolution": "Adult II"}
 STALE_MS = 8000       # older than this (or the game process is gone): Disconnected
 
 
+def scale(share, cells=10):
+    """A part of the whole as a bar in a line of text: no figure to read, only how far it is."""
+    full = max(0, min(cells, round(share * cells)))
+    return "■" * full + "□" * (cells - full)
+
+
 def process_alive(pid):
     """True while the game process that wrote the snapshot is still running."""
     try:
@@ -1294,11 +1300,11 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             now = ("Chaos" if cocoon == "chaos" else "growing-up") + f" cocoon, {data['cocoonSecondsLeft']:.1f} s left"
         practice = " · ".join(f"{name} {value}" for name, value in data["development"].items())
         rule = data["specializationRule"]
-        lines = [f"Stage: {stage} · {now}: {percent:.1f}%",
+        lines = [f"Stage: {stage} · {now}",
                  f"Specialization: {data['specialization'] or 'not decided yet'}"
                  + ("" if data["specialization"] else f" (the cocoon would choose {data['dominantAbility']} now)"),
                  f"Practice (100 = one level): {practice}",
-                 f"An ability stands out from {rule['floor']}, with a lead of {rule['lead']} and {rule['share'] * 100:.0f}%.",
+                 f"An ability stands out from {rule['floor']} (ten levels), clearly ahead of the next one.",
                  f"Alignment: {data['alignment']} ({data['alignmentValue']:+.1f}; Light from {data['alignmentThreshold']:.0f}, "
                  f"Dark from −{data['alignmentThreshold']:.0f})",
                  f"Chaos form in the garden: {data['chaosNatural']['Reason']}"]
@@ -2289,7 +2295,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             self.life_text.set("Life diagnostics unavailable")
             return
         self.life_text.set(f"Stage: {data['stage']} · Age: {data['ageYears']} years ({data['ageSeconds']:.1f} active seconds)\n"
-                           f"Adult time: {data['adultSeconds']:.1f}s · Second evolution: {data['secondEvolutionProgress']*100:.1f}%\n"
+                           f"Adult time: {data['adultSeconds']:.1f}s · Second evolution: {scale(data['secondEvolutionProgress'])}\n"
                            "Read-only diagnostics. Aging does not remove or reincarnate Tamagochi.")
 
     def build_daily_rhythm(self, panel):

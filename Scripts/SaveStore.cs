@@ -65,6 +65,7 @@ public static class SaveStore
         var pet = root.Deserialize<PetState>()
                   ?? throw new ArgumentException("Empty save");
         SaveIntegrity.Validate(pet);
+        pet.CheckEarnedType();foreach(var egg in pet.GardenEggs)egg.Tamagochi?.CheckEarnedType();
         using(var document=JsonDocument.Parse(json))
         {
             if(!document.RootElement.TryGetProperty("History",out var history) || history.ValueKind!=JsonValueKind.Object)pet.History.PastUnknown=true;

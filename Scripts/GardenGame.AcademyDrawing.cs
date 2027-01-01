@@ -49,7 +49,7 @@ public partial class GardenGame
 
     private DrawingSheet ClassSheet(Node3D root,TamagochiDrawingRecord record,float seconds,Vector3 centre,Vector3 facing,float width)
     {
-        var sheet=new DrawingSheet(TamagochiDrawingComposer.Compose(record,seconds),width){Name="DrawingSheet_Class"};
+        var sheet=new DrawingSheet(TamagochiDrawingComposer.Present(record,seconds),width){Name="DrawingSheet_Class"};
         root.AddChild(sheet);
         sheet.GlobalTransform=new Transform3D(Basis.LookingAt(-facing,Vector3.Up),centre);
         return sheet;
@@ -92,7 +92,7 @@ public partial class GardenGame
                 if(c.Time>=2f)
                 {
                     ClearClassSheets(c);
-                    var demo=new TamagochiDrawingRecord{Id="class-demo-"+c.Round,AuthorId="teacher-lumi",AuthorName="Lumi",Theme=subject.Theme,Subject=subject.Subject,Level=5,Seed=9000+c.Round,Tint="e6ce61"};
+                    var demo=new TamagochiDrawingRecord{Id="class-demo-"+c.Round,AuthorId="teacher-lumi",AuthorName="Lumi",Theme=subject.Theme,Subject=subject.Subject,Level=5,Seed=9000+c.Round,Version=TamagochiDrawingComposer.Version,Tint="e6ce61"};
                     if(subject.Theme==TamagochiDrawingThemes.Tamagochi){demo.SubjectLook=PetLook.Plain(demo.Tint);ImportedTamagochi.ReadLook(teacherArt,demo.SubjectLook);}
                     var (width,ahead,side)=TamagochiDrawing.Layout(teacherArt);
                     c.TeacherSheet=ClassSheet(root,demo,ClassDemoSeconds,AcademyArt.TeacherSpot+new Vector3(-side,RugTop+.004f,-ahead),teacherFacing,width);
@@ -110,7 +110,7 @@ public partial class GardenGame
                         var tamagochi=TamagochiAcademy.Resolve(pet,s.TamagochiId);if(tamagochi==null || Art(s.TamagochiId) is not {} pupilArt)continue;
                         int level=TamagochiCreativeSkills.ClassAttemptLevel(TamagochiAcademy.Level(tamagochi,TamagochiLessonCatalog.Drawing),s.Level,s.ProgressSeconds/AcademyConfig.Default.LessonSeconds);
                         var attempt=new TamagochiDrawingRecord{Id=$"class-{s.TamagochiId}-{c.Round}",AuthorId=s.TamagochiId,AuthorName=tamagochi.Name,Theme=subject.Theme,Subject=subject.Subject,
-                            Level=level,Seed=unchecked(c.Round*7349+s.Seat*31+(int)(pet.Academy.ActiveSeconds/600)),Tint=DrawingTint(s.TamagochiId),SubjectLook=subject.Theme==TamagochiDrawingThemes.Tamagochi ? DrawingLook(s.TamagochiId) : null};
+                            Level=level,Version=TamagochiDrawingComposer.Version,Seed=unchecked(c.Round*7349+s.Seat*31+(int)(pet.Academy.ActiveSeconds/600)),Tint=DrawingTint(s.TamagochiId),SubjectLook=subject.Theme==TamagochiDrawingThemes.Tamagochi ? DrawingLook(s.TamagochiId) : null};
                         var place=PupilPlace(s,pupilArt);
                         c.Sheets[s.TamagochiId]=ClassSheet(root,attempt,ClassTrySeconds*(.8f+.05f*level),place.Centre,Vector3.Back,place.Width);
                         c.Levels[s.TamagochiId]=level;c.Attempts++;

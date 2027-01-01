@@ -249,7 +249,7 @@ internal static class MarbleIsle
     }
     // ---- Figures of Pets who did something kind once; nobody remembers their names, only what they carry. ----
     private static Dictionary<string,(Mesh Mesh,Vector3 At)>? parts;
-    internal static Node3D PetFigure(Material stone,Node3D parent,Vector3 at,float yaw,float scale,float left,float right,float nod)
+    internal static Node3D PetFigure(Material stone,Node3D parent,Vector3 at,float yaw,float scale,float left,float right,float nod,Material? eyes=null)
     {
         if(parts==null)
         {
@@ -260,7 +260,7 @@ internal static class MarbleIsle
         var figure=new Node3D{Position=at,Rotation=new(0,yaw,0),Scale=Vector3.One*scale};parent.AddChild(figure);
         foreach(var (name,(mesh,place)) in parts)
         {
-            var n=new MeshInstance3D{Mesh=mesh,Position=place,MaterialOverride=name.EndsWith("_Eye") ? Marble("8f97a6",.2f) : stone};
+            var n=new MeshInstance3D{Mesh=mesh,Position=place,MaterialOverride=name.EndsWith("_Eye") ? eyes ?? Marble("8f97a6",.2f) : stone};
             if(name.StartsWith("Paddle"))
             {
                 int side=name[^1]=='R' ? 1 : -1;var joint=new Node3D{Position=place+new Vector3(-side*.012f,.055f,0),Rotation=new(0,0,side*(side>0 ? right : left))};figure.AddChild(joint);n.Position=new(side*.012f,-.055f,0);joint.AddChild(n);continue;

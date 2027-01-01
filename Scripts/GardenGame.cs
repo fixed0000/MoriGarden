@@ -71,7 +71,7 @@ public partial class GardenGame : Node3D
     private bool zoneSwapped;
     private GardenZone petZone = GardenZone.Garden;
     private Vector3 petZonePosition = new(1.8f,0,3);
-    private Label stats = null!, formLabel = null!, hint = null!, toast = null!, raceLabel = null!;
+    private Label formLabel = null!, hint = null!, toast = null!, raceLabel = null!;
     private Label controlsHint=null!,cameraHint=null!;
     private Control gardenHudRoot=null!;
     private TrainingAnimal? heldAnimal;

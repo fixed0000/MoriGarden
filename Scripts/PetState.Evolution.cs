@@ -27,7 +27,7 @@ public sealed partial class PetState
         {
             foreignStage=Stages.Contains(value) ? null : value ?? "";if(foreignStage!=null)return;
             IsEgg=value==Egg;grown=IsEgg ? Child : value;
-            if(grown==Child)specialization="";
+            if(grown==Child){specialization="";SpecializationByHand=false;}
         }
     }
     [JsonIgnore] public bool Grown=>!IsEgg && grown!=Child;
@@ -135,6 +135,14 @@ public sealed partial class PetState
         else if(!wasGrown){specialization=DominantAbility;AdultSeconds=EvolutionFoodSeconds=0;}
         if(!CanAct){CourtshipReadiness=0;CourtshipBlooming=false;}
         SettleLook();
+    }
+    // True when the Tamagochi Editor chose the type: then it stays whatever the abilities are.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool SpecializationByHand { get; set; }
+    // A garden read from a file: types handed out before there was a rule (a "swift" body at the second level of Run) go
+    // back to Normal. Practice never gets less, so whoever earned a type in its cocoon still has those ten levels.
+    internal void CheckEarnedType()
+    {
+        if(Grown && !SpecializationByHand && Specialization!=Normal && Development(Specialization)<SpecializationFloor)specialization=Normal;
     }
     internal void ValidateEvolution()
     {
