@@ -40,8 +40,8 @@ Captured from the running 3D scene. Frames with a `route-` prefix use the player
 - Build succeeded with zero errors. The C# suite passed 3,398 checks. The Python editor suite passed 188 tests.
 - `--station-check` reached all 11 ground marks using the real player controller and camera. It also checked the walk into the lower gallery and back up the ramp, land recovery after a deep fall and Japanese localization. All 10 links passed the shared collision and support queries for both the young and adult profiles.
 - The graphical scene used Godot 4.5.1 Compatibility with an RTX 2060 SUPER. The stationary overview averaged 120.7 FPS across 48 frames at 2333 × 1458, measured before image writes. This is a spot measurement for one view and one machine. The report contains 13 captures at that resolution.
-- The isolated preview also remained active for a 385-frame launch with no scripted garden smoke transitions.
-- `opening-check` passed 27 checks. `gardens-check`, `water-check` and `water-jump-check` passed.
+- The isolated preview also remained active for 385-frame headless and graphical launches with no scripted garden smoke transitions.
+- `opening-check` passed 27 checks. `gardens-check`, `water-check` and `water-jump-check` passed. The full scene smoke test reached `SMOKE_OK`.
 - The user profile's `pet.json` and `pet.json.bak` both retained SHA-256 `BA64ABA91296B723DAF8423D6CC57625AABE0D20E9C0538BEEE07A3C12B6795A`. The copied regression fixture retained `0B64BFBBC378557856D2A4BFB7FAC5CB2FA7645A56A9987BCFB429EDE8A91373`.
 
 The scene is a playable environment built with MoriGarden's stylized rendering. The captures document what is implemented, including the procedural architecture and material detail. Production art quality remains a visual review criterion.
