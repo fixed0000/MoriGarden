@@ -4,8 +4,8 @@ using Godot;
 
 namespace Mori;
 
-// The two places where the train may have stopped. Which one the story keeps is not decided: they are only reached with
-// --arrival-preview, and nothing in the game leads here.
+// Two places made for the arrival of the train. Flooded Station is the chosen one; Forgotten Hillside is kept for another
+// location. Both are only reached with --arrival-preview so far, nothing in the game leads here.
 internal static class ArrivalSites
 {
     internal static bool Is(GardenZone zone)=>zone is GardenZone.FloodedStation or GardenZone.ForgottenHillside;

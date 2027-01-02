@@ -4,7 +4,8 @@ using Godot;
 
 namespace Mori;
 
-// The temporary test mode for the two arrival places. Nothing in the story leads here yet.
+// The test mode for both places. Flooded Station is the chosen place of arrival; Forgotten Hillside waits for another
+// location. Nothing in the story leads here yet.
 public partial class GardenGame
 {
     private Vector3 arrivalSafePosition;private CanvasLayer? arrivalHint;private Label arrivalLabel=null!;

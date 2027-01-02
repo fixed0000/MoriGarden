@@ -1,6 +1,10 @@
-# Arrival: two variants of the first place
+# Arrival: Flooded Station and Forgotten Hillside
 
-Two versions of the place where the train stops on the other planet, made for comparison. None of them is part of the story route yet: the choice is open.
+Two versions of the place where the train stops on the other planet, made for comparison.
+
+**Chosen: A, Flooded Station.** It is the place where the train arrives. Forgotten Hillside is kept, complete and checked, for another location later; what it will be is not decided.
+
+Neither is connected to the story route yet. Both still open only in the test mode below.
 
 | | A. Flooded Station | B. Forgotten Hillside |
 | --- | --- | --- |
