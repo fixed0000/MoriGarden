@@ -2312,3 +2312,37 @@ It waited for you.	待っていてくれた。
 Comforting a young Tamagochi	幼いタマゴッチをなだめている
 Bringing food to a young Tamagochi	幼いタマゴッチに果物を届けている
 Guiding a young Tamagochi to shelter	幼いタマゴッチを雨宿りへ案内している
+# ---- Names of Pets ----
+Abacus	アバカス
+Basalt	バサルト
+Bracken	ブラッケン
+Brine	ブライン
+Cinder	シンダー
+Clover	クローバー
+Comfrey	コンフリー
+Copper	コッパー
+Coral	コーラル
+Fern	ファーン
+Flint	フリント
+Heather	ヘザー
+Mallow	マロウ
+Marsh	マーシュ
+Meridian	メリディアン
+Pip	ピップ
+Quill	クイル
+Riddle	リドル
+Rowan	ローワン
+Sirocco	シロッコ
+Sorrel	ソレル
+Sprint	スプリント
+Swallow	スワロー
+Thistle	シスル
+Vesper	ヴェスパー
+Lumi	ルミ
+Skye	スカイ
+Lily	リリー
+Grim	グリム
+Dune	デューン
+Little Tamagochi	ちいさなタマゴチ
+Mosaic	モザイク
+Special Marks	特別なしるし

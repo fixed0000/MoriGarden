@@ -74,7 +74,7 @@ internal static class GardenShaders
             vec4 wide=textureLod(macro,root/47.0,0.0),near=textureLod(macro,root/9.0,0.0);
             float here_grows=smoothstep(.02,.055,tall)*step(a*.25,tall*3.0)*(1.0-smoothstep(reach*.72,reach,far+a*3.0))*smoothstep(inner-3.0,inner,far+a*2.0-1.0+.001);
             if(inner<.5) here_grows=smoothstep(.02,.055,tall)*(1.0-smoothstep(reach*.72,reach,far+a*3.0));
-            float h=(tall*(.62+.75*a)+.018)*(.75+.5*near.b)*here_grows; rise=VERTEX.y; off*=step(.001,here_grows);
+            float h=(tall*(.52+.56*a)+.016)*(.75+.5*near.b)*here_grows; rise=VERTEX.y; off*=step(.001,here_grows);
             vec3 at=vec3(root.x+off.x*(.55+here_grows*.45),VERTEX.y*h,root.y+off.y*(.55+here_grows*.45));
             at.xz+=off*VERTEX.y*h*3.0;
             float along=dot(root,wind_flow.xy),roll=.5+.5*sin(TIME*1.25-along*.42+sin(dot(root,vec2(-wind_flow.y,wind_flow.x))*.3)*1.3),breeze=.22+wind_flow.z*.6+wind_gust.y*.3;
@@ -82,13 +82,13 @@ internal static class GardenShaders
             for(int i=0;i<12;i++) { vec3 f=feet[i].xyz; if(abs(f.y)>.45) continue; vec2 away=root-f.xz; float q=1.0-smoothstep(feet[i].w*.35,feet[i].w,length(away)); at.xz+=normalize(away+.001)*q*h*rise*.9; at.y*=1.0-.72*q; }
             world=at; VERTEX=(inverse(MODEL_MATRIX)*vec4(at,1.0)).xyz;
             soft_light=pow(vec3(here.a*1.1),vec3(.74));
-            vec3 low=vec3(.050,.092,.020),high=mix(vec3(.135,.235,.062),vec3(.205,.272,.080),smoothstep(.3,.75,wide.r)); high=mix(high,vec3(.33,.32,.13),step(.95,a)*.6);
-            tone=mix(low,high*(.72+.5*fract(a*7.0)),.30+.70*rise)*(.85+.3*near.b);
-            NORMAL=normalize(vec3(off.x*6.0,1.0,off.y*6.0)+vec3(a-.5,0.0,fract(a*9.0)-.5)*.7);
+            vec3 low=vec3(.078,.122,.036),high=mix(vec3(.112,.178,.058),vec3(.150,.200,.070),smoothstep(.3,.75,wide.r)); high=mix(high,vec3(.24,.24,.11),step(.96,a)*.35);
+            tone=mix(low,high*(.90+.20*fract(a*7.0)),.35+.65*rise)*(.88+.24*near.b);
+            NORMAL=normalize(vec3(off.x*6.0,1.0,off.y*6.0)+vec3(a-.5,0.0,fract(a*9.0)-.5)*.35);
         }
         void fragment() {
-            vec3 up=(VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz; NORMAL=normalize(mix(FRONT_FACING ? NORMAL : NORMAL,up,.55));
-            ALBEDO=tone; ROUGHNESS=.7; SPECULAR=.25; EMISSION=tone*soft_light*mix(.70,1.1,rise); BACKLIGHT=tone*.25;
+            vec3 up=(VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz; NORMAL=normalize(mix(FRONT_FACING ? NORMAL : NORMAL,up,.80));
+            ALBEDO=tone; ROUGHNESS=.95; SPECULAR=.08; EMISSION=tone*soft_light*mix(.88,1.05,rise); BACKLIGHT=tone*.12;
             FOG=through_air(world,CAMERA_POSITION_WORLD);
         }
         """;

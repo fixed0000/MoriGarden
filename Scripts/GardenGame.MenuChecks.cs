@@ -59,7 +59,17 @@ public partial class GardenGame
 
             // ---- A new garden ----
             Click(Choice(titleColumn,"NewGarden"));Check(newGardenPage.Visible && !newGardenButton.Disabled && newGardenText.Text.Contains("slot 01"),"A new garden is asked about first, and says where the old one goes");await Wait(.1);await Look("5-new");
-            Click(newGardenButton);await Wait(.3);
+            Click(newGardenButton);await Wait(.5);
+            Check(openingFilm!=null && !titleOpen && StoryOpen && zone==GardenZone.FloodedStation && firstMeeting!=null && pet.IsEgg,"A new game begins with the film, and the station waits behind it");
+            void Esc(){foreach(bool down in new[]{true,false})GetViewport().PushInput(new InputEventKey{PhysicalKeycode=Key.Escape,Keycode=Key.Escape,Pressed=down});}
+            for(int i=0;i<60 && !openingFilm!.Running;i++)await Wait(.1);Esc();await Wait(1.2);
+            Check(openingFilm==null && !paused && !GetTree().Paused && zone==GardenZone.FloodedStation && camera.Current,"Esc leaves the film, not the story");await Look("6-station");
+            Check(SaveStore.Load(savePath,out _).Expedition.FirstMeeting is {OnWay:true,Phase:FirstMeetingPhase.Explore},"The way is written down");
+            SwitchZone(GardenZone.Garden,restoring:true);await Wait(.3);OpenTitle();await Wait(.3);Click(Choice(titleColumn,"Continue"));await Wait(.6);
+            Check(zone==GardenZone.FloodedStation && firstMeeting!=null && openingFilm==null && !titleOpen,"Closed on the way, Continue leads back to the station without the film");
+            pet.Expedition.FirstMeeting!.Phase=FirstMeetingPhase.Done;BeginFirstMeeting();await Wait(2);Check(zone==GardenZone.FloodedStation,"At the end of the way the two have a moment to look out");
+            for(int i=0;i<120 && (zone!=GardenZone.Garden || transition>=0);i++)await Wait(.1);await Wait(.3);
+            Check(!StoryOpen && firstMeeting==null && player.Position.DistanceTo(new(0,0,5))<1.5f && SaveStore.Load(savePath,out _).Expedition.FirstMeeting is {OnWay:false,Phase:FirstMeetingPhase.Done},"Where the story is not made yet, the garden opens, once");await Look("6-home");
             Check(!titleOpen && !paused && pet.IsEgg && pet.GardenEggs.Count==new PetState().GardenEggs.Count && pet.GardenEggs.All(e=>!e.Hatched) && pet.Stars!=7 && zone==GardenZone.Garden && camera.Current && pet.BirthMark is {Length:>0} and not "menu-check","An egg in an empty garden");await Wait(.3);await Look("6-new-garden");
             Check(SlotExists(SlotPath(0)) && SaveStore.LoadSlot(SlotPath(0)) is {Name:"Mori",Stars:7} old && old.GardenEggs.Count==lives,"The old garden lies whole in slot 01");
             Press(Key.Escape);Click(Choice(pauseColumn,"LoadGame"));saveSlots.Select(0);RefreshSlotButton();Click(slotAction);await Wait(.3);

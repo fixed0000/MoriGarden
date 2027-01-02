@@ -138,7 +138,7 @@ public partial class GardenGame
             // Up the stair to the small home over the laboratory and down again.
             {
                 Vector3 C(float x,float z)=>VillagePlan.In(VillagePlan.Centre,x,z);Vector3 Step(float degrees){var p=VillageCentre.At(degrees*MathF.PI/180,3.55f);return C(p.X,p.Z);}
-                var climb=new[]{C(2.2f,1.5f),C(2.95f,-1.65f)}.Concat(new[]{141f,160,180,200,220,240,257}.Select(Step)).Concat(new[]{C(-3.45f,0),C(-5.35f,0),C(-6.6f,-1.1f),C(-9.2f,.5f)}).ToArray();
+                var climb=new[]{C(2.2f,1.5f),C(2.95f,-1.65f)}.Concat(new[]{141f,160,180,200,220,240,257}.Select(Step)).Concat(new[]{C(-3.45f,0),C(-5.35f,0),C(-6.6f,-1.1f),C(-9.2f,.1f)}).ToArray();
                 player.Position=climb[0];await Frames(2);bool up=climb.Skip(1).All(at=>Walk(at));
                 Check(up && MathF.Abs(player.Position.Y-VillageCentre.Up)<.12f,$"The player walks up the stair into the home of the researcher ({player.Position.Y:0.00} m)");
                 player.Position=C(-6.9f,-1.35f) with{Y=VillageCentre.Up+.02f};float near=99;for(int i=0;i<12;i++){cameraRig.Yaw=i*MathF.Tau/12;cameraRig.Follow(player.Position,0,true);near=MathF.Min(near,camera.GlobalPosition.DistanceTo(player.Position+Vector3.Up*1.2f));}

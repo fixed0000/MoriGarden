@@ -12,6 +12,8 @@ public sealed class FirstMeetingState
     public const string StoryPet="story-first-pet";
     public const int LastPerch=8;
     public FirstMeetingPhase Phase { get; set; }
+    // The hero of a new game is still on the way to the garden.
+    public bool OnWay { get; set; }
     public string PetId { get; set; }=StoryPet;
     // The last place where it has waited for the hero.
     public int Perch { get; set; }

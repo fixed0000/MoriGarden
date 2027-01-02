@@ -287,13 +287,13 @@ public partial class GardenGame
             slotMessage.Text="This save slot could not be loaded.";
             return;
         }
-        EnterGarden(loaded,location,$"Loaded slot {selected+1:00}.");
+        EnterGarden(loaded,location,$"Loaded slot {selected+1:00}.");if(StoryOpen)EnterStory();
     }
 
     // Another garden takes the place of the present one: from a slot, or a new one.
     private void EnterGarden(PetState loaded,GardenSaveLocation location,string message)
     {
-        loaded.BirthMark??=Guid.NewGuid().ToString("N");
+        loaded.BirthMark??=Guid.NewGuid().ToString("N");EndFirstMeeting();storyGoesHome=false;
         if (racing) FinishRace(0,cancelled:true);
         if (machineOpen || machineOpening) CloseMachine();
         EmptyHandsOfTamagochi();

@@ -143,7 +143,7 @@ internal static partial class VillageCentre
             b.Wood.Stick(q*new Vector3(-.47f,1.50f,0),q*new Vector3(.47f,1.50f,0),.012f,.012f,b.NewWood(),8);string[] coats={"c9785a","f1eee4","6f8f86","d8b25f","8f7aa3","c98a8f","efe2c4"};
             for(int i=0;i<7;i++){float x=-.38f+i*.125f;b.Cloth.Lump(q*T(x,1.08f,.01f,0,0,b.R(-.05f,.05f)),new(.052f,.40f-.05f*(i%3),.17f),new(coats[i]),12,9,.7f);}
             for(int i=0;i<6;i++)b.Cloth.Lump(q*T(-.30f+(i%3)*.30f,.14f+(i/3)*.11f,.02f),new(.145f,.055f,.17f),b.Shade(Soft[(i*2+1)%6],.05f),14,6,.45f);b.Cloth.Sheet((u,v)=>q*new Vector3(.16f+u*.24f,.47f-v*.42f,.22f+.03f*MathF.Sin(u*9+v*3)+.05f*v),8,10,(u,v)=>new Color("e0a956").Darkened(.10f*MathF.Abs(MathF.Sin(u*9))));
-            for(int i=0;i<3;i++)Crate(b,q*new Vector3(-.30f+i*.32f,1.69f,0),new(.28f,.20f,.30f),b.R(-.1f,.1f),i==1 ? "c9a27a" : "b4885a");Plush(b,q*new Vector3(-.30f,1.84f,.02f),0,.7f,"d9b98c",.2f);PlushTamagochi(b,q*new Vector3(.34f,1.86f,.02f),.55f,"f0cf6a",-.1f);b.Furniture(q.Origin,new(1.04f,.46f));
+            for(int i=0;i<3;i++)Crate(b,q*new Vector3(-.30f+i*.32f,1.69f,0),new(.28f,.20f,.30f),b.R(-.1f,.1f),i==1 ? "c9a27a" : "b4885a");Books(b,q*new Vector3(-.30f,1.89f,.02f),4,.2f,.15f);b.Basket(q*new Vector3(.34f,1.89f,.02f),.13f,.13f);b.Furniture(q.Origin,new(1.04f,.46f));
         }
         // The stove with a kettle; its pipe goes through the roof.
         {
@@ -155,14 +155,14 @@ internal static partial class VillageCentre
         }
         // Shelves over the bed and beside the window, crowded with small treasures.
         {
-            WallShelf(b,new(Basis.Identity,P(-9.62f,-3.37f,1.06f)),1.85f);for(int i=0;i<9;i++){var p=P(-10.42f+i*.20f,-3.25f,1.078f);if(i%4==0)Plush(b,p,new[]{4,1,0}[i/4],.50f,new[]{"f0cf6a","e8c9c0","b98a5c"}[i/4],.1f*i);else if(i%4==1)Snow(b,glass,p,.062f);else if(i%4==2)Mug(b,p,Soft[i%6],1);else b.Treasure(p,.055f,4);}
-            WallShelf(b,T(-10.66f,y+1.42f,.92f,MathF.PI/2),1.15f);for(int i=0;i<5;i++){var p=new Vector3(-10.55f,y+1.436f,.46f+i*.23f);if(i==1)PlushTamagochi(b,p,.45f,"b6a3d8",MathF.PI/2);else if(i==3)Pot(b,p,.055f,1);else if(i==2)Snow(b,glass,p,.07f);else Yarn(b,p,.055f,Soft[i]);}
+            WallShelf(b,new(Basis.Identity,P(-9.62f,-3.37f,1.06f)),1.85f);for(int i=0;i<9;i++){var p=P(-10.42f+i*.20f,-3.25f,1.078f);if(i%4==0)Books(b,p,3+i/4,.1f*i,.12f);else if(i%4==1)Snow(b,glass,p,.062f);else if(i%4==2)Mug(b,p,Soft[i%6],1);else b.Treasure(p,.055f,4);}
+            WallShelf(b,T(-10.66f,y+1.42f,.92f,MathF.PI/2),1.15f);for(int i=0;i<5;i++){var p=new Vector3(-10.55f,y+1.436f,.46f+i*.23f);if(i==1)Jar(b,glass,p,1.1f,"c9785a");else if(i==3)Pot(b,p,.055f,1);else if(i==2)Snow(b,glass,p,.07f);else Yarn(b,p,.055f,Soft[i]);}
         }
         // A floor lamp, beanbags, an armchair under a heap of blankets.
         {
             var q=new Transform3D(new Basis(Vector3.Up,-2.0f),P(-10.05f,.62f));string c="8fb0a5";b.Cloth.Lump(q*T(0,.24f,0),new(.36f,.16f,.34f),new(c),20,9,.5f);b.Cloth.Lump(q*T(0,.52f,-.27f,0,-.18f),new(.37f,.40f,.13f),new(c),20,10,.5f);foreach(int s in new[]{-1,1})b.Cloth.Lump(q*T(s*.36f,.38f,.02f),new(.10f,.17f,.33f),new Color(c).Darkened(.06f),16,8,.6f);b.Cloth.Lump(q*T(0,.42f,.04f),new(.25f,.07f,.26f),new("efe2c4"),16,7,.5f);
             b.Cloth.Sheet((u,v)=>q*new Vector3(-.30f+u*.56f,v<.35f ? .95f-.02f*u : .95f-(v-.35f)*.95f,v<.35f ? -.40f+v*.55f : -.20f+.10f*MathF.Sin((v-.35f)*2.4f)),14,16,(u,v)=>new(quilt_[((int)(u*5.99f)*3+(int)(v*7.99f)*5)%6]));foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})b.Wood.Block(q*T(x*.30f,.05f,z*.26f),new(.05f,.10f,.05f),b.NewWood(),.01f);
-            Plush(b,q*new Vector3(.06f,.47f,.06f),5,.85f,"d98a55",-2.0f);b.Furniture(q.Origin,new(.84f,.80f),-2.0f);
+            Books(b,q*new Vector3(.06f,.49f,.06f),2,.4f,.15f);b.Furniture(q.Origin,new(.84f,.80f),-2.0f);
         }
         // The sewing corner: a chest at the foot of the bed with the next friend only half done.
         {
@@ -170,13 +170,11 @@ internal static partial class VillageCentre
             for(int i=0;i<12;i++){float a=i/12f,c=(i+1)/12f;Vector3 W(float u)=>q*new Vector3(.52f+u*.75f,.008f,.26f+.12f*MathF.Sin(u*9));b.Cloth.Stick(W(a),W(c),.006f,.006f,new("c8554a"),5);}foreach(int s in new[]{-1,1})b.Wood.Stick(q*new Vector3(s*.06f,.24f,0),q*new Vector3(s*.16f,.50f,.05f),.007f,.005f,b.NewWood(),6);b.Furniture(q.Origin,new(.54f,.36f),.12f);
         }
         // Soft things everywhere. Nobody tidies up here, and nobody minds.
-        Cushions(b,P(-6.95f,1.02f),6,.30f);Cushions(b,P(-7.35f,-2.80f),5,.24f);b.Cushion(P(-6.85f,.28f,.02f),.28f,"c9785a",.9f);b.Cushion(P(-8.85f,-.95f,.02f),.27f,"6f8f86",.2f);
+        b.Cushion(P(-6.85f,.28f,.02f),.28f,"c9785a",.9f);b.Cushion(P(-8.85f,-.95f,.02f),.27f,"6f8f86",.2f);
         Rug(b,P(-5.75f,-.35f,.004f),new(.95f,1.35f),1.35f,"6f8f86","efe2c4","c9785a");Rug(b,P(-9.35f,-1.35f,.003f),new(.75f,1.2f),1.45f,"8f7aa3","ead2a4","c98a8f");
-        foreach(var (x,z,k,s,c,a,lie) in new[]{(-7.05f,-.95f,1,.85f,"f2c7b8",-.6f,0f),(-8.62f,.95f,3,1.1f,"8fb9c4",2.4f,0f),(-6.10f,-1.45f,5,.72f,"e0a070",.9f,0f),(-6.62f,.62f,0,.75f,"a98260",2.6f,0f),(-10.1f,-1.95f+.28f,4,.8f,"f3d160",.9f,0f),(-5.55f,1.32f,1,1.0f,"cfd8b4",3.9f,0f),(-8.55f,-2.05f,0,.70f,"e3c29a",.4f,1.25f)})Plush(b,P(x,z),k,s,c,a,lie);
-        PlushTamagochi(b,P(-6.55f,-.35f),.80f,"8fc3e0",1.9f);PlushTamagochi(b,P(-7.50f,.62f),.70f,"f2b7c2",2.9f);
         // An opened parcel, toys on the way, dishes that wait, one sock.
-        {var q=P(-6.95f,-1.72f);Crate(b,q,new(.38f,.24f,.30f),.7f,"c9a27a");for(int i=0;i<14;i++)b.Straw.Blade(q+new Vector3(b.R(-.13f,.13f),.16f,b.R(-.09f,.09f)),q+new Vector3(b.R(-.16f,.16f),.28f,b.R(-.12f,.12f)),q+new Vector3(b.R(-.22f,.22f),.30f,b.R(-.18f,.18f)),.02f,b.Shade("e8d9a8",.06f));Plush(b,q+new Vector3(0,.14f,0),1,.62f,"d6c5e6",.5f);}
-        b.Toy(P(-8.55f,-.42f,.004f),3,.4f);b.Toy(P(-7.05f,.02f,.004f),2);b.Toy(P(-9.0f,1.25f),0);b.Toy(P(-6.25f,.18f),1,1.1f);
+        {var q=P(-6.95f,-1.72f);Crate(b,q,new(.38f,.24f,.30f),.7f,"c9a27a");for(int i=0;i<14;i++)b.Straw.Blade(q+new Vector3(b.R(-.13f,.13f),.16f,b.R(-.09f,.09f)),q+new Vector3(b.R(-.16f,.16f),.28f,b.R(-.12f,.12f)),q+new Vector3(b.R(-.22f,.22f),.30f,b.R(-.18f,.18f)),.02f,b.Shade("e8d9a8",.06f));Jar(b,glass,q+new Vector3(0,.15f,0),1.4f,"8fb0a5");}
+        b.Toy(P(-8.55f,-.42f,.004f),3,.4f);b.Toy(P(-7.05f,.02f,.004f),2);b.Toy(P(-9.55f,-.95f),0);b.Toy(P(-6.25f,.18f),1,1.1f);
         foreach(var (x,z,c) in new[]{(-8.75f,-.10f,"c9785a"),(-9.15f,-.55f,"8fb0a5"),(-7.28f,-.92f,"f3ecdc")})Mug(b,P(x,z,.004f),c,x*2);
         foreach(var (x,z,c,a) in new[]{(-8.05f,1.08f,"c8554a",.5f),(-6.0f,-.95f,"6a94b5",2f),(-9.1f,-2.02f+.55f,"e3a84a",1.1f)}){var q=T(x,y+.02f,z,a);b.Cloth.Lump(q,new(.030f,.020f,.085f),new(c),9,6);b.Cloth.Lump(q*T(.03f,0,.07f),new(.055f,.020f,.028f),new(c),9,6);}
         // A little telescope at the front window, on strings: flags, washing and fish-shaped kites.
@@ -185,7 +183,7 @@ internal static partial class VillageCentre
         // A net under the beam keeps the ones that found no bed.
         {
             var c=new Vector3(-9.4f,y+1.78f,-1.75f);for(int i=0;i<9;i++){float u=i/8f;Vector3 N(float k,float v)=>c+new Vector3(MathF.Sin(k*MathF.Tau)*.36f*MathF.Cos(v*1.35f),-.40f*MathF.Sin(v*1.35f),MathF.Cos(k*MathF.Tau)*.36f*MathF.Cos(v*1.35f));for(int k=0;k<5;k++)b.Wood.Stick(N(u+k*.06f,k/5f),N(u+(k+1)*.06f,(k+1)/5f),.005f,.005f,new("d8c48a"),4);b.Wood.Stick(N(u,0),N(u+.125f,0),.007f,.007f,new("d8c48a"),5);if(i%3==0)b.Wood.Stick(N(u,0),new(c.X,5.50f,c.Z+.05f),.005f,.005f,new("d8c48a"),4);}
-            Plush(b,c+new Vector3(-.10f,-.24f,.05f),0,.72f,"c9a27a",.3f);Plush(b,c+new Vector3(.14f,-.22f,-.05f),1,.68f,"b9c7a5",-.4f);PlushTamagochi(b,c+new Vector3(.02f,-.20f,.16f),.55f,"ef9f8f",.1f);
+            Yarn(b,c+new Vector3(-.10f,-.26f,.05f),.10f,"c9785a");Yarn(b,c+new Vector3(.12f,-.24f,-.05f),.09f,"8fb0a5");Yarn(b,c+new Vector3(.02f,-.24f,.15f),.08f,"f0cf6a");
         }
         foreach(var (x,z,up,yaw,w,h,k) in new[]{(-10.15f,Back+.02f,.84f,0f,.30f,.24f,2),(-5.62f,Front-.02f,1.10f,MathF.PI,.34f,.42f,1),(-5.95f,Front-.02f,.86f,MathF.PI,.24f,.28f,2),(-8.45f,Front-.02f,.95f,MathF.PI,.32f,.40f,1)})Frame(b,T(x,y+up,z,yaw),w,h,"f3ecdc",k);
         // The tea table is never empty.

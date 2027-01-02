@@ -48,7 +48,7 @@ internal sealed partial class FirstMeeting
         Body.AddToGroup(StoryGroup);Body.PhysicsInterpolationMode=Node.PhysicsInterpolationModeEnum.On;foreach(var sign in Body.FindChildren("*","",true,false).OfType<ProximitySign>()){sign.Suppressed=true;sign.Visible=false;}
         BuildSounds();Restore();
     }
-    internal void Close(){if(Root.IsInsideTree() || GodotObject.IsInstanceValid(Root))Root.QueueFree();}
+    internal void Close(){if(GodotObject.IsInstanceValid(Root))Root.QueueFree();}
     // Everybody stands where the kept state says.
     private void Restore()
     {

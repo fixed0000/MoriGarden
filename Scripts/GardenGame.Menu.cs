@@ -201,12 +201,13 @@ public partial class GardenGame
         titleOpen=true;titleLeave=-1;titleTime=0;menuShown=false;slotMode=SlotMode.Closed;menuPage=MenuPage.None;
         titleCentre=zone==GardenZone.Garden ? new(0,1.4f,1) : player.Position+Vector3.Up*1.1f;
         var time=TimeSpan.FromSeconds(pet.GardenSeconds);
-        continueNote.Text=pet.IsEgg && pet.GardenEggs.Count==0 ? "An egg is waiting for you" : $"{pet.Name}   ·   Garden {(int)time.TotalHours:00}:{time:mm\\:ss}";
+        continueNote.Text=StoryOpen ? ArrivalTitle(GardenZone.FloodedStation) : pet.IsEgg && pet.GardenEggs.Count==0 ? "An egg is waiting for you" : $"{pet.Name}   ·   Garden {(int)time.TotalHours:00}:{time:mm\\:ss}";
         logo.Begin(whole);PlaceTitleCamera(0);titleCamera.MakeCurrent();UpdateUi();
     }
     private void CloseTitle()
     {
         if(!titleOpen || titleLeave>=0)return;
+        if(StoryOpen && zone!=GardenZone.FloodedStation){EnterStory();return;} // closed on the way: on from there
         titleLeave=0;slotMode=SlotMode.Closed;menuPage=MenuPage.None;UpdateUi();
     }
     // Loading a garden from the title leaves it at once: there is no way to fly from one garden to another.
@@ -254,6 +255,6 @@ public partial class GardenGame
         saveSlots.Select(free);
         if(!SaveToSlot() || SaveStore.LoadSlot(SlotPath(free))==null){newGardenButton.Disabled=true;newGardenText.Text="Your present garden could not be written to a slot, so nothing was changed.";return;}
         var fresh=PetState.FirstEgg();
-        EnterGarden(fresh,new((int)GardenZone.Garden,(int)GardenZone.Garden,0,0,5,1.8f,0,3,Array.Empty<GardenFruitSave>(),null),$"A new garden. The old one is kept in slot {free+1:00}.");
+        EnterGarden(fresh,new((int)GardenZone.Garden,(int)GardenZone.Garden,0,0,5,1.8f,0,3,Array.Empty<GardenFruitSave>(),null),$"A new garden. The old one is kept in slot {free+1:00}.");BeginStory();
     }
 }

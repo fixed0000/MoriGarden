@@ -41,6 +41,12 @@ internal static class TamagochiVillage
                 entry.Tamagochi.Validate();
                 records.Add(entry);
             }
+            // Each of them has a nature of its own (gardens from before have none written down yet).
+            if(entry.Tamagochi is {} nameless && (nameless.Personality==null || nameless.Personality.Equals(new TamagochiPersonality())))nameless.Personality=home.Id switch
+            {
+                "village-pip"=>new(){Energetic=70,Carefree=65,Curious=55,Kindness=10},"village-mallow"=>new(){Kindness=75,Carefree=-35,Energetic=-20},
+                "village-reed"=>new(){Curious=70,Energetic=40,Carefree=40},_=>new(){Solitude=35,Kindness=35,Energetic=-15}
+            };
             yield return entry;
         }
     }

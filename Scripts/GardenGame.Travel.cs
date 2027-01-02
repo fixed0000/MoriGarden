@@ -43,7 +43,7 @@ public partial class GardenGame
     private void AdvanceTransition(float dt)
     {
         transition += dt;
-        if (transition >= .35f && !zoneSwapped) { SwitchZone(destination); zoneSwapped = true; }
+        if (transition >= .35f && !zoneSwapped) { SwitchZone(destination); zoneSwapped = true; ArriveHome(); }
         fade.Color = new Color(.04f,.08f,.12f, transition < .35f ? transition/.35f : 1-(transition-.35f)/.35f);
         if (transition >= .7f) { transition = -1; fade.Color = Colors.Transparent; }
     }

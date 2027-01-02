@@ -43,6 +43,7 @@ internal static class VillageArt
         village.AddChild(new VillageLarder{Name="VillageLarder",Field=world});
         Toy(world,new ToyCar{Name="VillageBall",IsBeachBall=true},new(4.1f,.05f,18.9f));Toy(world,new ToyCar{Name="VillageRattle",IsRattle=true},VillagePlan.In(VillagePlan.Hall,-1.6f,-.9f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageCar"},VillagePlan.Round(-.35f,1.5f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageDrums",IsDrums=true},new(4.2f,.03f,4.4f));
         world.AddChild(new BuildingBlocks{Site=VillagePlan.In(VillagePlan.Hall,3.3f,.9f)});
+        village.AddChild(new VillagePapers{Name="OfficePapers"});
         village.AddChild(new VillageCaretaker{Name="VillageCaretaker",Position=VillagePlan.Keeper,Rotation=new(0,-.9f,0)});
         village.AddChild(new VillageEvening{Name="VillageEvening"});
     }

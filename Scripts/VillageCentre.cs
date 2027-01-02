@@ -18,6 +18,14 @@ internal static partial class VillageCentre
     // The height of the floor under a point of the house; `y` tells which storey it belongs to.
     internal static float Floor(Vector3 p,float y)
     {
+        float floor=Storey(p,y);
+        // Whoever lies down in a soft bed lies on its filling, not in it.
+        foreach(var (at,radius) in Beds)if(MathF.Abs(floor-at.Y)<.05f){float d=new Vector2(p.X-at.X,p.Z-at.Z).Length();if(d<radius+.08f)return floor+.068f*Mathf.SmoothStep(radius+.08f,radius*.72f,d);}
+        return floor;
+    }
+    internal static readonly (Vector3 At,float Radius)[] Beds={(At(Deg(73),3.35f),.50f),(new(-8.9f,0,-2.25f),.50f),(new(-6.35f,Up,-2.55f),.60f)};
+    private static float Storey(Vector3 p,float y)
+    {
         float far=MathF.Sqrt(p.X*p.X+p.Z*p.Z),turn=MathF.Atan2(p.X,p.Z);if(turn<0)turn+=MathF.Tau;
         if(far is >In-.05f and <Out+.1f && turn>=Foot && turn<=Head)return Up*(turn-Foot)/(Head-Foot);
         if(y<1.5f)return 0;
@@ -30,7 +38,8 @@ internal static partial class VillageCentre
     {
         // Two builders: the renderer allows eight lights on one mesh, so the tower and the long house are lit apart.
         var tower=new VillageBuilder(root,"ResearchCentre",VillagePlan.Centre,6101);var wing=new VillageBuilder(root,"ResearchCentreWing",VillagePlan.Centre,6102);var glass=new PieceMesh();var top=new PieceMesh();
-        Walls(tower,wing);Floors(tower,wing);Stair(tower);Roofs(tower,wing,top);Office(tower);MoreOffice(tower);Laboratory(wing,glass);MoreLaboratory(wing,glass);Home(wing,glass);MoreHome(wing,glass);
+        Walls(tower,wing);Floors(tower,wing);Stair(tower);Roofs(tower,wing,top);Office(tower);MoreOffice(tower);Laboratory(wing,glass);MoreLaboratory(wing,glass);Home(wing,glass);MoreHome(wing,glass);BigHome(wing,glass);
+        foreach(var (at,r) in Beds)(at.X>-5 ? tower : wing).Solid(new ConvexPolygonShape3D{Points=Enumerable.Range(0,14).SelectMany(i=>new[]{at+VillageCentre.At(i*MathF.Tau/14,r+.08f,-.01f),at+VillageCentre.At(i*MathF.Tau/14,r*.72f,.068f)}).ToArray()},Transform3D.Identity);
         foreach(var (pane,b) in new[]{(glass,wing),(top,tower)})pane.Put(b.Root,"Glass",new StandardMaterial3D{VertexColorUseAsAlbedo=true,Transparency=BaseMaterial3D.TransparencyEnum.Alpha,Roughness=.08f,MetallicSpecular=.7f,CullMode=BaseMaterial3D.CullModeEnum.Disabled},false);
         foreach(var (b,layer) in new[]{(tower,1u<<17),(wing,1u<<18)})
         {
@@ -348,10 +357,10 @@ internal static partial class VillageCentre
         b.Cloth.Lump(new(Basis.Identity,bed+Vector3.Up*.36f),new(.99f,.125f,.53f),new("f3ecdc"),26,8,.35f);b.Cloth.Lump(new(Basis.Identity,bed+new Vector3(-.70f,.51f,0)),new(.20f,.075f,.38f),new("f6efe0"),18,7,.6f);b.Cloth.Lump(new(Basis.FromEuler(new(0,.15f,.25f)),bed+new Vector3(-.62f,.60f,-.12f)),new(.16f,.06f,.24f),new("c98a8f"),16,7,.6f);
         string[] quilt={"e0a956","c9785a","8fb0a5","e9d9ae","8f7aa3","c98a8f","7f9a5a","efe2c4"};
         b.Cloth.Sheet((u,v)=>{float x=-.38f+u*1.36f,z=(v*2-1),hang=MathF.Max(0,MathF.Abs(z)-.80f)/.20f;return bed+new Vector3(x,.505f-.24f*hang*hang-.012f*MathF.Cos(u*40)*MathF.Cos(v*36)*.6f-.03f*MathF.Pow(MathF.Abs(u*2-1),6),z*.60f);},48,36,(u,v)=>new(quilt[((int)(u*7.99f)*3+(int)(v*5.99f)*5)%8]));
-        b.Furniture(bed,new(2.1f,1.16f));Plush(b,bed+new Vector3(-.66f,.55f,.22f),1,.85f,"e8c9c0",1.3f);Plush(b,bed+new Vector3(-.42f,.50f,.30f),2,.75f,"7fb0c9",1.1f);Plush(b,bed+new Vector3(.55f,.50f,-.12f),3,1.0f,"6f95b5",.6f);Plush(b,bed+new Vector3(-.62f,.60f,-.30f),0,.9f,"b98a5c",1.7f);
+        b.Furniture(bed,new(2.1f,1.16f));Plush(b,bed+new Vector3(-.66f,.55f,.22f),1,.85f,"e8c9c0",1.3f);
         // The window seat.
         b.Wood.Block(T(-10.42f,y+.19f,-.8f),new(.56f,.38f,1.95f),b.Shade("b4885a",.04f),.02f);b.Cloth.Lump(T(-10.42f,y+.40f,-.8f),new(.28f,.055f,.95f),new("6f8f86"),22,6,.3f);b.Furniture(P(-10.42f,-.8f),new(.58f,1.95f));
-        foreach(var (z,k,c,s) in new[]{(-1.55f,0,"d9b98c",1.0f),(-1.15f,5,"d98a55",.85f),(-.35f,4,"f0cf6a",.9f),(-.02f,1,"b9c7a5",.85f)})Plush(b,new(-10.44f,y+.44f,z),k,s,c,MathF.PI/2+.2f*MathF.Sin(z*9));b.Cushion(new(-10.5f,y+.43f,-.74f),.20f,"d8b25f",.2f);
+        Plush(b,new(-10.44f,y+.44f,-1.50f),5,.9f,"d98a55",MathF.PI/2+.2f);Books(b,new(-10.40f,y+.45f,-.30f),5,.3f,.16f);b.Cushion(new(-10.46f,y+.43f,.0f),.20f,"c98a8f",1.2f);b.Cushion(new(-10.5f,y+.43f,-.74f),.20f,"d8b25f",.2f);
         foreach(int s in new[]{-1,1}){float z0=-.8f+s*1.05f;b.Cloth.Sheet((u,v)=>new(-10.64f+.03f*MathF.Sin(u*17),y+2.25f-v*1.65f,z0+(u-.5f)*.36f*(1-.35f*MathF.Sin(v*MathF.PI))),14,10,(u,v)=>new Color("e7c9a6").Darkened(.06f*MathF.Abs(MathF.Sin(u*17))));}b.Wood.Stick(new(-10.62f,y+2.27f,-2.1f),new(-10.62f,y+2.27f,.5f),.014f,.014f,b.NewWood(),8);
         // Tea for whoever comes: a round rug, a low table, cushions.
         b.Cloth.Turned(T(-7.9f,y+.004f,-.55f),new[]{(1.38f,0f),(1.34f,.016f),(1.02f,.017f)},new("c98a8f"),48);b.Cloth.Turned(T(-7.9f,y+.004f,-.55f),new[]{(1.04f,.018f),(.66f,.018f)},new("efe2c4"),48);b.Cloth.Turned(T(-7.9f,y+.004f,-.55f),new[]{(.68f,.019f),(.34f,.019f)},new("8fb0a5"),48);b.Cloth.Turned(T(-7.9f,y+.004f,-.55f),new[]{(.36f,.020f),(0,.020f)},new("e0a956"),32);
@@ -359,18 +368,9 @@ internal static partial class VillageCentre
         b.Clay.Turned(new(Basis.Identity,tea+new Vector3(.02f,.355f,-.08f)),new[]{(0f,0f),(.06f,0),(.095f,.045f),(.085f,.095f),(.045f,.12f),(.012f,.125f),(.016f,.145f),(0,.15f)},new("7fa3b5"),18);b.Clay.Stick(tea+new Vector3(.10f,.40f,-.08f),tea+new Vector3(.17f,.46f,-.08f),.016f,.010f,new("7fa3b5"),9);
         foreach(var (x,z,c) in new[]{(-.20f,.10f,"e9d9ae"),(.20f,.14f,"c98a8f")})b.Clay.Turned(new(Basis.Identity,tea+new Vector3(x,.355f,z)),new[]{(0f,0f),(.030f,0),(.044f,.055f),(.039f,.055f),(.027f,.010f),(0,.010f)},new(c),14);
         for(int i=0;i<5;i++)b.Clay.Lump(new(Basis.Identity,tea+new Vector3(-.03f+MathF.Cos(i*1.26f)*.05f,.375f,.24f+MathF.Sin(i*1.26f)*.05f)),new(.030f,.012f,.030f),b.Shade("d19a5c",.06f),10,5);b.Clay.Turned(new(Basis.Identity,tea+new Vector3(-.03f,.356f,.24f)),new[]{(0f,0f),(.085f,.002f),(.11f,.014f)},new("f3ecdc"),18);
-        b.Cushion(P(-7.25f,-.20f,.02f),.32f,"d8b25f",.4f);b.Cushion(P(-8.3f,.28f,.02f),.30f,"8f7aa3",1.3f);b.Cushion(P(-7.75f,-1.35f,.02f),.31f,"7f9a5a",-.3f);Plush(b,P(-8.3f,.28f,.11f),0,1.05f,"c9a27a",2.9f);
-        // A long shelf of treasures; only three books found a place on it.
-        {
-            var shelf=P(-7.75f,1.58f);b.LowShelf(shelf,3.1f,MathF.PI,2);string[] tints={"d9b98c","e8c9c0","8fb0a5","f0cf6a","7fb0c9","d98a55","c9b2ea","b9c7a5","e3a0a0"};int[] kinds={0,1,2,4,3,5,1,2,0};
-            for(int i=0;i<9;i++)Plush(b,new(-9.05f+i*.325f,y+.307f,1.60f),kinds[i],.66f+.10f*(i%3),tints[i],MathF.PI+.25f*MathF.Sin(i*2));
-            for(int i=0;i<3;i++)b.Clay.Block(T(-9.12f+i*.045f,y+.17f,1.58f),new(.038f,.18f+.01f*i,.15f),b.Shade(Soft[i*2],.04f),.004f);b.Treasure(new(-8.55f,y+.078f,1.55f),.13f,8);b.Basket(new(-7.95f,y+.078f,1.56f),.14f,.10f);for(int i=0;i<5;i++)b.Cloth.Lump(T(-7.95f+MathF.Cos(i*1.3f)*.06f,y+.18f,1.56f+MathF.Sin(i*1.3f)*.06f),new(.045f,.045f,.045f),new(Soft[i]),10,7);
-            b.Toy(new(-7.45f,y+.078f,1.56f),2);b.Toy(new(-7.05f,y+.078f,1.56f),1,2.6f);for(int i=0;i<3;i++)b.Clay.Turned(T(-6.72f+i*.15f,y+.078f,1.56f),new[]{(0f,0f),(.045f,0),(.055f,.05f),(.038f,.10f),(.042f,.115f),(0,.115f)},b.Shade(Soft[i+3],.04f),12);
-        }
-        // The biggest bear of all keeps the corner; the others lean against it.
-        Plush(b,P(-5.95f,1.18f),0,2.5f,"c79a68",MathF.PI+.55f);Plush(b,P(-6.42f,.92f),1,1.25f,"f0e2d0",MathF.PI+.2f);Plush(b,P(-5.62f,.72f),2,1.2f,"f0b9c4",MathF.PI+.9f);Plush(b,P(-6.15f,.62f),5,.95f,"d98a55",MathF.PI+.5f);b.Furniture(P(-5.98f,1.05f),new(.95f,.72f));
+        b.Cushion(P(-7.25f,-.20f,.02f),.32f,"d8b25f",.4f);b.Cushion(P(-7.75f,-1.35f,.02f),.31f,"7f9a5a",-.3f);
         // A soft place for whoever comes up the stair, a heap of cushions, more friends.
-        b.Bed(P(-6.35f,-2.55f),.60f,"c98a8f","f3ecdc");Plush(b,P(-5.62f,-3.0f),3,1.5f,"8fa8c9",.5f);Plush(b,P(-7.08f,-3.12f),4,1.2f,"f0cf6a",.1f);
+        b.Bed(P(-6.35f,-2.55f),.60f,"c98a8f","f3ecdc");
         // A hat and a white coat on the stand, slippers by the bed, plants on the sill.
         {var s=P(-10.25f,1.25f);b.Wood.Stick(s,s+Vector3.Up*1.55f,.024f,.018f,b.NewWood(),9);b.Wood.Turned(new(Basis.Identity,s),new[]{(.22f,0f),(.20f,.04f),(0,.06f)},b.NewWood(),18);b.Cloth.Turned(new(Basis.Identity,s+new Vector3(0,.62f,0)),new[]{(.20f,0f),(.19f,.30f),(.15f,.60f),(.06f,.74f)},new("f1eee4"),20,(a,h)=>.02f*MathF.Sin(a*5)*(1-h));foreach(int q in new[]{-1,1})b.Cloth.Stick(s+new Vector3(.02f,1.25f,q*.15f),s+new Vector3(.03f,.78f,q*.23f),.055f,.045f,new("f1eee4"),10);b.Straw.Turned(new(Basis.FromEuler(new(.12f,0,.1f)),s+Vector3.Up*1.50f),new[]{(.24f,0f),(.22f,.018f),(.12f,.03f),(.11f,.11f),(.05f,.14f),(0,.14f)},new("d9bd7c"),22);b.Furniture(s,new(.42f,.42f));}
         foreach(int q in new[]{-1,1})b.Cloth.Lump(T(-8.75f+q*.06f,y+.03f,-1.95f,.1f*q),new(.045f,.035f,.11f),new("c98a8f"),12,6);

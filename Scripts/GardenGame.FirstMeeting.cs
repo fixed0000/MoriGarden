@@ -42,7 +42,7 @@ public partial class GardenGame : IFirstMeetingHost
     {
         if(meetingWords!=null && meetingWordsLeft>0){meetingWordsLeft-=dt;meetingWords.Modulate=new(1,1,1,Mathf.Clamp(meetingWordsLeft/.5f,0,1));}
         if(firstMeeting==null)return;if(zone!=GardenZone.FloodedStation){EndFirstMeeting();return;}
-        firstMeeting.Step(dt);
+        firstMeeting.Step(dt);AdvanceStory(dt);
     }
 
     // The test mode keeps the episode in a small file of its own and never touches a garden.
