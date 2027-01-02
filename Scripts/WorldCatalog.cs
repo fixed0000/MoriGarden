@@ -125,6 +125,9 @@ public sealed class PartyRecord
 public sealed class ExpeditionProgress
 {
     public PartyRecord? Party { get; set; }
+    // Supplies, camps and building; null until the first of it, so older saves stay as they are.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ResourceBook? Resources { get; set; }
     // The first meeting at the Flooded Station; null until the player has been there, so older saves stay as they are.
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FirstMeetingState? FirstMeeting { get; set; }
@@ -162,7 +165,7 @@ public sealed class ExpeditionProgress
         LastTeamIds=(LastTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         BeachTeamIds=(BeachTeamIds ?? new()).Where(id=>!string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(3).ToList();
         if(Party?.Sound()==false)Party=null;
-        FirstMeeting?.Validate();
+        FirstMeeting?.Validate();Resources?.Validate();
         UnlockedAreas??=new(); VisitedAreas??=new(); SeenPlaces??=new(); AreaFlags??=new();
         UnlockedAreas.RemoveWhere(string.IsNullOrWhiteSpace); VisitedAreas.RemoveWhere(string.IsNullOrWhiteSpace);
         foreach(var id in AreaFlags.Keys.ToArray())

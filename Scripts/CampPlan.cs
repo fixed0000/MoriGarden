@@ -82,6 +82,8 @@ public static class CampPlan
             },
             CampDeed.Song=>new[]{hero+" claps the time, and somebody begins.","Everybody joins in as well as they can."},
             CampDeed.Fetch=>new[]{"Off for wood and water!","The bucket goes along, too.","Here they come, everybody with an armful."},
+            CampDeed.Gather=>new[]{"Who finds something to build with?","Everybody looks in its own way.","One armful after another."},
+            CampDeed.Build=>new[]{"Hands and paws to work!","It is growing.","A little more, and another knock."},
             CampDeed.Forage=>new[]{"Who finds something to eat?","They look under every leaf.","Something good for the bag!"},
             CampDeed.Cook=>new[]{"The pot hangs over the fire.",hero+" stirs, and it smells good.","Everybody gets a bowl.","Warm and full."},
             CampDeed.Game=>new[]{hero+" shows it: hands up, turn round, clap, jump!","Again, and faster!"},

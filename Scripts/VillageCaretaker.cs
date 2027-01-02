@@ -11,6 +11,14 @@ internal partial class VillageCaretaker : Node3D
     private GardenEgg[] residents=Array.Empty<GardenEgg>();
     private float lookIn, visitAttention, aim;
 
+    // While something is being built the person does the heavy part of it beside the site.
+    internal VillageProject? Site { get;private set; }
+    private float stroke;
+    internal void WorkAt(VillageProject? site)
+    {
+        Site=site;if(site==null){Position=VillagePlan.Keeper;return;}
+        var at=VillageWorks.At(site);Position=VillagePlan.On(at.X-.9f,at.Z+.5f);aim=Mathf.Atan2(site.X-Position.X,site.Z-Position.Z);
+    }
     internal void Watch(GardenEgg[] locals) => residents=locals;
 
     public override void _Ready()
@@ -64,6 +72,14 @@ internal partial class VillageCaretaker : Node3D
             if(nearby is Vector3 offsetToPet)aim=Mathf.Atan2(offsetToPet.X,offsetToPet.Z);
         }
         Rotation=new(0,Mathf.LerpAngle(Rotation.Y,aim,1-Mathf.Exp(-4*step)),0);
+        if(Site is {} site && visitAttention<=0 && VillageWorks.Here is {} works)
+        {
+            var record=works.Book().Project(site.Id);if(!record.Done && VillageProjects.Supplied(site,record)>record.Progress+.001f)
+            {
+                aim=Mathf.Atan2(site.X-Position.X,site.Z-Position.Z);upperBody.Rotation=new(.16f+.20f*Mathf.Max(0,Mathf.Sin(elapsed*3.2f)),0,0);
+                if((stroke+=step)>6){stroke=0;VillageProjects.Work(site,record,"person/caretaker",.5f);}return;
+            }
+        }
         upperBody.Rotation=new(.011f*Mathf.Sin(elapsed*1.6f),0,.014f*Mathf.Sin(elapsed*.81f));
     }
 

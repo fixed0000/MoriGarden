@@ -32,6 +32,7 @@ internal sealed partial class CampStage : Node3D
     // What a Pet carries home, or eats from: held in front of it.
     internal static Node3D Load(string what)
     {
+        if(Armful(what) is {} armful)return armful;
         var load=new Node3D { Name="CampLoad" };void Add(Mesh mesh,Material skin,Transform3D at)=>load.AddChild(new MeshInstance3D { Mesh=mesh,MaterialOverride=skin,Transform=at });
         if(what=="wood")for(int i=0;i<4;i++)Add(new CylinderMesh { TopRadius=.026f,BottomRadius=.03f,Height=.40f+.03f*i,RadialSegments=8 },Skin(i%2==0 ? "6b4f35" : "7c5f41"),new(new Basis(Vector3.Up,.10f*(i-1.5f))*new Basis(Vector3.Back,Mathf.Pi/2),new(0,.05f*(i/2),.045f*(i%2))));
         else if(what=="water"){Add(new CylinderMesh { TopRadius=.085f,BottomRadius=.065f,Height=.13f,RadialSegments=16 },Skin("7d8789",.45f),Transform3D.Identity);Add(new CylinderMesh { TopRadius=.077f,BottomRadius=.077f,Height=.01f,RadialSegments=16 },Skin("5f93a8",.08f),new(Basis.Identity,new(0,.064f,0)));}
@@ -41,6 +42,8 @@ internal sealed partial class CampStage : Node3D
     }
     // Everybody in the tents and on the mats; the camera comes a little nearer.
     internal bool Night { get; set; }
+    // The plan lies over the lower part of the picture: the camp moves up.
+    internal bool Planning { set=>Lens.VOffset=value ? -.62f : 0; }
 
     internal static CampStage Build(Node3D game,CampSite site)
     {
@@ -63,7 +66,7 @@ internal sealed partial class CampStage : Node3D
         };
         // The floor everybody stands on.
         var floor=new StaticBody3D();floor.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(40,1,24) },Position=new(0,-.5f,0) });AddChild(floor);
-        Ground(site.Kind);
+        cloths=(cloth,edge,inside);Ground(site.Kind);
         if(DisplayServer.GetName()!="headless"){Backdrop(site);Tufts(site.Kind);Weather();}
         var rock=Skin(site.Kind switch { CampKind.Shore=>"a39680",CampKind.Snow=>"8f9aa3",CampKind.Ruins=>"a5a08c",_=>"85898a" });var seat=Seat-Away;
         Piece(new SphereMesh { Radius=.36f,Height=.72f,RadialSegments=18,Rings=9 },rock,new(new Basis(Vector3.Up,.6f).Scaled(new(1.08f,.92f,.95f)),seat+Vector3.Up*(SeatHeight-.33f)));

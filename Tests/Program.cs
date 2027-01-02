@@ -144,7 +144,7 @@ TamagochiSocialMemoryChecks.Run(Check);
 TamagochiPlayerActionsChecks.Run(Check);
 EvolutionChecks.Run(Check);
 FollowingChecks.Run(Check);
-CampChecks.Run(Check);
+CampChecks.Run(Check);ResourceChecks.Run(Check);
 FirstMeetingChecks.Run(Check);
 WeatherPlanChecks.Run(Check);
 PersonalityModelChecks.Run(Check);

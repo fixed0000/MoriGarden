@@ -62,6 +62,7 @@ public partial class GardenGame
         }
         if (pickingItem || machineOpening || machineLoad>0 || treeReachTime>0 || releasePose>0 || MainLayer.InFlight || offerTime>0 || thinkTime>0 || eatTime>0) return;
         if (SpeakToCaretaker() || AcademyInteract()) return;
+        if(NearestPickup()==null && UseSupplies())return;
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldTamagochi is {Hatched:true,State:not null});
         // U.8.5в: any held Tamagochi (the main one too) is set down or thrown the same way.

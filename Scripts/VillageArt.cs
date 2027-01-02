@@ -21,7 +21,7 @@ internal static class VillageArt
     };
     private static float Trail(Vector2 p)=>NatureTerrain.PathDistance(p,Trails);
     // Distance to the nearest wall or floor: nothing grows nearer than that.
-    private static float Built(Vector2 p)
+    internal static float Built(Vector2 p)
     {
         static float Box(Transform3D t,Vector2 p,float x0,float x1,float z0,float z1){var l=t.AffineInverse()*new Vector3(p.X,0,p.Y);float dx=MathF.Max(MathF.Max(x0-l.X,l.X-x1),0),dz=MathF.Max(MathF.Max(z0-l.Z,l.Z-z1),0);return MathF.Sqrt(dx*dx+dz*dz);}
         float d=Box(VillagePlan.Hall,p,-7.9f,7.9f,-5.6f,7.1f);d=MathF.Min(d,MathF.Max(0,p.DistanceTo(new(VillagePlan.Tower.X,VillagePlan.Tower.Z))-4.9f));d=MathF.Min(d,Box(VillagePlan.Half,p,-4.9f,4.9f,-3.7f,3.7f));d=MathF.Min(d,Box(VillagePlan.OldWall,p,-6.8f,6.8f,-1.1f,1.5f));
@@ -44,6 +44,7 @@ internal static class VillageArt
         Toy(world,new ToyCar{Name="VillageBall",IsBeachBall=true},new(4.1f,.05f,18.9f));Toy(world,new ToyCar{Name="VillageRattle",IsRattle=true},VillagePlan.In(VillagePlan.Hall,-1.6f,-.9f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageCar"},VillagePlan.Round(-.35f,1.5f)+Vector3.Up*.03f);Toy(world,new ToyCar{Name="VillageDrums",IsDrums=true},new(4.2f,.03f,4.4f));
         world.AddChild(new BuildingBlocks{Site=VillagePlan.In(VillagePlan.Hall,3.3f,.9f)});
         village.AddChild(new VillagePapers{Name="OfficePapers"});
+        village.AddChild(new VillageWorks{Name="VillageWorks"});
         village.AddChild(new VillageCaretaker{Name="VillageCaretaker",Position=VillagePlan.Keeper,Rotation=new(0,-.9f,0)});
         village.AddChild(new VillageEvening{Name="VillageEvening"});
     }

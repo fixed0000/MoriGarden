@@ -23,7 +23,7 @@ public partial class GardenGame
     internal bool Camping=>camp!=null;
     private bool CampBusy=>camp!=null || campTurn>=0;
 
-    private void BuildCampUi(){AddChild(campUi=new CampUi { Name="CampUi" });campUi.Pick=i=>campUi.Choose(i);campUi.Press=k=>CampKey(k);}
+    private void BuildCampUi(){AddChild(campUi=new CampUi { Name="CampUi" });campUi.Pick=i=>campUi.Choose(i);campUi.Press=k=>CampKey(k);campUi.Tree.Start=BuildInCamp;campUi.Tree.Ask=AskInCamp;campUi.Tree.Preview=u=>campStage?.Improve(camp!.Record,u);campUi.Tree.Closed=()=>{if(camp!=null && campStage!=null){campStage.Planning=false;campStage.Improve(camp.Record);}};campUi.Tree.Named=HelperName;}
     private string WalkArea=>travel.AreaId(zone);
     private CampSite? NearbyCamp()=>!OnWalk || CampBusy || GatheringTeam || !HandsAvailable || expeditionTeam is not {Members.Count:>0} || SiteMission!=null && !CampSites.In(WalkArea).Any() ? null :
         CampSites.In(WalkArea).FirstOrDefault(s=>FlatDistance(player.Position,new(s.X,0,s.Z))<2.8f);
@@ -39,11 +39,12 @@ public partial class GardenGame
         if(CampRefused(site) || expeditionTeam?.Discoveries.Fires.FirstOrDefault(f=>f.Interest.Definition.Id==site.Id) is not {} fire){Notify("No camp can be made here now.",3);return false;}
         var team=expeditionTeam;campFrom=from;campYaw=yaw;campCall=null;campGuest=null;campHeard=toast.Text;campNight=-1;campFacing=0;
         fire.Light();team.EnterCamp();campStage=CampStage.Build(this,site);
-        team.BeginCamp(camp=new CampShow(site,campStage,team,kept is {CampSince:>0} ? kept.CampSince : pet.GardenSeconds,kept?.CampDeeds ?? 0,kept?.CampSeconds ?? 0,kept is {CampSince:>0} ? new CampStock(kept.CampWood,kept.CampWater) : null) { Came=CampArrived,Food=n=>pet.AddFruit(FruitKinds.Garden,n) });
+        team.BeginCamp(camp=new CampShow(site,campStage,team,kept is {CampSince:>0} ? kept.CampSince : pet.GardenSeconds,kept?.CampDeeds ?? 0,kept?.CampSeconds ?? 0,CampBook(site,kept)) { Came=CampArrived });
         campStage.Film(camera);campPose=0;verticalSpeed=0;player.Velocity=Vector3.Zero;
         SeatHero();playerArt.Rotation=Vector3.Zero;avatarWalk?.ClearSupport();player.ResetPhysicsInterpolation();CampHeroPose(1/60f);
-        campUi.Open(site.Title,team);campUi.Say(camp.Left>0 ? "The evening is yours. What do you do together?" : "Everybody is tired. Time to sleep.",5);
+        campUi.Open(site.Title,team,camp.Record.Deeds);campUi.Say(camp.Left>0 ? "The evening is yours. What do you do together?" : "Everybody is tired. Time to sleep.",5);
         if(kept==null)foreach(var m in team.Members)m.Pet.State.History.Record(TamagochiMemoryKind.SharedRest,"camp-rest",team.Navigation.Area,"Rested in the "+site.Title.ToLowerInvariant()+" with "+GameCharacters.Named(GameContext.ActiveCharacter)+".",.7f,.7f);
+        int unloaded=UnloadInCamp();if(unloaded>0)campUi.Say($"Put into the store: {unloaded}",4);
         UpdateUi();Save();return true;
     }
     private bool CampRefused(CampSite site)=>camp!=null || expeditionTeam==null || expeditionTeam.Ended || expeditionTeam.Members.Count==0 || WalkArea!=site.Area || heldCompanion!=null || heldFruit!=null || transition>=0;
@@ -78,8 +79,7 @@ public partial class GardenGame
         if(messageTime>0 && toast.Text!=campHeard){campHeard=toast.Text;campUi.Say(campHeard,messageTime);}else if(messageTime<=0)campHeard="";
         // The meal or the cuddle is over: back to the evening.
         if(campGuest is {} guest && offerTime<=0 && eatTime<=0 && thinkTime<=0 && heldFruit==null && pettedTamagochi==null && !guest.Layer.PlayerCareActive){campGuest=null;here.Dismiss(guest);SayWhatIsLeft();}
-        if(here.WantsCut && campTurn<0)CampTurn(here.ComeBack);
-        else if(here.Over && campTurn<0)CampTurn(FinishDeed);
+        if(here.Over && campTurn<0)CampTurn(FinishDeed);
         else if(here.Deed is {} deed)campUi.Caption(CampPlan.Line(deed,here.Site,here.DeedTime/here.DeedLength,GameCharacters.Named(GameContext.ActiveCharacter),MeadowNight.IsNight));
         if(campNight>=0 && campTurn<0){campNight+=dt;if(campNight>=CampNightSeconds){campNight=-1;WakeInCamp();}}
         campUi.Refresh(team,here,!JournalOpen && !paused,here.Deed==null && !here.Asleep && campTurn<0,pet.BagFruit,heldFruit is {Bites:0} && offerTime<=0 && eatTime<=0,dt);
@@ -100,14 +100,15 @@ public partial class GardenGame
         if(here.Asleep){if(campNight>1.5f)campNight=CampNightSeconds;return true;}
         // The song or the story can be cut short.
         if(here.Deed!=null){if(code is Key.Escape or Key.Space or Key.Enter)CampTurn(FinishDeed);return true;}
+        if(campUi.Tree.Visible){if(code is Key.Escape or Key.U or Key.B)campUi.Tree.Shut();return true;}
         if(code is >=Key.Key1 and <=Key.Key3){campUi.Choose((int)(code-Key.Key1));return true;}
         bool hands=campCall==null && campGuest==null && heldFruit==null && offerTime<=0 && eatTime<=0 && thinkTime<=0 && pettedTamagochi==null;
-        CampDeed? together=code switch { Key.T=>CampDeed.Story,Key.G=>CampDeed.Song,Key.P=>CampDeed.Game,Key.L=>CampDeed.Sky,Key.W=>CampDeed.Fetch,Key.O=>CampDeed.Forage,Key.C=>CampDeed.Cook,_=>null };
+        CampDeed? together=code switch { Key.T=>CampDeed.Story,Key.G=>CampDeed.Song,Key.P=>CampDeed.Game,Key.L=>CampDeed.Sky,Key.W=>CampDeed.Fetch,Key.O=>CampDeed.Forage,Key.C=>CampDeed.Cook,Key.M=>CampDeed.Gather,_=>null };
         if(together is {} deed)
         {
             if(here.Left<=0)Notify("Everybody is too sleepy for that. Time to sleep.",3);
-            else if(deed==CampDeed.Cook && here.Stock.Missing(pet.BagFruit) is {} missing)Notify(missing,3);
-            else if(hands)CampTurn(()=>{if(deed==CampDeed.Cook)pet.BagFruit-=CampStock.Meal;here.Start(deed);here.Spend();});
+            else if(deed==CampDeed.Cook && here.Missing(pet.BagFruit) is {} missing)Notify(missing,3);
+            else if(hands)CampTurn(()=>{if(deed==CampDeed.Cook)pet.BagFruit-=here.IntoThePot();here.Start(deed);here.Spend();});
             return true;
         }
         switch(code)
@@ -115,6 +116,7 @@ public partial class GardenGame
             case Key.B:if(hands)CampTurn(()=>{here.GoToBed();campNight=0;playerArt.Visible=false;campUi.Caption(here.Warm ? "A good log for the night. Good night." : "No wood is left. Move closer together. Good night.");});break;
             case Key.R:if(!hands)break;if(here.Left<=0)Notify("Everybody is too sleepy to walk on. Sleep first.",3);else LeaveCamp();break;
             case Key.N:OpenJournal();break;
+            case Key.U:if(hands){campStage!.Planning=true;campUi.Tree.Open(here.Record);}break;
             case Key.H or Key.V:
                 if(heldFruit!=null){if(offerTime<=0 && eatTime<=0)PutCampFruitAway();break;}
                 if(here.Left<=0){Notify("Everybody is too sleepy to eat. Time to sleep.",3);break;}
@@ -131,6 +133,27 @@ public partial class GardenGame
         if(CampChoice is not {} who)return;
         if(camp!.Call(who,wish!=Key.F) is {} why){Notify(why,3);return;}
         campCall=(who,wish);Notify(who.Pet.State.Name+" comes to you.",3);
+    }
+    private string HelperName(string id)=>id.StartsWith("hero/") ? GameCharacters.Named(id[5..]) : expeditionTeam?.Members.FirstOrDefault(m=>m.Pet.Id==id)?.Pet.State.Name ?? "Friend";
+    // An evening from before the store: the wood and water written down with the journey are the camp's.
+    private ResourceBook CampBook(CampSite site,PartyRecord? kept)
+    {
+        var book=pet.Expedition.Resources??=new();
+        if(kept is {CampSince:>0} && !book.Camps.ContainsKey(site.Id)){var store=(book.Camps[site.Id]=new()).Store;store.Add(ResourceKind.Brushwood,kept.CampWood,CampStock.Most);store.Add(ResourceKind.Water,kept.CampWater,CampStock.Most);}
+        return book;
+    }
+    private void BuildInCamp(CampUpgrade u)
+    {
+        if(camp is not {Deed:null} here || campTurn>=0)return;
+        if(here.Left<=0){Notify("Everybody is too sleepy for that. Time to sleep.",3);return;}
+        if(here.Record.Under!=u && !here.Record.Begin(u)){Notify(here.Record.Refuses(u) ?? "More materials are needed.",3);return;}
+        campUi.Tree.Shut();CampTurn(()=>{here.Start(CampDeed.Build);here.Spend();});
+    }
+    private void AskInCamp(ResourceKind kind)
+    {
+        if(camp is not {Deed:null} here || campTurn>=0)return;
+        if(here.Left<=0){Notify("Everybody is too sleepy for that. Time to sleep.",3);return;}
+        CampTurn(()=>{here.Start(CampSources.DeedFor(kind),kind);here.Spend();});
     }
     private void CampArrived(ExpeditionCompanion who)
     {
@@ -181,7 +204,7 @@ public partial class GardenGame
                         CampDeed.Story=>chest+front*(.36f+.06f*turn)+across*Mathf.Sign(side)*(.22f+.13f*turn)+Vector3.Up*(.10f*Mathf.Max(0,turn)),
                         // Stirring the bowl; waving after those who go.
                         CampDeed.Cook=>right ? chest+front*.36f-Vector3.Up*.02f+across*.05f*Mathf.Sin(t*4.2f)+front*.05f*Mathf.Cos(t*4.2f) : chest+front*.32f-across*.06f-Vector3.Up*.14f,
-                        CampDeed.Fetch or CampDeed.Forage=>right && t<5 ? chest+front*.20f+across*(.34f+.07f*Mathf.Sin(t*8))+Vector3.Up*.38f : knee,
+                        CampDeed.Fetch or CampDeed.Forage or CampDeed.Gather=>right && t<5 ? chest+front*.20f+across*(.34f+.07f*Mathf.Sin(t*8))+Vector3.Up*.38f : knee,
                         CampDeed.Song or CampDeed.Game=>chest+front*.34f+across*Mathf.Sign(side)*(.045f+.13f*clap),
                         _=>right && Mathf.PosMod(t,7)<4.6f ? chest+front*.34f+across*Mathf.Sign(side)*.16f+Vector3.Up*.42f : knee
                     };

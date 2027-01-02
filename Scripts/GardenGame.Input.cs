@@ -68,6 +68,7 @@ public partial class GardenGame
             return;
         }
         if (paused || transition >= 0 || thinkTime>0) return;
+        if(PlansKey(code)){GetViewport().SetInputAsHandled();return;}
         if(CampKey(code)){GetViewport().SetInputAsHandled();return;}
         if(code==Key.R && NearbyCamp() is {} campSite){MakeCamp(campSite);GetViewport().SetInputAsHandled();return;}
         if(PhotoActive){if(code is Key.Escape or Key.P)CancelPhoto();GetViewport().SetInputAsHandled();return;}

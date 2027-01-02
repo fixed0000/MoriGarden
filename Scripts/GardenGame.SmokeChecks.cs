@@ -1960,6 +1960,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--village-check")){RunVillageCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-views")){RunVillageViews();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-papers-check")){RunVillagePapersCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--village-works-check")){RunVillageWorksCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-life-check")){RunVillageLifeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pet-preferences-check")){RunPetPreferenceChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--tag-game-check")){RunTagCheck();return true;}

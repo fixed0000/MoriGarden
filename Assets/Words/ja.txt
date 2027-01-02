@@ -2346,3 +2346,88 @@ Dune	デューン
 Little Tamagochi	ちいさなタマゴチ
 Mosaic	モザイク
 Special Marks	特別なしるし
+# ---- Supplies, camps and building ----
+Water	水
+Firewood	まき
+Timber	木材
+Stone	石
+Fruit	くだもの
+Berries	ベリー
+Seeds	たね
+Plant fibre	草のせんい
+Herbs	ハーブ
+Comfort	くつろぎ
+Cooking	りょうり
+Supplies	ほきゅう
+Soft mats	ふかふかマット
+Everybody sleeps better: more strength in the morning.	みんなよく眠れて、朝はもっと元気。
+Strong canopy	じょうぶな屋根布
+Rain and snow stay outside, and a cold night is less cold.	雨や雪が入らず、寒い夜も少しあたたかい。
+Big common tent	大きなみんなのテント
+One more thing to do each evening, and the deepest sleep.	夜にできることが一つふえ、いちばんよく眠れる。
+Stone hearth	石のかまど
+The fire burns longer: it needs firewood less often.	火が長もちして、まきが少なくてすむ。
+Grill and more dishes	あみと食器
+Berries and herbs go into the pot, a meal needs one fruit less.	ベリーやハーブも使え、くだものが一つ少なくてすむ。
+Field kitchen	野外キッチン
+A meal gives new strength and much more joy.	ごはんで元気が出て、もっとうれしくなる。
+Shelf	たな
+Room for 10 of everything.	どれも10こまで置ける。
+Water barrel and covered store	水だると屋根つき置き場
+Room for 16 of everything, and the barrel gathers 2 water each night.	どれも16こまで。たるには毎晩、水が2たまる。
+Supply and repair point	ほきゅうと修理の場所
+Room for 24, and every building work needs one piece less.	24こまで。作るときの材料が一つずつ少なくなる。
+Something is being built already.	もうほかのものを作っているよ。
+It is there already.	もうできているよ。
+First: {0}.	さきに「{0}」。
+More materials are needed.	材料がたりないよ。
+Build it	作る
+Ask the Pets to look for this	ペットにこれをさがしてもらう
+Go on building	つづきを作る
+Finished: {0}!	できあがり：{0}！
+Broken off. What was not home yet lies where it was.	とちゅうでやめたよ。まだはこんでいないものは、もとの場所に。
+Nobody felt like it, or there is no room left.	だれも気が向かないか、置く場所がないみたい。
+{0} brings you something: {1} +{2:d}	{0}が持ってきてくれたよ：{1} +{2}
+E: Work on it ({0:d} %)	E: 作る（{0} %）
+E: Bring materials	E: 材料をはこぶ
+More materials are needed here	ここには材料がたりないよ
+E: Look at the building plans	E: 村の計画を見る
+Nothing is left here for now	いまは何ものこっていない
+You cannot carry more of it	これ以上は持てない
+E: Take along: {0}	E: 持っていく：{0}
+Materials brought: {0:d}	はこんだ材料：{0}
+The work can begin: {0}	作りはじめよう：{0}
+Caretaker	村の人
+Building plans of the village	村づくりの計画
+U  Put down what you carry	U　持ちものを置く
+E  Close	E　とじる
+You carry	持ちもの
+Store of the village	村の倉庫
+It is finished	できあがり
+B  Bring materials	B　材料をはこぶ
+B  Begin the work	B　はじめる
+Mend the awning of the old slab	古い石の日よけを直す
+A dry place to lie by the south path	南の道のそばの、ぬれない寝場所
+Stepping stones to the spring	いずみへのとび石
+From the square road to the spring and round to the south path	広場からいずみへ、そして南の道へ
+Little bridge over the spring	いずみの小さな橋
+The short way between the north bank and the south path	北の岸と南の道をむすぶ近道
+Small fountain on the square	広場の小さなふん水
+Clean water where everybody passes by	みんなが通る場所に、きれいな水
+Flower beds at the gate road	門の道の花だん
+Flowers and young trees on both sides of the road	道の両がわに花とわか木
+Covered store	屋根つき倉庫
+Timber, stones and baskets under one roof	木材と石とかごを一つの屋根の下に
+New home for everybody	みんなの新しい家
+Stone below, straw above, and nests in every corner	下は石、上はわら。すみずみに寝どこ
+Who finds something to build with?	作る材料、見つかるかな？
+Everybody looks in its own way.	みんな、それぞれのやり方でさがす。
+One armful after another.	ひとかかえ、またひとかかえ。
+Hands and paws to work!	さあ、みんなで作ろう！
+It is growing.	だんだんできてきた。
+A little more, and another knock.	もう少し、トントン。
+Put into the store: {0:d}	倉庫に入れたよ：{0}
+W  Firewood and water	W　まきと水
+M  Building materials	M　材料あつめ
+U  Improve the camp	U　キャンプをよくする
+Wood {0:d}  ·  Water {1:d}  ·  Food {2:d}	まき {0}  ·  水 {1}  ·  食べもの {2}

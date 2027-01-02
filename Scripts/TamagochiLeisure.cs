@@ -108,6 +108,8 @@ internal sealed class TamagochiLeisure
         return allowed.Length+(owner!=null && TamagochiObservationPolicy.Probability(owner)>0 ? Observation.Targets(actor).Count : 0)+(owner!=null ? Singing.Targets(owner)+Drawing.Targets(owner)+Dancing.Targets(owner) : 0);
     }
     private int lead;
+    // On the way for a building site of the village (VillageWorks).
+    private bool errand;
     private static bool Supported(CharacterBody3D actor,Vector3 at)
     {
         var hit=actor.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at+Vector3.Up*.6f,at-Vector3.Up*.3f,1));
@@ -175,11 +177,11 @@ internal sealed class TamagochiLeisure
         if(!Supported(actor,goal)){LastFailureReason="Leisure destination unavailable";Cancel(art);return;}
         // Only a finished outing in the area it began in counts as a pleasant experience of that place.
         var destination=LeisureDestinationCatalog.Find(currentId);
-        bool valid=destination!=null && startArea==area && destination.Area==area;
+        bool valid=destination!=null && startArea==area && destination.Area==area,helped=errand && startArea==area;
         var completedId=currentId;
         var session=habitSession;
-        if(!FinishRoute(art,valid ? TamagochiActionOutcome.Success : TamagochiActionOutcome.Cancelled,
-            valid ? "Reached final waypoint and completed the stop" : "No garden context"))return;
+        if(!FinishRoute(art,valid || helped ? TamagochiActionOutcome.Success : TamagochiActionOutcome.Cancelled,
+            helped ? "Helped at the building site" : valid ? "Reached final waypoint and completed the stop" : "No garden context"))return;
         if(valid)
         {
             TamagochiLeisurePreferenceScorer.RecordSuccess(state.History,area,completedId!);
@@ -187,14 +189,14 @@ internal sealed class TamagochiLeisure
             if(destination!.Type==LeisureDestinationType.Route)recentRoute=completedId;else recentSky=completedId;
             Completions++;
         }
-        outcome=valid ? "Succeeded" : "Interrupted: no garden context";Publish();
+        if(helped)delay=.4f;outcome=helped ? "Helped at the building site" : valid ? "Succeeded" : "Interrupted: no garden context";Publish();
     }
     private void Cleanup(Node3D art)
     {
         if (Active) { ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false); ImportedTamagochi.CloseEyes(art,false); }
         watcher?.RestCycle.Release(this);
         Observation.Cancel(art);Singing.Cancel("Leisure changed");Drawing.Cancel("Leisure changed");Dancing.Cancel("Leisure changed");Weather.Cancel(art);Pastime.Cancel(art);rising.Cancel(); kind=null; points=System.Array.Empty<Vector3>(); destinationArea=""; currentId=null;pause=elapsed=restTime=0; delay=7;
-        steer.ClearRoute("leisure action changed");if(art.GetParent() is Node3D body)VillagePapers.Here?.End(body);
+        steer.ClearRoute("leisure action changed");if(art.GetParent() is Node3D body){VillagePapers.Here?.End(body);if(errand)VillageWorks.Here?.End(body,actorIdentity ?? "");}errand=false;
         habitSession="";routeAction=null;
     }
     private bool Begin(LeisureDestinationType type,string destinationZone,Vector3[] at,string? id,TamagochiDecision? decision=null)
@@ -320,8 +322,10 @@ internal sealed class TamagochiLeisure
             if(Pastime.Calls && LeisureAreas.OnGround(Zone,actor.Position) && !motion.IsSwimmingAt(actor) && Pastime.TryAnswer(actor,art,state)){outcome="Answering the call";Publish();return true;}
             if(Pastime.Asked!=null && Pastime.MaybeBegin(actor,art,state)){outcome="Asked to pass the time";Publish();return true;}
             if(Weather.Calls && LeisureAreas.OnGround(Zone,actor.Position) && !motion.IsSwimmingAt(actor) && Weather.TryBegin(actor,art,state)){outcome="Answering the weather";Publish();return true;}
-            delay-=dt;
+            delay-=dt;if(delay>.4f && Zone==WorldCatalog.Village && VillageWorks.Here?.Loaded(actorIdentity ?? "")==true)delay=.4f;
             if (delay>0 || !LeisureAreas.OnGround(Zone,actor.Position) || motion.IsSwimmingAt(actor)) return false;
+            if(Zone==WorldCatalog.Village && VillageWorks.Here is {} yard && yard.Busy && (yard.Loaded(actorIdentity ?? "") || destinationRandom.NextDouble()<.45) && yard.Call(state,actorIdentity ?? "") is {} there)
+            {if(Begin(LeisureDestinationType.Route,Zone,new[]{there},null)){errand=true;Lead(actor);return true;}yard.End(null,actorIdentity ?? "");}
             if(Observation.MaybeBegin(actor,art,state)){outcome="Observing "+Observation.Kind;Publish();return true;}
             if(Singing.MaybeBegin(actor,art,state,motion,Zone)){outcome="Singing";Publish();return true;}
             if(Drawing.MaybeBegin(actor,art,state,motion)){outcome="Drawing";Publish();return true;}
@@ -350,7 +354,7 @@ internal sealed class TamagochiLeisure
                 ImportedTamagochi.CloudPose(art,lying,Mathf.Min(lying/1.3f,1));
             }
             else if (view) ViewPose(actor,art,dt);
-            else {ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);VillagePapers.Here?.Act(actor,art,VillagePapers.Seconds-pause);if(pause<=0)VillagePapers.Here?.End(actor);}
+            else {ImportedTamagochi.MovePose(art,0,false,false,false,false,false,false);if(errand)VillageWorks.Here?.Act(actor,art,state,actorIdentity ?? "",VillageWorks.Stop-pause);else VillagePapers.Here?.Act(actor,art,VillagePapers.Seconds-pause);if(pause<=0)VillagePapers.Here?.End(actor);}
             if (pause<=0)
             {
                 if (sky) { state.RestCycle.Wake(this,TamagochiWakeCause.Natural); rising.Begin(art);individual?.Progress(routeAction,TamagochiActionPhase.Recovering,"Rising after sky watching",ActivityInterruptibility.Atomic);return true; }
@@ -368,7 +372,8 @@ internal sealed class TamagochiLeisure
             if(waypoint<lead){goal=points[++waypoint];steer.ClearRoute("leisure waypoint reached");return true;}
             pause=sky ? 24 : view ? ViewDuration(state) : 1.3f+GD.Randf()*1.4f;
             individual?.Progress(routeAction,TamagochiActionPhase.Executing,sky ? "Watching the sky" : view ? area==WorldCatalog.Village ? "Sitting and looking around" : "Resting by the sea" : "Itinerary stop",Interruptibility);
-            if(!sky && !view && area==WorldCatalog.Village && VillagePapers.Here?.Begin(actor,state,actorIdentity ?? "")==true)pause=VillagePapers.Seconds;
+            if(errand){if(VillageWorks.Here?.Begin(actor,actorIdentity ?? "")==true)pause=VillageWorks.Stop;}
+            else if(!sky && !view && area==WorldCatalog.Village && VillagePapers.Here?.Begin(actor,state,actorIdentity ?? "")==true)pause=VillagePapers.Seconds;
             if(view){look=LeisureAreas.SeaFocus(actor.Position);restTime=0;}
             steer.ClearRoute("leisure waypoint reached");
             return true;

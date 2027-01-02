@@ -59,6 +59,13 @@ PARAMETERS = {
                     "Shortens the thought before an action (0–990: up to −0.9 s).", rng=(0, 990),
                     related="Initiative changes thinking time, not action choice."),
 
+    "GatheringExperience": P("Stats", "Work", "float", "Gathering experience",
+                             "Grows with every load that was really carried home (camp, journeys, village). Level = √(points / 6), 0–10: "
+                             "a little more strength to carry and a shorter search.", rng=(0, 1000),
+                             related="Power decides the weight, Run the pace, Stamina the number of trips, Intelligence the search."),
+    "BuildingExperience": P("Stats", "Work", "float", "Building experience",
+                            "Grows with every piece of work on a camp or a site of the village. Level = √(points / 6), 0–10: each stroke counts more.", rng=(0, 1000)),
+
     # ---- Evolution ----
     "Stage": P("Evolution", "Form and evolution", "choice", "Stage of development",
                "Egg, Child, Adult or the rare Chaos form. A change here skips the cocoon and starts the timers of the new stage "

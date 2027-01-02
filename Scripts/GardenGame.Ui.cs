@@ -434,6 +434,7 @@ public partial class GardenGame
         string action = "";
         var pickup=NearestPickup();
         if (AcademyHint() is { Length:>0 } academyHint) return academyHint;
+        if(pickup==null && SupplyHint() is { Length:>0 } supplyHint)return supplyHint;
         if (heldCompanion!=null) return $"E: Set {heldCompanion.Pet.State.Name} down";
         if (heldEgg is { Data.Hatched:true } && zone!=GardenZone.Garden) return $"Carrying {heldEgg.Tamagochi?.Name}: take them home or to the Tamagochi Academy";
         if (heldEgg is { Data.Hatched:true }) return $"E: Set down or throw {heldEgg.Tamagochi?.Name}";

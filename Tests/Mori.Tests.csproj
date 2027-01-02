@@ -12,6 +12,8 @@
     <Compile Include="../Scripts/CampPlan.cs" Link="CampPlan.cs" />
     <Compile Include="../Scripts/WeatherPlan.cs" Link="WeatherPlan.cs" />
     <Compile Include="../Scripts/CampScript.cs" Link="CampScript.cs" />
+    <Compile Include="../Scripts/ResourceKit.cs" Link="ResourceKit.cs" />
+    <Compile Include="../Scripts/CampSources.cs" Link="CampSources.cs" />
     <Compile Include="../Scripts/TamagochiTraversalProfile.cs" Link="TamagochiTraversalProfile.cs" />
     <Compile Include="../Scripts/TamagochiToyAutonomy.cs" Link="TamagochiToyAutonomy.cs" />
     <Compile Include="../Scripts/TamagochiShellPolicy.cs" Link="TamagochiShellPolicy.cs" />

@@ -5,7 +5,7 @@ using System.Linq;
 namespace Mori;
 
 // What the player can do with an evening in the camp. The number of deeds is limited; then it is time to sleep.
-public enum CampDeed { Feed,Cuddle,Story,Song,Game,Sky,Fetch,Forage,Cook }
+public enum CampDeed { Feed,Cuddle,Story,Song,Game,Sky,Fetch,Forage,Cook,Gather,Build }
 public enum CampSpot { Mat,Fire,Hero,View,Floor }
 // Places on the stage, seen from the side: X to the right, Z towards the camera, the fire in the middle.
 public readonly record struct CampPlace(CampSpot Spot,int Index,float X,float Z)

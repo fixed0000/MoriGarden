@@ -8,7 +8,7 @@ namespace Mori;
 // One evening on the camp's stage. The script (CampScript) says who does what and where; here the Pets walk there on
 // their own feet, at their own pace, and show it. Needs, sleep, food and petting are the shared core's as everywhere;
 // only choosing and thinking are left out.
-internal sealed class CampShow
+internal sealed partial class CampShow
 {
     internal CampSite Site { get; }
     internal CampStage Stage { get; }
@@ -18,9 +18,9 @@ internal sealed class CampShow
     internal float Seconds { get; private set; }
     // Deeds of this evening. The evening itself follows them: from the hour of arrival into the night.
     internal int Used { get; private set; }
-    internal int Left=>CampScript.Deeds-Used;
+    internal int Left=>Record.Deeds-Used;
     internal float Evening=>CampScript.Evening(Used);
-    internal CampStock Stock { get; private set; }
+    internal CampStock Stock=>new(Record.Store.Count(ResourceKind.Brushwood),Record.Store.Count(ResourceKind.Water));
     internal double Clock { get; private set; }
     internal double Arrived { get; }
     internal bool Asleep { get; private set; }
@@ -35,7 +35,7 @@ internal sealed class CampShow
 
     internal sealed class Actor
     {
-        internal ExpeditionCompanion Pet=null!;internal CampBeat? Beat;internal bool There,Counted,Playing;internal float Time,Length,Phase,Speed,Blink;internal Vector3 Spot,Face,Before,WayTo;internal List<Vector2> Way=new();internal float Look;internal Node3D? Load;internal string Brings="";internal int Found;internal bool Goes,Bowl;internal Frame Env=null!;
+        internal ExpeditionCompanion Pet=null!;internal CampBeat? Beat;internal bool There,Counted,Playing;internal float Time,Length,Phase,Speed,Blink;internal Vector3 Spot,Face,Before,WayTo;internal List<Vector2> Way=new();internal float Look;internal Node3D? Load;internal Job? Job;internal float Haste=1;internal string Brings="";internal int Found;internal bool Goes,Bowl;internal Frame Env=null!;
         internal SongAudio? Song;internal DancePerformance? Dance;internal PastimeKind Pastime;internal bool Slips,Guest,GuestThere;internal readonly HashSet<CampActivity> Done=new();internal Vector3 Home;internal float HomeYaw;
     }
     private readonly ExpeditionTeam team;
@@ -49,16 +49,16 @@ internal sealed class CampShow
     internal IEnumerable<Actor> Cast=>cast.Values;
     internal float Sleepy(ExpeditionCompanion m)=>CampScript.Sleepy(m.Pet.State,Evening);
 
-    internal CampShow(CampSite site,CampStage stage,ExpeditionTeam team,double clock,int used,float seconds,CampStock? stock=null)
+    internal CampShow(CampSite site,CampStage stage,ExpeditionTeam team,double clock,int used,float seconds,ResourceBook? book=null)
     {
-        Stock=stock ?? CampStock.Fresh;
-        Site=site;Stage=stage;this.team=team;Used=Math.Clamp(used,0,CampScript.Deeds);Arrived=clock;Seconds=seconds;random=new(HashCode.Combine((int)clock,used,site.Id.Length)&0x7fffffff);Clock=Hour(Evening);
+        Book=book ?? new();Record=Book.Camp(site.Id);
+        Site=site;Stage=stage;this.team=team;Used=Math.Clamp(used,0,Record.Deeds);Arrived=clock;Seconds=seconds;random=new(HashCode.Combine((int)clock,used,site.Id.Length)&0x7fffffff);Clock=Hour(Evening);
         int i=0;foreach(var m in team.Members)
         {
             var at=CampScript.Mats[i++%CampScript.Mats.Length];cast[m.Pet.Id]=new Actor { Pet=m,Home=m.Body.Position,HomeYaw=m.Body.Rotation.Y,Spot=stage.At(at),Env=new Frame(this,m),Phase=i*.7f };
             m.Body.Position=stage.At(at);m.Body.Rotation=new(0,-.6f*i,0);m.Body.ResetPhysicsInterpolation();
         }
-        Fire.Light();stage.Show(Stock);Write();
+        Fire.Light();stage.Show(Record);stage.Improve(Record);PutSources();Write();
     }
     internal (Vector3 At,float Yaw) HomeOf(ExpeditionCompanion m)=>cast.TryGetValue(m.Pet.Id,out var a) ? (a.Home,a.HomeYaw) : (m.Body.Position,m.Body.Rotation.Y);
 
@@ -130,43 +130,23 @@ internal sealed class CampShow
     internal Vector3 Before=>Stage.At(-.46f,.62f);
     internal float TurnTo(Vector3 at){var d=at-Seat;return Mathf.AngleDifference(Mathf.Atan2(Front.X,Front.Z),Mathf.Atan2(d.X,d.Z));}
     internal void Dismiss(ExpeditionCompanion m){var a=Of(m);if(!a.Guest)return;a.Guest=a.GuestThere=false;Clear(a);if(!Asleep && Deed==null)Begin(a,script[Round][m.Pet.Id]);}
-    internal void Spend(){Used=Math.Min(CampScript.Deeds,Used+1);Stock=Stock.After(Used);Stage.Show(Stock);}
+    internal void Spend(){Used=Math.Min(Record.Deeds,Used+1);if(Record.Burns(Used))Record.Store.Take(ResourceKind.Brushwood,1);Stage.Show(Record);}
     // Something done together: everybody comes to the fire. It is staged behind a dark picture.
-    internal void Start(CampDeed deed)
+    internal void Start(CampDeed deed,ResourceKind? wish=null)
     {
         foreach(var a in cast.Values){a.Guest=false;Clear(a);if(a.Pet.Layer.Asleep){a.Pet.Layer.Asleep=false;ImportedTamagochi.CloseEyes(a.Pet.Art,false);}}
-        Deed=deed;DeedTime=0;DeedLength=deed switch { CampDeed.Story=>21,CampDeed.Song=>19,CampDeed.Game=>18,CampDeed.Fetch or CampDeed.Forage=>26,CampDeed.Cook=>24,_=>17 };Cut=false;
+        Deed=deed;DeedTime=0;DeedLength=deed switch { CampDeed.Story=>21,CampDeed.Song=>19,CampDeed.Game=>18,CampDeed.Fetch or CampDeed.Forage or CampDeed.Gather=>WorkMost,CampDeed.Build=>32,CampDeed.Cook=>24,_=>17 };
         // Friends of the hero sit nearest; who is wary keeps its distance and still listens.
         (float X,float Z)[] seats=deed switch { CampDeed.Game=>new[]{(-.20f,1.10f),(.52f,1.16f),(1.20f,.86f)},CampDeed.Sky=>new[]{(-1.62f,.42f),(-.42f,.88f),(.72f,.80f)},_=>new[]{(-.40f,.78f),(.42f,.98f),(1.02f,.40f)} };int i=0;
         foreach(var a in cast.Values.OrderByDescending(a=>a.Pet.Pet.State.BondWith())){var (x,z)=seats[Math.Min(i++,seats.Length-1)];if(a.Pet.Pet.State.WaryOf())(x,z)=(1.55f,.62f);a.Spot=Stage.At(x,z);a.Pet.Body.Position=a.Spot;var to=(Seat-a.Spot) with { Y=0 };a.Pet.Body.Rotation=new(0,Outward(to),0);a.Pet.Body.ResetPhysicsInterpolation();}
         Stage.Skyward=deed==CampDeed.Sky;
-        if(deed is CampDeed.Fetch or CampDeed.Forage)
-        {
-            bool bucket=deed==CampDeed.Fetch;foreach(var a in cast.Values)
-            {
-                a.Goes=CampSupplies.Goes(a.Pet.Pet.State,Evening);if(!a.Goes)continue;
-                a.Found=deed==CampDeed.Forage ? CampSupplies.Found(a.Pet.Pet.State,random) : 0;a.Brings=deed==CampDeed.Forage ? a.Found>1 ? "fruits" : "fruit" : bucket ? "water" : "wood";bucket=false;
-            }
-        }
-        if(deed==CampDeed.Cook){Stock=Stock.Add(0,-1);Stage.Show(Stock);Stage.Cooking=true;}
+        if(Working(deed) || deed==CampDeed.Build)StartWork(deed,wish);
+        if(deed==CampDeed.Cook){Record.Store.Take(ResourceKind.Water,1);Stage.Show(Record);Stage.Cooking=true;}
         if(deed==CampDeed.Song)
             foreach(var a in cast.Values.Where(a=>TamagochiCreativeSkills.Level(a.Pet.Pet.State,TamagochiCreativeSkills.Singing)>0).OrderByDescending(a=>TamagochiCreativeSkills.Level(a.Pet.Pet.State,TamagochiCreativeSkills.Singing)).Take(1))
             {
                 string id=a.Pet.Pet.Id;var voice=SongVoice.For(id,a.Pet.Pet.State.Personality);a.Song=TamagochiSongbook.Render(TamagochiSongbook.Perform(TamagochiSongbook.ThemeFor(id,Written),TamagochiCreativeSkills.Level(a.Pet.Pet.State,TamagochiCreativeSkills.Singing),voice,id,Written),voice);DeedLength=Math.Clamp(a.Song.Seconds+2.5f,14,30);
             }
-    }
-    // They are out of sight: a dark moment, and they are on the way back with what they found.
-    internal bool Cut { get; private set; }
-    internal bool WantsCut=>Deed is CampDeed.Fetch or CampDeed.Forage && !Cut && DeedTime>7;
-    private Vector3 Away(Actor a,float far){float side=a.Spot.X-CampStage.Away.X>.2f ? 1 : -1;return new(CampStage.Away.X+side*far,CampStage.Away.Y,a.Spot.Z+.15f);}
-    internal void ComeBack()
-    {
-        Cut=true;DeedTime=11;foreach(var a in cast.Values)
-        {
-            if(!a.Goes)continue;
-            var home=Away(a,3.3f)-a.Spot;float far=Mathf.Min(home.Length(),CampScript.Pace(a.Pet.Pet.State,true,Sleepy(a.Pet))*7);a.Pet.Body.Position=a.Spot+home.Normalized()*far;a.Pet.Body.Rotation=new(0,Mathf.Atan2(-home.X,-home.Z),0);a.Pet.Body.ResetPhysicsInterpolation();
-            Carry(a,a.Brings);
-        }
     }
     private static void Carry(Actor a,string? what)
     {
@@ -174,21 +154,19 @@ internal sealed class CampShow
         a.Load=CampStage.Load(what);a.Load.Position=new(0,.20f,.23f);a.Pet.Body.AddChild(a.Load);
     }
     internal string Result { get; private set; }="";
-    internal Action<int>? Food;
     internal bool Over=>Deed!=null && DeedTime>=DeedLength;
     // What they take along from it. Then the next hours are written.
     internal void Finish()
     {
         if(Deed is not {} deed)return;
         string who=GameCharacters.Named(GameContext.ActiveCharacter);Result="";Stage.Cooking=Stage.Skyward=false;
-        if(deed==CampDeed.Fetch){var (wood,water)=CampSupplies.Fetched(cast.Values.Where(a=>a.Goes).Select(a=>a.Pet.Pet.State).ToArray());var was=Stock;Stock=Stock.Add(wood,water);Result=$"Wood +{Stock.Wood-was.Wood}, water +{Stock.Water-was.Water}.";}
-        if(deed==CampDeed.Forage){int found=Math.Max(1,cast.Values.Sum(a=>a.Goes ? a.Found : 0));Food?.Invoke(found);Result=$"{found} fruit for the bag.";}
+        if(Working(deed) || deed==CampDeed.Build)Result=WorkResult(deed);
         if(deed==CampDeed.Cook)Result="Everybody has eaten well.";
-        Stage.Show(Stock);
+        Stage.Show(Record);
         foreach(var a in cast.Values)
         {
             var pet=a.Pet.Pet.State;pet.ChangeRelationship(pet.WaryOf() ? .6f : 1);Clear(a);
-            pet.History.Record(TamagochiMemoryKind.Pleasant,"camp-"+deed.ToString().ToLowerInvariant(),Site.Area,deed switch { CampDeed.Story=>who+" told a story by the fire.",CampDeed.Song=>"Sang by the fire with "+who+".",CampDeed.Game=>"Played in the camp with "+who+".",CampDeed.Fetch=>"Brought wood and water for the camp.",CampDeed.Forage=>"Looked for food round the camp.",CampDeed.Cook=>"Ate from the pot by the fire with "+who+".",_=>"Looked at the sky from the camp with "+who+"." },.8f,.8f);
+            pet.History.Record(TamagochiMemoryKind.Pleasant,"camp-"+deed.ToString().ToLowerInvariant(),Site.Area,deed switch { CampDeed.Story=>who+" told a story by the fire.",CampDeed.Song=>"Sang by the fire with "+who+".",CampDeed.Game=>"Played in the camp with "+who+".",CampDeed.Fetch=>"Brought wood and water for the camp.",CampDeed.Forage=>"Looked for food round the camp.",CampDeed.Gather=>"Carried home materials for the camp.",CampDeed.Build=>"Helped to build something for the camp.",CampDeed.Cook=>"Ate from the pot by the fire with "+who+".",_=>"Looked at the sky from the camp with "+who+"." },.8f,.8f);
         }
         Deed=null;Clock=Hour(Evening);Write();
     }
@@ -197,7 +175,7 @@ internal sealed class CampShow
     internal void GoToBed()
     {
         // A log for the night, or a cold one.
-        Warm=Stock.Wood>0;if(Warm)Stock=Stock.Add(-1,0);Stage.Show(Stock);Fire.Keep(Warm);
+        Warm=Stock.Wood>0;if(Warm)Record.Store.Take(ResourceKind.Brushwood,1);Stage.Show(Record);Fire.Keep(Warm);
         Deed=null;Asleep=true;Stage.Night=true;Clock=Math.Max(Clock,Hour(1));int i=0;
         foreach(var a in cast.Values)
         {
@@ -212,7 +190,8 @@ internal sealed class CampShow
             team.Physiology.BeginStep();
             foreach(var a in cast.Values){a.Pet.Layer.Autonomy.SleepOn(a.Pet.Pet.State);a.Pet.Layer.StepPhysiology(1);a.Pet.Layer.EndPhysiologyFrame(1,stepIfMissing:false);}
         }
-        Clock=until;foreach(var a in cast.Values){var pet=a.Pet.Pet.State;if(Warm)pet.Delight(6,"camp-warm-night");else pet.Joy=Math.Max(0,pet.Joy-8);}
+        Clock=until;foreach(var a in cast.Values){var pet=a.Pet.Pet.State;if(Warm)pet.Delight(6+2*Record.Level(CampBranch.Comfort),"camp-warm-night");else pet.Joy=Math.Max(0,pet.Joy-(Record.Level(CampBranch.Comfort)>=2 ? 3 : 8));pet.Energy=Math.Min(100,pet.Energy+5*Record.Level(CampBranch.Comfort));}
+        if(Record.Level(CampBranch.Supplies)>=2)Record.Store.Add(ResourceKind.Water,2,Record.Most);
     }
 
     // ---- Every step ----
@@ -221,7 +200,7 @@ internal sealed class CampShow
         Seconds+=dt;
         double hour=Hour(Evening);if(!Asleep)Clock=Clock<hour ? Math.Min(hour,Clock+dt*9) : Clock;
         team.Physiology.BeginStep();
-        if(Deed!=null)DeedTime+=dt;
+        if(Deed!=null){DeedTime+=dt;HeroBuilds(dt);}
         else if(!Asleep)
         {
             roundTime+=dt;
@@ -289,7 +268,7 @@ internal sealed class CampShow
         if(a.Way.Count>1)to=new(a.Way[0].X-here.X,0,a.Way[0].Y-here.Z);
         foreach(var other in cast.Values)
             if(other!=a){var off=(body.Position-other.Pet.Body.Position) with { Y=0 };float d=off.Length();if(d is <.42f and >.001f && (goal-other.Pet.Body.Position).Length()>.3f)to=to.Normalized()+(off/d+new Vector3(off.Z,0,-off.X)/d*.6f)*(1-d/.42f)*1.6f;}
-        float pace=CampScript.Pace(state,eager,Sleepy(a.Pet)),yaw=Mathf.Atan2(to.X,to.Z),turn=Mathf.Abs(Mathf.AngleDifference(body.Rotation.Y,yaw));
+        float pace=CampScript.Pace(state,eager,Sleepy(a.Pet))*a.Haste,yaw=Mathf.Atan2(to.X,to.Z),turn=Mathf.Abs(Mathf.AngleDifference(body.Rotation.Y,yaw));
         body.Rotation=new(0,Mathf.RotateToward(body.Rotation.Y,yaw,dt*3.4f),0);
         a.Speed=Mathf.MoveToward(a.Speed,turn>1.1f ? 0 : pace*Mathf.Min(1,.35f+(goal-body.Position).Length()*2.2f),dt*4);
         body.Position+=(to with { Y=0 }).Normalized()*Mathf.Min(a.Speed*dt,Mathf.Max(.0005f,(goal-body.Position).Length()));body.Position=body.Position with { Y=CampStage.Away.Y };
@@ -391,20 +370,8 @@ internal sealed class CampShow
                 Face(a,k<.42f ? TamagochiExpression.Curious : k<.62f ? TamagochiExpression.Surprised : k<.74f ? timid ? TamagochiExpression.Afraid : TamagochiExpression.Surprised : TamagochiExpression.Delighted);
                 if(k>=.76f && k-dt/DeedLength<.76f)TamagochiSounds.Play(art,"cheer");state.EnjoyPlay(.8f*dt,"camp-story");break;
             }
-            case CampDeed.Fetch:
-            case CampDeed.Forage:
-            {
-                if(!a.Goes){Turn(a,Stage.At(0,0),dt*2);Sit(a,CampPose.Doze,t,w);Face(a,TamagochiExpression.Sleepy);break;}
-                var home=a.Spot;
-                if(!Cut){if(t<.5f+.4f*number){Stand(a);Face(a,TamagochiExpression.Happy);break;}a.Spot=Away(a,3.3f);Walk(a,dt,true);a.Spot=home;break;}
-                if(a.Load!=null)
-                {
-                    bool way=Walk(a,dt,true);ImportedTamagochi.ReceivePose(art,1);Face(a,TamagochiExpression.Happy);if(way && left>3)break;
-                    Carry(a,null);a.Time=0;TamagochiSounds.Play(art,"cheer");break;
-                }
-                a.Time+=dt;Turn(a,Seat,dt*3);if(a.Time<2.4f)ImportedTamagochi.FindPose(art,this,TamagochiFindGesture.Cheer,a.Time,2.4f);else{ImportedTamagochi.EndFindPose(art,this);Sit(a,CampPose.Warm,t,1);}
-                Look(a,hero);Face(a,TamagochiExpression.Delighted);state.EnjoyPlay(.5f*dt,"camp-work");break;
-            }
+            case CampDeed.Fetch:case CampDeed.Forage:case CampDeed.Gather:Work(a,deed,dt);break;
+            case CampDeed.Build:Build(a,dt);break;
             case CampDeed.Cook:
             {
                 // First the smell, then a bowl for everybody. Eating is the shared core's: bite by bite.
@@ -412,7 +379,7 @@ internal sealed class CampShow
                 if(t<serve){Sit(a,number%2==0 ? CampPose.Long : CampPose.Listen,t+number,w);Look(a,Stage.At(0,0,.7f));Face(a,state.Fullness<45 ? TamagochiExpression.Happy : TamagochiExpression.Curious);break;}
                 if(!a.Bowl){a.Bowl=true;ImportedTamagochi.EndFindPose(art,this);Carry(a,"bowl");a.Time=0;a.Found=0;}
                 a.Time+=dt;ImportedTamagochi.FindPose(art,this,TamagochiFindGesture.Munch,a.Time,DeedLength-serve+.2f);Face(a,TamagochiExpression.Delighted);
-                if(a.Time>(a.Found+1)*bite && a.Found<5){a.Found++;if(state.Fullness<99.9f)state.FeedBite(a.Found==5,FruitKinds.Garden,GameContext.ActiveCharacter);if(a.Found==5)state.Delight(5,"camp-meal");}
+                if(a.Time>(a.Found+1)*bite && a.Found<5){a.Found++;if(state.Fullness<99.9f)state.FeedBite(a.Found==5,FruitKinds.Garden,GameContext.ActiveCharacter);if(a.Found==5){bool kitchen=Record.Level(CampBranch.Cooking)>=3;state.Delight(kitchen ? 10 : 5,"camp-meal");if(kitchen)state.Energy=Math.Min(100,state.Energy+8);}}
                 break;
             }
             case CampDeed.Song:
@@ -446,7 +413,7 @@ internal sealed class CampShow
         if(a.Song!=null){ImportedTamagochi.StopSong(art,this);ImportedTamagochi.ReleaseMouth(art,this);TamagochiCreativeSkills.MarkPerforming(id,TamagochiCreativeSkills.Singing,false);a.Song=null;}
         if(a.Dance!=null){ImportedTamagochi.EndDancePose(art,this);TamagochiCreativeSkills.MarkPerforming(id,TamagochiCreativeSkills.Dancing,false);a.Dance=null;}
         ImportedTamagochi.EndFindPose(art,this);ImportedTamagochi.ReleaseAttention(art,(object)this);ImportedTamagochi.ClearExpression(art,this);if(!a.Pet.Layer.Asleep)ImportedTamagochi.CloseEyes(art,false);
-        Carry(a,null);a.Goes=a.Bowl=false;a.Found=0;
+        StopWork(a);Carry(a,null);a.Goes=a.Bowl=false;a.Found=0;
         a.Beat=null;a.There=a.Counted=a.Playing=false;a.Time=a.Speed=0;
     }
     internal void End()
