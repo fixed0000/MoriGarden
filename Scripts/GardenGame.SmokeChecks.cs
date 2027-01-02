@@ -1954,6 +1954,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--karate-audit")){RunKarateAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--plant-growth-check")){RunPlantCheck();return true;}
+        if(OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--first-meeting-")) && RunFirstMeetingMode())return true;
         if(OS.GetCmdlineUserArgs().Any(a=>a is "--station-check" or "--arrival-check" or "--arrival-views" or "--arrival-walk")){RunArrivalCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-check")){RunVillageCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-views")){RunVillageViews();return true;}

@@ -66,7 +66,7 @@ public partial class GardenGame
     private void MovePlayer(float dt,Vector3? checkDirection=null)
     {
         Vector3 before = player.Position;
-        Vector3 direction = checkDirection ?? cameraRig.RelativeDirection(MovementAxes());
+        Vector3 direction = checkDirection ?? meetingWay ?? cameraRig.RelativeDirection(MovementAxes());
         // Скорость — первое удобное место для твоих экспериментов с кодом.
         bool inWater=WaterArt.PlayerWet(zone,player.Position);
         if (inWater) dashTime=0;

@@ -2302,3 +2302,10 @@ Dry soil	土が乾燥
 Estimated game seconds	目安（ゲーム内秒）
 Ripe fruit	熟した実
 Not enough Stars.	スターが足りません。
+# ---- The first meeting at the Flooded Station ----
+What are you…?	きみは…なに？
+An alien…?	宇宙人…？
+This place isn't safe…	ここ、あぶないな…
+Come with me.	いっしょに行こう。
+Follow it!	追いかけよう！
+It waited for you.	待っていてくれた。

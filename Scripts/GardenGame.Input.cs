@@ -21,7 +21,7 @@ public partial class GardenGame
         Key code = key.PhysicalKeycode;
         if(code==Key.M){music.ToggleMute();GetViewport().SetInputAsHandled();return;}
         if(TitleKey(code))return;
-        if(cinema.Active){cinema.Skip();GetViewport().SetInputAsHandled();return;}
+        if(cinema.Active){if(!cinema.EscapeOnly || code==Key.Escape)cinema.Skip();GetViewport().SetInputAsHandled();return;}
         if(StadiumBlocking){stadium!.Key(code);return;}
         if(AcademyKey(code))return;
         if(PlantKey(code)){GetViewport().SetInputAsHandled();return;}

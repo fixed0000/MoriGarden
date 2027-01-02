@@ -64,7 +64,9 @@ internal sealed class ArrivalSite
 internal partial class ArrivalAir : Node
 {
     internal ArrivalSite Site { get; init; }=null!;
-    private Color light;private float exposure;private bool ready;
+    private Color light;private float exposure,lift=1;private bool ready;
+    // A scene may open the eye a little further than the game does.
+    internal float Lift { get; set; }=1;
     public override void _Ready(){ProcessPriority=50;Advance(1,true);}
     public override void _Process(double delta)=>Advance((float)delta,!ready);
     private void Advance(float dt,bool snap)
@@ -72,6 +74,6 @@ internal partial class ArrivalAir : Node
         if(GetViewport().GetCamera3D() is not {} camera || GetTree().CurrentScene is not GardenGame game)return;
         ready=true;var person=game.ArrivalPerson;var near=Site.Place.Light((person.DistanceTo(camera.GlobalPosition)<14 ? person : camera.GlobalPosition)+Vector3.Up*.9f);var eye=Site.Place.Light(camera.GlobalPosition);
         float k=snap ? 1 : 1-MathF.Exp(-dt*3),e=snap ? 1 : 1-MathF.Exp(-dt*1.1f);light=light.Lerp(near,k);exposure=Mathf.Lerp(exposure,Site.Exposure(eye.Lerp(near,.4f)),e);
-        game.SetArrivalLight(light,exposure);
+        lift=Mathf.Lerp(lift,Lift,snap ? 1 : 1-MathF.Exp(-dt*1.6f));game.SetArrivalLight(light,exposure*lift);
     }
 }

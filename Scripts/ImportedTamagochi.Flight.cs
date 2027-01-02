@@ -138,6 +138,9 @@ public partial class ImportedTamagochi
     }
     // Each wing turns about its root's forward axis from its rest transform: left and right mirror
     // each other (both tips up together) and nothing accumulates between frames.
+    // Opened wide (above 0): an actor unfolds its wings before the jump. Everybody else keeps 0.
+    private float spread;
+    internal static void OpenWings(Node3D art,float open){if(art is ImportedTamagochi model)model.spread=open;}
     private void SetWings(float angle)
     {
         for (int i=0;i<WingNames.Length;i++)
@@ -145,7 +148,7 @@ public partial class ImportedTamagochi
             {
                 if (!wingRest.TryGetValue(wing,out var rest)) wingRest[wing]=rest=wing.Transform;
                 float side=i==0 ? -1 : 1;
-                wing.Transform=new Transform3D(rest.Basis*new Basis(Vector3.Back,side*angle),rest.Origin);
+                wing.Transform=new Transform3D(rest.Basis*new Basis(Vector3.Back,side*angle).Scaled(Vector3.One*(1+spread)),rest.Origin);
             }
     }
     private void RestoreWings(){flightBeat=0;WingBeatAngle=0;SetWings(0);}

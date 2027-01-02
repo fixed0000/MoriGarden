@@ -141,7 +141,7 @@ public partial class ImportedTamagochi : Node3D
         float walkingSoftness=carried ? 0 : Mathf.Min(.007f,velocity.Length()*.003f)*Mathf.Sin(softPhase);
         softBody.Rotation=new(softness.Z,bodyTwist,-softness.X);
         float stretch=Mathf.Clamp(softness.Y*.65f+walkingSoftness,-.045f,.045f);
-        softBody.Scale=new Vector3(1-stretch*.45f,1+stretch,1-stretch*.45f)*development;
+        softBody.Scale=new Vector3(1-stretch*.45f,1+stretch,1-stretch*.45f)*development*ActStretch;
         lastPosition=at; lastVelocity=velocity; lastHeading=actor.Rotation.Y; tracked=true;
         if (discardTime>0)
         {

@@ -16,9 +16,11 @@ public partial class GardenGame
 
     private void EnterArrivalPreview()
     {
+        bool empty=OS.GetCmdlineUserArgs().Any(a=>a is "--arrival-check" or "--arrival-views" or "--arrival-walk" or "--station-check");if(!empty)pet.Expedition.FirstMeeting=MeetingProfile.Read();
         EnterArrival(OS.GetCmdlineUserArgs().Any(a=>a.Contains("hillside")) ? GardenZone.ForgottenHillside : GardenZone.FloodedStation);
         arrivalHint=new CanvasLayer{Name="ArrivalHint",Layer=5};AddChild(arrivalHint);arrivalLabel=new Label{Position=new(24,18)};
         arrivalLabel.AddThemeFontSizeOverride("font_size",18);arrivalLabel.AddThemeColorOverride("font_color",new("fdf6e4"));arrivalLabel.AddThemeColorOverride("font_shadow_color",new(0,0,0,.75f));arrivalHint.AddChild(arrivalLabel);gardenHudRoot.Hide();ShowArrivalHint();arrivalHint.Visible=!OS.GetCmdlineUserArgs().Contains("--arrival-quiet");
+        if(!empty && zone==GardenZone.FloodedStation)BeginFirstMeeting();
     }
     private void ShowArrivalHint()=>arrivalLabel.Text=Words.In(zone==GardenZone.FloodedStation ? "Arrival test, variant A" : "Arrival test, variant B")+": "+ArrivalTitle(zone)+"\n"+Words.In("F6 other variant   F7 back to the train   F8 hide this text");
     private void EnterArrival(GardenZone area)
@@ -29,9 +31,10 @@ public partial class GardenGame
     }
     private bool ArrivalKey(Key key)
     {
-        if(arrivalHint==null || !ArrivalSites.Is(zone))return false;
-        if(key==Key.F6)EnterArrival(zone==GardenZone.FloodedStation ? GardenZone.ForgottenHillside : GardenZone.FloodedStation);
-        else if(key==Key.F7)EnterArrival(zone);
+        if(arrivalHint==null || !ArrivalSites.Is(zone) || cinema.Active)return false;
+        if(key==Key.F6){EndFirstMeeting();EnterArrival(zone==GardenZone.FloodedStation ? GardenZone.ForgottenHillside : GardenZone.FloodedStation);if(zone==GardenZone.FloodedStation)BeginFirstMeeting();}
+        // Back to the train also begins the episode anew.
+        else if(key==Key.F7){EndFirstMeeting();EnterArrival(zone);if(zone==GardenZone.FloodedStation){pet.Expedition.FirstMeeting=new();MeetingProfile.Write(pet.Expedition.FirstMeeting);BeginFirstMeeting();}}
         else if(key==Key.F8){arrivalHint.Visible=!arrivalHint.Visible;return true;}
         else return false;
         ShowArrivalHint();return true;

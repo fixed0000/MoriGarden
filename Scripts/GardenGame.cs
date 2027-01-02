@@ -181,7 +181,7 @@ public partial class GardenGame : Node3D
         "--hero-model-check",
         "--face-audit",
         "--editor-fixes-check",
-        "--plant-growth-check", "--station-check", "--station-preview", "--arrival-check", "--arrival-preview", "--arrival-preview=station", "--arrival-preview=hillside", "--arrival-views", "--arrival-walk", "--arrival-quiet", "--village-check", "--village-views", "--village-life-check", "--pet-preferences-check", "--requests-check", "--tag-game-check", "--menu-check", "--opening-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--solid-check", "--academy-review", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
+        "--plant-growth-check", "--station-check", "--station-preview", "--arrival-check", "--arrival-preview", "--arrival-preview=station", "--arrival-preview=hillside", "--arrival-views", "--arrival-walk", "--arrival-quiet", "--first-meeting-check", "--first-meeting-film", "--first-meeting-views", "--village-check", "--village-views", "--village-life-check", "--pet-preferences-check", "--requests-check", "--tag-game-check", "--menu-check", "--opening-check", "--meeting-check", "--together-check", "--cinema-check", "--hall-review", "--plaza-review", "--firefly-check", "--pastime-check", "--sprout-check", "--forecast-check", "--solid-check", "--academy-review", "--following-check", "--camp-check","--camp-review", "--characters-check", "--championship-check", "--karate-style-check", "--jewel-review", "--jewel-check", "--social-conflict-check", "--reconciliation-check", "--find-reactions-check", "--meadow-crossing-check", "--bath-check", "--sand-check", "--garden-weather-check", "--wear-check", "--isle-check", "--beach-check", "--sites-check", "--shrine-check", "--meadow-finds-check", "--journal-check", "--forage-check", "--campfire-check", "--journey-check", "--night-check", "--chase-check", "--rain-check", "--puddle-check", "--photo-check", "--hide-check", "--wind-check", "--grass-check", "--gift-check", "--bird-check", "--star-check", "--fish-check", "--long-walk-check", "--companion-walk-check",
         "--casual-social-check",
         "--garden-navigation-check",
         "--south-terrace-check",
@@ -423,7 +423,7 @@ public partial class GardenGame : Node3D
         sharedSessions?.Tick();
         reservationSweep-=delta;
         if(reservationSweep<=0){Reservations.InvalidateUnavailable();reservationSweep=.5;}
-        if (!ShowingScene && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !specialMarksPanel.Visible && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting && !CampBusy && !inspectCamera) MovePlayer((float)delta);
+        if ((!ShowingScene || cinema.HandsBack) && !StadiumBlocking && !racing && !shopOpen && !machineOpen && !machineOpening && relationshipSubject==null && !memoriesOpen && !specialMarksPanel.Visible && !albumOpen && !JournalOpen && !AcademyUiBlocking && !PhotoActive && !HideCounting && !CampBusy && !inspectCamera) MovePlayer((float)delta);
         foreach (var toy in GardenToys) toy.Advance((float)delta);
         if (zone is GardenZone.Garden or GardenZone.Village && musicGroup.Active)
             musicGroup.Advance((float)delta,pet,BallParticipants(),Array.Empty<TamagochiIntroductions.Candidate>(),GardenToys,PauseForSocial,allowStart:false);
@@ -431,7 +431,8 @@ public partial class GardenGame : Node3D
             ballGame.Advance((float)delta,pet,BallParticipants(),BallInviteCandidates(),GardenToys,PauseForSocial,socialReactions.Policy);
         CanInGarden?.Advance((float)delta);
         UpdatePetSession((float)delta);
-        if(Camping)CampHeroPose((float)delta);else UpdatePickupPose((float)delta);
+        AdvanceFirstMeeting((float)delta);
+        if(firstMeeting?.Playing==true){}else if(Camping)CampHeroPose((float)delta);else UpdatePickupPose((float)delta);
         profileStart=PerformanceTimestamp();
         UpdateEggs((float)delta);
         MeasureGardenPhase("residents",profileStart);
