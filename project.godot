@@ -28,6 +28,26 @@ wind_gust={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+garden_soft={
+"type": "vec3",
+"value": Vector3(0.52, 0.64, 0.8)
+}
+garden_haze={
+"type": "vec3",
+"value": Vector3(0.62, 0.74, 0.84)
+}
+garden_haze_sun={
+"type": "vec3",
+"value": Vector3(1, 0.86, 0.66)
+}
+garden_air={
+"type": "float",
+"value": 0.0016
+}
+garden_sun_way={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

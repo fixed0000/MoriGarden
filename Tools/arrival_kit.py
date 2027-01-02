@@ -108,7 +108,10 @@ class Place:
     def sheet(s,mat,P,data=None,flip=False,wrap=False,split=False):               # a grid of points (a,b,3)
         P=np.asarray(P,float);a,b=P.shape[:2];du=np.gradient(P,axis=0);dv=np.gradient(P,axis=1)
         if wrap:dv=(np.roll(P,-1,1)-np.roll(P,1,1));dv[:,0]=P[:,1]-P[:,-2];dv[:,-1]=dv[:,0]
-        n=np.cross(dv,du);n/=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),1e-9);i=np.arange(a*b).reshape(a,b);A,B,C,D=i[:-1,:-1].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(),i[:-1,1:].ravel();t=np.concatenate([np.stack([A,C,B],1),np.stack([A,D,C],1)])
+        n=np.cross(dv,du);l_=np.linalg.norm(n,axis=2,keepdims=True);n/=np.maximum(l_,1e-9)
+        for e_,o_ in((0,1),(-1,-2)):                                                 # a row that is one point (a pole) looks where its neighbours look
+            if a>2 and l_[e_].max()<1e-7:n[e_]=unit(n[o_].mean(0))
+        i=np.arange(a*b).reshape(a,b);A,B,C,D=i[:-1,:-1].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(),i[:-1,1:].ravel();t=np.concatenate([np.stack([A,C,B],1),np.stack([A,D,C],1)])
         if flip:n=-n;t=t[:,::-1]
         d=None if data is None else np.broadcast_to(np.asarray(data,F),(a,b,4)).reshape(-1,4)
         s.raw(mat,P.reshape(-1,3),n.reshape(-1,3),t,d);return t

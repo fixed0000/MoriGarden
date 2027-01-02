@@ -53,6 +53,7 @@ internal static class GardenFern
         (new(3,9),1.6f), (new(-4,-7),1.6f),
     };
 
+    internal static bool Kept(Vector2 at,float reach){foreach(var (place,radius) in Keep)if(at.DistanceTo(place)<radius+reach)return true;return false;}
     internal static IReadOnlyList<Plant> Placed => placed;
     internal static int Rejected { get; private set; }
     private static readonly List<Plant> placed=new();
@@ -146,17 +147,7 @@ internal static class GardenFern
         return null;
     }
 
-    // The ground shader's trail formulas (GardenSurfaceMaterials.GroundCode), for placement only.
-    internal static float Trail(Vector2 p)
-    {
-        static float S(float a,float b,float x) { float t=Mathf.Clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }
-        float path=(1-S(.65f,1.6f,Mathf.Abs(p.X-Mathf.Sin(p.Y*.29f)*.85f)))*(1-S(6,11,p.Y));
-        float side=(1-S(.6f,1.55f,Mathf.Abs(p.Y+4+p.X*.54f)))*S(1,5,p.X);
-        path=Mathf.Max(path,side);
-        float cross=(1-S(.65f,1.85f,Mathf.Abs(p.Y-5.5f-Mathf.Sin(p.X*.095f)*2.3f)))*S(9,18,Mathf.Abs(p.X))*(1-S(90,110,Mathf.Abs(p.X)));
-        float along=(1-S(.65f,1.6f,Mathf.Abs(p.X-2-Mathf.Sin(p.Y*.11f)*4.5f)))*S(13,26,Mathf.Abs(p.Y));
-        return Mathf.Max(Mathf.Max(path,cross*.75f),along*.77f);
-    }
+    internal static float Trail(Vector2 p)=>GardenWays.At(p.X,p.Y);
 
     private static float Flat(Vector3 a,Vector3 b) => new Vector2(a.X-b.X,a.Z-b.Z).Length();
 

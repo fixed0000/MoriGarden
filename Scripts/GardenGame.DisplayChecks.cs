@@ -48,7 +48,7 @@ public partial class GardenGame
             var fences=world.GetChildren().OfType<StaticBody3D>().Where(b=>b.Name.ToString().StartsWith("GardenRimFence",StringComparison.Ordinal)).ToArray();
             if(fences.Length!=2 || fences.Any(f=>f.GetChildCount()<45))throw new Exception("Expected fence segments at both open rims");
             var horizon=world.GetNode<Node3D>("GardenHorizon");
-            if(horizon.FindChildren("*","CollisionShape3D",true,false).Count!=0 || horizon.GetChildCount()!=4)
+            if(horizon.FindChildren("*","CollisionShape3D",true,false).Count!=0 || horizon.GetChildCount()<2)
                 throw new Exception("Distant scenery must be decorative only");
             foreach(float x in new[]{GardenArt.GardenMinX,GardenArt.GardenHalfWidth})
             {

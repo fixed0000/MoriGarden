@@ -115,6 +115,12 @@ internal static class GardenHorizon
         canopyMaterial.SetShaderParameter("canopy",true);
         backdrop.AddChild(new MultiMeshInstance3D { Name="DistantForest",Multimesh=forest,MaterialOverride=canopyMaterial,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+        Clouds(backdrop);
+    }
+
+    // Clouds that lie in the valleys below.
+    internal static void Clouds(Node3D backdrop)
+    {
         var cloudShader=new Shader { Code="""
             shader_type spatial;
             render_mode unshaded,cull_disabled,depth_draw_never,fog_disabled;

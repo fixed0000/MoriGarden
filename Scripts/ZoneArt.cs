@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 namespace Mori;
@@ -89,8 +90,10 @@ public static class ZoneArt
             root.AddChild(new TrainingAnimal { Name="Gorilla",IsGorilla=true,Skill=AnimalSkill.Power,Home=new(9,0,12),Position=new(9,0,12) });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Run, Home=new(3,0,9), Position=new(3,0,9) });
             root.AddChild(new TrainingAnimal { Skill=AnimalSkill.Power, Home=new(-4,0,-7), Position=new(-4,0,-7) });
-            var gardenStone=GardenSurfaceMaterials.Stone;
+            var gardenStone=GardenPlace.Masonry;
             Portal(root,GardenLobbyGate,"PLAZA",new("8f8c7e"),1.33f,gardenStone);
+            // The name hangs before the rock, so that no angle hides its letters.
+            if(root.FindChildren("*","Label3D",true,false).OfType<Label3D>().LastOrDefault(l=>l.Text=="PLAZA") is {} plate)plate.Position+=new Vector3(0,.05f,1.15f);
             for (int i=0;i<5;i++)
             {
                 var at=new Vector3(-22.20f+i*.94f,.06f+i*.09f,-14.28f-i*.52f);

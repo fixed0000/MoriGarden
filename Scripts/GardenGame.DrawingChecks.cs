@@ -519,7 +519,7 @@ public partial class GardenGame
             foreach(var r in residents)SetLevel(r.Tamagochi!,2);SetLevel(pet,4);
             var drawers=new List<(Func<CharacterBody3D> Body,Func<Node3D> Art,PetState State,TamagochiDrawing Draw)>{(()=>friend,()=>friendArt,pet,moriAutonomy.Leisure.Drawing)};
             drawers.AddRange(residents.Take(3).Select(r=>((Func<CharacterBody3D>)(()=>Node(r)),(Func<Node3D>)(()=>Node(r).Layer.Art),r.Tamagochi!,DrawOf(r))));
-            var spots=new[]{new Vector3(-3,0,3),new Vector3(0,0,7),new Vector3(3.5f,0,3.5f),new Vector3(-1,0,9)};
+            var spots=new[]{new Vector3(-3,0,3),new Vector3(0,0,7),new Vector3(2.9f,0,2.6f),new Vector3(-1,0,9)};
             for(int i=0;i<drawers.Count;i++){drawers[i].Body().Position=spots[i];drawers[i].Body().ResetPhysicsInterpolation();}
             Frames(.5f);
             var completedBefore=drawers.Select(d=>d.Draw.Completed).ToArray();

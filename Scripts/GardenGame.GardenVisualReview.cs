@@ -14,7 +14,18 @@ public partial class GardenGame
     private sealed record GardenShot(string Name,Vector3 Camera,Vector3 Target,double Seconds);
     // Garden clock positions: 60 s = midday, 250 s = early dusk, 355 s = night (GardenDayCycle).
     private const double ReviewDay=60, ReviewDusk=250, ReviewNight=355;
-    private static readonly GardenShot[] GardenShots={
+    // MORI_REVIEW_SET=tour: a walk round the whole garden, first from above.
+    private static readonly GardenShot[] GardenTour={
+        new("01-top-west",new(-16,58,8.1f),new(-16,0,8),ReviewDay),new("02-top-east",new(37,58,8.1f),new(37,0,8),ReviewDay),
+        new("03-walk-start",new(3,2.2f,16),new(-4,1,-4),ReviewDay),new("04-to-plaza-gate",new(-26,2.4f,-4),new(-19,1.2f,-16),ReviewDay),
+        new("05-west-meadow",new(-22,3,18),new(-46,1,12),ReviewDay),new("06-south-terrace",new(-6,3.4f,14),new(9,.6f,27),ReviewDay),
+        new("07-terrace-back",new(12,3,38),new(3,1,18),ReviewDay),new("08-to-courtyard",new(12,2.6f,5),new(37,1,-1),ReviewDay),
+        new("09-courtyard-inside",new(28,2.4f,6),new(40,1,-3),ReviewDay),new("10-east-end",new(60,2.4f,4.6f),new(70,.8f,.4f),ReviewDay),
+        new("11-east-to-west",new(66,5,26),new(20,1,2),ReviewDay),new("12-south-west",new(-37.5f,2.6f,8.5f),new(-48,.8f,3),ReviewDay),
+        new("13-pond-west",new(-27,2.6f,-8),new(-10,.5f,-11),ReviewDay),new("14-ledges",new(3.4f,2.4f,-7),new(-4,1.6f,-13),ReviewDay),
+        new("15-whole-south-east",new(50,16,40),new(0,0,0),ReviewDay),new("16-whole-west",new(-48,14,30),new(0,0,0),ReviewDay),
+    };
+    private static readonly GardenShot[] GardenShots=OS.GetEnvironment("MORI_REVIEW_SET")=="tour" ? GardenTour : new GardenShot[]{
         new("01-overview",new(15,11.5f,23),new(-6,1,-8),ReviewDay),
         new("02-grass-paths",new(5.5f,1.7f,12.5f),new(1.2f,0,3),ReviewDay),
         new("03-pond-shore",new(1.5f,3.4f,1.5f),new(-10,-.3f,-10),ReviewDay),

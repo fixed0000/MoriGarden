@@ -207,6 +207,9 @@ public partial class GardenGame
             await Mori("mori-balcony-glider",summit,rockStart,330,450,0,160);
             await Mori("mori-balcony-weak-flier",summit,rockStart,330,0,0,160);
             await Resident("resident-balcony",summit,rockStart,330,200,0,170);
+            // The weakest Pets climb slower, but they too get to the rail.
+            await Mori("mori-balcony-frail",summit,rockStart,0,0,0,200);
+            await Resident("resident-balcony-frail",summit,rockStart,0,0,0,200);
             await Mori("mori-pillar-strong",Pillar(2),new(11,0,29),400,450,0,90);
             await Mori("mori-pillar-weak",Pillar(0),new(18,0,24),0,0,0,90);
             await Mori("mori-pillar-around",Pillar(5),new(19,0,27.3f),200,150,.99f,140);

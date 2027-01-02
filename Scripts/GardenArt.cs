@@ -182,24 +182,8 @@ public static class GardenArt
             Pond+Vector3.Up*.004f,Vector3.One,WaterArt.PondMaterial(new(Pond.X,Pond.Z),PondRadius,new(-11,-15.95f)));
         water.Name="PondWater";
         water.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-        var stone=GardenSurfaceMaterials.Stone;
-        // A light scatter of pebbles on the pond floor (one draw for all of them).
-        var gravel = new RandomNumberGenerator { Seed=802 };
-        var pebbles=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
-            Mesh=GardenRockMesh.Boulder(5),InstanceCount=26 };
-        for (int i=0;i<pebbles.InstanceCount;i++)
-        {
-            float angle=gravel.Randf()*Mathf.Tau;
-            float radius=Mathf.Sqrt(gravel.Randf())*(PondRadius-1.4f);
-            var spot=Pond+new Vector3(Mathf.Cos(angle)*radius,-PondDepth+.02f,Mathf.Sin(angle)*radius);
-            var size=new Vector3(gravel.RandfRange(.16f,.40f),.11f,gravel.RandfRange(.13f,.34f));
-            pebbles.SetInstanceTransform(i,new Transform3D(Basis.FromEuler(new(0,gravel.Randf()*Mathf.Tau,0)).Scaled(size),spot));
-            pebbles.SetInstanceColor(i,i%2==0 ? new Color(.80f,.79f,.74f) : Colors.White);
-        }
-        root.AddChild(new MultiMeshInstance3D { Name="PondPebbles",Multimesh=pebbles,MaterialOverride=stone,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
-        // Bank stones: the same colliders as before, drawn as rounded field stones.
-        var bank=new List<(Transform3D,Color)>();
+        var stone=GardenPlace.Masonry;
+        // Bank stones: only their bodies; the stones themselves are drawn by Tools/garden_place.py.
         for (int i=0;i<24;i++)
         {
             float angle = i*Mathf.Tau/24;
@@ -210,14 +194,7 @@ public static class GardenArt
                 Height=.27f+(i%3)*.022f },at,scale,stone);
             collider.Name="BankStoneCollider"; collider.RotationDegrees=new(0,i*19,0); collider.Visible=false;
             StoneCollision(collider);
-            var look=new Vector3(scale.X*.98f,.40f+(i%3)*.04f,scale.Z*1.05f);
-            bank.Add((new Transform3D(Basis.FromEuler(new(0,Mathf.DegToRad(i*19+7),0)).Scaled(look),at+Vector3.Up*.02f),
-                i%3==0 ? new Color(.86f,.85f,.80f) : i%3==1 ? Colors.White : new Color(.93f,.90f,.84f)));
         }
-        var bankStones=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
-            Mesh=GardenRockMesh.Boulder(2),InstanceCount=bank.Count };
-        for (int i=0;i<bank.Count;i++) { bankStones.SetInstanceTransform(i,bank[i].Item1); bankStones.SetInstanceColor(i,bank[i].Item2); }
-        root.AddChild(new MultiMeshInstance3D { Name="PondBankStones",Multimesh=bankStones,MaterialOverride=stone });
         var strata = GardenSurfaceMaterials.Mountain;
         for (int i=0;i<8;i++)
             RockMass(root,new SphereMesh { RadialSegments=7,Rings=4 },
@@ -233,7 +210,7 @@ public static class GardenArt
         void BalconyStone(Vector3 top,Vector3 size)
         {
             var slab=Surface(root,new BoxMesh(),top-Vector3.Up*size.Y*.5f,size,strata);
-            StoneCollision(slab,climbable:true);
+            StoneCollision(slab,climbable:true);slab.Visible=false; // drawn by GardenBalcony
         }
         BalconyStone(Balcony,new(4.58f,.37f,2.84f));
         BalconyStone(BalconyLanding,BalconyLandingSize);
@@ -243,7 +220,7 @@ public static class GardenArt
         ramp.LookAt(ramp.Position+rampAxis);
         ramp.Position-=ramp.Basis.Orthonormalized().Y*.12f;
         ramp.Position+=Vector3.Forward*BalconyRampSouthShift;
-        StoneCollision(ramp);
+        StoneCollision(ramp);ramp.Visible=false;
         // The incline rests on solid rock: a wedge under its whole tread and a block below its upper
         // half, so it reads as a path cut into the mountain rather than a slab in the air.
         float rampSouth=BalconyRampStart.Z-BalconyRampSouthShift, rampRun=Mathf.Abs(rampAxis.X);
@@ -285,7 +262,7 @@ public static class GardenArt
         var crest = Surface(root,new BoxMesh(),new(-11,6.88f,-17.48f),new(5.05f,.46f,2.23f),strata);
         StoneCollision(crest);
         var inlet=Surface(root,new PlaneMesh { Size=new(4.32f,1.78f) },
-            new(-11,7.13f,-17.48f),Vector3.One,WaterfallArt.InletMaterial());
+            new(-11,7.13f,-17.48f),Vector3.One,GardenShaders.Inlet());
         inlet.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         WaterfallArt.Build(root,new(-11,0,-16.64f),WaterfallArt.SheetMaterial());
         {
@@ -295,7 +272,7 @@ public static class GardenArt
         foreach (var (center,size) in Ledges)
         {
             var terrace=Surface(root,TerraceMesh(size),center,Vector3.One,strata);
-            StoneCollision(terrace,climbable:true);
+            StoneCollision(terrace,climbable:true);terrace.Visible=false;
             // Boulders at the foot of the face, at its corners only: the middle of the face stays a clean,
             // even climbing lane. They keep their collision (what is seen also stops the body).
             for (int i=0;i<2;i++)
@@ -307,12 +284,11 @@ public static class GardenArt
                 StoneCollision(skirt,climbable:true);
             }
         }
+        GardenBalcony.Build(root);
         var orchard=trees ?? TreePositions.Select(position=>new GardenTreeState { X=position.X,Z=position.Z }).ToArray();
         foreach (var tree in orchard.Where(t=>t.Area==GardenPlants.MainGarden && !t.Species.Flower))
             root.AddChild(new FruitTree { Position=new(tree.X,tree.Y,tree.Z),FruitKind=tree.FruitKind,TreeState=tree });
         GardenLandscape.Build(root);
-        // Decorative ferns and broad tropical plants (visual only, no colliders), clear of the trees above.
-        GardenFern.Build(root,orchard.Select(tree=>new Vector2(tree.X,tree.Z)).ToArray());
         // Rounded supporting shoulders enclose the enlarged room without exposing its lining.
         int shoulderIndex=0;
         // The east shoulder is kept below the foot of the incline, so it no longer bulges into the passage.
@@ -321,10 +297,13 @@ public static class GardenArt
             RockMass(root,new SphereMesh { RadialSegments=7,Rings=5 },at,scale,
                 new(0,shoulderIndex*57,0),strata,shoulderIndex++ +3);
         MountainInterior.Build(root,strata);
+        // The bodies of the old mountain stay where they were; the rock that is seen grew round them.
+        foreach(var shape in root.GetChildren().OfType<MeshInstance3D>())if(shape.MaterialOverride==strata)shape.Visible=false;
+        GardenPlace.Build(root,orchard.Where(t=>t.Area==GardenPlants.MainGarden && !t.Species.Flower).Select(t=>new Vector2(t.X,t.Z)).ToArray());
         // The rock round the landing is cut open there and hollow: the stone guard goes on along the cut, and behind it
         // nobody gets into the rock. The gap under the balcony rail is closed to small ones too.
         foreach(var (at,size) in new[]{(new Vector3(-13.73f,BalconyLanding.Y+.275f,-20.95f),new Vector3(.50f,.55f,.66f)),(new Vector3(-12.83f,BalconyLanding.Y+.275f,-21.436f),new Vector3(2.30f,.55f,.40f))})
-            StoneCollision(Surface(root,new BoxMesh(),at,size,strata));
+            {var guard=Surface(root,new BoxMesh(),at,size,strata);StoneCollision(guard);guard.Visible=false;}
         foreach(var (at,size) in new[]{(new Vector3(-13.73f,BalconyLanding.Y+1.2f,-20.95f),new Vector3(.50f,2.4f,.76f)),(new Vector3(-12.83f,BalconyLanding.Y+1.2f,-21.43f),new Vector3(2.30f,2.4f,.40f)),
             (BalconyRail+Vector3.Down*.32f,new Vector3(4.08f,.40f,.50f))})
         {
@@ -355,7 +334,7 @@ public static class GardenArt
         var reedMesh=new MultiMesh { TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,
             Mesh=GardenRockMesh.ReedBlade,InstanceCount=reeds.Count };
         for (int i=0;i<reeds.Count;i++) { reedMesh.SetInstanceTransform(i,reeds[i].Item1); reedMesh.SetInstanceColor(i,reeds[i].Item2); }
-        root.AddChild(new MultiMeshInstance3D { Name="ShoreReeds",Multimesh=reedMesh,MaterialOverride=GardenSurfaceMaterials.Reed,
+        root.AddChild(new MultiMeshInstance3D { Name="ShoreReeds",Visible=false,Multimesh=reedMesh,MaterialOverride=GardenSurfaceMaterials.Reed,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         // Living pond: fish schools and dragonflies (scenery, rebuilt with the garden, never saved).
         root.AddChild(new GardenPondLife());
@@ -372,7 +351,7 @@ public static class GardenArt
                 GardenSurfaceMaterials.Decor(new(color)));
         // Кормушка слева спереди.
         Surface(root,new CylinderMesh { TopRadius=1,BottomRadius=1,Height=.26f,RadialSegments=48 },new(-5,.13f,4),Vector3.One,stone);
-        Disc(new(-5,.31f,4),1.12f,.13f,"a29878");
+        Disc(new(-5,.31f,4),1.12f,.13f,"5f5a48");
         var feeder=new StaticBody3D { Position=new(-5,.1875f,4) };
         feeder.SetMeta("no_step",true); feeder.SetMeta("jumpable",true);
         feeder.AddChild(new CollisionShape3D { Shape=new CylinderShape3D { Radius=1.10f,Height=.375f } });
@@ -382,9 +361,9 @@ public static class GardenArt
         Surface(root,new CylinderMesh { TopRadius=1.6f,BottomRadius=1.6f,Height=.23f,RadialSegments=48 },new(5,.12f,4),Vector3.One,stone)
             .CreateConvexCollision();
         Surface(root,new SphereMesh { Radius=.5f,Height=1,RadialSegments=24,Rings=12 },new(5,.26f,4),new(2.8f,.35f,2.4f),
-            GardenSurfaceMaterials.Decor(new("9a9277"))).CreateConvexCollision();
+            GardenSurfaceMaterials.Decor(new("6e7a52"))).CreateConvexCollision();
         Surface(root,new SphereMesh { Radius=.5f,Height=1,RadialSegments=24,Rings=12 },new(5,.4f,3.3f),new(1.3f,.25f,.65f),
-            GardenSurfaceMaterials.Decor(new("ada78c"))).CreateConvexCollision();
+            GardenSurfaceMaterials.Decor(new("a39a78"))).CreateConvexCollision();
 
     }
     private static Mesh TerraceMesh(Vector3 size)

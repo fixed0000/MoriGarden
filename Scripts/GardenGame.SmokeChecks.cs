@@ -1981,6 +1981,8 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--forecast-check")){RunForecastCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--solid-check")){RunSolidChecks();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--academy-review")){RunAcademyReview();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--garden-dump")){RunGardenDump();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--balcony-review")){RunBalconyReview();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--sprout-check")){RunSproutCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--pastime-check")){RunPastimeCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--cinema-check")){RunCinemaCheck();return true;}

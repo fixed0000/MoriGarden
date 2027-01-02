@@ -17,6 +17,19 @@ internal static class ArrivalShaders
         if(made==null && ResourceLoader.Exists(path))made=ResourceLoader.Load<Texture2D>(path);
         return pictures[name]=made ?? GardenTextureLibrary.Get("macro_noise");
     }
+    // The same surfaces under the garden's own sky: its light, its air and its sun come from GardenSky, every moment anew.
+    // The light that comes from everywhere: blue from above, warm and green back from the lawn, a little more on the sun's side.
+    private const string Around="vec3 around(vec3 n) { return garden_soft*(mix(vec3(.78,.74,.56),vec3(1.02,1.05,1.12),n.y*.5+.5)+vec3(.24,.21,.15)*clamp(dot(n,garden_sun_way)*.6+.4,0.0,1.0)); }\n";
+    internal static string Live(string code)=>code
+        .Replace("uniform vec3 haze=vec3(.62,.72,.78);","global uniform vec3 garden_haze; global uniform vec3 garden_soft;\n#define haze garden_haze\n")
+        .Replace("uniform vec3 haze_sun=vec3(1.0,.86,.66);","global uniform vec3 garden_haze_sun;\n#define haze_sun garden_haze_sun\n")
+        .Replace("uniform float air=.0016;","global uniform float garden_air;\n#define air garden_air\n")
+        .Replace("uniform vec3 sun_way=vec3(0.0,1.0,0.0);","global uniform vec3 garden_sun_way;\n#define sun_way garden_sun_way\n"+Around)
+        .Replace("world.y<water_y-.015","world.y<-.01").Replace("vec3(1.75,1.52,1.05)","vec3(.80,.88,.62)").Replace("vec3(1.10,1.16,1.0)","vec3(.66,.80,.56)")
+        .Replace("soft_light=pow(","soft_light=around(normalize(mat3(MODEL_MATRIX)*NORMAL))*pow(").Replace("BACKLIGHT=trunk ? vec3(0.0) : c*.55","BACKLIGHT=trunk ? vec3(0.0) : c*.18")
+        .Replace("            if(LIGHT_IS_DIRECTIONAL) reach=min(reach,mix(1.0,smoothstep(.25,.75,sunlit),smoothstep(48.0,66.0,eye_far)));\n","")
+        .Replace("float salt=smoothstep(.16,.0,abs(over-1.55-edge*.6))*.28","float salt=0.0");
+    internal static Shader LiveShade(string name,string code)=>Shade("garden-"+name,Live(code));
     private static Shader Shade(string name,string code)=>shaders.TryGetValue(name,out var known) ? known : shaders[name]=new Shader{Code=code};
 
     // The air: thicker low over the land and the water, golden towards the sun.
@@ -33,13 +46,13 @@ internal static class ArrivalShaders
             return vec4(mix(haze,haze_sun,toward*.65),thick);
         }
         """;
-    private const string Head="""
+    internal const string Head="""
         shader_type spatial;
         render_mode ambient_light_disabled, specular_schlick_ggx;
         uniform float water_y=-1000.0;
         varying vec3 world; varying vec3 up_n; varying vec3 soft_light; varying vec4 data; varying float sunlit; varying float eye_far;
         """+Air;
-    private const string Body="""
+    internal const string Body="""
         void light() {
             float reach=ATTENUATION;
             if(LIGHT_IS_DIRECTIONAL) reach=min(reach,mix(1.0,smoothstep(.25,.75,sunlit),smoothstep(48.0,66.0,eye_far)));
@@ -50,7 +63,7 @@ internal static class ArrivalShaders
         }
         """;
     private const string Mirror="        if(world.y<water_y-.015 && (CAMERA_VISIBLE_LAYERS & 2u)==0u) discard;\n";
-    private const string Triplanar="""
+    internal const string Triplanar="""
         uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D moss_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -196,7 +209,7 @@ internal static class ArrivalShaders
             ALBEDO=col; FOG=vec4(0.0);
         }
         """;
-    private const string Leaves="""
+    internal const string Leaves="""
         shader_type spatial;
         render_mode cull_disabled, ambient_light_disabled;
         global uniform vec4 wind_flow; global uniform vec4 wind_gust;
@@ -242,8 +255,8 @@ internal static class ArrivalShaders
     {
         ShaderMaterial Of(string name,string code,params (string Name,Variant Value)[] more)
         {
-            var made=new ShaderMaterial{Shader=Shade(name,code)};
-            made.SetShaderParameter("macro",GardenTextureLibrary.Get("macro_noise"));made.SetShaderParameter("sun_way",place.Sun);made.SetShaderParameter("air",place.Air);made.SetShaderParameter("haze",place.Haze);made.SetShaderParameter("water_y",place.WetLine);
+            var made=new ShaderMaterial{Shader=place.Living ? LiveShade(name,code) : Shade(name,code)};
+            made.SetShaderParameter("macro",GardenTextureLibrary.Get("macro_noise"));if(!place.Living){made.SetShaderParameter("sun_way",place.Sun);made.SetShaderParameter("air",place.Air);made.SetShaderParameter("haze",place.Haze);}made.SetShaderParameter("water_y",place.WetLine);
             foreach(var (key,value) in more)made.SetShaderParameter(key,value);return made;
         }
         ShaderMaterial Stone(string picture,float size,params (string Name,Variant Value)[] more)
@@ -254,12 +267,12 @@ internal static class ArrivalShaders
         if(kind.StartsWith("paint"))return Of("paint",Paint,("rough",kind.Contains("metal") ? .34f : kind.Contains("gloss") ? .24f : .62f),("shine",kind.Contains("metal") ? 1f : .5f));
         return kind switch
         {
-            "stone"=>Stone("ancient",2.7f,("tint",place.Name=="forgotten-hillside" ? new Vector3(.98f,.97f,.95f) : new Vector3(1.38f,1.33f,1.24f))),"rock"=>Stone("cliff",3.4f),
+            "stone"=>Stone("ancient",2.7f,("tint",place.Name=="forgotten-hillside" ? new Vector3(.98f,.97f,.95f) : place.Living ? new Vector3(1.12f,1.09f,1.02f) : new Vector3(1.38f,1.33f,1.24f))),"rock"=>place.Living ? Stone("cliff",3.9f,("tint",new Vector3(1.04f,1.00f,.93f))) : Stone("cliff",3.4f),
             "gravel"=>Stone("gravel",1.5f,("mossy",.8f),("bump",1.3f)),"bed"=>Stone("gravel",2.1f,("tint",new Vector3(.72f,.74f,.62f)),("mossy",1f)),
             "wood"=>Stone("earth",.9f,("tint",new Vector3(.52f,.47f,.42f)),("wets",.6f)),"iron"=>Stone("rust",1.1f,("rough",.62f),("mossy",0f),("shine",.9f)),
             "inlay"=>Stone("ancient",1.9f,("flat_color",new Vector3(.055f,.30f,.30f)),("flat_share",.90f),("rough",.34f),("bump",.35f),("mossy",.6f),("shine",1f)),
             "gold"=>Stone("ancient",1.9f,("flat_color",new Vector3(.62f,.40f,.13f)),("flat_share",.88f),("rough",.36f),("bump",.35f),("mossy",.5f),("shine",1.4f)),
-            "ground"=>Of("ground",Ground,("tex",Picture("cliff")),("nrm",Picture("cliff_n")),("meadow",Picture("meadow")),("meadow_n",Picture("meadow_n")),("earth",Picture("earth")),("earth_n",Picture("earth_n")),("sand",GardenTextureLibrary.Get("sand_albedo")),("sea_y",place.Sea)),
+            "ground" or "isle"=>Of("ground",Ground,("tex",Picture("cliff")),("nrm",Picture("cliff_n")),("meadow",Picture("meadow")),("meadow_n",Picture("meadow_n")),("earth",Picture("earth")),("earth_n",Picture("earth_n")),("sand",GardenTextureLibrary.Get("sand_albedo")),("sea_y",place.Sea)),
             "far"=>Of("far",Far,("tex",Picture("cliff"))),
             "sea"=>Of("sea",Sea,("wave_n",GardenTextureLibrary.Get("water_normal")),("foam_tex",GardenTextureLibrary.Get("foam")),("bright",1.15f)),
             "still"=>Of("still",Still,("wave_n",GardenTextureLibrary.Get("water_normal"))),
@@ -267,10 +280,17 @@ internal static class ArrivalShaders
             _=>Stone("ancient",2.7f)
         };
     }
+    // Cut stone that the game itself puts together (gate, balcony, bed): its corners were never baked.
+    private static ShaderMaterial? masonry;
+    internal static ShaderMaterial Masonry(ArrivalPlace place)
+    {
+        if(masonry!=null)return masonry;masonry=new ShaderMaterial{Shader=LiveShade("masonry",Surface.Replace("soft_light=pow(COLOR.rgb*COLOR.rgb*4.0,vec3(.74)); sunlit=COLOR.a; data=vec4(UV,UV2);","soft_light=pow(vec3(.62+.20*up_n.y),vec3(1.0)); sunlit=1.0; data=vec4(.5+(COLOR.g-.9)*.35,.5,.30,0.0);"))};
+        foreach(var (key,value) in new (string,Variant)[]{("macro",GardenTextureLibrary.Get("macro_noise")),("tex",Picture("ancient")),("nrm",Picture("ancient_n")),("moss_tex",Picture("moss")),("size",1.9f),("tint",new Vector3(1.04f,1.0f,.92f)),("water_y",place.WetLine)})masonry.SetShaderParameter(key,value);return masonry;
+    }
     internal static ShaderMaterial Leaf(ArrivalPlace place,Color tint,Color tint2,float supple=1,float tall=.6f,float glow=0,float far=1000,bool trunk=false)
     {
-        var made=new ShaderMaterial{Shader=Shade("leaves",Leaves)};
+        var made=new ShaderMaterial{Shader=place.Living ? LiveShade("leaves",Leaves) : Shade("leaves",Leaves)};
         made.SetShaderParameter("tint",tint);made.SetShaderParameter("tint2",tint2);made.SetShaderParameter("supple",supple);made.SetShaderParameter("tall",tall);made.SetShaderParameter("glow",glow);made.SetShaderParameter("fade_far",far);made.SetShaderParameter("trunk",trunk);
-        made.SetShaderParameter("sun_way",place.Sun);made.SetShaderParameter("air",place.Air);made.SetShaderParameter("haze",place.Haze);return made;
+        if(!place.Living){made.SetShaderParameter("sun_way",place.Sun);made.SetShaderParameter("air",place.Air);made.SetShaderParameter("haze",place.Haze);}return made;
     }
 }

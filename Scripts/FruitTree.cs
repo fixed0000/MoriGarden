@@ -139,7 +139,7 @@ public partial class FruitTree : Node3D,ITamagochiTransferable
         {
             ripeAfter=TreeState?.Species.Ripening ?? ripeAfter;
             ripening=!Mature ? 0 : ripeAfter;
-            var bark=GardenSurfaceMaterials.Bark;
+            var bark=GardenTreeArt.Wood;
             trunk=GardenArt.Surface(this,TrunkMesh,new(0,2.8f,0),Vector3.One,bark);
             crown=new Node3D { Position=new(0,3.6f,0) };
             AddChild(crown);
@@ -152,10 +152,15 @@ public partial class FruitTree : Node3D,ITamagochiTransferable
                 var bough=new Node3D();crown.AddChild(bough);boughs.Add(bough);
                 var limb=GardenArt.Surface(bough,LimbMesh(i,axis.Length()),(start+tip)*.5f,Vector3.One,bark);
                 limb.Quaternion=new Quaternion(Vector3.Up,axis.Normalized());
-                // A dense leafy core, and a slightly lifted shell of cut-out leaves that breaks the outline.
-                var leafScale=new Vector3(3.40f,2.25f,3.1f);
-                GardenArt.Surface(bough,CrownMesh,tip+Vector3.Up*.82f,leafScale,GardenSurfaceMaterials.Crown);
-                GardenArt.Surface(bough,CrownMesh,tip+Vector3.Up*.92f,leafScale*new Vector3(1.07f,1,1.07f),GardenSurfaceMaterials.CrownShell);
+                // A cloud of single leaves round every bough.
+                GardenArt.Surface(bough,GardenTreeArt.Cloud(i),tip+Vector3.Up*.86f,Vector3.One,GardenTreeArt.Leaves);
+                if(i==6)
+                {
+                    // The top of the crown.
+                    var head=new Node3D();crown.AddChild(head);boughs.Add(head);var peak=new Vector3(.12f,2.55f,-.1f);
+                    GardenArt.Surface(head,limbMeshes.TryGetValue(99,out var spire) ? spire : limbMeshes[99]=GardenTreeArt.Limb(3,1.9f),new(0,1.6f,0),Vector3.One,bark);
+                    GardenArt.Surface(head,GardenTreeArt.Cloud(1),peak+Vector3.Up*.55f,Vector3.One*1.12f,GardenTreeArt.Leaves);
+                }
                 if (i==0 || i==2 || i==4)
                 {
                     Vector3 socket=tip+new Vector3(0,3.6f-.29f,0);
@@ -199,8 +204,8 @@ public partial class FruitTree : Node3D,ITamagochiTransferable
             for (int i=0;i<6;i++)
             {
                 float angle=i*Mathf.Tau/6;
-                var root=GardenArt.Surface(this,RootMesh,new(Mathf.Cos(angle)*.6f,.09f,Mathf.Sin(angle)*.6f),
-                    new(1.35f,.20f,.24f),GardenSurfaceMaterials.Bark);
+                var root=GardenArt.Surface(this,GardenTreeArt.Root,new(Mathf.Cos(angle)*.42f,0,Mathf.Sin(angle)*.42f),
+                    Vector3.One,GardenTreeArt.Wood);
                 root.Rotation=new(0,-angle,0);
                 roots.Add(root);
             }
@@ -222,16 +227,14 @@ public partial class FruitTree : Node3D,ITamagochiTransferable
     }
 
     // Tree meshes are the same for every tree, so they are built once and shared.
-    private static Mesh? trunkMesh, crownMesh, stemMesh, rootMesh;
+    private static Mesh? trunkMesh, stemMesh;
     private static readonly Dictionary<int,Mesh> limbMeshes=new();
-    private static Mesh TrunkMesh => trunkMesh ??= new CylinderMesh { TopRadius=.28f,BottomRadius=.68f,Height=5.6f,RadialSegments=12 };
-    private static Mesh CrownMesh => crownMesh ??= new SphereMesh { RadialSegments=20,Rings=10 };
+    private static Mesh TrunkMesh => trunkMesh ??= GardenTreeArt.Bole();
     private static Mesh StemMesh => stemMesh ??= new CylinderMesh { TopRadius=.029f,BottomRadius=.029f,Height=.23f,RadialSegments=6 };
-    private static Mesh RootMesh => rootMesh ??= new SphereMesh { RadialSegments=12,Rings=6 };
     private static Mesh LimbMesh(int index,float length)
     {
         if (!limbMeshes.TryGetValue(index,out var mesh))
-            limbMeshes[index]=mesh=new CylinderMesh { TopRadius=.08f,BottomRadius=.23f,Height=length,RadialSegments=8 };
+            limbMeshes[index]=mesh=GardenTreeArt.Limb(index,length);
         return mesh;
     }
 

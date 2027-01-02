@@ -182,6 +182,8 @@ public partial class GardenGame
                     if(!kit.Building && !residentPlayed && !switched)
                     {
                         egg.Tamagochi!.Fun=5;friend.Position=new(30,0,20);
+                        // Every walk of the garden is open now, the longest takes three minutes: whoever set out on it is called back near the set.
+                        if(egg.Position.DistanceTo(new(12.1f,egg.Position.Y,8))>8){egg.LeisureExecutor.Cancel(egg.Art);egg.Position=new(12.1f,0,8);egg.ResetPhysicsInterpolation();}
                         // Once the set is free again (after its short rest), the resident's coordinator chooses anew.
                         if(kit.Available(egg,egg.Tamagochi)){switched=true;egg.LeisureExecutor.Cancel(egg.Art);egg.ActivityAdapter.Coordinator.Suspend("");}
                     }

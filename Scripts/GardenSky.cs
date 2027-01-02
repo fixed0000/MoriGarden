@@ -12,6 +12,7 @@ internal partial class GardenSky : Node3D
         uniform float dusk=0.0;
         uniform float seconds=0.0;
         uniform float rain=0.0;
+        uniform float warm=0.0;
         uniform float flash=0.0;
         uniform float rainbow=0.0;
         uniform vec3 arch_dir=vec3(0.0,0.0,1.0);
@@ -28,12 +29,15 @@ internal partial class GardenSky : Node3D
             vec3 horizon=mix(vec3(.075,.105,.20),vec3(.66,.85,.98),day);
             horizon=mix(horizon,vec3(.92,.48,.29),dusk*.44);
             COLOR=mix(horizon,mix(vec3(.021,.036,.095),vec3(.20,.52,.86),day),smoothstep(0.0,.82,h));
+            COLOR=mix(COLOR,mix(vec3(1.0,.68,.44),vec3(.34,.44,.68),smoothstep(0.0,.55,h)),warm*.80);
             vec3 grey=mix(vec3(.050,.062,.095),mix(vec3(.62,.68,.72),vec3(.40,.46,.52),smoothstep(0.0,.6,h)),day);
             COLOR=mix(COLOR,grey,rain*.90);
             vec2 p=EYEDIR.xz/(h+.22)*4.3+vec2(seconds*.018,seconds*.006);
-            float cloud=noise(p)*.60+noise(p*2.05)*.27+noise(p*4.2)*.13;
+            vec2 drift=vec2(seconds*.004,-seconds*.003); p+=(vec2(noise(p*1.7+drift),noise(p*1.7+9.0-drift))-.5)*.55;
+            float cloud=noise(p)*.50+noise(p*2.03+3.1)*.25+noise(p*4.1+drift)*.125+noise(p*8.3)*.0625+noise(p*16.7)*.035+noise(p*33.0)*.02;
             float cover=smoothstep(mix(.53,.30,rain),mix(.69,.74,rain),cloud)*smoothstep(.02,.19,h);
-            COLOR=mix(COLOR,mix(mix(vec3(.12,.16,.25),vec3(.96,.98,1.0),day),mix(vec3(.07,.085,.12),vec3(.50,.55,.60),day),rain),cover*.91);
+            vec2 to_sun=normalize(sun_dir.xz+.0001)*.32; float deep=noise(p+to_sun)*.55+noise((p+to_sun)*2.03+3.1)*.30,body=clamp(.5+(cloud-deep)*2.6-smoothstep(.62,.95,cloud)*.35,0.0,1.0);
+            COLOR=mix(COLOR,mix(mix(vec3(.12,.16,.25),mix(mix(vec3(.66,.72,.82),vec3(.62,.50,.55),dusk),mix(vec3(1.0,.995,.98),vec3(1.0,.80,.62),max(dusk,warm*.8)),body),day),mix(vec3(.07,.085,.12),vec3(.50,.55,.60),day),rain),cover*.91);
             COLOR+=vec3(.55,.60,.72)*flash*(.35+.65*cloud);
             if(rainbow>.001) {
                 // Forty-two degrees around the point opposite the sun, red outside; a faint second arch the other way round.
@@ -133,6 +137,32 @@ internal partial class GardenSky : Node3D
         environment.TonemapMode=on ? Environment.ToneMapper.Filmic : Environment.ToneMapper.Linear;environment.TonemapWhite=on ? 3.2f : 1;environment.TonemapExposure=1;environment.BackgroundEnergyMultiplier=on ? 1.5f : 1;
         sun.DirectionalShadowMaxDistance=on ? 78 : 70;sun.DirectionalShadowPancakeSize=on ? 70 : 20;sun.DirectionalShadowBlendSplits=on;sun.ShadowBias=on ? .06f : .1f;sun.ShadowNormalBias=on ? 1.4f : 2;
     }
+    // Mori Garden has the same lens as the arrival places, but the hours pass over it.
+    private bool living;
+    internal void SetLiving(bool on)
+    {
+        if(living==on)return;living=on;if(!on){sky.SetShaderParameter("warm",0f);moon.LightSpecular=.5f;moon.LightColor=new("889bd7");}if(arrival!=null)return;
+        environment.TonemapMode=on ? Environment.ToneMapper.Filmic : Environment.ToneMapper.Linear;environment.TonemapWhite=on ? 3.2f : 1;environment.TonemapExposure=1;environment.BackgroundEnergyMultiplier=on ? 1.5f : 1;
+        sun.DirectionalShadowMaxDistance=on ? 84 : 70;sun.DirectionalShadowPancakeSize=on ? 70 : 20;sun.DirectionalShadowBlendSplits=on;sun.ShadowBias=on ? .06f : .1f;sun.ShadowNormalBias=on ? 1.4f : 2;
+    }
+    private void Living(GardenDaySnapshot day,Vector3 towardSun)
+    {
+        float light=day.DaylightIntensity,dusk=day.Twilight,cloud=MeadowWeather.Cloud,mist=MeadowWeather.Mist,low=Mathf.SmoothStep(.02f,.42f,day.Altitude);
+        Vector3 Mix(Vector3 a,Vector3 b,float t)=>a.Lerp(b,Mathf.Clamp(t,0,1));
+        var clear=Mix(new(.64f,.58f,.68f),new(.74f,.84f,.99f),low);var soft=Mix(new(.150f,.200f,.37f),Mix(clear,new(.50f,.55f,.60f),cloud),light)+Vector3.One*MeadowWeather.Flash*.9f;
+        var haze=Mix(new(.045f,.070f,.15f),Mix(Mix(new(.76f,.62f,.58f),new(.53f,.68f,.85f),low),new(.52f,.57f,.60f),Mathf.Max(cloud,mist)),light);
+        if(living)
+        {
+            sun.LightEnergy=1.50f*light*Mathf.SmoothStep(-.025f,.10f,day.Altitude)*(1-.80f*cloud)*(1-.6f*mist);sun.LightColor=new Color("ffb07c").Lerp(new("fff0da"),low);sun.ShadowBlur=1.8f+1.2f*(1-low);sun.LightSpecular=.5f;
+            // By day the second lamp is the light of the open sky from the side away from the sun: it gives shape to what stands in shadow.
+            float night=1-light;sky.SetShaderParameter("warm",(1-low)*light*(1-cloud));moon.LightEnergy=.80f*night+.22f*light*(1-.4f*cloud);moon.LightSpecular=.5f*night;
+            moon.LightColor=new Color("889bd7").Lerp(new("b9d2ff"),light);if(light>.5f)moon.LookAt(-new Vector3(-towardSun.X,.75f,-towardSun.Z).Normalized());
+environment.AmbientLightColor=new(soft.X,soft.Y,soft.Z);environment.AmbientLightEnergy=1;environment.TonemapExposure=Mathf.Lerp(1.3f,Mathf.Lerp(.80f,.68f,low),light);environment.FogEnabled=false;
+        }
+        else {var a=environment.AmbientLightColor;soft=new Vector3(a.R,a.G,a.B)*environment.AmbientLightEnergy;}
+        RenderingServer.GlobalShaderParameterSet("garden_soft",soft);RenderingServer.GlobalShaderParameterSet("garden_haze",haze);RenderingServer.GlobalShaderParameterSet("garden_haze_sun",Mix(haze,Mix(new(1.15f,.62f,.36f),new(1f,.90f,.74f),low)*light,light*(1-cloud)));
+        RenderingServer.GlobalShaderParameterSet("garden_air",living ? .0017f+.0045f*cloud+.022f*mist : 0f);RenderingServer.GlobalShaderParameterSet("garden_sun_way",towardSun);
+    }
     internal void SetArrivalLight(Color light,float exposure){arrivalLight=light;arrivalExposure=exposure;if(arrival!=null)Lit();}
     private void Lit()
     {
@@ -144,7 +174,7 @@ internal partial class GardenSky : Node3D
         if(arrival!=null){seconds=arrival.Seconds;garden=false;}
         var day=GardenDayCycle.Evaluate(seconds);
         float angle=day.Angle,altitude=day.Altitude;
-        var sunDirection=new Vector3(Mathf.Cos(angle),altitude*.76f,-.25f).Normalized();
+        var sunDirection=new Vector3(Mathf.Cos(angle),altitude*.76f,living ? .52f : -.25f).Normalized();
         var moonDirection=new Vector3(-sunDirection.X,-sunDirection.Y,.15f).Normalized();
         SunDirection=sunDirection;float light=day.DaylightIntensity;MeadowNight.Set(day.NightIntensity);
         float dusk=day.Twilight;
@@ -175,7 +205,7 @@ internal partial class GardenSky : Node3D
         sun.LightColor=new Color("fff3dd").Lerp(new Color("ffad7a"),dusk*.55f);
         environment.AmbientLightColor=new Color("9dabdd").Lerp(new Color("eaf3ff"),light);
         environment.AmbientLightEnergy=Mathf.Lerp(.27f,.43f,light)+(natureAtmosphere ? Mathf.Lerp(.10f,.035f,light) : 0)+.05f*cloud*light+.9f*flash;
-        if(arrival!=null)Lit();
+        if(arrival!=null)Lit();else Living(day,sunDirection);
         float flight=Mathf.PosMod((float)seconds+51,83);
         for (int i=0;i<gulls.Length;i++)
         {

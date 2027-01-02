@@ -117,7 +117,7 @@ internal static class ArrivalPlants
         wood.GenerateNormals();return trees[kind]=(wood.Commit(),leaves.Commit());
     }
     // A twig: three leaves that look away from the middle of their cloud.
-    private static void Cluster(SurfaceTool s,Vector3 at,float size,Vector3 outward,RandomNumberGenerator r,float tone)
+    internal static void Cluster(SurfaceTool s,Vector3 at,float size,Vector3 outward,RandomNumberGenerator r,float tone)
     {
         var n=(outward+Vector3.Up*.45f).Normalized();
         for(int i=0;i<3;i++)

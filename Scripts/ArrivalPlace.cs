@@ -14,6 +14,8 @@ namespace Mori;
 internal sealed class ArrivalPlace
 {
     internal const string Folder="res://Assets/Arrival/";
+    // Mori Garden itself: day, dusk, night and rain pass over it, so its light is not fixed.
+    internal bool Living { get; init; }
     internal string Name { get; }
     internal float Water { get; }
     internal float Sea { get; }
@@ -37,7 +39,7 @@ internal sealed class ArrivalPlace
 
     internal ArrivalPlace(string file)
     {
-        using var packed=new GZipStream(Open(Folder+file),CompressionMode.Decompress);using var all=new MemoryStream();packed.CopyTo(all);bytes=all.ToArray();
+        using var packed=new GZipStream(Open(file.Contains("://") ? file : Folder+file),CompressionMode.Decompress);using var all=new MemoryStream();packed.CopyTo(all);bytes=all.ToArray();
         if(bytes.Length<8 || bytes[0]!='A' || bytes[1]!='R' || bytes[2]!='R')throw new InvalidDataException("Not an arrival place: "+file);
         int length=BitConverter.ToInt32(bytes,4);start=8+length;head=JsonDocument.Parse(bytes.AsMemory(8,length)).RootElement;var meta=head.GetProperty("meta");
         Name=head.GetProperty("name").GetString()!;Water=meta.GetProperty("water").GetSingle();Sea=meta.GetProperty("sea").GetSingle();Sun=Vector(meta.GetProperty("sun")).Normalized();
@@ -105,15 +107,24 @@ internal sealed class ArrivalPlace
         }
         var t=Floats(head.GetProperty("tris"),3);if(t.Length==0)return;var faces=new Vector3[t.Length/3];
         for(int i=0;i+2<faces.Length;i+=3)foreach(var (to,from) in new[]{(0,0),(1,2),(2,1)})faces[i+to]=new(t[(i+from)*3],t[(i+from)*3+1],t[(i+from)*3+2]);
-        var land=new StaticBody3D{Name="Land"};land.AddChild(new CollisionShape3D{Shape=new ConcavePolygonShape3D{Data=faces,BackfaceCollision=true}});root.AddChild(land);
+        var land=new StaticBody3D{Name="Land"};if(Living)foreach(string mark in new[]{"stone","unclimbable","no_step"})land.SetMeta(mark,true);land.AddChild(new CollisionShape3D{Shape=new ConcavePolygonShape3D{Data=faces,BackfaceCollision=true}});root.AddChild(land);
     }
 
-    private void Plant(Node3D root)
+    private void Plant(Node3D root){foreach(var set in head.GetProperty("plants").EnumerateArray())Sow(root,set.GetProperty("kind").GetString()!,Floats(set,16));}
+    // Plants that the game itself has found a place for: the light comes in the colour, the tone in its last part.
+    internal void Sow(Node3D root,string kind,IReadOnlyList<(Transform3D At,Color Light)> plants)
     {
-        var bark=ArrivalShaders.Leaf(this,new("5b4a38"),new("7a6650"),.25f,9,trunk:true);
-        foreach(var set in head.GetProperty("plants").EnumerateArray())
+        var a=new float[plants.Count*16];
+        for(int i=0;i<plants.Count;i++){var (t,c)=plants[i];new[]{t.Origin.X,t.Origin.Y,t.Origin.Z,t.Basis.X.X,t.Basis.Y.X,t.Basis.Z.X,t.Basis.X.Y,t.Basis.Y.Y,t.Basis.Z.Y,t.Basis.X.Z,t.Basis.Y.Z,t.Basis.Z.Z,c.R,c.G,c.B,c.A}.CopyTo(a,i*16);}
+        Sow(root,kind,a);
+    }
+    private Material? bark;
+    // In the garden the plants have names of their own, by which anybody can tell what gives way.
+    private static string SoftName(string kind)=>kind.StartsWith("flower") ? "WildFlowers" : kind switch{"fern"=>"WildFern","reed"=>"PondRushes","lily"=>"PondLeaves","grass" or "meadow"=>"DetailGrass","leaf"=>"WallIvy",_=>kind};
+    private void Sow(Node3D root,string kind,float[] a)
+    {
+        bark??=ArrivalShaders.Leaf(this,new("5b4a38"),new("7a6650"),.25f,9,trunk:true);
         {
-            string kind=set.GetProperty("kind").GetString()!;var a=Floats(set,16);
             (Mesh Mesh,Material Skin,float Cell,float Far,bool Shadow)[] parts=kind switch
             {
                 "grass"=>new[]{((Mesh)ArrivalPlants.Blades(18,.26f,.52f,.34f,11),(Material)ArrivalShaders.Leaf(this,new("5f7e33"),new("93a34e"),1,.42f,far:46),14f,48f,false)},
@@ -127,7 +138,8 @@ internal sealed class ArrivalPlace
                 _ when kind.StartsWith("flower")=>new[]{((Mesh)ArrivalPlants.Flower(kind[^1]-'0'),(Material)ArrivalShaders.Leaf(this,Colors.White,Colors.White,.9f,.3f),18f,60f,false)},
                 _=>Tree(kind[^1]-'0')
             };
-            (Mesh,Material,float,float,bool)[] Tree(int i){var (trunk,crown)=ArrivalPlants.Tree(i);var (c1,c2)=ArrivalPlants.Crown(i);return new[]{((Mesh)trunk,(Material)bark,46f,0f,true),((Mesh)crown,(Material)ArrivalShaders.Leaf(this,c1,c2,.55f,i%3==2 ? 5 : 9),46f,0f,true)};}
+            (Mesh,Material,float,float,bool)[] Tree(int i){if(i>=6){var (bole,leaves)=GardenTreeArt.Young(i);var (low,high)=i switch{6=>(new Color("44692b"),new Color("8ea649")),7=>(new("527331"),new("a3ac50")),_=>(new("3b6230"),new("7c9a45"))};return new[]{(bole,(Material)GardenTreeArt.Wood,46f,0f,true),(leaves,ArrivalShaders.Leaf(this,low,high,.5f,4.6f),46f,0f,true)};}
+                var (trunk,crown)=ArrivalPlants.Tree(i);var (c1,c2)=ArrivalPlants.Crown(i);return new[]{((Mesh)trunk,(Material)bark,46f,0f,true),((Mesh)crown,(Material)ArrivalShaders.Leaf(this,c1,c2,.55f,i%3==2 ? 5 : 9),46f,0f,true)};}
             foreach(var (mesh,skin,cell,far,shadow) in parts)
                 foreach(var group in Enumerable.Range(0,a.Length/16).GroupBy(i=>(Mathf.FloorToInt(a[i*16]/cell),Mathf.FloorToInt(a[i*16+2]/cell),kind=="leaf" ? Mathf.FloorToInt(a[i*16+1]/12) : 0)))
                 {
@@ -137,7 +149,7 @@ internal sealed class ArrivalPlace
                     {
                         int i=list[k]*16;multi.SetInstanceTransform(k,new(new Basis(new(a[i+3],a[i+6],a[i+9]),new(a[i+4],a[i+7],a[i+10]),new(a[i+5],a[i+8],a[i+11])),new Vector3(a[i],a[i+1],a[i+2])-middle));multi.SetInstanceColor(k,Colors.White);multi.SetInstanceCustomData(k,new(a[i+12],a[i+13],a[i+14],a[i+15]));
                     }
-                    var shown=new MultiMeshInstance3D{Name=kind,Multimesh=multi,MaterialOverride=skin,Position=middle,ExtraCullMargin=1,CastShadow=shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off};
+                    var shown=new MultiMeshInstance3D{Name=Living ? SoftName(kind)+$"{root.GetChildCount()}" : kind,Multimesh=multi,MaterialOverride=skin,Position=middle,ExtraCullMargin=1,CastShadow=shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off};
                     if(far>0)shown.VisibilityRangeEnd=far+cell;if(kind is "grass" or "meadow" or "lily" or "glow" || kind.StartsWith("flower"))shown.Layers=2;root.AddChild(shown);
                 }
         }
@@ -167,6 +179,7 @@ internal sealed class ArrivalPlace
 internal partial class ArrivalMirror : Node3D
 {
     internal float Level { get; init; }
+    internal float Share { get; init; }=.5f;
     internal Func<Vector3,bool> Near { get; init; }=_=>true;
     internal ShaderMaterial Water { get; init; }=null!;
     private SubViewport port=null!;private Camera3D eye=null!;private Godot.Environment air=null!;
@@ -179,7 +192,7 @@ internal partial class ArrivalMirror : Node3D
     {
         var view=GetViewport().GetCamera3D();if(view==null)return;var at=view.GlobalPosition;bool seen=at.Y>Level+.05f && Near(at);
         port.RenderTargetUpdateMode=seen ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;Water.SetShaderParameter("has_mirror",seen ? 1f : 0f);if(!seen)return;
-        var size=(Vector2I)(GetViewport().GetVisibleRect().Size*.5f);if(size.X>0 && port.Size!=size)port.Size=size.Clamp(new Vector2I(160,90),new Vector2I(1400,900));
+        var size=(Vector2I)(GetViewport().GetVisibleRect().Size*Share);if(size.X>0 && port.Size!=size)port.Size=size.Clamp(new Vector2I(160,90),new Vector2I(1400,900));
         Vector3 Flip(Vector3 v)=>new(v.X,-v.Y,v.Z);var b=view.GlobalBasis.Orthonormalized();
         eye.GlobalTransform=new(new Basis(Flip(b.X),-Flip(b.Y),Flip(b.Z)),new(at.X,2*Level-at.Y,at.Z));eye.Fov=view.Fov;eye.Near=view.Near;eye.Far=view.Far;eye.KeepAspect=view.KeepAspect;
         if(GetWorld3D().Environment is {} main){air.BackgroundMode=main.BackgroundMode;air.Sky=main.Sky;air.BackgroundEnergyMultiplier=main.BackgroundEnergyMultiplier;air.AmbientLightSource=main.AmbientLightSource;air.AmbientLightColor=main.AmbientLightColor;air.AmbientLightEnergy=main.AmbientLightEnergy;air.TonemapMode=Godot.Environment.ToneMapper.Linear;air.TonemapExposure=.5f;}

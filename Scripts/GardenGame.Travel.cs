@@ -110,7 +110,7 @@ public partial class GardenGame
             pondLife.Swimmers=()=>GardenResidents.Select(e=>e.Position).Append(friend.Position).Where(GardenArt.IsPondWater);
         MeadowWeather.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,GardenWeatherRuns && OutdoorGarden);if(OutdoorGarden)GardenWeather.Build(world,zone);if(zone==GardenZone.Expedition && previous!=GardenZone.Expedition)MeadowWeather.Begin((int)(pet.Expedition.ExplorationSeconds*10%1e6)+11);PlanWeather();if(zone==GardenZone.Lobby)PlazaNews.Build(world,WeatherSeed,()=>pet.GardenSeconds);
         MeadowWind.Enter(zone==GardenZone.Expedition && travel.ExpeditionArea==WorldCatalog.Meadow,(int)(pet.Expedition.ExplorationSeconds*10%1e6)+23);
-        gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove or GardenZone.Village);gardenSky.SetArrival(ArrivalSites.Of(zone));
+        gardenSky.SetNatureAtmosphere(zone is GardenZone.Expedition or GardenZone.CoastalCove or GardenZone.Village);gardenSky.SetArrival(ArrivalSites.Of(zone));gardenSky.SetLiving(zone==GardenZone.Garden);
         gardenSky.Advance(pet.GardenSeconds,zone is GardenZone.Garden or GardenZone.CoastalCove or GardenZone.MarbleIsle or GardenZone.Village);
         if (zone is GardenZone.Expedition or GardenZone.Village) pet.Expedition.VisitedAreas.Add(travel.AreaId(zone));
         if (LivingGarden)
