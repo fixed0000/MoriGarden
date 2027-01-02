@@ -34,8 +34,12 @@ public partial class GardenGame
     private void EnsureGardenTrees()
     {
         pet.GardenTrees ??= GardenArt.TreePositions.Select(position=>
-            new GardenTreeState { X=position.X,Z=position.Z }).ToList();
-        foreach(var tree in pet.GardenTrees)
+        {
+            var tree=new GardenTreeState { X=position.X,Z=position.Z };
+            tree.Id=GardenPlants.LegacyId(tree);
+            return tree;
+        }).ToList();
+        foreach(var tree in pet.GardenTrees.Where(t=>t.Area==GardenPlants.MainGarden && !t.PlayerPlanted))
         {
             var at=GardenArt.RelocateFromRear(new(tree.X,0,tree.Z));
             float dx=at.X-tree.X,dz=at.Z-tree.Z;
@@ -49,18 +53,7 @@ public partial class GardenGame
     private void CaptureGardenState()
     {
         CaptureEggShells();CaptureJourney();
-        if (zone!=GardenZone.Garden || world==null) return;
-        foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
-        {
-            tree.CaptureState();
-            var saved=pet.GardenTrees?.FirstOrDefault(entry=>entry.X==tree.Position.X && entry.Z==tree.Position.Z);
-            if (saved!=null && tree.TreeState!=null)
-            {
-                saved.GrowthSeconds=tree.TreeState.GrowthSeconds;
-                saved.Fruits=tree.TreeState.Fruits;
-                saved.FruitKind=tree.Kind;
-            }
-        }
+        if(world!=null)foreach(var tree in GardenTrees)tree.CaptureState();
     }
 
     private bool HandsAvailable => heldShell==null && heldCompanion==null && !paused && !racing && !shopOpen && relationshipSubject==null && transition<0 && heldTamagochi==null && heldFruit==null && heldAnimal==null && heldToy==null && heldEgg==null &&
@@ -70,13 +63,18 @@ public partial class GardenGame
     {
         if (!showBag) return;
         string key=string.Join(",",FruitKinds.BagKinds.Select(pet.FruitCount))+"|"+
-            string.Join(",",FruitKinds.Growable.Select(pet.SeedCount));
+            string.Join(",",GardenPlants.Inventory.Select(p=>pet.SeedCount(p.Id)));
         if (key==bagCatalogKey) return;
         int fruit=Math.Max(0,bagFruits.Selected), seed=Math.Max(0,bagSeeds.Selected);
         bagFruits.Clear();
         bagSeeds.Clear();
         foreach (string kind in FruitKinds.BagKinds) bagFruits.AddItem($"{kind}   ×{pet.FruitCount(kind)}");
-        foreach (string kind in FruitKinds.Growable) bagSeeds.AddItem($"{kind} Seed   ×{pet.SeedCount(kind)}");
+        for(int i=0;i<GardenPlants.Inventory.Length;i++)
+        {
+            var kind=GardenPlants.Inventory[i];
+            if(i==FruitKinds.Growable.Length)bagSeeds.AddSeparator(Words.In("FLOWER SEEDS"));
+            bagSeeds.AddItem($"{Words.In(kind.Title)} · {Words.In(kind.Flower ? "Flower seed" : "Tree seed")}   ×{pet.SeedCount(kind.Id)}",i);
+        }
         bagFruits.Select(fruit);
         bagSeeds.Select(seed);
         bagCatalogKey=key;
@@ -99,61 +97,9 @@ public partial class GardenGame
         Notify($"You took out {kind.ToLowerInvariant()}.");
     }
 
-    private void PlantSelectedSeed()
-    {
-        if (zone!=GardenZone.Garden || !HandsAvailable || bagSeeds.Selected<0 || IsPlayerAirborne() ||
-            player.Position.Y is >.15f or <-.07f)
-        { Notify("Stand on grass in the garden with free hands."); return; }
-        string kind=FruitKinds.Growable[bagSeeds.Selected];
-        if (pet.SeedCount(kind)<=0) { Notify("Buy this seed in the Garden Shop."); return; }
-        EnsureGardenTrees();
-        var nearby=GardenTrees.Where(tree=>!tree.IsFeeder &&
-            FlatDistance(tree.Position,player.Position)<2.4f).OrderBy(tree=>tree.Position.DistanceSquaredTo(player.Position)).FirstOrDefault();
-        if (nearby?.HasActiveFruit==true)
-        { Notify("Wait until this tree's fruit is no longer being used."); return; }
-        if (nearby==null && pet.GardenTrees!.Count>=TreeLimit)
-        { Notify("All 7 tree places are occupied. Stand beside a tree to replant it."); return; }
-        Vector3 at=nearby?.Position ?? player.Position+player.Basis.Z*1.3f;
-        if (nearby==null)
-        {
-            var ray=PhysicsRayQueryParameters3D.Create(at+Vector3.Up,at+Vector3.Down*1.3f,1);
-            var ground=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-            if (ground.Count==0 || ((Vector3)ground["normal"]).Y<.92f)
-            { Notify("Find a clear, level patch of grass."); return; }
-            at=(Vector3)ground["position"];
-            if (GardenArt.IsPondWater(at) || Mathf.Abs(at.Y)>.12f ||
-                GardenTrees.Any(tree=>!tree.IsFeeder && FlatDistance(tree.Position,at)<3) ||
-                FlatDistance(at,kitchen)<2 || FlatDistance(at,bed)<2.7f)
-            { Notify("Plant on clear grass away from water and other objects."); return; }
-            at.Y=0;
-        }
-        var state=new GardenTreeState { FruitKind=kind,X=at.X,Z=at.Z,GrowthSeconds=0 };
-        if (nearby?.TreeState!=null)
-        {
-            int index=pet.GardenTrees!.FindIndex(entry=>entry.X==nearby.Position.X && entry.Z==nearby.Position.Z);
-            if (index<0) { Notify("This tree cannot be replanted."); return; }
-            pet.GardenTrees[index]=state;
-            fruitGrowth.Remove(nearby.Position);
-            RemoveTree(nearby);
-        }
-        else pet.GardenTrees!.Add(state);
-        world.AddChild(new FruitTree { Position=at,FruitKind=kind,TreeState=state });
-        pet.SeedBag[kind]--;
-        bagCatalogKey="";
-        Save();
-        UpdateUi();
-        Notify($"{kind.Replace(" Fruit","")} seed planted. Trees {pet.GardenTrees.Count}/7.");
-    }
-
-    private void RemoveTree(FruitTree tree)
-    {
-        world.RemoveChild(tree);
-        tree.QueueFree();
-    }
-
     private string ShopItemLabel => ShopWear is {} wear ? $"{wear.Title} · {wear.Price} stars"+(pet.WearCount(wear.Id) is >0 and var have ? $"   (in bag {have})" : "") : HeartFruitSelected ? $"Heart Fruit · {HeartFruitPrice} stars" :
         ShopFruitIndex>=0 && ShopFruitIndex<FruitKinds.Special.Length ? $"{FruitKinds.Special[ShopFruitIndex]} · 2 stars" :
-        ShopSeedIndex>=0 && ShopSeedIndex<FruitKinds.ShopSeeds.Length ? $"{FruitKinds.ShopSeeds[ShopSeedIndex]} Seed · 3 stars" :
+        ShopSeedIndex>=0 && ShopSeedIndex<GardenPlants.Shop.Length ? $"{Words.In(GardenPlants.Shop[ShopSeedIndex].Title)} · {Words.In(GardenPlants.Shop[ShopSeedIndex].Flower ? "Flower seed" : "Tree seed")} · {GardenPlants.Shop[ShopSeedIndex].Price} ★" :
         ShopEggs[Math.Clamp(shopColor,0,ShopEggs.Length-1)] is var egg ? $"{EggTitle(egg)} egg · {PriceOf(egg)} stars" : "";
 
     private const int EggPrice=3,ShinyEggPrice=12;
@@ -164,12 +110,12 @@ public partial class GardenGame
     private void BuyShopItem()
     {
         if(ShopWear is {} wear){BuyWear(wear);return;}
-        if (ShopSeedIndex>=0 && ShopSeedIndex<FruitKinds.ShopSeeds.Length)
+        if (ShopSeedIndex>=0 && ShopSeedIndex<GardenPlants.Shop.Length)
         {
-            string kind=FruitKinds.ShopSeeds[ShopSeedIndex];
+            var seed=GardenPlants.Shop[ShopSeedIndex];string kind=seed.Id;
             if (pet.SeedCount(kind)>=12) { Notify("Your bag is full of this seed."); return; }
-            if (pet.Stars<3) { Notify("You need 3 stars for this seed."); return; }
-            pet.Stars-=3;
+            if (pet.Stars<seed.Price) { Notify("Not enough Stars."); return; }
+            pet.Stars-=seed.Price;
             pet.SeedBag[kind]=pet.SeedCount(kind)+1;
             Save();
             bagCatalogKey="";

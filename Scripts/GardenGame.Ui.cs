@@ -87,11 +87,12 @@ public partial class GardenGame
         bagPanel.AddChild(takeFruitButton);
         bagSeeds=new OptionButton { Position=new(904,360),Size=new(330,37) };
         bagPanel.AddChild(bagSeeds);
-        plantSeedButton=new Button { Text="Plant / Replant Selected Seed",Position=new(904,404),Size=new(330,34) };
+        plantSeedButton=new Button { Text="Choose Planting Spot",Position=new(904,404),Size=new(330,34) };
         plantSeedButton.Pressed+=PlantSelectedSeed;
         bagPanel.AddChild(plantSeedButton);
         BuildAnimalBag();
-        Text(bagPanel,"Stand beside a tree to replace it.\nTrees per garden   7 maximum",12,new(904,454,330,50),GardenArt.Ink);
+        Text(bagPanel,"Choose a seed and aim at the soil.",12,new(904,454,330,50),GardenArt.Ink);
+        BuildPlantUi(ui);
         hint = Text(ui, "", 16, new(190, 680, 910, 28), GardenArt.Ink);
         toastPanel = Panel(ui, new(150, 612, 980, 44), new(.976f,.953f,.898f,.93f));toastPanel.Visible=false;
         toast = Text(ui, "", 16, new(170, 617, 940, 42), GardenArt.Ink); toast.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -409,10 +410,11 @@ public partial class GardenGame
             RefreshBagCatalog();
             RefreshAnimalBag();
             takeFruitButton.Disabled=!HandsAvailable;
-            plantSeedButton.Disabled=zone!=GardenZone.Garden || !HandsAvailable;
+            plantSeedButton.Disabled=!CanCultivate || !HandsAvailable;
             bagText.Text = $"Garden fruit   {pet.BagFruit}/12\nHeart Fruit   {pet.BagHeartFruit}/12  (V)\nRace stars   {pet.Stars}";
         }
         hint.Text = ContextActions();
+        if(!plantPanel.Visible && !showBag && PlantInReach()!=null)hint.Text+="    "+Words.In("Z: Plant details");
         hint.Visible = hintPanel.Visible = !paused && hint.Text.Length>0;
         toast.Visible = messageTime > 0 && !StadiumBlocking; PlaceToast(); ShowMenu();
     }

@@ -91,8 +91,25 @@ internal sealed partial class TamagochiEditorBridge
                     CreatedId=null;
                     lastRequest=id;
                     if(!processed.Add(id)){status="Duplicate request ignored.";Publish();return null;}
-                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "genome" or "create" or "player" or "characters")))
+                    if(request.Any(p=>p.Key is not ("session" or "id" or "target" or "patch" or "statistics" or "relationship" or "personality" or "personalityRevision" or "learnedAdjustments" or "learnedRevision" or "skills" or "health" or "evolution" or "genome" or "create" or "player" or "characters" or "plant")))
                         throw new ArgumentException("Unknown editor request section.");
+                    if(request.ContainsKey("plant"))
+                    {
+                        if(!canEdit)throw new ArgumentException("Plants cannot be edited during a protected action.");
+                        if(request.Any(p=>p.Key is not ("session" or "id" or "plant")) ||
+                            request["plant"] is not JsonObject edit || edit.Count!=3 ||
+                            edit["id"]?.GetValue<string>() is not {} plantId ||
+                            edit["growth"] is not JsonValue growth || !growth.TryGetValue(out float progress) ||
+                            edit["moisture"] is not JsonValue moisture || !moisture.TryGetValue(out float wet) ||
+                            !float.IsFinite(progress) || progress is <0 or >1 || !float.IsFinite(wet) || wet is <0 or >1)
+                            throw new ArgumentException("Growth and soil moisture must be between 0 and 100 percent.");
+                        var plant=roster["main"].GardenTrees?.Find(p=>p.Id==plantId);
+                        if(plant==null)throw new ArgumentException("This plant no longer exists.");
+                        plant.GrowthSeconds=progress*plant.Species.Growth;
+                        plant.Moisture=wet;
+                        PlayerChanged=true;status="Applied";
+                        Publish();return null;
+                    }
                     if(request.ContainsKey("player"))
                     {
                         // Player data only: the star balance of the profile owner, set on the live state (no
@@ -322,7 +339,9 @@ internal sealed partial class TamagochiEditorBridge
         var academy=new { activeSeconds=ownerState.Academy.ActiveSeconds,lessonSeconds=AcademyConfig.Default.LessonSeconds,
             scheduleSeconds=AcademyConfig.Default.ScheduleSeconds,seats=AcademyConfig.Default.Seats,pupils=ownerState.Academy.Students.Count,
             currentLesson=scheduled.Id,currentTitle=scheduled.Title,nextChangeIn=TamagochiAcademy.NextChangeIn(ownerState) };
-        string snapshotJson=JsonSerializer.Serialize(new { session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,dnaCatalogue=TamagochiEditorDna.Catalogue(),publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,healthCatalog,tamagochi });
+        var plants=(roster["main"].GardenTrees ?? new()).Select(p=>new { id=p.Id,area=p.Area,title=p.Species.Title,
+            stage=p.Species.StageName(p.Stage),growth=p.Progress,moisture=p.Moisture });
+        string snapshotJson=JsonSerializer.Serialize(new { plants,session,pid=processId,heartbeat=NowMilliseconds,status,lastRequest,createdId=CreatedId,canCreate=canEdit && canCreate && slots.Any(s=>s.Id==null),slots,dnaCatalogue=TamagochiEditorDna.Catalogue(),publication=++publication,profileDirectory=Path.GetFullPath(directory),player,academy,healthCatalog,tamagochi });
         // Windows readers/OneDrive can briefly deny replacement of the snapshot.
         // Keep an already applied edit authoritative and retry publication next
         // Poll; never replay the command or touch the actual garden save here.

@@ -10,18 +10,18 @@ public partial class GardenGame
 {
     private Control wardrobe=null!;private Label wardrobeFor=null!;private OptionButton wardrobeItems=null!;private Button wearButton=null!,hatOffButton=null!,shoesOffButton=null!;private string wardrobeKey="";
     private TextureRect shopPicture=null!;private SubViewport shopStage=null!;private Label shopNote=null!;private string shopShown="";private Node3D? shopModel;
-    private int ShopWearIndex=>ShopSeedIndex-FruitKinds.ShopSeeds.Length;
+    private int ShopWearIndex=>ShopSeedIndex-GardenPlants.Shop.Length;
     private WearItem? ShopWear=>ShopWearIndex>=0 && ShopWearIndex<TamagochiWear.All.Count ? TamagochiWear.All[ShopWearIndex] : null;
     // Up and Down in the shop go from one shelf to the next.
     private static int[] ShopShelves
     {
         get
         {
-            int fruit=ShopEggs.Length,seeds=fruit+1+FruitKinds.Special.Length,wear=seeds+FruitKinds.ShopSeeds.Length;
-            return new[]{0,GardenEgg.Colors.Length,fruit,seeds,wear,wear+TamagochiWear.All.TakeWhile(i=>!i.Hat).Count()};
+            int fruit=ShopEggs.Length,seeds=fruit+1+FruitKinds.Special.Length,flowers=seeds+FruitKinds.ShopSeeds.Length,wear=seeds+GardenPlants.Shop.Length;
+            return new[]{0,GardenEgg.Colors.Length,fruit,seeds,flowers,wear,wear+TamagochiWear.All.TakeWhile(i=>!i.Hat).Count()};
         }
     }
-    private static string ShopShelf(int at)=>new[]{"EGGS","SHINY EGGS","FRUIT","SEEDS","SHOES","HATS"}[Array.FindLastIndex(ShopShelves,s=>s<=at)];
+    private static string ShopShelf(int at)=>new[]{"EGGS","SHINY EGGS","FRUIT","SEEDS","FLOWER SEEDS","SHOES","HATS"}[Array.FindLastIndex(ShopShelves,s=>s<=at)];
     private void TurnShelf(int way){var shelves=ShopShelves;int now=Array.FindLastIndex(shelves,s=>s<=shopColor);shopColor=shelves[(now+way+shelves.Length)%shelves.Length];}
 
     private void BuildWardrobeUi(Control ui)

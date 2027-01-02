@@ -308,8 +308,8 @@ public static class GardenArt
             }
         }
         var orchard=trees ?? TreePositions.Select(position=>new GardenTreeState { X=position.X,Z=position.Z }).ToArray();
-        foreach (var tree in orchard)
-            root.AddChild(new FruitTree { Position=new(tree.X,0,tree.Z),FruitKind=tree.FruitKind,TreeState=tree });
+        foreach (var tree in orchard.Where(t=>t.Area==GardenPlants.MainGarden && !t.Species.Flower))
+            root.AddChild(new FruitTree { Position=new(tree.X,tree.Y,tree.Z),FruitKind=tree.FruitKind,TreeState=tree });
         GardenLandscape.Build(root);
         // Decorative ferns and broad tropical plants (visual only, no colliders), clear of the trees above.
         GardenFern.Build(root,orchard.Select(tree=>new Vector2(tree.X,tree.Z)).ToArray());
@@ -449,6 +449,7 @@ public static class GardenArt
         void Flat(float left,float right,float front,float back)
         {
             var body=new StaticBody3D { Name="SolidGardenFloor",Position=new((left+right)/2,-.25f,(front+back)/2) };
+            body.SetMeta("plant_soil",true);
             body.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(right-left,.5f,back-front) } }); root.AddChild(body);
         }
         Flat(x0,x1,z0,Pond.Z-r); Flat(x0,x1,Pond.Z+r,z1);

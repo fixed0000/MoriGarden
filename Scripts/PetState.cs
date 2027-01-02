@@ -275,13 +275,30 @@ public sealed partial class PetState
         }
         foreach (var key in new System.Collections.Generic.List<string>(SeedBag.Keys))
         {
-            if (!FruitKinds.CanGrow(key)) SeedBag.Remove(key);
+            if (!GardenPlants.Known(key)) SeedBag.Remove(key);
             else SeedBag[key]=Math.Clamp(SeedBag[key],0,12);
         }
-        if (GardenTrees!=null && (GardenTrees.Count>7 || GardenTrees.Exists(tree=>tree==null ||
-            !FruitKinds.CanGrow(tree.FruitKind) || !float.IsFinite(tree.X) || !float.IsFinite(tree.Z) ||
+        if (GardenTrees!=null && (GardenTrees.Count>129 || GardenTrees.Exists(tree=>tree==null ||
+            !GardenPlants.Known(tree.FruitKind) || !float.IsFinite(tree.X) || !float.IsFinite(tree.Y) || !float.IsFinite(tree.Z) ||
             !float.IsFinite(tree.GrowthSeconds) || tree.GrowthSeconds<0)))
             throw new ArgumentException("Unsupported garden tree layout");
+        if (GardenTrees!=null)
+        {
+            var plantIds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            var plots=new System.Collections.Generic.HashSet<(string,float,float)>();
+            GardenTrees.RemoveAll(tree=>
+            {
+                tree.Area=tree.Area==WorldCatalog.Isle ? tree.Area : GardenPlants.MainGarden;
+                if(string.IsNullOrWhiteSpace(tree.Id))tree.Id=GardenPlants.LegacyId(tree);
+                return !plantIds.Add(tree.Id) || !plots.Add((tree.Area,tree.X,tree.Z));
+            });
+            foreach(var tree in GardenTrees)
+            {
+                tree.GrowthSeconds=Math.Min(tree.GrowthSeconds,tree.Species.Growth);
+                tree.Moisture=float.IsFinite(tree.Moisture) ? Math.Clamp(tree.Moisture,0,1) : .7f;
+                if(tree.Species.Flower)tree.Fruits=null;
+            }
+        }
         if (GardenTrees!=null)
             foreach (var tree in GardenTrees)
                 if (tree.Fruits!=null && (tree.Fruits.Length>3 ||
@@ -418,8 +435,17 @@ public static class FruitKinds
 
 public sealed class GardenTreeState
 {
+    public string Id { get; set; } = "";
+    public string Area { get; set; } = GardenPlants.MainGarden;
+    // FruitKind is the original save key. It now identifies any species in the plant catalog.
     public string FruitKind { get; set; } = FruitKinds.Garden;
     public float X { get; set; }
+    public float Y { get; set; }
+    public float Moisture { get; set; } = .7f;
+    public bool PlayerPlanted { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public GardenPlantSpecies Species => GardenPlants.Get(FruitKind);
+    [System.Text.Json.Serialization.JsonIgnore] public float Progress => Math.Clamp(GrowthSeconds/Species.Growth,0,1);
+    [System.Text.Json.Serialization.JsonIgnore] public int Stage => Species.Stage(Progress);
     public float Z { get; set; }
     public float GrowthSeconds { get; set; } = 180;
     public GardenFruitSlotSave[]? Fruits { get; set; }

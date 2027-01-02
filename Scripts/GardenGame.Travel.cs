@@ -50,6 +50,7 @@ public partial class GardenGame
 
     private void SwitchZone(GardenZone next,bool restoring=false)
     {
+        ResetPlantsForTravel();
         CloseCamp();campSwap=null;gathering=null;avatarWalk?.ClearSupport();
         playerWaterSteps?.SetArea(next);
         string? carriedShellId=heldShell?.Pair.Data.Id;bool carriedShellTop=heldShell?.Top==true;
@@ -70,7 +71,7 @@ public partial class GardenGame
         GardenZone previous = zone;
         if (!restoring && friend.Visible) petZonePosition = friend.Position;
         if (!restoring && previous is GardenZone.Garden or GardenZone.MarbleIsle)
-            foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
+            foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder && tree.TreeState==null))
                 fruitGrowth[tree.Position]=tree.Slots.Select(slot=>slot.CaptureGrowth()).ToArray();
         socialReactions.ClearPresentation();conflicts.Cancel();ResetConflictSenses();
         CanInGarden?.CancelCurrent();
@@ -101,6 +102,7 @@ public partial class GardenGame
         var arrival=travel.Pending;
         if (next==GardenZone.Expedition && arrival!=null) travel.ExpeditionArea=arrival.To;
         zone = next; EnsureGardenTrees(); world = new Node3D(); AddChild(world); travel.Build(world,zone,pet);
+        PopulateCultivatedPlants();
         MainLayer.Motion.GardenPond=zone==GardenZone.Garden; moriAutonomy.Wander.GardenLandmarks=zone==GardenZone.Garden;
         moriAutonomy.Wander.ClearRoute("zone changed"); moriAutonomy.Wander.ForgetProblems(); TamagochiLeisure.ForgetReachability();
         // Pond fish shy away from Tamagochi swimming nearby (Mori and the residents).
@@ -113,7 +115,7 @@ public partial class GardenGame
         if (zone is GardenZone.Expedition or GardenZone.Village) pet.Expedition.VisitedAreas.Add(travel.AreaId(zone));
         if (LivingGarden)
             foreach (var tree in GardenTrees.Where(tree=>!tree.IsFeeder))
-                if (fruitGrowth.TryGetValue(tree.Position,out var growth))
+                if (tree.TreeState==null && fruitGrowth.TryGetValue(tree.Position,out var growth))
                     foreach (var (slot,state) in tree.Slots.Zip(growth))
                         slot.RestoreGrowth(state.Growth,state.GroundPosition,state.Bites);
         ConfigureStadium();DressPlaza();WakeFireflies();

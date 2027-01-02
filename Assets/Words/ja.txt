@@ -2256,3 +2256,49 @@ Forgotten Hillside	忘れられた斜面
 Arrival test, variant A	到着地テスト A案
 Arrival test, variant B	到着地テスト B案
 F6 other variant   F7 back to the train   F8 hide this text	F6 もう一方の案　F7 電車に戻る　F8 この表示を隠す
+FLOWER SEEDS	花の種
+Flower seed	花の種
+Tree seed	果樹の種
+Tide Bell	潮鈴草
+Amber Pinwheel	琥珀風車草
+Blush Star	桃星草
+Choose Planting Spot	植える場所を選ぶ
+Choose a seed and aim at the soil.	種を選び、植えたい地面を指してください。
+Plant here	ここに植える
+Water plant	水をやる
+Inspect Plant	植物を観察
+Remove plant	植物を取り除く
+Confirm removal	取り除くことを確定
+You have none of this seed.	この種を持っていません。
+Stand on dry ground with free hands.	両手を空けて乾いた地面に立ってください。
+This garden has reached its planting limit.	この庭にこれ以上植えられません。
+Find a clear patch of soil.	空いている土の場所を探してください。
+Keep the whole plant on dry soil.	植物の周囲まで乾いた土の上にしてください。
+Keep paths and entrances clear.	通路や入口をふさがないでください。
+Leave room for nearby plants.	周りの植物との間に余裕を残してください。
+Move away from garden objects.	庭の物から離してください。
+Point at the soil. Enter plants the seed. Esc cancels.	地面を指してください。Enterで植える、Escで取り消す。
+Ready to plant	植えられます
+Seed planted.	種を植えました。
+Plant watered.	水をやりました。
+The watering can is in use.	じょうろは使用中です。
+Plant removed.	植物を取り除きました。
+Z: Plant details	Z：植物の詳細
+Seed	種
+Sapling	苗木
+Young tree	若木
+Adult tree	成木
+Leaves	葉が広がる
+Bud	つぼみ
+Open flower	開花
+Blossoming	花が咲く
+Fruit ripening	実の成熟
+Flower	花
+Fruit tree	果樹
+Growth	成長
+Next stage	次の段階
+Soil moisture	土の水分
+Dry soil	土が乾燥
+Estimated game seconds	目安（ゲーム内秒）
+Ripe fruit	熟した実
+Not enough Stars.	スターが足りません。

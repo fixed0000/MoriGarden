@@ -24,6 +24,7 @@ public partial class GardenGame
         if(cinema.Active){cinema.Skip();GetViewport().SetInputAsHandled();return;}
         if(StadiumBlocking){stadium!.Key(code);return;}
         if(AcademyKey(code))return;
+        if(PlantKey(code)){GetViewport().SetInputAsHandled();return;}
         if(sportsCard.Visible){if(code==Key.Escape)sportsCard.Hide();return;}
         if(specialMarksPanel.Visible){if(code==Key.Escape)specialMarksPanel.Hide();return;}
         if(memoriesOpen){if(code==Key.Escape){memoriesOpen=false;memoriesPanel.Hide();}return;}

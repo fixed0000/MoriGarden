@@ -6,7 +6,7 @@ using Godot;
 namespace Mori;
 
 // Sea and Palm are Coastal Cove targets; Fish and Dragonfly are the Mori Garden pond animals (3.5).
-internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm, Fish, Dragonfly, Fountain, Statue }
+internal enum GardenObservationKind { Tree, Pond, LookAround, Sea, Palm, Fish, Dragonfly, Fountain, Statue, Flower }
 // Follow: a moving target (fish school, dragonfly) the Tamagochi keeps looking at.
 internal sealed record GardenObservationTarget(GardenObservationKind Kind,Node3D Source,Vector3 Goal,Vector3 Look,Func<Vector3>? Follow=null)
 {internal bool Animal=>Kind is GardenObservationKind.Fish or GardenObservationKind.Dragonfly;}
@@ -80,6 +80,13 @@ internal sealed class TamagochiGardenObservation
             if(recentKind==kind && recentSource==source.GetInstanceId() && now-lastCompletedAt<180)return;
             if(Flat(goal-actor.Position)>reach || !Visible(actor,source,look) || !Safe(actor,goal,out var floor) || !Visible(actor,source,look,floor) || !Reachable(actor,floor))return;
             found.Add(new(kind,source,floor,look,follow));
+        }
+        foreach(var flower in world!.GetChildren().OfType<GardenFlower>()
+            .Where(f=>f.InBloom && Flat(f.Position-actor.Position)<5).OrderBy(f=>f.Position.DistanceSquaredTo(actor.Position)).Take(2))
+        {
+            var away=(actor.Position-flower.Position) with {Y=0};
+            if(away.LengthSquared()<.01f)away=Vector3.Back;
+            Add(GardenObservationKind.Flower,flower,flower.Position+away.Normalized()*.72f,flower.Focus);
         }
         if(area==WorldCatalog.Isle)
         {
@@ -246,6 +253,12 @@ internal sealed class TamagochiGardenObservation
                 if(watch>=2){Completed++;recentKind=target.Kind;recentSource=target.Source.GetInstanceId();lastCompletedAt=now;nextAllowed=now+75+random.NextDouble()*40;End(art,TamagochiActionOutcome.Success,"Animal moved on after being watched");LastReason="Succeeded (animal moved on)";return false;}
                 Cancel(art,"Animal moved out of sight");return false;
             }
+        }
+        else if(Watching && target.Kind==GardenObservationKind.Flower)
+        {
+            float sniff=Mathf.Pow(Mathf.Max(0,Mathf.Sin(watch*4.4f)),2);
+            focus+=Vector3.Down*(.03f+sniff*.04f);
+            ImportedTamagochi.Express(art,this,TamagochiExpression.Curious,.23f,.30f,action);
         }
         else if(Watching)focus+=actor.Basis.X*(Mathf.Sin(watch*(target.Kind==GardenObservationKind.Sea ? .6f : 1.1f))*(target.Kind switch{GardenObservationKind.LookAround=>1.2f,GardenObservationKind.Sea=>2.4f,_=>.28f}));
         ImportedTamagochi.Attend(art,attentionOwner,focus-target.Source.GlobalPosition,55,target:target.Source,action:action);

@@ -21,7 +21,14 @@ public partial class FruitTree : Node3D
     public string Kind => IsHeartFruit ? FruitKinds.Heart : FruitKind;
     public bool IsSpecial => FruitKinds.IsSpecial(Kind);
     public GardenTreeState? TreeState { get; init; }
-    public bool Mature => (host ?? this).TreeState?.GrowthSeconds is not <180;
+    public bool Mature => (host ?? this).TreeState is not {} plant || plant.Progress>=1;
+    internal int RipeCount=>Slots.Count(slot=>slot.Ripe && !slot.dropped);
+    internal float FruitProgress=>Slots.Average(slot=>slot.dropped ? 0 : Mathf.Clamp(slot.ripening/slot.ripeAfter,0,1));
+    internal bool HasBlossoms=>TreeState is {Progress:>=.94f} && Slots.Any(slot=>!slot.dropped && slot.ripening<slot.ripeAfter*.12f);
+    private readonly List<Node3D> boughs=new(), blossoms=new(), roots=new();
+    private CollisionShape3D? trunkCollision;
+    private PlantShoot? shoot;
+    private float windTime;
     private FruitTree? host;
     private readonly List<FruitTree> extras=new();
     private MeshInstance3D fruitSkin=null!;
@@ -122,7 +129,8 @@ public partial class FruitTree : Node3D
         }
         else if (host==null)
         {
-            ripening=TreeState?.GrowthSeconds<180 ? 0 : ripeAfter;
+            ripeAfter=TreeState?.Species.Ripening ?? ripeAfter;
+            ripening=!Mature ? 0 : ripeAfter;
             var bark=GardenSurfaceMaterials.Bark;
             trunk=GardenArt.Surface(this,TrunkMesh,new(0,2.8f,0),Vector3.One,bark);
             crown=new Node3D { Position=new(0,3.6f,0) };
@@ -133,24 +141,37 @@ public partial class FruitTree : Node3D
                 var start=new Vector3(0,.09f+i%2*.28f,0);
                 var tip=new Vector3(Mathf.Cos(a)*(i==0?1.72f:2.02f),i==0?.65f:1.15f+i%3*.36f,Mathf.Sin(a)*(i==0?1.82f:2.02f));
                 var axis=tip-start;
-                var limb=GardenArt.Surface(crown,LimbMesh(i,axis.Length()),(start+tip)*.5f,Vector3.One,bark);
+                var bough=new Node3D();crown.AddChild(bough);boughs.Add(bough);
+                var limb=GardenArt.Surface(bough,LimbMesh(i,axis.Length()),(start+tip)*.5f,Vector3.One,bark);
                 limb.Quaternion=new Quaternion(Vector3.Up,axis.Normalized());
                 // A dense leafy core, and a slightly lifted shell of cut-out leaves that breaks the outline.
                 var leafScale=new Vector3(3.40f,2.25f,3.1f);
-                GardenArt.Surface(crown,CrownMesh,tip+Vector3.Up*.82f,leafScale,GardenSurfaceMaterials.Crown);
-                GardenArt.Surface(crown,CrownMesh,tip+Vector3.Up*.92f,leafScale*new Vector3(1.07f,1,1.07f),GardenSurfaceMaterials.CrownShell);
+                GardenArt.Surface(bough,CrownMesh,tip+Vector3.Up*.82f,leafScale,GardenSurfaceMaterials.Crown);
+                GardenArt.Surface(bough,CrownMesh,tip+Vector3.Up*.92f,leafScale*new Vector3(1.07f,1,1.07f),GardenSurfaceMaterials.CrownShell);
                 if (i==0 || i==2 || i==4)
                 {
                     Vector3 socket=tip+new Vector3(0,3.6f-.29f,0);
                     if (i==0) branch=socket;
                     else
                     {
-                        var slot=new FruitTree { host=this,FruitKind=Kind,branch=socket,ripeAfter=92+i*9,
-                            ripening=TreeState?.GrowthSeconds<180 ? 0 : i==2 ? 57 : 24 };
+                        var slot=new FruitTree { host=this,FruitKind=Kind,branch=socket,ripeAfter=ripeAfter+i*9,
+                            ripening=!Mature ? 0 : i==2 ? 57 : 24 };
                         extras.Add(slot);
                         AddChild(slot);
                     }
-                    GardenArt.Surface(crown,StemMesh,tip+Vector3.Down*.115f,Vector3.One,bark);
+                    GardenArt.Surface(bough,StemMesh,tip+Vector3.Down*.115f,Vector3.One,bark);
+                    if(TreeState?.PlayerPlanted==true)
+                    {
+                        var bloom=new Node3D { Position=tip+new Vector3(0,-.2f,0) };
+                        bough.AddChild(bloom);
+                        blossoms.Add(bloom);
+                        for(int petal=0;petal<5;petal++)
+                        {
+                            float angle=petal*Mathf.Tau/5;
+                            GardenArt.Ball(bloom,new(Mathf.Cos(angle)*.09f,0,Mathf.Sin(angle)*.09f),new(.13f,.035f,.13f),new("f0d9bf"));
+                        }
+                        GardenArt.Ball(bloom,Vector3.Up*.03f,new(.065f,.036f,.065f),new("d6ab5d"));
+                    }
                 }
             }
         }
@@ -164,7 +185,8 @@ public partial class FruitTree : Node3D
         if (!IsFeeder && host==null)
         {
             var collider=new StaticBody3D { Position=Vector3.Up*2.65f };
-            collider.AddChild(new CollisionShape3D { Shape=new BoxShape3D { Size=new(.95f,5.3f,.95f) } });
+            trunkCollision=new CollisionShape3D { Shape=new BoxShape3D { Size=new(.95f,5.3f,.95f) } };
+            collider.AddChild(trunkCollision);
             AddChild(collider);
             for (int i=0;i<6;i++)
             {
@@ -172,11 +194,17 @@ public partial class FruitTree : Node3D
                 var root=GardenArt.Surface(this,RootMesh,new(Mathf.Cos(angle)*.6f,.09f,Mathf.Sin(angle)*.6f),
                     new(1.35f,.20f,.24f),GardenSurfaceMaterials.Bark);
                 root.Rotation=new(0,-angle,0);
+                roots.Add(root);
             }
             if (Dwarf!=1) Scale=Vector3.One*Dwarf;
             if (TreeState!=null)
             {
-                Scale=Vector3.One*Mathf.Lerp(.20f,1,Mathf.Clamp(TreeState.GrowthSeconds/180,0,1));
+                if(TreeState.PlayerPlanted || !Mature)
+                {
+                    shoot=new PlantShoot(TreeState.Species);
+                    AddChild(shoot.Root);
+                }
+                PoseGrowth(0);
                 if (TreeState.Fruits!=null)
                     foreach (var (slot,state) in Slots.Zip(TreeState.Fruits))
                         slot.RestoreGrowth(state.Growth,state.X is float x && state.Y is float y && state.Z is float z ?
@@ -293,26 +321,73 @@ public partial class FruitTree : Node3D
             paint.AlbedoColor=new Color("6c864c").Lerp(FruitColor(Kind),Mathf.SmoothStep(.5f,1,size));
     }
 
-    public void UpdateFruit(float delta)
+    private void PoseGrowth(float sway)
+    {
+        float p=TreeState?.Progress ?? 1;
+        float woody=Mathf.SmoothStep(.16f,.91f,p);
+        float height=Mathf.Lerp(.16f,1,woody);
+        float width=Mathf.Lerp(.12f,1,Mathf.SmoothStep(.24f,1,p));
+        var rotation=new Vector3(Mathf.Sin(windTime*.79f)*MeadowWeather.Breeze*.011f,0,sway+.014f*MeadowWeather.Breeze*Mathf.Sin(windTime));
+        var bend=Basis.FromEuler(rotation);
+        trunk.Rotation=crown.Rotation=rotation;
+        trunk.Position=bend*(Vector3.Up*2.8f*height);
+        trunk.Scale=new(width,height,width);
+        trunk.Visible=p>.15f;
+        crown.Position=bend*(Vector3.Up*3.6f*height);
+        for(int i=0;i<boughs.Count;i++)
+        {
+            float fill=Mathf.SmoothStep(.22f+i*.052f,.52f+i*.064f,p);
+            var limb=boughs[i];limb.Visible=fill>.018f;
+            limb.Scale=new(Mathf.Max(.001f,fill),Mathf.Max(.001f,fill)*height,Mathf.Max(.001f,fill));
+        }
+        foreach(var root in roots)root.Visible=p>.55f;
+        for(int i=0;i<blossoms.Count;i++)
+            blossoms[i].Visible=HasBlossoms && !Slots.ElementAt(i).dropped && Slots.ElementAt(i).ripening<Slots.ElementAt(i).ripeAfter*.12f;
+        if(trunkCollision!=null && TreeState is {PlayerPlanted:true})
+        {
+            var bounds=(BoxShape3D)trunkCollision.Shape;
+            var size=new Vector3(.95f*width,5.3f*height,.95f*width);
+            // Admit a small stem first; use the reserved adult footprint throughout its growth.
+            bool enabled=p>=.30f;
+            if(enabled && (trunkCollision.Disabled || !bounds.Size.IsEqualApprox(size)))
+            {
+                var body=(StaticBody3D)trunkCollision.GetParent();
+                using var clearance=new PhysicsShapeQueryParameters3D
+                {
+                    Shape=new BoxShape3D { Size=size with {Y=Mathf.Max(.01f,size.Y-.08f)} },
+                    Transform=new(Basis.Identity,GlobalPosition+Vector3.Up*(size.Y*.5f+.05f)),
+                    CollisionMask=1|2,Exclude=new(){body.GetRid()},Margin=.01f
+                };
+                if(GetWorld3D().DirectSpaceState.IntersectShape(clearance,1).Count==0)
+                {
+                    bounds.Size=size;
+                    body.Position=Vector3.Up*(size.Y*.5f);
+                    trunkCollision.SetDeferred(CollisionShape3D.PropertyName.Disabled,false);
+                }
+            }
+            else if(!enabled && !trunkCollision.Disabled)trunkCollision.SetDeferred(CollisionShape3D.PropertyName.Disabled,true);
+        }
+        if(shoot!=null)
+        {
+            shoot.Root.Visible=p<.30f;
+            if(shoot.Root.Visible)shoot.Pose(p,windTime,MeadowWeather.Breeze);
+        }
+        if(TreeState is {PlayerPlanted:false})Scale=Vector3.One*Mathf.Lerp(.20f,1,p);
+    }
+
+    public void UpdateFruit(float delta,float rain=0)
     {
         if (!IsFeeder && host==null)
         {
-            ripeningStep=delta;
-            if (TreeState!=null && !Mature)
-            {
-                ripeningStep=Mathf.Max(0,delta-(180-TreeState.GrowthSeconds));
-                TreeState.GrowthSeconds=Mathf.Min(180,TreeState.GrowthSeconds+delta);
-                Scale=Vector3.One*Mathf.Lerp(.20f,1,TreeState.GrowthSeconds/180);
-            }
+            bool legacyBearing=TreeState is {PlayerPlanted:false,Progress:>=1};
+            float growingTime=TreeState==null ? delta : GardenPlants.Step(TreeState,delta,rain);
+            ripeningStep=legacyBearing ? delta : growingTime;
+            windTime+=delta;
             bool shaking=crownShake>0;
             crownShake=Mathf.Max(0,crownShake-delta);
             float progress=1-crownShake/ShakeDuration;
             Sway=shaking ? Mathf.Sin(progress*Mathf.Tau*4)*Mathf.Sin(progress*Mathf.Pi) : 0;
-            var rotation=new Vector3(0,0,Sway*.045f);
-            var bend=Basis.FromEuler(rotation);
-            trunk.Rotation=crown.Rotation=rotation;
-            trunk.Position=bend*(Vector3.Up*2.8f);
-            crown.Position=bend*(Vector3.Up*3.6f);
+            PoseGrowth(Sway*.045f);
             if (shaking && crownShake==0) DropRipeFruit();
         }
         if (held) return;

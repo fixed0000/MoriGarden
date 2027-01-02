@@ -11,6 +11,7 @@ public partial class WateringCan : Node3D
     private static readonly Vector3 PondBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+.38f);
     private static readonly Vector3 OuterBank=GardenArt.Pond+PondSide*(GardenArt.PondRadius+1.48f);
     private CharacterBody3D? owner;
+    internal bool FreeToWater=>owner==null;
     private TamagochiReservations? registry;
     private ResourceReservation? reservation;
     private TamagochiIndividualAction? individual;
@@ -201,7 +202,12 @@ public partial class WateringCan : Node3D
                 drops.Direction=GlobalBasis.Inverse()*Vector3.Down;
                 drops.Emitting=elapsed is >.45f and <2.7f;
                 if (elapsed>=2.7f) water.Hide();
-                if (elapsed>=3.2f) {poured=true;Next(Stage.Away);}
+                if (elapsed>=3.2f)
+                {
+                    var plant=GetParent().GetChildren().OfType<FruitTree>().FirstOrDefault(t=>t.TreeState!=null && t.Position.DistanceTo(tree)<.12f)?.TreeState;
+                    if(plant!=null)GardenPlants.Water(plant);
+                    poured=true;Next(Stage.Away);
+                }
                 break;
             case Stage.Away:
                 if (CarryTo(actor,art,pet,motion,putAway,dt))

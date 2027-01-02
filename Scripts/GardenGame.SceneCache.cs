@@ -14,6 +14,7 @@ public partial class GardenGame
     {
         internal readonly GardenEgg[] Residents=nodes.OfType<GardenEgg>().ToArray();
         internal readonly FruitTree[] Trees=nodes.OfType<FruitTree>().ToArray();
+        internal readonly GardenFlower[] Flowers=nodes.OfType<GardenFlower>().ToArray();
         internal readonly ToyCar[] Toys=nodes.OfType<ToyCar>().ToArray();
         internal readonly TrainingAnimal[] Animals=nodes.OfType<TrainingAnimal>().ToArray();
         internal readonly GardenEggShell[] ShellPairs=nodes.OfType<GardenEggShell>().ToArray();
@@ -39,6 +40,7 @@ public partial class GardenGame
     private void InvalidateGardenNodes() => gardenNodeIndex=null;
     private GardenEgg[] GardenResidents => CurrentGardenNodes.Residents;
     private FruitTree[] GardenTrees => CurrentGardenNodes.Trees;
+    private GardenFlower[] GardenFlowers => CurrentGardenNodes.Flowers;
     private ToyCar[] GardenToys => CurrentGardenNodes.Toys;
     private TrainingAnimal[] GardenAnimals => CurrentGardenNodes.Animals;
     private GardenEggShell[] GardenShellPairs => CurrentGardenNodes.ShellPairs;

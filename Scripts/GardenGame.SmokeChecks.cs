@@ -1441,6 +1441,14 @@ public partial class GardenGame
             BuyShopItem();
             if (pet.SeedCount(FruitKinds.ShopSeeds[i])<=0) throw new Exception("Tree seed could not be bought");
         }
+        if(pet.GardenTrees==null)
+        {
+            // This portion of the smoke suite installs a fresh PetState while exercising fruit tools.
+            // Rebind the orchard before testing identity-based removal.
+            EnsureGardenTrees();
+            foreach(var old in GardenTrees.Where(t=>t.TreeState!=null).ToArray())RemoveTree(old);
+            foreach(var state in pet.GardenTrees!)AddCultivatedPlant(state);
+        }
         RefreshBagCatalog();
         player.Position=new(35,0,16);
         bagSeeds.Select(1);
@@ -1448,22 +1456,28 @@ public partial class GardenGame
         PlantSelectedSeed();
         if (pet.GardenTrees!.Count!=7 || pet.SeedCount(FruitKinds.Blue)!=seeds)
             throw new Exception("Planting an eighth tree consumed a seed or exceeded the limit");
+        ClosePlantUi();
         pet.SeedBag[FruitKinds.Moonblossom]=1; // Mission reward fixture also exercises the existing planting path.
         for (int i=0;i<FruitKinds.Growable.Length;i++)
         {
-            var original=world.GetChildren().OfType<FruitTree>().First(tree=>!tree.IsFeeder);
+            var original=world.GetChildren().OfType<FruitTree>().First(tree=>!tree.IsFeeder && tree.TreeState!=null);
             var position=original.Position;
             player.Position=position+Vector3.Back*1.9f;
-            bagSeeds.Select(i);
-            string kind=FruitKinds.Growable[i];
-            seeds=pet.SeedCount(kind);
-            PlantSelectedSeed();
-            var planted=world.GetChildren().OfType<FruitTree>().First(tree=>!tree.IsFeeder && tree.Position==position);
-            if (pet.GardenTrees.Count!=7 || planted.Kind!=kind || planted.Mature || planted.CanShake ||
-                pet.SeedCount(kind)!=seeds-1 ||
+            var kind=GardenPlants.Inventory[i];
+            seeds=pet.SeedCount(kind.Id);
+            var removed=original.TreeState!;
+            OpenPlantCard(removed);
+            RemoveInspectedPlant();
+            if(!pet.GardenTrees.Contains(removed))throw new Exception("Tree removal skipped confirmation");
+            RemoveInspectedPlant();
+            if(pet.GardenTrees.Contains(removed))throw new Exception("Tree removal did not clear the slot");
+            var state=InstallPlant(kind,position);
+            var planted=(FruitTree)PlantNode(state)!;
+            if (pet.GardenTrees.Count!=7 || planted.Kind!=kind.Id || planted.Mature || planted.CanShake ||
+                pet.SeedCount(kind.Id)!=seeds-1 ||
                 world.GetChildren().OfType<FruitTree>().Count(tree=>!tree.IsFeeder)!=7)
-                throw new Exception($"Replanting failed: kind={kind}, actual={planted.Kind}, grown={planted.Mature}, seed={pet.SeedCount(kind)}/{seeds}, roots={pet.GardenTrees.Count}, message={toast.Text}, free={HandsAvailable}, activeFruit={original.HasActiveFruit}");
-            foreach (var slot in planted.Slots) slot.UpdateFruit(180);
+                throw new Exception("Planting into a freed tree slot failed.");
+            foreach (var slot in planted.Slots) slot.UpdateFruit(180,1);
             if (!planted.Mature || planted.CanShake) throw new Exception("New tree did not mature before fruit ripening");
         }
         Save();
@@ -1939,6 +1953,7 @@ public partial class GardenGame
         if(OS.GetCmdlineUserArgs().Contains("--race-stamina-audit")){RunRaceStaminaAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--karate-audit")){RunKarateAudit();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--editor-fixes-check")){RunEditorFixChecks();return true;}
+        if(OS.GetCmdlineUserArgs().Contains("--plant-growth-check")){RunPlantCheck();return true;}
         if(OS.GetCmdlineUserArgs().Any(a=>a is "--station-check" or "--arrival-check" or "--arrival-views" or "--arrival-walk")){RunArrivalCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-check")){RunVillageCheck();return true;}
         if(OS.GetCmdlineUserArgs().Contains("--village-views")){RunVillageViews();return true;}

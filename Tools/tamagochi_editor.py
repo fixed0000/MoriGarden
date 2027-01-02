@@ -810,6 +810,100 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
         self.stars_entry.pack(side="left")
         self.stars_button = ttk.Button(row, text="Set Stars", command=self.set_stars, state="disabled")
         self.stars_button.pack(side="left", padx=(6, 0))
+        self.build_plants(parent)
+
+    def build_plants(self, parent):
+        self.plant_rows = []
+        panel = ttk.Frame(parent, style="Card.TFrame", padding=(12, 8, 10, 10))
+        panel.pack(fill="x", pady=(8, 0))
+        ttk.Label(panel, text="Garden plants", style="Strong.TLabel").pack(anchor="w")
+        self.plant_choice = ttk.Combobox(panel, state="readonly", width=45)
+        self.plant_choice.pack(fill="x", pady=(4, 3))
+        self.plant_choice.bind("<<ComboboxSelected>>", self.select_plant)
+        self.plant_info = tk.StringVar(value="No planted species")
+        ttk.Label(panel, textvariable=self.plant_info).pack(anchor="w")
+        fields = ttk.Frame(panel)
+        fields.pack(fill="x", pady=(3, 0))
+        self.plant_fields = [tk.StringVar(), tk.StringVar()]
+        for title, variable in zip(("Growth %", "Moisture %"), self.plant_fields):
+            ttk.Label(fields, text=title).pack(side="left")
+            ttk.Entry(fields, textvariable=variable, width=6).pack(side="left", padx=(3, 8))
+        self.plant_apply = ttk.Button(panel, text="Apply plant values", command=self.set_plant, state="disabled")
+        self.plant_apply.pack(anchor="w", pady=(5, 0))
+
+    def plant_at(self):
+        index = self.plant_choice.current()
+        return self.plant_rows[index] if 0 <= index < len(self.plant_rows) else None
+
+    def select_plant(self, _event=None):
+        row = self.plant_at()
+        for key, variable in zip(("growth", "moisture"), self.plant_fields):
+            variable.set(f"{float(row[key]) * 100:.1f}" if row else "")
+
+    def update_plants(self, snapshot):
+        old = self.plant_at()
+        key = (old or {}).get("id")
+        rows = (snapshot or {}).get("plants") or []
+        self.plant_rows = sorted(rows, key=lambda row: (row["area"], row["title"], row["id"]))
+        self.plant_choice["values"] = [
+            f"{row['title']}  /  {row['area']}  /  {row['id'][:7]}" for row in self.plant_rows]
+        if self.plant_rows:
+            index = next((i for i, row in enumerate(self.plant_rows) if row["id"] == key), 0)
+            self.plant_choice.current(index)
+            row = self.plant_rows[index]
+            if row["id"] != key:
+                self.select_plant()
+            self.plant_info.set(f"{row['stage']}    Growth {row['growth']:.0%}    Soil {row['moisture']:.0%}")
+        else:
+            self.plant_choice.set("")
+            self.plant_info.set("No planted species")
+            self.select_plant()
+        self.plant_apply.configure(state="normal" if self.connection_state == "Connected" and self.plant_rows and self.pending is None else "disabled")
+
+    def set_plant(self):
+        row = self.plant_at()
+        if not row or self.pending is not None or not self.require_connection():
+            return
+        try:
+            growth, moisture = (float(field.get()) / 100 for field in self.plant_fields)
+            if not all(0 <= value <= 1 for value in (growth, moisture)):
+                raise ValueError("Growth and moisture must be 0–100%.")
+            snapshot = self.read()
+            if not any(plant["id"] == row["id"] for plant in (snapshot.get("plants") or [])):
+                raise ValueError("This plant no longer exists.")
+            session = snapshot["session"]
+            request_id = uuid4().hex
+            cmd = self.directory / "tamagochi-editor-request.json"
+            temporary = cmd.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"session": session, "id": request_id,
+                "plant": {"id": row["id"], "growth": growth, "moisture": moisture}}, allow_nan=False), encoding="utf-8")
+            temporary.replace(cmd)
+            self.pending = request_id
+            self.status.set("Waiting for the game to update the plant…")
+            self.plant_apply.configure(state="disabled")
+            self.window.after(400, lambda: self.check_plant(request_id, session, 16))
+        except (OSError, ValueError) as error:
+            self.status.set(str(error))
+
+    def check_plant(self, request_id, session, attempts):
+        if self.pending != request_id:
+            return
+        try:
+            snapshot = self.read()
+            if snapshot["session"] != session or snapshot["lastRequest"] == request_id:
+                self.pending = None
+                self.update_plants(snapshot)
+                self.select_plant()
+                self.status.set(snapshot["status"] if snapshot["session"] == session else "The game restarted. Check the plant before retrying.")
+                return
+        except (OSError, ValueError):
+            pass
+        if attempts > 0:
+            self.window.after(400, lambda: self.check_plant(request_id, session, attempts - 1))
+        else:
+            self.pending = None
+            self.status.set("Plant update was not confirmed.")
+            self.refresh_player_controls()
 
     def stars_edited(self, *_args):
         if not self.stars_loading:
@@ -832,6 +926,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             if not self.stars_dirty:
                 self.show_stars_value(str(self.player_row["stars"]))
         self.refresh_player_controls()
+        self.update_plants(snapshot)
 
     def refresh_player_controls(self):
         button = getattr(self, "stars_button", None)
@@ -839,6 +934,7 @@ class TamagochiEditor(DnaEditorMixin, MemoryEditorMixin, LearnedEditorMixin, Per
             return
         ready = self.connection_state == "Connected" and self.player_row is not None and self.pending is None
         button.configure(state="normal" if ready else "disabled")
+        self.plant_apply.configure(state="normal" if self.connection_state == "Connected" and self.plant_rows and self.pending is None else "disabled")
 
     def parse_stars(self, text):
         text = text.strip()
