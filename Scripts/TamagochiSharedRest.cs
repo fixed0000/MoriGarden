@@ -31,15 +31,15 @@ internal sealed class TamagochiSharedRest
     private static bool Valid(TamagochiIntroductions.Candidate c)=>GodotObject.IsInstanceValid(c.Actor) && c.Actor.IsInsideTree() && !c.Actor.IsQueuedForDeletion() && GodotObject.IsInstanceValid(c.Art) && c.Art.IsInsideTree() && !c.Art.IsQueuedForDeletion();
     private static float Flat(Vector3 p)=>new Vector2(p.X,p.Z).Length();
     internal bool Uses(CharacterBody3D actor)=>Active && (first!.Tamagochi.Actor==actor || second!.Tamagochi.Actor==actor);
-    internal bool CanStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,bool readyA,bool readyB)
+    internal bool CanStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,bool readyA,bool readyB,bool care=false)
     {
         cooldown.Clock(root.GardenSeconds);
         return !Active && readyA && readyB && Valid(a) && Valid(b) && Math.Abs(a.Actor.Position.Y-b.Actor.Position.Y)<.2f &&
-            cooldown.Available(root,a.Id,a.Pet,b.Id,b.Pet,Flat(a.Actor.Position-b.Actor.Position));
+            cooldown.Available(root,a.Id,a.Pet,b.Id,b.Pet,Flat(a.Actor.Position-b.Actor.Position),care);
     }
-    internal bool TryStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,TamagochiMotion ma,TamagochiMotion mb,bool readyA,bool readyB,Action<TamagochiIntroductions.Candidate,TamagochiIntroductions.Candidate>? onCompleted=null)
+    internal bool TryStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,TamagochiMotion ma,TamagochiMotion mb,bool readyA,bool readyB,Action<TamagochiIntroductions.Candidate,TamagochiIntroductions.Candidate>? onCompleted=null,bool care=false)
     {
-        if(!CanStart(root,a,b,readyA,readyB))return false;
+        if(!CanStart(root,a,b,readyA,readyB,care))return false;
         var across=b.Actor.Position-a.Actor.Position;across.Y=0;across=across.Normalized();
         var center=(a.Actor.Position+b.Actor.Position)*.5f;
         // Fixed, distinct slots. Both routes and both resting footprints must be safe before reserving.

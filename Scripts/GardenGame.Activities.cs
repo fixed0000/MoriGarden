@@ -31,10 +31,11 @@ public partial class GardenGame : ITamagochiAutonomyLocation
     private readonly TamagochiTogether together=new();
     private readonly TamagochiCompanionWalk companionWalk=new();
     private readonly TamagochiSharedRest sharedRest=new();
+    private readonly TamagochiCare care=new();
     internal double CurrentGardenSeconds=>pet.GardenSeconds;
     private readonly GardenSocialReactions socialReactions=new();
     private int socialStartAttempts,casualStarts,firstIntroductionStarts,musicJoinStarts;
-    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor);
+    internal bool GardenSocialUses(CharacterBody3D actor)=>introductions.Uses(actor) || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) || care.Uses(actor);
     private bool CasualReady(TamagochiIntroductions.Candidate c,bool continuing=false,bool initiator=false)
     {
         if(!LivingGarden || !SocialCandidates(true,false,continuing).Any(p=>p.Actor==c.Actor && p.Art==c.Art))return false;
@@ -136,6 +137,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         conflicts.Rebind(actor,updated,art);
         companionWalk.RebindPlayer(actor,updated,art);
         sharedRest.RebindPlayer(actor,updated,art);
+        if(care.Uses(actor))CancelSharedFor(actor,"Care participant rebound");
     }
     internal System.Guid ActionSession=>Reservations.SessionId;
     private GardenActivityAdapter MainActivity=>mainActivity ??=new(friend,()=>friendArt,moriAutonomy.Interests,moriAutonomy.Rest,moriAutonomy.Leisure,MainLayer.Motion,"main",ActionSession);
@@ -165,6 +167,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         var raw=SocialCandidates(true,false);var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return 0;
         var peers=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c)).ToArray();
         int count=peers.Count(c=>introductions.CanStart(pet,self,c));
+        if(peers.Any(c=>CarePair(self,c)))count++;
         if(peers.Any(c=>TagAvailable(self,c)))count++;
         count+=peers.Count(c=>InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true));
         count+=peers.Count(c=>InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
@@ -201,6 +204,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
     {
         socialStartAttempts++;
         var raw=SocialCandidates(true,false);if(with!=null)raw=raw.Where(c=>c.Actor==actor || c.Id==with).ToArray();var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return false;
+        if(with==null && TryCare(self,raw))return true;
         var eligible=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c) && introductions.CanStart(pet,self,c)).ToList();
         while(eligible.Count>0)
         {

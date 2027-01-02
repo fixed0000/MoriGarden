@@ -2309,3 +2309,6 @@ This place isn't safe…	ここ、あぶないな…
 Come with me.	いっしょに行こう。
 Follow it!	追いかけよう！
 It waited for you.	待っていてくれた。
+Comforting a young Tamagochi	幼いタマゴッチをなだめている
+Bringing food to a young Tamagochi	幼いタマゴッチに果物を届けている
+Guiding a young Tamagochi to shelter	幼いタマゴッチを雨宿りへ案内している

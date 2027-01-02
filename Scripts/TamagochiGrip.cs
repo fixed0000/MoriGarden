@@ -160,11 +160,11 @@ internal sealed class TamagochiGrip
         return gap;
     }
     // One paw toward a contact (a rattle handle); the other paw keeps its pose.
-    internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight,Lease? token)
+    internal static float OnePaw(Node3D art,Vector3 contact,bool right,float weight,Lease? token,float stretch=ImportedTamagochi.ArmGive)
     {
         if(!CanWrite(art,token,right ? Hands.Right : Hands.Left) || !ImportedTamagochi.CanResetGripPose(art))return float.PositiveInfinity;
         if(!ImportedTamagochi.Pose(art,TamagochiPoseKind.Grip))return float.PositiveInfinity;
-        return art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? ImportedTamagochi.ReachPaw(art,paw,contact,weight) : 0;
+        return art.FindChild(right ? "PaddleR" : "PaddleL",true,false) is Node3D paw ? ImportedTamagochi.ReachPaw(art,paw,contact,weight,stretch) : 0;
     }
     // Bends the body forward about the feet (rotation only, nothing scaled) so the shoulders
     // come down toward a low item, and lets the head follow the item.

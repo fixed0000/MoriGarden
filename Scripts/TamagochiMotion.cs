@@ -591,7 +591,7 @@ internal sealed class TamagochiMotion
     internal int StepCount { get; private set; }
 
     public bool Step(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,
-        bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false,float? expeditionSurface=null)
+        bool ledges,out bool hardLanding,bool directIsland=false,bool leavingIsland=false,bool allowIslandDrift=false,float? expeditionSurface=null,float? paceLimit=null)
     {
         LastRequest=direction; StepCount++;
         visualBindings.GetValue(body,_=>new()).Motion=this;
@@ -612,7 +612,7 @@ internal sealed class TamagochiMotion
             if (angle>1.05f) direction=Vector3.Zero;
         }
         var start=body.Position;
-        Advance(body,direction,pet,running,water,dt,ledges,out hardLanding,directIsland,leavingIsland,allowIslandDrift,expeditionSurface==null);
+        Advance(body,direction,pet,running,water,dt,ledges,out hardLanding,directIsland,leavingIsland,allowIslandDrift,expeditionSurface==null,paceLimit);
         if (water && !airborne && body.Position.Y<0 && TamagochiBody.InPond(body,body.Position))
             body.MoveAndCollide(Vector3.Up*Mathf.Min(-body.Position.Y,dt*3.2f));
         if(water && expeditionSurface is float surface)
@@ -689,7 +689,7 @@ internal sealed class TamagochiMotion
     }
 
     private void Advance(CharacterBody3D body,Vector3 direction,PetState pet,bool running,bool water,float dt,
-        bool ledges,out bool hardLanding,bool directIsland,bool leavingIsland,bool allowIslandDrift,bool gardenWater)
+        bool ledges,out bool hardLanding,bool directIsland,bool leavingIsland,bool allowIslandDrift,bool gardenWater,float? paceLimit)
     {
         hardLanding=false;
         bool struggling=water && !TamagochiTraversalProfile.CanSwim(pet);
@@ -751,6 +751,7 @@ internal sealed class TamagochiMotion
         // Water pace blends from paddling to swimming across Swim 50–250: no jump at Swim 100.
         float pace=water ? TamagochiTraversalProfile.FreeSwimPace(pet)
             : TamagochiWalkingPace.Evaluate(pet.Run,pet.RunAbility,running);
+        if(paceLimit.HasValue && !water && !struggling)pace=Mathf.Min(pace,paceLimit.Value);
         speed=Mathf.MoveToward(speed,distance>stopDistance ? pace : 0,dt*(2.6f+pet.RunAbility*.004f));
         if (struggling) speed=Mathf.Min(speed,pace);
         Sprinting=!water && TamagochiWalkingPace.Sprints(pet.Run,pet.RunAbility,speed) && distance>.32f;

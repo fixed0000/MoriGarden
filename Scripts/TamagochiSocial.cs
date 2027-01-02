@@ -11,7 +11,7 @@ namespace Mori;
 // "this shared event happened between these Tamagochi". Who may be a partner, how the partner is scored and
 // what an event writes into memory and relationships is decided here, identically for Mori, a garden
 // resident and an expedition companion.
-public enum TamagochiSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag, Quarrel, Together }
+public enum TamagochiSocialActivity { Introduction, Greeting, CompanionWalk, SharedRest, RestBreak, Ball, Music, SharedStudy, Help, Reconciliation, Courtship, Invitation, Tag, Quarrel, Together, Care }
 
 // What the context knows about one candidate. The context measures (distance, line of sight via
 // TamagochiPerception, navigation reachability, safe ground, executor gates); TamagochiSocial decides.
@@ -113,6 +113,14 @@ public static class TamagochiSocial
         if(!Claim(root,activity,eventId,participants.Select(p=>p.Id)))return false;
         switch(activity)
         {
+            case TamagochiSocialActivity.Care:
+                var adult=participants[0].Id;
+                var child=participants[1].Id;
+                var care=root.SocialLink(adult,child,create:true)!;
+                care.Met=true;
+                care.SetScoreFrom(adult,Math.Min(100,care.ScoreFrom(adult)+1));
+                care.SetScoreFrom(child,Math.Min(100,care.ScoreFrom(child)+2));
+                break;
             case TamagochiSocialActivity.Tag:
                 var first=participants[0].Id;
                 var second=participants[1].Id;
@@ -303,6 +311,7 @@ public static class TamagochiSocial
         "SharedRest"=>TamagochiSocialActivity.RestBreak,
         "ExpeditionSharedRest"=>TamagochiSocialActivity.SharedRest,
         "Tag"=>TamagochiSocialActivity.Tag,
+        "Care"=>TamagochiSocialActivity.Care,
         "Together"=>TamagochiSocialActivity.Together,
         "Quarrel"=>TamagochiSocialActivity.Quarrel,
         "MakingUp"=>TamagochiSocialActivity.Reconciliation,

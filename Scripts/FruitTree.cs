@@ -4,8 +4,16 @@ using Godot;
 
 namespace Mori;
 
-public partial class FruitTree : Node3D
+public partial class FruitTree : Node3D,ITamagochiTransferable
 {
+    Node3D ITamagochiTransferable.View=>this;
+    bool ITamagochiTransferable.OnGround=>HasFruitOnGround;
+    Vector3 ITamagochiTransferable.Contact=>FruitPosition;
+    float ITamagochiTransferable.GripRadius=>Girth;
+    void ITamagochiTransferable.HoldAt(Vector3 point)=>Hold(point);
+    void ITamagochiTransferable.LeaveAt(Vector3 point)=>Place(point);
+    void ITamagochiTransferable.Drop()=>Release(Vector3.Zero);
+
     private Node3D crown = null!;
     private MeshInstance3D trunk = null!;
     private CharacterBody3D fruit = null!;

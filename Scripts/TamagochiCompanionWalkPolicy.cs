@@ -28,12 +28,12 @@ internal sealed class TamagochiCompanionWalkPolicy
         foreach(var key in pairs.Where(p=>p.Value<=Now).Select(p=>p.Key).ToArray())pairs.Remove(key);
         foreach(var key in actors.Where(p=>p.Value<=Now).Select(p=>p.Key).ToArray())actors.Remove(key);
     }
-    internal bool Available(PetState root,string a,PetState x,string b,PetState y,float distance)
+    internal bool Available(PetState root,string a,PetState x,string b,PetState y,float distance,bool care=false)
     {
         if(!DiscoveryMemory.ValidId(a) || !DiscoveryMemory.ValidId(b) || a==b || !x.CanAct || !y.CanAct ||
-            !float.IsFinite(distance) || distance is <.8f or >3.5f || x.Energy<TamagochiRestPolicy.CompanionWalkMinimum || y.Energy<TamagochiRestPolicy.CompanionWalkMinimum || x.SocialNeed<25 || y.SocialNeed<15)return false;
+            !float.IsFinite(distance) || distance is <.8f or >3.5f || x.Energy<TamagochiRestPolicy.CompanionWalkMinimum || y.Energy<TamagochiRestPolicy.CompanionWalkMinimum || !care && (x.SocialNeed<25 || y.SocialNeed<15))return false;
         var link=root.SocialLink(a,b,create:false);
-        return link is {Met:true,Introduced:true} && link.ScoreFrom(a)>=0 && link.ScoreFrom(b)>=0 && !Critical(x) && !Critical(y) &&
+        return (care || link is {Met:true,Introduced:true} && link.ScoreFrom(a)>=0 && link.ScoreFrom(b)>=0) && !Critical(x) && !Critical(y) &&
             !pairs.ContainsKey(TamagochiCasualSocialRuntime.PairKey(a,b)) && !actors.ContainsKey(a) && !actors.ContainsKey(b);
     }
     internal static bool Critical(PetState pet)=>pet.Needs.Evaluate().Priorities.Any(n=>n.Need is TamagochiNeed.Hunger or TamagochiNeed.Fatigue && n.Level==NeedUrgency.Critical);

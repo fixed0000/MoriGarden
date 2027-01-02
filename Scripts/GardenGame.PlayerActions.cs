@@ -15,7 +15,7 @@ public partial class GardenGame
             Vector3.Back.Rotated(Vector3.Up,player.Rotation.Y).Dot(toward.Normalized())>.7f;
     }
 
-    // U.8.5г: the meal the hands can take back: the first Tamagochi within reach that has one (every Tamagochi).
+    // U.8.5Рі: the meal the hands can take back: the first Tamagochi within reach that has one (every Tamagochi).
     private TamagochiInteractionLayer? TamagochiMeal() => GardenTamagochi()
         .FirstOrDefault(tamagochi=>tamagochi.Autonomy.Interests.HasMeal && CanReachMeal(tamagochi.Body.Position));
 
@@ -64,7 +64,7 @@ public partial class GardenGame
         if (SpeakToCaretaker() || AcademyInteract()) return;
         var pickup=NearestPickup();
         bool throwItem=PlayerThrows(heldTamagochi is {Hatched:true,State:not null});
-        // U.8.5в: any held Tamagochi (the main one too) is set down or thrown the same way.
+        // U.8.5РІ: any held Tamagochi (the main one too) is set down or thrown the same way.
         if(pickup is MeadowGifts.Item present){TakeGift(present);return;}
         if (heldTamagochi!=null) { if(!RefuseSetDownHere())ReleaseHeldTamagochi(throwItem); return; }
         if (heldShell!=null)
@@ -103,7 +103,7 @@ public partial class GardenGame
         { PickUpCompanion(companion); return; }
         if (!racing && heldAnimal==null && heldFruit==null && LayerOf(pickup) is {} tamagochi)
         {
-            // U.8.5в: the same pick-up for every Tamagochi (the main one too).
+            // U.8.5РІ: the same pick-up for every Tamagochi (the main one too).
             AdapterFor(tamagochi.Body).CancelAction("Picked up by player");
             heldTamagochi=tamagochi; tamagochi.PickUp();
             BeginPickup(tamagochi.Body.Position);
@@ -153,6 +153,7 @@ public partial class GardenGame
         if(pickup is BerryBush bush){PickBerries(bush);return;}
         if (zone is GardenZone.Garden or GardenZone.Expedition or GardenZone.MarbleIsle or GardenZone.Village && !HandsHoldTamagochi && pickup is FruitTree tree)
         {
+            care.InterruptFruit(tree,activityClaims);
             CancelItemApproach(tree);
             if (!tree.HasFruitOnGround)
             {

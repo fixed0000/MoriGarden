@@ -13,6 +13,7 @@ void Check(bool condition, string label)
     if (!condition) throw new Exception(label);
     Console.WriteLine("PASS " + label); checks++;
 }
+if(Array.IndexOf(args,"--care-check")>=0){TamagochiCareChecks.Run(Check);Console.WriteLine($"CARE_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--plant-growth-check")>=0){GardenPlantChecks.Run(Check);Console.WriteLine($"PLANT_UNIT_OK {checks}");return;}
 if(Array.IndexOf(args,"--singing-check")>=0){TamagochiSingingChecks.Run(Check);Console.WriteLine($"SINGING_UNIT_OK {checks}");return;}
 if(args.Length==2 && args[0]=="--drawing-sheets"){TamagochiDrawingChecks.ModelDemo(args[1]);return;}
@@ -298,5 +299,5 @@ GreenhouseChecks.Run(Check);
 WildlifeChecks.Run(Check);
 MemoryChecks.Run(Check);
 SportsChecks.Run(Check);
-RaceStaminaChecks.Run(Check);StadiumStatChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);WordBookChecks.Run(Check);GardenPlantChecks.Run(Check);
+RaceStaminaChecks.Run(Check);StadiumStatChecks.Run(Check);TinyWorldChecks.Run(Check);TinyGardenChecks.Run(Check);TinyGardenSimulationChecks.Run(Check);WordBookChecks.Run(Check);GardenPlantChecks.Run(Check);TamagochiCareChecks.Run(Check);
 Console.WriteLine($"{checks} checks passed.");

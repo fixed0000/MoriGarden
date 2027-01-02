@@ -464,6 +464,7 @@ public partial class GardenGame
         if (CanOfferBagFruit()) action=AppendAction(action,"H: Take fruit from bag");
         if (friend.Visible && pet.CanAct && !MainLayer.Held && pet.RespondsToCall)
             action=AppendAction(action,"Q: Call Mori");
+        if(care.NearbyHint(player.Position) is {Length:>0} careHint)action=AppendAction(action,Words.In(careHint));
         return AppendAction(action,ShellRemovalHint());
     }
 

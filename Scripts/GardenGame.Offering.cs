@@ -300,7 +300,7 @@ public partial class GardenGame
     }
     private bool UsingItem(CharacterBody3D actor) =>
         GardenToys.Any(toy=>toy.PlayedBy(actor)) ||
-        CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) ||
+        CanInGarden?.IsUsing(actor)==true || ballGame.Uses(actor) || musicGroup.Uses(actor) || casualSocial.Uses(actor) || tag.Uses(actor) || together.Uses(actor) || conflicts.Uses(actor) || companionWalk.Uses(actor) || sharedRest.Uses(actor) || care.Uses(actor) ||
         LayerOf(actor)?.Autonomy.Interests.HasMeal==true;
 
     private static Vector3 RejectImpulse(CharacterBody3D tamagochi) =>

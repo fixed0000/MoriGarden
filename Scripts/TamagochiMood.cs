@@ -53,6 +53,17 @@ public sealed class TamagochiMood
         bool woke=sleeping==true && !isSleeping;sleeping=isSleeping;
         if(woke)React(TamagochiEmotion.Happy,.25f,4,"wake-naturally",20);
     }
+    internal void Soothe(float amount)
+    {
+        for(int i=reactions.Count-1;i>=0;i--)
+        {
+            var reaction=reactions[i];
+            if(reaction.Emotion is not (TamagochiEmotion.Afraid or TamagochiEmotion.Sad))continue;
+            float intensity=reaction.Intensity-amount;
+            if(intensity<=0)reactions.RemoveAt(i);
+            else reactions[i]=reaction with{Intensity=intensity};
+        }
+    }
     internal void WakeDisturbed() { sleeping=false; }
     // The temporary reaction that currently decides the mood, or null when the slow meters (or sleep) decide it.
     // Read-only: lets the face tell a reaction to something that just happened from a background mood.

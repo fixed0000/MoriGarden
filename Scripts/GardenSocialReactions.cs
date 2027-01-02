@@ -29,13 +29,17 @@ internal sealed class GardenSocialReactions
         if(!Policy.RecipientResponded)return null;
         Refused++;Declined?.Invoke(a.Id,b.Id);
         // No ownership is acquired and no movement starts. Protected recipients do not animate a refusal.
-        if(freeB && b.Pet.CanAct && !b.Pet.Mood.Sleeping)
+        if(freeB)ShowDecline(root,a,b);
+        return null;
+    }
+    internal void ShowDecline(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b)
+    {
+        if(b.Pet.CanAct && !b.Pet.Mood.Sleeping)
         {
             var away=b.Actor.Position-a.Actor.Position;away.Y=0;
             declines[b.Id]=new(b,away.Normalized(),root.GardenSeconds+1.2);
             while(declines.Count>16)declines.Remove(declines.MinBy(x=>x.Value.Until).Key);
         }
-        return null;
     }
     internal void Began(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,SocialContactPermission permission)
     {

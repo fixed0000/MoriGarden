@@ -17,6 +17,7 @@
     <Compile Include="../Scripts/TamagochiShellPolicy.cs" Link="TamagochiShellPolicy.cs" />
     <Compile Include="../Scripts/TamagochiNavigationRuntime.cs" Link="TamagochiNavigationRuntime.cs" />
     <Compile Include="../Scripts/TamagochiGenetics.cs" Link="TamagochiGenetics.cs" />
+    <Compile Include="../Scripts/TamagochiCarePolicy.cs" Link="TamagochiCarePolicy.cs" />
     <Compile Include="../Scripts/TamagochiSocialActivityChoice.cs" Link="TamagochiSocialActivityChoice.cs" />
     <Compile Include="../Scripts/TamagochiWanderPause.cs" Link="TamagochiWanderPause.cs" />
     <Compile Include="../Scripts/TamagochiObservationPolicy.cs" Link="TamagochiObservationPolicy.cs" />

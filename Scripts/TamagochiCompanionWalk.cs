@@ -22,6 +22,7 @@ internal sealed class TamagochiCompanionWalk
     private Vector3 goal,followGoal,heading;
     private float elapsed,lag,followClock,pause,goalClock,side=1;
     private int legs;
+    private bool carePace;
     private bool pausedOnce,atGoal;
     internal bool Active=>leader!=null && companion!=null;
     internal int Completed {get;private set;}
@@ -34,17 +35,17 @@ internal sealed class TamagochiCompanionWalk
         GodotObject.IsInstanceValid(c.Art) && c.Art.IsInsideTree() && !c.Art.IsQueuedForDeletion();
     private static float Flat(Vector3 v)=>new Vector2(v.X,v.Z).Length();
     internal bool Uses(CharacterBody3D actor)=>Active && (leader!.Tamagochi.Actor==actor || companion!.Tamagochi.Actor==actor);
-    internal bool CanStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,bool readyA,bool readyB)
+    internal bool CanStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,bool readyA,bool readyB,bool care=false)
     {
         policy.Clock(root.GardenSeconds);
         return !Active && readyA && readyB && Valid(a) && Valid(b) && Mathf.Abs(a.Actor.Position.Y-b.Actor.Position.Y)<.2f &&
-            policy.Available(root,a.Id,a.Pet,b.Id,b.Pet,Flat(a.Actor.Position-b.Actor.Position)) &&
+            policy.Available(root,a.Id,a.Pet,b.Id,b.Pet,Flat(a.Actor.Position-b.Actor.Position),care) &&
             TamagochiGroundNavigation.CheckPoint(a.Actor,a.Actor.Position,NavigationContext.Garden,a.Actor.Position.Y).Ok &&
             TamagochiGroundNavigation.CheckPoint(b.Actor,b.Actor.Position,NavigationContext.Garden,b.Actor.Position.Y).Ok;
     }
-    internal bool TryStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,TamagochiMotion motionA,TamagochiMotion motionB,bool readyA,bool readyB,Vector3? checkDestination=null,Action<TamagochiIntroductions.Candidate,TamagochiIntroductions.Candidate>? onCompleted=null)
+    internal bool TryStart(PetState root,TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b,TamagochiMotion motionA,TamagochiMotion motionB,bool readyA,bool readyB,Vector3? checkDestination=null,Action<TamagochiIntroductions.Candidate,TamagochiIntroductions.Candidate>? onCompleted=null,bool care=false)
     {
-        if(!CanStart(root,a,b,readyA,readyB))return false;
+        if(!CanStart(root,a,b,readyA,readyB,care))return false;
         var first=new Walker(a,motionA);var second=new Walker(b,motionB);
         // Pick uses the existing safe candidate/detour checks, exactly once at acquisition.
         var pick=first.Route.Pick(a.Actor,a.Actor.Position,4.8f,random:()=> (float)a.Pet.SocialSelection.RandomFor(a.Id).NextDouble());
@@ -56,7 +57,7 @@ internal sealed class TamagochiCompanionWalk
             first.Route.ClearRoute();pick=new(probe.Floor,true,"isolated checked destination");
         }
         if(!pick.Found)return false;
-        leader=first;companion=second;completed=onCompleted;goal=pick.Goal;heading=goal-a.Actor.Position;heading.Y=0;heading=heading.Normalized();
+        leader=first;companion=second;completed=onCompleted;carePace=care;goal=pick.Goal;heading=goal-a.Actor.Position;heading.Y=0;heading=heading.Normalized();
         side=Mathf.Sign((b.Actor.Position-a.Actor.Position).Dot(heading.Cross(Vector3.Up)));if(side==0)side=1;
         elapsed=lag=followClock=pause=goalClock=0;legs=1;pausedOnce=atGoal=false;Phase="Walking";
         if(!UpdateFollowGoal()){Cancel(reason:"No safe companion position");return false;}
@@ -131,7 +132,8 @@ internal sealed class TamagochiCompanionWalk
         var other=walker==leader ? companion! : leader!;var gap=other.Tamagochi.Actor.Position-c.Actor.Position;
         if(Flat(gap)<1.0f && gap.Dot(toward)>0){Stand(walker,dt);return true;}
         toward=walker.Route.Steer(c.Actor,toward,dt);toward=TamagochiMotion.AvoidNeighbors(c.Actor,toward);
-        bool moved=walker.Motion.Step(c.Actor,toward,c.Pet,false,false,dt,false,out _);
+        float? cap=carePace && walker==leader ? TamagochiWalkingPace.Evaluate(other.Tamagochi.Pet.Run,other.Tamagochi.Pet.RunAbility,false) : null;
+        bool moved=walker.Motion.Step(c.Actor,toward,c.Pet,false,false,dt,false,out _,paceLimit:cap);
         walker.Gait+=dt*Mathf.Clamp(walker.Motion.GroundSpeed*9,4,19);
         ImportedTamagochi.MovePose(c.Art,walker.Gait,moved,false,false,false,false,false);
         return walker.Route.Track(c.Actor,aim,true,dt,TamagochiWalkingPace.Evaluate(c.Pet.Run,c.Pet.RunAbility,false))!=WanderStatus.Failed && !GardenArt.IsPondWater(c.Actor.Position);
