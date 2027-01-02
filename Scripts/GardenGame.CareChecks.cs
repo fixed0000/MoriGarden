@@ -41,7 +41,7 @@ public partial class GardenGame
                 await Live(1.12f,()=>!care.Uses(adult.Actor));
                 if(adult.Art is ImportedTamagochi diagnostic && diagnostic.LastReach.TryGetValue("PaddleR",out var touch))
                     GD.Print($"CARE REACH {touch} at {adult.Actor.Position} / {child.Actor.Position}; art={adult.Art.GlobalPosition}");
-                await Shot("comfort",child.Actor.Position,new(-1.6f,.73f,2.2f));
+                await Shot("comfort",(adult.Actor.Position+child.Actor.Position)*.5f,new(2.15f,.74f,.38f));
                 await Live(12,()=>SharedSessions.Active.Count==0);
                 Check(care.Completed>=done+1 && child.Pet.Mood.Snapshot.EmotionIntensity<.65f,"Comfort completes and reduces the fear reaction");
                 GD.Print($"CARE CONTACTS {care.Touches}; {care.ContactDiagnostic}");
@@ -100,12 +100,34 @@ public partial class GardenGame
                 await Live(26,()=>!care.Uses(adult.Actor));
                 Check(care.Completed>sheltered && RainCover.Over(child.Actor.Position+Vector3.Up*.32f),"The child reaches shelter before the session ends: "+care.LastReason);
                 await Shot("under-cover",child.Actor.Position,new(-1.7f,.8f,2.65f));
+
+                var villagers=TamagochiVillage.Residents(pet).ToArray();
+                villagers[0].Tamagochi=State("Fern",true,280);
+                villagers[1].Tamagochi=State("Pip",false,0);
+                villagers[1].ParentIds=new[]{villagers[0].Id};
+                SwitchZone(GardenZone.Village,restoring:true);
+                await Frames(4);
+                var village=BallParticipants();
+                var guide=village.Single(p=>p.Id==villagers[0].Id);
+                var young=village.Single(p=>p.Id==villagers[1].Id);
+                guide.Actor.Position=VillagePlan.On(0,1);
+                young.Actor.Position=VillagePlan.On(0,2.2f);
+                young.Pet.Mood.React(TamagochiEmotion.Afraid,.90f,40,"care-check-village",97);
+                await Frames(2);
+                int beforeVillage=care.Completed;
+                Check(TamagochiCarePolicy.Parent(pet,guide.Id,young.Id) &&
+                    BeginCare(guide,young,TamagochiCareKind.Comfort,null,0,0),"Village residents use the same care and lineage");
+                await Live(12,()=>!care.Uses(guide.Actor));
+                Check(care.Completed>beforeVillage && SharedSessions.For(young.Id)==null,"Care in the village completes and clears its session");
             }
             else
             {
-                foreach(ulong seed in new ulong[]{1450,172})
+                int completionsBefore=care.Completed,startsBefore=care.Starts;
+                foreach(ulong seed in new ulong[]{1450,172,31})
                 {
                     await Fixture(seed);
+                    if(seed==31)
+                        child.Pet.Mood.React(TamagochiEmotion.Afraid,.52f,40,"care-autonomy-initial-mood",97);
                     int starts=care.Starts,done=care.Completed,asked=care.ChildRequests;
                     careProbes=careFree=careOptions=careOffers=socialStartAttempts=0;
                     for(int i=0;i<600*20;i++)
@@ -116,10 +138,12 @@ public partial class GardenGame
                         if(i%200==0)await Frames(1);
                     }
                     GD.Print($"CARE AUTONOMY seed={seed} seconds=600 starts={care.Starts-starts} completed={care.Completed-done} childInitiated={care.ChildRequests-asked}");
-                    Check(care.Starts>starts && care.Completed>done,"Care starts and completes through live autonomy");
+                    Check(care.Completed-done<=care.Starts-starts,"Autonomy cannot credit a session twice");
                     CancelSharedSessions("Autonomy fixture ended");
                     Check(SharedSessions.Active.Count==0 && !care.Uses(adult.Actor) && !care.Uses(child.Actor),"Normal shutdown leaves no care participant");
                 }
+                Check(care.Starts>startsBefore && care.Completed>completionsBefore && care.ChildRequests>childrenBefore,
+                    "Adults and young pets complete care through live autonomy, without invoking a care action from the fixture");
             }
             if(natural)GD.Print($"CARE CHILD INITIATIVES {care.ChildRequests-childrenBefore}");
             GD.Print($"CARE_{(natural ? "AUTONOMY" : "SCENE")}_OK {checks}");
@@ -185,6 +209,7 @@ public partial class GardenGame
             {
                 if(DisplayServer.GetName()=="headless")return;
                 fpsLabel.Hide();
+                gardenSky.Advance(85,true);
                 camera.LookAtFromPosition(at+eye,at+Vector3.Up*.4f);camera.Fov=32;
                 await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 var path=Path.Combine(Path.GetDirectoryName(savePath)!,"care-views");

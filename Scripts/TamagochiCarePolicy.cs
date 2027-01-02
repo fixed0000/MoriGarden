@@ -10,7 +10,8 @@ internal static class TamagochiCarePolicy
     internal const float Range=5.3f;
     internal const double AttemptInterval=18, AdultInterval=95, ChildInterval=58;
     internal static bool Parent(PetState root,string adult,string child)=>
-        root.GardenEggs.FirstOrDefault(egg=>egg.Id==child)?.ParentIds?.Contains(adult,StringComparer.Ordinal)==true;
+        (root.GardenEggs.FirstOrDefault(egg=>egg.Id==child) ??
+            root.VillageResidents?.FirstOrDefault(resident=>resident.Id==child))?.ParentIds?.Contains(adult,StringComparer.Ordinal)==true;
 
     internal static bool Ready(PetState state)=>state.CanAct && state.Energy>20 && state.Fullness>19 &&
         !TamagochiCompanionWalkPolicy.Critical(state);

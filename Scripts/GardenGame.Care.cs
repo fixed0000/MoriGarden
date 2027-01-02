@@ -50,6 +50,7 @@ public partial class GardenGame
                 switch(kind)
                 {
                     case TamagochiCareKind.Walk when !companionWalk.CanStart(pet,adult,child,true,true,care:true):
+                    case TamagochiCareKind.Walk when !parent && (relation?.ScoreFrom(child.Id) ?? 0)<12:
                     case TamagochiCareKind.Rest when !sharedRest.CanStart(pet,adult,child,true,true,care:true):
                     case TamagochiCareKind.Play when !tag.Available(pet,adult,child):
                     case TamagochiCareKind.Shelter when RainCover.Over(child.Actor.Position+Vector3.Up*.34f):
@@ -71,11 +72,12 @@ public partial class GardenGame
         var rng=initiator.Pet.SocialSelection.RandomFor(initiator.Id);
         // Other social subtypes continue to compete after the social coordinator's single decision.
         float total=options.Sum(c=>c.Weight);
-        if(rng.NextDouble()>=Math.Min(.78,total/(total+1.05f)))return false;
-        var pick=TamagochiDecisionEngine.PickRelative(options,o=>o.Weight,rng.NextDouble,total);
+        double sample=rng.NextDouble()*(total+.45f);
+        if(sample>=total)return false;
+        var pick=TamagochiDecisionEngine.PickRelative(options,o=>o.Weight,()=>sample/total,total);
         if(pick!=null)careOffers++;
         if(pick==null || !BeginCare(pick.Adult,pick.Child,pick.Kind,pick.Fruit,
-            pick.Adult.Pet.SocialSelection.RandomFor(pick.Adult.Id).NextDouble(),
+            initiator.Id==pick.Adult.Id ? 0 : pick.Adult.Pet.SocialSelection.RandomFor(pick.Adult.Id).NextDouble(),
             pick.Child.Pet.SocialSelection.RandomFor(pick.Child.Id).NextDouble()))return false;
         if(initiator.Id==pick.Child.Id)care.ChildRequests++;
         return true;

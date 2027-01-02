@@ -167,7 +167,6 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         var raw=SocialCandidates(true,false);var self=raw.FirstOrDefault(c=>c.Actor==actor);if(self==null)return 0;
         var peers=raw.Where(c=>c.Actor!=actor && SocialLeaseable(c)).ToArray();
         int count=peers.Count(c=>introductions.CanStart(pet,self,c));
-        if(peers.Any(c=>CarePair(self,c)))count++;
         if(peers.Any(c=>TagAvailable(self,c)))count++;
         count+=peers.Count(c=>InvitationAvailable(self,c) && casualSocial.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c),allowReconciliation:true));
         count+=peers.Count(c=>InvitationAvailable(self,c) && companionWalk.CanStart(pet,self,c,CasualReady(self,initiator:true),CasualReady(c)));
@@ -177,7 +176,7 @@ public partial class GardenGame : ITamagochiAutonomyLocation
         if(props.Any(t=>t.IsBeachBall && t.Available(actor,self.Pet) && AdapterFor(actor).CanUseTarget(t)))
             count+=peers.Count(c=>c.Pet.Fun<100 && c.Actor.Position.DistanceTo(actor.Position)<5 &&
                 pet.SocialLink(self.Id,c.Id) is {Met:true} link && link.ScoreFrom(self.Id)>=0);
-        return count;
+        return count==0 && peers.Any(c=>CarePair(self,c)) ? 1 : count;
     }
     private bool TagAvailable(TamagochiIntroductions.Candidate a,TamagochiIntroductions.Candidate b)=>
         a.Actor!=b.Actor && a.Pet.WantsPlay(pet.GardenSeconds) && b.Pet.WantsPlay(pet.GardenSeconds) && tag.Available(pet,a,b) && InvitationAvailable(a,b) && CasualReady(a,initiator:true) && CasualReady(b);

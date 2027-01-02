@@ -121,7 +121,7 @@ internal sealed class TamagochiCare
         switch(kind)
         {
             case TamagochiCareKind.Comfort:
-                if(!SetGoal(a,Offset(adult.Actor.Position,child.Actor.Position,.38f),area,ground))return false;
+                if(!SetGoal(a,Offset(adult.Actor.Position,child.Actor.Position,.41f),area,ground))return false;
                 break;
             case TamagochiCareKind.Food:
                 if(item==null || !item.HasFruitOnGround || !claims.Free(item,adult.Actor) ||
@@ -239,7 +239,9 @@ internal sealed class TamagochiCare
             v.Next();v.Session.Progress(TamagochiActionPhase.Executing,"Comforting");
         }
         Stand(v.Adult,dt);
-        Face(adult,child.Actor.Position,dt);Face(child,adult.Actor.Position,dt);
+        var turn=child.Actor.Position-adult.Actor.Position;
+        Face(adult,adult.Actor.Position+turn.Rotated(Vector3.Up,.70f),dt);
+        Face(child,adult.Actor.Position,dt);
         if(!v.Spoke){v.Spoke=true;TamagochiSounds.Play(adult.Art,"coo");}
         ImportedTamagochi.AttendPeer(adult,child,v.Session,.3f,64);
         ImportedTamagochi.AttendPeer(child,adult,v.Session,.3f,55);
@@ -250,7 +252,7 @@ internal sealed class TamagochiCare
         float ease=Mathf.SmoothStep(0,1,v.Time/.8f)*(1-Mathf.SmoothStep(4,5,v.Time));
         if(pose.Granted && v.ComfortGrip!=null)
         {
-            TamagochiGrip.Bend(adult.Art,.88f*ease,focus,v.ComfortGrip);
+            TamagochiGrip.Bend(adult.Art,.72f*ease,focus,v.ComfortGrip);
             if(TamagochiGrip.Shoulder(adult.Art,true,out var right,out _) && TamagochiGrip.Shoulder(adult.Art,false,out var left,out _))
             {
                 bool useRight=right.DistanceSquaredTo(focus)<=left.DistanceSquaredTo(focus);
